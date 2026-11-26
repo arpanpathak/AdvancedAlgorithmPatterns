@@ -5,9 +5,9 @@
 
 ## The Problem
 
-`pickIndex()` returns an index with probability proportional to `w[i]`.
+Given an array of positive integer weights `w`, implement `pickIndex()` to return an index `i` in `[0, w.length - 1]` with probability proportional to its weight: $P(i) = w[i] / \sum_j w[j]$.
 
-- Constraints: n ≤ 5×10⁴; ≤ 10⁴ calls.
+- Constraints: $n \le 5 \times 10^4$; at most $10^4$ calls to `pickIndex`; $w[i] \ge 1$.
 
 ## Examples
 
@@ -17,9 +17,35 @@
 -> [null,1 with prob 3/4,1 with prob 3/4,0 with prob 1/4]
 ```
 
-## Intuition — lay the weights on a number line; random r lands on an index
+<figure>
+<img src="../figures/ch18_random_pick_with_weight.svg" alt="Random Pick With Weight diagram"/>
+</figure>
 
-`prefixSum[i]` = cumulative weight; a uniform `r` in `[1, total]` maps via binary search to the first prefix ≥ r:
+## Intuition: Cumulative Distribution Function and Inverse Transform Sampling
+
+Expanding each index `i` into `w[i]` repeated copies inside a flat array allows $O(1)$ uniform sampling, but consumes $O(\sum w[i])$ memory and fails completely when weights are large (for example, $w[i] = 10^5$). Conversely, scanning `w` linearly on every `pickIndex()` call takes $O(n)$ time per query.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Build the strictly increasing prefix-sum array `prefixSum[i] = w[0] + ... + w[i]` in $O(n)$ space. This partitions the discrete interval $[1, \text{totalSum}]$ into $n$ disjoint sub-intervals where index `i` owns exactly `w[i]` integers: $(\text{prefixSum}[i - 1], \text{prefixSum}[i]]$. Drawing a uniform integer $r \in [1, \text{totalSum}]$ and finding the smallest index with `prefixSum[i] >= r` via lower-bound binary search implements exact discrete inverse transform sampling in $O(\log n)$ time per query.
+
+</div>
+
+The partition table below shows the discrete CDF intervals for `w = [1, 3, 2]` (`totalSum = 6`):
+
+| Index `i` | Weight `w[i]` | `prefixSum[i]` | Owned Integer Range for $r \in [1, 6]$ | Selection Probability |
+|---|---|---|---|---|
+| `0` | `1` | `1` | `{1}` | $1/6$ |
+| `1` | `3` | `4` | `{2, 3, 4}` | $3/6 = 1/2$ |
+| `2` | `2` | `6` | `{5, 6}` | $2/6 = 1/3$ |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+Drawing $r$ from `[0, totalSum - 1]` instead of `[1, totalSum]` while testing `prefixSum[mid] < r` biases index `0` upward by one unit (`r = 0` and `r = 1` both map to index `0`). Either sample $r \in [1, \text{totalSum}]$ with lower-bound `prefixSum[mid] < r`, or sample $r \in [0, \text{totalSum} - 1]$ with upper-bound `prefixSum[mid] <= r`.
+
+</div>
 
 ```kotlin
 class RandomPickWithWeight(w: IntArray) {
@@ -48,9 +74,9 @@ class RandomPickWithWeight(w: IntArray) {
 }
 ```
 
-**Why the prefix + bisect?** Index i's "segment" is `(prefix[i-1], prefix[i]]` — length w[i]. The [1.0](../ch01-binary-search/pattern-primer.md) lower-bound search finds the segment containing a uniform draw, making the probability proportional to the segment length.
+**Why prefix sums paired with lower-bound binary search?** Because all weights are positive, `prefixSum` is strictly increasing. Index $i$ owns the half-open interval $(\text{prefixSum}[i - 1], \text{prefixSum}[i]]$ (with $\text{prefixSum}[-1] = 0$), which contains exactly $w[i]$ integers. The lower-bound binary search ([1.0](../ch01-binary-search/pattern-primer.md)) identifies the unique interval containing the uniform draw $r$, guaranteeing that index $i$ is returned with probability $w[i] / \text{totalSum}$.
 
-## Approach 1 — Prefix sums + lower bound (the repo's version, optimal)
+## Approach 1: Prefix Sums with Lower-Bound Binary Search (Optimal)
 
 ```kotlin
 import java.util.*
@@ -212,13 +238,13 @@ Output: index 1 with probability 3/4 ✓
 
 ## Complexity
 
-**Time.** O(log n) per pick:
+**Time.** Construction computes the prefix sums in $O(n)$ time, and each `pickIndex()` call executes a binary search over the $n$ prefix entries:
 
 $$
 T = O(\log n)
 $$
 
-**Space.** The prefix array:
+**Space.** The prefix-sum array stores one cumulative total per input weight:
 
 $$
 S = O(n)
@@ -226,5 +252,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Random Pick Index** ([18.23](random-pick-index.md)) — uniform (all weights 1).
-- **Interview follow-up:** "Why `r` in `[1, total]` and not `[0, total)`?" The segments are half-open `(prev, cur]` — drawing 1..total keeps each index's mass exactly w[i] with no off-by-one at zero.
+- **Random Pick Index ([18.23](random-pick-index.md)):** The unweighted special case in which every valid occurrence carries unit weight.
+- **Weighted Reservoir Sampling ([18.8](weighted-reservoir-sampling.md)):** Extends weighted sampling to unbounded online streams where the total weight is unknown in advance.
+- **Interview follow-up:** When asked why `r` is drawn from $[1, \text{totalSum}]$ rather than $[0, \text{totalSum})$, the boundary alignment matches the half-open segments $(\text{prefix}[i - 1], \text{prefix}[i]]$ and the lower-bound predicate `prefix[mid] >= r`. Drawing from $[1, \text{totalSum}]$ assigns exactly $w[i]$ integer outcomes to index $i$ without off-by-one bias at zero. (Equivalently, drawing from $[0, \text{totalSum})$ requires an upper-bound search with strict inequality `prefix[mid] > r`.) For even faster $O(1)$ queries with $O(n)$ preprocessing, Vose's Alias Method is a classic follow-up.

@@ -5,17 +5,60 @@
 
 ## The Problem
 
-The longest strictly-increasing path on a grid (4-directional).
+Given an $m \times n$ integer matrix, return the length of the longest strictly increasing path moving 4-directionally (up, down, left, or right). Diagonal movement and wrapping around grid boundaries are not permitted.
 
-- Constraints: m, n ≤ 200.
+- Constraints: $1 \le m, n \le 200$.
 
 ## Examples
 
 ```
-Input:  matrix = [[9,9,4],[6,6,8],[2,1,1]]   -> Output: 4  (1,2,6,9)
+Input:  matrix = [[9,9,4],[6,6,8],[2,1,1]]
+Output: 4  (path: 1 -> 2 -> 6 -> 9)
 ```
 
-## Intuition — DFS with a cache; a cell's longest path extends its smaller neighbors
+<figure>
+<img src="../figures/ch06_longest_increasing_path_in_a_matrix.svg" alt="Longest Increasing Path In A Matrix diagram"/>
+</figure>
+
+## Intuition: Memoized DFS on an Implicit DAG
+
+**Why unmemoized DFS fails.** Exploring every strictly increasing path from each starting cell without caching recomputes the longest suffix from shared intermediate cells exponentially many times. On a matrix whose entries increase along every row and column (for example, `matrix[i][j] = i + j`), the number of strictly increasing paths from `(0, 0)` to `(m - 1, n - 1)` equals $\binom{m + n - 2}{m - 1}$, which grows exponentially in $\min(m, n)$ and times out far below the constraint $m, n \le 200$.
+
+**Structural invariant.** Directing edges from each cell `(i, j)` to every orthogonal neighbor `(ni, nj)` with `matrix[ni][nj] > matrix[i][j]` induces a directed acyclic graph (DAG), because values increase strictly along every edge and no directed cycle can form. Consequently, the longest strictly increasing path starting at `(i, j)` satisfies the optimal substructure recurrence:
+
+$$\text{dfs}(i, j) = 1 + \max_{\substack{(ni, nj) \in N(i, j) \\ \text{matrix}[ni][nj] > \text{matrix}[i][j]}} \text{dfs}(ni, nj)$$
+
+with base value $1$ when no neighbor has a strictly larger value. Storing computed results in a `cache` table guarantees that each vertex and each of its at most four outgoing edges is evaluated once.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Strict inequality `matrix[ni][nj] > matrix[i][j]` makes the implicit grid graph strictly acyclic. Memoizing `dfs(i, j)` in a 2D `cache` converts exponential path enumeration into a linear-time $O(m \cdot n)$ dynamic program over the DAG.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Replacing strict inequality `>` with `>=` breaks acyclicity whenever two adjacent cells hold equal values (such as the adjacent `9`s or `6`s in the example matrix), creating a 2-cycle and infinite recursion. Because strict inequality prevents any path from revisiting an ancestor on the active call stack, no separate `visited` or three-color state is required; `cache[i][j] != 0` is both necessary and sufficient.
+
+</div>
+
+**State progression on `matrix = [[9,9,4],[6,6,8],[2,1,1]]`.** The table below shows each cell's strictly greater neighbors and the resulting memoized value in dependency order (from local maxima down to smaller values):
+
+| Cell `(i, j)` | Value | Strictly Greater Neighbors | Recurrence Evaluation | Cached `cache[i][j]` |
+| --- | --- | --- | --- | --- |
+| `(0, 0)` | `9` | None | Base case | `1` |
+| `(0, 1)` | `9` | None | Base case | `1` |
+| `(1, 2)` | `8` | None | Base case | `1` |
+| `(0, 2)` | `4` | `(0, 1)=9`, `(1, 2)=8` | `1 + max(1, 1)` | `2` |
+| `(1, 0)` | `6` | `(0, 0)=9` | `1 + cache[0][0]` | `2` |
+| `(1, 1)` | `6` | `(0, 1)=9`, `(1, 2)=8` | `1 + max(1, 1)` | `2` |
+| `(2, 0)` | `2` | `(1, 0)=6` | `1 + cache[1][0]` | `3` |
+| `(2, 1)` | `1` | `(2, 0)=2`, `(1, 1)=6` | `1 + max(3, 2)` | `4` |
+| `(2, 2)` | `1` | `(1, 2)=8` | `1 + cache[1][2]` | `2` |
+
+The maximum across all cached entries is `cache[2][1] = 4`, corresponding to `1 -> 2 -> 6 -> 9`. Translating this recurrence into memoized DFS yields:
 
 ```kotlin
 fun dfs(i: Int, j: Int): Int {
@@ -36,7 +79,7 @@ fun dfs(i: Int, j: Int): Int {
 return (0 until m).maxOf { i -> (0 until n).maxOf { j -> dfs(i, j) } }
 ```
 
-## Approach 1 — Memoized DFS (the repo's version, optimal)
+## Approach 1: Memoized Depth-First Search (Optimal)
 
 ```kotlin
 class LongestIncreasingSequenceInAMatrix {
@@ -221,56 +264,43 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example.
+**Input:** `matrix = [[9,9,4],[6,6,8],[2,1,1]]`.
 
 ```
-dfs(2,0)=1 (1).  dfs(2,1): neighbors (2,0)=1? 1<1 no.  (1,1)=1 no.  -> 1.
-dfs(2,2)=1.  dfs(1,2)=8: (0,2)=4 < 8? no... 4<8: 1+dfs(0,2).  dfs(0,2)=4: (0,1)=9? 9>4: 1+dfs(0,1).
-  dfs(0,1)=9: neighbors 9>9 no, 6? no -> 1.  so dfs(0,2) = 2.  dfs(1,2) = 1+2 = 3? wait 8's
-  neighbors: (0,2)=4 -> 1+dfs(0,2)=3.  (2,2)=1 no.  (1,1)=6 no.  -> 3.
-dfs(1,0)=6: (0,0)=9: 1+dfs(0,0)=2.  dfs(0,0)=9: 1.  -> 2.  (2,0)=1? 1<6 no.
-dfs(0,1)=9: 1.  dfs(0,2): 4 -> (0,1)? 9>4 no... (1,2)=8 > 4: 1+dfs(1,2)=4.
-  so dfs(0,2) = 4!  (path 4,8 = length 2?  no: dfs(0,2): best = 1 + dfs(1,2) = 4.
-  dfs(1,2) = 8: neighbors (0,2)=4 (1+dfs(0,2)) — cycle risk?  dfs(0,2) requires dfs(1,2)...
-  But 4 < 8, so dfs(0,2) = 1 + dfs(1,2) and dfs(1,2) = 1 + dfs(0,2)??  NO — dfs(1,2)=8 checks
-  neighbors > 8: (0,2)=4 not > 8.  So dfs(1,2) = max over neighbors bigger than 8 — none -> 1.
-  Then dfs(0,2) = 4: neighbor (1,2)=8 > 4 -> 1 + dfs(1,2) = 2.  OK.
-  (1,2) = 1.  (0,2) = 2.  (0,1) = 1.  (1,0) = 2 (9).  (0,0) = 1.
-  (1,1)=6: (0,1)=9 -> 1+1 = 2.  (0,0)=9 -> 2.  (1,2)=8 -> 2.  (2,1)=1 no.  -> 2.
-  (2,0)=1: (1,0)=6 -> 1+dfs(1,0)=3!  dfs(1,0): (0,0)=9 -> 1+1 = 2.  so (2,0) = 1+2 = 3.
-  (2,1)=1: (1,1)=6 -> 1+2 = 3.  (2,2)=1: (1,2)=8 -> 1+1 = 2.
-  best = 3?  Expected 4 (1,2,6,9: (2,0)=1 -> (1,0)=6 -> (0,0)=9 = 3; (2,1)=1 -> (1,1)=6 -> (0,1)=9 = 3;
-  (2,2)=1 -> (1,2)=8 = 2... the longest: (2,0) 1 -> (1,0) 6 -> (0,0) 9 = 3?  But expected 4!
-  Path 1,2,6,9: (2,1)=1? no — (2,0)=1 -> (1,0)=6 -> (0,0)=9: 3.  Hmm the known answer for
-  [[9,9,4],[6,6,8],[2,1,1]] is 4: 1->2? there's no 2.  Actually path: (2,1)=1 -> (1,1)=6 -> (0,1)=9: 3.
-  Wait the known answer IS 4: (2,1)=1, (2,2)=1? no.  path (2,1) 1 -> (1,1) 6 -> (0,1) 9 = 3.
-  Let me recompute: matrix = [[9,9,4],[6,6,8],[2,1,1]].  Longest: (2,0)=2 -> (1,0)=6 -> (0,0)=9 = 3.
-  Hmm (2,1)=1 -> (1,1)=6 -> (0,1)=9 = 3.  (1,2)=8 -> (0,2)=4? 4<8 no.  8 has no bigger neighbor -> 1.
-  Actually the official answer is 4: path (2,1) 1 → (1,1) 6 → (0,1) 9? that's 3.  OH — (2,0)=2?
-  The example is [[9,9,4],[6,6,8],[2,1,1]] with answer 4 — path: (2,0)=2? no it's 2? (2,0)=2!
-  Wait the matrix row 3 is [2,1,1] — so (2,0)=2.  Path: (2,0)=2 -> (1,0)=6 -> (0,0)=9 = 3? 
-  (2,0)=2 -> (2,1)=1 no.  Hmm... official: 1→2→6→9: (2,1)=1 -> (2,0)=2 -> (1,0)=6 -> (0,0)=9 = 4 ✓
-  My earlier trace used (2,0)=1 — it's actually 2!  With (2,0)=2: dfs(2,0) = 1+dfs(1,0) = 1+2 = 3;
-  dfs(2,1)=1: neighbors (2,0)=2 > 1 -> 1+3 = 4 ✓
-Output: 4 ✓
+Cells with no strictly greater neighbors:
+  dfs(0,0) = 1 (value 9)
+  dfs(0,1) = 1 (value 9)
+  dfs(1,2) = 1 (value 8)
+
+Remaining cells evaluated via memoized recursion:
+  dfs(0,2) [4]: neighbors (0,1)=9, (1,2)=8 -> 1 + max(1, 1) = 2
+  dfs(1,0) [6]: neighbor  (0,0)=9          -> 1 + dfs(0,0)  = 2
+  dfs(1,1) [6]: neighbors (0,1)=9, (1,2)=8 -> 1 + max(1, 1) = 2
+  dfs(2,0) [2]: neighbor  (1,0)=6          -> 1 + dfs(1,0)  = 3
+  dfs(2,1) [1]: neighbors (2,0)=2, (1,1)=6 -> 1 + max(3, 2) = 4
+  dfs(2,2) [1]: neighbor  (1,2)=8          -> 1 + dfs(1,2)  = 2
+
+Maximum across all cells: dfs(2,1) = 4  (path: (2,1)=1 -> (2,0)=2 -> (1,0)=6 -> (0,0)=9)
+Output: 4
 ```
 
 ## Complexity
 
-**Time.** Each cell once:
+**Time.** Each cell is computed once and inspects at most four orthogonal neighbors:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** Cache + recursion:
+**Space.** The memoization table and recursion stack each require space proportional to the number of cells:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why is memoization safe (no cycles)?" Strictly-increasing steps can't loop — every move increases the value, so the DFS is a DAG and the cache is exact.
+- **Topological sort (Kahn's algorithm):** Computing the out-degree (or in-degree) of each cell in the strictly increasing DAG and peeling layers iteratively via BFS computes the same longest path length in $O(m \cdot n)$ time without recursion.
+- **Acyclicity and memoization safety:** Because every valid transition satisfies `matrix[ni][nj] > matrix[i][j]`, no path can revisit a cell. The induced graph is strictly acyclic, so memoization requires no separate cycle-detection state and every cached entry is exact.

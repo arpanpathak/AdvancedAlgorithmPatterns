@@ -1,13 +1,13 @@
 # 4.12 Reverse Nodes In K Groups
 
 > **Source:** [`src/main/kotlin/linkedlist/ReverseNodesInKGroups.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/ReverseNodesInKGroups.kt)
-> **Pattern:** block reversal with group pointers · **Core page**
+> **Pattern:** Bounded block reversal with boundary stitching · **Core page**
 
 ## The Problem
 
-Reverse the nodes of a linked list **k at a time**; a trailing partial group stays as-is.
+Given the head of a singly linked list and a positive integer $k$, reverse the nodes of the list $k$ at a time and return the modified list. When the count of remaining nodes is indivisible by $k$, leave the trailing partial group in its original order.
 
-- Constraints: $1 \le k \le n \le 5000$.
+- **Constraints:** $1 \le k \le n \le 5000$.
 
 ## Examples
 
@@ -16,15 +16,21 @@ Input:  head = [1,2,3,4,5], k = 2   -> Output: [2,1,4,3,5]
 Input:  head = [1,2,3,4,5], k = 3   -> Output: [3,2,1,4,5]
 ```
 
-## Intuition — find the group's end, reverse the group, stitch
+<figure>
+<img src="../figures/ch04_reverse_nodes_in_k_groups.svg" alt="Reverse Nodes In K Groups diagram"/>
+</figure>
 
-The [4.1](reverse-linked-list.md) reversal applied per group, with `start`/`end` framing each block:
+## Intuition: Probe, Reverse, and Stitch
+
+A baseline that reverses each $k$-node block recursively consumes $O(n / k)$ call-stack frames, failing strict $O(1)$-space requirements when $k$ is small. Reversing eagerly without first checking whether $k$ nodes remain is even worse: if a trailing block has fewer than $k$ nodes, the algorithm must reverse that partial block a second time to undo the mutation.
+
+This problem generalizes full-list reversal ([4.1](reverse-linked-list.md)) and pairwise swapping ([4.11](swap-nodes-in-pairs.md)) to fixed-size contiguous blocks in $O(1)$ space. A sentinel `dummy` node precedes `head`, and two boundary pointers frame each candidate block: `start` points to the node immediately **before** the block, while `end` probes $k$ steps forward to locate the **final** node of the block:
 
 ```
 dummy -> head.  start = end = dummy
 
 while end.next != null:
-    advance end k steps (or bail: not enough nodes)
+    advance end k steps (or return if fewer than k nodes remain)
     nextGroupStart = end.next
     (newStart, newEnd) = reverse(start.next, end)   # reverse inside the group
     start.next = newStart                           # stitch front
@@ -33,15 +39,42 @@ while end.next != null:
 return dummy.next
 ```
 
-**Why `end` advanced k steps first?** The group's boundaries must be known *before* reversing — if fewer than k nodes remain, `end` hits null and the tail stays untouched. The k-step probe is the "is there a full group?" check.
+<figure>
+<img src="../figures/ch04_reverse_nodes_in_k_groups_stitch.svg" alt="Reverse Nodes in k-Groups lookahead probe and boundary stitching diagram"/>
+</figure>
 
-**Why reverse with a `(newStart, newEnd)` pair?** The group's new head (old tail) connects forward; the group's new tail (old head) connects to the next group. One reverse returns both — the [4.1](reverse-linked-list.md) engine with its boundary stitches.
+**Lookahead probing:** Advancing `end` by $k$ hops before mutating any pointer verifies that a complete $k$-node block exists. If `end` becomes `null` during the probe, fewer than $k$ nodes remain and the algorithm returns `dummy.next` immediately, leaving the trailing suffix untouched with zero rollback work.
 
-## Approach 1 — Recursive (reverse k, recurse on the rest)
+**Boundary stitching with `(newStart, newEnd)`:** Saving `nextGroupStart = end.next` before reversing the subchain `[start.next, end]` preserves reachability of the remainder of the list. Reversing the block converts `end` into `newStart` and `start.next` into `newEnd`. Assigning `start.next = newStart` and `newEnd.next = nextGroupStart` reconnects both seams, and setting `start = end = newEnd` restores the framing invariant for the next block.
 
-Clean, but O(n/k) recursion frames.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Iterative block reversal (the repo's version)
+Framing each candidate block between `start` (predecessor) and `end` (the $k$-th node ahead) separates verification from mutation: lookahead probing guarantees $k$ full nodes before reversing, and returning `(newStart, newEnd)` stitches both seams in $O(1)$ space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Seam Preservation and Termination Guard</span>
+
+Always save `nextGroupStart = end.next` before calling `reverse(start.next, end)`, because reversing the block overwrites `end.next`. Inside `reverse`, terminate on `prev !== tail` (reference inequality) rather than `curr != null` so reversal stops strictly at the block boundary `tail`.
+
+</div>
+
+### State Progression
+
+Tracing `head = [1, 2, 3, 4, 5]` with $k = 3$:
+
+| Block | `start` | Probe `end` (3 hops) | `nextGroupStart` | Reversed `(newStart, newEnd)` | List from `dummy.next` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `dummy` | `3` (valid) | `4` | `(3, 1)` | `3 -> 2 -> 1 -> 4 -> 5` |
+| 2 | `1` | `4 -> 5 -> null` (short) | `-` | None (exit immediately) | `3 -> 2 -> 1 -> 4 -> 5` |
+
+## Approach 1: Recursive Group Reversal
+
+A recursive formulation probes $k$ nodes ahead, reverses the current block, and sets the old head's `next` pointer to the recursive result on the remainder of the list. Although concise, it consumes $O(n / k)$ call-stack frames.
+
+## Approach 2: Iterative Block Reversal (Optimal, $O(1)$ Space)
 
 ```kotlin
 class ReverseNodesInKGroups {
@@ -227,69 +260,131 @@ def reverse_k_group(head: Optional["ListNode"], k: int) -> Optional["ListNode"]:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    next: Option<NodeIndex>,
+}
+
+struct ListArena {
+    nodes: Vec<Node>,
+}
+
+impl ListArena {
+    fn alloc(&mut self, val: i32, next: Option<NodeIndex>) -> NodeIndex {
+        let idx = self.nodes.len();
+        self.nodes.push(Node { val, next });
+        idx
+    }
+
+    fn reverse_k_group(&mut self, head: Option<NodeIndex>, k: usize) -> Option<NodeIndex> {
+        if head.is_none() || k <= 1 {
+            return head;
+        }
+
+        let dummy = self.alloc(0, head);
+        let mut start = dummy;
+
+        loop {
+            let mut end = Some(start);
+            for _ in 0..k {
+                end = end.and_then(|i| self.nodes[i].next);
+                if end.is_none() {
+                    return self.nodes[dummy].next;
+                }
+            }
+
+            let tail = end.unwrap();
+            let next_group = self.nodes[tail].next;
+            let first = self.nodes[start].next.unwrap();
+
+            let mut prev = None;
+            let mut cur = Some(first);
+            while prev != Some(tail) {
+                let idx = cur.unwrap();
+                let next = self.nodes[idx].next;
+                self.nodes[idx].next = prev;
+                prev = Some(idx);
+                cur = next;
+            }
+
+            self.nodes[start].next = Some(tail);
+            self.nodes[first].next = next_group;
+            start = first;
+        }
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 impl Solution {
     /// @param head list head
     /// @param k    group size
     /// @return     head with each k-group reversed
-    pub fn reverse_k_group(head: Option<Box<ListNode>>, k: i32) -> Option<Box<ListNode>> {
-        let mut dummy = Box::new(ListNode::new(0));
-        dummy.next = head;
-        let mut start = &mut dummy;
-
-        loop {
-            // probe: does a full k-group remain?
-            let mut end = &start.clone().next;
-            for _ in 0..k {
-                end = match end { Some(n) => &n.next, None => return dummy.next };
+    pub fn reverse_k_group(mut head: Option<Box<ListNode>>, k: i32) -> Option<Box<ListNode>> {
+        let mut cur = &mut head;
+        for _ in 0..k {
+            if let Some(node) = cur {
+                cur = &mut node.next;
+            } else {
+                return head;
             }
-            // (Rust ownership makes the iterative stitch verbose; the
-            //  recursive version below is the idiomatic spelling)
         }
+
+        let mut prev = Self::reverse_k_group(cur.take(), k);
+        for _ in 0..k {
+            if let Some(mut node) = head {
+                head = node.next.take();
+                node.next = prev;
+                prev = Some(node);
+            }
+        }
+        prev
     }
 }
-
-// The recursive spelling (same algorithm, cleaner in Rust):
-//   if fewer than k nodes remain, return head
-//   else reverse the first k, then head.next = reverse_k_group(rest, k)
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `head = [1,2,3,4,5]`, `k = 3`.
 
 ```
-dummy -> 1 -> 2 -> 3 -> 4 -> 5.  start = end = dummy
+Initial:   dummy -> 1 -> 2 -> 3 -> 4 -> 5 -> null,  start = end = dummy
 
-probe: end walks to 3.  nextGroup = 4.
-reverse [1,2,3]: prev walks 1<-2<-3.  newTail = 1.
-stitch: start.next = 3.  1.next = 4.  list: dummy -> 3 -> 2 -> 1 -> 4 -> 5.
-start = end = 1.
+Group 1:   probe 3 steps -> end = 3, nextGroupStart = 4
+           reverse [1,2,3] -> newStart = 3, newEnd = 1  (3 -> 2 -> 1)
+           stitch: start.next = 3, 1.next = 4
+           list:   dummy -> 3 -> 2 -> 1 -> 4 -> 5 -> null
+           advance: start = end = 1
 
-probe: end walks 1->4->5, then end.next == null?  end = 5, next = null -> the loop's end.next
-       check: 5.next == null -> while ends? NO: after advancing, end = 5 which HAS a next? 
-       5.next == null -> next iteration of outer while: end.next == null -> exit.
+Group 2:   probe step 1 -> end = 4
+           probe step 2 -> end = 5
+           probe step 3 -> end = null -> fewer than 3 nodes remain, return dummy.next
 
-Output: 3 -> 2 -> 1 -> 4 -> 5 ✓
+Output:    3 -> 2 -> 1 -> 4 -> 5
 ```
 
-The probe-then-reverse rhythm: the k-step `end` walk both *finds* the group and *validates* it (null = bail, tail intact). The reverse returns the group's new ends; the two stitches (front from `start`, back to `nextGroupStart`) splice it into the list. `k=2` on the same list: groups `[1,2]`, `[3,4]`, tail 5 → `[2,1,4,3,5]` ✓.
+Each iteration follows a probe-then-reverse cycle: advancing `end` by $k$ nodes simultaneously locates the group tail and validates that a complete group exists. Reversing the bounded segment returns its new head and tail, which are spliced between `start` and `nextGroupStart`. For `k = 2` on the same list, the blocks `[1,2]` and `[3,4]` are reversed while the single trailing node `5` remains unchanged, yielding `[2,1,4,3,5]`.
 
 ## Complexity
 
-**Time.** Two passes per node (probe + reverse):
+**Time.** Each node is visited once during the $k$-step probe and at most once during the in-place reversal:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Pointers only:
+**Space.** The iterative algorithm uses a constant number of pointer variables:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Swap Nodes In Pairs** ([4.11](swap-nodes-in-pairs.md)) — the k=2 special case.
-- **Reverse Linked List** ([4.1](reverse-linked-list.md)) — the per-group engine.
-- **Interview follow-up:** "Why the `prev !== tail` stop in reverse?" The reverse must stop *exactly at the group's tail* — not the list's end. Comparing `prev` to the captured `tail` node (identity, not value) bounds the reversal to the group; `newEnd = old head` carries the seam for the back-stitch.
+- **Swap Nodes in Pairs ([4.11](swap-nodes-in-pairs.md)):** The specialized case where $k = 2$.
+- **Reverse Linked List ([4.1](reverse-linked-list.md)):** The underlying pointer-reversal loop applied to each bounded block.
+- **Termination condition `prev !== tail`:** The helper function must halt immediately after reversing the group's tail rather than continuing to the end of the entire list. Comparing node identity (`prev !== tail` rather than value equality) restricts reversal to the exact $k$-node segment, while retaining the original head as `newEnd` provides the attachment point for `nextGroupStart`.

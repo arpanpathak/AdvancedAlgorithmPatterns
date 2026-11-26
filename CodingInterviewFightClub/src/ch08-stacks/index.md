@@ -1,12 +1,14 @@
-# Chapter 8 — Stacks & Queues
+# Chapter 8: Stacks and Queues
+
+<img class="plate" src="../art/ch08-plate.svg" alt="Chapter 08 cover plate">
 
 > **Source:** `src/main/kotlin/stack/` (plus `queues/` and `queueu/`)
 >
-> **Master idea:** a stack is *"the most recent thing first"* (LIFO) and a queue is *"the oldest thing first"* (FIFO). Stack problems are almost always one of three moves: *match pairs*, *carry state down*, or — the big one — *maintain a monotonic sequence*.
+> **Master idea:** A stack enforces last-in, first-out (LIFO) ordering, whereas a queue enforces first-in, first-out (FIFO) ordering. Stack algorithms predominantly rely on three structural techniques: matching paired delimiters, maintaining auxiliary state alongside stored elements, and preserving a monotonic sequence.
 >
-> **Prerequisites:** arrays, and the queue/BFS intuition from [Chapter 5](../ch05-trees/index.md) — the queue half of this chapter is where BFS gets its engine.
+> **Prerequisites:** Arrays, together with the queue and breadth-first search concepts introduced in [Chapter 5](../ch05-trees/index.md), where FIFO queues provide the traversal frontier.
 
-## Problems at a glance (this chapter's core set)
+## Problems at a Glance
 
 | # | Problem | Pattern | Complexity | Page |
 |---|---------|---------|------------|------|
@@ -17,7 +19,6 @@
 | 8.5 | Largest Rectangle In Histogram | monotonic stack + sentinel | $O(n)$ | [→](largest-rectangle-in-histogram.md) |
 | 8.6 | Evaluate Reverse Polish Notation | stack arithmetic | $O(n)$ | [→](evaluate-reverse-polish-notation.md) |
 | 8.7 | Remove K Digits | monotonic stack + greedy | $O(n)$ | [→](remove-k-digits.md) |
-
 | 8.8 | Decode String | recursion with a shared index | $O(len)$ | [→](decode-string.md) |
 | 8.9 | Longest Valid Parentheses | stack of indices + base | $O(n)$ | [→](longest-valid-parentheses.md) |
 | 8.10 | Basic Calculator II | pending-term scan | $O(n)$ | [→](basic-calculator-ii.md) |
@@ -39,8 +40,9 @@
 | 8.26 | Sum Of Subarray Ranges | max-sum minus min-sum | $O(n)$ | [→](sum-of-subarray-ranges.md) |
 | 8.27 | Buildings With An Ocean View | right-to-left max | $O(n)$ | [→](buildings-with-an-ocean-view.md) |
 | 8.28 | Minimum Operations To Convert All Elements To Zero | monotonic difference | $O(n)$ | [→](minimum-operations-to-convert-all-elements-to-zero.md) |
-## The rest of the stack/ directory
 
-`src/main/kotlin/stack/` is deep: more monotonic-stack classics (Next Greater Element I, Sum Of Subarray Minimums/Ranges, Online Stock Span, Buildings With An Ocean View, Number Of Visible People In A Queue), string-stack hybrids (Minimum Remove To Make Valid Parentheses, Remove Duplicate Letters, Smallest Subsequence Of Distinct Characters, Remove Stars From String, Longest Valid Parentheses), and design puzzles (MinStack variants, Flatten Nested List Iterator, Design A Stack With Increment Operations, Exclusive Time Of Functions). The repo also has `queues/` with FIFO implementations used by the BFS pages in earlier chapters.
+## Additional Implementations in `stack/`
 
-New pages are appended to the table above as they're written.
+The [`src/main/kotlin/stack/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/stack/) directory contains further implementations across three categories: monotonic-stack problems (Next Greater Element I, Sum Of Subarray Minimums and Ranges, Online Stock Span, Buildings With An Ocean View, and Number Of Visible People In A Queue), string-and-stack hybrids (Minimum Remove To Make Valid Parentheses, Remove Duplicate Letters, Smallest Subsequence Of Distinct Characters, Remove Stars From String, and Longest Valid Parentheses), and data-structure design problems (MinStack variants, Flatten Nested List Iterator, Design A Stack With Increment Operations, and Exclusive Time Of Functions). The repository also includes `queues/` with FIFO implementations used by the breadth-first search algorithms in earlier chapters.
+
+Additional pages are appended to the summary table above as they are completed.

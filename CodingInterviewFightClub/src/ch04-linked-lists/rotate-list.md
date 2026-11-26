@@ -1,13 +1,13 @@
 # 4.16 Rotate List
 
-> **Source**: [`src/main/kotlin/linkedlist/RotateList.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/RotateList.kt)
-> **Pattern**: circularize + cut · **Core page**
+> **Source:** [`src/main/kotlin/linkedlist/RotateList.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/RotateList.kt)
+> **Pattern:** Circularization and modular split · **Core page**
 
 ## The Problem
 
-Rotate the list right by `k` positions.
+Given the head of a singly linked list and a non-negative integer $k$, rotate the list to the right by $k$ places and return the new head.
 
-- Constraints: n ≤ 500; k ≤ 2×10⁹.
+- **Constraints:** $0 \le n \le 500$; $0 \le k \le 2 \times 10^9$.
 
 ## Examples
 
@@ -16,9 +16,19 @@ Input:  head = [1,2,3,4,5], k = 2   -> Output: [4,5,1,2,3]
 Input:  head = [0,1,2], k = 4       -> Output: [2,0,1]
 ```
 
-## Intuition — make it circular, then cut at the rotation point
+<figure>
+<img src="../figures/ch04_rotate_list.svg" alt="Rotate List diagram"/>
+</figure>
 
-Find the length and tail; `rotations = k % length`; link tail→head; walk `length - rotations` steps and break — the new head is there:
+## Intuition: Forming a Ring and Cutting at the Rotation Point
+
+A baseline that moves the tail node to the front one step at a time scans $O(n)$ nodes per rotation, requiring $O(n \cdot k)$ time; with $k \le 2 \times 10^9$, this times out immediately. Even after reducing $k \bmod n$, repeated single-step shifts still take $O(n^2)$ time.
+
+Rotating a list of length $L$ to the right by $k$ positions is structurally equivalent to moving the final $r = k \bmod L$ nodes as an intact block to the front of the list. Because a singly linked list lacks random access, the optimal algorithm performs this block move in two linear passes by temporarily closing the list into a ring and cutting it at the exact split boundary:
+
+1. **Measure and locate `tail`:** Walk from `head` to `tail` to compute `length` ($L$) in one pass.
+2. **Modular reduction:** Compute `rotations = k % length` ($r$). If $r = 0$, the list is unchanged and returns `head` immediately.
+3. **Circularize and cut:** Link `tail.next = head` to form a cycle of length $L$. The new tail resides at 0-based index $L - r - 1$ from `head` (requiring `length - rotations - 1` hops). Saving `newHead = newTail.next` and severing `newTail.next = null` restores a valid acyclic list:
 
 ```kotlin
 var length = 1
@@ -38,13 +48,39 @@ newTail?.next = null              // cut
 return newHead
 ```
 
-**Why `k % length`?** Rotating by the full length returns the original — the modulo drops the redundant laps. The [3.x](../ch03-arrays/pattern-primer.md) rotation trick, on a list.
+**Modular reduction invariant:** Every $L$ right-rotations restore the exact original ordering, analogous to modular array rotation in [Chapter 3](../ch03-arrays/pattern-primer.md). Reducing $k \bmod L$ bounds the effective shift to $[0, L - 1]$ and guarantees that the second traversal visits strictly fewer than $L$ nodes, keeping total work $O(L)$ independent of $k$.
 
-## Approach 1 — Move the tail k times (O(nk))
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Rotate one step per k: correct, slow.
+Linking `tail.next = head` turns right rotation by $r = k \bmod L$ into a single ring cut after $L - r$ nodes: `newTail` sits at offset $L - r - 1$, `newHead = newTail.next`, and `newTail.next = null` completes the rotation in $O(n)$ time and $O(1)$ space.
 
-## Approach 2 — Circularize + cut (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Empty List, `rotations == 0`, and Forgetting to Cut</span>
+
+Guard `head == null` (and optionally `head.next == null`) before computing `k % length` to prevent division by zero. Check `rotations == 0` **before** linking `tail.next = head`; otherwise a full-revolution shift would leave the list permanently cyclic. Always sever `newTail.next = null` after capturing `newHead`.
+
+</div>
+
+### State Progression
+
+Tracing `head = [1, 2, 3, 4, 5]` with $k = 2$ ($L = 5$, $r = 2 \bmod 5 = 2$, `steps = 5 - 2 = 3`):
+
+| Phase | State / Pointer Position | List Topology |
+| :--- | :--- | :--- |
+| 1. Measure | `length = 5`, `tail = 5` | `1 -> 2 -> 3 -> 4 -> 5 -> null` |
+| 2. Reduce | `rotations = 2 % 5 = 2` (non-zero) | Proceed to circularize |
+| 3. Circularize | `5.next = 1` | Ring `1 -> 2 -> 3 -> 4 -> 5 -> 1` |
+| 4. Locate `newTail` | Advance `steps - 1 = 2` hops from `1` -> `newTail = 3` | `newHead = 3.next = 4` |
+| 5. Cut | `3.next = null` | `4 -> 5 -> 1 -> 2 -> 3 -> null` |
+
+## Approach 1: Repeated Single-Step Tail Movement ($O(n \cdot k)$)
+
+Moving the tail node to the front one position at a time for $k$ iterations requires scanning to the penultimate node on each step. Without modular reduction, this takes $O(n \cdot k)$ time and times out for large $k$; even with modular reduction, it degrades to $O(n^2)$ in the worst case.
+
+## Approach 2: Circularize and Cut (Optimal, $O(n)$)
 
 ```kotlin
 class RotateList {
@@ -173,62 +209,117 @@ def rotate_right(head: Optional["ListNode"], k: int) -> Optional["ListNode"]:
 ```
 
 ```rust
-impl Solution {
-    /// @param head list head
-    /// @param k    rotations
-    /// @return     rotated list head
-    pub fn rotate_right(mut head: Option<Box<ListNode>>, k: i32) -> Option<Box<ListNode>> {
-        if head.is_none() { return None; }
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
 
-        let mut len = 0;
-        let mut tail = &mut head;
-        while let Some(n) = tail.as_mut() {
-            len += 1;
-            tail = &mut n.next;
+struct Node {
+    val: i32,
+    next: Option<NodeIndex>,
+}
+
+struct ListArena {
+    nodes: Vec<Node>,
+}
+
+impl ListArena {
+    fn rotate_right(&mut self, head: Option<NodeIndex>, k: usize) -> Option<NodeIndex> {
+        let head_idx = head?;
+        let mut length = 1;
+        let mut tail = head_idx;
+        while let Some(next) = self.nodes[tail].next {
+            tail = next;
+            length += 1;
         }
-        let rotations = k % len;
-        if rotations == 0 { return head; }
 
-        // circularize: tail.next = head
-        if let Some(t) = tail { t.next = head.clone(); }
-
-        let cut_at = len - rotations;
-        let mut cur = &mut head;
-        for _ in 1..cut_at {
-            cur = &mut cur.as_mut().unwrap().next;
+        let rotations = k % length;
+        if rotations == 0 {
+            return Some(head_idx);
         }
-        let new_head = cur.as_mut().unwrap().next.take();
+
+        self.nodes[tail].next = Some(head_idx);
+        let mut new_tail = head_idx;
+        for _ in 1..(length - rotations) {
+            new_tail = self.nodes[new_tail].next.unwrap();
+        }
+
+        let new_head = self.nodes[new_tail].next;
+        self.nodes[new_tail].next = None;
         new_head
     }
 }
 ```
 
-## Dry run
+```rust
+// LeetCode Rust Signature
+impl Solution {
+    /// @param head list head
+    /// @param k    rotations
+    /// @return     rotated list head
+    pub fn rotate_right(mut head: Option<Box<ListNode>>, k: i32) -> Option<Box<ListNode>> {
+        let mut len = 0;
+        let mut cur = head.as_ref();
+        while let Some(node) = cur {
+            len += 1;
+            cur = node.next.as_ref();
+        }
+        if len <= 1 {
+            return head;
+        }
 
-**Input:** `head = [1,2,3,4,5], k = 2`.
+        let rotations = (k as usize) % len;
+        if rotations == 0 {
+            return head;
+        }
+
+        let mut split = &mut head;
+        for _ in 1..(len - rotations) {
+            split = &mut split.as_mut().unwrap().next;
+        }
+        let mut new_head = split.as_mut().unwrap().next.take();
+
+        let mut tail = &mut new_head;
+        while let Some(node) = tail {
+            if node.next.is_none() {
+                node.next = head;
+                break;
+            }
+            tail = &mut node.next;
+        }
+        new_head
+    }
+}
+```
+
+## Dry Run
+
+**Input:** `head = [1,2,3,4,5]`, `k = 2`.
 
 ```
-length=5, tail=5.  rotations = 2.  tail.next = head -> circular.
-steps = 5-2 = 3.  newTail: 1 -> 2 -> 3 (steps 3->2->1).
-newHead = 3.next = 4.  newTail.next = null.
-Output: 4->5->1->2->3 ✓
+Pass 1:     length = 5, tail = 5
+Modulo:     rotations = 2 % 5 = 2
+Link ring:  5.next = 1  (circular: 1 -> 2 -> 3 -> 4 -> 5 -> 1 -> ...)
+Walk cut:   steps = 5 - 2 = 3; newTail advances from 1 -> 2 -> 3 (steps: 3 -> 2 -> 1)
+Split:      newHead = 3.next = 4; 3.next = null
+Output:     4 -> 5 -> 1 -> 2 -> 3 -> null
 ```
+
+Linking the original tail `5` to `1` eliminates the need to maintain separate references to both the prefix and suffix during traversal. Stopping at node `3` separates the list into the rotated head `4 -> 5 -> 1 -> 2 -> 3` with zero node allocations.
 
 ## Complexity
 
-**Time.** Length + cut:
+**Time.** One full traversal to find the length and tail, followed by at most $n - 1$ steps to reach the new tail:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Pointers:
+**Space.** Only a constant number of integer counters and node pointers are maintained:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Rotate Array** — the array twin (reverse-triple trick).
-- **Interview follow-up:** "Why does the modulo matter?" k can exceed n hugely — each full lap returns the list unchanged. `k % length` is the effective shift; skipping the laps keeps the cut walk ≤ n.
+- **Rotate Array:** Performs the equivalent cyclic shift on contiguous memory using three in-place sub-array reversals in $O(n)$ time and $O(1)$ space.
+- **Importance of modular reduction:** Because $k$ may exceed $n$ by several orders of magnitude, omitting `k % length` causes redundant traversals around the ring. Computing the remainder reduces the cut walk to strictly fewer than $n$ steps regardless of how large $k$ is.

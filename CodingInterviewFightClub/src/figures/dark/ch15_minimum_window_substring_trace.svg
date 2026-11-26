@@ -1,0 +1,244 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" width="800" height="440" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Minimum Window Substring: Expand-Contract Cycles and formed Transitions">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="438" rx="12" />
+  <text class="title" x="28" y="34">Minimum Window Substring: Expand-Contract Cycles and formed Transitions</text>
+  <text class="sub" x="28" y="54">Tracking threshold crossings on s = "ADOBECODEBANC", t = "ABC" to isolate "BANC"</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="90">Target t = "ABC"  (targetMap = {A:1, B:1, C:1}, required = 3)</text>
+  <text class="small muted" x="113" y="114" text-anchor="middle">0</text>
+  <text class="small muted" x="159" y="114" text-anchor="middle">1</text>
+  <text class="small muted" x="205" y="114" text-anchor="middle">2</text>
+  <text class="small muted" x="251" y="114" text-anchor="middle">3</text>
+  <text class="small muted" x="297" y="114" text-anchor="middle">4</text>
+  <text class="small muted" x="343" y="114" text-anchor="middle">5</text>
+  <text class="small muted" x="389" y="114" text-anchor="middle">6</text>
+  <text class="small muted" x="435" y="114" text-anchor="middle">7</text>
+  <text class="small muted" x="481" y="114" text-anchor="middle">8</text>
+  <text class="small muted" x="527" y="114" text-anchor="middle">9</text>
+  <text class="small muted" x="573" y="114" text-anchor="middle">10</text>
+  <text class="small muted" x="619" y="114" text-anchor="middle">11</text>
+  <text class="small muted" x="665" y="114" text-anchor="middle">12</text>
+  <text class="monob muted" x="28" y="143">Expand 1</text>
+  <rect class="c-blue" x="92" y="124" width="42" height="28" rx="5" />
+  <text class="monob" x="113" y="143" text-anchor="middle">A</text>
+  <rect class="c-blue" x="138" y="124" width="42" height="28" rx="5" />
+  <text class="monob" x="159" y="143" text-anchor="middle">D</text>
+  <rect class="c-blue" x="184" y="124" width="42" height="28" rx="5" />
+  <text class="monob" x="205" y="143" text-anchor="middle">O</text>
+  <rect class="c-blue" x="230" y="124" width="42" height="28" rx="5" />
+  <text class="monob" x="251" y="143" text-anchor="middle">B</text>
+  <rect class="c-blue" x="276" y="124" width="42" height="28" rx="5" />
+  <text class="monob" x="297" y="143" text-anchor="middle">E</text>
+  <rect class="c-blue" x="322" y="124" width="42" height="28" rx="5" />
+  <text class="monob" x="343" y="143" text-anchor="middle">C</text>
+  <rect class="c-gray" x="368" y="124" width="42" height="28" rx="5" />
+  <text class="monob" x="389" y="143" text-anchor="middle">O</text>
+  <rect class="c-gray" x="414" y="124" width="42" height="28" rx="5" />
+  <text class="monob" x="435" y="143" text-anchor="middle">D</text>
+  <rect class="c-gray" x="460" y="124" width="42" height="28" rx="5" />
+  <text class="monob" x="481" y="143" text-anchor="middle">E</text>
+  <rect class="c-gray" x="506" y="124" width="42" height="28" rx="5" />
+  <text class="monob" x="527" y="143" text-anchor="middle">B</text>
+  <rect class="c-gray" x="552" y="124" width="42" height="28" rx="5" />
+  <text class="monob" x="573" y="143" text-anchor="middle">A</text>
+  <rect class="c-gray" x="598" y="124" width="42" height="28" rx="5" />
+  <text class="monob" x="619" y="143" text-anchor="middle">N</text>
+  <rect class="c-gray" x="644" y="124" width="42" height="28" rx="5" />
+  <text class="monob" x="665" y="143" text-anchor="middle">C</text>
+  <text class="small muted" x="92" y="168">formed=3: valid [0..5] "ADOBEC" (len 6) -&gt; record best=6</text>
+  <text class="monob muted" x="28" y="199">Contract 1</text>
+  <rect class="c-gray" x="92" y="180" width="42" height="28" rx="5" />
+  <text class="monob" x="113" y="199" text-anchor="middle">A</text>
+  <rect class="c-amber" x="138" y="180" width="42" height="28" rx="5" />
+  <text class="monob" x="159" y="199" text-anchor="middle">D</text>
+  <rect class="c-amber" x="184" y="180" width="42" height="28" rx="5" />
+  <text class="monob" x="205" y="199" text-anchor="middle">O</text>
+  <rect class="c-amber" x="230" y="180" width="42" height="28" rx="5" />
+  <text class="monob" x="251" y="199" text-anchor="middle">B</text>
+  <rect class="c-amber" x="276" y="180" width="42" height="28" rx="5" />
+  <text class="monob" x="297" y="199" text-anchor="middle">E</text>
+  <rect class="c-amber" x="322" y="180" width="42" height="28" rx="5" />
+  <text class="monob" x="343" y="199" text-anchor="middle">C</text>
+  <rect class="c-gray" x="368" y="180" width="42" height="28" rx="5" />
+  <text class="monob" x="389" y="199" text-anchor="middle">O</text>
+  <rect class="c-gray" x="414" y="180" width="42" height="28" rx="5" />
+  <text class="monob" x="435" y="199" text-anchor="middle">D</text>
+  <rect class="c-gray" x="460" y="180" width="42" height="28" rx="5" />
+  <text class="monob" x="481" y="199" text-anchor="middle">E</text>
+  <rect class="c-gray" x="506" y="180" width="42" height="28" rx="5" />
+  <text class="monob" x="527" y="199" text-anchor="middle">B</text>
+  <rect class="c-gray" x="552" y="180" width="42" height="28" rx="5" />
+  <text class="monob" x="573" y="199" text-anchor="middle">A</text>
+  <rect class="c-gray" x="598" y="180" width="42" height="28" rx="5" />
+  <text class="monob" x="619" y="199" text-anchor="middle">N</text>
+  <rect class="c-gray" x="644" y="180" width="42" height="28" rx="5" />
+  <text class="monob" x="665" y="199" text-anchor="middle">C</text>
+  <text class="small muted" x="92" y="224">evict s[0]='A' -&gt; window[A]=0 &lt; 1 -&gt; formed=2 (stop)</text>
+  <text class="monob muted" x="28" y="255">Expand 2</text>
+  <rect class="c-gray" x="92" y="236" width="42" height="28" rx="5" />
+  <text class="monob" x="113" y="255" text-anchor="middle">A</text>
+  <rect class="c-purple" x="138" y="236" width="42" height="28" rx="5" />
+  <text class="monob" x="159" y="255" text-anchor="middle">D</text>
+  <rect class="c-purple" x="184" y="236" width="42" height="28" rx="5" />
+  <text class="monob" x="205" y="255" text-anchor="middle">O</text>
+  <rect class="c-purple" x="230" y="236" width="42" height="28" rx="5" />
+  <text class="monob" x="251" y="255" text-anchor="middle">B</text>
+  <rect class="c-purple" x="276" y="236" width="42" height="28" rx="5" />
+  <text class="monob" x="297" y="255" text-anchor="middle">E</text>
+  <rect class="c-purple" x="322" y="236" width="42" height="28" rx="5" />
+  <text class="monob" x="343" y="255" text-anchor="middle">C</text>
+  <rect class="c-purple" x="368" y="236" width="42" height="28" rx="5" />
+  <text class="monob" x="389" y="255" text-anchor="middle">O</text>
+  <rect class="c-purple" x="414" y="236" width="42" height="28" rx="5" />
+  <text class="monob" x="435" y="255" text-anchor="middle">D</text>
+  <rect class="c-purple" x="460" y="236" width="42" height="28" rx="5" />
+  <text class="monob" x="481" y="255" text-anchor="middle">E</text>
+  <rect class="c-purple" x="506" y="236" width="42" height="28" rx="5" />
+  <text class="monob" x="527" y="255" text-anchor="middle">B</text>
+  <rect class="c-purple" x="552" y="236" width="42" height="28" rx="5" />
+  <text class="monob" x="573" y="255" text-anchor="middle">A</text>
+  <rect class="c-gray" x="598" y="236" width="42" height="28" rx="5" />
+  <text class="monob" x="619" y="255" text-anchor="middle">N</text>
+  <rect class="c-gray" x="644" y="236" width="42" height="28" rx="5" />
+  <text class="monob" x="665" y="255" text-anchor="middle">C</text>
+  <text class="small muted" x="92" y="280">s[9]='B' (count 2), s[10]='A' -&gt; formed=3 [1..10] (len 10)</text>
+  <text class="monob muted" x="28" y="311">Contract 2</text>
+  <rect class="c-gray" x="92" y="292" width="42" height="28" rx="5" />
+  <text class="monob" x="113" y="311" text-anchor="middle">A</text>
+  <rect class="c-gray" x="138" y="292" width="42" height="28" rx="5" />
+  <text class="monob" x="159" y="311" text-anchor="middle">D</text>
+  <rect class="c-gray" x="184" y="292" width="42" height="28" rx="5" />
+  <text class="monob" x="205" y="311" text-anchor="middle">O</text>
+  <rect class="c-gray" x="230" y="292" width="42" height="28" rx="5" />
+  <text class="monob" x="251" y="311" text-anchor="middle">B</text>
+  <rect class="c-gray" x="276" y="292" width="42" height="28" rx="5" />
+  <text class="monob" x="297" y="311" text-anchor="middle">E</text>
+  <rect class="c-gray" x="322" y="292" width="42" height="28" rx="5" />
+  <text class="monob" x="343" y="311" text-anchor="middle">C</text>
+  <rect class="c-amber" x="368" y="292" width="42" height="28" rx="5" />
+  <text class="monob" x="389" y="311" text-anchor="middle">O</text>
+  <rect class="c-amber" x="414" y="292" width="42" height="28" rx="5" />
+  <text class="monob" x="435" y="311" text-anchor="middle">D</text>
+  <rect class="c-amber" x="460" y="292" width="42" height="28" rx="5" />
+  <text class="monob" x="481" y="311" text-anchor="middle">E</text>
+  <rect class="c-amber" x="506" y="292" width="42" height="28" rx="5" />
+  <text class="monob" x="527" y="311" text-anchor="middle">B</text>
+  <rect class="c-amber" x="552" y="292" width="42" height="28" rx="5" />
+  <text class="monob" x="573" y="311" text-anchor="middle">A</text>
+  <rect class="c-gray" x="598" y="292" width="42" height="28" rx="5" />
+  <text class="monob" x="619" y="311" text-anchor="middle">N</text>
+  <rect class="c-gray" x="644" y="292" width="42" height="28" rx="5" />
+  <text class="monob" x="665" y="311" text-anchor="middle">C</text>
+  <text class="small muted" x="92" y="336">evict D,O,B(2-&gt;1),E, then C(1-&gt;0) -&gt; formed=2 (stop)</text>
+  <text class="monob muted" x="28" y="367">Optimal</text>
+  <rect class="c-gray" x="92" y="348" width="42" height="28" rx="5" />
+  <text class="monob" x="113" y="367" text-anchor="middle">A</text>
+  <rect class="c-gray" x="138" y="348" width="42" height="28" rx="5" />
+  <text class="monob" x="159" y="367" text-anchor="middle">D</text>
+  <rect class="c-gray" x="184" y="348" width="42" height="28" rx="5" />
+  <text class="monob" x="205" y="367" text-anchor="middle">O</text>
+  <rect class="c-gray" x="230" y="348" width="42" height="28" rx="5" />
+  <text class="monob" x="251" y="367" text-anchor="middle">B</text>
+  <rect class="c-gray" x="276" y="348" width="42" height="28" rx="5" />
+  <text class="monob" x="297" y="367" text-anchor="middle">E</text>
+  <rect class="c-gray" x="322" y="348" width="42" height="28" rx="5" />
+  <text class="monob" x="343" y="367" text-anchor="middle">C</text>
+  <rect class="c-gray" x="368" y="348" width="42" height="28" rx="5" />
+  <text class="monob" x="389" y="367" text-anchor="middle">O</text>
+  <rect class="c-gray" x="414" y="348" width="42" height="28" rx="5" />
+  <text class="monob" x="435" y="367" text-anchor="middle">D</text>
+  <rect class="c-gray" x="460" y="348" width="42" height="28" rx="5" />
+  <text class="monob" x="481" y="367" text-anchor="middle">E</text>
+  <rect class="c-green" x="506" y="348" width="42" height="28" rx="5" />
+  <text class="monob" x="527" y="367" text-anchor="middle">B</text>
+  <rect class="c-green" x="552" y="348" width="42" height="28" rx="5" />
+  <text class="monob" x="573" y="367" text-anchor="middle">A</text>
+  <rect class="c-green" x="598" y="348" width="42" height="28" rx="5" />
+  <text class="monob" x="619" y="367" text-anchor="middle">N</text>
+  <rect class="c-green" x="644" y="348" width="42" height="28" rx="5" />
+  <text class="monob" x="665" y="367" text-anchor="middle">C</text>
+  <text class="small muted" x="92" y="392">s[12]='C' -&gt; formed=3; contract O,D,E -&gt; [9..12] "BANC" (len 4)</text>
+  <rect class="c-gray" x="28" y="398" width="744" height="30" rx="8" />
+  <text class="mono muted" x="44" y="418" font-size="11.7">Invariant: formed increments only when window[c] == target[c], and decrements only when leaving equality.</text>
+</svg>

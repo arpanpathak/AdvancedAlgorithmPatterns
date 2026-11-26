@@ -5,9 +5,9 @@
 
 ## The Problem
 
-All ways to break `s` into dictionary words (space-separated sentences).
+Given a string `s` and a dictionary of strings `wordDict`, return all possible ways to segment `s` into a sequence of space-separated dictionary words.
 
-- Constraints: length ≤ 20; words ≤ 1000.
+- Constraints: $1 \le |s| \le 20$; $|\text{wordDict}| \le 1000$.
 
 ## Examples
 
@@ -16,9 +16,22 @@ Input:  s = "catsanddog", wordDict = ["cat","cats","and","sand","dog"]
 Output: ["cats and dog","cat sand dog"]
 ```
 
-## Intuition — the [13.2](../ch13-tries/word-break.md) DP's witness: backtrack the splits
+<figure>
+<img src="../figures/ch12_word_break_ii.svg" alt="Word Break II diagram"/>
+</figure>
 
-At each index, try every dictionary word matching the prefix; recurse on the rest; concatenate:
+## Intuition: Backtracking Witness Generation over Dictionary Splits
+
+Unmemoized backtracking explores every dictionary-valid prefix cut from left to right. When an input contains many prefix factorizations that converge on an unsegmentable suffix (for example, `s = "aaaaaaaaaab"` with `wordDict = ["a", "aa", "aaa"]`), pure backtracking re-explores the failing suffix from index `start` exponentially many times before returning an empty list.
+
+The structural invariant that eliminates redundant suffix exploration is **suffix-indexed optimal substructure**: the set of all valid sentences for the suffix `s[start..n)` depends *only* on the starting index `start`, never on how the prefix `s[0..start)` was partitioned. Caching `memo[start]` as the complete list of valid suffix segmentations (including `[]` for dead-end suffixes) ensures each suffix index is solved at most once.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Whereas Word Break ([13.2](../ch13-tries/word-break.md)) computes a boolean reachability table, Word Break II lifts the same suffix recurrence into a witness generator: for every dictionary match `word = s[start..end)`, prepend `word` to every cached sentence in `memo[end]`. Caching empty lists `memo[start] = []` prunes repeated visits to dead-end suffixes in $O(1)$ time.
+
+</div>
 
 ```kotlin
 fun backtrack(start: Int, current: StringBuilder) {
@@ -38,13 +51,30 @@ fun backtrack(start: Int, current: StringBuilder) {
 }
 ```
 
-**Why try all matching prefixes?** Every dictionary word that matches the current position is a candidate split — the recursion enumerates all segmentations. The [13.2](../ch13-tries/word-break.md) feasibility check, turned into a witness generator.
+For `s = "catsanddog"` and `wordDict = ["cat", "cats", "and", "sand", "dog"]`, the memoized suffix table illustrates how both top-level prefixes share `memo[7]`:
 
-## Approach 1 — Naive recursion (the repo's version; exponential without memo)
+| Suffix Index `start` | Substring `s[start..]` | Matching Prefix Cuts | Recursive Dependency | Cached `memo[start]` |
+|----------------------|------------------------|----------------------|----------------------|----------------------|
+| `10` | `""` | Base case | None | `[""]` |
+| `7` | `"dog"` | `"dog"` (`7..10`) | `memo[10]` | `["dog"]` |
+| `4` | `"anddog"` | `"and"` (`4..7`) | `memo[7]` (cache hit) | `["and dog"]` |
+| `3` | `"sanddog"` | `"sand"` (`3..7`) | `memo[7]` (cache hit) | `["sand dog"]` |
+| `0` | `"catsanddog"` | `"cat"` (`0..3`), `"cats"` (`0..4`) | `memo[3]`, `memo[4]` | `["cat sand dog", "cats and dog"]` |
 
-## Approach 2 — Memoized sentence DP (optimal for repeated suffixes)
+<div class="callout warn">
+<span class="label">Base-case sentinel trap</span>
 
-`memo[i]` = sentences for `s[i..]`, computed once — the [2.0](../ch02-dynamic-programming/pattern-primer.md) memo pattern.
+In the memoized formulation, the base case `start == s.length` must return a one-element list containing the empty string `[""]`, *not* an empty list `[]`. An empty list `[]` represents an infeasible suffix (zero valid ways), which would cause the `for (suffix in solve(end))` loop to execute zero times and drop every valid sentence.
+
+</div>
+
+## Approach 1: Unmemoized Backtracking
+
+Pure backtracking explores every valid split from left to right without caching suffix results, as shown in the Kotlin implementation below. When multiple prefixes converge on the same suffix index, unmemoized recursion recomputes that suffix repeatedly.
+
+## Approach 2: Memoized Suffix Dynamic Programming (Optimal for Repeated Suffixes)
+
+Caching `memo[start]` as the complete list of valid sentences for the suffix `s[start..]` ensures that each suffix index is solved at most once, following the top-down memoization pattern from [2.0](../ch02-dynamic-programming/pattern-primer.md). The Java, C++, Python, and Rust implementations below use this memoized formulation.
 
 ```kotlin
 class WordBreak_II {
@@ -228,19 +258,20 @@ Output: ["cats and dog","cat sand dog"] ✓
 
 ## Complexity
 
-**Time.** Exponential worst (all segmentations), memoized:
+**Time.** Because a string of length $n$ can have up to $2^{n-1}$ valid segmentations in the worst case (for example, `s = "aaa..."` with dictionary `["a", "aa", ...]`), output-sensitive enumeration with memoization takes:
 
 $$
-T = O(2^n)
+T = O(n \cdot 2^n)
 $$
 
-**Space.** Memo + output:
+**Space.** Storing the memoization table and the output sentences requires:
 
 $$
-S = O(2^n)
+S = O(n \cdot 2^n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Word Break** ([13.2](../ch13-tries/word-break.md)) — the feasibility ancestor.
-- **Interview follow-up:** "Why is memoization optional here?" The output itself can be exponential — the memo saves recomputation of *shared suffixes*, which is real but bounded by the output size. For length ≤ 20 the naive recursion is fine; the memo is the professional version.
+**Word Break** ([13.2](../ch13-tries/word-break.md)) is the corresponding boolean feasibility problem, which runs in polynomial $O(n^2)$ time because it tracks only reachability rather than constructing all witness strings.
+
+Memoization is particularly valuable when an input contains dead-end suffixes (suffixes that cannot be segmented at all) reached via many different prefix combinations: without caching, backtracking re-explores the failing suffix exponentially many times, whereas `memo[start] = []` records the dead end once and prunes all subsequent arrivals in $O(1)$ time. Under the small constraint $|s| \le 20$, unmemoized backtracking can still pass, but memoizing `memo[start]` is the robust general solution.

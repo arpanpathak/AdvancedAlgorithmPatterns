@@ -1,13 +1,13 @@
 # 4.9 Palindrome Linked List
 
 > **Source:** [`src/main/kotlin/linkedlist/PalindromeLinkedList.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/PalindromeLinkedList.kt)
-> **Pattern:** middle + reverse second half + compare · **Core page**
+> **Pattern:** Middle-finding, in-place reversal, and half comparison · **Core page**
 
 ## The Problem
 
-Given a linked list, return `true` if it's a **palindrome** (same forward and backward), O(n) time and O(1) space.
+Given the head of a singly linked list, return `true` if the sequence of node values forms a palindrome (reads identically forward and backward), and `false` otherwise. The algorithm must run in $O(n)$ time and $O(1)$ auxiliary space.
 
-- Constraints: $1 \le n \le 10^5$.
+- **Constraints:** $1 \le n \le 10^5$.
 
 ## Examples
 
@@ -16,13 +16,15 @@ Input:  head = [1,2,2,1]   -> Output: true
 Input:  head = [1,2]       -> Output: false
 ```
 
-## Intuition — fold the list in half and compare
+<figure>
+<img src="../figures/ch04_palindrome_linked_list.svg" alt="Palindrome Linked List diagram"/>
+</figure>
 
-A palindrome's two halves mirror. Three steps:
+## Intuition: Halving, Reversing, and Synchronized Comparison
 
-1. **Find the middle** — the slow/fast pair from [4.8](middle-of-the-linked-list.md);
-2. **Reverse the second half** — the [4.1](reverse-linked-list.md) in-place reversal;
-3. **Compare halves** — walk both; any mismatch fails.
+A sequence of length $n$ is a palindrome if and only if its first $\lfloor n / 2 \rfloor$ elements match its last $\lfloor n / 2 \rfloor$ elements in reverse order. A baseline that copies node values into an array or pushes the first half onto a stack runs in $O(n)$ time, but it allocates $O(n)$ auxiliary memory and fails the strict $O(1)$-space constraint. Because a singly linked list lacks backward pointers, achieving $O(1)$ space requires temporarily reversing the direction of the second half so both halves can be scanned forward in lockstep.
+
+The optimal algorithm composes three fundamental linked-list primitives: locating the **first** midpoint via slow-and-fast pointers ([4.8](middle-of-the-linked-list.md)), reversing the sublist starting at `slow.next` in place ([4.1](reverse-linked-list.md)), and comparing `firstHalf` against `secondHalf` node by node:
 
 ```kotlin
 var slow = head; var fast = head
@@ -39,15 +41,41 @@ while (secondHalf != null) {
 return true
 ```
 
-**Why the `fast.next?.next` stop (first middle)?** Reversing from `slow.next` means the reversed half is the *shorter* one for odd lengths and equal for even — so the comparison loop runs exactly `⌊n/2⌋` times and never runs off the first half's end.
+**Exact half-length invariant.** Guarding the midpoint loop with `fast?.next != null && fast.next?.next != null` places `slow` at index $\lfloor (n - 1) / 2 \rfloor$: the exact center for odd $n$, and the first middle node for even $n$. Consequently, the suffix starting at `slow.next` always contains exactly $\lfloor n / 2 \rfloor$ nodes. Iterating while `secondHalf != null` therefore compares every mirrored pair $(i, n - 1 - i)$ for $0 \le i < \lfloor n / 2 \rfloor$, automatically skipping the unpaired center node when $n$ is odd.
 
-**Why O(1) space is the point?** A stack of values ([9.11](../ch09-strings/valid-palindrome.md)'s approach) is O(n); the middle+reverse trick is the constraint-satisfying answer. The repo even *restores* the list (`slow?.next = reverseList(secondHalf)`) — optional, but a nice touch if the list shouldn't be mutated.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Copy values to an array / stack (O(n) space)
+Reversing the second half in place converts backward tail-to-center traversal into forward pointer traversal. Stopping `slow` at the first midpoint guarantees that `reverseList(slow.next)` has length $\lfloor n / 2 \rfloor$, unifying odd and even list lengths in one comparison loop with $O(1)$ space.
 
-Collect values, two-pointer compare: correct, violates the O(1)-space constraint.
+</div>
 
-## Approach 2 — Middle + reverse + compare (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Input Mutation and Restoration</span>
+
+Reversing `slow.next` mutates the input list in place. In production systems or concurrent readers where callers expect the input list to remain unchanged after a read-only predicate, save the reversed head (`secondHalf`) and restore the original links with `slow.next = reverseList(secondHalf)` before returning the boolean verdict.
+
+</div>
+
+### State Progression
+
+Tracing `head = [1, 2, 3, 2, 1]` ($n = 5$, odd length):
+
+| Phase | Pointer / Sublist State | Observation |
+| :--- | :--- | :--- |
+| 1. Midpoint (`fast.next.next`) | `slow = 3` (idx 2), `fast = 1` (idx 4) | `slow.next` starts suffix `[2, 1]` ($\lfloor 5/2 \rfloor = 2$ nodes) |
+| 2. Reverse `slow.next` | `secondHalf = 1 -> 2 -> null` | Reversed suffix has length $2$ |
+| 3. Compare step 1 | `firstHalf = 1`, `temp = 1` | `1 == 1` (match) |
+| 3. Compare step 2 | `firstHalf = 2`, `temp = 2` | `2 == 2` (match) |
+| 3. Exit | `temp == null` | Unpaired center `3` skipped -> return `true` |
+
+Achieving $O(1)$ auxiliary space distinguishes this method from array-based or stack-based palindrome checks such as [9.11](../ch09-strings/valid-palindrome.md), which require $O(n)$ extra memory.
+
+## Approach 1: Auxiliary Array or Stack ($O(n)$ Space)
+
+Copying all node values into a contiguous array (or pushing the first half onto an explicit stack) and applying a symmetric two-pointer comparison runs in $O(n)$ time, but violates the $O(1)$ auxiliary space constraint because it allocates $O(n)$ memory proportional to the list length.
+
+## Approach 2: In-Place Middle-Find, Reversal, and Comparison (Optimal)
 
 ```kotlin
 class PalindromeLinkedList {
@@ -203,25 +231,122 @@ def is_palindrome(head: Optional["ListNode"]) -> bool:
 ```
 
 ```rust
-impl Solution {
-    /// @param head list head
-    /// @return     true iff the list reads the same forward and backward
-    pub fn is_palindrome(mut head: Option<Box<ListNode>>) -> bool {
-        // step 1: middle
-        let mut slow = &head;
-        let mut fast = &head;
-        while fast.as_ref().is_some_and(|f| f.next.is_some_and(|n| n.next.is_some())) {
-            slow = &slow.as_ref().unwrap().next;
-            fast = &fast.as_ref().unwrap().next.as_ref().unwrap().next;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    next: Option<NodeIndex>,
+}
+
+struct ListArena {
+    nodes: Vec<Node>,
+}
+
+impl ListArena {
+    fn new() -> Self {
+        Self { nodes: Vec::new() }
+    }
+
+    fn alloc(&mut self, val: i32) -> NodeIndex {
+        let idx = self.nodes.len();
+        self.nodes.push(Node { val, next: None });
+        idx
+    }
+
+    fn reverse(&mut self, mut head: Option<NodeIndex>) -> Option<NodeIndex> {
+        let mut prev = None;
+        while let Some(curr) = head {
+            let next = self.nodes[curr].next;
+            self.nodes[curr].next = prev;
+            prev = Some(curr);
+            head = next;
         }
-        // ... reverse the second half from slow.next and compare (pointer-heavy in Rust;
-        //     the canonical algorithm is identical to the Kotlin version above)
+        prev
+    }
+
+    fn is_palindrome(&mut self, head: Option<NodeIndex>) -> bool {
+        let Some(h) = head else { return true };
+        if self.nodes[h].next.is_none() {
+            return true;
+        }
+
+        // Step 1: locate the first middle node
+        let mut slow = head;
+        let mut fast = head;
+        while let Some(f) = fast {
+            let Some(f1) = self.nodes[f].next else { break };
+            let Some(f2) = self.nodes[f1].next else { break };
+            slow = slow.and_then(|s| self.nodes[s].next);
+            fast = Some(f2);
+        }
+
+        // Step 2: reverse the second half starting at slow.next
+        let second_start = slow.and_then(|s| self.nodes[s].next);
+        let mut second = self.reverse(second_start);
+        let mut first = head;
+
+        // Step 3: compare both halves
+        while let (Some(a), Some(b)) = (first, second) {
+            if self.nodes[a].val != self.nodes[b].val {
+                return false;
+            }
+            first = self.nodes[a].next;
+            second = self.nodes[b].next;
+        }
         true
     }
 }
 ```
 
-## Dry run
+```rust
+// LeetCode Rust Signature
+impl Solution {
+    /// @param head list head
+    /// @return     true iff the list reads the same forward and backward
+    pub fn is_palindrome(mut head: Option<Box<ListNode>>) -> bool {
+        let mut len = 0;
+        let mut curr = head.as_ref();
+        while let Some(node) = curr {
+            len += 1;
+            curr = node.next.as_ref();
+        }
+        if len <= 1 {
+            return true;
+        }
+
+        // Split after the first ceil(len / 2) nodes in place
+        let mut split = &mut head;
+        for _ in 0..((len + 1) / 2) {
+            split = &mut split.as_mut().unwrap().next;
+        }
+        let mut second = split.take();
+
+        // Reverse the second half in place
+        let mut prev = None;
+        while let Some(mut node) = second {
+            let next = node.next.take();
+            node.next = prev;
+            prev = Some(node);
+            second = next;
+        }
+
+        // Compare the first half against the reversed second half
+        let mut first = head.as_ref();
+        let mut rev = prev.as_ref();
+        while let (Some(a), Some(b)) = (first, rev) {
+            if a.val != b.val {
+                return false;
+            }
+            first = a.next.as_ref();
+            rev = b.next.as_ref();
+        }
+        true
+    }
+}
+```
+
+## Dry Run
 
 **Input:** `head = [1,2,2,1]`.
 
@@ -238,25 +363,25 @@ Input: [1,2]: middle slow=1, fast.next.next == null -> stop.  secondHalf = rever
 compare: firstHalf 1 != 2 -> false ✓
 ```
 
-The `fast.next?.next` stop is what makes the halves align: for `[1,2,2,1]`, the reversed half is `[1,2]` and the comparison walks exactly two nodes. The restore step (`slow?.next = reverseList(secondHalf)`) would put the list back — good hygiene if the input shouldn't be mutated.
+The `fast.next != null && fast.next.next != null` stopping condition aligns the two halves: for `[1,2,2,1]`, the reversed second half `[1,2]` has length $2$ and matches the prefix `[1,2]` node by node. Reversing `secondHalf` again and reattaching it to `slow.next` restores the original list structure when callers expect non-destructive validation.
 
 ## Complexity
 
-**Time.** One middle pass + one reverse + one compare:
+**Time.** Finding the midpoint, reversing the second half, and comparing both halves each traverse at most $n / 2$ nodes, resulting in linear total time:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Pointers only:
+**Space.** All pointer updates occur in place using a constant number of auxiliary pointer variables:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Middle Of The Linked List** ([4.8](middle-of-the-linked-list.md)) — step 1 of this page, standalone.
-- **Reverse Linked List** ([4.1](reverse-linked-list.md)) — step 2's engine.
-- **Valid Palindrome** ([9.11](../ch09-strings/valid-palindrome.md)) — the array version of the same mirror test.
-- **Interview follow-up:** "Why reverse the *second* half instead of the whole list?" Reversing the whole list destroys the head; reversing from `slow.next` keeps the first half intact for the comparison walk. The middle-finder's exact stop (`fast.next?.next`) is what guarantees the two halves are the right lengths.
+- **Middle of the Linked List ([4.8](middle-of-the-linked-list.md)):** Isolates the slow-and-fast midpoint search used as the first phase of this algorithm.
+- **Reverse Linked List ([4.1](reverse-linked-list.md)):** Provides the in-place pointer reversal subroutine applied to the second half.
+- **Valid Palindrome ([9.11](../ch09-strings/valid-palindrome.md)):** Solves the analogous symmetry test on contiguous random-access arrays where two indices can converge directly from both ends.
+- **Reversing the second half rather than the entire list:** Reversing the entire list in place would destroy the original forward traversal order needed for comparison. Reversing starting at `slow.next` preserves the first half intact while making the suffix traversable from tail to center, and stopping on `fast.next != null && fast.next.next != null` guarantees that both halves align for odd and even list lengths alike.

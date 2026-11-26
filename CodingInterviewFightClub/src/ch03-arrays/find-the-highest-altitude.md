@@ -5,20 +5,30 @@
 
 ## The Problem
 
-A biker starts at altitude 0; `gain[i]` is the altitude change. The **highest altitude** reached.
+A cyclist begins a route at altitude $0$ and traverses $n$ consecutive segments, where `gain[i]` denotes the net elevation change between point $i$ and point $i + 1$. Return the highest altitude reached at any point along the route.
 
-- Constraints: n ≤ 100; gains fit in `Int`.
+- Constraints: $1 \le n \le 100$; gains fit in 32-bit signed `Int`.
 
 ## Examples
 
 ```
-Input:  gain = [-5,1,5,0,-7]   -> Output: 1   (altitudes: 0,-5,-4,1,1,-6)
-Input:  gain = [-4,-3,-2,-1,4,3,2]  -> Output: 0   (never above start)
+Input:  gain = [-5,1,5,0,-7]       -> Output: 1   (altitudes: 0,-5,-4,1,1,-6)
+Input:  gain = [-4,-3,-2,-1,4,3,2] -> Output: 0   (never above start)
 ```
 
-## Intuition — track the running sum, keep the max
+<figure>
+<img src="../figures/ch03_find_the_highest_altitude.svg" alt="Find The Highest Altitude diagram"/>
+</figure>
 
-Altitude after `i` segments is the prefix sum. Track the running total and the maximum it ever reached:
+## Intuition: Tracking the Running Prefix Maximum
+
+The route specifies relative elevation changes rather than absolute elevations: the altitude $a_0$ at the start is $0$, and the altitude at point $i + 1$ satisfies the recurrence $a_{i+1} = a_i + \text{gain}[i]$, which expands to the prefix sum $a_{i+1} = \sum_{k=0}^{i} \text{gain}[k]$. A baseline solution recomputes each prefix sum from index `0` to `i` in $O(n^2)$ time, or materializes an explicit altitude array of length $n + 1$ in $O(n)$ time and $O(n)$ auxiliary space before scanning for its maximum.
+
+Because computing $a_{i+1}$ depends only on the immediately preceding altitude $a_i$ and the current change `gain[i]`, storing the full array of intermediate altitudes is unnecessary. Maintaining two scalar variables (`currentAltitude` for $a_i$ and `highestAltitude` for $\max_{0 \le k \le i} a_k$) preserves the exact prefix-maximum invariant in a single pass with $O(1)$ space.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span> The elevation at point $i + 1$ is the running prefix sum $a_{i+1} = a_i + \text{gain}[i]$. Tracking the running sum alongside its running maximum folds prefix reconstruction and maximum selection into one $O(n)$-time, $O(1)$-space pass.
+</div>
 
 ```kotlin
 var (currentAltitude, highestAltitude) = Pair(0, 0)
@@ -30,13 +40,26 @@ for (i in 0 until gain.size) {
 return highestAltitude
 ```
 
-**Why start `highestAltitude = 0`?** The starting point counts — altitude 0 is always reached, so the answer is at least 0.
+<div class="callout warn">
+<span class="label">Boundary Condition</span> Both <code>currentAltitude</code> and <code>highestAltitude</code> must be initialized to <code>0</code> rather than <code>Int.MIN_VALUE</code> or <code>gain[0]</code>. The starting point $a_0 = 0$ is itself a visited point on the route. When every prefix sum is negative (as in <code>gain = [-4, -3, -2, -1, 4, 3, 2]</code>, whose altitudes are <code>0, -4, -7, -9, -10, -6, -3, -1</code>), the true maximum altitude is <code>0</code>.
+</div>
 
-## Approach 1 — Prefix array then max
+Tracing `gain = [-5, 1, 5, 0, -7]` shows the evolution of both scalar accumulators from the initial point $a_0 = 0$:
 
-Build all altitudes, take the max: correct, O(n) extra space.
+| Step | Segment `i` | `gain[i]` | `currentAltitude` ($a_{i+1}$) | `highestAltitude` |
+|---|---|---|---|---|
+| Init | | | `0` | `0` |
+| 1 | `0` | `-5` | `-5` | `0` |
+| 2 | `1` | `+1` | `-4` | `0` |
+| 3 | `2` | `+5` | `1` | `1` |
+| 4 | `3` | `0` | `1` | `1` |
+| 5 | `4` | `-7` | `-6` | `1` |
 
-## Approach 2 — Running prefix max (the repo's version, optimal)
+## Approach 1: Materialized Prefix Array ($O(n)$ Auxiliary Space)
+
+Constructing an array of all $n + 1$ prefix altitudes starting from $0$ and then scanning for its maximum value solves the problem in $O(n)$ time, but requires $O(n)$ auxiliary memory that is unnecessary when the maximum can be updated incrementally.
+
+## Approach 2: Running Prefix Maximum (Reference Implementation, Optimal)
 
 ```kotlin
 class FIndTheHighestAltitute {
@@ -124,7 +147,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Detailed Code Analysis
 
 ```kotlin
 var (currentAltitude, highestAltitude) = Pair(0, 0)
@@ -135,44 +158,45 @@ for (i in 0 until gain.size) {
 return highestAltitude
 ```
 
-Picture a biker with an altimeter. There's no need to record every reading — two numbers are enough: **where am I now**, and **what's the highest I've ever been**.
+Determining the highest point on the route requires retaining only two scalar state variables rather than the entire elevation profile: the current elevation and the maximum elevation recorded across all visited points.
 
-- **`currentAltitude` is the running total.** It starts at 0 (the biker's starting point) and each segment's gain adds on top: after `[-5,1,5,0,-7]` it goes 0 → −5 → −4 → 1 → 1 → −6. This is the classic *prefix sum* — the altitude after segment `i` is `gain[0] + gain[1] + … + gain[i]`.
-- **`highestAltitude` is the best-so-far tracker.** After each update, `maxOf(current, highest)` asks "is where I am now higher than anywhere I've been?" If yes, the record updates; if not, it stays. This "running max" pattern is the same engine as Kadane's for maximum subarray — keep the running aggregate, and separately track the best aggregate seen.
-- **Why initialize `highestAltitude = 0`?** The starting point *is* a reached altitude, and it's the baseline: if the biker only ever descends (like `[-4,-3,-2,-1,4,3,2]`), the highest point is still the start — 0 — never a negative dip. Initializing to 0 bakes that fact in.
-- **Why not a prefix array?** Storing every altitude to `max()` at the end is correct but wastes O(n) space; the two scalars carry the same information, since the max can be updated incrementally.
+The variable `currentAltitude` maintains the running prefix sum. Starting at `0`, each iteration adds `gain[i]` so that after index `i`, `currentAltitude` equals $\sum_{k=0}^{i} \text{gain}[k]$. For `gain = [-5,1,5,0,-7]`, this accumulator evolves through the sequence `0, -5, -4, 1, 1, -6`.
 
-Trace `[-5,1,5,0,-7]`: altitudes are `0, -5, -4, 1, 1, -6`; the max along the way is `1` → return `1` ✓.
+The variable `highestAltitude` acts as an incremental optimum tracker, updating via `maxOf(currentAltitude, highestAltitude)` after each step. This dual-accumulator structure mirrors the running-aggregate pattern of Kadane's algorithm: one scalar tracks the current prefix state while a second scalar preserves the global best seen up to the current index. Initializing `highestAltitude` to `0` encodes the baseline starting elevation so that routes remaining below sea level (such as `[-4,-3,-2,-1,4,3,2]`) report `0` rather than a negative value. Because each altitude is needed at most once for comparison against the running maximum, maintaining two scalars achieves the exact same result as a materialized prefix array while reducing auxiliary space from $O(n)$ to $O(1)$.
 
-## Dry run
+For `gain = [-5,1,5,0,-7]`, the visited altitudes are `0, -5, -4, 1, 1, -6`, whose peak value is `1`.
+
+## Dry Run
 
 **Input:** `gain = [-5,1,5,0,-7]`.
 
 ```
 current=0, highest=0
--5: current=-5.  highest=0.
-+1: current=-4.  0.  +5: current=1.  highest=1.
-+0: current=1.  1.  -7: current=-6.  1.
+-5: current=-5, highest=0
++1: current=-4, highest=0
++5: current=1,  highest=1
++0: current=1,  highest=1
+-7: current=-6, highest=1
 
-Output: 1 ✓   (altitudes 0,-5,-4,1,1,-6; the peak is 1)
+Output: 1   (altitudes: 0,-5,-4,1,1,-6; peak is 1)
 ```
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** The algorithm inspects each elevation gain exactly once in a single linear pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two scalars:
+**Space.** Only two scalar integer variables (`currentAltitude` and `highestAltitude`) are allocated:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Find Pivot Index** ([3.15](find-pivot-index.md)) — the prefix-sum family's balance test.
-- **Running Sum** — the simplest prefix-sum member.
-- **Interview follow-up:** "Why is 0 the initial max?" The starting altitude counts as a reached altitude — `gain = [-4,-3,-2,-1,4,3,2]` never rises above 0, and the answer is 0, not the max of negative dips.
+- **Find Pivot Index** ([3.15](find-pivot-index.md)): applies running prefix sums to evaluate a left-right equilibrium condition in $O(1)$ space.
+- **Running Sum of 1D Array**: computes the full materialized prefix-sum array directly.
+- **Interview follow-up:** "Why must the initial maximum be set to `0` rather than `Int.MIN_VALUE`?" The starting altitude of `0` is a valid point on the trajectory. For `gain = [-4,-3,-2,-1,4,3,2]`, every subsequent altitude is non-positive, so the highest altitude reached is the starting elevation `0`, whereas initializing to `Int.MIN_VALUE` would return the largest negative altitude if the starting point were omitted.

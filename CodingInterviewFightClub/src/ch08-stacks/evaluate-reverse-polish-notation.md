@@ -1,13 +1,13 @@
 # 8.6 Evaluate Reverse Polish Notation
 
 > **Source:** [`src/main/kotlin/stack/EvaluateReversePolishNotation.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/EvaluateReversePolishNotation.kt)
-> **Pattern:** stack arithmetic · **Core page**
+> **Pattern:** Stack-based postfix arithmetic · **Core page**
 
 ## The Problem
 
-Given an array of tokens in **Reverse Polish Notation** (operator *after* its two operands: `"3 4 +"` means `3 + 4`), evaluate it. Operators are `+ - * /`; division truncates **toward zero**; the expression is always valid.
+Given an array of tokens representing an arithmetic expression in **Reverse Polish Notation** (postfix notation, where each operator follows its two operands, as in `"3 4 +"` for `3 + 4`), return its integer value. The valid operators are `+`, `-`, `*`, and `/`. Integer division truncates **toward zero**, and the input expression is guaranteed to be valid.
 
-- Constraints: $1 \le n \le 10^4$; tokens are integers or operators; intermediate values fit in 32-bit.
+- Constraints: $1 \le n \le 10^4$; each token is either a valid integer or one of the four operators; all intermediate and final values fit in a 32-bit signed integer.
 
 ## Examples
 
@@ -22,21 +22,47 @@ Input:  tokens = ["10","6","9","3","+","-11","*","/","*","17","+","5","+"]
 Output: 22   (the classic long one)
 ```
 
-## Intuition — no parentheses, no precedence: the stack *is* the grammar
+<figure>
+<img src="../figures/ch08_evaluate_reverse_polish_notation.svg" alt="Evaluate Reverse Polish Notation diagram"/>
+</figure>
 
-RPN's point: every operator immediately follows its two operands, so there is never ambiguity — no parentheses, no precedence rules. Evaluation is mechanical: walk the tokens; push numbers; when an operator arrives, **pop the two most recent numbers, compute, push the result**. Because of RPN's structure, those two pops are exactly the operator's operands — in order (`op2` was pushed after `op1`).
+## Intuition: Postfix Grammar Eliminates Parentheses and Precedence
 
-**The operand order trap:** the stack pops `op2` *first*. Subtraction and division are not commutative, so `op1 - op2` and `op1 / op2` are correct — swap them and every `-` and `/` token returns the wrong answer. (The repo's code does the two pops in exactly this order.)
+Evaluating an infix expression requires precedence tables, lookahead, or explicit parenthesization to decide which operator binds first. Repeatedly scanning a postfix array to find the first operator and shifting the remaining tokens left after each reduction works in principle, but shifting the array costs $O(n)$ per operator and degrades to $O(n^2)$ time overall.
 
-**Truncation toward zero:** `13 / 5 = 2` and `-13 / 5 = -2` (not `-3`). Kotlin/Java/Rust/C++ integer division truncates toward zero natively; Python's `//` floors instead, so Python must convert with `int(a / b)` — the one real language gotcha on this page.
+In Reverse Polish Notation (RPN), every binary operator immediately follows its two operands, corresponding directly to a post-order traversal of an expression tree (see [pattern-primer.md](pattern-primer.md)). Evaluation proceeds in a single left-to-right pass over a value stack: integer tokens are pushed onto the stack, and each operator pops the two most recent values, computes the binary operation, and pushes the result back onto the stack. By the structural invariant of postfix grammar, those two top values are always the operator's exact evaluated subtrees.
 
-**Why does this work with a plain stack?** RPN is a post-order expression tree flattened into a linear token list (the [post-order](pattern-primer.md) from the tree chapter!). A stack evaluates any post-order expression with no backtracking — operands are pushed, subtrees reduce when their root operator arrives.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Shunting-yard + tree evaluation (overkill)
+An RPN token stream is a linearized post-order traversal of an expression tree. A single value stack collapses each subtree to a scalar in $O(1)$ time as its root operator arrives, evaluating the entire expression in $O(n)$ time with zero tree-node allocations.
 
-Parse to an AST and evaluate recursively: correct but pointless — RPN was *designed* to be stack-evaluated, and the AST is exactly what the stack reconstructs implicitly.
+</div>
 
-## Approach 2 — Stack evaluation (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two subtle traps cause incorrect results: first, LIFO popping yields the right-hand operand (`op2`) *before* the left-hand operand (`op1`), so non-commutative operators must compute `op1 - op2` and `op1 / op2`; second, integer division must truncate toward zero (`-13 / 5 = -2`), which Kotlin, Java, C++, and Rust perform natively, whereas Python requires `int(op1 / op2)` rather than floor division `//`.
+
+</div>
+
+Tracing `tokens = ["4", "13", "5", "/", "+"]` shows each operand push and subtree reduction:
+
+| Step | Token | Action | Stack After Step |
+|---|---|---|---|
+| 1 | `"4"` | Push operand `4` | `[4]` |
+| 2 | `"13"` | Push operand `13` | `[4, 13]` |
+| 3 | `"5"` | Push operand `5` | `[4, 13, 5]` |
+| 4 | `"/"` | Pop `op2 = 5`, `op1 = 13`; push `13 / 5 = 2` | `[4, 2]` |
+| 5 | `"+"` | Pop `op2 = 2`, `op1 = 4`; push `4 + 2 = 6` | `[6]` (final answer) |
+
+When the token stream ends, the single value remaining on the stack is the value of the entire expression.
+
+## Approach 1: Construct an Expression Tree and Evaluate Recursively
+
+Parsing the token stream into an abstract syntax tree (AST) and performing a recursive post-order traversal yields the correct result, but introduces unnecessary tree-node allocation. RPN is designed for direct stack evaluation, where the stack implicitly represents the active subtrees.
+
+## Approach 2: Single-Pass Stack Evaluation (Optimal)
 
 ```kotlin
 class EvaluateReversePolishNotation {
@@ -164,21 +190,28 @@ impl Solution {
     /// @return       the evaluated result
     pub fn eval_rpn(tokens: Vec<String>) -> i32 {
         let mut stack: Vec<i32> = Vec::new();
-        for t in &tokens {
-            match t.as_str() {
-                "+" => { let b = stack.pop().unwrap(); let a = stack.pop().unwrap(); stack.push(a + b); }
-                "-" => { let b = stack.pop().unwrap(); let a = stack.pop().unwrap(); stack.push(a - b); }
-                "*" => { let b = stack.pop().unwrap(); let a = stack.pop().unwrap(); stack.push(a * b); }
-                "/" => { let b = stack.pop().unwrap(); let a = stack.pop().unwrap(); stack.push(a / b); }
-                _   => stack.push(t.parse().unwrap()),
+        for token in &tokens {
+            if let Ok(num) = token.parse::<i32>() {
+                stack.push(num);
+                continue;
             }
+            let (Some(b), Some(a)) = (stack.pop(), stack.pop()) else {
+                continue;
+            };
+            let result = match token.as_str() {
+                "+" => a + b,
+                "-" => a - b,
+                "*" => a * b,
+                _ => a / b, // Rust integer division truncates toward zero
+            };
+            stack.push(result);
         }
-        stack[0]
+        stack.pop().unwrap_or(0)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `tokens = ["4","13","5","/","+"]`.
 
@@ -192,34 +225,34 @@ stack = []
 Result: 6 ✓
 ```
 
-Now the negative-truncation case: `tokens = ["-13","5","/"]`:
+Negative-truncation case: `tokens = ["-13","5","/"]`:
 
 ```
 "-13" -> push -13.   stack=[-13]
 "5"   -> push 5.     stack=[-13,5]
-"/"   -> op2=5, op1=-13 -> -13/5 = -2  (toward zero; Python's // would give -3!)
+"/"   -> op2=5, op1=-13 -> -13/5 = -2  (toward zero; Python's // would give -3)
 Result: -2
 ```
 
-The operand order is visible in the first trace: `13/5` requires `op1=13` and `op2=5` — but `5` was popped *first*. Swap the order and the same tokens would compute `5/13 = 0`. Every `-` and `/` depends on the two pops.
+In the first trace, `13 / 5` requires `op1 = 13` and `op2 = 5`, even though `5` is popped first. Reversing the pop order would evaluate `5 / 13 = 0`. Every subtraction and division operation depends on preserving this pop order.
 
 ## Complexity
 
-**Time.** Each token pushed or popped a constant number of times:
+**Time.** Each token is pushed and popped at most once, with $O(1)$ arithmetic per operator:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The stack holds at most all remaining operands:
+**Space.** In the worst case, the stack stores all pending operands:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Basic Calculator (infix with parentheses)** — the harder cousin: RPN *with* precedence, which needs the shunting-yard algorithm to convert infix to postfix — after which *this* page evaluates it.
-- **Design A Stack With Increment Operations** (`src/main/kotlin/stack/DesignAStackWithIncrementOperations.kt`) — stack design with range updates; a different flavor of the same LIFO engine.
-- **Exclusive Time Of Functions** (`src/main/kotlin/stack/ExclusiveTimeOfFunctions.kt`) — a stack of *function ids* tracking nested execution — the "stack of active contexts" idea pushed to concurrency.
-- **Interview follow-up:** "Why does RPN need no parentheses?" Because the operator's position fixes its operands' identities: the two most recent pushes are always its two operands. The stack *is* the grammar — which is exactly why calculators and stack machines (JVM, PostScript) use postfix internally.
+- **Basic Calculator (infix with parentheses):** extends arithmetic evaluation to infix notation with precedence, requiring the shunting-yard algorithm (or operator/operand stacks) to convert infix to postfix before evaluation.
+- **Design A Stack With Increment Operations** ([`src/main/kotlin/stack/DesignAStackWithIncrementOperations.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/DesignAStackWithIncrementOperations.kt)): augments a LIFO structure with lazy range updates.
+- **Exclusive Time Of Functions** ([`src/main/kotlin/stack/ExclusiveTimeOfFunctions.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/ExclusiveTimeOfFunctions.kt)): uses a stack of active function identifiers to account for nested execution intervals.
+- **Interview follow-up:** *Why does RPN require no parentheses?* Each operator's position uniquely determines its operands as the two most recently pushed values on the stack. Stack-based virtual machines (such as the JVM and PostScript) use postfix bytecode for this reason.

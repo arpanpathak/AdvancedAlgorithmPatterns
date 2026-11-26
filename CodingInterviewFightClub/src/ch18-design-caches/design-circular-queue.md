@@ -5,9 +5,9 @@
 
 ## The Problem
 
-A fixed-size queue reusing space: `enQueue`, `deQueue`, `Front`, `Rear`, `isEmpty`, `isFull`.
+Design a fixed-capacity circular queue (ring buffer) of size $k$ that reuses vacated storage slots in constant time. The data structure must support `enQueue(value)`, `deQueue()`, `Front()`, `Rear()`, `isEmpty()`, and `isFull()`, all in $O(1)$ time.
 
-- Constraints: k ≤ 1000.
+- Constraints: $k \le 1000$.
 
 ## Examples
 
@@ -17,7 +17,38 @@ A fixed-size queue reusing space: `enQueue`, `deQueue`, `Front`, `Rear`, `isEmpt
 -> [null,true,true,true,false,3,true,true,true,4]
 ```
 
-## Intuition — an array + front/rear/size with `% capacity`
+<figure>
+<img src="../figures/ch18_design_circular_queue.svg" alt="Design Circular Queue diagram"/>
+</figure>
+
+## Intuition: Fixed Array with Modular Wraparound and Size Counter
+
+A linear array queue fails the $O(1)$ contract in one of two ways: either `deQueue()` shifts all remaining elements left in $O(k)$ time, or advancing `front` without wraparound wastes vacated prefix slots until the buffer hits the physical end of the array even when nearly empty.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Fold a fixed-length array of size `capacity` into a logical ring using modular arithmetic: `enQueue` writes to `queue[rear]` and advances `rear = (rear + 1) % capacity`, while `deQueue` advances `front = (front + 1) % capacity`. Tracking an explicit `size` counter resolves the `front == rear` ambiguity between empty (`size == 0`) and full (`size == capacity`) without wasting a sentinel slot.
+
+</div>
+
+The state progression below traces wraparound on `MyCircularQueue(3)`:
+
+| Operation | `queue` Slots | `front` | `rear` (next write) | `size` | Return |
+|---|---|---|---|---|---|
+| `enQueue(1)` | `[1, _, _]` | `0` | `1` | `1` | `true` |
+| `enQueue(2)` | `[1, 2, _]` | `0` | `2` | `2` | `true` |
+| `enQueue(3)` | `[1, 2, 3]` | `0` | `0` (wrapped) | `3` | `true` |
+| `enQueue(4)` | `[1, 2, 3]` | `0` | `0` | `3` | `false` (full) |
+| `deQueue()` | `[_, 2, 3]` | `1` | `0` | `2` | `true` |
+| `enQueue(4)` | `[4, 2, 3]` | `1` | `1` (wrapped) | `3` | `true` (`Rear() = 4`) |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+Because `rear` points one slot *past* the last written element, reading `Rear()` when `rear == 0` requires positive modular wraparound: `(rear - 1 + capacity) % capacity`. Writing `(rear - 1) % capacity` in Java, Kotlin, or C++ yields `-1` and triggers an out-of-bounds array access.
+
+</div>
 
 ```kotlin
 class MyCircularQueue(k: Int) {
@@ -49,15 +80,13 @@ class MyCircularQueue(k: Int) {
 }
 ```
 
-**Why `% capacity`?** The ring wraps: after the last slot, `rear` returns to 0. The modular arithmetic IS the circularity — no shifting ever.
+**Disambiguating empty and full states with `size`.** In a ring buffer where `rear` points to the next write position, the condition `front == rear` holds both when the queue is completely empty and when it is completely full. Maintaining an explicit `size` counter cleanly resolves this ambiguity without sacrificing an array slot as a sentinel, applying the same bounded-state discipline used in the ring-buffer hit counter of Section [7.9](../ch07-heaps/design-hit-counter.md).
 
-**Why track `size` separately?** `front == rear` is ambiguous (empty vs full) with a ring — the size counter disambiguates. The [7.9](../ch07-heaps/design-hit-counter.md) design-family state discipline.
+## Approach 1: Contiguous Array with Linear Shifting ($O(n)$ Dequeue)
 
-## Approach 1 — Array with shifting (O(n) dequeue)
+Storing elements in a flat array and shifting all remaining entries one position to the left on every `deQueue()` preserves FIFO order, but each removal incurs $O(k)$ time due to linear data movement.
 
-Shift everything left on pop: correct, slow.
-
-## Approach 2 — Ring buffer (the repo's version, optimal)
+## Approach 2: Ring Buffer with Modular Indexing (Optimal)
 
 ```kotlin
 class MyCircularQueue(k: Int) {
@@ -269,17 +298,17 @@ en 4: queue[0]=4 (the freed slot), rear=1.  size 3.
 Rear: queue[(1-1+3)%3] = queue[0] = 4 ✓
 ```
 
-The wrap is visible: after en 3, `rear` returns to 0, and the next en writes into the slot *dequeued* earlier — the ring reuses space. The `% capacity` everywhere is the circularity; `size` keeps empty/full distinct.
+The wraparound behavior is demonstrated directly: after inserting `3`, `rear` wraps to `0`, and after `deQueue()` vacates slot `0`, the subsequent `enQueue(4)` writes into that reclaimed slot. Modular arithmetic (`% capacity`) handles all boundary transitions, while `size` keeps the empty and full states unambiguous.
 
 ## Complexity
 
-**Time.** O(1) per op:
+**Time.** Every queue operation performs a constant number of arithmetic instructions and array lookups:
 
 $$
 T = O(1)
 $$
 
-**Space.** The fixed array:
+**Space.** The preallocated backing array occupies fixed memory proportional to capacity $k$:
 
 $$
 S = O(k)
@@ -287,5 +316,5 @@ $$
 
 ## Variants & follow-ups
 
-- **Design Hit Counter** ([7.9](../ch07-heaps/design-hit-counter.md)) — the ring's bucket variant.
-- **Interview follow-up:** "Why `size` and not `front == rear`?" In a ring, `front == rear` means *either* empty *or* full — the two states are indistinguishable without a counter (or a wasted slot). The size counter is the standard disambiguator.
+- **Design Hit Counter** ([7.9](../ch07-heaps/design-hit-counter.md)): a fixed-window bucketed variant of the ring-buffer architecture.
+- **Interview follow-up (why `size` is tracked instead of testing `front == rear`):** In a circular array, `front == rear` occurs both when zero elements are stored and when `capacity` elements fill the buffer. Tracking `size` explicitly disambiguates the two states in $O(1)$ space without wasting one array slot (the alternative sentinel-slot convention allocates $k + 1$ entries).

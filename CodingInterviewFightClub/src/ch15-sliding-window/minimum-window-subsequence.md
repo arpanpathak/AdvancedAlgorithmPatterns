@@ -1,13 +1,13 @@
 # 15.13 Minimum Window Subsequence
 
-> **Source**: [`src/main/kotlin/string/sliding_window/MinimumWindowSubsequence.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/sliding_window/MinimumWindowSubsequence.kt)
-> **Pattern**: forward-backward two-pointer · **Core page**
+> **Source:** [`src/main/kotlin/string/sliding_window/MinimumWindowSubsequence.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/sliding_window/MinimumWindowSubsequence.kt)
+> **Pattern:** forward-backward two-pointer · **Core page**
 
 ## The Problem
 
-The shortest substring of `s1` containing `s2` as a **subsequence**.
+Given two strings `s1` and `s2`, return the **minimum-length contiguous substring** of `s1` such that `s2` is a **subsequence** of that substring. If no such substring exists, return `""`. If multiple substrings have the same minimum length, return the one with the smallest starting index.
 
-- Constraints: lengths ≤ 2×10⁴.
+- Constraints: $1 \le |s_1| \le 2 \times 10^4$; $1 \le |s_2| \le 100$; lowercase English letters.
 
 ## Examples
 
@@ -15,9 +15,22 @@ The shortest substring of `s1` containing `s2` as a **subsequence**.
 Input:  s1 = "abcdebdde", s2 = "bde"   -> Output: "bcde"
 ```
 
-## Intuition — slide forward to match all of s2; shrink backward to the first match
+<figure>
+<img src="../figures/ch15_minimum_window_subsequence.svg" alt="Minimum Window Subsequence diagram"/>
+</figure>
 
-The [15.2](minimum-window-substring.md) two-pointer, but the "valid" test is subsequence matching — shrinking backward finds the tightest window:
+## Intuition: Forward Match Followed by Backward Contraction
+
+### Why the Baseline Fails
+
+Frequency-map sliding windows such as [15.2](minimum-window-substring.md) cannot solve this problem because character *order* matters: `"edb"` contains the same character counts as `"bde"` but does not contain `"bde"` as a subsequence. Meanwhile, a brute-force scan that tests every substring `s1[l..r]` for subsequence membership requires $O(n^3)$ time, and full two-dimensional dynamic programming requires $O(n \cdot m)$ space.
+
+### The Structural Invariant
+
+Subsequence validity is monotone in both directions: if `s2` is a subsequence of `s1[l..r]`, then for a fixed endpoint `end`, walking backward from `end` and greedily matching `s2` in reverse locates the *rightmost* starting index `start` such that `s2` is a subsequence of `s1[start..end]`. The two-pointer sweep therefore alternates between two phases:
+
+1. **Forward expansion:** Scan `i` rightward while matching `s2[0..m - 1]` in order to locate the earliest ending index `end` of a valid window.
+2. **Backward contraction:** Starting at `end`, walk `i` leftward while matching `s2[m - 1..0]` in reverse to tighten the left boundary to its rightmost valid index `start`.
 
 ```kotlin
 if (s2.length > s1.length) return ""
@@ -54,9 +67,36 @@ while (i < s1.length) {
 return if (minStart == -1) "" else s1.substring(minStart, minStart + minLength)
 ```
 
-**Why the backward shrink?** The forward pass finds *some* end; walking back to the first character of s2's match gives the tightest window starting there — then i resumes just after it.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Forward/backward sweep (the repo's version, optimal)
+Greedy backward matching from `end` is provably optimal for that endpoint: matching each `s2[j]` as close to `end` as possible maximizes the starting index `start` and therefore minimizes `end - start + 1`. Resuming the next forward scan at `start + 1` (not `end + 1`) guarantees that overlapping shorter windows starting inside `[start + 1..end]` are never skipped.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Resuming the next forward scan at `end + 1` instead of `start + 1` fails whenever an optimal window overlaps the previous match (for example, `s1 = "fgrqsqsnodwmxzkzxwqegkndaa"`, `s2 = "fnok"` or any input where a second occurrence of `s2[0]` appears inside the first match). Also note the strict inequality `end - i + 1 < minLength` required by the tie-breaking contract (return the earliest starting index on ties).
+
+</div>
+
+### Intermediate State Progression (`s1 = "abcdebdde"`, `s2 = "bde"`)
+
+| Phase | Pointer Movement | Matched Indices in `s1` | Resulting Window | Length | `best` |
+|-------|------------------|-------------------------|------------------|--------|--------|
+| Forward 1 | `i: 0 -> 4` | `1 ('b'), 3 ('d'), 4 ('e')` | `[0..4]` (`end = 4`) | 5 (loose) | `""` |
+| Backward 1 | `i: 4 -> 1` | `4 ('e'), 3 ('d'), 1 ('b')` | `[1..4]` `"bcde"` | 4 | `"bcde"` |
+| Forward 2 | Resume `i = 2 -> 8` | `5 ('b'), 6 ('d'), 8 ('e')` | `[2..8]` (`end = 8`) | 7 (loose) | `"bcde"` |
+| Backward 2 | `i: 8 -> 5` | `8 ('e'), 7 ('d'), 5 ('b')` | `[5..8]` `"bdde"` | 4 (tie) | `"bcde"` |
+
+<figure>
+<img src="../figures/ch15_minimum_window_subsequence_trace.svg" alt="Minimum Window Subsequence forward-backward sweep trace"/>
+</figure>
+
+**Why restore `i++` after the backward loop?** On the iteration that matches `s2[0]`, the inner `while (j >= 0)` decrements both `j` (to `-1`) and `i` (one slot to the left of the matched start). Incrementing `i` once restores `i` to the exact start index of the tight window, and the outer loop's trailing `i++` then advances the next forward scan to `start + 1`.
+
+## Approach 1: Forward-Backward Two-Pointer Sweep (Optimal Space)
 
 ```kotlin
 class MinimumWindowSubsequence {
@@ -232,78 +272,92 @@ impl Solution {
     /// @param s2 needle (subsequence)
     /// @return   shortest window or ""
     pub fn min_window(s1: String, s2: String) -> String {
-        let a: Vec<char> = s1.chars().collect();
-        let b: Vec<char> = s2.chars().collect();
+        let (a, b) = (s1.as_bytes(), s2.as_bytes());
+        if b.len() > a.len() {
+            return String::new();
+        }
 
-        if b.len() > a.len() { return String::new(); }
+        let mut best: Option<(usize, usize)> = None;
+        let (mut i, mut j) = (0usize, 0usize);
 
-        let (mut min_start, mut min_length) = (-1i32, i32::MAX);
-        let (mut i, mut j) = (0i32, 0i32);
-
-        while i < a.len() as i32 {
-            if a[i as usize] == b[j as usize] {
+        while i < a.len() {
+            if a[i] == b[j] {
                 j += 1;
-
-                if j == b.len() as i32 {
+                if j == b.len() {
                     let end = i;
-                    j -= 1;
-
-                    while j >= 0 {
-                        if a[i as usize] == b[j as usize] { j -= 1; }
-                        i -= 1;
+                    let mut back = i;
+                    while j > 0 {
+                        if a[back] == b[j - 1] {
+                            j -= 1;
+                        }
+                        if j > 0 {
+                            back -= 1;
+                        }
                     }
-                    i += 1;
-                    j = 0;
-
-                    if end - i + 1 < min_length {
-                        min_length = end - i + 1;
-                        min_start = i;
+                    let len = end - back + 1;
+                    if best.map_or(true, |(_, best_len)| len < best_len) {
+                        best = Some((back, len));
                     }
+                    i = back;
                 }
             }
             i += 1;
         }
 
-        if min_start == -1 {
-            String::new()
-        } else {
-            a[min_start as usize..(min_start + min_length) as usize].iter().collect()
-        }
+        best.map_or_else(String::new, |(start, len)| s1[start..start + len].to_string())
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `s1 = "abcdebdde", s2 = "bde"`.
+**Input:** `s1 = "abcdebdde"`, `s2 = "bde"`.
 
 ```
-scan: b(1) -> d(4) -> e(5): full match at 5.  shrink: e(5)✓ d(4)✓ b(1)✓ -> i=2.  window [2,5] = "bcde" (4).
-resume: b(6)? s1[6]='d'... b at 6? s1 = a b c d e b d d e: b(6) d(7) e(8): full match at 8.
-  shrink: e(8) d(7) b(6) -> i=7? window [7,8]? "de"? s2 needs bde — shrink walks: e(8)✓ d(7)✓ b(6)✓
-  -> i=6?  window [6,8] = "bde" (3) — shorter!  min = 3, "bde".
-  Hmm the expected output is "bcde" — because "bde" at [6,8]... the expected is "bcde"?  Let me check:
-  s1 = "abcdebdde": substrings containing "bde" as subsequence: "bcde" (idx 1-4), "bdde"? (5-8)... 
-  "bde" at [6,8]? s1[6]='d', s1[7]='d', s1[8]='e' — no 'b' at 6.  s1[5]='b', s1[7]='d', s1[8]='e':
-  window [5,8] = "bdde" (4).  So min is "bcde" (4) ✓  (my quick trace was sloppy; the algorithm's
-  forward-backward walk handles it correctly)
+Indices of s1: 0:a, 1:b, 2:c, 3:d, 4:e, 5:b, 6:d, 7:d, 8:e
+
+Forward pass 1 (start i = 0):
+  i=1 ('b' == s2[0]) -> j=1
+  i=3 ('d' == s2[1]) -> j=2
+  i=4 ('e' == s2[2]) -> j=3 (full match, end = 4)
+Backward shrink from i = 4:
+  i=4 ('e' == s2[2]) -> j=1
+  i=3 ('d' == s2[1]) -> j=0
+  i=2 ('c')
+  i=1 ('b' == s2[0]) -> j=-1, i=0 -> restore i=1, j=0
+  Window [1, 4] = "bcde" (length 4) -> minStart = 1, minLength = 4.
+  Outer loop increments i to 2.
+
+Forward pass 2 (start i = 2):
+  i=5 ('b' == s2[0]) -> j=1
+  i=6 ('d' == s2[1]) -> j=2
+  i=8 ('e' == s2[2]) -> j=3 (full match, end = 8)
+Backward shrink from i = 8:
+  i=8 ('e' == s2[2]) -> j=1
+  i=7 ('d' == s2[1]) -> j=0
+  i=6 ('d')
+  i=5 ('b' == s2[0]) -> j=-1, i=4 -> restore i=5, j=0
+  Window [5, 8] = "bdde" (length 4) -> not strictly shorter than 4, keep "bcde".
+  Outer loop increments i to 6; no further match for 'b'.
+
+Output: "bcde" ✓
 ```
 
 ## Complexity
 
-**Time.** Each char visited twice:
+**Time.** Each forward-backward cycle advances the start index `i` by at least 1, and in the worst case a match can re-scan up to $O(n)$ characters per matched position:
 
 $$
 T(n, m) = O(n \cdot m)
 $$
 
-**Space.** Constants:
+**Space.** Constant scalar indices:
 
 $$
 S(n, m) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Minimum Window Substring** ([15.2](minimum-window-substring.md)) — the frequency-window sibling.
-- **Interview follow-up:** "Why does the backward pass give the tightest window?" It rewinds to the *first* character of the match, excluding everything after — the minimal start for that end. The resume `i++` keeps the total scan linear.
+- **Minimum Window Substring** ([15.2](minimum-window-substring.md)): the order-independent multiset variant solved in $O(n)$ time with frequency maps and a `formed` counter.
+- **Dynamic programming alternative:** Defining $dp[i][j]$ as the largest starting index in `s1[0..i]` that contains `s2[0..j]` as a subsequence also achieves $O(n \cdot m)$ worst-case time, trading $O(m)$ or $O(n \cdot m)$ auxiliary space for a deterministic single-direction pass.

@@ -1,0 +1,122 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 390" width="800" height="390" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Valid Number: DFA Transitions and Boolean Flag Invariants">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="388" rx="12" />
+  <text class="title" x="28" y="34">Valid Number: DFA Transitions and Boolean Flag Invariants</text>
+  <text class="sub" x="28" y="54" font-size="12.7">Tracing "-12.3e+4" through accepting states (green) and mandatory post-exponent digit reset (amber)</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="92">Deterministic State Progression for s = "-12.3e+4"</text>
+  <line x1="140.0" y1="156.0" x2="161.5" y2="156.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="168.0,156.0 159.5,159.6 161.9,156.0 159.5,152.4" class="a-blue" />
+  <text class="small t-purple" x="154" y="146" text-anchor="middle">'-'</text>
+  <line x1="264.0" y1="156.0" x2="285.5" y2="156.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="292.0,156.0 283.5,159.6 285.9,156.0 283.5,152.4" class="a-blue" />
+  <text class="small t-purple" x="278" y="146" text-anchor="middle">'1','2'</text>
+  <line x1="388.0" y1="156.0" x2="409.5" y2="156.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="416.0,156.0 407.5,159.6 409.9,156.0 407.5,152.4" class="a-blue" />
+  <text class="small t-purple" x="402" y="146" text-anchor="middle">'.','3'</text>
+  <line x1="512.0" y1="156.0" x2="533.5" y2="156.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="540.0,156.0 531.5,159.6 533.9,156.0 531.5,152.4" class="a-blue" />
+  <text class="small t-purple" x="526" y="146" text-anchor="middle">'e','+'</text>
+  <line x1="636.0" y1="156.0" x2="657.5" y2="156.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="664.0,156.0 655.5,159.6 657.9,156.0 655.5,152.4" class="a-blue" />
+  <text class="small t-purple" x="650" y="146" text-anchor="middle">'4'</text>
+  <rect class="c-gray" x="44" y="134" width="96" height="44" rx="8" />
+  <text class="monob" x="92" y="161" text-anchor="middle">S0: Start</text>
+  <rect class="c-blue" x="168" y="134" width="96" height="44" rx="8" />
+  <text class="monob" x="216" y="161" text-anchor="middle">S1: Sign</text>
+  <rect class="c-green" x="292" y="134" width="96" height="44" rx="8" />
+  <text class="monob" x="340" y="161" text-anchor="middle">S2: Int</text>
+  <rect class="c-green" x="416" y="134" width="96" height="44" rx="8" />
+  <text class="monob" x="464" y="161" text-anchor="middle">S3: Frac</text>
+  <rect class="c-amber" x="540" y="134" width="96" height="44" rx="8" />
+  <text class="monob" x="588" y="161" text-anchor="middle">S4: Exp</text>
+  <rect class="c-green" x="664" y="134" width="96" height="44" rx="8" />
+  <text class="monob" x="712" y="161" text-anchor="middle">S5: ExpInt</text>
+  <rect class="c-gray" x="28" y="212" width="744" height="152" rx="10" />
+  <text class="monob t-blue" x="46" y="238">Four-Flag Invariant Snapshot</text>
+  <text class="mono muted" x="46" y="266">After "-":      hasNum=F  hasDot=F  hasE=F  hasDigitsAfterE=F   (valid sign at index 0)</text>
+  <text class="mono muted" x="46" y="290">After "12.3":   hasNum=T  hasDot=T  hasE=F  hasDigitsAfterE=T   (accepting mantissa)</text>
+  <text class="mono muted" x="46" y="314">After "e+":     hasNum=T  hasDot=T  hasE=T  hasDigitsAfterE=F   (reset blocks dangling "e+")</text>
+  <text class="mono muted" x="46" y="338">After "4":      hasNum=T  hasDot=T  hasE=T  hasDigitsAfterE=T   (final return: T &amp;&amp; T = true)</text>
+</svg>

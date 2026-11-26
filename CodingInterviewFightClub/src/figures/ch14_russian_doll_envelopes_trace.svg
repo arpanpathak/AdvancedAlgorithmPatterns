@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 430" width="800" height="430" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Russian Doll Envelopes: Tie-Breaker Invariant and Patience Sorting">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #1B1F27; }
+    .paper { fill: #FFFFFF; }
+    .frame { fill: #FFFFFF; stroke: #DCE0E7; stroke-width: 1.2; }
+    .card { fill: #FFFFFF; }
+    .hair { stroke: #DCE0E7; stroke-width: 1.2; fill: none; }
+    .muted { fill: #566070; }
+    .ink { fill: #1B1F27; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #566070; }
+    .c-blue { fill: #E6EFFD; }
+    .m-blue { fill: #C7DBFA; }
+    .a-blue { fill: #1A5FC4; }
+    .t-blue { fill: #1A5FC4; }
+    .w-blue { stroke: #1A5FC4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #1A5FC4; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #1A5FC4; stroke-width: 1.4; }
+    .c-green { fill: #E2F4E7; }
+    .m-green { fill: #BEE5C9; }
+    .a-green { fill: #1B7A3A; }
+    .t-green { fill: #1B7A3A; }
+    .w-green { stroke: #1B7A3A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #1B7A3A; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #1B7A3A; stroke-width: 1.4; }
+    .c-amber { fill: #FFF1D9; }
+    .m-amber { fill: #FFDDA1; }
+    .a-amber { fill: #9A5600; }
+    .t-amber { fill: #9A5600; }
+    .w-amber { stroke: #9A5600; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #9A5600; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #9A5600; stroke-width: 1.4; }
+    .c-red { fill: #FDE8E4; }
+    .m-red { fill: #F8C8BF; }
+    .a-red { fill: #BF3620; }
+    .t-red { fill: #BF3620; }
+    .w-red { stroke: #BF3620; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #BF3620; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #BF3620; stroke-width: 1.4; }
+    .c-purple { fill: #EFE9FC; }
+    .m-purple { fill: #D9CDF8; }
+    .a-purple { fill: #6240C4; }
+    .t-purple { fill: #6240C4; }
+    .w-purple { stroke: #6240C4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #6240C4; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #6240C4; stroke-width: 1.4; }
+    .c-teal { fill: #DDF3F1; }
+    .m-teal { fill: #B3E3DE; }
+    .a-teal { fill: #0E7168; }
+    .t-teal { fill: #0E7168; }
+    .w-teal { stroke: #0E7168; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #0E7168; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #0E7168; stroke-width: 1.4; }
+    .c-gray { fill: #EEF0F4; }
+    .m-gray { fill: #D9DDE5; }
+    .a-gray { fill: #566070; }
+    .t-gray { fill: #566070; }
+    .w-gray { stroke: #566070; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #566070; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #566070; stroke-width: 1.4; }
+    .c-wire { fill: #EEF0F4; }
+    .m-wire { fill: #D9DDE5; }
+    .a-wire { fill: #5B6676; }
+    .t-wire { fill: #5B6676; }
+    .w-wire { stroke: #5B6676; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #5B6676; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #5B6676; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="428" rx="12" />
+  <text class="title" x="28" y="34">Russian Doll Envelopes: Tie-Breaker Invariant and Patience Sorting</text>
+  <text class="sub" x="28" y="54">Descending height on equal widths prevents illegal same-width nesting in the 1D height LIS</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <rect class="c-red" x="28" y="84" width="356" height="148" rx="10" />
+  <text class="monob t-red" x="44" y="108">TRAP: Sort (width asc, height asc)</text>
+  <rect class="c-gray" x="44" y="122" width="74" height="34" rx="7" />
+  <text class="monob" x="81.0" y="145" text-anchor="middle">[2,3]</text>
+  <rect class="c-gray" x="126" y="122" width="74" height="34" rx="7" />
+  <text class="monob" x="163.0" y="145" text-anchor="middle">[5,4]</text>
+  <rect class="c-red" x="208" y="122" width="74" height="34" rx="7" />
+  <text class="monob" x="245.0" y="145" text-anchor="middle">[6,4]</text>
+  <rect class="c-red" x="290" y="122" width="74" height="34" rx="7" />
+  <text class="monob" x="327.0" y="145" text-anchor="middle">[6,7]</text>
+  <text class="small muted" x="44" y="176">Heights: 3, 4, 4, 7  -&gt; LIS picks [6,4] then [6,7]!</text>
+  <text class="small t-red" x="44" y="198">Illegal: both have width 6 (not strictly smaller).</text>
+  <text class="small muted" x="44" y="218">Tie-breaker failed to block equal-width nesting.</text>
+  <rect class="c-green" x="416" y="84" width="356" height="148" rx="10" />
+  <text class="monob t-green" x="432" y="108">FIX: Sort (width asc, height desc)</text>
+  <rect class="c-blue" x="432" y="122" width="74" height="34" rx="7" />
+  <text class="monob" x="469.0" y="145" text-anchor="middle">[2,3]</text>
+  <rect class="c-blue" x="514" y="122" width="74" height="34" rx="7" />
+  <text class="monob" x="551.0" y="145" text-anchor="middle">[5,4]</text>
+  <rect class="c-green" x="596" y="122" width="74" height="34" rx="7" />
+  <text class="monob" x="633.0" y="145" text-anchor="middle">[6,7]</text>
+  <rect class="c-amber" x="678" y="122" width="74" height="34" rx="7" />
+  <text class="monob" x="715.0" y="145" text-anchor="middle">[6,4]</text>
+  <text class="small muted" x="432" y="190.4" font-size="10.5">Heights: 3, 4, 7, 4  -&gt; equal widths are non-increasing.</text>
+  <text class="small t-green" x="432" y="204.4" font-size="10.9">At most ONE width-6 envelope can enter any strict LIS.</text>
+  <text class="small muted" x="432" y="218" font-size="11.5">2D strict nesting reduces cleanly to 1D height LIS.</text>
+  <line class="hair" x1="28" y1="248" x2="772" y2="248" />
+  <text class="monob t-purple" x="28" y="274">Patience-Sorting Tails Array Evolution (heights = [3, 4, 7, 4])</text>
+  <text class="monob muted" x="28" y="310">1. h = 3</text>
+  <rect class="c-blue" x="112" y="288" width="40" height="32" rx="7" />
+  <text class="monob" x="132.0" y="311" text-anchor="middle">3</text>
+  <text class="small muted" x="256" y="309">append (no tail &gt;= 3)</text>
+  <text class="monob muted" x="408" y="323.5">2. h = 4</text>
+  <rect class="c-blue" x="492" y="288" width="40" height="32" rx="7" />
+  <text class="monob" x="512.0" y="311" text-anchor="middle">3</text>
+  <rect class="c-blue" x="538" y="288" width="40" height="32" rx="7" />
+  <text class="monob" x="558.0" y="311" text-anchor="middle">4</text>
+  <text class="small muted" x="636" y="309" font-size="11.7">append (no tail &gt;= 4)</text>
+  <text class="monob muted" x="28" y="366">3. h = 7</text>
+  <rect class="c-blue" x="112" y="344" width="40" height="32" rx="7" />
+  <text class="monob" x="132.0" y="367" text-anchor="middle">3</text>
+  <rect class="c-blue" x="158" y="344" width="40" height="32" rx="7" />
+  <text class="monob" x="178.0" y="367" text-anchor="middle">4</text>
+  <rect class="c-green" x="204" y="344" width="40" height="32" rx="7" />
+  <text class="monob" x="224.0" y="367" text-anchor="middle">7</text>
+  <text class="small muted" x="256" y="365">append -&gt; length = 3</text>
+  <text class="monob muted" x="408" y="380.5">4. h = 4</text>
+  <rect class="c-blue" x="492" y="344" width="40" height="32" rx="7" />
+  <text class="monob" x="512.0" y="367" text-anchor="middle">3</text>
+  <rect class="c-amber" x="538" y="344" width="40" height="32" rx="7" />
+  <text class="monob" x="558.0" y="367" text-anchor="middle">4</text>
+  <rect class="c-green" x="584" y="344" width="40" height="32" rx="7" />
+  <text class="monob" x="604.0" y="379.0" text-anchor="middle">7</text>
+  <text class="small muted" x="602.0" y="365" font-size="10.0">replace tail 4 (length stays 3)</text>
+  <text class="small t-purple" x="28" y="416" font-size="11.5">Invariant: tails[k] holds the minimum possible ending height of any strictly increasing chain of length k + 1.</text>
+</svg>

@@ -1,13 +1,16 @@
 # 10.26 Detect Squares
 
-> **Source**: [`src/main/kotlin/math/DetectSquares.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/math/DetectSquares.kt)
-> **Pattern**: diagonal-completion counting · **Core page**
+> **Source:** [`src/main/kotlin/math/DetectSquares.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/math/DetectSquares.kt)
+> **Pattern:** diagonal-completion counting · **Core page**
 
 ## The Problem
 
-`add(point)` and `count(point)` = the number of axis-aligned squares with `point` as a corner.
+Design a data structure on the 2-D integer plane supporting two operations:
 
-- Constraints: ≤ 3000 ops; coords ≤ 1000.
+- `add(point)`: adds a point `[x, y]` to the structure (duplicate points are permitted and counted distinctly).
+- `count(point)`: returns the number of axis-aligned squares of positive area that have `point` as one corner and three previously added points as the remaining corners.
+
+- Constraints: at most $3000$ operations; coordinates lie in $[0, 1000]$.
 
 ## Examples
 
@@ -17,9 +20,43 @@
 -> [null,null,null,null,1,0,null,2]
 ```
 
-## Intuition — for each stored point on the same diagonal, the other two corners are forced
+<figure>
+<img src="../figures/ch10_detect_squares.svg" alt="Detect Squares diagram"/>
+</figure>
 
-`count(p)` iterates the stored points. A square with corner `p` and stored `(px, py)` on a diagonal has `|x-px| == |y-py| = d`; the other corners are `(x, py)` and `(px, y)` — multiply their counts:
+## Intuition: Fixing a Diagonal Partner Uniquely Determines the Other Two Corners
+
+Storing added points in a list and testing every triple of previously added points alongside the query corner `p = (x, y)` examines $\binom{n}{3} = \Theta(n^3)$ candidates per `count` call. With up to $3000$ operations, $\Theta(n^3)$ exceeds $10^9$ evaluations per query. As in [Section 10.9](count-rectangles-formed-by-points.md), choosing all three remaining corners independently ignores the rigid geometric constraints of an axis-aligned square.
+
+Because one corner `(x, y)` is already fixed by the query, selecting a single **diagonal partner** `(px, py)` from the stored points uniquely determines both the side length and the remaining two vertices. Specifically, `(px, py)` forms a valid positive-area axis-aligned square diagonal with `(x, y)` if and only if:
+
+$$
+x \ne p_x, \qquad y \ne p_y, \qquad |x - p_x| = |y - p_y| > 0
+$$
+
+Under this invariant, the remaining two corners must lie at `(x, py)` and `(px, y)`. Because duplicate points at identical coordinates are counted as distinct vertices, maintaining a coordinate frequency map `pointCount[(px, py)] = c` lets each valid diagonal partner contribute the Cartesian product of the three stored multiplicities: `c * pointCount[(x, py)] * pointCount[(px, y)]`. Each `count` call therefore makes a single $O(n)$ pass over distinct stored points with $O(1)$ expected-time lookups.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+With query corner $(x, y)$ fixed, any stored point $(p_x, p_y)$ satisfying $x \ne p_x$, $y \ne p_y$, and $|x - p_x| = |y - p_y|$ uniquely fixes the remaining two corners at $(x, p_y)$ and $(p_x, y)$. Summing $\text{freq}(p_x, p_y) \cdot \text{freq}(x, p_y) \cdot \text{freq}(p_x, y)$ over all valid diagonal partners counts all positive-area squares with multiplicity in $O(n)$ time per query.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Zero-area squares and map mutation during iteration</span>
+
+Two subtleties require care. First, omitting `x != px && y != py` allows a stored point identical to the query `(x, y)` to satisfy `|x - px| == |y - py| == 0`, erroneously counting degenerate zero-area squares. Second, in languages where subscript indexing inserts missing keys with a default value of `0` (such as C++ `std::map::operator[]` or Python `defaultdict`), reading `counts[{x, py}]` inside an iteration over `counts` mutates the map during traversal; safe production code should use read-only lookups (`find` or `.get(key, 0)`) to avoid iterator invalidation or runtime `Dictionary changed size during iteration` errors.
+
+</div>
+
+**State progression on `count((11, 10))` after `add((3,10))`, `add((11,2))`, `add((3,2))`, `add((11,2))`:**
+
+| Stored `(px, py)` | Multiplicity `c` | `|11 - px|` vs `|10 - py|` | Valid diagonal? | `freq(11, py)` | `freq(px, 10)` | Contribution | Running `squareCount` |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `(3, 10)` | `1` | `8` vs `0` | no (`y == py`) | N/A | N/A | `0` | `0` |
+| `(11, 2)` | `2` | `0` vs `8` | no (`x == px`) | N/A | N/A | `0` | `0` |
+| `(3, 2)` | `1` | `8` vs `8` | yes | `freq(11, 2) = 2` | `freq(3, 10) = 1` | `1 * 2 * 1 = 2` | `2` |
 
 ```kotlin
 fun count(point: IntArray): Int {
@@ -42,13 +79,11 @@ fun count(point: IntArray): Int {
 }
 ```
 
-**Why diagonal pairing?** An axis-aligned square's opposite corners share a diagonal — given one pair `(p, (px,py))` on a diagonal, the other two corners `(x, py)` and `(px, y)` are *forced*. Counting their multiplicities completes the square count.
+## Approach 1: Exhaustive Triple Enumeration
 
-## Approach 1 — Brute force over corner triples (O(n³))
+Test every triple of stored points together with the query point. This requires $O(n^3)$ time per `count` call and is prohibitively slow.
 
-Try all 3-point combinations: correct, slow.
-
-## Approach 2 — Diagonal pairing (the repo's version, optimal)
+## Approach 2: Diagonal Pairing with Frequency Map (Optimal)
 
 ```kotlin
 class DetectSquares() {
@@ -190,7 +225,9 @@ struct DetectSquares {
 }
 
 impl DetectSquares {
-    fn new() -> Self { Self { counts: HashMap::new() } }
+    fn new() -> Self {
+        Self { counts: HashMap::new() }
+    }
 
     /// @param point point to add
     fn add(&mut self, point: Vec<i32>) {
@@ -206,8 +243,8 @@ impl DetectSquares {
         for (&(px, py), &c) in &self.counts {
             if x != px && y != py && (x - px).abs() == (y - py).abs() {
                 total += c
-                    * self.counts.get(&(x, py)).copied().unwrap_or(0)
-                    * self.counts.get(&(px, y)).copied().unwrap_or(0);
+                    * self.counts.get(&(x, py)).map(|&v| v).unwrap_or(0)
+                    * self.counts.get(&(px, y)).map(|&v| v).unwrap_or(0);
             }
         }
         total
@@ -215,33 +252,33 @@ impl DetectSquares {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `add(3,10), add(11,2), add(3,2), count(11,10)`.
 
 ```
-count(11,10): stored (3,2): |11-3|=8, |10-2|=8 -> diagonal pair!
+count(11,10): stored (3,2): |11-3|=8, |10-2|=8 -> diagonal pair
   other corners: (11,2) count 1, (3,10) count 1.  total += 1*1*1 = 1.
 stored (3,10): x == 11? no, y == 10? yes -> skip (same row).  (11,2): x same -> skip.
 Output: 1 ✓
 ```
 
-The axis-alignment means opposite corners differ in both coordinates by the same amount — the diagonal test. The multiplication `c × corner1 × corner2` counts all combinations of the multiplicities.
+Axis alignment requires opposite corners to differ by equal non-zero distances in both coordinates. Multiplying `c * count(x, py) * count(px, y)` accounts for all combinations of duplicate points at each vertex.
 
 ## Complexity
 
-**Time.** Stored points per count:
+**Time.** Linear in the number of distinct stored points $n$ per `count` call ($O(1)$ per `add` call):
 
 $$
 T(n) = O(n) \text{ per count}
 $$
 
-**Space.** The counts map:
+**Space.** Proportional to the number of distinct stored points:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why iterate stored points instead of coordinates?" The map iteration is O(unique points) — with ≤ 3000 ops it's the practical bound. A coordinate-bucketed variant (group by x) is the same idea with better constants.
+- **Iterating stored points versus bucketing by coordinate:** Iterating over distinct entries in the frequency map costs $O(n)$ per query, which is well within the constraint of at most $3000$ operations. Grouping points by their `x`-coordinate (`Map<Int, Map<Int, Int>>`) restricts iteration to points sharing the same column as the query, improving constant factors on sparse planes.

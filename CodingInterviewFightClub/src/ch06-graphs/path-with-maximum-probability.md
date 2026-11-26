@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The highest-probability path from `start` to `end` (edge probabilities multiply).
+Given an undirected weighted graph of $n$ vertices (indexed $0$ to $n - 1$) where each edge $i$ connects `edges[i] = [u, v]` with traversal success probability `succProb[i]` in $[0, 1]$, determine the maximum probability of reaching `end` from `start`. The probability of a path is the product of the probabilities of its constituent edges. Return `0.0` if no path exists.
 
-- Constraints: n ≤ 10⁴.
+- Constraints: $n \le 10^4$.
 
 ## Examples
 
@@ -16,9 +16,48 @@ Input:  n = 3, edges = [[0,1],[1,2],[0,2]], succProb = [0.5,0.5,0.2], start = 0,
 Output: 0.25   (0→1→2 = 0.5×0.5)
 ```
 
-## Intuition — Dijkstra with a max-heap over probabilities
+<figure>
+<img src="../figures/ch06_path_with_maximum_probability.svg" alt="Path With Maximum Probability diagram"/>
+</figure>
 
-Edge weights multiply — take logs and the product becomes a sum, but the direct way: relax with `max(prob[v], prob[u] × p)` and a max-heap:
+## Intuition: Dijkstra with a Max-Heap over Probabilities
+
+### Why Baseline Approaches Fail
+
+Enumerating all simple paths between `start` and `end` via depth-first search requires $O(n!)$ time in dense graphs. Standard unweighted breadth-first search minimizes hop count rather than maximizing the product of edge probabilities: in the example graph, the 1-hop edge $0 \to 2$ has probability $0.2$, whereas the 2-hop path $0 \to 1 \to 2$ achieves $0.5 \times 0.5 = 0.25$. Relaxing all edges for $n - 1$ rounds (Bellman-Ford) produces the exact answer, but its $O(n \cdot e)$ worst-case complexity is too slow when $n \le 10^4$.
+
+### Structural Invariant
+
+Every edge probability satisfies $0 \le p_e \le 1$. Consequently, extending any path with an additional edge is monotonically non-increasing: $P \cdot p_e \le P$. Applying the strictly decreasing transformation $w(e) = -\ln p_e \ge 0$ converts maximizing $\prod_{e \in \pi} p_e$ into minimizing $\sum_{e \in \pi} w(e)$ over non-negative edge weights.
+
+Because of this monotonicity, Dijkstra's greedy settling invariant holds directly on raw probabilities using a max-heap: when a vertex $u$ is extracted with maximum probability `prob`, no unsettled frontier vertex has probability exceeding `prob`, and multiplying along any further edges can only keep the product at or below `prob`. Therefore, the first time `end` is popped from the max-heap, its probability is provably optimal.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Operating directly on probabilities in $[0, 1]$ with a max-heap and relaxation rule `nextProb = prob * edge.probability` is mathematically isomorphic to non-negative-weight Dijkstra under $-\ln p_e$, while avoiding transcendental logarithm evaluations and $\ln(0)$ singularities.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Because binary heaps do not support decrease-key (or increase-key) in place, relaxing a vertex pushes a new entry while leaving stale lower-probability entries in the heap. Checking `nextProb > probs[edge.neighbor]` prevents cyclic re-expansion, and early termination on `node == end` is valid only upon popping from the priority queue, never during neighbor relaxation.
+
+</div>
+
+### Intermediate State Progression
+
+Tracing `n = 3, edges = [[0,1],[1,2],[0,2]], succProb = [0.5,0.5,0.2], start = 0, end = 2`:
+
+| Step | Popped `(node, prob)` | Neighbor Relaxations | `probs` Array `[0, 1, 2]` | Max-Heap State (after step) |
+|---|---|---|---|---|
+| Init | None | Seed `probs[0] = 1.0` | `[1.0, 0.0, 0.0]` | `[(0, 1.0)]` |
+| 1 | `(0, 1.0)` | `1`: $1.0 \times 0.5 = 0.5 > 0.0$; `2`: $1.0 \times 0.2 = 0.2 > 0.0$ | `[1.0, 0.5, 0.2]` | `[(1, 0.5), (2, 0.2)]` |
+| 2 | `(1, 0.5)` | `0`: $0.25 \le 1.0$ (skip); `2`: $0.5 \times 0.5 = 0.25 > 0.2$ (update) | `[1.0, 0.5, 0.25]` | `[(2, 0.25), (2, 0.2)]` |
+| 3 | `(2, 0.25)` | `node == end` (early return) | `[1.0, 0.5, 0.25]` | Return `0.25` |
+
+The core max-heap Dijkstra loop mirrors standard shortest-path relaxation:
 
 ```kotlin
 data class Edge(val neighbor: Int, val probability: Double)
@@ -49,7 +88,7 @@ while (pq.isNotEmpty()) {
 return 0.0
 ```
 
-## Approach 1 — Max-Dijkstra (the repo's version, optimal)
+## Approach 1: Max-Dijkstra (Reference Implementation, Optimal)
 
 ```kotlin
 import java.util.*
@@ -273,9 +312,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example.
+**Input:** the example graph (`n = 3`, `edges = [[0,1],[1,2],[0,2]]`, `succProb = [0.5,0.5,0.2]`, `start = 0`, `end = 2`).
 
 ```
 start 0: pq (1.0, 0).  relax: 1: 0.5, 2: 0.2.
@@ -285,19 +324,19 @@ pop (0.25, 2): end -> return 0.25 ✓
 
 ## Complexity
 
-**Time.** Max-Dijkstra:
+**Time.** Max-Dijkstra with a binary heap over $n$ vertices and $e$ edges:
 
 $$
 T(n, e) = O(e \log n)
 $$
 
-**Space.** Graph + PQ:
+**Space.** Adjacency list and priority queue:
 
 $$
 S(n, e) = O(n + e)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Network Delay Time** ([6.12](network-delay-time.md)) — min-Dijkstra twin.
-- **Interview follow-up:** "Why does the max-heap relax work?" Multiplying probabilities is monotone — a higher prefix probability always dominates, so the greedy pop order of Dijkstra applies unchanged.
+- **Network Delay Time** ([6.12](network-delay-time.md)): the additive min-heap counterpart to this algorithm.
+- **Interview follow-up:** "Why is greedy extraction from a max-heap valid under multiplication?" Because every edge probability satisfies $0 \le p \le 1$, extending a path can never increase its probability. Consequently, the highest-probability frontier entry cannot be improved by any longer path through remaining vertices, preserving the greedy invariant of Dijkstra's algorithm.

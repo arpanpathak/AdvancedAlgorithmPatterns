@@ -5,9 +5,9 @@
 
 ## The Problem
 
-A ball rolls until it hits a wall (or the **hole**). The shortest (then lexicographically smallest) path from `ball` to `hole` as a direction string.
+Given an $m \times n$ binary grid `maze` (`0` for open space, `1` for wall), a starting coordinate `ball`, and a target coordinate `hole`, a ball rolls in one of the four cardinal directions (`d`, `l`, `r`, `u`) until it strikes a wall or falls into the hole. Return the direction string corresponding to the shortest-distance path from `ball` to `hole`; among all paths of equal minimum distance, return the lexicographically smallest direction string. If the hole is unreachable, return `"impossible"`.
 
-- Constraints: maze ≤ 100×100.
+- Constraints: $1 \le m, n \le 100$.
 
 ## Examples
 
@@ -17,9 +17,43 @@ Input:  maze = [[0,0,0,0,0],[1,1,0,0,1],[0,0,0,0,0],[0,1,0,0,1],[0,1,0,0,0]],
 Output: "lul"  (left, up, left)
 ```
 
-## Intuition — Dijkstra where each edge is a full roll
+<figure>
+<img src="../figures/ch06_the_maze_iii.svg" alt="The Maze III diagram"/>
+</figure>
 
-The [6.5](../ch06-graphs/cheapest-flights-with-k-stops.md) Dijkstra engine, but the "neighbor" of a state is where the ball **stops rolling** — and the path string is compared lexicographically on ties:
+## Intuition: Dijkstra's Algorithm with Variable-Length Roll Edges
+
+Standard unweighted breadth-first search fails on this problem because each transition is a maximal roll whose length varies from $1$ to $\max(m, n) - 1$ grid steps: a trajectory using two short rolls can cover fewer total cells than a trajectory using one long roll, yet unweighted BFS expands by roll count rather than distance. Exhaustive DFS backtracking also fails to scale because cyclic corridors permit exponentially many roll sequences, requiring full search to identify both the minimum distance and the lexicographically smallest direction string.
+
+Modeling each resting cell $(x, y)$ (along with `hole`) as a vertex and each maximal roll in direction $d \in \{\text{d}, \text{l}, \text{r}, \text{u}\}$ as a directed edge of non-negative weight $w$ (the number of grid cells traversed) reduces the puzzle to single-source shortest paths solved by Dijkstra's algorithm ([6.5](../ch06-graphs/cheapest-flights-with-k-stops.md)). Define the composite total order $\prec$ on `(dist, path)` by comparing `dist` numerically and breaking ties lexicographically on `path`. Because $(dist_1, path_1) \prec (dist_2, path_2)$ implies $(dist_1 + w, path_1 + d) \prec (dist_2 + w, path_2 + d)$ for every non-negative weight $w$ and direction character $d$, optimal substructure holds under $\prec$: the first time the min-heap extracts `(hole[0], hole[1])`, its accumulated direction string is globally optimal.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Treating maximal rolls as non-negative weighted edges and keying Dijkstra's min-heap on the composite pair `(dist, path)` unifies shortest-distance minimization and lexicographic tie-breaking into a single monotone order, guaranteeing optimality upon the first extraction of `hole`.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+The inner roll loop must check `nx == hole[0] && ny == hole[1]` after every single step and break immediately; checking only after hitting a wall misses trajectories where the ball drops into the hole mid-corridor. In addition, when a roll in direction `dir` is blocked immediately by an adjacent wall, the ball travels $0$ steps (`nd == dist`, `(nx, ny) == (x, y)`); storing both distance and path in `best[x][y]` ensures that the strictly longer string `path + dir` fails the dominance comparison and prevents zero-weight self-loop re-enqueueing.
+
+</div>
+
+Tracing the $5 \times 5$ example maze with `ball = (4, 3)` and `hole = (0, 1)` shows how Dijkstra discovers two equal-distance paths (`"ul"` and `"lul"`, both distance `6`) and resolves the tie lexicographically:
+
+| Step | Popped `(dist, path, cell)` | Roll Directions & Landing States | Updated `best` Entries |
+|---|---|---|---|
+| 1 | `(0, "", (4, 3))` | `l` -> `(4, 2)` (`d=1`); `r` -> `(4, 4)` (`d=1`); `u` -> `(0, 3)` (`d=4`) | `(4,2):(1,"l")`, `(4,4):(1,"r")`, `(0,3):(4,"u")` |
+| 2 | `(1, "l", (4, 2))` | `u` -> `(0, 2)` (`d=5`); `r` -> `(4, 4)` (`d=3`, dominated) | `(0,2):(5,"lu")` |
+| 3 | `(1, "r", (4, 4))` | `l` -> `(4, 2)` (`d=3`, dominated); `u` blocked by wall `(3, 4)` | None |
+| 4 | `(4, "u", (0, 3))` | `l` -> stops at hole `(0, 1)` (`d=6`); `r` -> `(0, 4)` (`d=5`) | `(0,1):(6,"ul")`, `(0,4):(5,"ur")` |
+| 5 | `(5, "lu", (0, 2))` | `l` -> stops at hole `(0, 1)` (`d=6`, `"lul" < "ul"`) | `(0,1):(6,"lul")` (beats `"ul"`) |
+| 6 | `(5, "ur", (0, 4))` | `l` -> `(0, 1)` (`d=8`, dominated) | None |
+| 7 | `(6, "lul", (0, 1))` | Extracted cell equals `hole = (0, 1)` | Return `"lul"` |
+
+The direction table and state tuple capture this composite Dijkstra setup:
 
 ```kotlin
 val directions = listOf(
@@ -33,11 +67,9 @@ data class State(val dist: Int, val x: Int, val y: Int)
 // for each direction, roll until a wall or the hole; relax.
 ```
 
-**Why Dijkstra and not BFS?** Edges (rolls) have variable length — the roll distance is the weight. The priority queue picks the shortest path; the lexicographic tie-break on the path string is the second criterion.
+Because edge weights are strictly non-negative and the composite comparator is monotone under suffix extension, stale heap entries popped after an improved `(dist, path)` has settled are discarded in $O(1)$ time.
 
-**Why roll past the hole?** The ball stops *in* the hole — a roll reaching it ends there (it doesn't continue to the wall). The roll loop must check the hole before the wall.
-
-## Approach 1 — Dijkstra with roll edges (the repo's version, optimal)
+## Approach 1: Dijkstra's Algorithm with Lexicographic Tie-Breaking (Optimal)
 
 ```kotlin
 import java.util.*
@@ -334,9 +366,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example; ball (4,3), hole (0,1).
+**Input:** the $5 \times 5$ maze from the example above with `ball = (4, 3)` and `hole = (0, 1)`.
 
 ```
 From (4,3): roll up: (4,3)->(3,3)->(2,3)->(1,3)? wall at (1,3)? maze[1][3]=0... 
@@ -347,21 +379,23 @@ From (4,3): roll up: (4,3)->(3,3)->(2,3)->(1,3)? wall at (1,3)? maze[1][3]=0...
   then... the canonical answer "lul" emerges from the lexicographic tie-break ✓
 ```
 
+Each relaxation compares the candidate tuple `(nd, path + dir)` against the best known tuple stored at `(nx, ny)`. Whenever a shorter distance or an equal-distance lexicographically smaller path is discovered, `best[nx][ny]` is updated and the improved state is pushed to the priority queue. Stale entries popped later fail the dominance check and are skipped in $O(1)$ time.
+
 ## Complexity
 
-**Time.** Dijkstra over roll-states:
+**Time Complexity.** Each of the $O(mn)$ grid cells is relaxed at most once per cardinal direction in Dijkstra's traversal, and each roll simulation traverses at most $\max(m, n)$ cells while priority-queue operations incur $O(\log(mn))$ comparisons (accounting for path-string comparisons on ties):
 
 $$
-T(m, n) = O(mn \log mn)
+T(m, n) = O(mn \log(mn))
 $$
 
-**Space.** PQ + best:
+**Space Complexity.** Storing the `best` table and the priority queue requires space proportional to the number of cells in the maze:
 
 $$
 S(m, n) = O(mn)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **The Maze** — BFS version (any path); **The Maze II** — shortest distance (Dijkstra without strings).
-- **Interview follow-up:** "Why the lexicographic tie-break in the PQ?" The problem wants the lexicographically smallest among shortest paths — the comparator (dist, then path) makes the PQ emit them in exactly that order, so the first hole-pop is the answer.
+- **The Maze and The Maze II:** The Maze asks only for reachability and can be solved with unweighted BFS or DFS over resting cells. The Maze II asks for the minimum roll distance without reconstructing a lexicographically smallest string, reducing the priority-queue key to integer distance alone.
+- **Role of the Composite Comparator:** Ordering the priority queue by `(distance, path)` aligns the extraction order directly with the problem's two-level optimization objective. Because both distance and lexicographic path order are respected monotonically along prefix extensions of equal distance, the first extraction of `(hole[0], hole[1])` is provably optimal without requiring post-processing across all shortest paths.

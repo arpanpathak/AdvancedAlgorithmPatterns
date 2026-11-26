@@ -1,13 +1,13 @@
 # 3.36 Remove Element
 
-> **Source**: [`src/main/kotlin/array/RemoveElement.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/RemoveElement.kt)
-> **Pattern**: write-pointer filter · **Core page**
+> **Source:** [`src/main/kotlin/array/RemoveElement.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/RemoveElement.kt)
+> **Pattern:** write-pointer filter · **Core page**
 
 ## The Problem
 
-Remove all occurrences of `val` in place; return the new length.
+Given an integer array `nums` and an integer `val`, remove all occurrences of `val` in place and return the count $k$ of remaining elements. The first $k$ elements of `nums` must hold the retained elements, while the remaining tail positions may contain arbitrary values.
 
-- Constraints: n ≤ 100.
+- Constraints: $n \le 100$.
 
 ## Examples
 
@@ -15,7 +15,15 @@ Remove all occurrences of `val` in place; return the new length.
 Input:  nums = [3,2,2,3], val = 3   -> Output: 2 ([2,2])
 ```
 
-## Intuition — the [3.18](remove-duplicates-from-sorted-array.md) write pointer, filtering
+<figure>
+<img src="../figures/ch03_remove_element.svg" alt="Remove Element diagram"/>
+</figure>
+
+## Intuition: Filtering with a Write Pointer
+
+Deleting each occurrence of `val` by shifting the remaining suffix left by one index requires $O(n)$ element moves per removal, resulting in $O(n^2)$ worst-case time when `val` appears frequently. Allocating a separate output list and copying surviving elements back into `nums` runs in $O(n)$ time, but requires $O(n)$ auxiliary space and violates the in-place requirement.
+
+Instead of shifting elements eagerly when a match is found, the algorithm decouples reading from writing using two indices that traverse `nums` in a single forward pass. This applies the same read-and-write pointer compaction pattern as [3.18](remove-duplicates-from-sorted-array.md), replacing the sorted-frontier comparison with an inequality predicate against `val`. The read pointer `j` inspects every index from `0` to `n - 1` exactly once, while the write pointer `i` points to the next open slot at the end of the compacted prefix. Whenever `nums[j] != val`, the element is retained by writing it to `nums[i]` and post-incrementing `i`; whenever `nums[j] == val`, `i` stays fixed so that the next retained element overwrites that slot:
 
 ```kotlin
 var i = 0
@@ -27,7 +35,34 @@ for (j in nums.indices) {
 return i
 ```
 
-## Approach 1 — Write-pointer filter (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Before every iteration <code>j</code>, the prefix <code>nums[0..i-1]</code> contains every element from <code>nums[0..j-1]</code> not equal to <code>val</code> in its original relative order, and the bound <code>i &lt;= j</code> always holds. Because <code>i</code> never exceeds <code>j</code>, writing to <code>nums[i]</code> never overwrites an unread element.
+
+</div>
+
+Because `i` starts at `0` and post-increments once for each retained value, `i` directly represents the exact length of the compacted prefix upon termination, rather than the index of the last written element.
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+When <code>nums</code> is empty ($n = 0$) or every element equals <code>val</code>, the write condition never triggers and the function returns <code>0</code> without writing to memory. When no element equals <code>val</code>, <code>i</code> equals <code>j</code> throughout the scan, copying each element onto itself and returning <code>n</code>.
+
+</div>
+
+Tracing the state progression on `nums = [3, 2, 2, 3]` with `val = 3` shows how the write cursor lags behind the read cursor whenever a target element is skipped:
+
+| Step (`j`) | `nums[j]` | `nums[j] != val` | Action | `i` after | Array prefix `nums[0..i-1]` |
+| :---: | :---: | :---: | :--- | :---: | :--- |
+| `0` | `3` | `false` | skip target value | `0` | `[]` |
+| `1` | `2` | `true` | write `nums[0] = 2`, increment `i` | `1` | `[2]` |
+| `2` | `2` | `true` | write `nums[1] = 2`, increment `i` | `2` | `[2, 2]` |
+| `3` | `3` | `false` | skip target value | `2` | `[2, 2]` |
+
+Upon loop exit, `i = 2`, so the first two entries of `nums` hold the surviving elements `[2, 2]`.
+
+## Approach 1: Write-Pointer Filter (Reference Implementation, Optimal)
 
 ```kotlin
 class RemoveElement {
@@ -116,7 +151,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Walkthrough: Pointer Invariant and Safety
 
 ```kotlin
 var i = 0
@@ -128,16 +163,11 @@ for (j in nums.indices) {
 return i
 ```
 
-The trick is the **two-role pointer**: `j` reads the whole array (it's the "scanner"), while `i` marks where the next *kept* element should be written (it's the "writer"). They start together but `i` only moves when we keep something, so the kept elements compact to the front.
+The algorithm partitions responsibilities across two indices. The read pointer `j` visits every index of `nums` exactly once, classifying each element as retained (`nums[j] != val`) or discarded (`nums[j] == val`). The write pointer `i` marks the next destination slot in the compacted prefix and advances only when an element is retained. When `nums[j] == val`, `i` remains stationary so that a subsequent retained element overwrites that slot.
 
-- **`j` is the read pointer — it visits every index exactly once.** Each element is examined exactly once and classified: keep it (≠ val) or drop it (= val).
-- **`i` is the write pointer — it advances only on kept elements.** When `nums[j] != val`, we copy that value to position `i` and advance. When `nums[j] == val`, `i` stays put — the next kept element will overwrite this slot.
-- **Why is overwriting safe?** `i` never exceeds `j` (the writer can't get ahead of the reader), so writing to `nums[i]` can only touch positions the scanner has *already passed*. We never clobber an unread element — the "in-place" guarantee holds without any auxiliary array.
-- **The returned `i` is the new length.** Since the first `i` positions hold all kept elements in their original relative order, `i` is exactly the number of survivors — and the problem only requires the prefix to be correct, which it is.
+In-place writes remain safe because the invariant $i \le j$ holds before and after every iteration. Both pointers start at `0`, `j` increments on every step, and `i` increments at most once per step. Consequently, writing to `nums[i]` modifies only indices that `j` has already inspected and never overwrites an unread element. Upon termination, the prefix `nums[0..i-1]` holds every retained element in its original relative order, so `i` equals the exact count of surviving elements. On `nums = [3, 2, 2, 3]` with `val = 3`, index `j = 0` (`3`) is discarded with `i = 0`, index `j = 1` (`2`) writes `nums[0] = 2` and advances `i` to `1`, index `j = 2` (`2`) writes `nums[1] = 2` and advances `i` to `2`, and index `j = 3` (`3`) is discarded, returning `2` with prefix `[2, 2]`.
 
-Trace `nums = [3,2,2,3], val = 3`: `j=0` (3): drop, `i=0`; `j=1` (2): keep → `nums[0]=2`, `i=1`; `j=2` (2): keep → `nums[1]=2`, `i=2`; `j=3` (3): drop. Return `2` — and `nums = [2,2,...]` ✓.
-
-## Dry run
+## Dry Run
 
 **Input:** `nums = [3,2,2,3], val = 3`.
 
@@ -148,19 +178,19 @@ Output: 2, nums = [2,2,...] ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** The read pointer inspects each element once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** In place:
+**Space.** Compaction occurs in place using constant auxiliary state:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Remove Duplicates From Sorted Array** ([3.18](remove-duplicates-from-sorted-array.md)) — the identical write-pointer.
-- **Interview follow-up:** "Why is the write pointer safe?" It never exceeds the read pointer — overwriting earlier slots can't clobber unread input.
+- **Remove Duplicates From Sorted Array** ([3.18](remove-duplicates-from-sorted-array.md)): applies the same read-and-write pointer compaction to eliminate adjacent duplicates in a sorted array.
+- **Interview follow-up:** "Why does writing to `nums[i]` never corrupt unread input?" Because `i` increments only on a subset of iterations while `j` increments on every iteration, the invariant $i \le j$ always holds, guaranteeing that every write targets an already-read position.

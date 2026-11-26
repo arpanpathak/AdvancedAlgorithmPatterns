@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Robot at origin facing north; `G` moves, `L`/`R` turn 90°. Is its path **bounded** after repeating the instructions forever?
+A robot starts at the origin $(0, 0)$ on an infinite 2D plane facing north. Given a string `instructions` consisting of `'G'` (advance one unit in the current direction), `'L'` (turn $90^\circ$ counterclockwise), and `'R'` (turn $90^\circ$ clockwise), determine whether the robot remains confined within some circle of finite radius when the instruction sequence is repeated indefinitely.
 
-- Constraints: $1 \le |instructions| \le 100$.
+- Constraints: $1 \le |\text{instructions}| \le 100$.
 
 ## Examples
 
@@ -17,9 +17,15 @@ Input:  instructions = "GG"       -> Output: false  (walks away)
 Input:  instructions = "GL"       -> Output: true   (square after 4 cycles)
 ```
 
-## Intuition — after one cycle, bounded iff back at origin OR facing non-north
+<figure>
+<img src="../figures/ch03_robot_bounded_in_circle.svg" alt="Robot Bounded In Circle diagram"/>
+</figure>
 
-Repeating the instructions is a *cycle*: after one pass, the robot has moved by some `(dx, dy)` and rotated by some multiple of 90°. The path is bounded iff the net motion over repeated cycles cancels:
+## Intuition: Single-Cycle Displacement and Heading Analysis
+
+Simulating the robot over an arbitrary number of repetitions cannot prove unboundedness because no fixed iteration cutoff distinguishes a wide closed orbit from an infinite drift unless a mathematical bound on the cycle period is established. A brute-force simulation that halts after an arbitrary number of steps risks misclassifying paths, while even a four-cycle simulation performs four times as much work as necessary.
+
+The key geometric observation is that executing one full pass of `instructions` applies a deterministic rigid motion to the plane: a net displacement vector $\vec{v} = (\Delta x, \Delta y)$ followed by a net heading rotation $\theta \in \{0^\circ, 90^\circ, 180^\circ, 270^\circ\}$. Because the instruction sequence repeats identically, every subsequent cycle applies the same displacement rotated by the accumulated heading. Rather than simulating multiple repetitions, the algorithm executes a single cycle and tests whether the final state satisfies `(x == 0 && y == 0) || (dir != 0)`:
 
 ```kotlin
 var (x, y) = 0 to 0
@@ -35,18 +41,40 @@ for (c in instructions) when (c) {
 return (x == 0 && y == 0) || (dir != 0)
 ```
 
-**Why `(x, y) == (0,0)` OR `dir != 0`?** 
-- Back at origin → each cycle returns → bounded.
-- Facing non-north (turned 90°/180°/270°) → the next cycle's displacement is rotated, and after ≤ 4 cycles the displacements sum to zero → bounded.
-- Facing north but moved → each cycle adds the same displacement → unbounded.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why the `dir` array?** The four compass directions as unit vectors with `(dir ± 1) % 4` — the turn is an index shift, `G` a vector add. The [6.x](../ch06-graphs/pattern-primer.md) "directions as data" idiom.
+An infinitely repeated trajectory is bounded if and only if, after one cycle, either the robot returns to the origin <code>(x == 0 &amp;&amp; y == 0)</code> or its heading has changed from north <code>(dir != 0)</code>. Every non-zero multiple of $90^\circ$ cancels the net displacement within at most four cycles.
 
-## Approach 1 — Simulate 4 cycles (position check)
+</div>
 
-Run the instructions 4 times, check if back at origin: correct, 4× slower, same idea.
+**Necessity and sufficiency of the single-cycle condition.** Three exhaustive cases govern repeated execution. First, if the robot returns to $(0, 0)$ after one cycle, every subsequent cycle begins at the origin (possibly rotated), so the trajectory stays bounded within the maximum distance reached during one cycle. Second, if the robot ends facing any direction other than north (`dir != 0`), its net rotation per cycle is $90^\circ$, $180^\circ$, or $270^\circ$. Let $R$ denote the corresponding $2 \times 2$ rotation matrix. Under a $180^\circ$ rotation, $R\vec{v} = -\vec{v}$, so the cumulative displacement after two cycles is $\vec{v} + (-\vec{v}) = \vec{0}$. Under a $90^\circ$ or $270^\circ$ rotation, the four consecutive cycle displacements $\vec{v}, R\vec{v}, R^2\vec{v}, R^3\vec{v}$ form two opposing pairs ($\vec{v} + R^2\vec{v} = \vec{0}$ and $R\vec{v} + R^3\vec{v} = \vec{0}$), returning the robot to $(0, 0)$ facing north after exactly four cycles. Third, if the robot ends facing north (`dir == 0`) at a nonzero position $(\Delta x, \Delta y) \neq (0, 0)$, then after $k$ cycles its position is $(k\Delta x, k\Delta y)$, whose Euclidean distance $k\sqrt{\Delta x^2 + \Delta y^2}$ diverges as $k \to \infty$.
 
-## Approach 2 — One cycle + direction test (the repo's version, optimal)
+**Encoding directions as an indexed table.** Representing north, east, south, and west as unit vectors in clockwise order reduces right turns to `(dir + 1) % 4`, left turns to `(dir + 3) % 4`, and forward steps to a single vector addition, following the directions-as-data idiom in [6.x](../ch06-graphs/pattern-primer.md).
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Computing a counterclockwise turn as <code>(dir - 1) % 4</code> produces <code>-1</code> when <code>dir == 0</code> in Kotlin, Java, and C++, causing an out-of-bounds array access. Adding <code>3</code> before taking modulo <code>4</code> (<code>(dir + 3) % 4</code>) keeps the heading index strictly inside <code>0..3</code> across all languages. Also note that an instruction string with no <code>'G'</code> commands (such as <code>"LLLL"</code>) ends at <code>(0, 0)</code> with <code>dir == 0</code> and is correctly classified as bounded by the origin clause.
+
+</div>
+
+Tracing the state transitions on `instructions = "GGL"` illustrates a path that does not close in one cycle yet is guaranteed to return to the origin after four cycles:
+
+| Step | Command | Heading before | Heading after | Position `(x, y)` |
+| :---: | :---: | :---: | :---: | :---: |
+| init | - | `0` (N) | `0` (N) | `(0, 0)` |
+| `1` | `'G'` | `0` (N) | `0` (N) | `(0, 1)` |
+| `2` | `'G'` | `0` (N) | `0` (N) | `(0, 2)` |
+| `3` | `'L'` | `0` (N) | `3` (W) | `(0, 2)` |
+
+After one cycle, `(x, y) = (0, 2)` and `dir = 3 != 0`, so the predicate returns `true`. Over cycles 2 through 4, the robot traverses `(-2, 0)`, `(0, -2)`, and `(2, 0)`, closing a $2 \times 2$ square at `(0, 0)`.
+
+## Approach 1: Four-Cycle Simulation
+
+Simulating four consecutive repetitions of `instructions` and checking whether the robot returns to $(0, 0)$ is correct because every bounded trajectory returns to the origin within at most four cycles. However, it performs four times as much work as the single-cycle heading test.
+
+## Approach 2: Single-Cycle Heading Test (Reference Implementation, Optimal)
 
 ```kotlin
 class RobotBoundedInCircle {
@@ -159,7 +187,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `instructions = "GL"`.
 
@@ -175,23 +203,23 @@ Cycle 3: 'G' -> (-1,0).  'L' -> dir=1 (E)
 Cycle 4: 'G' -> (0,0).  'L' -> dir=0 (N).  Back to origin!
 ```
 
-The direction test catches what the position check alone misses: after "GL" the robot is at (0,1) — not the origin — but it's facing West, so the next three cycles rotate the displacement (0,1) → (−1,0) → (0,−1) → (1,0), summing to zero. "GG": ends at (0,2) facing N → `dir == 0` and not at origin → false ✓.
+The heading check captures boundedness even when one cycle does not close the loop. After `"GL"`, the robot stands at $(0, 1)$ facing west (`dir = 3`), so the next three cycles rotate the displacement through $(-1, 0)$, $(0, -1)$, and $(1, 0)$, summing to $(0, 0)$. In contrast, `"GG"` terminates at $(0, 2)$ facing north (`dir = 0`), violating both conditions and returning `false`.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One pass over the instruction string:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Constant scalar state for coordinates and heading:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Design Circular Robot** (`simulation/`) — the movement-simulation family.
-- **Interview follow-up:** "Why does 'facing non-north' guarantee boundedness?" A 90° turn rotates the next cycle's displacement; after 1, 2, or 4 cycles the rotated vectors sum to zero (a 270° turn is just 3×90°). Only the north-facing-with-net-motion case repeats the same displacement forever — the exact `!atOrigin && dir == 0` condition.
+- **Design Circular Robot** (`simulation/`): extends directional state simulation on a grid.
+- **Interview follow-up:** "Why does ending with a non-north heading guarantee boundedness?" Any nonzero multiple of $90^\circ$ rotates the cycle displacement vector at each repetition: a $180^\circ$ rotation cancels after two cycles, and a $90^\circ$ or $270^\circ$ rotation cancels after four cycles. A trajectory diverges if and only if the robot faces north after one cycle with a nonzero net displacement (`(x != 0 || y != 0) && dir == 0`).

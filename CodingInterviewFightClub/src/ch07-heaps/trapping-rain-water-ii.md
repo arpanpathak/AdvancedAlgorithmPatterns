@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given an `m x n` matrix of heights, return the volume of water it can trap after raining — water collects in any cell whose surrounding walls are tall enough to hold it, and can flow out only over the *lowest* wall on its boundary path.
+Given an `m x n` matrix of elevation heights, compute the total volume of water trapped after raining. Water collects in any cell surrounded by taller boundaries and escapes over the *lowest* wall along any path leading to the grid perimeter.
 
 - Constraints: $1 \le m, n \le 200$; $0 \le height[i][j] \le 2 \times 10^4$.
 
@@ -25,21 +25,52 @@ Input:  heightMap = [[3,3,3,3,3],
 Output: 10   (the bowl: every interior cell holds 3 - height)
 ```
 
-## Intuition — water escapes over the *lowest* wall
+<figure>
+<img src="../figures/ch07_trapping_rain_water_ii.svg" alt="Trapping Rain Water II diagram"/>
+</figure>
 
-The 1-D version (a line of walls) has a classic two-pointer solution. In 2-D, water at any interior cell can escape along *any* path to the boundary — and it always escapes over the **lowest wall it can reach**. So the water a cell can hold is decided by the *minimum, over all escape paths, of the maximum wall height on that path* — which sounds awful, until you flip the viewpoint:
+## Intuition: Boundary Contraction Through the Weakest Wall
 
-**Think of the boundary as a wall that grows.** Start with every border cell inside a **min-heap** (by height) and mark it visited. Pop the *lowest* boundary cell — call its height `h`. Water anywhere next to it, unseen, can be held up to exactly `h`: if the neighbor is lower than `h`, the difference is trapped water; if it's higher, it becomes a new (taller) wall. Either way, the neighbor joins the boundary at height `max(h, neighborHeight)` — and the boundary just absorbed one more cell.
+In one dimension, water above a bar is bounded solely by the tallest walls to its left and right, permitting a single linear pass. In two dimensions, water at an interior cell $(r, c)$ can escape along *any* four-directional path to the outer grid perimeter. Computing the independent minimax bottleneck path for every interior cell via repeated flood fills costs $O(mn)$ per cell and $O((mn)^2)$ overall, which times out on $200 \times 200$ grids ($4 \times 10^4$ cells).
 
-This is the [priority processing](pattern-primer.md) move: the heap always hands us the **weakest point** of the current boundary, because that's the point that decides whether water can escape. Processing in increasing height is what makes "the lowest wall" the only thing that matters at each step.
+Inverting the direction of search eliminates all redundant path exploration. Rather than tracing outward from each interior cell, the algorithm models the entire outer perimeter as a contracting boundary wall stored in a **min-heap** ordered by effective wall height. Every perimeter cell is inserted into the min-heap and marked visited. Repeatedly popping the minimum-height boundary cell $(h, r, c)$ contracts the frontier inward through the weakest wall currently exposed.
 
-**Why BFS + heap and not flood fill?** Flood fill from each cell is $O((mn)^2)$. The heap walk visits every cell exactly once, in boundary-height order — $O(mn \log(mn))$. The heap *is* the flood: it keeps water from breaking out too early.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Per-cell flood fill (too slow)
+**Minimax weakest-wall invariant:** Let $h$ be the minimum effective elevation across all cells on the current boundary. Because no path to the outer perimeter can pass through a boundary cell strictly lower than $h$, any unvisited neighbor $(nr, nc)$ of the popped cell has exact equilibrium water surface $\max(h, \text{heightMap}[nr][nc])$. Consequently, $(nr, nc)$ traps $\max(0, h - \text{heightMap}[nr][nc])$ units of water and joins the contracting boundary with effective wall height $\max(h, \text{heightMap}[nr][nc])$.
 
-For every interior cell, find the bottleneck wall on its lowest escape path: $O((mn)^2)$. Correct in principle, hopeless at $200 \times 200$.
+</div>
 
-## Approach 2 — Min-heap boundary expansion (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two implementation errors commonly break correctness: (1) pushing `heightMap[nr][nc]` instead of `max(h, heightMap[nr][nc])` into the min-heap forgets that trapped water raises the effective retaining wall for deeper interior neighbors; and (2) marking cells visited upon extraction rather than upon enqueue allows the same interior cell to be discovered multiple times from different walls, double-counting trapped water and inflating heap size.
+
+</div>
+
+Tracing the contracting frontier on the $3 \times 6$ example `[[1,4,3,1,3,2], [3,2,1,3,2,4], [2,3,3,2,3,1]]` shows how each interior cell is settled exactly once when the lowest enclosing wall reaches it:
+
+| Stage | Popped Frontier Cell(s) | Unvisited Interior Neighbor | Ground Height | Trapped Water | Pushed Effective Height | Cumulative Water |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: |
+| Seed | 14 perimeter cells | None | N/A | `0` | Border heights (`1..4`) | `0` |
+| 1 | `h = 1` at `(0,0),(0,3),(2,5)` | `(1,3)` via `(0,3)` | `3` | `max(0, 1 - 3) = 0` | `(3, 1, 3)` | `0` |
+| 2 | `h = 2` at `(0,5),(2,0),(2,3)` | None unvisited | N/A | `0` | None | `0` |
+| 3 | `h = 3` at `(1,0)` | `(1,1)` | `2` | `max(0, 3 - 2) = 1` | `(3, 1, 1)` | `1` |
+| 4 | `h = 3` at `(1,1)` | `(1,2)` | `1` | `max(0, 3 - 1) = 2` | `(3, 1, 2)` | `3` |
+| 5 | `h = 3` at `(0,4)` | `(1,4)` | `2` | `max(0, 3 - 2) = 1` | `(3, 1, 4)` | `4` |
+
+<figure>
+<img src="../figures/ch07_trapping_rain_water_ii_trace.svg" alt="Trapping Rain Water II Min-Heap Perimeter Contraction Trace"/>
+</figure>
+
+This mechanism instantiates the [priority processing](pattern-primer.md) pattern (and mirrors Dijkstra's greedy settlement order from [Chapter 6](../ch06-graphs/network-delay-time.md), replacing path sums with path maxima). Every cell enters and leaves the min-heap once, reducing total time from $O((mn)^2)$ to $O(mn \log(mn))$.
+
+## Approach 1: Per-Cell Flood Fill (Quadratic Baseline)
+
+Evaluating the bottleneck escape height independently for each interior cell via graph search requires $O(mn)$ work per cell and $O((mn)^2)$ time overall. Although conceptually direct, this approach exceeds time limits for $200 \times 200$ grids ($4 \times 10^4$ cells).
+
+## Approach 2: Min-Heap Boundary Expansion (Optimal)
 
 ```kotlin
 import java.util.*
@@ -263,11 +294,11 @@ impl Solution {
 }
 ```
 
-> **Rust note:** `wrapping_sub` avoids an underflow panic on `r = 0` / `c = 0`; the subsequent `nr < rows && nc < cols` bounds check rejects the wrapped value, so the wrap is never observed.
+> **Rust implementation note:** Calling `wrapping_sub(1)` prevents unsigned underflow panics when `r == 0` or `c == 0`; the wrapped value `usize::MAX` immediately fails the `nr < rows && nc < cols` bounds check, keeping indexing safe without signed coordinate conversions.
 
-## Dry run
+## Dry Run
 
-**Input:** the bowl `[[3,3,3,3,3],[3,2,2,2,3],[3,2,1,2,3],[3,2,2,2,3],[3,3,3,3,3]]` — all 9 interior cells are height <= 2, rim is 3, so each interior cell traps `3 - height`.
+**Input:** the bowl `[[3,3,3,3,3],[3,2,2,2,3],[3,2,1,2,3],[3,2,2,2,3],[3,3,3,3,3]]`. All 9 interior cells have elevation at most 2 and are enclosed by a rim of height 3, so each interior cell traps `3 - height` units of water.
 
 ```
 Seed: 16 border cells (all height 3) in pq.
@@ -292,25 +323,24 @@ pop (3,2,2): all neighbors visited -> nothing
 Total = 10 ✓
 ```
 
-The center cell `(2,2)` is discovered *last* (it is reachable only through other interior cells), and it contributes `2` — the deepest part of the bowl holds the most water. Every interior cell was discovered exactly once, each from a height-3 wall, so each added `3 - height`.
+The center cell `(2, 2)` is reached last because it is separated from the outer rim by the ring of interior cells. Because every pushed interior cell carries an effective wall height of 3, `(2, 2)` receives `3 - 1 = 2` units of water. Each interior cell is visited once from a boundary of height 3, producing a total volume of 10.
 
 ## Complexity
 
-**Time.** Every cell enters and leaves the heap exactly once:
+**Time.** Every cell in the $m \times n$ grid is inserted into and extracted from the priority queue at most once, with each heap operation costing $O(\log(mn))$:
 
 $$
 T(m, n) = O(mn \log(mn))
 $$
 
-**Space.** The heap holds at most the whole frontier; the visited grid is $O(mn)$:
+**Space.** The visited matrix and the priority queue frontier each require space proportional to the grid area:
 
 $$
 S(m, n) = O(mn)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Trapping Rain Water (1-D)** — the two-pointer original; this page is its "the boundary is a line, not a ring" special case.
-- **Minimum Time To Collect All Apples / island-style BFS** — the same "frontier grows from a seed ring" shape with a plain queue instead of a heap (unweighted).
-- **Dijkstra-flavored expansions generally** — any "expand from a boundary, always through the cheapest frontier cell" problem is this loop. The heap choice is what converts "cheapest frontier" from $O(n)$ scans into $O(\log n)$.
-- **Interview follow-up:** "Why must the boundary start as the *whole* border?" Water can escape over any border cell, so every border cell is a potential outlet. Seeding only one corner would make that corner the only outlet — the heap would then over-fill everything else. The full-border seed is what makes the "weakest wall" claim true for *every* escape path.
+One-dimensional **Trapping Rain Water** is the special case in which the boundary consists of two endpoints rather than a closed perimeter ring; maintaining two pointers suffices because the frontier has size two rather than $O(m + n)$. Unweighted multi-source BFS problems (such as island-expansion grids or **Minimum Time to Collect All Apples**) share the same ring-expansion structure but replace the min-heap with a FIFO queue because all edge weights are uniform.
+
+More broadly, this algorithm is structurally identical to **Dijkstra's minimax path algorithm** (also known as the widest-path or bottleneck-path problem): whenever a frontier expands greedily through the minimum-cost boundary element, a priority queue converts $O(mn)$ frontier scans into $O(\log(mn))$ extractions. A common interview question asks why the entire outer border must be seeded before starting the loop. Because water can drain across any perimeter cell, every border cell represents a valid outlet; omitting any section of the border would hide potential low-elevation outlets and cause the algorithm to overestimate the trapped water level for interior basins connected to the omitted edge.

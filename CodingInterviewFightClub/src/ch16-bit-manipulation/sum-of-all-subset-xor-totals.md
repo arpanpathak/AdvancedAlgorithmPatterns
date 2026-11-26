@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given an array of integers, return the **sum of the XOR totals of every subset** (the XOR of an empty subset is 0).
+Given an array of integers `nums`, return the **sum of the XOR totals of every subset** of `nums` (the XOR total of the empty subset is 0).
 
-- Constraints: $1 \le n \le 12$; values ≤ 20 bits.
+- Constraints: $1 \le n \le 12$; element values fit in at most 20 bits.
 
 ## Examples
 
@@ -16,19 +16,44 @@ Input:  nums = [1,3]         -> Output: 6   (subsets: 0, 1, 3, 1^3=2; sum 6)
 Input:  nums = [5,1,6]       -> Output: 28
 ```
 
-## Intuition — don't enumerate subsets; count per bit
+<figure>
+<img src="../figures/ch16_sum_of_all_subset_xor_totals.svg" alt="Sum Of All Subset XOR Totals diagram"/>
+</figure>
 
-There are $2^n$ subsets — enumerating them at $n = 12$ is fine, but the *insight* version is one formula. For each **bit position**, ask: "how many subset XOR totals have this bit set?"
+## Intuition: Counting Per-Bit Contributions Without Enumeration
 
-> If *any* element has bit `i` set, then **exactly half** of all subsets — $2^{n-1}$ — have bit `i` set in their XOR.
+### Why the Baseline Fails
 
-Why: pick one element `e` with bit `i` set. Partition all subsets into pairs `(S, S ∪ {e})`. Exactly one of each pair has bit `i` set in its XOR (adding `e` flips it). So the bit contributes:
+An $n$-element array possesses $2^n$ subsets. Enumerating every subset via backtracking or bitmask iteration requires $\Theta(2^n)$ time (or $\Theta(n \cdot 2^n)$ if each subset XOR is recomputed from scratch). While $n \le 12$ permits exponential enumeration in small benchmarks, the exponential baseline fails to exploit linearity of expectation across bit positions and becomes intractable as soon as $n > 25$.
+
+### The Mathematical Invariant
+
+Because addition is linear and XOR operates independently on each bit position, the total sum equals the sum over all bit positions $i$ of $2^i$ multiplied by the number of subsets whose XOR total has bit $i$ set:
+
+> If at least one element of `nums` has bit $i$ set, then **exactly half** of all subsets ($2^{n-1}$) have bit $i$ set in their XOR total. If no element has bit $i$ set, then zero subsets have bit $i$ set.
+
+**Proof by pairing (involution):** Fix one element $e \in \text{nums}$ that has bit $i$ set. Partition all $2^n$ subsets into $2^{n-1}$ disjoint pairs $(S, S \cup \{e\})$ where $e \notin S$. Because XORing with $e$ flips bit $i$, exactly one subset in each pair has bit $i$ set in its XOR total. Consequently, every bit $i$ present in the bitwise OR of all elements contributes exactly $2^i \times 2^{n-1}$ to the final sum:
 
 $$
-\text{bitValue} \times 2^{n-1}
+\sum_{S \subseteq \text{nums}} \bigoplus_{x \in S} x \;=\; \left(\bigvee_{x \in \text{nums}} x\right) \cdot 2^{n-1}
 $$
 
-for every bit set in *any* element. The OR of all elements collects the "any element has this bit" condition, and the shift multiplies by $2^{n-1}$:
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Taking the bitwise OR of every element captures every bit position that appears at least once. Shifting that union left by $n - 1$ multiplies every active bit weight $2^i$ by $2^{n-1}$ simultaneously, collapsing an $O(2^n)$ enumeration into a single $O(n)$ scan.
+
+</div>
+
+### Intermediate State Progression (`nums = [5, 1, 6]`, $n = 3$)
+
+| Step | Element (`num`) | Binary (`num`) | Running OR (`result`) | Active Bit Positions |
+|------|-----------------|----------------|-----------------------|----------------------|
+| Init | - | - | `000` (0) | $\emptyset$ |
+| 1 | `5` | `101` | `101` (5) | $\{0, 2\}$ |
+| 2 | `1` | `001` | `101` (5) | $\{0, 2\}$ |
+| 3 | `6` | `110` | `111` (7) | $\{0, 1, 2\}$ |
+| Final | Shift left by $n - 1 = 2$ | `7 << 2` | `11100` (28) | Each active bit appears in $2^2 = 4$ subsets |
 
 ```kotlin
 var result = 0
@@ -36,13 +61,13 @@ for (num in nums) result = result or num    // which bits appear at all
 return result shl (nums.size - 1)           // each such bit is set in 2^(n-1) subsets
 ```
 
-**Why `shl (n-1)`?** Setting a bit at position `i` in `result` means the answer includes $2^i \cdot 2^{n-1} = 2^{i+n-1}$ — which is exactly `result` (with bit `i` set) shifted left by `n-1`. One shift does all bits at once.
+**Role of `shl (n - 1)`:** If bit $i$ is set in `result`, its contribution to the sum is $2^i \cdot 2^{n-1} = 2^{i + n - 1}$, which equals placing that bit at position $i + n - 1$. Shifting `result` left by $n - 1$ computes the combined contribution of all active bits in a single instruction.
 
-## Approach 1 — Enumerate all 2^n subsets (O(2^n))
+## Approach 1: Enumerate All $2^n$ Subsets ($O(2^n)$)
 
-Recursive include/exclude accumulating XORs: correct, and the brute-force baseline this formula replaces.
+Recursive backtracking (include or exclude each element while maintaining a running XOR) computes the answer directly in $O(2^n)$ time, serving as the exponential baseline replaced by the closed-form formula.
 
-## Approach 2 — The per-bit count formula (the repo's version, optimal)
+## Approach 2: Per-Bit Contribution Formula (Optimal)
 
 ```kotlin
 class SumOfAllSubsetXorTotal {
@@ -110,13 +135,13 @@ impl Solution {
     /// @param nums input array
     /// @return     sum of XOR totals over all subsets
     pub fn subset_xor_sum(nums: Vec<i32>) -> i32 {
-        let result = nums.iter().fold(0, |acc, x| acc | x);   // which bits appear at all
-        result << (nums.len() - 1)                            // each is set in 2^(n-1) subsets
+        let result = nums.iter().fold(0, |acc, &x| acc | x); // which bits appear at all
+        result << (nums.len() - 1)                           // each is set in 2^(n-1) subsets
     }
 }
 ```
 
-## Reading the code — what's actually happening
+## Step-by-Step Analysis
 
 ```kotlin
 var result = 0
@@ -126,39 +151,39 @@ for (num in nums) {
 return result shl (nums.size - 1)
 ```
 
-- **The `for` loop builds the "union of all bits" with OR.** For each element, `result or num` turns on every bit that appears in *any* element. Bits that never appear in any number can never be set in any subset's XOR, so they contribute nothing — ORing them all is the cheap way to ask "which bit positions matter at all?"
-- **`shl (nums.size - 1)` multiplies by $2^{n-1}$ — for every bit at once.** Suppose bit `i` made it into `result`. It contributes `2^i × 2^(n-1) = 2^(i + n - 1)` to the total, because exactly half of the $2^n$ subsets have that bit set in their XOR. Shifting `result` left by `n-1` places adds exactly `n-1` zeros after every set bit — which is precisely multiplying each bit's contribution by $2^{n-1}$. One shift handles all bits simultaneously.
-- **Why exactly half of the subsets?** Pick one element `e` that carries bit `i`, and pair every subset `S` with `S ∪ {e}`. XORing `e` into a subset flips bit `i`, so exactly one member of each pair has the bit set. The pairs partition all $2^n$ subsets → $2^n / 2 = 2^{n-1}$.
+- **Bitwise OR union (`result = result or num`):** Accumulates every bit position that is set in at least one input element. Any bit position that is 0 across all elements remains 0 in every subset XOR and contributes nothing.
+- **Simultaneous scaling (`shl (nums.size - 1)`):** Each active bit $i$ appears in $2^{n-1}$ subset XOR totals, contributing $2^i \cdot 2^{n-1} = 2^{i+n-1}$. Left-shifting `result` by $n - 1$ multiplies the sum of all active bit weights by $2^{n-1}$ in one operation.
+- **Pairing invariant:** Fixing one element $e$ containing bit $i$ partitions all $2^n$ subsets into $2^{n-1}$ pairs $(S, S \cup \{e\})$, with exactly one subset per pair having bit $i$ set in its XOR total.
 
-With `nums = [1, 3]` (bits 0 and 1): `result = 3`, `n-1 = 1`, answer `3 << 1 = 6` — matching the enumeration `0 + 1 + 3 + 2 = 6`. Two bits, two contributions of $2^{1} \cdot 2^{0}$ and $2^{1} \cdot 2^{1}$, and the shift did both at once.
+For `nums = [1, 3]`, both bit 0 and bit 1 are active (`result = 3`), and $n - 1 = 1$, yielding `3 << 1 = 6`, which matches the explicit enumeration $0 + 1 + 3 + 2 = 6$.
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [1,3]` (binary 01, 11), `n = 2`.
+**Input:** `nums = [1,3]` (binary `01`, `11`), `n = 2`.
 
 ```
 OR = 1 | 3 = 3 (bits 0 and 1 both appear).
 answer = 3 << (2 - 1) = 3 << 1 = 6 ✓
 ```
 
-Verify by enumeration: subsets `{}`(0), `{1}`(1), `{3}`(3), `{1,3}`(1^3=2); sum = 0+1+3+2 = 6 ✓. Bit 0 is set in the XOR of `{1}` and `{1,3}` — 2 of the 4 subsets = $2^{n-1}$. Same for bit 1 (`{3}` and `{1,3}`). Each bit contributes $2^{n-1}$ times its value.
+Verification by enumeration: the subsets are `{}` (0), `{1}` (1), `{3}` (3), and `{1, 3}` ($1 \oplus 3 = 2$), giving a total of $0 + 1 + 3 + 2 = 6$. Bit 0 is set in `{1}` and `{3}` (2 of 4 subsets, or $2^{n-1}$), and bit 1 is set in `{3}` and `{1, 3}` (also 2 of 4 subsets). Each active bit contributes $2^{n-1}$ times its place value.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One linear pass over the array:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** One variable:
+**Space.** One scalar accumulator:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Subset sum / combination-sum family** — the enumeration versions ([12.1](../ch12-backtracking/subsets.md)) are the brute-force baseline this formula replaces.
-- **Counting-bits / per-bit contribution pattern** — "sum over subsets" problems often decompose per bit; this is the cleanest instance.
-- **Interview follow-up:** "Why exactly $2^{n-1}$ subsets per set bit?" Pair each subset `S` with `S ∪ {e}` where `e` is one fixed element carrying the bit. Exactly one of each pair has the bit set in its XOR (adding `e` flips it), and the pairs partition all $2^n$ subsets — so the count is $2^n / 2 = 2^{n-1}$.
+- **Subsets and Combination Sum** ([12.1](../ch12-backtracking/subsets.md)): Backtracking enumeration patterns that serve as the exponential baseline when a closed-form per-bit decomposition does not exist.
+- **Per-bit contribution decomposition:** Many problems asking for a sum of bitwise operations over all pairs or subsets decompose linearly by analyzing each bit position independently.
+- **Interview follow-up:** "Why do exactly $2^{n-1}$ subsets have bit $i$ set in their XOR total?" Select any single element $e$ with bit $i$ set and pair every subset $S$ (not containing $e$) with $S \cup \{e\}$. Because adding $e$ toggles bit $i$ in the XOR total, exactly one subset in each of the $2^{n-1}$ pairs has bit $i$ set.

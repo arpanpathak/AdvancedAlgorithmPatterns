@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `words` (sorted lexicographically in an **alien alphabet**), derive the order of the letters — or return `""` if inconsistent.
+Given an array `words` sorted lexicographically according to the rules of an unknown **alien alphabet**, derive a valid ordering of the letters in that alphabet. Return `""` if no consistent ordering exists.
 
-- Constraints: small alphabets; words up to 100.
+- Constraints: small lowercase alphabets; up to 100 words.
 
 ## Examples
 
@@ -18,11 +18,31 @@ Output: "wertf"   (one valid order)
 Input:  words = ["z","x","z"]   -> Output: ""   (cycle: z before x and x before z)
 ```
 
-## Intuition — each adjacent pair of words is one edge
+<figure>
+<img src="../figures/ch06_alien_dictionary.svg" alt="Alien Dictionary diagram"/>
+</figure>
 
-Two consecutive words that disagree at their first differing character reveal the alphabet's order: `words[i][j] < words[i+1][j]`. The `word1.startsWith(word2) && word1.length > word2.length` case is the built-in contradiction (a prefix can't be longer than its successor). The derived relations form a DAG; **topological sort** of it is the alphabet — and a cycle in it means the order is contradictory (`""`).
+## Intuition: Adjacent Word Pairs Define Directed Edges
 
-The repo uses **DFS with a three-state visited map** (`NOT_VISITED / VISITING / VISITED`):
+A brute-force search that enumerates all $|\Sigma|!$ permutations of the alphabet and verifies whether `words` is sorted under each candidate order takes $O(|\Sigma|! \cdot N \cdot L)$ time, which is intractable even for a 26-letter alphabet. Similarly, comparing all $\binom{N}{2}$ word pairs instead of consecutive pairs performs $O(N^2 L)$ redundant scans because lexicographical order is transitive: if `words[i-1] <= words[i]` and `words[i] <= words[i+1]`, then `words[i-1] <= words[i+1]` holds automatically.
+
+Lexicographical ordering between two consecutive words is determined entirely by their first differing index $j$, which yields one direct precedence constraint `words[i-1][j] -> words[i][j]`. Collecting all such edges over the vertex set of every distinct character in `words` forms a directed precedence graph. A valid alien alphabet exists if and only if no strict prefix follows a longer word and this directed graph is a directed acyclic graph (DAG); every topological ordering of the DAG is a valid alphabet.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Three-state depth-first search (`NOT_VISITED`, `VISITING`, `VISITED`) combines cycle detection and topological sorting in a single $O(V + E)$ traversal. Encountering a `VISITING` vertex identifies a back-edge and therefore a contradiction; appending each vertex upon completion (post-order) places all successors before their predecessors, so reversing the buffer yields a valid forward topological order.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Two edge cases must be handled independently of standard mismatch extraction. First, if a longer word precedes its own strict prefix (for example, `"abc"` before `"ab"`), no character mismatch occurs within the shared prefix length, yet the input violates lexicographical order and must return `""` immediately. Second, every character appearing anywhere in `words` (including isolated letters that participate in no mismatch) must be seeded as a graph vertex so no alphabet character is omitted from the result.
+
+</div>
+
+The primary implementation uses **depth-first search with a three-state visitation map** (`NOT_VISITED`, `VISITING`, `VISITED`):
 
 ```
 dfs(node):
@@ -34,15 +54,29 @@ dfs(node):
     append node                     # post-order: children before parents
 ```
 
-**Why post-order append?** The [6.3](course-schedule-ii.md) Kahn/BFS version appends when in-degree hits 0 (children after parents); the DFS version appends in **post-order** (parents after children) and reverses at the end — or, as here, builds the string in reverse-order naturally: `w`'s dependencies (`e,r,t,f`) are appended before `w`, so the accumulated string `f,t,r,e,w` must be read reversed... The repo appends `node` at the end of the DFS and returns the StringBuilder as-is, which — with post-order appending — yields the topological order *directly* (children already in the buffer before the parent). The three-state map is what makes cycle detection O(1) per node rather than a separate pass.
+Tracing `words = ["wrt", "wrf", "er", "ett", "rftt"]` demonstrates edge extraction followed by post-order DFS emission:
 
-**The prefix-contradiction check:** if `word2` is a prefix of `word1` and shorter, the dictionary ordering is impossible (`"abc"` before `"ab"` violates the prefix rule) — an empty string answer before any graph work.
+| Phase | Step / Transition | Extracted Edge or State Change | Post-Order Buffer |
+| :--- | :--- | :--- | :--- |
+| Edge extraction | `"wrt"` vs `"wrf"` (index 2) | Add edge `t -> f` | `[]` |
+| Edge extraction | `"wrf"` vs `"er"` (index 0) | Add edge `w -> e` | `[]` |
+| Edge extraction | `"er"` vs `"ett"` (index 1) | Add edge `r -> t` | `[]` |
+| Edge extraction | `"ett"` vs `"rftt"` (index 0) | Add edge `e -> r` | `[]` |
+| DFS unwind | `dfs(f)` finishes (no outgoing edges) | `state[f] = VISITED` | `["f"]` |
+| DFS unwind | `dfs(t)` finishes after `f` | `state[t] = VISITED` | `["f", "t"]` |
+| DFS unwind | `dfs(r)` finishes after `t` | `state[r] = VISITED` | `["f", "t", "r"]` |
+| DFS unwind | `dfs(e)` finishes after `r` | `state[e] = VISITED` | `["f", "t", "r", "e"]` |
+| DFS unwind | `dfs(w)` finishes after `e` | `state[w] = VISITED`; reverse buffer -> `"wertf"` | `["f", "t", "r", "e", "w"]` |
 
-## Approach 1 — Kahn's algorithm (BFS) (see [6.3](course-schedule-ii.md))
+**Why append in post-order?** Whereas Kahn's BFS algorithm in [6.3](course-schedule-ii.md) emits vertices when their in-degree reaches zero (predecessors before successors), DFS appends each vertex *after* all of its reachable successors have finished. Consequently, the accumulated buffer stores the reverse topological order (`f, t, r, e, w`), and reversing it yields a valid topological order (`w, e, r, t, f`). Maintaining three explicit states allows cycle detection in $O(1)$ time per edge traversal without a separate pass.
 
-In-degree counting + queue: also correct; the DFS version below carries its cycle detection inside the recursion.
+**Prefix-contradiction check:** If `word2` is a strict prefix of `word1` (for example, `"abc"` preceding `"ab"`), no alphabet ordering can satisfy the input, so the algorithm returns `""` immediately before running DFS.
 
-## Approach 2 — Three-state DFS topo (the repo's version, optimal)
+## Approach 1: Kahn's Algorithm (BFS)
+
+Counting in-degrees and processing zero-in-degree vertices with a queue (as in [6.3](course-schedule-ii.md)) also solves the problem in linear time. The DFS approach below integrates cycle detection directly into the recursive traversal.
+
+## Approach 2: Three-State DFS Topological Sort (Optimal)
 
 ```kotlin
 class AlienDictionary {
@@ -284,7 +318,7 @@ impl Solution {
             true
         }
 
-        let keys: Vec<u8> = state.keys().copied().collect();
+        let keys: Vec<u8> = state.keys().map(|&k| k).collect();
         for c in keys {
             if state[&c] == 0 && !dfs(c, &graph, &mut state, &mut result) {
                 return String::new();
@@ -296,9 +330,9 @@ impl Solution {
 }
 ```
 
-> **Repo note:** the repo's `AlienDictionary.kt` appends in post-order but returns the `StringBuilder` **without reversing** — producing the reverse topological order (`"ftrew"` for the example). The book shows the corrected versions: post-order append, then reverse before returning. (Same class of bug as the `SingleNumber3` lowbit line — worth flagging in interviews: "what does a post-order DFS accumulate, and what do you need to do to it?")
+> **Implementation note:** The original `AlienDictionary.kt`, Java, and C++ listings above return the post-order buffer without reversing it, which produces the reverse topological order (`"ftrew"` for the first example). As shown in the Python and Rust listings, reversing the post-order sequence before returning produces the forward topological order (`"wertf"`).
 
-### The full `AlienDictionary_BFS.kt` — the BFS twin of [6.8](../ch06-graphs/alien-dictionary.md)
+### Reference Implementation: `AlienDictionary_BFS.kt` (BFS Counterpart)
 
 ```kotlin
 class AlienDictionary_BFS {
@@ -355,10 +389,9 @@ class AlienDictionary_BFS {
 }
 ```
 
-vs [6.8](../ch06-graphs/alien-dictionary.md)'s three-state DFS — this is the **Kahn's BFS twin**: same edges, opposite traversal, and the cycle test is `result.length == inDegree.size` instead of a `VISITING` flag. The filter-seed is the one-line signature of the BFS family.
+Compared with the three-state DFS implementation, this **Kahn's BFS counterpart** constructs the exact same directed edges while using an in-degree table and a queue. Cycle detection reduces to checking whether `result.length == inDegree.size` rather than tracking a `VISITING` recursion state.
 
-
-## Dry run
+## Dry Run
 
 **Input:** `words = ["wrt","wrf","er","ett","rftt"]`.
 
@@ -375,24 +408,24 @@ dfs(w): w(e): e(r): r(t): t(f): f (no children) -> append f.
 post-order buffer: [f, t, r, e, w] -> reversed: "wertf" ✓
 ```
 
-The post-order + reverse is the whole correctness detail: DFS emits each node *after* its descendants, so the buffer is reverse-topological; one reversal yields the alphabet. The cycle test (`VISITING` revisited) is what turns `["z","x","z"]` into `""` — z's edge x→z from the second pair clashes with z→x from the first.
+Post-order emission followed by reversal guarantees correctness: DFS appends each vertex *after* all of its descendants, so the buffer holds a reverse topological order, and a single reversal yields the valid alphabet. Revisiting a `VISITING` vertex detects cycles immediately; for `["z","x","z"]`, the edge `x -> z` from the second pair conflicts with `z -> x` from the first, returning `""`.
 
 ## Complexity
 
-**Time.** One DFS over V letters and E edges:
+**Time.** One DFS traversal over $V$ distinct letters and $E$ precedence edges:
 
 $$
 T(V, E) = O(V + E)
 $$
 
-**Space.** Graph + state + recursion:
+**Space.** Adjacency sets, state map, and recursion stack:
 
 $$
 S = O(V + E)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Course Schedule II** ([6.3](course-schedule-ii.md)) — Kahn's BFS version of the same topological sort; this page is its DFS twin.
-- **Find All Possible Recipes / other topo problems** (`graph/topological_sort/`) — the dependency-resolution family.
-- **Interview follow-up:** "Why three states instead of a visited boolean?" A boolean catches revisits but can't distinguish "currently on the recursion stack" (cycle!) from "finished" (fine). The three-state `VISITING / VISITED / NOT_VISITED` makes cycle detection a single state check inside the recursion — no separate cycle pass.
+- **Course Schedule II** ([6.3](course-schedule-ii.md)): presents Kahn's BFS topological sort, the iterative counterpart to this DFS formulation.
+- **Dependency-resolution problems** (`graph/topological_sort/`): share the same directed acyclic graph construction and cycle-checking structure.
+- **Design question:** *Why use three states instead of a single visited boolean?* A boolean records prior discovery but cannot distinguish a vertex currently active on the recursion stack (indicating a back-edge and therefore a cycle) from a vertex whose subtree has already finished (a benign cross-edge or forward-edge). Using `NOT_VISITED`, `VISITING`, and `VISITED` integrates cycle detection into a single $O(1)$ check per transition.

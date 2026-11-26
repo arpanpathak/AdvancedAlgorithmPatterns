@@ -1,24 +1,44 @@
 # 5.29 Lowest Common Ancestor III (Parent Pointers)
 
-> **Source**: [`src/main/kotlin/tree/LowestCommonAncestor_III.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/LowestCommonAncestor_III.kt)
-> **Pattern**: two-pointer parent climb · **Core page**
+> **Source:** [`src/main/kotlin/tree/LowestCommonAncestor_III.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/LowestCommonAncestor_III.kt)
+> **Pattern:** two-pointer parent climb · **Core page**
 
 ## The Problem
 
-LCA of `p` and `q` where nodes have **parent pointers** (p and q exist in the tree).
+Given two nodes `p` and `q` in a binary tree where every node maintains a `parent` pointer, return their lowest common ancestor (LCA). Both `p` and `q` are guaranteed to exist in the tree.
 
-- Constraints: n ≤ 10⁴.
+- Constraints: $2 \le n \le 10^4$.
 
 ## Examples
 
 ```
-Input:  the tree with parent pointers; p and q given
-Output: their LCA
+Input:  a binary tree with parent pointers; target nodes p and q
+Output: the lowest common ancestor of p and q
 ```
 
-## Intuition — walk both upward; when one hits the root, restart at the other
+<figure>
+<img src="../figures/ch05_lowest_common_ancestor_iii.svg" alt="Lowest Common Ancestor III diagram"/>
+</figure>
 
-The classic two-pointer cycle trick: `parent1` climbs from p; on null, it restarts at q. Same for `parent2` from q. They meet at the LCA:
+## Intuition: Synchronizing Two Upward Pointers by Switching Starting Nodes
+
+The baseline approach climbs from `p` to the root while inserting every ancestor into a hash set, then climbs from `q` until hitting the first recorded ancestor. Although this resolves the depth asymmetry in $O(h)$ time, it allocates $O(h)$ auxiliary hash-table memory (up to $O(n)$ on a skewed tree). Computing both depths explicitly in a first pass and advancing the deeper pointer by $|\text{depth}(p) - \text{depth}(q)|$ achieves $O(1)$ space, but requires separate depth-measurement loops before the synchronized climb.
+
+The parent pointers define two singly linked paths terminating at the root that merge at the LCA. Let $a$ be the number of upward edges from `p` to the LCA, $b$ be the number of upward edges from `q` to the LCA, and $c$ be the number of upward edges from the LCA to the root. Then $\text{depth}(p) = a + c$ and $\text{depth}(q) = b + c$. If pointer `parent1` climbs from `p` to the root ($a + c$ steps), switches to `q` when `parent` is `null` ($+1$ step), and climbs $b$ steps to the LCA, its total transition count is $a + c + 1 + b$. Symmetrically, `parent2` climbs from `q` to the root ($b + c$ steps), switches to `p` ($+1$ step), and climbs $a$ steps to the LCA, covering $b + c + 1 + a$ transitions.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Switching a pointer to the opposite starting node upon reaching the root forces both pointers to traverse the symmetric path length $a + b + c + 1$ before reaching the LCA. Because $a + c + 1 + b = b + c + 1 + a$, the depth offset $|a - b|$ cancels automatically in $O(1)$ auxiliary space without measuring depths.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+When `p` is an ancestor of `q`, the distance $a$ equals `0`, and the same identity holds: both pointers meet at `p` after $b + c + 1$ transitions. However, the loop relies on the problem guarantee that `p` and `q` belong to the same tree. If `p` and `q` belonged to disconnected trees, redirecting directly on `parent == null` without stopping at a shared `null` state would cycle indefinitely.
+
+</div>
 
 ```kotlin
 var parent1 = p
@@ -31,13 +51,24 @@ while (parent1 != parent2) {
 return parent1
 ```
 
-**Why the restart?** Without knowing the depth, the two walkers can't synchronize — restarting swaps the roles so both traverse the same total path length, meeting exactly at the LCA. The [4.2](../ch04-linked-lists/linked-list-cycle.md) "meeting point of two walkers" geometry.
+**Why the restart synchronizes both pointers:** Without knowing the depths of `p` and `q`, the two pointers start at different distances from the root. Switching starting nodes after reaching `null` forces both pointers to traverse the exact same total distance before reaching the LCA, following the same geometry as the two-pointer intersection analysis in [4.2](../ch04-linked-lists/linked-list-cycle.md).
 
-## Approach 1 — Path set (O(n) space)
+Consider a tree with path `p -> p1 -> lca -> root` ($a = 2, c = 1$, depth $3$) and `q -> lca -> root` ($b = 1, c = 1$, depth $2$). Both pointers converge after $a + b + c + 1 = 5$ transitions:
 
-Collect p's ancestors into a set; climb q until a hit: correct, heavier.
+| Step | `parent1` (Node, Depth) | `parent2` (Node, Depth) | Transition |
+| --- | --- | --- | --- |
+| 0 | `p` (depth `3`) | `q` (depth `2`) | Initial state (`parent1 != parent2`) |
+| 1 | `p1` (depth `2`) | `lca` (depth `1`) | Both climb one `parent` edge |
+| 2 | `lca` (depth `1`) | `root` (depth `0`) | Both climb one `parent` edge |
+| 3 | `root` (depth `0`) | `p` (depth `3`) | `parent1` climbs; `parent2.parent` is `null`, restarts at `p` |
+| 4 | `q` (depth `2`) | `p1` (depth `2`) | `parent1.parent` is `null`, restarts at `q`; `parent2` climbs |
+| 5 | `lca` (depth `1`) | `lca` (depth `1`) | Both arrive at `lca` simultaneously; loop terminates |
 
-## Approach 2 — Two-pointer restart (the repo's version, optimal)
+## Approach 1: Ancestor Set ($O(h)$ Space)
+
+Record all ancestors of `p` in a hash set by climbing `parent` pointers to the root, then climb from `q` until encountering the first node present in the set. This runs in $O(h)$ time and requires $O(h)$ auxiliary space.
+
+## Approach 2: Two-Pointer Restart (Optimal)
 
 ```kotlin
 class LowestCommonAncestor_III {
@@ -133,50 +164,85 @@ def lowest_common_ancestor(p: "Node", q: "Node") -> "Node":
 ```
 
 ```rust
-impl Solution {
-    /// @param p first node
-    /// @param q second node
-    /// @return  their lowest common ancestor
-    pub fn lowest_common_ancestor(p: Option<Rc<RefCell<Node>>>, q: Option<Rc<RefCell<Node>>>) -> Option<Rc<RefCell<Node>>> {
-        let (mut a, mut b) = (p.clone(), q.clone());
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
 
-        while a.as_ref().map(|n| Rc::as_ptr(n)) != b.as_ref().map(|n| Rc::as_ptr(n)) {
-            let a_next = a.as_ref().and_then(|n| n.borrow().parent.clone());
-            let b_next = b.as_ref().and_then(|n| n.borrow().parent.clone());
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+    parent: Option<NodeIndex>,
+}
 
-            a = a_next.unwrap_or_else(|| q.clone().unwrap());
-            b = b_next.unwrap_or_else(|| p.clone().unwrap());
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    fn lowest_common_ancestor(&self, p: NodeIndex, q: NodeIndex) -> NodeIndex {
+        let mut a = p;
+        let mut b = q;
+
+        while a != b {
+            a = self.nodes[a].parent.unwrap_or(q);
+            b = self.nodes[b].parent.unwrap_or(p);
         }
         a
     }
 }
 ```
 
-## Dry run
+```rust
+// LeetCode Rust Signature
+use std::cell::RefCell;
+use std::rc::Rc;
 
-**Input:** a tree where p is a leaf at depth 3, q at depth 2, LCA at depth 1.
+impl Solution {
+    /// @param p first node
+    /// @param q second node
+    /// @return  their lowest common ancestor
+    pub fn lowest_common_ancestor(
+        p: Option<Rc<RefCell<Node>>>,
+        q: Option<Rc<RefCell<Node>>>,
+    ) -> Option<Rc<RefCell<Node>>> {
+        let (mut a, mut b) = (p.clone(), q.clone());
+
+        while a.as_ref().map(Rc::as_ptr) != b.as_ref().map(Rc::as_ptr) {
+            a = a.and_then(|n| n.borrow().parent.clone()).or_else(|| q.clone());
+            b = b.and_then(|n| n.borrow().parent.clone()).or_else(|| p.clone());
+        }
+        a
+    }
+}
+```
+
+## Dry Run
+
+**Input:** a tree in which `p` sits at depth 3, `q` sits at depth 2, and their LCA sits at depth 1.
 
 ```
-walk: a climbs p's chain, b climbs q's.  a reaches root first (deeper start) -> restarts at q.
-Both walkers now traverse root-to-... paths of equal total length, converging at the LCA.
+Pointer a climbs from p (depth 3 -> 2 -> 1 -> 0 -> restarts at q, depth 2 -> 1).
+Pointer b climbs from q (depth 2 -> 1 -> 0 -> restarts at p, depth 3 -> 2 -> 1).
+Both pointers arrive at the LCA (depth 1) on the same iteration.
 ```
-The key: each walker's *total* path length is `depth(p) + depth(q) - depth(LCA)` — identical for both, so they synchronize exactly at the LCA on their second pass.
+
+Each pointer traverses a total of $\text{depth}(p) + \text{depth}(q) - \text{depth}(\text{LCA}) + 1$ transitions (including the root-to-restart step) before meeting at the LCA. Because this sum is symmetric in `p` and `q`, both pointers converge simultaneously on their second climb.
 
 ## Complexity
 
-**Time.** Two climbs:
+**Time.** Each pointer climbs at most two root-to-node paths:
 
 $$
 T = O(\text{depth}(p) + \text{depth}(q))
 $$
 
-**Space.** Constants:
+**Space.** Constant auxiliary state:
 
 $$
 S = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Lowest Common Ancestor** ([5.3](lowest-common-ancestor.md)) — the no-parent-pointer version.
-- **Interview follow-up:** "Why do the walkers meet exactly?" After the restarts, both have walked `depth(p) + depth(q) - depth(LCA)` steps when they reach the LCA — equal totals force a simultaneous arrival. It's the [4.2](../ch04-linked-lists/linked-list-cycle.md) two-pointer meet-in-the-middle in tree form.
+- **Lowest Common Ancestor** ([5.3](lowest-common-ancestor.md)): computes the LCA without parent pointers using post-order recursion from the root.
+- **Follow-up question:** "Why are the two pointers guaranteed to meet at the LCA?" After restarting, both pointers have covered $\text{depth}(p) + \text{depth}(q) - \text{depth}(\text{LCA})$ upward edges (plus one restart transition) when reaching the LCA. Equal total path lengths guarantee simultaneous arrival, mirroring the linked-list intersection invariant in [4.2](../ch04-linked-lists/linked-list-cycle.md).

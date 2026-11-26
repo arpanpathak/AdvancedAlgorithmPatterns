@@ -1,13 +1,13 @@
 # 5.4 Binary Tree Maximum Path Sum
 
 > **Source:** [`src/main/kotlin/tree/BinaryTreeMaximumPathSum.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/BinaryTreeMaximumPathSum.kt)
-> **Pattern:** post-order with a global best · **Core page**
+> **Pattern:** post-order traversal with a global optimum · **Core page**
 
 ## The Problem
 
-Given the root of a binary tree, return the **maximum path sum** — where a *path* is any sequence of nodes connected by parent-child edges, starting and ending anywhere, visiting each node at most once.
+Given the root of a binary tree, return the **maximum path sum**. A *path* is any sequence of nodes connected by parent-child edges that starts and ends at any node and visits each node at most once.
 
-- Constraints: $1 \le n \le 3 \times 10^4$; $-1000 \le val \le 1000$.
+- Constraints: $1 \le n \le 3 \times 10^4$; $-1000 \le \text{val} \le 1000$.
 
 ## Examples
 
@@ -23,23 +23,67 @@ Input:  [-10, 9, 20, null, null, 15, 7]   (same tree, flattened)
 Input:  root = [-3]            -> Output: -3   (single-node path)
 ```
 
-## Intuition — "what can I hand my parent" vs "what's the best answer so far"
+<figure>
+<img src="../figures/ch05_binary_tree_maximum_path_sum.svg" alt="Binary Tree Maximum Path Sum diagram"/>
+</figure>
 
-A path through a binary tree, viewed from any node `v`, has exactly three shapes:
+## Intuition: Partial Return Value Versus Global Optimum
 
-1. **straight up** — starts somewhere in `v`'s subtree and ends *at* `v` (the parent will extend it);
-2. **through `v`** — starts in `v`'s left subtree, passes through `v`, ends in `v`'s right subtree (the parent *cannot* extend this — it already uses both children);
-3. **fully inside** a subtree, not touching `v` at all.
+**Why the baseline fails.** In a tree on $n$ nodes, every unordered pair of vertices defines a unique simple path passing through their lowest common ancestor, yielding $\binom{n}{2} + n = \Theta(n^2)$ distinct paths. Launching a depth-first search from every node to evaluate all path sums requires $\Omega(n^2)$ time (on the order of $9 \times 10^8$ operations at $n = 3 \times 10^4$) because shared edges are traversed repeatedly across overlapping paths.
 
-So the recursion returns the **partial** value — the best *straight-up* sum a parent can use — while a separate **global** variable records the best *complete* candidate (shapes 2 and 3) seen anywhere. This is exactly the ["global best" idiom](pattern-primer.md) from the primer: the function return is *"what can I hand my parent"*, the global is *"the best answer seen so far"*. Confusing the two is the #1 trap in this problem.
+**Structural invariant.** Every simple path in a binary tree has a unique highest node $v$ (the lowest common ancestor of its two endpoints). Viewed from any node $v$, a path takes one of three forms:
 
-**Why the implicit clip?** The problem allows *negative* values, so a path may consist of a single node (`-3` in the example). And a child whose best contribution is negative is never worth extending through. The repo's code gets this clip *implicitly*: `max(max(left, right) + node.val, node.val)` — if both arms are negative, extending either one would lower the sum below just taking `node.val`, so `currentMax` falls back to the node alone. No explicit `max(child, 0)` needed; the `node.val` term *is* the clip.
+1. **Straight-up path:** starts in the subtree rooted at $v$ and ends at $v$, allowing the parent of $v$ to extend it.
+2. **Split path through $v$:** starts in the left subtree of $v$, passes through $v$, and ends in the right subtree of $v$. The parent cannot extend this path because both children of $v$ are already used.
+3. **Contained path:** lies completely within a proper subtree of $v$ without touching $v$.
 
-## Approach 1 — Brute force, all-pairs paths
+Let $\text{gain}(v)$ denote the maximum sum of a downward path starting at $v$ (form 1), and let $\text{apex}(v)$ denote the maximum sum of a path whose highest node is $v$ (forms 1 and 2 combined):
 
-For every node, run a DFS to compute every path sum: $O(n^2)$ or worse, hopeless at $n = 3 \times 10^4$. The post-order version below visits each node once.
+$$
+\text{gain}(v) = v.\text{val} + \max\bigl(0,\, \text{gain}(v.\text{left}),\, \text{gain}(v.\text{right})\bigr)
+$$
 
-## Approach 2 — Post-order with a global best (the repo's version, optimal)
+$$
+\text{apex}(v) = v.\text{val} + \max\bigl(0,\, \text{gain}(v.\text{left})\bigr) + \max\bigl(0,\, \text{gain}(v.\text{right})\bigr)
+$$
+
+Because every path in the tree has a unique apex, the global optimum equals $\max_{v} \text{apex}(v)$. To separate extendable and complete paths, the recursive function returns the **partial** value (`currentMax` $= \text{gain}(v)$) to the parent while updating a **global** accumulator `ans` with `maxSoFar` $= \text{apex}(v)$. This follows the [global optimum idiom](pattern-primer.md).
+
+**Implicit zero-clamping for negative branches.** Because node values may be negative, an optimal path may consist of a single node (such as `-3` in the second example), and any child subtree with a negative best sum should be omitted. The expression `currentMax = max(max(left, right) + node.val, node.val)` handles this implicitly: if both `left` and `right` are negative, extending into either child lowers the sum below `node.val`, so `currentMax` falls back to `node.val` alone. Likewise, `maxSoFar = max(currentMax, left + right + node.val)` is algebraically equivalent to `node.val + max(0, left) + max(0, right)`: whenever one child is negative and the other is positive, `left + right + node.val` is strictly smaller than `currentMax`, so `maxSoFar` retains the single positive branch.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Every simple path in a binary tree has a unique highest node (its apex). A single post-order traversal visits each node once, returning the best extendable single-branch sum `currentMax` to the parent while testing the complete split-path candidate `maxSoFar` against the global accumulator `ans`.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Two boundary errors frequently break this recurrence. First, initializing `ans` to `0` fails on all-negative trees such as `[-3]`, where `0` masks the true maximum `-3`; `ans` must start at `Int.MIN_VALUE` (or $-\infty$). Second, returning `maxSoFar` instead of `currentMax` violates the simple-path constraint by permitting a parent to extend a split path that already uses both children of `v`.
+
+</div>
+
+<figure>
+<img src="../figures/ch05_binary_tree_maximum_path_sum_trace.svg" alt="Binary Tree Maximum Path Sum post-order state trace"/>
+</figure>
+
+**Intermediate state progression** on `[-10, 9, 20, null, null, 15, 7]`:
+
+| Step | Node | `left` | `right` | `currentMax` (Returned) | `maxSoFar` (Apex) | Global `ans` |
+| ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1 | `9` | `0` | `0` | `9` | `9` | `9` |
+| 2 | `15` | `0` | `0` | `15` | `15` | `15` |
+| 3 | `7` | `0` | `0` | `7` | `7` | `15` |
+| 4 | `20` | `15` | `7` | `35` | `42` | `42` |
+| 5 | `-10` | `9` | `35` | `25` | `34` | `42` |
+
+## Approach 1: All-Pairs Traversal
+
+Running a depth-first search from every node to evaluate all path sums takes at least $O(n^2)$ time, which is impractical for $n = 3 \times 10^4$. A post-order traversal visits each node once.
+
+## Approach 2: Post-Order Traversal with a Global Optimum (Optimal)
 
 ```kotlin
 class BinaryTreeMaximumPathSum {
@@ -160,6 +204,46 @@ def max_path_sum(root: TreeNode | None) -> int:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    pub fn max_path_sum(&self, root: Option<NodeIndex>) -> i32 {
+        let mut ans = i32::MIN;
+        self.dfs(root, &mut ans);
+        ans
+    }
+
+    fn dfs(&self, node: Option<NodeIndex>, ans: &mut i32) -> i32 {
+        let Some(idx) = node else {
+            return 0;
+        };
+
+        let n = &self.nodes[idx];
+        let left = self.dfs(n.left, ans);
+        let right = self.dfs(n.right, ans);
+
+        let current_max = (left.max(right) + n.val).max(n.val);
+        let max_so_far = current_max.max(left + right + n.val);
+        *ans = (*ans).max(max_so_far);
+
+        current_max
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -167,33 +251,32 @@ impl Solution {
     /// @param root the root of the binary tree
     /// @return     the maximum sum over all paths in the tree
     pub fn max_path_sum(root: Option<Rc<RefCell<TreeNode>>>) -> i32 {
-        let mut ans = i32::MIN;
-
         fn dfs(node: &Option<Rc<RefCell<TreeNode>>>, ans: &mut i32) -> i32 {
-            if let Some(n) = node {
-                let n = n.borrow();
-                let left = dfs(&n.left, ans);
-                let right = dfs(&n.right, ans);
+            let Some(rc) = node else {
+                return 0;
+            };
 
-                let current_max = (left.max(right) + n.val).max(n.val);  // straight-up
-                let max_so_far = current_max.max(left + right + n.val);  // through node
-                *ans = (*ans).max(max_so_far);                           // global best
+            let n = rc.borrow();
+            let left = dfs(&n.left, ans);
+            let right = dfs(&n.right, ans);
 
-                current_max                                             // hand to parent
-            } else {
-                0
-            }
+            let current_max = (left.max(right) + n.val).max(n.val);
+            let max_so_far = current_max.max(left + right + n.val);
+            *ans = (*ans).max(max_so_far);
+
+            current_max
         }
 
+        let mut ans = i32::MIN;
         dfs(&root, &mut ans);
         ans
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the tree above.
+**Input:** `[-10, 9, 20, null, null, 15, 7]`.
 
 ```
 dfs(-10):  ans=-inf
@@ -210,29 +293,29 @@ dfs(-10):  ans=-inf
   currentMax = max(max(9,35)+(-10), -10) = max(25, -10) = 25
   maxSoFar   = max(25, 9+35-10) = 34
   ans = max(42, 34) = 42
-Answer: 42 ✓
+Answer: 42
 ```
 
-Notice the decisive moment at node `20`: the *returned* value is `35` (the parent can only use the `15 -> 20` arm), while the *global* captures `42` (the `15 -> 20 -> 7` path the parent can never extend). This is the partial-vs-complete split, visible in one trace.
+At node `20`, the returned value is `35` (the parent may only extend the `15 -> 20` branch), while the global variable records `42` (the complete `15 -> 20 -> 7` path that cannot be extended upward). This illustrates the separation between partial return values and complete path candidates.
 
 ## Complexity
 
-**Time.** Every node visited once:
+**Time.** Every node is visited once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion stack, depth = height:
+**Space.** The recursion stack depth equals the tree height $h$:
 
 $$
 S(n) = O(h), \quad h \in [\log n, n]
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Diameter Of Binary Tree** — the *same* skeleton with one line changed: `maxSoFar = left + right` (sum of *lengths*, no `node.val`). If you can derive this page's answer, diameter is a 30-second delta.
-- **Longest Univalue Path** (`src/main/kotlin/tree/LongestUnivaluePath.kt`) — straight-up arms are only kept when the child's value equals the parent's.
-- **Maximum Product Of Splitted Binary Tree** (`src/main/kotlin/tree/MaximumProductOfSplittedBinaryTree.kt`) — post-order to compute every subtree sum, then maximize `sum * (total - sum)`.
-- **Interview follow-up:** "What if values are all negative?" Then the answer is the maximum single node (the `node.val` term in `currentMax` handles it — `-3` alone wins). Walking through that case *before* being asked is a strong signal.
-- **Interview follow-up:** "Why `Int.MIN_VALUE` and not `0` for `ans`?" Because with all-negative values a correct answer is negative — initializing to `0` would mask the real maximum.
+- **Diameter of Binary Tree:** uses the same post-order structure with one change: `maxSoFar = left + right` (measuring edge counts instead of weighted node sums).
+- **Longest Univalue Path** ([`src/main/kotlin/tree/LongestUnivaluePath.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/LongestUnivaluePath.kt)): retains a straight-up branch only when the value of the child matches the value of the parent.
+- **Maximum Product of Splitted Binary Tree** ([`src/main/kotlin/tree/MaximumProductOfSplittedBinaryTree.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/MaximumProductOfSplittedBinaryTree.kt)): performs a post-order pass to compute every subtree sum, then maximizes `sum * (total - sum)`.
+- **All-negative trees:** if every node value is negative, the optimal path consists of the single node with the largest (least negative) value. The `node.val` term in `currentMax` preserves this single-node candidate.
+- **Initialization of `ans`:** `ans` must be initialized to `Int.MIN_VALUE` (or $-\infty$) rather than `0`. Initializing to `0` would mask the true maximum whenever all path sums are negative.

@@ -1,33 +1,42 @@
-# 7.0 Pattern Primer — The Lazy Sorted Structure
+# 7.0 Pattern Primer: The Partially Ordered Structure
 
-A **heap** is a binary tree stored in an array with one invariant: every node is ≤ (min-heap) or ≥ (max-heap) its children. That tiny rule gives two superpowers:
+A **binary heap** is a complete binary tree represented in a contiguous array that maintains a single structural invariant: every node is less than or equal to its children (a min-heap) or greater than or equal to its children (a max-heap). This invariant supports two core operations without imposing a full total order on the remaining elements:
 
-- `peek` — the extreme element, in $O(1)$;
-- `push` / `pop` — insert or remove the extreme, in $O(\log n)$;
+- `peek`: inspects the extreme element in $O(1)$ time;
+- `push` and `pop`: inserts an element or extracts the extreme element in $O(\log n)$ time.
 
-…with **no sorting cost elsewhere**. That's the whole pitch: *"sort, but only enough to always hand you the extreme."* When a problem keeps asking "which one is smallest/largest **right now**?", a heap is the data structure that was born to answer.
+<figure>
+<img src="../figures/ch07_pattern_primer.svg" alt="Pattern Primer: The Partially Ordered Structure diagram"/>
+</figure>
 
-## The three moves
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Almost every heap interview problem is one of these:
+A heap maintains partial order sufficient to expose the current minimum or maximum in $O(1)$ time while accommodating insertions and removals in $O(\log n)$ time. Whenever an algorithm repeatedly queries the current extreme over a mutating collection, a heap replaces $O(n \log n)$ full sorting with $O(\log n)$ incremental updates.
 
-**1. Keep the top k.** Hold a *min-heap of size k* — for each element, push it, and if the heap exceeds size k, pop the smallest. What remains is the k *largest*; the heap root is the k-th largest. The trick is *inverting* the heap: a min-heap keeps the largest k because it evicts the smallest. Used by [7.1](top-k-frequent-elements.md).
+</div>
 
-**2. Split into two halves.** Keep a *max-heap* for the lower half and a *min-heap* for the upper half, always balanced to ±1 element. The two roots *are* the median(s). Every `add` is $O(\log n)$ — the median is never recomputed. Used by [7.2](find-median-from-data-stream.md) and [7.3](sliding-window-median.md).
+## The three primary mechanisms
 
-**3. Process in priority order.** A scheduler/expander that always takes "the next most urgent thing": the CPU picks the shortest ready task ([7.7](single-threaded-cpu.md)), the rain-water boundary always floods from its lowest wall ([7.4](trapping-rain-water-ii.md)), the greedy IPO always takes the most profitable *affordable* project ([7.5](ipo.md)). The heap is the "always take the best available" loop made $O(\log n)$.
+Most heap-based algorithms instantiate one of three structural patterns:
 
-## The two data-structure reflexes
+**1. Retaining the top $k$ elements.** Maintain a *min-heap of bounded size $k$*. For each incoming element, insert it into the heap; if the heap size exceeds $k$, extract the minimum. The remaining elements are the $k$ largest seen so far, and the root is the $k$-th largest. Inverting the heap polarity is essential: a min-heap retains the $k$ largest elements because it evicts the smallest candidate whenever capacity is exceeded. This mechanism is applied in [7.1](top-k-frequent-elements.md).
 
-- **Priority queues are just heaps.** In Kotlin/Java, `PriorityQueue` *is* a min-heap by default. To get a max-heap, negate the comparator (`compareBy { -it }`) — the repo does exactly this in [7.2](find-median-from-data-stream.md).
-- **"Remove an arbitrary element" is the enemy.** Heaps only pop the extreme efficiently. When a window slides and an *interior* element must leave ([7.3](sliding-window-median.md)), deleting it costs $O(n)$. The fix is **lazy deletion**: mark it dead (a `TreeMap` counter or a `HashMap`), and only physically remove it when it surfaces at the root. The heap stays correct; the dead entries just cost a little extra memory until popped.
+**2. Partitioning into two balanced halves.** Maintain a *max-heap* for the lower half of the data and a *min-heap* for the upper half, enforcing a size invariant within $\pm 1$ element. The roots of the two heaps directly yield the median in $O(1)$ time, while every insertion completes in $O(\log n)$ time without recomputing the full order. This mechanism is applied in [7.2](find-median-from-data-stream.md) and [7.3](sliding-window-median.md).
 
-## Complexity intuition
+**3. Processing in priority order.** Use a priority queue as a scheduler or frontier expander that always selects the highest-priority available item: a CPU selects the shortest ready task ([7.7](single-threaded-cpu.md)), a two-dimensional rain-water boundary expands from its lowest perimeter cell ([7.4](trapping-rain-water-ii.md)), and a capital-maximization scheduler selects the most profitable affordable project ([7.5](ipo.md)). Each iteration extracts the optimal candidate in $O(\log n)$ time.
 
-A heap of size $n$ costs $O(\log n)$ per push/pop and $O(n)$ to build (heapify). So:
+## Two implementation considerations
 
-- "keep the top k" over $n$ items: $O(n \log k)$ — better than sorting ($O(n \log n)$) whenever $k \ll n$;
-- "two heaps" medians: $O(\log n)$ per operation — unbeatable for streams, since sorting each time is $O(n \log n)$ per query;
-- "priority processing" loops: each iteration pops once and pushes $O(1)$ times, so $O((\text{iterations}) \log n)$ total.
+- **Default ordering in standard libraries.** In Kotlin and Java, `PriorityQueue` implements a min-heap by default. Obtaining a max-heap requires reversing the comparator (for example, `compareByDescending { it }` or `compareBy { -it }`), as demonstrated in [7.2](find-median-from-data-stream.md).
+- **Arbitrary deletion via lazy invalidation.** A binary heap extracts only its root in $O(\log n)$ time; locating and deleting an arbitrary interior element requires an $O(n)$ scan. When a sliding window expires an interior value ([7.3](sliding-window-median.md)), the standard remedy is **lazy deletion**: record the expired value in an auxiliary frequency map (such as a `HashMap` or `TreeMap`) and discard it only when it reaches the heap root. Logical invariants remain exact while physical cleanup is amortized across future extractions.
 
-The recurring interview question is *"why not just sort?"* — and the answer is usually "because the data changes, and a heap changes with it in $O(\log n)$ instead of $O(n \log n)$."
+## Complexity trade-offs
+
+A binary heap of size $n$ requires $O(\log n)$ time per `push` or `pop` and $O(n)$ time for bottom-up construction (`heapify`). Consequently:
+
+- Retaining the top $k$ among $n$ items runs in $O(n \log k)$ time, which outperforms $O(n \log n)$ sorting whenever $k \ll n$.
+- Two-heap streaming median runs in $O(\log n)$ time per update, whereas re-sorting on each query costs $O(n \log n)$ per update.
+- Priority-order processing loops perform one extraction and $O(1)$ insertions per iteration, yielding $O((\text{iterations}) \log n)$ total time.
+
+When evaluating whether to sort upfront or use a heap, the decisive factor is mutability: when the candidate set changes dynamically during execution, a heap adapts in $O(\log n)$ time per change rather than requiring $O(n \log n)$ re-sorting.

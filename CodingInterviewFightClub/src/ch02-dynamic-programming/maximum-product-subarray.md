@@ -1,31 +1,35 @@
 # 2.7 Maximum Product Subarray
 
 > **Source:** [`src/main/kotlin/dynamic_programming/MaximumProductSubarray.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/dynamic_programming/MaximumProductSubarray.kt)
-> **Pattern:** two-track DP (max AND min) · **Core page — the sign-flip lesson**
+> **Pattern:** two-track DP (max and min) · **Core page**
 
 ## The Problem
 
-Given an integer array `nums`, find the **contiguous subarray** (non-empty) with the largest **product**, and return that product. Values may be negative or zero.
+Given an integer array `nums`, find the non-empty **contiguous subarray** with the largest **product** and return that product. Array elements may be positive, negative, or zero.
 
-- Constraints: $1 \le n \le 2 \times 10^4$, $-10 \le nums[i] \le 10$.
+- Constraints: $1 \le n \le 2 \times 10^4$, $-10 \le \text{nums}[i] \le 10$.
 
 ## Examples
 
 ```
-Input:  nums = [2, 3, -2, 4]    -> 6   (the subarray [2, 3])
-Input:  nums = [-2, 0, -1]      -> 0   (either 0, or a negative — 0 wins; subarray [0])
-Input:  nums = [-2, 3, -4]      -> 24  (-2 × 3 × -4 — two negatives flip positive)
-Input:  nums = [-1, -2, -3]     -> 6   ([-2, -3] or [-1,-2,-3] = 6)
+Input:  nums = [2, 3, -2, 4]    -> 6   (subarray [2, 3])
+Input:  nums = [-2, 0, -1]      -> 0   (subarray [0])
+Input:  nums = [-2, 3, -4]      -> 24  (subarray [-2, 3, -4]: two negatives produce a positive)
+Input:  nums = [-1, -2, -3]     -> 6   (subarray [-2, -3])
 ```
 
-## Intuition — why tracking only the max fails
+<figure>
+<img src="../figures/ch02_maximum_product_subarray.svg" alt="Maximum Product Subarray diagram"/>
+</figure>
 
-The obvious DP "max product ending at i = max(nums[i], maxPrev × nums[i])" is **wrong**, and the counterexample is `[-2, 3, -4]`:
+## Intuition: Why Tracking Only the Maximum Fails
 
-- At index 1, max ending here = `max(3, -2×3) = 3`.
-- At index 2, max ending here = `max(-4, 3×-4) = -4`. Answer would be 3 — but the true answer is **24** = `(-2 × 3 × -4)`.
+**Why exhaustive and single-track baselines fail.** Testing every contiguous subarray $[i, j]$ examines $n(n + 1) / 2 = \Theta(n^2)$ windows; for $n = 2 \times 10^4$, this performs up to $2 \times 10^8$ multiplications. Attempting to compress the search with a single-track recurrence modeled directly after Kadane's algorithm, $\maxEnd_i = \max(\text{nums}[i], \maxEnd_{i-1} \cdot \text{nums}[i])$, fails whenever negative elements appear. Consider `nums = [-2, 3, -4]`:
 
-The missing information: the *minimum* product ending at `i-1`. Because **a negative × negative is positive**, the smallest value can become the largest after multiplying by a negative. So the DP must track *both extremes*:
+- At index 1 (`x = 3`), the single-track recurrence computes $\max(3, -2 \cdot 3) = 3$.
+- At index 2 (`x = -4`), it computes $\max(-4, 3 \cdot (-4)) = -4$, returning a global maximum of 3, whereas the true maximum product is **24** from `[-2, 3, -4]`.
+
+**Optimal substructure and two-track invariant.** The omitted state is the *minimum* product of any subarray ending at index $i - 1$. Because multiplying two negative numbers yields a positive number, the most negative product ending at $i - 1$ becomes the largest positive product ending at $i$ upon multiplication by a negative `nums[i]`. Maintaining both extremes simultaneously restores optimal substructure:
 
 $$
 \begin{aligned}
@@ -34,19 +38,41 @@ $$
 \end{aligned}
 $$
 
-Three candidates each, and the three cases have names:
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-1. **Start fresh** — `nums[i]` alone (e.g. after a zero resets the streak, or when the previous products are worse).
-2. **Extend the max streak** — `maxEnd × nums[i]` (positive × positive, or negative × negative when the sign works out).
-3. **Flip the min streak** — `minEnd × nums[i]` (negative × negative = positive — *this* is the case the naive DP forgets).
+For any fixed multiplier $x = \text{nums}[i]$, the linear map $p \mapsto p \cdot x$ is monotonic on the interval $[\minEnd_{i-1}, \maxEnd_{i-1}]$ (non-decreasing when $x \ge 0$, non-increasing when $x < 0$). Consequently, the extreme products attainable by extending a subarray ending at $i - 1$ are guaranteed to arise from the two interval endpoints $\maxEnd_{i-1} \cdot x$ and $\minEnd_{i-1} \cdot x$, together with the fresh-start candidate $x$.
 
-The answer is the running max of `maxEnd` over all positions (the best subarray can end anywhere).
+</div>
 
-## Approach 1 — Brute force
+At each index $i$, the three candidates correspond to three exhaustive transitions:
 
-Try every subarray: $O(n^2)$ pairs, each product $O(1)$ incremental → $O(n^2)$ time. $n = 2 \times 10^4$ → $4 \times 10^8$ — too slow.
+1. **Start a fresh subarray:** `nums[i]` alone, which resets the running streak after a zero or when prior products reduce the magnitude.
+2. **Extend the maximum streak:** `maxEnd * nums[i]`, which is optimal when `nums[i]` is positive and `maxEnd > 1` (or when signs align favorably).
+3. **Flip the minimum streak:** `minEnd * nums[i]`, which converts a large negative product into a large positive product when `nums[i] < 0`.
 
-## Approach 2 — Two-track DP (optimal)
+Because the optimal subarray may terminate at any index, the algorithm maintains a global running maximum `result = max(result, maxEnd)` across all positions.
+
+**Step-by-step state progression.** On `nums = [-2, 3, -4]`, both tracks start at `nums[0] = -2`, and each iteration evaluates all three candidates before updating `maxEnd`, `minEnd`, and `result`:
+
+| Index $i$ | `x = nums[i]` | Candidates `{x, maxEnd * x, minEnd * x}` | `maxEnd` | `minEnd` | `result` |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| `0` | `-2` | init | `-2` | `-2` | `-2` |
+| `1` | `3` | `{3, -6, -6}` | `3` | `-6` | `3` |
+| `2` | `-4` | `{-4, -12, 24}` | `24` | `-12` | `24` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Both <code>newMax</code> and <code>newMin</code> must be evaluated from the <em>previous</em> <code>maxEnd</code> and <code>minEnd</code> before either variable is overwritten; updating <code>maxEnd</code> in place before computing <code>minEnd</code> corrupts the minimum track with the newly computed maximum. In addition, initializing <code>result = nums[0]</code> rather than <code>0</code> or <code>1</code> ensures that single-element negative inputs such as <code>[-2]</code> return <code>-2</code>, while zero elements reset both tracks to <code>0</code> without extra branching.
+
+</div>
+
+## Approach 1: Brute-Force Enumeration ($O(n^2)$)
+
+Evaluating every contiguous subarray $[i, j]$ by updating the running product incrementally as $j$ advances takes $O(1)$ per pair and $O(n^2)$ time overall. For $n = 2 \times 10^4$, this performs up to $4 \times 10^8$ multiplications, exceeding typical time limits.
+
+## Approach 2: Two-Track Dynamic Programming (Optimal)
 
 ```kotlin
 /**
@@ -154,55 +180,60 @@ impl Solution {
 }
 ```
 
-> **Note on the repository file:** the repo's `MaximumProductSubarray.kt` contains a stray `val m = mapOf(1 to 2, 2 to 4, 5 to 6)` scratch line — leftover experimentation, harmless but irrelevant. The book listing above is the same algorithm, clean. (Removing scratch is a "clean up your own mess" courtesy; the logic is untouched.)
+> **Note on the repository file:** `MaximumProductSubarray.kt` in the source repository includes an unused scratch line (`val m = mapOf(1 to 2, 2 to 4, 5 to 6)`) left over from local experimentation. The listing above omits that dead variable while preserving the exact algorithmic logic.
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [-2, 3, -4]`
 
 ```
 i=0: maxEnd = -2, minEnd = -2, result = -2
-i=1 (x=3):
-  newMax = max(3, -2*3 = -6, -2*3 = -6) = 3
+i=1 (x = 3):
+  newMax = max(3, -2 * 3, -2 * 3) = 3
   newMin = min(3, -6, -6) = -6
   maxEnd = 3, minEnd = -6, result = max(-2, 3) = 3
-i=2 (x=-4):
-  newMax = max(-4, 3*-4 = -12, -6*-4 = 24) = 24      <- the FLIP: min * negative = 24
+i=2 (x = -4):
+  newMax = max(-4, 3 * -4, -6 * -4) = max(-4, -12, 24) = 24   (sign flip: minEnd * x)
   newMin = min(-4, -12, 24) = -12
   maxEnd = 24, minEnd = -12, result = max(3, 24) = 24
-Answer: 24 ✓
+Output: 24
 ```
 
-The critical line is `i=2`: only `minEnd = -6` (the *worst* product ending at index 1) could become 24 when multiplied by -4. The naive max-only DP would have answered 3 — wrong by 8×.
+The decisive transition occurs at `i = 2`: `minEnd = -6` (the smallest product ending at index 1) multiplies with `-4` to yield `24`. A single-track recurrence retaining only `maxEnd = 3` would return `3`, missing the optimal subarray by a factor of eight.
 
-**Input with a zero:** `nums = [-2, 0, -1]`
+**Input containing zero:** `nums = [-2, 0, -1]`
 
 ```
-i=0: maxEnd = minEnd = result = -2
-i=1 (x=0):
-  newMax = max(0, -2*0, -2*0) = 0      <- zero resets both streaks
+i=0: maxEnd = -2, minEnd = -2, result = -2
+i=1 (x = 0):
+  newMax = max(0, -2 * 0, -2 * 0) = 0   (zero resets both tracks)
   newMin = min(0, 0, 0) = 0
   maxEnd = 0, minEnd = 0, result = 0
-i=2 (x=-1):
-  newMax = max(-1, 0*-1, 0*-1) = 0     <- the subarray [0] beats [-1] and [0,-1]
-  result stays 0
-Answer: 0 ✓
+i=2 (x = -1):
+  newMax = max(-1, 0 * -1, 0 * -1) = 0  (subarray [0] beats [-1] and [0, -1])
+  newMin = min(-1, 0, 0) = -1
+  result remains 0
+Output: 0
 ```
 
-Note the zero handling is *free*: `max(x, ...)` with `x = 0` naturally starts a fresh streak, which is why "subarray containing a zero" cases never need special-casing.
+Zero handling emerges naturally from the recurrence without branching: when `x = 0`, both `maxEnd` and `minEnd` reset to 0, and subsequent elements may start fresh via the `x` term.
 
 ## Complexity
 
-**Time.** One pass, $O(1)$ per element:
+**Time.** The algorithm makes a single linear pass with constant work per element:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** $O(1)$ — three scalars.
+**Space.** Only three scalar state variables (`maxEnd`, `minEnd`, `result`) plus two temporaries are maintained:
 
-## Variants & follow-ups
+$$
+S(n) = O(1)
+$$
 
-- **Maximum Sum Subarray / Kadane's algorithm** (`src/main/kotlin/array/dp/KadensAlgorithm.kt`, `MaximumSumSubArray.kt`) — the sum version needs only ONE tracker, because addition is sign-agnostic ("the max prefix sum can only help"). Saying *why* sum needs one tracker but product needs two is the interview payoff.
-- **Interview follow-up:** "What if all values are negative?" The `max(x, ...)` term handles it: the best product is either a *pair* of negatives or a *triple* that ends negative-or-positive — e.g. `[-1, -2, -3]`: at i=1 the best is `[-1, -2] = 2`; at i=2, `max(-3, 2·-3, 6·-3) = -3`, so the running max stays 2... but wait — `[-2, -3] = 6` isn't captured by "ending at i" trackers at i=1! Let's trace honestly: i=1 trackers only see subarrays ending at index 1: `[-2]` and `[-1,-2]` → maxEnd=2, minEnd=-2. At i=2 (x=-3): candidates are `[-3]`, `2·-3=-6` (extend [-1,-2]), `-2·-3=6` (extend [-2]) → newMax=6. So result = max(2, 6) = 6 ✓. The two-track DP *does* capture `[-2,-3]` because `minEnd=-2` at i=1 *is* the subarray `[-2]`. So: all-negative arrays are handled with zero special-casing — the min track is what makes it work.
-- **Interview follow-up:** "Prove tracking min is sufficient." Any product ending at `i` is `nums[i]` times a product ending at `i-1` (or fresh). Products ending at `i-1` range between minEnd and maxEnd (they're all products of a contiguous suffix); multiplying by a *fixed sign* x moves the extremes of that range to `minEnd·x` and `maxEnd·x`. So the two extremes capture the entire range — nothing else is needed. That's the formal argument.
+## Variants and Follow-Ups
+
+- **Maximum Sum Subarray / Kadane's Algorithm ([`src/main/kotlin/array/dp/KadensAlgorithm.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/dp/KadensAlgorithm.kt), `MaximumSumSubArray.kt`):** Addition is order-preserving under any additive constant $x$ ($a \le b \implies a + x \le b + x$), so only a single running maximum is needed. Multiplication by a negative number reverses inequality order ($a \le b \implies a \cdot x \ge b \cdot x$), necessitating both maximum and minimum tracks.
+- **All-negative arrays:** Consider `nums = [-1, -2, -3]`. At `i = 0`, `maxEnd = minEnd = -1`. At `i = 1` (`x = -2`), the candidates are `-2` and `(-1)(-2) = 2`, giving `maxEnd = 2` (subarray `[-1, -2]`) and `minEnd = -2` (subarray `[-2]`). At `i = 2` (`x = -3`), the candidates are `-3`, `2 * (-3) = -6`, and `(-2) * (-3) = 6`, yielding `newMax = 6` (subarray `[-2, -3]`) and `result = 6`. Because `minEnd` preserves the single-element suffix `[-2]`, all-negative inputs require no special cases.
+- **Proof that tracking only `maxEnd` and `minEnd` is sufficient:** Let $P_{i-1}$ be the set of all products of contiguous subarrays ending at index $i - 1$. By definition, every $p \in P_{i-1}$ satisfies $\minEnd_{i-1} \le p \le \maxEnd_{i-1}$. Every subarray ending at index $i$ has product either $x = \text{nums}[i]$ or $p \cdot x$ for some $p \in P_{i-1}$. Because the linear map $p \mapsto p \cdot x$ is monotonic on $[\minEnd_{i-1}, \maxEnd_{i-1}]$ (non-decreasing if $x \ge 0$, non-increasing if $x < 0$), its extreme values over $P_{i-1}$ are guaranteed to be achieved at the endpoints $\minEnd_{i-1} \cdot x$ and $\maxEnd_{i-1} \cdot x$. Consequently, no intermediate product in $P_{i-1}$ can ever produce a strictly larger maximum or strictly smaller minimum at index $i$.

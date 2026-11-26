@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The **earliest** common free slot of length ≥ `duration` from two schedules.
+Given two lists of available time intervals `slots1` and `slots2` representing the free schedules of two participants, together with a required meeting length `duration`, return the **earliest** common time slot of length at least `duration` as `[start, start + duration]`. If no such common slot exists, return an empty list.
 
-- Constraints: slots sorted per person; ≤ 10⁵.
+- Constraints: within each schedule, intervals are pairwise disjoint; each list contains at most $10^5$ intervals.
 
 ## Examples
 
@@ -16,9 +16,55 @@ Input:  slots1 = [[10,50],[60,120],[140,210]], slots2 = [[0,15],[60,70]], durati
 Output: [60,68]
 ```
 
-## Intuition — the [3.24](../ch03-arrays/interval-list-intersections.md) overlap, taking the first fit
+<figure>
+<img src="../figures/ch11_meeting_scheduler.svg" alt="Meeting Scheduler diagram"/>
+</figure>
 
-Walk both slot lists; the overlap `[max(start), min(end)]` is a candidate — if it's ≥ duration, return it; else advance the earlier-ending slot:
+## Intuition: Two-Pointer Overlap with a Duration Filter
+
+Evaluating every pair `(slots1[i], slots2[j])` requires $\Theta(s_1 s_2)$ comparisons, because it tests intervals from opposite ends of the timeline that cannot possibly intersect. Since each participant's availability intervals are pairwise disjoint, sorting both schedules by start time places both lists in strictly increasing order of both start and end coordinates.
+
+With both schedules sorted, a two-pointer scan (as in [Section 3.24](../ch03-arrays/interval-list-intersections.md)) visits every non-empty intersection in chronological order. For the current pair `(slots1[i], slots2[j])`, their intersection is `[maxStart, minEnd]`, where:
+
+$$
+\text{maxStart} = \max(\text{slots1}[i][0],\; \text{slots2}[j][0]), \qquad \text{minEnd} = \min(\text{slots1}[i][1],\; \text{slots2}[j][1]).
+$$
+
+If `minEnd - maxStart >= duration`, the prefix `[maxStart, maxStart + duration]` is a valid common slot and can be returned immediately. Otherwise, the pointer on the interval with the smaller end time advances.
+
+**Pointer-advancement invariant.** Suppose `slots1[i][1] < slots2[j][1]`. Because `slots2` is sorted and pairwise disjoint, every subsequent interval `slots2[k]` ($k > j$) satisfies:
+
+$$
+\text{slots2}[k][0] \ge \text{slots2}[j][1] > \text{slots1}[i][1].
+$$
+
+Hence `slots1[i]` is strictly disjoint from every later interval in `slots2`. Advancing `i` discards an interval that can produce no further intersections, so no feasible overlap is ever skipped. By symmetry, advancing `j` when `slots2[j][1] <= slots1[i][1]` preserves all remaining intersections. Because intersections are enumerated in non-decreasing order of `maxStart`, the first intersection of length at least `duration` is guaranteed to yield the earliest feasible meeting window.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+When the current pair fails to provide a `duration`-length overlap, the interval that ends earlier cannot intersect any future interval in the opposing sorted schedule. Advancing its pointer eliminates at least one interval per iteration in $O(s_1 + s_2)$ total scan time while visiting all overlaps in chronological order.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+When `slots1[i]` and `slots2[j]` are disjoint, `minEnd < maxStart`, so `minEnd - maxStart` is negative and safely fails `>= duration` for positive `duration`. In languages with custom sort comparators (such as Java), subtracting endpoints (`a[0] - b[0]`) can overflow 32-bit signed integers if timestamps span the full `int` range; prefer `Integer.compare(a[0], b[0])` in production code.
+
+</div>
+
+### State Progression
+
+Tracing `slots1 = [[10, 50], [60, 120], [140, 210]]`, `slots2 = [[0, 15], [60, 70]]`, and `duration = 8` after sorting:
+
+| Step | `slots1[i]` | `slots2[j]` | Overlap `[maxStart, minEnd]` | Length `minEnd - maxStart` | Decision |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `1` | `i=0`: `[10, 50]` | `j=0`: `[0, 15]` | `[10, 15]` | `5 < 8` | `15 < 50`, so `j++` |
+| `2` | `i=0`: `[10, 50]` | `j=1`: `[60, 70]` | `[60, 50]` (empty) | `-10 < 8` | `50 < 70`, so `i++` |
+| `3` | `i=1`: `[60, 120]` | `j=1`: `[60, 70]` | `[60, 70]` | `10 >= 8` | Return `[60, 68]` |
+
+The core two-pointer loop expresses this logic directly:
 
 ```kotlin
 while (firstIdx < slots1.size && secondIdx < slots2.size) {
@@ -35,13 +81,11 @@ while (firstIdx < slots1.size && secondIdx < slots2.size) {
 return emptyList()
 ```
 
-**Why sorted order makes the first fit the earliest?** The slots are processed in chronological order — the first overlap long enough IS the earliest answer. The [3.24](../ch03-arrays/interval-list-intersections.md) machinery with a duration filter.
+## Approach 1: All Pairs and Sort ($O(s_1 s_2 \log(s_1 s_2))$)
 
-## Approach 1 — All pairs + sort (O(nm log))
+Testing every pair of intervals across `slots1` and `slots2`, filtering for intersections of length at least `duration`, and selecting the minimum start time is correct, but its quadratic time complexity does not scale to $10^5$ intervals.
 
-Check every pair, sort by start: correct, slow.
-
-## Approach 2 — Two-pointer overlap (the repo's version, optimal)
+## Approach 2: Two-Pointer Overlap (Optimal)
 
 ```kotlin
 class MeetingScheduler {
@@ -170,27 +214,37 @@ impl Solution {
     /// @param slots2   person 2's free slots
     /// @param duration meeting length
     /// @return         earliest common slot, or []
-    pub fn min_available_duration(mut slots1: Vec<Vec<i32>>, mut slots2: Vec<Vec<i32>>, duration: i32) -> Vec<i32> {
-        slots1.sort();
-        slots2.sort();
+    pub fn min_available_duration(
+        mut slots1: Vec<Vec<i32>>,
+        mut slots2: Vec<Vec<i32>>,
+        duration: i32,
+    ) -> Vec<i32> {
+        slots1.sort_unstable();
+        slots2.sort_unstable();
 
         let (mut i, mut j) = (0, 0);
         while i < slots1.len() && j < slots2.len() {
             let start = slots1[i][0].max(slots2[j][0]);
             let end = slots1[i][1].min(slots2[j][1]);
 
-            if end - start >= duration { return vec![start, start + duration]; }
+            if end - start >= duration {
+                return vec![start, start + duration];
+            }
 
-            if slots1[i][1] < slots2[j][1] { i += 1; } else { j += 1; }
+            if slots1[i][1] < slots2[j][1] {
+                i += 1;
+            } else {
+                j += 1;
+            }
         }
         vec![]
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example.
+**Input:** `slots1 = [[10,50],[60,120],[140,210]]`, `slots2 = [[0,15],[60,70]]`, `duration = 8`.
 
 ```
 slots sorted.  [10,50] vs [0,15]: overlap [10,15] len 5 < 8.  50 > 15 -> j++.
@@ -200,19 +254,19 @@ slots sorted.  [10,50] vs [0,15]: overlap [10,15] len 5 < 8.  50 > 15 -> j++.
 
 ## Complexity
 
-**Time.** Sorts + walk:
+**Time.** Sorting both interval lists dominates the linear two-pointer scan:
 
 $$
 T = O(s_1 \log s_1 + s_2 \log s_2)
 $$
 
-**Space.** O(1) (or O(s) for the sort):
+**Space.** Constant auxiliary space beyond the in-place sorting overhead:
 
 $$
 S = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interval List Intersections** ([3.24](../ch03-arrays/interval-list-intersections.md)) — the exact machinery, all overlaps instead of the first fit.
-- **Interview follow-up:** "Why does the first fit give the earliest?" The pointer walk visits overlaps in chronological order — skipping a too-short overlap and advancing the earlier-ending slot never misses an earlier valid one (its start would have been even later).
+- **Interval List Intersections** ([Section 3.24](../ch03-arrays/interval-list-intersections.md)): uses the same two-pointer overlap scan, collecting every intersection instead of terminating at the first interval of length at least `duration`.
+- **Interview follow-up:** "Why does the first fit give the earliest valid meeting?" The two-pointer traversal examines candidate overlaps in chronological order; discarding an insufficient overlap and advancing the earlier-ending interval never omits an earlier feasible window, because any subsequent interval from that list starts at or after the discarded endpoint.

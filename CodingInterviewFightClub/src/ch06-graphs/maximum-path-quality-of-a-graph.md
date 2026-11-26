@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Max value collected on walks from 0 back to 0 within `maxTime` (values counted once).
+Given an undirected weighted graph of $n$ vertices where each vertex $i$ carries a non-negative integer value `values[i]` and each edge $(u, v, t)$ requires $t$ units of time to traverse, determine the maximum total value that can be collected along a valid walk starting at vertex `0` and ending at vertex `0` within a total time budget `maxTime`. A walk may traverse edges and visit vertices repeatedly, but each vertex's value is added to the quality sum at most once per walk.
 
-- Constraints: nodes ≤ 1000; maxTime ≤ 100.
+- Constraints: $n \le 1000$; $\text{maxTime} \le 100$.
 
 ## Examples
 
@@ -16,9 +16,44 @@ Input:  values = [0,32,10,43], edges = [[0,1,10],[1,2,15],[0,3,10]], maxTime = 4
 Output: 75
 ```
 
-## Intuition — DFS with a time budget; each node's value counts once
+<figure>
+<img src="../figures/ch06_maximum_path_quality_of_a_graph.svg" alt="Maximum Path Quality Of A Graph diagram"/>
+</figure>
 
-Walk the graph; revisit nodes (their value already counted); stop when time runs out or we're back at 0 with a new best:
+## Intuition: Time-Budgeted Depth-First Search with Backtracking
+
+Standard graph traversals (depth-first or breadth-first search with a global `visited` set) forbid re-entering any previously visited vertex. Because a valid walk in this problem may traverse a corridor outward to collect a high-value vertex and then return along the same edges to vertex `0`, a global visited set prunes valid optimal walks. Conversely, dynamic programming over the state `(node, visitedMask, time)` is intractable because $n \le 1000$ implies $2^{1000}$ possible subsets of visited vertices.
+
+The optimal solution exploits the structural time-budget bound of the problem. Under the problem constraints where every edge requires at least $10$ units of time and $\text{maxTime} \le 100$, any feasible walk contains at most $\lfloor \text{maxTime} / 10 \rfloor \le 10$ edges, and each vertex has bounded degree (at most $4$). Depth-first search with backtracking can therefore explore all walks whose cumulative elapsed time stays within `maxTime`, updating `best` whenever the current vertex is `0`.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Maintain an *active-walk membership invariant*: `visited[v]` is `true` if and only if vertex `v` appears at least once on the current recursion stack, and `quality` equals the sum of `values[u]` over all distinct vertices `u` currently marked `visited`. Because every edge consumes positive time, the recursion depth is bounded by $\lfloor \text{maxTime} / t_{\min} \rfloor$, making exhaustive exploration of feasible walks practical without a bitmask DP table.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+The `visited` flag must be toggled asymmetrically during backtracking. Set `visited[edge.node] = true` before recursing and reset it to `false` upon returning *only* when entering an unvisited vertex for the first time along the active walk. If a revisit cleared `visited[edge.node]` when unwinding, an earlier recursive frame would lose record of that vertex and double-count `values[edge.node]` on subsequent branches.
+
+</div>
+
+Tracing the example `values = [0, 32, 10, 43]`, `edges = [[0,1,10], [1,2,15], [0,3,10]]`, `maxTime = 49` illustrates how backtracking separates first visits from revisits:
+
+| Step | Transition | Elapsed Time | Active `visited` Set | `quality` | `best` (at `0`) |
+| :--- | :--- | :---: | :--- | :---: | :---: |
+| 0 | Start at `0` | 0 | `{0}` | 0 | 0 |
+| 1 | `0 -> 1` (first visit, `+32`) | 10 | `{0, 1}` | 32 | 0 |
+| 2 | `1 -> 2` (first visit, `+10`) | 25 | `{0, 1, 2}` | 42 | 0 |
+| 3 | `2 -> 1` (revisit, `+0`) | 40 | `{0, 1, 2}` | 42 | 0 |
+| 4 | `1 -> 0` (`50 > 49`, pruned) | 50 | `{0, 1, 2}` | 42 | 0 |
+| 5 | Backtrack `2 -> 1`, then `1 -> 0` (revisit) | 20 | `{0, 1}` | 32 | 32 |
+| 6 | `0 -> 3` (first visit, `+43`) | 30 | `{0, 1, 3}` | 75 | 32 |
+| 7 | `3 -> 0` (revisit, returns to `0`) | 40 | `{0, 1, 3}` | 75 | 75 |
+
+The core recursion encodes this active-walk invariant directly:
 
 ```kotlin
 val graph = Array(n) { mutableListOf<Edge>() }
@@ -48,9 +83,9 @@ fun dfs(node: Int, time: Int, quality: Int) {
 }
 ```
 
-**Why the visited toggle?** Values count once per *walk* — a node's value is added only on first entry; the toggle lets different walks take different first-visit sets.
+**Backtracking the visited flag.** When the search enters an unvisited neighbor `edge.node`, it sets `visited[edge.node] = true`, adds `values[edge.node]` to the running `quality`, recurses, and resets `visited[edge.node] = false` upon backtracking. If `edge.node` is already marked `visited` along the current walk, the search still recurses into it without adding its value again and without clearing its flag on return. This separation ensures that each vertex's value is credited once per walk while allowing distinct DFS branches to explore independent visit sets.
 
-## Approach 1 — Budgeted DFS (the repo's version, optimal)
+## Approach 1: Time-Budgeted Depth-First Search (Optimal)
 
 ```kotlin
 class MaximumPathQualityOfAGraph {
@@ -261,35 +296,48 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example.
+**Input:** `values = [0, 32, 10, 43]`, `edges = [[0,1,10], [1,2,15], [0,3,10]]`, `maxTime = 49`.
 
 ```
-dfs(0, 0, 0): neighbors: 1 (10), 3 (10).
-0->1: (1, 10, 32).  1->2: (2, 25, 42).  2->1: (1, 40, 42).  1->0: (0, 50) > 49 stop.
-  2->0? no edge.  back...
-0->3: (3, 10, 43).  3->0: (0, 20, 43).  best 43.  3->1? no edge.
-0->1->2->1->0? 1-2-1-0: (0, 10+15+15+10=50) > 49.  
-0->1->0 (20, 32) -> 0->1->2->1->0 path: 10+15+15+10 = 50 > 49.
-Alternative: 0->1 (10) -> 0 (20, q=32) -> 3 (30, q=75) -> 0 (40, q=75)?  values: 0 + 32 + 43 = 75 ✓
-Output: 75 ✓
+Start: dfs(0, time=0, quality=0), visited = {0}, best = 0.
+
+Branch 0 -> 1 (time 10, quality 32, visited = {0, 1}):
+  1 -> 2 (time 25, quality 42, visited = {0, 1, 2}):
+    2 -> 1 (time 40, quality 42, already visited):
+      1 -> 0 (time 50 > 49 -> pruned)
+  1 -> 0 (time 20, quality 32, already visited): best = 32
+    0 -> 3 (time 30, quality 75, visited = {0, 1, 3}):
+      3 -> 0 (time 40, quality 75, already visited): best = 75
+    0 -> 1 (time 30, quality 32) ... no higher reachable quality
+
+Branch 0 -> 3 (time 10, quality 43, visited = {0, 3}):
+  3 -> 0 (time 20, quality 43):
+    0 -> 1 (time 30, quality 75, visited = {0, 3, 1}):
+      1 -> 0 (time 40, quality 75): best remains 75
+
+Output: 75 (walk 0 -> 1 -> 0 -> 3 -> 0, elapsed time 40 <= 49).
 ```
+
+The walk `0 -> 1 -> 2 -> 1 -> 0` requires $10 + 15 + 15 + 10 = 50$ units of time and is pruned because $50 > 49$. In contrast, returning through vertex `0` along `0 -> 1 -> 0 -> 3 -> 0` visits vertices `0`, `1`, and `3` in $40$ units of time, collecting $0 + 32 + 43 = 75$.
 
 ## Complexity
 
-**Time.** Exponential in the time budget (walk explosion):
+**Time.** The number of explored walks grows exponentially with the maximum path depth allowed by `maxTime`. Under standard problem constraints where every edge weight is at least $10$ and each vertex has degree at most $4$, the maximum recursion depth is at most $\lfloor \text{maxTime} / 10 \rfloor \le 10$, keeping the exponential branching factor bounded:
 
 $$
 T = O(2^{\text{maxTime}})
 $$
 
-**Space.** Recursion + graph:
+**Space.** Storing the adjacency list, the `visited` array, and the recursion stack requires space linear in the graph size plus recursion depth:
 
 $$
 S = O(n + e)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why is the visited toggle correct?" Values are counted once per walk — the toggle restores the option for *other* walks; revisits (visited) add no value but keep the walk alive.
+A central correctness invariant of this algorithm is the asymmetric handling of the `visited` flag during backtracking. Because `visited[edge.node]` is toggled to `true` and later restored to `false` strictly on the *first* visit to that vertex along the active walk, any subsequent revisit along the same walk leaves `visited[edge.node]` untouched and contributes zero additional value. If a revisit mistakenly cleared the flag upon unwinding, a shallower recursive frame would lose track of the fact that the vertex had already been scored, causing double-counting.
+
+For graphs with larger time budgets or denser neighborhoods, search space pruning can be strengthened by precomputing shortest-path distances `distToZero[v]` from vertex `0` to all vertices using Dijkstra's algorithm. Any recursive transition to `edge.node` satisfying `nextTime + distToZero[edge.node] > maxTime` can be pruned immediately, since the walk cannot return to vertex `0` within the remaining time budget.

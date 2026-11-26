@@ -5,34 +5,62 @@
 
 ## The Problem
 
-I pick a secret number in `[1, n]`. You call an API:
+A hidden target integer is chosen from the closed interval `[1, n]`. An oracle API `guess(num)` reports the relative order of a candidate value `num` against the target:
 
 ```
 guess(num):
-  -1  ->  num is HIGHER than the secret (you guessed too big)
-   1  ->  num is LOWER  than the secret (you guessed too small)
+  -1  ->  num is HIGHER than the secret (guess is too large)
+   1  ->  num is LOWER  than the secret (guess is too small)
    0  ->  num == secret
 ```
 
-Find the secret with the fewest calls.
+The objective is to determine the hidden integer using the minimum number of oracle calls.
 
 - Constraints: $1 \le n \le 2^{31} - 1$.
 
+<figure>
+<img src="../figures/ch01_guess_number_higher_or_lower.svg" alt="Guess Number Higher Or Lower diagram"/>
+</figure>
+
 ## Intuition
 
-This is binary search *before it was binary search* — literally the original "guess a number" game, which is exactly how the technique was described to Knuth's generation. The oracle's three answers partition the candidate space into "too high" / "too low" / "hit", and each non-hit answer **halves** the space:
+Testing integers sequentially from `1` to `n` requires up to $n$ oracle invocations. When $n = 2^{31} - 1$, a linear search exceeds two billion queries because it treats the oracle as an equality test and discards the ordering sign returned on every miss.
 
-- `guess(mid) < 0` → secret < mid → `end = mid - 1`
-- `guess(mid) > 0` → secret > mid → `start = mid + 1`
-- `guess(mid) == 0` → done.
+The oracle `guess(mid)` instead provides a **three-way order relation** against the hidden target $t \in [\text{start}, \text{end}]$. Evaluating `mid` at the center of the closed interval partitions the remaining candidate space into three disjoint sets:
 
-This is **Template B** ([1.0](pattern-primer.md)) — exact match, inclusive bounds, three-way comparison — with the array comparison replaced by the oracle. The difference from [1.8](first-bad-version.md) is that the oracle answers *direction*, not a boolean, so on a hit we return immediately instead of continuing to a boundary.
+- `guess(mid) < 0` implies $t < \text{mid}$, eliminating the entire upper half $[\text{mid}, \text{end}]$ and setting `end = mid - 1`.
+- `guess(mid) > 0` implies $t > \text{mid}$, eliminating the entire lower half $[\text{start}, \text{mid}]$ and setting `start = mid + 1`.
+- `guess(mid) == 0` implies $t = \text{mid}$, identifying the target immediately.
 
-## Approach 1 — Linear guessing
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Guess 1, 2, 3, ... until the oracle says 0. Up to $2^{31}-1$ calls. The problem's whole point is that the oracle's *direction* feedback lets you discard half the space per call.
+Each non-matching oracle response excludes <code>mid</code> and at least half of the remaining closed interval <code>[start, end]</code>. Because the domain size shrinks from <code>k</code> to at most <code>floor(k / 2)</code> per query, the hidden integer is guaranteed to be found within <code>ceil(log2(n))</code> calls.
 
-## Approach 2 — Binary search with the oracle (optimal)
+</div>
+
+This structure is **Template B** from [1.0](pattern-primer.md): exact match over inclusive bounds `[start, end]` with three-way branching, where the array comparison is replaced by an external oracle. Unlike [1.8](first-bad-version.md), where a boolean oracle requires converging to a monotone transition boundary, the ternary response permits early termination as soon as `guess(mid) == 0`.
+
+The table below traces the closed interval contraction for `n = 10` and secret target `6`:
+
+| Call | `start` | `end` | `mid` | `guess(mid)` | Interpretation | Next interval |
+|---|---|---|---|---|---|---|
+| 1 | `1` | `10` | `5` | `1` | `5 < secret` | `[6, 10]` |
+| 2 | `6` | `10` | `8` | `-1` | `8 > secret` | `[6, 7]` |
+| 3 | `6` | `7` | `6` | `0` | Exact match | return `6` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Two sign and arithmetic pitfalls recur in implementations of this problem. First, check the API sign convention carefully: <code>guess(mid) == -1</code> means the guess is <em>higher</em> than the secret (requiring <code>end = mid - 1</code>), which is the opposite of standard <code>mid.compareTo(secret)</code>. Second, because <code>n</code> reaches <code>2^31 - 1</code>, compute <code>start + (end - start) / 2</code> (or widen to 64-bit integers) to prevent signed 32-bit overflow.
+
+</div>
+
+## Approach 1: Linear Guessing
+
+Query `1, 2, 3, ...` sequentially until `guess(i) == 0`. In the worst case this requires $n$ calls (up to $2^{31} - 1$), ignoring the directional ordering provided by the oracle.
+
+## Approach 2: Binary Search with the Oracle (Optimal)
 
 ```kotlin
 /**
@@ -125,9 +153,17 @@ def guess_number(n: int, guess: callable) -> int:
 ```
 
 ```rust
+use std::cmp::Ordering;
+
 impl Solution {
     /* Stub of the LeetCode API: secret = 6. */
-    fn guess(num: i32) -> i32 { (6 < num) as i32 - (6 > num) as i32 }
+    fn guess(num: i32) -> i32 {
+        match 6.cmp(&num) {
+            Ordering::Less => -1,
+            Ordering::Equal => 0,
+            Ordering::Greater => 1,
+        }
+    }
 
     /// @param n the upper bound of the secret range [1, n]
     /// @return  the secret number
@@ -135,14 +171,10 @@ impl Solution {
         let (mut start, mut end) = (1i64, n as i64);
         while start <= end {
             let mid = start + (end - start) / 2;
-            let distance = Self::guess(mid as i32);
-            if distance == 0 {
-                return mid as i32;
-            }
-            if distance < 0 {
-                end = mid - 1;
-            } else {
-                start = mid + 1;
+            match Self::guess(mid as i32).cmp(&0) {
+                Ordering::Equal => return mid as i32,
+                Ordering::Less => end = mid - 1,
+                Ordering::Greater => start = mid + 1,
             }
         }
         -1
@@ -150,7 +182,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `n = 10`, secret = 6.
 
@@ -160,11 +192,11 @@ start=6  end=10  mid=8  guess(8)=-1 (too big)   -> end=7
 start=6  end=7   mid=6  guess(6)=0  (hit)       -> return 6 ✓
 ```
 
-Three calls to find a secret among 10 candidates. With $n = 10^9$, the bound is $\lceil \log_2 10^9 \rceil = 30$ calls — the difference between "guess a billion numbers" and "guess thirty".
+Three oracle calls locate the secret among 10 candidates. For $n = 10^9$, the worst-case bound is $\lceil \log_2 10^9 \rceil = 30$ calls, reducing a billion-step linear scan to thirty queries.
 
 ## Complexity
 
-**Time.** Each non-hit call halves the range:
+**Time.** Each non-matching call halves the candidate interval:
 
 $$
 T(n) = O(\log n) \text{ oracle calls}
@@ -172,9 +204,9 @@ $$
 
 **Space.** $O(1)$.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **First Bad Version** ([1.8](first-bad-version.md)) — boolean oracle; you search a *boundary* rather than an exact value.
-- **Find Peak Element** ([1.6](find-peak-element.md)) — the "oracle" is the local slope comparison, and the answer is a position, not a value.
-- **Interview follow-up:** "The secret is a *floating-point* number; find it to within $\varepsilon$." Same loop with `mid = (start + end) / 2.0` and a `while (end - start > eps)` condition — complexity becomes $O(\log((R-L)/\varepsilon))$ iterations. The halving math is identical, just with a different "range size."
-- **Interview follow-up:** "What's the worst-case number of calls for $n = 2^{31}-1$?" Exactly $\lceil \log_2 2^{31} \rceil = 31$. State it with the identity $2^{31} = 2^{30} \cdot 2$ — the halving argument from [Reference §2](../reference/complexity.md).
+- **First Bad Version** ([1.8](first-bad-version.md)): Uses a boolean oracle; the search converges to a transition boundary rather than terminating on an exact match.
+- **Find Peak Element** ([1.6](find-peak-element.md)): Uses a local slope comparison as the oracle, returning a valid index rather than a target value.
+- **Follow-up question:** *"Suppose the target is a floating-point number in $[L, R]$ and must be located within tolerance $\varepsilon$."* The same loop applies with `mid = (start + end) / 2.0` and termination condition `end - start > eps`. The iteration count becomes $O(\log((R - L) / \varepsilon))$, governed by the same interval-halving recurrence.
+- **Follow-up question:** *"What is the worst-case number of calls for $n = 2^{31} - 1$?"* At most $\lceil \log_2 2^{31} \rceil = 31$ calls, following directly from $2^{31} = 2^{30} \cdot 2$ and the halving bound in [Reference §2](../reference/complexity.md).

@@ -5,18 +5,43 @@
 
 ## The Problem
 
-Identical to [1.6](find-peak-element.md) — return the index of **any** peak — but the implementation here makes no assumption about reading `nums[mid + 1]` at the boundary: it checks *both* neighbors with explicit bounds guards, and early-returns the moment it *finds* a peak (no need to converge the window).
+The specification is identical to [1.6](find-peak-element.md): given an array `nums` where adjacent elements are distinct and out-of-bounds neighbors are conceptually treated as $-\infty$, return the index of **any** peak element (an element strictly greater than both of its neighbors). Whereas the minimal formulation relies implicitly on the loop invariant to keep `mid + 1` in bounds, this boundary-safe variant guards *both* neighbor reads explicitly with sentinel values and returns immediately upon certifying a peak rather than waiting for the search window to collapse to a single element.
+
+<figure>
+<img src="../figures/ch01_find_peak_element_safe.svg" alt="Find Peak Element (Safe Boundaries) diagram"/>
+</figure>
 
 ## Intuition
 
-The two styles differ in *when* they certify a peak:
+The minimal formulation in [1.6](find-peak-element.md) achieves $O(\log n)$ time with a single neighbor read per iteration, but it certifies the peak only by waiting for `[left, right]` to collapse to a single element. In safety-critical or defensive codebases, making the boundary sentinels and peak definition explicit at every probe improves readability and permits immediate early return whenever `mid` lands directly on a peak.
 
-- **1.6-style (window convergence):** never early-returns; it relies on the invariant "the window provably contains a peak" and reads only `nums[mid]` vs `nums[mid+1]`. Requires trusting the $-\infty$ boundary convention.
-- **This page (explicit check):** at each `mid`, read both neighbors (with `Int.MIN_VALUE` at the edges) and check the *definition* of a peak directly: `nums[mid] > left && nums[mid] > right`. If yes — return. If not, use the slope to decide which half still provably contains a peak.
+The two formulations contrast cleanly in *how and when* they certify a peak:
 
-The explicit version is more robust to rephrasings of the problem (e.g. "the array might be monotone; boundaries are the answer") and it self-documents the peak definition. The cost is reading two neighbors instead of one — still $O(1)$ per step, so complexity is unchanged.
+| Property | Minimal Convergence ([1.6](find-peak-element.md)) | Explicit Boundary-Safe (this page) |
+|---|---|---|
+| Neighbors read per step | 1 (`nums[mid + 1]`) | 2 (`leftNeighbor`, `rightNeighbor`) |
+| Boundary handling | Implicit via `left < right` invariant | Explicit `Int.MIN_VALUE` sentinel guards |
+| Early return on peak hit | No (always runs $\lceil \log_2 n \rceil$ steps) | Yes (returns as soon as `mid` is a peak) |
+| Empty-array handling | Requires caller precondition | Returns `null` / `-1` explicitly |
+| Worst-case time | $O(\log n)$ | $O(\log n)$ |
 
-## Approach — boundary-safe slope descent
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Evaluating both <code>leftNeighbor</code> and <code>rightNeighbor</code> with explicit <code>-infinity</code> sentinels turns each probe into a direct certification test: if <code>nums[mid] &gt; leftNeighbor &amp;&amp; nums[mid] &gt; rightNeighbor</code>, return <code>mid</code> immediately; otherwise, step toward the strictly higher neighbor to preserve the peak-existence invariant.
+
+</div>
+
+Inspecting two neighbors instead of one remains $O(1)$ work per iteration, so the asymptotic time complexity stays $O(\log n)$ while interior peaks are often found in fewer iterations.
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Substituting <code>Int.MIN_VALUE</code> as the exterior sentinel is safe when all array elements exceed <code>Int.MIN_VALUE</code>. If an input array can legitimately contain <code>Int.MIN_VALUE</code> at index <code>0</code> or index <code>n - 1</code> (for example, <code>[Int.MIN_VALUE]</code>), strict inequality <code>nums[mid] &gt; Int.MIN_VALUE</code> evaluates to <code>false</code>; in that case, either widen the sentinel to 64-bit <code>Long.MIN_VALUE</code> or guard the boundary with boolean conditions (<code>mid == 0 || nums[mid] &gt; nums[mid - 1]</code>).
+
+</div>
+
+## Approach: Boundary-Safe Slope Descent
 
 ```kotlin
 /**
@@ -145,7 +170,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1, 2, 1, 3, 5, 6, 4]`
 
@@ -156,7 +181,7 @@ left=4  right=6  mid=5  nums[5]=6, L=5, R=4
   6 > 5 && 6 > 4? YES -> return 5 ✓
 ```
 
-**Input:** `nums = [1, 2, 3]` (monotone rising — peak at the end)
+**Input:** `nums = [1, 2, 3]` (strictly increasing; peak at the right boundary)
 
 ```
 left=0  right=2  mid=1  nums[1]=2, L=1, R=3
@@ -164,7 +189,7 @@ left=0  right=2  mid=1  nums[1]=2, L=1, R=3
 left=2  right=2  -> return 2 ✓   (the loop never probes the boundary read; it converges)
 ```
 
-**Input:** `nums = [3, 2, 1]` (monotone falling — peak at the start)
+**Input:** `nums = [3, 2, 1]` (strictly decreasing; peak at the left boundary)
 
 ```
 left=0  right=2  mid=1  nums[1]=2, L=3, R=1
@@ -173,16 +198,16 @@ left=0  right=1  mid=0  nums[0]=3, L=-inf, R=2
   3 > -inf && 3 > 2? YES -> return 0 ✓   (the left sentinel kicks in exactly here)
 ```
 
-The last trace is the reason this variant exists: the *sentinel* makes the boundary element a valid, provable peak without needing the abstract "$-\infty$" convention from the problem statement.
+The final trace illustrates the utility of the explicit sentinel: when `mid` reaches index `0`, the left sentinel directly certifies `nums[0] = 3` as a valid peak without relying on implicit loop termination.
 
 ## Complexity
 
-**Time.** $O(\log n)$ — at most two array reads per halving step.
+**Time.** $O(\log n)$, performing at most two neighbor comparisons per halving step.
 
-**Space.** $O(1)$.
+**Space.** $O(1)$ auxiliary space.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **[1.6](find-peak-element.md)** — the minimal one-neighbor version; fewer reads, more reliance on the boundary convention.
-- **[1.20](valley-element.md)** — the same boundary-safe style, mirrored for valleys (uses `Int.MAX_VALUE` sentinels).
-- **Interview follow-up:** "Return *all* peaks." Binary search doesn't help; you need an $O(n)$ scan (every element can be a peak, e.g. a sawtooth). Knowing when the trick *doesn't* apply is part of the answer.
+- **Find Peak Element** ([1.6](find-peak-element.md)): The minimal one-neighbor formulation, which performs one array comparison per iteration and relies on window convergence to certify boundary peaks.
+- **Valley Element** ([1.20](valley-element.md)): Applies the symmetric boundary-safe structure to locate a local minimum, substituting `Int.MAX_VALUE` sentinels at the boundaries.
+- **Enumerating all peaks:** Returning *every* peak in the array cannot be accelerated by binary search, because up to $\lceil n / 2 \rceil$ elements can simultaneously be peaks (as in a sawtooth sequence). The output size alone imposes an $\Omega(n)$ lower bound, requiring a linear scan.

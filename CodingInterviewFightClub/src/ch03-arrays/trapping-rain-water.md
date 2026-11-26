@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given `height[i]` (bar heights), compute how much water the terrain can trap after rain — every cell's water is limited by the **min of the tallest bar to its left and right**.
+Given an array `height` of non-negative integers representing an elevation map where the width of each bar is $1$, compute the total volume of water trapped after rain. At every index $i$, the water level is bounded above by the minimum of the tallest bar to its left and the tallest bar to its right.
 
 - Constraints: $1 \le n \le 2 \times 10^4$; heights fit in `Int`.
 
@@ -16,27 +16,62 @@ Input:  height = [0,1,0,2,1,0,1,3,2,1,2,1]   -> Output: 6
 Input:  height = [4,2,0,3,2,5]               -> Output: 9
 ```
 
-## Intuition — water at cell i = min(leftMax, rightMax) - height[i]
+<figure>
+<img src="../figures/ch03_trapping_rain_water.svg" alt="Trapping Rain Water diagram"/>
+</figure>
 
-The per-cell formula is the whole problem:
+## Intuition: Per-Cell Water Depth and Running Maxima
+
+The trapped water volume decomposes independently across indices according to the per-cell recurrence:
 
 $$
 \text{water}[i] = \max(0,\; \min(\text{leftMax}[i], \text{rightMax}[i]) - \text{height}[i])
 $$
 
-Where `leftMax[i]` = tallest bar at or left of i, `rightMax[i]` = tallest at or right of i. Three flavors:
+Here, `leftMax[i]` denotes the maximum bar height in the prefix $[0, i]$, and `rightMax[i]` denotes the maximum bar height in the suffix $[i, n - 1]$. A brute-force baseline scans left and right from every index $i$ to compute these two maxima from scratch, requiring $O(n^2)$ time. Precomputing `leftMax[0..n-1]` in a forward pass and `rightMax[0..n-1]` in a backward pass (`trap` in the reference repository) eliminates redundant scans and reaches $O(n)$ time, but it allocates $O(n)$ auxiliary memory for two full arrays. A third standard technique uses a monotonic stack to accumulate horizontal water layers as taller bars close valleys, also in $O(n)$ time and $O(n)$ space.
 
-1. **Precompute both arrays** (the repo's `trap`): two passes fill `leftMax` and `rightMax`, one pass sums — $O(n)$ time, $O(n)$ space.
-2. **The two-pointer version** (the repo's `trapConstantSpace`): walk from both ends, keeping the *current* left/right maxima. At each step, the side with the **shorter wall** is the one whose water is decided — because its limiting factor (the shorter maximum) is already known. $O(n)$ time, $O(1)$ space — the clean version.
-3. **Monotonic stack** — the stack-based alternative (bar-indices, water fills valleys when a taller bar appears).
+To reduce auxiliary space from $O(n)$ to $O(1)$, observe that evaluating $\min(\text{leftMax}[i], \text{rightMax}[i])$ does not require knowing both exact maxima simultaneously: it requires only knowing which side is the **bottleneck** and the exact height of that shorter side. The two-pointer algorithm (`trapConstantSpace` in the reference repository) maintains two converging indices `left = 0` and `right = n - 1` together with two scalar running maxima, `leftMax` (over `[0..left - 1]`) and `rightMax` (over `[right + 1..n - 1]`).
 
-**Why does the shorter side's water get decided immediately?** If `height[left] <= height[right]`, then whatever happens between them, the right side has a bar at least `height[right]` tall — so the water at `left` is limited only by `leftMax` (already known). The two-pointer "commit the decided side" rhythm is the same one from [3.9](container-with-most-water.md).
+<figure>
+<img src="../figures/ch03_trapping_rain_water_trace.svg" alt="Trapping Rain Water two-pointer bottleneck state progression diagram"/>
+</figure>
 
-## Approach 1 — Precompute left/right maxima (O(n) space)
+**Correctness of committing the shorter side.** Suppose `height[left] <= height[right]` at a given step. Because `right` lies to the right of `left`, the true suffix maximum `rightMax[left]` is at least `height[right]`. Furthermore, because the algorithm advances only the pointer at the shorter bar, every bar previously scanned on the left was at most the opposing wall on the right, so `leftMax` cannot exceed the true suffix maximum `rightMax[left]`. Consequently, $\min(\text{leftMax}[\text{left}], \text{rightMax}[\text{left}])$ is governed solely by the already known `leftMax`, allowing `water[left]` to be finalized immediately without inspecting the unprocessed interior `(left, right)`. The symmetric argument governs the branch `height[left] > height[right]`, where `rightMax` is the guaranteed bottleneck for index `right`. This inward elimination principle mirrors the two-pointer invariant in [3.9](container-with-most-water.md).
 
-The direct formula: fill `leftMax`, fill `rightMax`, sum. Correct and easy to explain; the space is the only waste.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Two-pointer with running maxima (the repo's constant-space version, optimal)
+Water depth at any bar is bounded by the shorter of its prefix and suffix maxima. Advancing the pointer at the shorter bar guarantees that the running maximum on that side is the true bottleneck, collapsing two O(n) precomputed arrays into two O(1) scalar variables.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Clamp each cell's contribution with <code>max(0, leftMax - height[left])</code> (or <code>coerceAtLeast(0)</code>) before updating <code>leftMax</code> so that a new tallest bar contributes zero rather than a negative depth. Arrays of length 1 or 2 naturally accumulate zero water without special-case branches. In languages with unsigned indices such as Rust, initializing <code>right = height.len() - 1</code> requires a non-empty input (guaranteed by the constraint n &gt;= 1).
+
+</div>
+
+### State Progression
+
+Tracing `height = [4, 2, 0, 3, 2, 5]` shows how `left` and `right` converge while committing water on the bottleneck side:
+
+| Step | `left` (`h[l]`) | `right` (`h[r]`) | Branch | `leftMax` | `rightMax` | Added Water | Total Water | Pointer Move |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `0` (`4`) | `5` (`5`) | `4 <= 5` (left) | `0 -> 4` | `0` | `max(0, 0 - 4) = 0` | `0` | `left -> 1` |
+| 2 | `1` (`2`) | `5` (`5`) | `2 <= 5` (left) | `4` | `0` | `max(0, 4 - 2) = 2` | `2` | `left -> 2` |
+| 3 | `2` (`0`) | `5` (`5`) | `0 <= 5` (left) | `4` | `0` | `max(0, 4 - 0) = 4` | `6` | `left -> 3` |
+| 4 | `3` (`3`) | `5` (`5`) | `3 <= 5` (left) | `4` | `0` | `max(0, 4 - 3) = 1` | `7` | `left -> 4` |
+| 5 | `4` (`2`) | `5` (`5`) | `2 <= 5` (left) | `4` | `0` | `max(0, 4 - 2) = 2` | `9` | `left -> 5` |
+| 6 | `5` (`5`) | `5` (`5`) | `5 <= 5` (left) | `4 -> 5` | `0` | `max(0, 4 - 5) = 0` | `9` | `left -> 6` (exit) |
+
+Because `height[5] = 5` dominates every bar to its left, `leftMax = 4` remains the exact bottleneck across indices `1..4`, yielding total water `9` in a single pass.
+
+## Approach 1: Precomputed Prefix and Suffix Maxima ($O(n)$ Space)
+
+Evaluating the recurrence directly requires two auxiliary arrays, `leftMax` and `rightMax`, populated by a left-to-right scan and a right-to-left scan respectively, followed by a third linear pass that accumulates $\max(0, \min(\text{leftMax}[i], \text{rightMax}[i]) - \text{height}[i])$. This formulation is straightforward to prove correct, but it allocates $O(n)$ auxiliary memory that can be eliminated.
+
+## Approach 2: Two Pointers with Running Maxima (Reference Implementation, Optimal)
 
 ```kotlin
 class TrappingRainWater {
@@ -164,7 +199,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `height = [0,1,0,2,1,0,1,3,2,1,2,1]`.
 
@@ -186,25 +221,25 @@ l7: 3<=3 -> +=max(0,3-3)=0.  left=8.  loop ends (8 > 7).
 Output: 6 ✓
 ```
 
-The "commit the decided side" rhythm: every `else` branch resolved the *right* cell against `rightMax` — the left side was taller, so the right side's water is already final. Each cell is processed exactly once, and the running maxima replace the two precomputed arrays entirely.
+In this trace, every `else` branch resolves the right cell against `rightMax` because the bar at `left` is strictly taller than the bar at `right`, ensuring that the water depth at `right` is already determined. Each index is visited exactly once, and the two running maxima replace the precomputed prefix and suffix arrays entirely.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** The pointers traverse the array in a single combined pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Four variables:
+**Space.** The algorithm maintains four scalar variables (`left`, `right`, `leftMax`, `rightMax`) plus the accumulator:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Container With Most Water** ([3.9](container-with-most-water.md)) — the mirror problem: instead of *summing* per-cell water, *maximize* the min-height × width; the two-pointer rule is the same geometry.
-- **Trapping Rain Water II** ([7.4](../ch07-heaps/trapping-rain-water-ii.md)) — the 2-D version: a min-heap boundary expansion replaces the left/right scan.
-- **The precompute version** (`trap` in the repo file) — `leftMax`/`rightMax` arrays then sum: the O(n)-space form that's easier to prove and the natural first answer.
-- **Interview follow-up:** "Why does the shorter side's water get decided without knowing the far side's full profile?" The `height[left] <= height[right]` test guarantees a wall at least `height[right]` tall somewhere to the right — so `rightMax` can only be ≥ `height[right]`, and the limiting factor for `left` is purely `leftMax`. The far side's exact profile is irrelevant; the inequality is all the information needed.
+- **Container With Most Water** ([3.9](container-with-most-water.md)): a closely related geometry problem that maximizes $\min(\text{height}[i], \text{height}[j]) \times (j - i)$ rather than summing per-cell depths, governed by the same shorter-wall elimination rule.
+- **Trapping Rain Water II** ([7.4](../ch07-heaps/trapping-rain-water-ii.md)): the two-dimensional generalization on a grid, where a min-heap expands inward from the perimeter in place of the one-dimensional left and right pointers.
+- **Precomputed maxima version** (`trap` in the repository): storing `leftMax` and `rightMax` arrays in $O(n)$ space provides a direct baseline proof before optimizing to constant space.
+- **Interview follow-up:** "Why is the shorter side's water volume determined without knowing the full profile of the far side?" When `height[left] <= height[right]`, the bar at `right` guarantees that the true suffix maximum to the right of `left` is at least `height[right]`, and the invariant maintains that `leftMax` is bounded by the taller wall on the opposite side. Because the smaller of the two bounding walls dictates the water level, the exact elevation profile beyond `left` cannot alter the trapped water at `left`.

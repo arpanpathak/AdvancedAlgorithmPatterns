@@ -1,13 +1,13 @@
 # 3.9 Container With Most Water
 
 > **Source:** [`src/main/kotlin/array/greedy/ContainerWithMostWater.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/greedy/ContainerWithMostWater.kt)
-> **Pattern:** two pointers, move the shorter side · **Core page**
+> **Pattern:** two pointers, advance the shorter wall · **Core page**
 
 ## The Problem
 
-Given `height[i]` (wall heights at position i), find two lines that together with the x-axis form a container holding the **maximum water**: `min(height[a], height[b]) * (b - a)`.
+Given an array `height` where `height[i]` denotes the height of a vertical line at index `i`, select two indices `a < b` that maximize the water area formed with the x-axis: `min(height[a], height[b]) * (b - a)`.
 
-- Constraints: $2 \le n \le 10^5$; heights fit in `Int`.
+- Constraints: $2 \le n \le 10^5$; heights fit in 32-bit signed integers.
 
 ## Examples
 
@@ -16,21 +16,44 @@ Input:  height = [1,8,6,2,5,4,8,3,7]   -> Output: 49   (walls at 1 and 8: 7 * 7)
 Input:  height = [1,1]                 -> Output: 1
 ```
 
-## Intuition — the two-pointer *decision rule*: always move the shorter wall
+<figure>
+<img src="../figures/ch03_container_with_most_water.svg" alt="Container With Most Water diagram"/>
+</figure>
 
-Start with the widest container (left = 0, right = n-1). Its area is `min(h[l], h[r]) * (r - l)`. To beat it, the next container must be **taller** — narrowing always shrinks the width, so the only hope is a taller limiting wall. Therefore:
+## Intuition: Advancing the Shorter Boundary
 
-> **Move the pointer at the *shorter* wall** — the taller one is the current container's limiting factor, and keeping it gives the next container a chance to be taller-limited.
+The area formed by two vertical walls at indices $l < r$ is the product of two competing factors: the horizontal width $r - l$ and the limiting vertical height $\min(\text{height}[l], \text{height}[r])$. A quadratic brute-force scan evaluates all $\binom{n}{2}$ pairs, which requires roughly $5 \times 10^9$ area computations when $n = 10^5$. To achieve linear time, the algorithm must discard entire families of suboptimal pairs at each step without missing any global optimum.
 
-The repo's rule: `if (height[start] <= height[end]) start++ else end--`. Every move discards the side that can't be part of a better container *as the limiting wall* — the same "commit the decided side" geometry as [3.8](trapping-rain-water.md), mirrored.
+The two-pointer search begins at the widest possible interval, `start = 0` and `end = n - 1`. Every subsequent step moves one pointer inward by one index, strictly decreasing the horizontal width $r - l$. Because the width strictly shrinks on every transition, a future container can exceed the current area only if its limiting height strictly exceeds $\min(\text{height}[start], \text{height}[end])$. Moving the taller wall inward cannot raise the minimum of the two heights while it reduces the width, so the limiting shorter wall must be replaced.
 
-**Why is discarding the shorter wall safe?** Any container formed with the current shorter wall and *any* inner wall is narrower (less width) and no taller (the shorter wall caps it) — so it's strictly worse than the current one. The shorter wall can never be part of an optimal answer with an interior partner; only the outer partner is worth keeping. The proof is the standard exchange: an optimal pair `(a, b)` is never discarded before both its pointers are visited.
+<div class="callout keyidea">
+<span class="label">Key idea</span> At any state <code>(start, end)</code> with <code>height[start] &lt;= height[end]</code>, the container formed by <code>(start, end)</code> achieves the maximum possible area among all containers whose left wall is <code>start</code> and whose right wall lies in <code>[start + 1, end]</code>. Advancing the shorter pointer permanently eliminates a fully explored boundary without discarding any optimal pair.
+</div>
 
-## Approach 1 — All pairs (O(n^2))
+**Correctness by exchange argument.** Let $(a, b)$ with $a < b$ be an optimal pair of walls. Because `start` starts at $0 \le a$ and `end` starts at $n - 1 \ge b$, one of the two pointers must reach its optimal endpoint first. Assume without loss of generality that `start` reaches $a$ while `end` is still at some index $r > b$. If `height[a] <= height[r]`, then the container $(a, r)$ has height $\text{height}[a] \ge \min(\text{height}[a], \text{height}[b])$ and strictly greater width $r - a > b - a$, contradicting the optimality of $(a, b)$. Therefore, `height[a] > height[r]` must hold for every $r > b$, which forces the algorithm to decrement `end` until `end == b`. Thus the pair $(a, b)$ is guaranteed to be visited before the pointers meet, mirroring the pointer commitment invariant of [3.8](trapping-rain-water.md).
 
-For every `(i, j)` compute the area: correct, quadratic, and the baseline to beat.
+<div class="callout warn">
+<span class="label">Boundary Condition</span> When <code>height[start] == height[end]</code>, advancing either pointer is sound because neither wall can form a larger container with any interior index: any interior partner has strictly smaller width and height bounded above by the shared value <code>height[start]</code>. The loop terminates strictly at <code>start == end</code> because a single vertical line encloses zero width and cannot form a valid container.
+</div>
 
-## Approach 2 — Two pointers, move the shorter (the repo's version, optimal)
+Tracing `height = [1, 8, 6, 2, 5, 4, 8, 3, 7]` demonstrates how the pointers converge while retaining taller walls:
+
+| Step | `start` (`height[start]`) | `end` (`height[end]`) | Width (`end - start`) | Area `min * width` | `maxWater` | Pointer Update |
+|---|---|---|---|---|---|---|
+| 1 | `0` (`1`) | `8` (`7`) | `8` | `1 * 8 = 8` | `8` | `1 <= 7`, `start -> 1` |
+| 2 | `1` (`8`) | `8` (`7`) | `7` | `7 * 7 = 49` | `49` | `8 > 7`, `end -> 7` |
+| 3 | `1` (`8`) | `7` (`3`) | `6` | `3 * 6 = 18` | `49` | `8 > 3`, `end -> 6` |
+| 4 | `1` (`8`) | `6` (`8`) | `5` | `8 * 5 = 40` | `49` | `8 <= 8`, `start -> 2` |
+| 5 | `2` (`6`) | `6` (`8`) | `4` | `6 * 4 = 24` | `49` | `6 <= 8`, `start -> 3` |
+| 6 | `3` (`2`) | `6` (`8`) | `3` | `2 * 3 = 6` | `49` | `2 <= 8`, `start -> 4` |
+| 7 | `4` (`5`) | `6` (`8`) | `2` | `5 * 2 = 10` | `49` | `5 <= 8`, `start -> 5` |
+| 8 | `5` (`4`) | `6` (`8`) | `1` | `4 * 1 = 4` | `49` | `4 <= 8`, `start -> 6` (stop) |
+
+## Approach 1: All Pairs ($O(n^2)$)
+
+Evaluating the area for every pair `(i, j)` with `i < j` is exact but requires quadratic time, which exceeds acceptable bounds for $n = 10^5$.
+
+## Approach 2: Two Pointers (Reference Implementation, Optimal)
 
 ```kotlin
 class ContainerWithMostWater {
@@ -129,15 +152,18 @@ impl Solution {
         while start < end {
             best = best.max(height[start].min(height[end]) * (end - start) as i32);
 
-            if height[start] <= height[end] { start += 1; }   // move the shorter wall
-            else { end -= 1; }
+            if height[start] <= height[end] {
+                start += 1;
+            } else {
+                end -= 1;
+            }
         }
         best
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `height = [1,8,6,2,5,4,8,3,7]`.
 
@@ -152,27 +178,27 @@ l=4 h=5, r=6 h=8: area = 5*2 = 10.            l=5
 l=5 h=4, r=6 h=8: area = 4*1 = 4.             l=6
 loop ends (l == r).
 
-Output: 49 ✓   (the walls at indices 1 and 8)
+Output: 49   (the walls at indices 1 and 8)
 ```
 
-The decision rule in action: from `l=1, r=8` (area 49), the left wall (8) is *not* moved — it's the taller side and the current best's key. Every subsequent container is narrower, so only walls tall enough to beat 49 could matter — none do.
+At `l = 1, r = 8` (area 49), the left wall (`height[1] = 8`) remains stationary because it is taller than the right wall (`height[8] = 7`). Every subsequent container is narrower, and none achieves a sufficient height to exceed 49.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** Each iteration advances one pointer by one position:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Three variables:
+**Space.** Constant auxiliary variables:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Trapping Rain Water** ([3.8](trapping-rain-water.md)) — the per-cell sum version of the same two-pointer geometry.
-- **Max Area Histogram** ([8.5](../ch08-stacks/largest-rectangle-in-histogram.md)) — maximize *rectangle* area (contiguous, all cells) instead of container water: the monotonic stack replaces the two-pointer.
-- **Interview follow-up:** "Why can the shorter wall be discarded permanently?" Any container using that wall with an interior partner is both narrower and capped by that same shorter wall — strictly worse than the current one. So the optimal pair either includes the current *other* wall, or both are interior; the exchange argument shows the two-pointer never skips the optimal `(a, b)`.
+- **Trapping Rain Water** ([3.8](trapping-rain-water.md)): accumulates water per cell using an analogous two-pointer invariant.
+- **Largest Rectangle in Histogram** ([8.5](../ch08-stacks/largest-rectangle-in-histogram.md)): maximizes contiguous rectangle area across all intermediate bars, replacing two pointers with a monotonic stack.
+- **Interview follow-up:** "Why can the shorter wall be discarded permanently?" Any container formed between that shorter wall and an interior index has smaller width and height capped by the same shorter wall, making it strictly suboptimal compared to the current pair. By induction, the optimal pair `(a, b)` is never skipped.

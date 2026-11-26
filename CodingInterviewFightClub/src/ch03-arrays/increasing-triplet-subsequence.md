@@ -1,11 +1,11 @@
 # 3.21 Increasing Triplet Subsequence
 
 > **Source:** [`src/main/kotlin/array/greedy/IncreasingTripletSequence.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/greedy/IncreasingTripletSequence.kt)
-> **Pattern:** two running minima · **Core page**
+> **Pattern:** Two running minima · **Core page**
 
 ## The Problem
 
-Is there `i < j < k` with `nums[i] < nums[j] < nums[k]`? O(n) time, O(1) space.
+Given an integer array `nums`, determine whether there exist indices `i < j < k` such that `nums[i] < nums[j] < nums[k]`. The solution must run in $O(n)$ time and $O(1)$ auxiliary space.
 
 - Constraints: $1 \le n \le 5 \times 10^5$.
 
@@ -17,9 +17,15 @@ Input:  nums = [5,4,3,2,1]   -> Output: false
 Input:  nums = [2,1,5,0,4,6] -> Output: true   (1 < 4 < 6)
 ```
 
-## Intuition — track the two smallest prefixes, then wait for a third
+<figure>
+<img src="../figures/ch03_increasing_triplet_subsequence.svg" alt="Increasing Triplet Subsequence diagram"/>
+</figure>
 
-The LIS-with-length-3 greedy: maintain `smallest` (the best `i`-candidate) and `secondSmallest` (the best `j`-candidate). A number bigger than both completes the triplet:
+## Intuition: Tracking Two Running Minima
+
+Enumerating all index triples `(i, j, k)` requires $O(n^3)$ time. Precomputing a prefix-minimum array and a suffix-maximum array reduces the time complexity to $O(n)$ by testing whether `prefixMin[j] < nums[j] < suffixMax[j]` at each interior index `j`, but it allocates $O(n)$ auxiliary memory. Similarly, applying general patience sorting for Longest Increasing Subsequence ([2.19](../ch02-dynamic-programming/longest-increasing-subsequence.md)) solves the problem in $O(n \log n)$ time and $O(n)$ space. Because the target subsequence length is fixed at `3`, the full dynamic table collapses to two scalar thresholds.
+
+To determine whether an element `nums[k]` completes a strictly increasing triplet, the algorithm only needs to know whether a strictly increasing pair `(nums[i], nums[j])` with `i < j < k` and `nums[j] < nums[k]` exists in the prefix `nums[0..k - 1]`. Among all valid length-2 increasing subsequences seen so far, only the one with the minimum second element `secondSmallest` must be retained, because any value exceeding a larger second element also exceeds `secondSmallest`. By the same dominance argument, minimizing future values of `secondSmallest` requires tracking only the minimum single element `smallest` seen so far.
 
 ```kotlin
 var (smallest, secondSmallest) = Pair(Int.MAX_VALUE, Int.MAX_VALUE)
@@ -34,15 +40,40 @@ for (num in nums) {
 return false
 ```
 
-**Why is this correct (not just greedy)?** `smallest` and `secondSmallest` are the *smallest possible* pair seen so far — whenever a later `num` beats both, it beats *any* pair, forming a valid triplet. The [2.19](../ch02-dynamic-programming/longest-increasing-subsequence.md) patience-sorting tail for length exactly 3.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why `<=` not `<`?** Strictly increasing is required; `num <= smallest` refreshes the minimum (a smaller or equal `i`-candidate is never worse), and `<= secondSmallest` updates the `j`-candidate. Equality refreshes but never falsely completes.
+At every step, <code>smallest</code> holds the minimum tail of any length-1 increasing subsequence seen so far, and <code>secondSmallest</code> holds the minimum tail of any length-2 increasing subsequence seen so far. Even if a later element lowers <code>smallest</code>, the stored value of <code>secondSmallest</code> still witnesses an earlier element strictly smaller than it, so any subsequent element greater than <code>secondSmallest</code> guarantees a valid increasing triplet.
 
-## Approach 1 — LIS full DP (O(n log n))
+</div>
 
-Run the [2.19](../ch02-dynamic-programming/longest-increasing-subsequence.md) patience sort and check tails ≥ 3: correct, overkill.
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
 
-## Approach 2 — Two running minima (the repo's version, optimal)
+Both comparisons must use non-strict inequality (<code>&lt;=</code>) rather than strict inequality (<code>&lt;</code>). Because the triplet must be strictly increasing, duplicate values such as <code>[1, 1, 1]</code> or <code>[2, 2, 3]</code> must be absorbed by the first two branches instead of falling through to the <code>else</code> branch. Initializing both thresholds to <code>Int.MAX_VALUE</code> also handles inputs containing <code>Int.MAX_VALUE</code> safely: such an element satisfies <code>num &lt;= smallest</code> or <code>num &lt;= secondSmallest</code> and never triggers a false positive. Arrays with fewer than three elements cannot reach the <code>else</code> branch and return <code>false</code>.
+
+</div>
+
+### State Progression Trace
+
+Consider `nums = [2, 1, 5, 0, 4, 6]`, initialized with `smallest = ∞` and `secondSmallest = ∞`:
+
+| Index | `num` | Branch Taken | `smallest` | `secondSmallest` | Decision |
+| :---: | :---: | :--- | :---: | :---: | :--- |
+| 0 | `2` | `2 <= ∞` | `2` | `∞` | Lower length-1 tail |
+| 1 | `1` | `1 <= 2` | `1` | `∞` | Lower length-1 tail |
+| 2 | `5` | `5 > 1` and `5 <= ∞` | `1` | `5` | Form length-2 pair `(1, 5)` |
+| 3 | `0` | `0 <= 1` | `0` | `5` | Lower length-1 tail; `(1, 5)` witness remains valid |
+| 4 | `4` | `4 > 0` and `4 <= 5` | `0` | `4` | Tighten length-2 tail to `(0, 4)` |
+| 5 | `6` | `6 > 0` and `6 > 4` | `0` | `4` | Return `true` (`0 < 4 < 6`) |
+
+Notice that at index `3`, overwriting `smallest` with `0` does not invalidate `secondSmallest = 5`: if index `4` had been `6`, the algorithm would have returned `true` immediately, witnessed by the earlier pair `(1, 5)` followed by `6`.
+
+## Approach 1: Patience Sorting for General LIS ($O(n \log n)$)
+
+Applying the general patience-sorting algorithm from [2.19](../ch02-dynamic-programming/longest-increasing-subsequence.md) and checking whether the tail array reaches length 3 produces the correct result. However, maintaining a full dynamic table incurs $O(n \log n)$ time and $O(n)$ space when only two tail thresholds are required.
+
+## Approach 2: Two Running Minima (Optimal)
 
 ```kotlin
 class IncreasingTripletSequence {
@@ -133,16 +164,20 @@ impl Solution {
         let (mut smallest, mut second) = (i32::MAX, i32::MAX);
 
         for num in nums {
-            if num <= smallest { smallest = num; }
-            else if num <= second { second = num; }
-            else { return true; }
+            if num <= smallest {
+                smallest = num;
+            } else if num <= second {
+                second = num;
+            } else {
+                return true;
+            }
         }
         false
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [2,1,5,0,4,6]`.
 
@@ -156,24 +191,24 @@ smallest=MAX, second=MAX
 6:  6 > 0 && 6 > 4 -> return true ✓   (triplet 0 < 4 < 6)
 ```
 
-The refresh subtlety: `0` replacing `smallest` doesn't break the second — the invariant is "smallest ≤ second, both as small as possible, in order". The triplet found is `0 < 4 < 6` (indices 3 < 4 < 5) — but note the *pair* that enabled it was `1 < 5` (indices 1 < 2), refreshed by `0` and `4` along the way. `[5,4,3,2,1]`: every number refreshes `smallest`, `second` never updates → false ✓.
+Updating `smallest` to `0` does not invalidate `second`. The invariant guarantees that a valid first element strictly smaller than `second` appeared prior to `second`, even after `smallest` is lowered by a later index. In this trace, the enabling pair `1 < 5` (indices `1 < 2`) is updated to `0` and `4`, yielding the triplet `0 < 4 < 6` (indices `3 < 4 < 5`). For the strictly decreasing input `[5,4,3,2,1]`, every element updates `smallest` and `second` remains `MAX`, returning `false`.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** Single linear pass over the array:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two scalars:
+**Space.** Two scalar variables:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Longest Increasing Subsequence** ([2.19](../ch02-dynamic-programming/longest-increasing-subsequence.md)) — the general version; this page is its length-3 special case.
-- **Longest Increasing Path** (`grid/`) — the 2-D cousin.
-- **Interview follow-up:** "Why does refreshing `smallest` with a smaller number never hurt?" Any triplet that used the old `smallest` is *still* valid — but a smaller `smallest` makes future triplets *easier*. The invariant "smallest and secondSmallest are the lexicographically smallest ordered pair seen" is preserved by the two `<=` branches, and the `else` proves a triplet.
+- **Longest Increasing Subsequence** ([2.19](../ch02-dynamic-programming/longest-increasing-subsequence.md)): the general formulation; this problem is its length-3 special case.
+- **Longest Increasing Path** (`grid/`): the two-dimensional generalization on a matrix.
+- **Follow-up question:** *Why does overwriting `smallest` with a later, smaller value preserve correctness?* Any valid triplet that could have used the previous `smallest` remains valid because `secondSmallest` already records a pair whose first element preceded it. Lowering `smallest` can only make future length-2 pairs easier to form, while the two `<=` branches maintain the invariant and the `else` branch establishes existence.

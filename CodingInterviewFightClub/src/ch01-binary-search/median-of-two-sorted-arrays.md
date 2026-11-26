@@ -1,11 +1,11 @@
 # 1.12 Median Of Two Sorted Arrays
 
 > **Source:** [`src/main/kotlin/binarysearch/MedianOfTwoSortedARrays.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/binarysearch/MedianOfTwoSortedARrays.kt)
-> **Pattern:** partition-based search · **The boss fight of this chapter**
+> **Pattern:** partition-based search · **Capstone page**
 
 ## The Problem
 
-Given two **sorted** arrays `nums1` (size $m$) and `nums2` (size $n$), return the **median** of the two sorted arrays as a `Double`, in $O(\log \min(m, n))$ time.
+Given two **sorted** arrays `nums1` (of length $m$) and `nums2` (of length $n$), compute the **median** of the combined sorted sequence as a floating-point `Double` in $O(\log \min(m, n))$ time.
 
 - Constraints: $0 \le m, n \le 10^3$, $m + n \ge 1$.
 
@@ -24,25 +24,29 @@ Input:  nums1 = [], nums2 = [1]
 Output: 1.0
 ```
 
-## Intuition — binary search on a *partition*, not on an element
+<figure>
+<img src="../figures/ch01_median_of_two_sorted_arrays.svg" alt="Median Of Two Sorted Arrays diagram"/>
+</figure>
 
-The median splits the merged array into a left half and a right half of **equal size** (or off-by-one when odd). Key move: we don't merge — we decide **where the split falls inside each array**.
+## Intuition: Binary Search on a Partition
 
-Let `partitionX` = number of elements taken from `nums1` into the left half, and `partitionY` = number taken from `nums2`. For the halves to be balanced we need:
+The median divides the combined sorted sequence into a left half and a right half of equal size (with the left half holding one extra element when $m + n$ is odd). Rather than merging the two arrays, the algorithm determines **where the partition boundary falls within each array**.
+
+Let `partitionX` denote the number of elements contributed by `nums1` to the left half, and let `partitionY` denote the number contributed by `nums2`. Balancing the two halves requires:
 
 $$
 \text{partitionX} + \text{partitionY} = \frac{m + n + 1}{2} \quad \text{(integer division)}
 $$
 
-The left half is then `max(leftX, leftY)` where `leftX = nums1[partitionX-1]` etc., and the right half is `min(rightX, rightY)`. The arrangement is a **valid split** exactly when:
+Let `leftX = nums1[partitionX - 1]` and `rightX = nums1[partitionX]` be the elements immediately bordering the cut in `nums1`, and define `leftY` and `rightY` analogously for `nums2`. Because each individual array is already sorted (`leftX <= rightX` and `leftY <= rightY`), the combined partition is **valid** if and only if every element in the left half is less than or equal to every element in the right half:
 
 $$
 \text{leftX} \le \text{rightY} \quad \text{and} \quad \text{leftY} \le \text{rightX}
 $$
 
-i.e. everything on the left is ≤ everything on the right. If `leftX > rightY`, we took **too many** elements from `nums1` (its left side pokes past `nums2`'s right side) → move `partitionX` left. If `leftY > rightX`, take **more** from `nums1` → move `partitionX` right. Either way the fix is a *halving* step on `partitionX` — **binary search on the partition position**.
+If `leftX > rightY`, too many elements were placed from `nums1` into the left half, so `partitionX` must move left. If `leftY > rightX`, too few elements were placed from `nums1` into the left half, so `partitionX` must move right. Each comparison eliminates half of the remaining candidate cut positions, yielding a binary search over `partitionX`.
 
-We binary search over `partitionX ∈ [0, m]` (searching the *smaller* array — that's where the $\log \min(m,n)$ comes from). At the valid split, the median is:
+The search ranges over `partitionX ∈ [0, m]`, where `nums1` is guaranteed to be the shorter array ($m \le n$). Once a valid partition is found, the median is determined directly from the four border elements:
 
 $$
 \text{median} =
@@ -52,15 +56,15 @@ $$
 \end{cases}
 $$
 
-Boundary cells are handled with sentinels: `-∞` for a nonexistent left element, `+∞` for a nonexistent right element. This is why the code uses `getOrNull(...) ?: Int.MIN_VALUE/MAX_VALUE` — the sentinel makes the comparisons work at the edges without special-casing.
+Empty sides at the array boundaries are represented by sentinels: $-\infty$ for a missing left element and $+\infty$ for a missing right element (`Int.MIN_VALUE` and `Int.MAX_VALUE` in fixed-width integer code). These sentinels allow boundary partitions to satisfy the cross-inequalities without special-case branches.
 
-**Why search the smaller array?** `partitionY = (m+n+1)/2 - partitionX` must stay in `[0, n]`. If we binary-searched the larger array, `partitionY` could fall out of range. By always searching the smaller one, the constraint is automatically satisfiable. The swap at the top (`if nums1.size > nums2.size → recurse with swapped args`) enforces this.
+**Why search the shorter array?** The complementary cut `partitionY = (m + n + 1) / 2 - partitionX` must remain within `[0, n]`. If binary search operated on the longer array, extreme values of `partitionX` could push `partitionY` outside `[0, n]`. Swapping the arguments whenever `nums1.size > nums2.size` guarantees $0 \le \text{partitionY} \le n$ for every `partitionX ∈ [0, m]` and tightens the running time to $O(\log \min(m, n))$.
 
-## Approach 1 — Merge and pick
+## Approach 1: Merge and Select
 
-Merge both arrays into one sorted list ($O(m + n)$), then read the middle element(s). Correct, and what most people write in an interview first. Then the interviewer says "make it $O(\log(m+n))$" — and this page is the answer.
+Merge both sorted arrays into a single sorted sequence in $O(m + n)$ time and read the middle element (or the average of the two middle elements). While straightforward, this linear scan exceeds the required $O(\log \min(m, n))$ time bound.
 
-## Approach 2 — Partition binary search (optimal)
+## Approach 2: Partition Binary Search (Optimal)
 
 ```kotlin
 /**
@@ -231,35 +235,36 @@ impl Solution {
         let (mut start, mut end) = (0usize, m);
 
         while start <= end {
-            let partition_x = start + (end - start) / 2;
-            let partition_y = (m + n + 1) / 2 - partition_x;
+            let px = start + (end - start) / 2;
+            let py = (m + n + 1) / 2 - px;
 
-            let left_x  = if partition_x > 0 { nums1[partition_x - 1] } else { i32::MIN };
-            let right_x = if partition_x < m { nums1[partition_x] } else { i32::MAX };
-            let left_y  = if partition_y > 0 { nums2[partition_y - 1] } else { i32::MIN };
-            let right_y = if partition_y < n { nums2[partition_y] } else { i32::MAX };
+            let left_x = nums1.get(px.wrapping_sub(1)).map_or(i32::MIN, |&v| v);
+            let right_x = nums1.get(px).map_or(i32::MAX, |&v| v);
+            let left_y = nums2.get(py.wrapping_sub(1)).map_or(i32::MIN, |&v| v);
+            let right_y = nums2.get(py).map_or(i32::MAX, |&v| v);
 
             if left_x <= right_y && left_y <= right_x {
-                if (m + n) % 2 == 0 {
-                    return (left_x.max(left_y) as f64 + right_x.min(right_y) as f64) / 2.0;
-                }
-                return left_x.max(left_y) as f64;
+                let left_max = left_x.max(left_y) as f64;
+                return if (m + n) % 2 == 0 {
+                    (left_max + right_x.min(right_y) as f64) / 2.0
+                } else {
+                    left_max
+                };
             }
             if left_x > right_y {
-                if partition_x == 0 { break; }
-                end = partition_x - 1;
+                end = px - 1; // guaranteed px > 0 since left_x > i32::MIN
             } else {
-                start = partition_x + 1;
+                start = px + 1;
             }
         }
-        -1.0
+        unreachable!("valid sorted inputs always have a median partition")
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `nums1 = [1, 3]`, `nums2 = [2]`. $m = 2, n = 1, m + n = 3$ (odd → median is the max of the left halves).
+**Input:** `nums1 = [1, 3]`, `nums2 = [2]`. After swapping to search the shorter array or tracing with $m = 2, n = 1, m + n = 3$ (odd, so the median is the maximum of the left halves):
 
 ```
 start=0  end=2  partitionX=1  partitionY=(3+1)/2 - 1 = 1
@@ -269,7 +274,7 @@ start=0  end=2  partitionX=1  partitionY=(3+1)/2 - 1 = 1
   odd -> return max(1, 2) = 2.0 ✓
 ```
 
-Visualize the split:
+Partition layout:
 
 ```
 nums1: [1 | 3]        partitionX = 1 (take 1 into the left half)
@@ -278,7 +283,7 @@ left half  = {1, 2}   right half = {3}
 median = max(1, 2) = 2 ✓
 ```
 
-**Input:** `nums1 = [1, 2]`, `nums2 = [3, 4]`. $m + n = 4$ (even → average of the two middle values).
+**Input:** `nums1 = [1, 2]`, `nums2 = [3, 4]`. Here $m + n = 4$ (even, so the median is the average of the two central values):
 
 ```
 start=0  end=2  partitionX=1  partitionY=(4+1)/2 - 1 = 1
@@ -291,7 +296,7 @@ start=2  end=2  partitionX=2  partitionY=2 - 2 = 0
   even -> (max(2, -inf) + min(inf, 3)) / 2 = (2 + 3) / 2 = 2.5 ✓
 ```
 
-Visualize the second (final) split:
+Final partition layout:
 
 ```
 nums1: [1, 2 | ]      partitionX = 2 (take both into the left half)
@@ -300,23 +305,23 @@ left half  = {1, 2}   right half = {3, 4}
 median = (max(2, -inf) + min(inf, 3)) / 2 = 2.5 ✓
 ```
 
-Notice how the sentinels (`-inf`/`+inf`) make the "empty side" cases flow through the same formula — no special-casing anywhere.
+The sentinels (`-inf` and `+inf`) allow empty partitions on either side to pass through the same median formula without special-case branches.
 
 ## Complexity
 
-**Time.** The search space is `partitionX ∈ [0, m]` with $m = \min(m, n)$ after the swap; each step is $O(1)$:
+**Time.** The binary search operates over `partitionX ∈ [0, m]` with $m = \min(m, n)$ after the initial swap, performing $O(1)$ work per iteration:
 
 $$
 T(m, n) = O(\log \min(m, n))
 $$
 
-This beats the $O(\log(m+n))$ "binary search the k-th element" alternative and is the best possible for comparison-based approaches.
+This improves upon the $O(\log(m + n))$ $k$-th element elimination method and matches the comparison-based lower bound.
 
 **Space.** $O(1)$.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Kth element of two sorted arrays** — the general form; this page's partition idea generalizes by adjusting the "balance" formula to `k`.
-- **Median of a data stream** (`src/main/kotlin/heap/`) — the *streaming* version: two heaps (max-heap for the lower half, min-heap for the upper half), $O(\log n)$ per insertion, $O(1)$ median. Static vs streaming is a classic pairing.
-- **Interview follow-up:** "Why must `partitionY` stay in `[0, n]`?" If it fell outside, `nums2` would be entirely on one side — an invalid split. The smaller-array swap guarantees `0 ≤ (m+n+1)/2 − x ≤ n` for every `x ∈ [0, m]`; verify with the extremes: at `x = 0`, `partitionY = (m+n+1)/2 ≤ n` since `m ≤ n`; at `x = m`, `partitionY = (n−m+1)/2 ≥ 0`.
-- **Interview follow-up:** "Why `(m + n + 1) / 2` and not `(m + n) / 2`?" The `+1` biases the left half to be *at least as large* as the right half, so the odd case (extra element in the left half) is handled by `max(leftX, leftY)` without branching on which array holds the extra element.
+- **Kth Element of Two Sorted Arrays:** Generalizes the partition formulation by replacing $(m + n + 1) / 2$ with $k$ and restricting `partitionX` to $[\max(0, k - n), \min(m, k)]$.
+- **Median of a Data Stream** ([`src/main/kotlin/heap/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/heap/)): Addresses the dynamic streaming setting using two heaps (a max-heap for the lower half and a min-heap for the upper half), supporting $O(\log n)$ insertions and $O(1)$ median queries.
+- **Follow-up question:** *"Why must `partitionY` remain within `[0, n]`?"* Values outside `[0, n]` would index beyond the bounds of `nums2` and represent an invalid partition. Enforcing $m \le n$ guarantees $0 \le (m + n + 1) / 2 - x \le n$ for every $x \in [0, m]$: at $x = 0$, $\text{partitionY} = (m + n + 1) / 2 \le n$ (since $m \le n$); at $x = m$, $\text{partitionY} = (n - m + 1) / 2 \ge 0$.
+- **Follow-up question:** *"Why use `(m + n + 1) / 2` instead of `(m + n) / 2`?"* Adding `1` ensures the left half contains at least as many elements as the right half. When $m + n$ is odd, the median is always the maximum of the left half (`max(leftX, leftY)`), eliminating any branch on which side holds the extra element.

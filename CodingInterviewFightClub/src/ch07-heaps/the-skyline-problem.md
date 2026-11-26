@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given `buildings[i] = [left, right, height]`, return the **skyline** — the list of `[x, height]` key points where the outline changes.
+Given `buildings[i] = [left, right, height]`, return the **skyline**, defined as the sequence of `[x, height]` key points marking every horizontal coordinate at which the outer silhouette changes elevation.
 
 - Constraints: $1 \le n \le 10^4$; coordinates fit in `Int`.
 
@@ -16,9 +16,47 @@ Input:  buildings = [[2,9,10],[3,7,15],[5,12,12],[15,20,10],[19,24,8]]
 Output: [[2,10],[3,15],[7,12],[12,0],[15,10],[20,8],[24,0]]
 ```
 
-## Intuition — flatten every building into two *events*, then sweep the horizon
+<figure>
+<img src="../figures/ch07_the_skyline_problem.svg" alt="The Skyline Problem diagram"/>
+</figure>
 
-The sweep-line move: each building `[l, r, h]` becomes two **critical points** — a *start* at `l` (height +h) and an *end* at `r` (height -h, sign-flipped so starts sort before ends at the same x). The active heights live in a **max-multiset** (a `TreeMap` of height → count, descending):
+## Intuition: Event-Driven Sweep Line Over Active Heights
+
+Evaluating the maximum building height at every integer $x$-coordinate is infeasible because coordinates span the entire 32-bit integer range. Grouping buildings by distinct height and merging horizontal intervals per height also degrades to $O(n^2 \log n)$ when all $n$ buildings have distinct elevations.
+
+The outer silhouette can change elevation only at the left edge `l` or right edge `r` of some building `[l, r, h]`. Converting each building into two **critical events** (a start event `(l, -h)` and an end event `(r, +h)`) reduces the continuous coordinate axis to $2n$ discrete transitions. Sweeping a vertical scan line from left to right across the sorted events while maintaining all currently active heights in a **max-multiset** (`TreeMap` with reverse order, C++ `std::multiset`, or a max-heap with lazy deletion) computes the skyline in $O(n \log n)$ time:
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+**Signed-height tie-breaking invariant:** Encoding building starts as `(l, -h)` and ends as `(r, +h)` under ascending lexicographical sort resolves all three same-$x$ tie-breaking hazards automatically: (1) starts (`-h`) precede ends (`+h`), preventing false ground dips when adjacent buildings abut; (2) taller starts (`-15 < -10`) precede shorter starts, suppressing redundant intermediate step-ups; and (3) shorter ends (`+10 < +15`) precede taller ends, suppressing premature drops while a taller building terminates at the same coordinate.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Using a unique-height `Set` instead of a multiplicity-preserving multiset fails whenever two overlapping buildings share the same height: removing the first building's end event would prematurely erase that height while the second building remains active. Likewise, omitting the permanent ground-level sentinel `{0: 1}` causes an empty-structure error when the final building of a cluster ends instead of emitting the ground-return point `[x, 0]`.
+
+</div>
+
+Tracing the first overlapping cluster `[[2,9,10], [3,7,15], [5,12,12]]` through the sorted critical events shows how the active max-multiset drives key-point emission:
+
+| Step | Event `(x, signedH)` | Action | Active Heights Multiset | `currentMax` | `previousHeight` | Emitted Point |
+| :---: | :---: | :--- | :--- | :---: | :---: | :---: |
+| Init | None | Seed ground | `{0: 1}` | `0` | `0` | None |
+| 1 | `(2, -10)` | Insert `10` | `{10: 1, 0: 1}` | `10` | `0 -> 10` | `[2, 10]` |
+| 2 | `(3, -15)` | Insert `15` | `{15: 1, 10: 1, 0: 1}` | `15` | `10 -> 15` | `[3, 15]` |
+| 3 | `(5, -12)` | Insert `12` | `{15: 1, 12: 1, 10: 1, 0: 1}` | `15` | `15` | None |
+| 4 | `(7, +15)` | Remove `15` | `{12: 1, 10: 1, 0: 1}` | `12` | `15 -> 12` | `[7, 12]` |
+| 5 | `(9, +10)` | Remove `10` | `{12: 1, 0: 1}` | `12` | `12` | None |
+| 6 | `(12, +12)` | Remove `12` | `{0: 1}` | `0` | `12 -> 0` | `[12, 0]` |
+
+<figure>
+<img src="../figures/ch07_the_skyline_problem_trace.svg" alt="The Skyline Problem Sweep-Line Event and Active Multiset Trace"/>
+</figure>
+
+The complete sweep loop follows directly from this state transition:
 
 ```
 for (x, h) in sorted points:
@@ -29,17 +67,13 @@ for (x, h) in sorted points:
         emit [x, currentMax]
 ```
 
-**Why the TreeMap with counts, not a plain multiset?** `TreeMap(reverseOrder())` gives the max in O(1) (`firstKey`), and counts handle *duplicate heights* — two buildings of height 10 overlapping: the end of one shouldn't remove the other's 10. The count decrement (`dec()`, remove when 1) is the [7.3](sliding-window-median.md) lazy-deletion bookkeeping in miniature.
+Checking `currentMax != previousHeight` suppresses consecutive key points of identical elevation, guaranteeing that the emitted sequence contains only true silhouette transitions.
 
-**Why does sorting starts before ends at the same x matter?** At x where a building ends and another starts, the *start* must be processed first — otherwise the skyline dips to a lower height for one point. The sign trick (start = -h, end = +h, ascending sort) makes that automatic: `-h` sorts before `+h`.
+## Approach 1: Per-Height Interval Merging (Baseline)
 
-**The `{0: 1}` seed** — the ground: height 0 is always "active", so an empty skyline strip returns to 0 instead of vanishing. The emit condition `currentMax != previousHeight` is what collapses flat stretches (no output between changes).
+Grouping buildings by distinct height and merging their horizontal intervals requires $O(h \cdot n \log n)$ time, where $h$ is the number of distinct heights. Because $h$ can be as large as $n$, this degrades to $O(n^2 \log n)$ in the worst case.
 
-## Approach 1 — Merge intervals per height (too slow)
-
-For each distinct height, merge its intervals: $O(h \cdot n \log n)$.
-
-## Approach 2 — Sweep line + height multiset (the repo's version, optimal)
+## Approach 2: Sweep Line With Height Multiset (Optimal)
 
 ```kotlin
 import java.util.*
@@ -240,9 +274,9 @@ impl Solution {
 }
 ```
 
-### 1. `RectangleArea_II.kt` — coordinate compression, functionally
+### Related Sweep-Line Pattern: Coordinate Compression (`RectangleArea_II.kt`)
 
-The "area of the union of axis-aligned rectangles" hard problem — the `flatMap`-to-`distinct`-to-`sorted` X-coordinate extraction is the compression's whole setup in one chain:
+Computing the total area of the union of axis-aligned rectangles extends the same sweep-line principle into two dimensions. Extracting, deduplicating, and sorting all vertical edge coordinates via `flatMap`, `distinct`, and `sorted` establishes the compressed X-axis in a single functional pipeline:
 
 ```kotlin
 class RectangleArea_II {
@@ -278,10 +312,9 @@ class RectangleArea_II {
 }
 ```
 
-**What's cool:** `flatMap { listOf(it[0], it[2]) }` flattens each rectangle into its two X-edges; `distinct().sorted()` dedupes and orders — the compressed axis in two lines. The strip loop then re-filters the rectangles per strip (`filter` on coverage) and reduces to the **1-D interval-union sub-problem** — the [11.9](../ch11-greedy/non-overlapping-intervals.md) sort-and-merge machinery. Compression + sweep, told functionally.
+In this formulation, `flatMap { listOf(it[0], it[2]) }` projects every rectangle onto its left and right X-boundaries, and `distinct().sorted()` partitions the horizontal plane into elementary vertical strips. Within each strip `[xCoords[i], xCoords[i + 1]]`, filtering for covering rectangles reduces the slice to a one-dimensional interval union (the same sort-and-merge mechanism analyzed in [11.9](../ch11-greedy/non-overlapping-intervals.md)), illustrating how coordinate compression pairs with a sweep line.
 
-
-## Dry run
+## Dry Run
 
 **Input:** `buildings = [[2,9,10],[3,7,15],[5,12,12],[15,20,10],[19,24,8]]`.
 
@@ -303,24 +336,24 @@ heights = {0:1}, prev = 0
 Output: [[2,10],[3,15],[7,12],[12,0],[15,10],[20,8],[24,0]] ✓
 ```
 
-The `currentMax != prev` test is what compresses flat runs: from x=5 to x=7 the max stays 15 (the 12-height building is hidden behind the 15), so no point is emitted — only the *changes* become key points. The ground seed `{0:1}` is what produces `[12,0]` and `[24,0]` when the last building ends.
+The guard `currentMax != prev` suppresses redundant points along flat segments: between $x = 5$ and $x = 7$, the building of height $12$ is occluded by the building of height $15$, so the maximum remains $15$ and no point is emitted. When the last active building in a cluster terminates at $x = 12$ and $x = 24$, the ground seed `{0: 1}` produces the closing points `[12, 0]` and `[24, 0]`.
 
 ## Complexity
 
-**Time.** Sort + O(1) per event:
+**Time.** Sorting the $2n$ critical events requires $O(n \log n)$ time, and each event performs one $O(\log n)$ insertion or deletion on the balanced tree (or amortized $O(\log n)$ lazy-deletion heap update):
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** The active-height structure:
+**Space.** Both the event list and the active-height structure store at most $O(n)$ entries:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Meeting Rooms II sweep-line** ([11.4](../ch11-greedy/meeting-rooms-ii.md)) — the same event-flatten + running-sum idea with `+1/-1` instead of heights.
-- **Count Of Smaller Numbers After Self** (`tree/fenwick/CountOfSmallerNumberAfterSelf.kt`) — the Fenwick-tree sibling for order-statistics queries.
-- **Interview follow-up:** "Why the sign trick instead of a separate sort key?" Sorting `(-h, +h)` ascending makes a *start* process before an *end* at the same x — the skyline jumps up instead of dipping. A custom comparator could do it too; the sign trick bakes the rule into the data so the sort stays a plain `sort`.
+The **Meeting Rooms II** sweep-line algorithm ([11.4](../ch11-greedy/meeting-rooms-ii.md)) applies the identical event-flattening framework, substituting a scalar running count (`+1` at start, `-1` at end) for the active-height multiset. For dynamic order-statistic queries over sweep coordinates, **Count of Smaller Numbers After Self** (`tree/fenwick/CountOfSmallerNumberAfterSelf.kt`) demonstrates the Fenwick-tree counterpart.
+
+In technical interviews, candidates are frequently asked why heights are sign-encoded rather than ordered with a separate event-type field and custom comparator. Encoding starts as `-h` and ends as `+h` embeds all three tie-breaking invariants (starts before ends, taller starts first, shorter ends first) directly into the natural ascending tuple order, allowing the algorithm to rely on a standard lexicographical sort with minimal comparator complexity.

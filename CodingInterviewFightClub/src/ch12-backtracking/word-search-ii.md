@@ -1,13 +1,13 @@
 # 12.14 Word Search II
 
-> **Source**: [`src/main/kotlin/grid/search/WordSearch_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/grid/search/WordSearch_II.kt) (a stub in the repo — the canonical Trie + DFS below)
+> **Source**: [`src/main/kotlin/grid/search/WordSearch_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/grid/search/WordSearch_II.kt) (canonical Trie and DFS implementation below)
 > **Pattern**: trie-pruned grid DFS · **Core page**
 
 ## The Problem
 
-Find **all** words from `words` on the board (4-connected, each cell once).
+Given an $m \times n$ grid of characters `board` and an array of strings `words`, return **all** words from `words` that can be formed by sequentially adjacent (4-connected) cells on the board, where the same cell may not be used more than once in a single word.
 
-- Constraints: board ≤ 12×12; words ≤ 3×10⁴.
+- Constraints: $1 \le m, n \le 12$; $1 \le |\text{words}| \le 3 \times 10^4$.
 
 ## Examples
 
@@ -17,9 +17,29 @@ Input:  board = [["o","a","a","n"],["e","t","a","e"],["i","h","k","r"],["i","f",
 Output: ["eat","oath"]
 ```
 
-## Intuition — a trie of the words prunes the DFS
+<figure>
+<img src="../figures/ch12_word_search_ii.svg" alt="Word Search II diagram"/>
+</figure>
 
-The [12.x](../ch12-backtracking/pattern-primer.md) single-word DFS explodes per word (n words × 4^len). Build a **trie** of all words and run one DFS that walks the trie — a path that leaves the trie's prefix set is dead:
+## Intuition: Simultaneous Prefix Pruning with a Trie
+
+Running an independent single-word grid DFS from [12.0](../ch12-backtracking/pattern-primer.md) for each of the $N$ dictionary words scales as $O(N \cdot m \cdot n \cdot 4^L)$. With $N = 3 \times 10^4$ words, this baseline re-walks identical board prefixes thousands of times (for example, searching `"oat"`, `"oath"`, and `"oaths"` independently from every `'o'` cell) and exceeds time limits.
+
+The structural invariant that collapses $N$ independent board searches into one unified pass is **lockstep Trie + Grid DFS**:
+1. Insert all dictionary words into a prefix tree ([13.1](../ch13-tries/implement-trie.md)), merging shared prefixes into common root-to-node paths.
+2. Start one DFS from each board cell `(r, c)` paired with the Trie `root`. At every step, consult `node.children[board[r][c]]`: if no outgoing edge exists, *no* dictionary word extends the current board path, so the branch terminates immediately in $O(1)$ time.
+3. Mark the active cell in place with a sentinel `'#'` before recursing into its four neighbors, and restore `board[r][c] = ch` upon return.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Coupling the board cursor `(r, c)` with a Trie pointer `node` evaluates all $N$ dictionary words simultaneously along every board walk. Clearing `next.isWord = false` (or `next.word.take()` in Rust) immediately upon recording a match deduplicates words reachable along multiple board paths in $O(1)$ time without an auxiliary output hash set.
+
+</div>
+
+<figure>
+<img src="../figures/ch12_word_search_ii_trace.svg" alt="Word Search II Lockstep Trie-Pruned Grid DFS"/>
+</figure>
 
 ```kotlin
 fun findWords(board: Array<CharArray>, words: Array<String>): List<String> {
@@ -47,15 +67,27 @@ fun findWords(board: Array<CharArray>, words: Array<String>): List<String> {
 }
 ```
 
-**Why the trie?** The shared prefixes collapse the search: all words sharing a prefix explore that prefix's cells once. The `node.children[ch] ?: return` is the prune — the [13.0](../ch13-tries/pattern-primer.md) engine glued to the [12.x](../ch12-backtracking/pattern-primer.md) DFS.
+Tracing the example board with `words = ["oath", "pea", "eat", "rain"]` highlights how Trie edges drive both matches and immediate pruning:
 
-**Why `next.isWord = false` after finding?** Duplicate words in `words` or multiple paths to the same word — marking consumed dedupes the result.
+| Start Cell | Board Path | Trie Transition | `isWord` Trigger | Board Mutation / Pruning |
+|------------|------------|-----------------|------------------|--------------------------|
+| `(0, 0)` `'o'` | `(0,0)->(0,1)->(1,1)->(2,1)` | `root->o->a->t->h` | `true` -> record `"oath"` | Set `isWord = false`; restore cells on unwind |
+| `(1, 0)` `'e'` | `(1,0)->(0,1)`? no; `(1,2)->(1,1)` | `root->e->a->t` (from `(1,3)`) | `true` -> record `"eat"` | Set `isWord = false`; continue in case prefix extends |
+| `(2, 3)` `'r'` | `(2,3)` neighbors `{'e','k','v'}` | `root->r`, no `'a'` neighbor | `false` | Pruned at depth 2 (never reaches `'i'`, `'n'`) |
+| All cells | No `'p'` on board | `root.children['p']` never hit | `false` | Zero DFS steps spent on `"pea"` |
 
-## Approach 1 — Per-word DFS (word-search × N)
+<div class="callout warn">
+<span class="label">Early-return trap</span>
 
-Run the single-word search per word: correct, O(N × 4^L) — too slow.
+Do *not* `return` immediately after recording a match (`if (next.isWord)`). A matched word may itself be a prefix of a longer dictionary word (for example, `"oat"` and `"oath"`). After clearing `next.isWord = false`, the DFS must continue exploring neighbors of `(r, c)` from `next`.
 
-## Approach 2 — Trie-pruned DFS (the canonical, optimal)
+</div>
+
+## Approach 1: Per-Word Grid DFS
+
+Executing single-word backtracking independently for every word in `words` is correct but incurs $O(N \cdot m \cdot n \cdot 4^L)$ time, which exceeds time limits when the dictionary contains tens of thousands of words.
+
+## Approach 2: Trie-Pruned Grid DFS (Optimal)
 
 ```kotlin
 class WordSearch_II {
@@ -281,6 +313,97 @@ def find_words(board: list[list[str]], words: list[str]) -> list[str]:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+#[derive(Default)]
+struct TrieNode {
+    children: [Option<NodeIndex>; 26],
+    word: Option<String>,
+}
+
+struct TrieArena {
+    nodes: Vec<TrieNode>,
+}
+
+impl TrieArena {
+    fn new() -> Self {
+        Self { nodes: vec![TrieNode::default()] }
+    }
+
+    fn insert(&mut self, word: &str) {
+        let mut curr: NodeIndex = 0;
+        for b in word.bytes() {
+            let idx = (b - b'a') as usize;
+            let next = match self.nodes[curr].children[idx] {
+                Some(child) => child,
+                None => {
+                    let new_idx = self.nodes.len();
+                    self.nodes.push(TrieNode::default());
+                    self.nodes[curr].children[idx] = Some(new_idx);
+                    new_idx
+                }
+            };
+            curr = next;
+        }
+        self.nodes[curr].word = Some(word.to_string());
+    }
+}
+
+pub fn find_words_arena(mut board: Vec<Vec<char>>, words: Vec<String>) -> Vec<String> {
+    let mut arena = TrieArena::new();
+    for w in &words {
+        arena.insert(w);
+    }
+
+    let (m, n) = (board.len(), board[0].len());
+    let dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+    let mut result = Vec::new();
+
+    fn dfs(
+        board: &mut Vec<Vec<char>>,
+        r: isize,
+        c: isize,
+        node_idx: NodeIndex,
+        arena: &mut TrieArena,
+        dirs: &[(isize, isize)],
+        result: &mut Vec<String>,
+    ) {
+        let (m, n) = (board.len() as isize, board[0].len() as isize);
+        if r < 0 || c < 0 || r >= m || c >= n {
+            return;
+        }
+        let ch = board[r as usize][c as usize];
+        if ch == '#' {
+            return;
+        }
+
+        let Some(next_idx) = arena.nodes[node_idx].children[(ch as u8 - b'a') as usize] else {
+            return;
+        };
+
+        if let Some(word) = arena.nodes[next_idx].word.take() {
+            result.push(word);
+        }
+
+        board[r as usize][c as usize] = '#';
+        for &(dr, dc) in dirs {
+            dfs(board, r + dr, c + dc, next_idx, arena, dirs, result);
+        }
+        board[r as usize][c as usize] = ch;
+    }
+
+    for r in 0..m {
+        for c in 0..n {
+            dfs(&mut board, r as isize, c as isize, 0, &mut arena, &dirs, &mut result);
+        }
+    }
+    result
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::collections::HashMap;
 
 struct TrieNode {
@@ -289,14 +412,16 @@ struct TrieNode {
 }
 
 impl TrieNode {
-    fn new() -> Self { Self { children: HashMap::new(), word: None } }
+    fn new() -> Self {
+        Self { children: HashMap::new(), word: None }
+    }
 }
 
 impl Solution {
     /// @param board letter grid
     /// @param words dictionary
     /// @return      all words found on the board
-    pub fn find_words(board: Vec<Vec<char>>, words: Vec<String>) -> Vec<String> {
+    pub fn find_words(mut board: Vec<Vec<char>>, words: Vec<String>) -> Vec<String> {
         let mut root = TrieNode::new();
         for w in &words {
             let mut node = &mut root;
@@ -310,32 +435,42 @@ impl Solution {
         let dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)];
         let mut result = Vec::new();
 
-        fn dfs(board: &mut Vec<Vec<char>>, r: i32, c: i32, node: &mut TrieNode,
-               m: i32, n: i32, dirs: &[(i32, i32)], result: &mut Vec<String>, path: &mut String) {
-            if r < 0 || c < 0 || r >= m || c >= n { return; }
+        fn dfs(
+            board: &mut Vec<Vec<char>>,
+            r: i32,
+            c: i32,
+            node: &mut TrieNode,
+            m: i32,
+            n: i32,
+            dirs: &[(i32, i32)],
+            result: &mut Vec<String>,
+        ) {
+            if r < 0 || c < 0 || r >= m || c >= n {
+                return;
+            }
             let ch = board[r as usize][c as usize];
-            if ch == '#' { return; }
+            if ch == '#' {
+                return;
+            }
 
-            let Some(next) = node.children.get_mut(&ch) else { return; };
+            let Some(next) = node.children.get_mut(&ch) else {
+                return;
+            };
 
             if let Some(word) = next.word.take() {
                 result.push(word);
             }
 
             board[r as usize][c as usize] = '#';
-            path.push(ch);
             for (dr, dc) in dirs {
-                dfs(board, r + dr, c + dc, next, m, n, dirs, result, path);
+                dfs(board, r + dr, c + dc, next, m, n, dirs, result);
             }
-            path.pop();
             board[r as usize][c as usize] = ch;
         }
 
-        let mut board = board;
         for r in 0..m {
             for c in 0..n {
-                dfs(&mut board, r as i32, c as i32, &mut root, m as i32, n as i32,
-                    &dirs, &mut result, &mut String::new());
+                dfs(&mut board, r as i32, c as i32, &mut root, m as i32, n as i32, &dirs, &mut result);
             }
         }
         result
@@ -357,24 +492,24 @@ DFS from (1,0) 'e': children has 'e'? eat's e yes.  e-a-t -> "eat" found ✓.
 Output: ["oath","eat"] ✓
 ```
 
-The trie's prefix prune kills whole search branches: "rai" paths die at the first mismatch, instead of exploring 4^L cell combinations per word.
+Prefix pruning eliminates unpromising branches immediately: any path beginning with `"r"` that fails to match `"a"` terminates at depth 2 instead of exploring up to $4^L$ cell combinations per word.
 
 ## Complexity
 
-**Time.** Cells × trie depth (amortized):
+**Time.** Building the trie takes $O(\sum |w|)$ time. The grid DFS starts from $m \cdot n$ cells and explores at most 4 directions at the first step and 3 thereafter up to maximum word length $L$:
 
 $$
-T = O(m \cdot n \cdot 4 \cdot L)
+T = O(m \cdot n \cdot 4 \cdot 3^{L-1})
 $$
 
-**Space.** The trie:
+**Space.** Storing the trie requires space proportional to the total number of characters across all dictionary words:
 
 $$
 S = O(\text{total word length})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Word Search** — the single-word ancestor.
-- **Implement Trie** ([13.1](../ch13-tries/implement-trie.md)) — the prefix engine.
-- **Interview follow-up:** "Why is the trie the right data structure?" The shared prefix structure means one DFS explores all words at once — the prune `children[ch] ?: return` skips every path not in the dictionary. The `#` mark handles the "each cell once" constraint.
+This problem synthesizes two foundational chapters: **Word Search** (the single-word grid-DFS ancestor) and **Implement Trie** ([13.1](../ch13-tries/implement-trie.md), which supplies the prefix-tree data structure).
+
+The trie is the optimal auxiliary structure for multi-word board search because it merges all shared dictionary prefixes into common paths, allowing a single DFS pass over the grid to match all words simultaneously. In-place marking with `'#'` enforces the single-use cell constraint without allocating a separate visited matrix, and restoring `board[r][c] = ch` upon return preserves the board for subsequent paths. A further optimization prunes empty leaf nodes from the trie after their words are found, progressively shrinking the remaining search space as matches are discovered.

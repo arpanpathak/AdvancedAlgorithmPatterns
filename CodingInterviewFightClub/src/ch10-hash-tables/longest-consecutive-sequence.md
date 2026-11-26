@@ -5,9 +5,7 @@
 
 ## The Problem
 
-Given an unsorted array of integers, return the length of the longest **consecutive elements** sequence (e.g., `[100,4,200,1,3,2]` contains `1,2,3,4`). The algorithm must run in **$O(n)$**.
-
-- Constraints: $0 \le n \le 10^5$; $-10^9 \le nums[i] \le 10^9$.
+Given an unsorted array of integers `nums`, return the length of the longest sequence of **consecutive integers** that can be formed from elements of the array (for example, `[100, 4, 200, 1, 3, 2]` contains the consecutive run `1, 2, 3, 4` of length $4$). The algorithm must execute in **$O(n)$** expected time. Input sizes satisfy $0 \le n \le 10^5$ with element values in $[-10^9, 10^9]$.
 
 ## Examples
 
@@ -19,22 +17,58 @@ Input:  nums = [0,3,7,2,5,8,4,6,0,1]
 Output: 9    (0..8, duplicates ignored)
 ```
 
-## Intuition — "only extend runs from their *start*"
+<figure>
+<img src="../figures/ch10_longest_consecutive_sequence.svg" alt="Longest Consecutive Sequence diagram"/>
+</figure>
 
-The $O(n)$ constraint kills the obvious answers: sorting is $O(n \log n)$, and a per-element extension walk is $O(n^2)$. The trick has two parts:
+## Intuition: Extending Runs Exclusively from Sequence Starts
 
-1. **A set for $O(1)$ membership** — load all values into a `HashSet`. "Is `x + 1` present?" is now $O(1)$.
-2. **Only start a run at its beginning** — the key idea: when walking forward from `x` (checking `x+1`, `x+2`, ...), do it **only if `x - 1` is NOT in the set**. If `x - 1` exists, `x` is in the middle of a run — that run will be (or already was) counted when we start from its true first element.
+The $O(n)$ time bound rules out both standard baselines. Comparison-based sorting places consecutive values adjacent to one another in $O(n \log n)$ time, violating the linear-time specification. Conversely, inserting all elements into a hash set and walking forward (`x + 1, x + 2, ...`) from every element `x` degrades to $O(n^2)$ time: on a single contiguous run $[1, n]$, starting from value $k$ performs $n - k + 1$ membership probes, summing to $\sum_{k=1}^{n} (n - k + 1) = n(n + 1)/2$ total probes.
 
-Why is this $O(n)$ and not $O(n^2)$? Each element is a run-start only once, and each *extension* step moves an element from "unseen" to "consumed by a run" exactly once. The total extension work across all runs is $O(n)$ — the same amortization argument as the monotonic stack: the inner `while` only ever visits elements that no other run will visit.
+Achieving linear time relies on a structural partition invariant. The deduplicated set $S$ of input values partitions uniquely into disjoint maximal consecutive intervals $[a_1, b_1], [a_2, b_2], \dots, [a_k, b_k]$ whose lengths sum to $|S| \le n$:
 
-**Why does membership decide the start?** The run containing `x` has a minimal element `m`. Walking forward from `m` discovers the whole run. Walking from any non-minimal element would rediscover a suffix of it — wasted work. The `x - 1 in set` check is a cheap filter that makes every element walk at most once: either it's a run start (walks its whole run) or it's skipped.
+$$
+\sum_{i=1}^{k} (b_i - a_i + 1) = |S| \le n.
+$$
 
-## Approach 1 — Sort and scan (O(n log n))
+An element $x \in S$ is the unique left endpoint $a_i$ of its maximal interval if and only if its predecessor $x - 1$ is absent from $S$. Checking `x - 1 in set` in $O(1)$ expected time filters out every interior element immediately. The inner `while` loop executes exclusively from each minimal element $a_i$, stepping through $[a_i, b_i]$ once. Across all distinct elements, every value undergoes one predecessor lookup in the outer loop and at most one successor lookup inside the inner loop, bounding total hash probes by $2|S| \le 2n$.
 
-Sort, then one pass measuring run lengths: correct and simple, but violates the $O(n)$ requirement and doesn't exercise the insight.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Set + run-start detection (the repo's version, optimal)
+Run-start gating (`x - 1 not in set`) partitions the hash set into disjoint maximal consecutive intervals and launches forward extension exclusively from each interval's unique left endpoint. Because the intervals are disjoint, the aggregate work of the inner `while` loop across all iterations is bounded by $|S| \le n$, yielding $O(n)$ expected total time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Iterating the outer loop over the raw array `nums` rather than the deduplicated `set` causes repeated copies of a run start $a_i$ to re-traverse the entire interval $[a_i, b_i]$, degrading worst-case runtime to $O(n^2)$ on inputs such as `[1, 1, ..., 1, 2, 3, ..., k]`. Iterating over the deduplicated `set` eliminates this pathology. In addition, subtracting `1` from `Int.MIN_VALUE` wraps in 32-bit signed arithmetic; under the constraint $[-10^9, 10^9]$, both `x - 1` and `x + length` remain safely within signed 32-bit range.
+
+</div>
+
+Tracing `nums = [100, 4, 200, 1, 3, 2]` with `set = {100, 4, 200, 1, 3, 2}` shows how predecessor gating skips all interior nodes (`4`, `3`, `2`) and measures the full run once from `1`:
+
+| Outer `num` | `num - 1 in set` | Classification | Forward Extension (`while`) | `currentLength` | `maxLength` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `100` | `false` (`99` absent) | Run start | `101` absent | `1` | `1` |
+| `4` | `true` (`3` present) | Interior (skip) | *(not entered)* | `-` | `1` |
+| `200` | `false` (`199` absent) | Run start | `201` absent | `1` | `1` |
+| `1` | `false` (`0` absent) | Run start | `2 -> 3 -> 4` (`5` absent) | `4` | `4` |
+| `3` | `true` (`2` present) | Interior (skip) | *(not entered)* | `-` | `4` |
+| `2` | `true` (`1` present) | Interior (skip) | *(not entered)* | `-` | `4` |
+
+<figure>
+<img src="../figures/ch10_longest_consecutive_sequence_trace.svg" alt="Longest Consecutive Sequence: Start-Node Filtering and O(n) Chains"/>
+</figure>
+
+This aggregate bound follows the same amortization principle as a monotonic stack: every element transitions from unvisited to consumed by its unique maximal run at most once. Note that iterating over the deduplicated `set` rather than the original `nums` array guarantees that even duplicate copies of a left endpoint $a_i$ do not re-walk the same run; when iterating over `nums` directly (as in the repository's Kotlin implementation), distinct inputs visit every element at most twice overall.
+
+## Approach 1: Sorting and Linear Scanning ($O(n \log n)$)
+
+Sorting the array places consecutive values in adjacent positions (modulo duplicates), after which a single linear scan tracks the current run length and resets whenever a gap exceeding $1$ appears. Although straightforward to implement, comparison sorting requires $\Omega(n \log n)$ time and therefore violates the linear-time specification.
+
+## Approach 2: Hash Set with Run-Start Detection (Optimal)
 
 ```kotlin
 class LongestConsecutiveSequence {
@@ -142,7 +176,7 @@ impl Solution {
     /// @param nums unsorted integer array
     /// @return     length of the longest run of consecutive integers
     pub fn longest_consecutive(nums: Vec<i32>) -> i32 {
-        let set: HashSet<i32> = nums.iter().copied().collect();
+        let set: HashSet<i32> = nums.iter().map(|&x| x).collect();
         let mut max_length = 0;
 
         for &x in &nums {
@@ -176,24 +210,26 @@ x=2:    1 in set? yes -> skip
 Output: 4 ✓
 ```
 
-Count the membership probes: the run `1,2,3,4` is walked exactly once (from 1); every other element either starts a length-1 run or is skipped by one check. Total work is linear even though there's a `while` inside the loop — the amortization is the whole point of the `x-1 in set` gate.
+Counting the membership probes illustrates the linear amortization: the four-element run `1, 2, 3, 4` is traversed once starting from `1`, while `2`, `3`, and `4` each terminate after a single predecessor lookup. Every other element (`100`, `200`) initiates a length-1 run and fails its first successor check. Despite the nested `while` loop, the aggregate number of hash probes across all distinct elements is bounded by $2n$, driven entirely by the `x - 1 in set` run-start gate.
 
 ## Complexity
 
-**Time.** Each element: one gate check, and at most one walk *as part of its run's start*:
+**Time Complexity.** Building the hash set takes $O(n)$ expected time. Across all distinct elements, each value undergoes one predecessor check and at most one forward-extension visit from its run's minimal element (iterating over the deduplicated set guarantees $O(n)$ even with heavy duplicates):
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The set:
+**Space Complexity.** Storing the unique input values in the hash set requires linear auxiliary memory:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants & Follow-Ups
 
-- **Find Missing Positive / First Missing Positive** (`src/main/kotlin/array/hashtable/FindMissingPositive.kt`) — "smallest positive integer absent" is a run-detection question on a *permutation-indexed* array; the set version of this page works, the O(1)-space version uses index-swapping.
-- **Longest Consecutive (with union-find)** — the disjoint-set flavor: `union(x, x+1)` for every present pair, tracking component sizes. Same $O(n)$; a good "solve it two ways" follow-up.
-- **Interview follow-up:** "Why is this $O(n)$ and not $O(n^2)$?" Because the inner `while` only executes for *run starts*, and every element belongs to exactly one run — so the total number of `while` iterations across the whole loop equals the number of elements, not $n$ times $n$. The `x - 1 in set` filter is what guarantees each element is walked at most once.
+**First Missing Positive ([`src/main/kotlin/array/hashtable/FindMissingPositive.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/hashtable/FindMissingPositive.kt)).** Finding the smallest absent positive integer is a specialized consecutive-run problem anchored at $1$. Placing elements into a hash set and scanning upward from $1$ solves it in $O(n)$ time and $O(n)$ space, while cyclic index-swapping achieves $O(1)$ auxiliary space by using the input array itself as a direct-addressed table for values in $[1, n]$.
+
+**Longest Consecutive Sequence via Union-Find.** An alternative formulation maintains a disjoint-set forest with component sizes, performing `union(x, x + 1)` whenever both `x` and `x + 1` appear in the input. With path compression and union by size, this approach runs in $O(n \cdot \alpha(n))$ time and supports dynamic online insertions where numbers arrive in a stream rather than as a static batch.
+
+**Why the Nested Loop Is $O(n)$ Rather Than $O(n^2)$.** In technical interviews, candidates are frequently asked to justify why the inner `while` loop does not induce quadratic behavior. Because the guard `x - 1 in set` restricts forward extension exclusively to minimal elements of disjoint maximal runs, the sum of iteration counts of the inner loop across all outer iterations equals the sum of the lengths of all disjoint runs, which is at most $n$. Iterating over the deduplicated set ensures that repeated occurrences of a run start cannot inflate this bound.

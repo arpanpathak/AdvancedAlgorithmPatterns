@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The longest concatenation of strings with all-unique characters.
+Given an array of strings `arr`, construct a string `s` by concatenating a subsequence of `arr` that contains all unique characters. Return the maximum possible length of `s`.
 
-- Constraints: n ≤ 16.
+- Constraints: $1 \le n \le 16$.
 
 ## Examples
 
@@ -15,9 +15,24 @@ The longest concatenation of strings with all-unique characters.
 Input:  arr = ["un","iq","ue"]   -> Output: 4   ("un" + "iq" = "uniq")
 ```
 
-## Intuition — prune strings with internal duplicates; backtrack over masks
+<figure>
+<img src="../figures/ch12_maximum_length_of_concatenated_string.svg" alt="Maximum Length Of Concatenated String diagram"/>
+</figure>
 
-Each string becomes a bitmask; concatenating is an OR — legal iff disjoint:
+## Intuition: Filter Self-Colliding Strings and Backtrack Over Bitmasks
+
+Concatenating candidate strings into a mutable `StringBuilder` and testing uniqueness with a `HashSet<Char>` at every recursion node incurs repeated character hashing, string allocation, and set-rollback work across up to $2^{16} = 65{,}536$ branches. Furthermore, retaining input strings that already contain internal duplicate letters (such as `"aa"` or `"aba"`) wastes branches on strings that can never participate in *any* valid concatenation.
+
+The structural invariant that reduces collision testing and state updates to single CPU instructions is **26-bit alphabet bitmasking**:
+1. **Self-collision filtering:** Discard any string with repeated internal characters upfront, because no valid subsequence can include it.
+2. **Disjoint-set bit arithmetic:** Map each remaining string to a 26-bit integer `mask` where bit `c - 'a'` is `1` iff character `c` appears in the string. Two character sets are disjoint if and only if `(currentMask and mask) == 0`, and their union is `currentMask or mask`.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Encoding character sets as 26-bit integers turns subset collision checks (`(currentMask and mask) == 0`) and state extensions (`currentMask or mask`) into $O(1)$ bitwise operations. Because `currentMask` and `currentLength` are passed by value down the recursion stack, unwinding requires zero explicit undo mutation.
+
+</div>
 
 ```kotlin
 val uniqueStrings = arr.filter { it.toCharArray().toSet().size == it.length }
@@ -39,7 +54,24 @@ fun backtrack(index: Int, currentMask: Int, currentLength: Int) {
 }
 ```
 
-## Approach 1 — Bitmask backtracking (the repo's version, optimal)
+For `arr = ["un", "iq", "ue"]`, the state table below tracks the bitmask subsets (`{u,n}`, `{i,q}`, `{u,e}`) across the include/exclude branches:
+
+| `index` (Word) | `currentMask` Set | `currentLength` | `(currentMask & mask) == 0`? | Exclude Branch | Include Branch |
+|----------------|-------------------|-----------------|------------------------------|----------------|----------------|
+| `0` (`"un"`) | `{}` | `0` | Yes (`{u,n}`) | `({}, len=0)` | `({u,n}, len=2)` |
+| `1` (`"iq"`) | `{u, n}` | `2` | Yes (`{i,q}`) | `({u,n}, len=2)` | `({u,n,i,q}, len=4)` |
+| `2` (`"ue"`) | `{u, n, i, q}` | `4` | No (`'u'` collides) | `len = 4` (leaf) | **Pruned** |
+| `1` (`"iq"`) | `{}` | `0` | Yes (`{i,q}`) | `({}, len=0)` | `({i,q}, len=2)` |
+| `2` (`"ue"`) | `{i, q}` | `2` | Yes (`{u,e}`) | `len = 2` (leaf) | `({i,q,u,e}, len=4)` (leaf) |
+
+<div class="callout warn">
+<span class="label">Self-duplicate trap</span>
+
+Computing a word's bitmask with bitwise OR (`mask |= 1 << (c - 'a')`) without checking whether `bit` is already set in `mask` collapses internal duplicates such as `"aa"` into the same bitmask as `"a"`, while still adding `word.length == 2` to `currentLength`. Either pre-filter self-colliding strings (as in the Kotlin listing) or abort when `(m & bit) != 0` (as in the Java, C++, Python, and Rust listings).
+
+</div>
+
+## Approach 1: Bitmask Backtracking (Optimal)
 
 ```kotlin
 class MaximumLengthofaConcatenatedStringwithUniqueCharacters {
@@ -190,7 +222,7 @@ impl Solution {
     /// @param arr strings
     /// @return    longest unique-char concatenation
     pub fn max_length(arr: Vec<String>) -> i32 {
-        fn backtrack(arr: &Vec<String>, index: usize, mask: i32, length: i32, best: &mut i32) {
+        fn backtrack(arr: &[String], index: usize, mask: u32, length: i32, best: &mut i32) {
             if index == arr.len() {
                 *best = (*best).max(length);
                 return;
@@ -198,15 +230,16 @@ impl Solution {
 
             backtrack(arr, index + 1, mask, length, best);
 
-            let mut m = 0;
-            let mut ok = true;
-            for c in arr[index].chars() {
-                let bit = 1 << (c as i32 - 'a' as i32);
-                if m & bit != 0 { ok = false; break; }
+            let mut m = 0u32;
+            for b in arr[index].bytes() {
+                let bit = 1u32 << (b - b'a');
+                if m & bit != 0 {
+                    return;
+                }
                 m |= bit;
             }
 
-            if ok && mask & m == 0 {
+            if mask & m == 0 {
                 backtrack(arr, index + 1, mask | m, length + arr[index].len() as i32, best);
             }
         }
@@ -218,9 +251,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `arr = ["un","iq","ue"]`.
+**Input:** `arr = ["un", "iq", "ue"]`.
 
 ```
 skip all: 0.  take "un" (mask u|n, len 2).  + "iq" (disjoint): len 4.  + "ue"? u collides -> skip.
@@ -230,19 +263,19 @@ best = 4 ✓
 
 ## Complexity
 
-**Time.** 2^n branches:
+**Time.** At most $2^n$ include/exclude branches:
 
 $$
 T(n) = O(2^n)
 $$
 
-**Space.** Recursion:
+**Space.** Recursion stack depth:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Subsets II** ([12.12](subsets-ii.md)) — the include/exclude ancestor.
-- **Interview follow-up:** "Why the mask OR test?" Characters are unique iff the masks are disjoint — a single AND decides legality, making each branch O(1) after the per-string mask.
+- **Subsets II** ([12.12](subsets-ii.md)): Shares the same include/exclude backtracking structure.
+- **Follow-up question:** Why represent strings as bitmasks? Two strings share no characters if and only if their bitmasks have bitwise AND equal to zero. Once a string's mask is computed, compatibility testing and state updates execute in $O(1)$ time.

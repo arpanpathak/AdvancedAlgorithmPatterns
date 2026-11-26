@@ -5,7 +5,7 @@
 
 ## The Problem
 
-A sorted array of **distinct** integers was rotated at an unknown pivot. Given the rotated array and a `target`, return the **index** of `target`, or `-1` if absent. Must run in $O(\log n)$.
+A strictly increasing array of **distinct** integers has been rotated at an unknown pivot. Given the rotated array and a `target` value, return the **index** of `target`, or `-1` if it is absent. The algorithm must run in $O(\log n)$ time.
 
 - Constraints: $1 \le n \le 5000$.
 
@@ -22,28 +22,50 @@ Input:  nums = [1], target = 0
 Output: -1
 ```
 
-## Intuition — one binary search, not two
+<figure>
+<img src="../figures/ch01_search_in_rotated_sorted_array.svg" alt="Search In Rotated Sorted Array diagram"/>
+</figure>
 
-The naive plan is "find the pivot, then binary search the right run." That works ($O(\log n)$), but there's a cleaner formulation that does **one** binary search. The trick: at every step, **at least one half is fully sorted**, and we can always tell which one.
+## Intuition: Single-Pass Sorted-Half Elimination
 
-Compare `nums[mid]` with `nums[start]`:
+A linear scan locates `target` in $O(n)$ time. A two-pass binary search first locates the rotation pivot (as in [1.5](find-minimum-in-rotated-sorted-array.md)) and then executes a standard binary search on the appropriate run in $O(\log n)$ time, at the cost of two separate search loops.
 
-- **`nums[start] <= nums[mid]` → the left half is sorted.** Then `target` is in the left half *iff* `nums[start] <= target < nums[mid]`. If yes, go left; if no, the target (if it exists) must be in the right half.
-- **Otherwise → the right half is sorted** (the pivot lies inside the left half). Then `target` is in the right half *iff* `nums[mid] < target <= nums[end]`. If yes, go right; else go left.
+A single-pass formulation eliminates the second search by exploiting a structural invariant of any rotated sorted interval `[start, end]`: because the array contains at most one rotation cliff (where a value drops), splitting `[start, end]` at `mid` leaves **at least one of the two halves `[start, mid]` or `[mid, end]` strictly sorted**. Comparing `nums[start]` with `nums[mid]` identifies which half is sorted:
 
-Why is this correct? The two-run picture from [1.5](find-minimum-in-rotated-sorted-array.md): a rotated array is run 1 (big values) followed by run 2 (small values). If `nums[start] <= nums[mid]`, then start and mid are in the *same run* (you can't cross the pivot without values dropping), so `[start, mid]` is fully sorted and the standard "is target inside this sorted range?" test applies. Same argument mirrored for the right half.
+- **`nums[start] <= nums[mid]` (left half `[start, mid]` is sorted):** No rotation cliff occurs between `start` and `mid`, so `target` belongs to the left half if and only if `nums[start] <= target < nums[mid]`. If this range check holds, set `end = mid - 1`; otherwise, `target` can lie only in the right half, so set `start = mid + 1`.
+- **`nums[start] > nums[mid]` (right half `[mid, end]` is sorted):** The rotation cliff lies inside `[start, mid]`, so `[mid, end]` is strictly sorted. `target` belongs to the right half if and only if `nums[mid] < target <= nums[end]`. If this range check holds, set `start = mid + 1`; otherwise, set `end = mid - 1`.
 
-This is still **Template B** (exact match) from [1.0](pattern-primer.md), with the sorted-range test replacing the plain comparison.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Find pivot, then binary search
+A sorted half supports an exact O(1) range-membership test (<code>lo &lt;= target &lt; hi</code>). Whenever <code>target</code> falls inside the sorted half, the unsorted half is discarded; whenever <code>target</code> falls outside the sorted half, the sorted half is discarded. Either way, half of the remaining candidates vanish in a single Template B iteration.
 
-1. Binary search for the rotation index (as in [1.5](find-minimum-in-rotated-sorted-array.md)).
-2. Decide which run the target belongs to (compare with `nums[0]`).
-3. Run a plain binary search on that run.
+</div>
 
-Correct, $O(\log n)$, but two passes and more edge cases to narrate. The one-pass version below is what interviewers want to hear.
+The table below traces the single-pass elimination on `nums = [4, 5, 6, 7, 0, 1, 2]` for `target = 0`:
 
-## Approach 2 — Single-pass rotated binary search (optimal)
+| Step | `start` | `end` | `mid` | `nums[mid]` | Sorted half | Range check for `target = 0` | Update |
+|---|---|---|---|---|---|---|---|
+| 1 | `0` | `6` | `3` | `7` | Left `[4, 5, 6, 7]` (`4 <= 7`) | `4 <= 0 < 7` is `false` | `start = 4` |
+| 2 | `4` | `6` | `5` | `1` | Left `[0, 1]` (`0 <= 1`) | `0 <= 0 < 1` is `true` | `end = 4` |
+| 3 | `4` | `4` | `4` | `0` | Exact match (`0 == 0`) | `-` | return `4` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Use non-strict inequality <code>nums[start] &lt;= nums[mid]</code> rather than strict <code>&lt;</code>. When the remaining interval has two elements (<code>end == start + 1</code>), floor division sets <code>mid == start</code>, so <code>nums[start] == nums[mid]</code>. Strict <code>&lt;</code> would misclassify the singleton left half <code>[start, mid]</code> as unsorted and evaluate the right-half range check against the wrong endpoints.
+
+</div>
+
+## Approach 1: Find Pivot, Then Binary Search
+
+1. Locate the rotation index using binary search (as in [1.5](find-minimum-in-rotated-sorted-array.md)).
+2. Determine which sorted run contains `target` by comparing against `nums[0]`.
+3. Run a standard binary search on the selected run.
+
+This method runs in $O(\log n)$ time, but requires two separate search loops and additional boundary handling compared to the single-pass approach.
+
+## Approach 2: Single-Pass Rotated Binary Search (Optimal)
 
 ```kotlin
 /**
@@ -178,6 +200,9 @@ impl Solution {
     /// @param target the value to find
     /// @return       the index of target, or -1 if it is absent
     pub fn search(nums: Vec<i32>, target: i32) -> i32 {
+        if nums.is_empty() {
+            return -1;
+        }
         let (mut start, mut end) = (0usize, nums.len() - 1);
         while start <= end {
             let mid = start + (end - start) / 2;
@@ -185,20 +210,18 @@ impl Solution {
                 return mid as i32;
             }
 
-            if nums[start] <= nums[mid] {               // left half sorted
+            if nums[start] <= nums[mid] { // left half sorted
                 if nums[start] <= target && target < nums[mid] {
                     if mid == 0 { break; }
                     end = mid - 1;
                 } else {
                     start = mid + 1;
                 }
-            } else {                                    // right half sorted
-                if nums[mid] < target && target <= nums[end] {
-                    start = mid + 1;
-                } else {
-                    if mid == 0 { break; }
-                    end = mid - 1;
-                }
+            } else if nums[mid] < target && target <= nums[end] { // right half sorted
+                start = mid + 1;
+            } else {
+                if mid == 0 { break; }
+                end = mid - 1;
             }
         }
         -1
@@ -206,9 +229,9 @@ impl Solution {
 }
 ```
 
-> **Rust note:** `usize` cannot go below zero, so the `mid == 0` guards replace the implicit `-1` underflow of the other languages; breaking out of the loop is equivalent to "window exhausted, not found".
+> **Rust note:** Because `usize` is unsigned and cannot represent `-1`, the `mid == 0` guards prevent underflow when narrowing `end = mid - 1`; breaking out of the loop is equivalent to exhausting the search interval.
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [4, 5, 6, 7, 0, 1, 2]`, `target = 0`
 
@@ -234,21 +257,21 @@ start=6  end=6  mid=6  nums[6]=2 != 3
 start=7  end=6  -> loop ends, return -1 ✓
 ```
 
-The key property to verify by hand: at every step, the branch we take is *forced* — the sorted-half test is guaranteed to be correct for one of the two halves, so the window always shrinks and never discards the target's location.
+At every iteration, the sorted-half test is guaranteed to hold for at least one side of the midpoint, so the interval shrinks strictly without discarding the location of `target`.
 
 ## Complexity
 
-**Time.** The window halves every iteration:
+**Time.** The search interval halves on every iteration:
 
 $$
 T(n) = O(\log n)
 $$
 
-**Space.** $O(1)$ auxiliary.
+**Space.** $O(1)$ auxiliary space.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Search In Rotated Sorted Array II** ([1.16](search-in-rotated-sorted-array-ii.md)) — duplicates make `nums[start] == nums[mid]` possible, which breaks the "which half is sorted" test; the fix costs $O(n)$ in the worst case.
-- **Find Minimum In Rotated Sorted Array** ([1.5](find-minimum-in-rotated-sorted-array.md)) — the pivot-finding half of this problem, standalone.
-- **Interview follow-up:** "Can we find the pivot with this same loop?" Yes — remove the equality return and the sorted-range test, keep the `nums[mid] > nums[end]` comparison, and the loop converges to the pivot. That's 1.5 verbatim.
-- **Interview follow-up:** "Why `nums[start] <= nums[mid]` with `<=`?" With distinct values it never matters, but the `<=` makes the code identical to the duplicate-tolerant version's sorted-half test — one less thing to rewrite if the interviewer adds duplicates.
+- **Search In Rotated Sorted Array II ([1.16](search-in-rotated-sorted-array-ii.md)):** Allowing duplicates makes `nums[start] == nums[mid]` possible, which obscures which half is sorted and degrades worst-case time to $O(n)$.
+- **Find Minimum In Rotated Sorted Array ([1.5](find-minimum-in-rotated-sorted-array.md)):** Isolates the pivot-finding subproblem.
+- **Interview follow-up:** "Can this loop structure locate the rotation pivot directly?" Yes. Removing the equality return and range test while retaining the `nums[mid] > nums[end]` comparison converges to the minimum element, which is the algorithm in [1.5](find-minimum-in-rotated-sorted-array.md).
+- **Interview follow-up:** "Why write `nums[start] <= nums[mid]` instead of `<`?" When `start == mid` (a two-element window), `nums[start] == nums[mid]`, so `<=` treats the single-element left half `[start, mid]` as sorted and correctly routes the search into the right half when `target != nums[mid]`.

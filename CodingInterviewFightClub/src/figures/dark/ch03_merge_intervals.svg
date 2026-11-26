@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 360" width="800" height="360" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Merge Intervals: Sorted Sweep-Line Union">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00"/>
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="358" rx="12"/>
+  <text class="title" x="28" y="34">Merge Intervals: Sorted Sweep-Line Union</text>
+  <text class="sub" x="28" y="54">Input [[1,3],[2,6],[8,10],[15,18]]  |  Overlap iff next.start &lt;= curr.end  |  O(n log n)</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66"/>
+  <text class="monob t-blue" x="28" y="90">Sort by Start Coordinate, Then Sweep and Extend Right Endpoint on Overlap</text>
+  <rect class="c-blue" x="60" y="114" width="120" height="28" rx="6"/>
+  <text class="monob" x="120" y="133" text-anchor="middle">[1, 3]</text>
+  <rect class="c-blue" x="105" y="152" width="195" height="28" rx="6"/>
+  <text class="monob" x="202" y="171" text-anchor="middle">[2, 6]</text>
+  <rect class="c-purple" x="280" y="190" width="160" height="28" rx="6"/>
+  <text class="monob" x="360" y="209" text-anchor="middle">[8, 10]</text>
+  <rect class="c-amber" x="520" y="228" width="180" height="28" rx="6"/>
+  <text class="monob" x="610" y="247" text-anchor="middle">[15, 18]</text>
+  <line class="hair" x1="28" y1="272" x2="772" y2="272"/>
+  <text class="monob t-teal" x="28" y="294">Merged Output:</text>
+  <rect class="m-teal" x="60" y="306" width="240" height="32" rx="7"/>
+  <text class="monob" x="180" y="327" text-anchor="middle">[1, 6] (merged)</text>
+  <rect class="m-teal" x="280" y="306" width="160" height="32" rx="7"/>
+  <text class="monob" x="360" y="327" text-anchor="middle">[8, 10]</text>
+  <rect class="m-teal" x="520" y="306" width="180" height="32" rx="7"/>
+  <text class="monob" x="610" y="327" text-anchor="middle">[15, 18]</text>
+</svg>

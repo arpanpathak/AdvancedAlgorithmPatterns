@@ -1,24 +1,56 @@
 # 5.30 Step-By-Step Directions From A Binary Tree Node To Another
 
-> **Source**: [`src/main/kotlin/tree/StepByStepDirectionsFromANodeToAnother.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/StepByStepDirectionsFromANodeToAnother.kt)
-> **Pattern**: LCA + path strings · **Core page**
+> **Source:** [`src/main/kotlin/tree/StepByStepDirectionsFromANodeToAnother.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/StepByStepDirectionsFromANodeToAnother.kt)
+> **Pattern:** Lowest common ancestor + path strings · **Core page**
 
 ## The Problem
 
-The direction string (U, L, R) from `startValue` to `destValue` in a binary tree.
+Given the root of a binary tree with unique node values and two integers `startValue` and `destValue`, return the shortest step-by-step direction string from the start node to the destination node using the characters `'U'` (move to parent), `'L'` (move to left child), and `'R'` (move to right child).
 
-- Constraints: n ≤ 10⁵; values unique.
+- Constraints: $n \le 10^5$; all node values are unique.
 
 ## Examples
 
 ```
 Input:  root = [5,1,2,3,null,6,4], startValue = 3, destValue = 6
-Output: "UURL"   (3 up to 1, up to 5, right to 2, left... wait: 3→1(U),1→5(U),5→2(R),2→6(L)? 2's left is 6 -> "UURL")
+Output: "UURL"   (3 -> 1 [U], 1 -> 5 [U], 5 -> 2 [R], 2 -> 6 [L])
 ```
 
-## Intuition — find the LCA; the path = U's up to the LCA + the L/R path down
+<figure>
+<img src="../figures/ch05_step_by_step_directions.svg" alt="Step-By-Step Directions From A Binary Tree Node To Another diagram"/>
+</figure>
 
-Every tree path passes through the [5.3](lowest-common-ancestor.md). Find the LCA; walk from it to each target collecting directions; the start-side becomes U's:
+## Intuition: Lowest Common Ancestor Path Decomposition
+
+Converting the binary tree into an undirected graph (by constructing a parent map or adjacency list) and running BFS from `startValue` to `destValue` finds the shortest path in $O(n)$ time, but allocates $O(n)$ auxiliary graph storage (parent pointers, visited set, queue, and predecessor map) even when the tree is balanced with height $h = O(\log n)$. A second common pitfall is building root-to-node direction strings via immutable string concatenation (`path + "L"`) at each recursive frame, which degrades to $O(h^2)$ time and allocation cost on skewed trees (up to $10^{10}$ character copies for $n = 10^5$).
+
+In any tree, the unique simple path between two nodes passes through their [Lowest Common Ancestor (5.3)](lowest-common-ancestor.md). Once the LCA is identified, the path decomposes into two disjoint segments: an upward segment from `start` to the LCA (consisting solely of `'U'` steps) and a downward segment from the LCA to `dest` (consisting of `'L'` and `'R'` steps).
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+In any rooted tree, the unique simple path between vertices $u$ and $v$ pivots at $w = \text{LCA}(u, v)$. The path factors into $d(w, u)$ upward `'U'` edges from $u$ to $w$, followed by the $d(w, v)$ downward `'L'`/`'R'` edges from $w$ to $v$. Restricting both walks to the subtree rooted at $w$ avoids traversing redundant edges above $w$ and requires only $O(h)$ stack and buffer space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Subtle Trap</span>
+
+Because `walk` appends direction characters while the recursion stack unwinds from the target back up to `lca`, the characters in `destPath` are recorded in bottom-up (destination-to-LCA) order and must be reversed before concatenation. By contrast, `startPath` contains exclusively `'U'` characters and is invariant under reversal. When `start` is an ancestor of `dest` (`lca === start`), `startPath` is empty; when `dest` is an ancestor of `start` (`lca === dest`), `destPath` is empty. Both boundary cases are handled uniformly without special-case branches.
+
+</div>
+
+The table below traces the intermediate state for `root = [5,1,2,3,null,6,4]`, `startValue = 3`, `destValue = 6`:
+
+| Step | Phase | Active Node | Action / Stack Unwind | `startPath` | `destPath` |
+|---|---|---|---|---|---|
+| 1 | `findNode` | `5 -> 1 -> 3`, `5 -> 2 -> 6` | Locate `start = Node(3)`, `dest = Node(6)` | `""` | `""` |
+| 2 | `lowestCommonAncestor` | `5` | Left returns `3`, right returns `6`; `lca = Node(5)` | `""` | `""` |
+| 3 | `walk(5, 3, up=true)` | `3 -> 1` | Target `3` matched; unwind left edge `1 -> 3`, append `'U'` | `"U"` | `""` |
+| 4 | `walk(5, 3, up=true)` | `1 -> 5` | Unwind left edge `5 -> 1`, append `'U'` | `"UU"` | `""` |
+| 5 | `walk(5, 6, up=false)` | `6 -> 2` | Target `6` matched; unwind left edge `2 -> 6`, append `'L'` | `"UU"` | `"L"` |
+| 6 | `walk(5, 6, up=false)` | `2 -> 5` | Unwind right edge `5 -> 2`, append `'R'` | `"UU"` | `"LR"` |
+| 7 | Combine | none | Reverse `destPath` (`"LR" -> "RL"`) and concatenate | `"UU"` | `"RL"` -> `"UURL"` |
 
 ```kotlin
 fun findNode(root: TreeNode?, key: Int): TreeNode? = when {
@@ -44,9 +76,9 @@ fun lowestCommonAncestor(root: TreeNode?, p: TreeNode?, q: TreeNode?): TreeNode?
 // concatenate.
 ```
 
-**Why the LCA first?** The path uniquely decomposes: upward from start to the LCA, downward from the LCA to dest. Without the LCA, the up/down split is ambiguous.
+Computing the LCA first isolates the exact turning point of the path, ensuring that no redundant edges above the LCA are traversed.
 
-## Approach 1 — LCA + two path walks (the repo's version, optimal)
+## Approach 1: LCA Followed by Two Path Walks (Optimal)
 
 ```kotlin
 class StepByStepDirectionsFromANodeToAnother {
@@ -91,7 +123,8 @@ class StepByStepDirectionsFromANodeToAnother {
 public class StepByStepDirections {
     private TreeNode findNode(TreeNode root, int key) {
         if (root == null || root.val == key) return root;
-        return findNode(root.left, key) != null ? findNode(root.left, key) : findNode(root.right, key);
+        TreeNode left = findNode(root.left, key);
+        return left != null ? left : findNode(root.right, key);
     }
 
     private TreeNode lca(TreeNode root, TreeNode p, TreeNode q) {
@@ -136,12 +169,14 @@ public class StepByStepDirections {
 ```
 
 ```cpp
+#include <algorithm>
 #include <string>
 
 class StepByStepDirections {
     TreeNode* findNode(TreeNode* root, int key) {
         if (!root || root->val == key) return root;
-        return findNode(root->left, key) ? findNode(root->left, key) : findNode(root->right, key);
+        TreeNode* left = findNode(root->left, key);
+        return left ? left : findNode(root->right, key);
     }
 
     TreeNode* lca(TreeNode* root, TreeNode* p, TreeNode* q) {
@@ -235,58 +270,154 @@ def get_directions(root: Optional["TreeNode"], start_value: int, dest_value: int
 ```
 
 ```rust
-use std::rc::Rc;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    pub fn get_directions(&self, root: Option<NodeIndex>, start_value: i32, dest_value: i32) -> String {
+        let Some(start) = self.find_node(root, start_value) else {
+            return String::new();
+        };
+        let Some(dest) = self.find_node(root, dest_value) else {
+            return String::new();
+        };
+        let ancestor = self.lca(root, start, dest);
+
+        let mut up = Vec::new();
+        let mut down = Vec::new();
+        self.walk(ancestor, start, &mut up, true);
+        self.walk(ancestor, dest, &mut down, false);
+
+        down.reverse();
+        up.into_iter().chain(down).collect()
+    }
+
+    fn find_node(&self, node: Option<NodeIndex>, key: i32) -> Option<NodeIndex> {
+        let idx = node?;
+        let n = &self.nodes[idx];
+        if n.val == key {
+            return Some(idx);
+        }
+        self.find_node(n.left, key).or_else(|| self.find_node(n.right, key))
+    }
+
+    fn lca(&self, node: Option<NodeIndex>, p: NodeIndex, q: NodeIndex) -> Option<NodeIndex> {
+        let idx = node?;
+        if idx == p || idx == q {
+            return Some(idx);
+        }
+
+        let left = self.lca(self.nodes[idx].left, p, q);
+        let right = self.lca(self.nodes[idx].right, p, q);
+
+        match (left, right) {
+            (Some(_), Some(_)) => Some(idx),
+            (Some(_), None) => left,
+            _ => right,
+        }
+    }
+
+    fn walk(&self, node: Option<NodeIndex>, target: NodeIndex, path: &mut Vec<char>, up: bool) -> bool {
+        let Some(idx) = node else {
+            return false;
+        };
+        if idx == target {
+            return true;
+        }
+
+        if self.walk(self.nodes[idx].left, target, path, up) {
+            path.push(if up { 'U' } else { 'L' });
+            return true;
+        }
+        if self.walk(self.nodes[idx].right, target, path, up) {
+            path.push(if up { 'U' } else { 'R' });
+            return true;
+        }
+        false
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
+use std::rc::Rc;
 
 impl Solution {
     /// @param root        tree root
     /// @param start_value start node value
     /// @param dest_value  destination node value
     /// @return            U/L/R directions
-    pub fn get_directions(root: Option<Rc<RefCell<TreeNode>>>, start_value: i32, dest_value: i32) -> String {
-        fn find_node(node: &Option<Rc<RefCell<TreeNode>>>, key: i32) -> Option<Rc<RefCell<TreeNode>>> {
-            if let Some(n) = node {
-                if n.borrow().val == key { return Some(n.clone()); }
-                if let Some(found) = find_node(&n.borrow().left, key) { return Some(found); }
-                find_node(&n.borrow().right, key)
-            } else { None }
+    pub fn get_directions(
+        root: Option<Rc<RefCell<TreeNode>>>,
+        start_value: i32,
+        dest_value: i32,
+    ) -> String {
+        fn find_node(
+            node: &Option<Rc<RefCell<TreeNode>>>,
+            key: i32,
+        ) -> Option<Rc<RefCell<TreeNode>>> {
+            let n = node.as_ref()?;
+            if n.borrow().val == key {
+                return Some(Rc::clone(n));
+            }
+            find_node(&n.borrow().left, key).or_else(|| find_node(&n.borrow().right, key))
         }
 
-        fn lca(node: &Option<Rc<RefCell<TreeNode>>>, p: &Option<Rc<RefCell<TreeNode>>>, q: &Option<Rc<RefCell<TreeNode>>>) -> Option<Rc<RefCell<TreeNode>>> {
-            match node {
-                None => None,
-                Some(n) => {
-                    if let Some(np) = p { if Rc::ptr_eq(n, np) { return Some(n.clone()); } }
-                    if let Some(nq) = q { if Rc::ptr_eq(n, nq) { return Some(n.clone()); } }
+        fn lca(
+            node: &Option<Rc<RefCell<TreeNode>>>,
+            p: &Option<Rc<RefCell<TreeNode>>>,
+            q: &Option<Rc<RefCell<TreeNode>>>,
+        ) -> Option<Rc<RefCell<TreeNode>>> {
+            let n = node.as_ref()?;
+            if p.as_ref().is_some_and(|np| Rc::ptr_eq(n, np))
+                || q.as_ref().is_some_and(|nq| Rc::ptr_eq(n, nq))
+            {
+                return Some(Rc::clone(n));
+            }
 
-                    let left = lca(&n.borrow().left, p, q);
-                    let right = lca(&n.borrow().right, p, q);
+            let left = lca(&n.borrow().left, p, q);
+            let right = lca(&n.borrow().right, p, q);
 
-                    if left.is_some() && right.is_some() { Some(n.clone()) }
-                    else if left.is_some() { left }
-                    else { right }
-                }
+            match (left, right) {
+                (Some(_), Some(_)) => Some(Rc::clone(n)),
+                (Some(l), None) => Some(l),
+                (_, r) => r,
             }
         }
 
-        fn walk(node: &Option<Rc<RefCell<TreeNode>>>, target: &Option<Rc<RefCell<TreeNode>>>,
-                sb: &mut Vec<char>, up: bool) -> bool {
-            match node {
-                None => false,
-                Some(n) => {
-                    if let Some(t) = target { if Rc::ptr_eq(n, t) { return true; } }
-
-                    if walk(&n.borrow().left, target, sb, up) {
-                        sb.push(if up { 'U' } else { 'L' });
-                        return true;
-                    }
-                    if walk(&n.borrow().right, target, sb, up) {
-                        sb.push(if up { 'U' } else { 'R' });
-                        return true;
-                    }
-                    false
-                }
+        fn walk(
+            node: &Option<Rc<RefCell<TreeNode>>>,
+            target: &Option<Rc<RefCell<TreeNode>>>,
+            path: &mut Vec<char>,
+            up: bool,
+        ) -> bool {
+            let Some(n) = node.as_ref() else {
+                return false;
+            };
+            if target.as_ref().is_some_and(|t| Rc::ptr_eq(n, t)) {
+                return true;
             }
+
+            if walk(&n.borrow().left, target, path, up) {
+                path.push(if up { 'U' } else { 'L' });
+                return true;
+            }
+            if walk(&n.borrow().right, target, path, up) {
+                path.push(if up { 'U' } else { 'R' });
+                return true;
+            }
+            false
         }
 
         let start = find_node(&root, start_value);
@@ -304,40 +435,46 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example.
+**Input:** `root = [5,1,2,3,null,6,4]`, `startValue = 3`, `destValue = 6`.
 
 ```
-lca(3, 6) = 1.  startPath: 3 → 1: "U".  destPath: 1 → 6: 1.left=2... wait 6 is 2's left child: 1→2 ("R"), 2→6 ("L") → down collected reversed: walk appends "L" then "R" -> reversed "RL"?
-Hmm — the walk appends as it RETURNS, so destPath = "LR" (L from 2→6 first... the recursion reaches 6 via 2: walk(1): left=2: walk(2): left=6 found -> append 'L', return.  walk(1) left returned true -> append 'R'??  then destPath = "RL"? no:
+Tree structure:
+        5
+       / \
+      1   2
+     /   / \
+    3   6   4
 
-walk(lca=1, dest=6, up=false): node 1: walk left (2): walk(2): walk left (6): found -> append 'L' -> true.  back at 2: append 'L'? no wait:
-walk(2): left walk(6) returns true -> append('L') → "L".  return true.
-walk(1): left walk(2) returned true -> append('R') → "LR".  return true.
-destPath = "LR" (this is root→dest in reverse? no — it's dest→root!).  reversed -> "RL".
-up = "U".  result = "U" + "RL" = "URL"?  But the expected is "UURL"... 
-
-The example: start=3, dest=6.  3's parent is 1.  1's parent is 5.  6 is under 2 (5's right).  
-LCA(3, 6): 3 is under 1, 6 is under 5... LCA = 5!  (not 1).  3→1→5 (up twice = "UU"), 5→2→6 ("RL").
-result = "UU" + reverse("LR") = "UU" + "RL" = "UURL" ✓
+1. findNode(5, 3) -> node 3; findNode(5, 6) -> node 6.
+2. lca(5, 3, 6) -> node 5 (3 is in left subtree, 6 is in right subtree).
+3. walk(5, 3, startPath, up=true):
+     5 -> left(1) -> left(3): target reached, unwinds appending 'U', then 'U'.
+     startPath = "UU".
+4. walk(5, 6, destPath, up=false):
+     5 -> right(2) -> left(6): target reached, unwinds appending 'L', then 'R'.
+     destPath = "LR" (collected in bottom-up return order).
+5. Reverse destPath -> "RL".
+6. Concatenate: "UU" + "RL" = "UURL".
 ```
 
 ## Complexity
 
-**Time.** Three walks:
+**Time.** Constant number of linear traversals (node lookups, LCA, and two path walks):
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion:
+**Space.** Recursion stack and path buffers bounded by tree height $h$:
 
 $$
 S(n) = O(h)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Lowest Common Ancestor** ([5.3](lowest-common-ancestor.md)) — the decomposition core.
-- **Interview follow-up:** "Why reverse the down-path?" The walk appends edges *dest→LCA* (return order); the actual path is LCA→dest, so the directions must be reversed — the up-path is uniform 'U's and needs no reversal.
+- **Lowest Common Ancestor** ([5.3](lowest-common-ancestor.md)): provides the core path-decomposition primitive.
+- **Alternative root-path prefix stripping:** one can find the paths from `root` to `start` and `root` to `dest` directly, strip their longest common prefix (which ends at the LCA), replace the remaining start-side edges with `'U'`, and append the remaining destination-side edges.
+- **Interview follow-up:** *Why must the downward path be reversed while the upward path is not?* The `walk` helper appends direction characters during stack unwinding (from target back to the LCA). Reversing `destPath` restores the top-down LCA-to-destination order, whereas `startPath` consists exclusively of `'U'` characters and is invariant under reversal.

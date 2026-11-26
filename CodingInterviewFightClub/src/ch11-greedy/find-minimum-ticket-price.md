@@ -1,24 +1,61 @@
 # 11.20 Find Minimum Ticket Price
 
 > **Source**: [`src/main/kotlin/facebook/FindMinimumTicketPrice.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/facebook/FindMinimumTicketPrice.kt)
-> **Pattern**: backward suffix-min sweep · **Core page**
+> **Pattern**: backward suffix-minimum sweep · **Core page**
 
 ## The Problem
 
-Depart on day `i` (cost `departure[i]`), return on a **later or same** day at `returnPrices[j]`. Min total cost.
+Given two arrays `departure` and `returnPrices` of equal length $n$, a traveler departs on day $i$ at cost `departure[i]` and returns on day $j \ge i$ at cost `returnPrices[j]`. Return the minimum total round-trip cost $\min_{0 \le i \le j < n} (\text{departure}[i] + \text{returnPrices}[j])$.
 
-- Constraints: arrays equal length; costs ≥ 0.
+- Constraints: both arrays have equal length $n \ge 1$; all costs are non-negative integers.
 
 ## Examples
 
 ```
-Input:  departure = [1,3,2], returnPrices = [4,1,2]
-Output: 2   (depart day 2 (cost 2) + return same day 2 = 2+... hmm: min over i of departure[i] + min(returnPrices[i..]) )
+Input:  departure = [1, 3, 2], returnPrices = [4, 1, 2]
+Output: 2   (depart on day 0 at cost 1, return on day 1 at cost 1)
 ```
 
-## Intuition — for each departure, the best return is the suffix minimum
+<figure>
+<img src="../figures/ch11_find_minimum_ticket_price.svg" alt="Find Minimum Ticket Price diagram"/>
+</figure>
 
-Backward sweep keeps `minReturnPrice` = cheapest return from day i onward; each departure's total is `departure[i] + minReturnPrice`:
+## Intuition: Pair Each Departure with the Suffix Minimum Return
+
+Evaluating every valid pair $(i, j)$ with $0 \le i \le j < n$ takes $O(n^2)$ time. Taking $\min(\text{departure}) + \min(\text{returnPrices})$ independently is invalid whenever the cheapest return ticket occurs strictly *before* the cheapest departure ticket, violating $j \ge i$.
+
+Fixing the departure day $i$ decomposes the optimization cleanly:
+
+$$
+\min_{0 \le i \le j < n} \bigl(\text{departure}[i] + \text{returnPrices}[j]\bigr) = \min_{0 \le i < n} \Bigl(\text{departure}[i] + \min_{i \le j < n} \text{returnPrices}[j]\Bigr)
+$$
+
+Because the inner minimum ranges over the suffix `[i, n - 1]`, sweeping backward from $n - 1$ down to $0$ extends the eligible suffix by exactly one element per step. A single scalar `minReturnPrice` maintains that suffix minimum in $O(1)$ time and $O(1)$ space.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Sweep backward from `n - 1` down to `0`, updating `minReturnPrice = min(minReturnPrice, returnPrices[i])` before evaluating `departure[i] + minReturnPrice`. At every index `i`, `minReturnPrice` equals the minimum return cost over the exact eligible suffix `[i, n - 1]`, eliminating the inner loop.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Update `minReturnPrice` *before* computing `departure[i] + minReturnPrice`. Doing so both permits same-day round trips ($j = i$) and prevents signed integer overflow from adding `departure[i]` to the initial `Int.MAX_VALUE` sentinel on the first iteration (`i = n - 1`). Under a strict-inequality variant ($j > i$), the update order must be reversed and `i = n - 1` must be skipped when updating `minCost`.
+
+</div>
+
+Tracing `departure = [5, 2, 4, 3]` and `returnPrices = [1, 6, 3, 2]` shows how the backward sweep excludes the ineligible return cost `1` at day `0` from departure day `1`:
+
+| Index `i` | `departure[i]` | `returnPrices[i]` | Suffix `minReturnPrice` | Candidate `dep + minRet` | Running `minCost` |
+| --- | --- | --- | --- | --- | --- |
+| 3 | 3 | 2 | 2 | $3 + 2 = 5$ | 5 |
+| 2 | 4 | 3 | $\min(2, 3) = 2$ | $4 + 2 = 6$ | 5 |
+| 1 | 2 | 6 | $\min(2, 6) = 2$ | $2 + 2 = 4$ | 4 |
+| 0 | 5 | 1 | $\min(2, 1) = 1$ | $5 + 1 = 6$ | **4** |
+
+For any fixed departure day $i$, the optimal return cost is $\min_{j \ge i} \text{returnPrices}[j]$, the minimum value in the suffix starting at $i$. Sweeping backward from $n - 1$ down to $0$ maintains `minReturnPrice` as that suffix minimum in $O(1)$ per step, so each departure day's optimal round-trip cost is evaluated directly as `departure[i] + minReturnPrice`:
 
 ```kotlin
 var minReturnPrice = Int.MAX_VALUE
@@ -31,15 +68,15 @@ for (i in n - 1 downTo 0) {
 return minCost
 ```
 
-**Why backward?** The return must be on day ≥ departure — the suffix min (not the global min) is the eligible set. Walking backward builds the suffix incrementally; each i sees exactly its valid returns.
+**Why sweep backward?** The return day must satisfy $j \ge i$, so the eligible return prices for day $i$ form the suffix `returnPrices[i..n-1]`, rather than the entire array. Walking backward builds this suffix incrementally so that at index $i$, `minReturnPrice` reflects the exact set of valid return days.
 
-**Why is this greedy/DP trivial?** The choice decomposes: departure day i is independent of the return pick (suffix min) — no state beyond the running min. The [11.16](best-time-to-buy-and-sell-stock.md) running-extreme sweep in reverse.
+**Why a single scalar suffices.** The optimization decomposes cleanly: once the departure day $i$ is fixed, the best return depends only on the suffix minimum from $i$ onward. No auxiliary table is needed beyond the running minimum, mirroring the running-extreme sweep of [11.16](best-time-to-buy-and-sell-stock.md) in reverse.
 
-## Approach 1 — For each i, scan the suffix (O(n²))
+## Approach 1: Nested Suffix Scan ($O(n^2)$)
 
-Find the min return per departure: correct, slow.
+For each departure day $i$, scanning all $j \ge i$ to find the minimum return price is correct but runs in quadratic time.
 
-## Approach 2 — Backward suffix-min sweep (the repo's version, optimal)
+## Approach 2: Backward Suffix-Minimum Sweep (Optimal)
 
 ```kotlin
 class FindMinimumTicketPrice {
@@ -124,51 +161,51 @@ def find_minimum_ticket_cost(departure: list[int], return_prices: list[int]) -> 
 
 ```rust
 impl Solution {
-    /// @param departure    departure costs by day
+    /// @param departure     departure costs by day
     /// @param return_prices return costs by day
-    /// @return             minimum total trip cost
+    /// @return              minimum total trip cost
     pub fn find_minimum_ticket_cost(departure: Vec<i32>, return_prices: Vec<i32>) -> i32 {
         let mut min_return = i32::MAX;
         let mut min_cost = i32::MAX;
 
-        for i in (0..return_prices.len()).rev() {
-            min_return = min_return.min(return_prices[i]);
-            min_cost = min_cost.min(departure[i] + min_return);
+        for (&dep, &ret) in departure.iter().zip(&return_prices).rev() {
+            min_return = min_return.min(ret);
+            min_cost = min_cost.min(dep + min_return);
         }
         min_cost
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `departure = [1,3,2], returnPrices = [4,1,2]`.
+**Input:** `departure = [1, 3, 2]`, `returnPrices = [4, 1, 2]`.
 
 ```
-i=2: minReturn = 2.  minCost = 2 + 2 = 4.
-i=1: minReturn = min(2,1) = 1.  minCost = min(4, 3+1=4) = 4.
-i=0: minReturn = min(1,4) = 1.  minCost = min(4, 1+1=2) = 2.
+i = 2: minReturn = 2,          minCost = 2 + 2 = 4
+i = 1: minReturn = min(2, 1) = 1, minCost = min(4, 3 + 1) = 4
+i = 0: minReturn = min(1, 4) = 1, minCost = min(4, 1 + 1) = 2
 
-Output: 2 ✓  (depart day 0 cost 1, return day 1 cost 1)
+Output: 2  (depart on day 0 at cost 1, return on day 1 at cost 1)
 ```
 
-The backward sweep's magic: at i=0, `minReturn = 1` is the cheapest return *from day 0 onward* — the global minimum happens to be eligible. Had the cheap return been only *before* the departure, the suffix would correctly exclude it.
+At `i = 0`, `minReturn = 1` represents the lowest return price from day `0` onward, which is eligible for departure day `0`. Any cheaper return occurring strictly before a departure day is excluded automatically by the backward suffix invariant.
 
 ## Complexity
 
-**Time.** One backward pass:
+**Time.** One backward linear pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two scalars:
+**Space.** Two scalar variables:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Best Time To Buy And Sell Stock** ([11.16](best-time-to-buy-and-sell-stock.md)) — the same running-extreme with buy-before-sell.
-- **Interview follow-up:** "Why does the suffix min work but the global min not?" The return day must be ≥ the departure day — a cheaper return *earlier* in time is ineligible. The backward sweep's `minReturn` is *exactly* the eligible set at each i: the minimum over `returnPrices[i..]`.
+- **Best Time To Buy And Sell Stock** ([11.16](best-time-to-buy-and-sell-stock.md)): the forward dual of this pattern, tracking a running prefix minimum under a buy-before-sell constraint.
+- **Interview follow-up:** "Why does the suffix minimum work while the global minimum does not?" The return day must be greater than or equal to the departure day, so a cheaper return earlier in the schedule is ineligible. At each index $i$, the backward sweep's `minReturn` equals the minimum over the exact eligible suffix `returnPrices[i..]`.

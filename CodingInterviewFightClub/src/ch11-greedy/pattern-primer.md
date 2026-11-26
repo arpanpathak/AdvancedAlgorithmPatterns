@@ -1,24 +1,30 @@
-# 11.0 Pattern Primer — The Local Choice, Defended
+# 11.0 Pattern Primer: The Local Choice, Defended
 
-**Greedy** = at every step, make the choice that looks best *right now*, and never revisit it. It's the simplest algorithm family to *write* and the easiest to *get wrong* — because a locally optimal choice is only safe if the problem has a structure that makes it globally optimal. The interview question is never "what's the greedy step?" but "**why does the greedy step work?**"
+A **greedy** algorithm commits to the choice that appears best at the current step and never revisits earlier decisions. Although greedy algorithms are concise to implement, they are easy to misapply, because a locally optimal choice is safe only when the problem structure guarantees global optimality. In technical analysis and interviews, the central question is rarely what the greedy step is, but *why the greedy step is correct*.
 
-## The three moves
+<figure>
+<img src="../figures/ch11_pattern_primer.svg" alt="Pattern Primer diagram"/>
+</figure>
 
-**1. Reach / frontier tracking** — ["can I get there at all?"](jump-game.md) and ["how few steps?"](jump-game-ii.md). Maintain the *farthest point reachable so far*; extend it greedily at every index. Correctness comes from a **staying-ahead argument**: if some optimal strategy reaches `r`, ours reaches at least `r` after every step, so we're never worse.
+<div class="callout keyidea"><span class="label">Key idea</span> A greedy strategy is valid only when accompanied by a structural proof, typically either a staying-ahead invariant or an exchange argument. If a two-step counterexample exists in which a later choice invalidates an earlier greedy decision, dynamic programming is required instead.</div>
 
-**2. Interval scheduling by sorting** — [Meeting Rooms](meeting-rooms.md)/[II](meeting-rooms-ii.md). Sort by start time, then the *adjacent* comparisons decide everything: no overlap check needs non-neighbors (a meeting overlaps *any* meeting iff it overlaps the sorted neighbors). The greedy structure is "process in chronological order"; the proof is that any overlap is visible at a sorted boundary.
+## The three core techniques
 
-**3. Deferred decisions with a heap** — [Refueling Stops](minimum-number-of-refueling-stops.md) and Task Scheduler's formula. Instead of choosing *when you pass a station*, you *record* it and choose *when you're stuck* — a **max-heap of "choices I could have made"**. This is greedy with a memory: you always pick the best un-taken option when forced. The "time travel" phrasing in the repo's comments is exactly right — you defer the decision until the moment it matters.
+1. **Reach and frontier tracking:** Seen in [Jump Game](jump-game.md) (reachability) and [Jump Game II](jump-game-ii.md) (minimum steps). The algorithm maintains the *farthest reachable index* and extends it monotonically across a single pass. Correctness follows from a **staying-ahead argument**: if any optimal strategy reaches index `r` after `k` steps, the greedy strategy reaches at least `r` after `k` steps.
 
-## When is greedy correct? The two proof shapes
+2. **Interval scheduling by sorting:** Seen in [Meeting Rooms](meeting-rooms.md) and [Meeting Rooms II](meeting-rooms-ii.md). Sorting intervals by start time (or finish time) reduces global overlap detection to adjacent comparisons: an interval overlaps *some* other interval if and only if it overlaps an immediate neighbor in sorted order. Processing in chronological order ensures every conflict is exposed at a sorted boundary.
 
-Interviewers want *one* of these, stated in a sentence:
+3. **Deferred decisions with a heap:** Seen in [Minimum Number Of Refueling Stops](minimum-number-of-refueling-stops.md) and scheduling problems. Rather than committing when passing a candidate station, the algorithm records each eligible option in a **max-heap of previously bypassed choices** and extracts the largest value only when forced to replenish. This retroactive selection defers commitment until the exact point where a resource is required.
 
-- **Exchange argument**: "any optimal solution can be transformed, step by step, into the greedy one without losing quality." (Task Scheduler, Meeting Rooms.)
-- **Staying ahead**: "after each step, greedy's partial state is at least as good as any other strategy's." (Jump Game's reachable frontier.)
+## Correctness proofs: the two standard forms
 
-And the red flag: **greedy fails when a later decision can invalidate an earlier one.** Classic counterexamples: knapsack (greedy by value fails), coin change with non-canonical denominations, most DP problems. If you can construct *any* two-step counterexample, the problem isn't greedy — reach for [Chapter 2](../ch02-dynamic-programming/index.md) instead.
+Most greedy correctness arguments reduce to one of two templates:
 
-## Complexity intuition
+- **Exchange argument:** Any optimal solution can be transformed, step by step, into the greedy solution without degrading objective quality (for example, Task Scheduler and Meeting Rooms).
+- **Staying ahead:** After each step, the partial state maintained by the greedy algorithm is at least as favorable as the partial state of any competing strategy (for example, the reachable frontier in Jump Game).
 
-Greedy is almost always a **sort + single pass**: $O(n \log n)$ for the sort (intervals, cars, stations), then $O(n)$ or $O(\log n)$-per-step work (heaps). The pure-scan ones (jumps) are $O(n)$. The proof, not the algorithm, is what costs interview time — budget your explanation accordingly.
+**Failure indicator:** Greedy selection fails when a later decision can invalidate an earlier commitment. Standard counterexamples include 0/1 knapsack (greedy by value-to-weight ratio fails), coin change with non-canonical denominations, and most dynamic programming problems. When any small counterexample breaks the local choice, the problem requires the state-space methods of [Chapter 2](../ch02-dynamic-programming/index.md).
+
+## Complexity profile
+
+Greedy algorithms almost always follow a **sort plus single pass** structure: $O(n \log n)$ for sorting (intervals, vehicles, stations), followed by $O(n)$ total scan work or $O(\log n)$ heap operations per step. Pure scan problems (such as reachability frontiers) run in $O(n)$ time. Because the implementation is short, the proof of optimality carries the primary analytical weight.

@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The shortest bridge (number of 0s to flip) connecting two islands.
+Given an $n \times n$ binary grid containing exactly two 4-directionally connected islands of `1`s separated by water (`0`s), return the minimum number of `0` cells that must be flipped to `1` to connect the two islands.
 
-- Constraints: n ≤ 100.
+- Constraints: $n \le 100$.
 
 ## Examples
 
@@ -16,10 +16,48 @@ Input:  grid = [[0,1],[1,0]]              -> Output: 1
 Input:  grid = [[1,1,1,1,1],[1,0,0,0,1],[1,0,1,0,1],[1,0,0,0,1],[1,1,1,1,1]]  -> Output: 1
 ```
 
-## Intuition — label island 1 via DFS, expand with BFS until island 2
+<figure>
+<img src="../figures/ch06_shortest_bridge.svg" alt="Shortest Bridge diagram"/>
+</figure>
 
-1. **DFS** the first island, marking cells as `2` and seeding a queue;
-2. **BFS** from all island-2 cells through water until any `1` is touched — the BFS depth is the bridge length.
+## Intuition: Label Island 1 via DFS, Then Expand via BFS to Island 2
+
+### Why Baseline Approaches Fail
+
+Identifying both islands and computing the Manhattan distance $|r_1 - r_2| + |c_1 - c_2| - 1$ across every pair of land cells $(u, v) \in I_1 \times I_2$ requires $O(|I_1| \cdot |I_2|)$ time. Because each island can contain $\Theta(n^2)$ cells, this all-pairs scan degrades to $O(n^4)$ worst-case time. Conversely, launching a single-source BFS from an arbitrary cell of the first island fails because the shortest bridge may originate from a different boundary cell of that island.
+
+### Structural Invariant
+
+The shortest bridge length equals the minimum unweighted graph distance between the two connected components $I_1$ and $I_2$ across water cells (`0`). Isolating $I_1$ first via DFS (relabeling every cell of $I_1$ as `2` and enqueuing all of its coordinates at level `distance = 0`) turns the entire first island into a simultaneous multi-source BFS frontier. By the FIFO level-order invariant, every cell dequeued at level $d$ is reachable from $I_1$ by flipping exactly $d$ water cells. Therefore, the first level $d$ whose expansion touches any cell with value `1` (belonging to $I_2$) yields the exact minimum bridge length.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Two-phase traversal decouples component discovery from shortest-path measurement: DFS labels the entire first island as `2` and seeds the queue, while level-fenced multi-source BFS expands concentric rings of water outward until the first cell of the second island (`1`) is reached.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+The outer grid scan must terminate immediately after invoking DFS on the first encountered `1` cell (`break@outer`); continuing the scan would relabel the second island as `2` and eliminate the BFS target. In addition, each water cell must be marked `2` at enqueue time rather than dequeue time so it is never enqueued multiple times from adjacent frontier cells.
+
+</div>
+
+### Intermediate State Progression
+
+Tracing `grid = [[0,1],[1,0]]`:
+
+| Phase / Level | Action / Popped Cell | Neighbors Inspected | Grid State (after step) | Queue (after step) |
+|---|---|---|---|---|
+| Phase 1 (DFS) | First `1` at `(0,1)`; mark `2` | `(1,1)=0`, `(0,0)=0` | `[[0,2],[1,0]]` | `[(0,1)]` |
+| Phase 2 (`distance = 0`) | Pop `(0,1)` | `(1,1)=0` (mark `2`), `(0,0)=0` (mark `2`) | `[[2,2],[1,2]]` | `[(1,1), (0,0)]` |
+| Phase 2 (`distance = 1`) | Pop `(1,1)` | `(1,0)=1` (island 2 reached) | `[[2,2],[1,2]]` | Return `1` |
+
+The two phases compose cleanly:
+
+1. Run **DFS** from the first encountered land cell to relabel every cell of the first island as `2` while enqueuing all of its coordinates.
+2. Run **multi-source BFS** from all cells labeled `2` across water (`0`) until any cell of the second island (`1`) is encountered; the BFS level count equals the minimum bridge length.
 
 ```kotlin
 fun dfs(x: Int, y: Int) {
@@ -48,15 +86,15 @@ while (queue.isNotEmpty()) {
 return -1
 ```
 
-**Why the DFS+queue combo?** The DFS labels the *whole* first island (any start would do); the BFS then expands from every island cell simultaneously — the level-fenced distance IS the bridge length. The [6.17](max-area-of-island.md) sink + [6.14](../ch06-graphs/rotting-oranges.md) multi-source BFS in one problem.
+**Why combine DFS with multi-source BFS?** The initial DFS isolates the entire first island so that every land cell in it becomes a simultaneous BFS source. Level-fenced expansion then measures the exact minimum number of water cells separating the two components, combining component labeling from [6.17](max-area-of-island.md) with multi-source BFS from [6.14](rotting-oranges.md).
 
-**Why mark water as `2` during BFS?** The visited-set-in-grid trick — expanded water can't be re-expanded; island-1 cells (`2`) are skipped implicitly by the `when`.
+**Why mark expanded water cells as `2`?** Writing `2` in place serves as the visited set: previously expanded water cells and original island-1 cells are both ignored by the `when` branch without allocating an auxiliary visited matrix.
 
-## Approach 1 — BFS between every island-1/2 pair (O(n⁴))
+## Approach 1: All-Pairs Shortest Distance ($O(n^4)$)
 
-All-pairs distance: correct, slow.
+Compute the Manhattan distance between every pair of land cells belonging to opposite islands and take the minimum minus one. This approach is correct but requires $O(n^4)$ time in the worst case.
 
-## Approach 2 — DFS label + multi-source BFS (the repo's version, optimal)
+## Approach 2: DFS Labeling with Multi-Source BFS (Reference Implementation, Optimal)
 
 ```kotlin
 class ShortestBridge {
@@ -314,7 +352,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `grid = [[0,1],[1,0]]`.
 
@@ -324,24 +362,24 @@ BFS distance=0: pop (0,1).  neighbors: (1,1)=0 -> mark 2, enqueue.  (0,0)=0 -> m
 distance=1: pop (1,1): neighbor (1,0)=1 -> return 1 ✓
 ```
 
-The level fence counts water rings: distance 0 is the island itself, distance 1 the first water ring, etc. The first `1` touched is island 2 — the ring number is the bridge length.
+The level fence counts concentric rings of water around the first island: `distance = 0` corresponds to the island itself, `distance = 1` corresponds to the first ring of water cells, and so forth. The first `1` encountered belongs to the second island, and the current ring index is the shortest bridge length.
 
 ## Complexity
 
-**Time.** DFS + BFS each cell once:
+**Time.** Both DFS and BFS visit each grid cell at most once:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** The queue:
+**Space.** The recursion stack and BFS queue each hold at most $O(n^2)$ cells:
 
 $$
 S(n) = O(n^2)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Max Area Of Island** ([6.17](max-area-of-island.md)) — the DFS sink engine.
-- **Rotting Oranges** ([6.14](rotting-oranges.md)) — the multi-source BFS fence.
-- **Interview follow-up:** "Why is the bridge = the BFS ring number?" The first ring of water touching island 2 is exactly the water cells that *separate* the islands — flipping them connects the two. BFS's level fencing measures that separation in minimum rings.
+- **Max Area Of Island** ([6.17](max-area-of-island.md)): uses the same grid DFS to explore and mark a connected component.
+- **Rotting Oranges** ([6.14](rotting-oranges.md)): uses the same level-fenced multi-source BFS.
+- **Interview follow-up:** "Why does the BFS ring index equal the shortest bridge length?" Every cell at BFS level $d$ is reachable from the first island by traversing exactly $d$ water cells. The first level $d$ that borders a cell of the second island identifies a minimum sequence of $d$ water cells whose conversion to land connects the two islands.

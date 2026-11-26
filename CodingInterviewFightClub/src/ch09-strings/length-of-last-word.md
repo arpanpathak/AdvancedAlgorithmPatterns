@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The length of the last word (words separated by spaces; trailing spaces possible).
+Given a string `s` consisting of words separated by spaces, return the length of the last word. The input string may contain trailing spaces.
 
-- Constraints: n ≤ 10⁴.
+- Constraints: $n \le 10^4$.
 
 ## Examples
 
@@ -16,9 +16,15 @@ Input:  s = "Hello World"       -> Output: 5
 Input:  s = "   fly me   to   the moon  "  -> Output: 4
 ```
 
-## Intuition — skip trailing spaces, then count non-spaces
+<figure>
+<img src="../figures/ch09_length_of_last_word.svg" alt="Length Of Last Word diagram"/>
+</figure>
 
-Scanning backward avoids splitting:
+## Intuition: Skip Trailing Spaces, Then Count Non-Spaces
+
+A straightforward baseline trims the string and splits it on `' '` to extract the final token. Although concise, splitting scans the entire string from left to right and allocates an array containing every word substring, requiring $\Theta(n)$ auxiliary memory and inspecting the entire prefix even when the final word is only a few characters long.
+
+The structural invariant that eliminates both allocations and prefix scanning is the right-to-left decomposition of any valid input: `s = prefix + last_word + trailing_spaces`, where `trailing_spaces` is a maximal (possibly empty) run of `' '` characters, `last_word` is a maximal non-empty run of non-space characters, and `prefix` is either empty or ends with `' '`. Scanning backward from `i = s.length - 1` therefore decomposes into two monotonic phases: skip the trailing space block, then count the contiguous non-space block until hitting either a space or index `-1`.
 
 ```kotlin
 var i = s.length - 1
@@ -32,11 +38,37 @@ while (i >= 0 && s[i] != ' ') {
 return len
 ```
 
-## Approach 1 — Split and filter
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-`split(" ").filter{it.isNotEmpty()}.last().length`: fine, allocates.
+Traversing backward from `s.length - 1` isolates the trailing space block and the final word in two sequential `while` loops, achieving $O(1)$ auxiliary space and stopping immediately at the space preceding the last word.
 
-## Approach 2 — Backward scan (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Both loops require the bounds guard `i >= 0` before indexing `s[i]`. For a single-word input without leading spaces such as `"moon"`, the second loop decrements `i` all the way to `-1`; omitting `i >= 0` causes an out-of-bounds read.
+
+</div>
+
+The following table traces the backward scan on `s = "   fly me   to   the moon  "` (length 27, indices 0 through 26):
+
+| Step | Index `i` | `s[i]` | Phase | `len` | Action |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `26` | `' '` | Skip trailing spaces | `0` | Decrement `i` to `25` |
+| 2 | `25` | `' '` | Skip trailing spaces | `0` | Decrement `i` to `24` |
+| 3 | `24` | `'n'` | Count last word | `1` | Increment `len`, `i -> 23` |
+| 4 | `23` | `'o'` | Count last word | `2` | Increment `len`, `i -> 22` |
+| 5 | `22` | `'o'` | Count last word | `3` | Increment `len`, `i -> 21` |
+| 6 | `21` | `'m'` | Count last word | `4` | Increment `len`, `i -> 20` |
+| 7 | `20` | `' '` | Terminate | `4` | Stop loop, return `4` |
+
+## Approach 1: Split and Filter
+
+Evaluating `split(" ").filter { it.isNotEmpty() }.last().length` produces the correct result, but it allocates a list of all tokens in the string.
+
+## Approach 2: Backward Scan (Optimal)
 
 ```kotlin
 class LengthOfLastWord {
@@ -115,18 +147,17 @@ impl Solution {
     /// @param s input string
     /// @return  length of the last word
     pub fn length_of_last_word(s: String) -> i32 {
-        let bytes = s.as_bytes();
-        let mut i = bytes.len() as i32 - 1;
-        let mut len = 0;
-
-        while i >= 0 && bytes[i as usize] == b' ' { i -= 1; }
-        while i >= 0 && bytes[i as usize] != b' ' { len += 1; i -= 1; }
-        len
+        s.as_bytes()
+            .iter()
+            .rev()
+            .skip_while(|&&b| b == b' ')
+            .take_while(|&&b| b != b' ')
+            .count() as i32
     }
 }
 ```
 
-## Reading the code — what's actually happening
+## Reading the Code: Execution Walkthrough
 
 ```kotlin
 var i = s.length - 1
@@ -139,16 +170,16 @@ while (i >= 0 && s[i] != ' ') {
 return len
 ```
 
-Walk the string **backward** — the last word is at the end, so we start there and stop as soon as we're done. No splitting, no list allocation.
+Traversing the string **backward** locates the last word directly at the end of the input and terminates immediately after measuring it, without splitting or auxiliary allocations.
 
-- **`i` starts at the last character** (`s.length - 1`), and the first `while` scoots it leftward over any trailing spaces. For `"   fly me   to   the moon  "` it skips two spaces and lands on `'n'`. The `i >= 0` guard keeps us from running off the front of the string (e.g., input of all spaces).
-- **The second `while` counts non-space characters** — that's the word itself. `len` increments for each letter, `i` marches left, and the loop dies the moment it hits a space (the word's left boundary) or the start of the string.
-- **The `i >= 0` in the second loop matters** for inputs like `"moon"` — no leading space exists, so without the guard we'd read `s[-1]` and crash.
-- **Why not split?** `s.split(" ").filter{...}.last()` allocates a list of every word just to throw away all but one. The backward scan touches only the trailing spaces and the last word — O(len of last word + trailing spaces), never the whole string's worth of tokens.
+- **Initial index and trailing-space skip:** `i` starts at the last character (`s.length - 1`), and the first `while` loop decrements it past any trailing spaces. For `"   fly me   to   the moon  "`, it skips two spaces and stops at `'n'`. The `i >= 0` guard prevents an out-of-bounds read if the input consists entirely of spaces.
+- **Counting non-space characters:** The second `while` loop counts the characters of the final word. It increments `len` and decrements `i` until it reaches either a space (the left boundary of the word) or the beginning of the string.
+- **Boundary guard in the second loop:** The `i >= 0` condition is required for inputs such as `"moon"`, which have no leading space; omitting this guard would index `s[-1]` and cause an out-of-bounds error.
+- **Comparison with splitting:** Calling `s.split(" ").filter { ... }.last()` allocates a list of every word in the string to retain a single element. The backward scan inspects only the trailing spaces and the last word, requiring time proportional to the length of the trailing suffix rather than tokenizing the entire string.
 
-For `"   fly me   to   the moon  "`: skip 2 spaces → count `m,o,o,n` = 4 → hit the space before `moon` → return `4` ✓.
+For `"   fly me   to   the moon  "`, the algorithm skips 2 spaces, counts `m,o,o,n` (length 4), stops at the space preceding `moon`, and returns `4`.
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "   fly me   to   the moon  "`.
 
@@ -160,19 +191,19 @@ Output: 4 ✓
 
 ## Complexity
 
-**Time.** Last word only:
+**Time.** Worst case when the entire string is a single word:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Constant auxiliary variables:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Reverse Words In A String** ([9.6](reverse-words-in-a-string.md)) — the split-filter family.
-- **Interview follow-up:** "Why backward?" The answer needs only the *last* word — backward scanning stops at it without touching the rest of the string.
+- **Reverse Words In A String** ([9.6](reverse-words-in-a-string.md)): a related problem in the word-tokenization family.
+- **Interview follow-up:** "Why scan backward?" Because the output depends only on the *last* word, a backward scan terminates as soon as that word is measured without inspecting the prefix of the string.

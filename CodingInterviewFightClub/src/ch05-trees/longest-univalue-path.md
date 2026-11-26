@@ -1,24 +1,44 @@
 # 5.21 Longest Univalue Path
 
 > **Source:** [`src/main/kotlin/tree/LongestUnivaluePath.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/LongestUnivaluePath.kt)
-> **Pattern:** post-order chain + global best · **Core page**
+> **Pattern:** post-order chain and global best · **Core page**
 
 ## The Problem
 
-The longest path where **every node has the same value** (edges count; path may bend).
+Given the root of a binary tree, return the length of the longest path in which every node has the same value. Path length is measured in edges, and the path may bend through a common ancestor rather than staying strictly downward.
 
-- Constraints: n ≤ 10⁴.
+- Constraints: $0 \le n \le 10^4$.
 
 ## Examples
 
 ```
-Input:  root = [5,4,5,1,1,null,5]   -> Output: 2   (5→5→5: the two 5-children of the right)
+Input:  root = [5,4,5,1,1,null,5]   -> Output: 2   (5->5->5 along the right subtree)
 Input:  root = [1,4,5,4,4,null,5]   -> Output: 2
 ```
 
-## Intuition — each node reports its *straight* chain; the global best bends
+<figure>
+<img src="../figures/ch05_longest_univalue_path.svg" alt="Longest Univalue Path diagram"/>
+</figure>
 
-Post-order: each node computes the longest **single-direction** univalue chain through each child (`left + 1` if the child matches, else 0). The global best can **bend** through the node (`leftChain + rightChain`); the node *reports* only the longer straight chain upward:
+## Intuition: Reporting a Straight Chain While Updating a Bent Global Best
+
+A naive baseline evaluates each node $u$ independently by launching downward traversals into its left and right subtrees to measure the longest equal-value chains starting at $u$. On a skewed tree or a tree whose $n$ nodes all carry the same value, a node at depth $d$ is revisited by all $d$ of its ancestors, yielding $\sum_{i=1}^{n} (n - i) = \Theta(n^2)$ edge inspections.
+
+The structural invariant that removes this redundancy is that every univalue path in a binary tree has a unique highest node $u$ (the lowest common ancestor of its two endpoints). At $u$, the path decomposes into at most two edge-disjoint downward univalue chains: one entering `u.left` and one entering `u.right`. Let $L(u)$ denote the edge length of the longest single-direction downward univalue chain starting at $u$. Because a downward chain starting at a child $c$ extends to $u$ if and only if $c.\text{val} = u.\text{val}$, a single post-order traversal computes both child contributions in $O(1)$ work per node.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+At each node $u$, compute `currentLeft = left + 1` if `u.left.val == u.val` (else `0`) and `currentRight = right + 1` if `u.right.val == u.val` (else `0`). The longest univalue path whose highest node is $u$ bends through $u$ with length `currentLeft + currentRight` and updates `maxLength`, whereas the value returned to $u$'s parent is restricted to the single straight chain $\max(\text{currentLeft}, \text{currentRight})$ because a parent cannot extend a path that already branches into two subtrees.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Subtle Trap</span>
+
+Even when a child's value differs from `node.val`, the recursive calls `dfs(node.left)` and `dfs(node.right)` must execute before resetting the branch contribution to `0`. Skipping a mismatched child would miss a longer univalue path contained entirely inside that child's subtree. Furthermore, path length counts edges rather than vertices, so an empty or single-node tree returns `0`, and each matching parent-child edge adds `1` to the child's returned edge count.
+
+</div>
 
 ```kotlin
 var maxLength = 0
@@ -37,15 +57,26 @@ fun dfs(node: TreeNode?): Int {
 }
 ```
 
-**Why the mismatch resets to 0?** A child with a different value contributes *nothing* to the node's univalue chain — the chain must be all-equal, so a break zeroes that branch.
+**Why a value mismatch resets the branch to `0`:** A child with a different value contributes nothing to the current node's univalue chain. Because every node along the chain must carry the same value, any mismatch terminates that branch at length `0`.
 
-**Why `maxLength` vs `return`?** The [5.4](binary-tree-maximum-path-sum.md) global-best idiom: the path through a node (bending) is a *candidate*; the upward report is only the straight part (a parent can't use a bent path). The distinction is the whole algorithm.
+**Why `maxLength` differs from the return value:** This follows the global-best structure used in [5.4](binary-tree-maximum-path-sum.md). A bent path through a node is a valid candidate for the overall answer, while the upward return value must remain a single straight chain because a parent cannot extend a path that already branches into two subtrees.
 
-## Approach 1 — Per-node path scan (O(n²))
+For `root = [5,4,5,1,1,null,5]`, post-order evaluation updates the local chain lengths and global maximum as follows:
 
-For each node, walk its equal-value chains: correct, slow.
+| Step | Node | `left` | `right` | `currentLeft` | `currentRight` | `maxLength` | Return Up |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | `1` (left leaf of `4`) | `0` | `0` | `0` | `0` | `0` | `0` |
+| 2 | `1` (right leaf of `4`) | `0` | `0` | `0` | `0` | `0` | `0` |
+| 3 | `4` (left of root) | `0` | `0` | `0` (`1 != 4`) | `0` (`1 != 4`) | `0` | `0` |
+| 4 | `5` (right leaf of right `5`) | `0` | `0` | `0` | `0` | `0` | `0` |
+| 5 | `5` (right of root) | `0` | `0` | `0` (`null`) | `1` (`5 == 5`) | `1` | `1` |
+| 6 | `5` (root) | `0` | `1` | `0` (`4 != 5`) | `2` (`5 == 5`) | `2` | `2` |
 
-## Approach 2 — Post-order chain report (the repo's version, optimal)
+## Approach 1: Per-Node Path Scan ($O(n^2)$)
+
+Starting from each node, walk downward along equal-value branches to find the longest path passing through that node. This is correct but runs in $O(n^2)$ time on skewed or uniform trees due to repeated traversals.
+
+## Approach 2: Post-Order Chain Report (Optimal)
 
 ```kotlin
 class LongestUnivaluePath {
@@ -88,8 +119,8 @@ public class LongestUnivaluePath {
         int cl = node.left != null && node.left.val == node.val ? left + 1 : 0;
         int cr = node.right != null && node.right.val == node.val ? right + 1 : 0;
 
-        best = Math.max(best, cl + cr);        // bend through me
-        return Math.max(cl, cr);               // straight chain up
+        best = Math.max(best, cl + cr);        // bend through current node
+        return Math.max(cl, cr);               // straight chain upward
     }
 
     /**
@@ -119,8 +150,8 @@ class LongestUnivaluePath {
         int cl = node->left && node->left->val == node->val ? left + 1 : 0;
         int cr = node->right && node->right->val == node->val ? right + 1 : 0;
 
-        best = std::max(best, cl + cr);        // bend through me
-        return std::max(cl, cr);               // straight chain up
+        best = std::max(best, cl + cr);        // bend through current node
+        return std::max(cl, cr);               // straight chain upward
     }
 
 public:
@@ -155,36 +186,85 @@ def longest_univalue_path(root: Optional["TreeNode"]) -> int:
         cl = left + 1 if node.left and node.left.val == node.val else 0
         cr = right + 1 if node.right and node.right.val == node.val else 0
 
-        best = max(best, cl + cr)        # bend through me
-        return max(cl, cr)               # straight chain up
+        best = max(best, cl + cr)        # bend through current node
+        return max(cl, cr)               # straight chain upward
 
     dfs(root)
     return best
 ```
 
 ```rust
-use std::rc::Rc;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    fn longest_univalue_path(&self, root: Option<NodeIndex>) -> i32 {
+        let mut best = 0;
+        self.dfs(root, &mut best);
+        best
+    }
+
+    fn dfs(&self, node: Option<NodeIndex>, best: &mut i32) -> i32 {
+        let Some(idx) = node else { return 0; };
+        let current = &self.nodes[idx];
+
+        let left = self.dfs(current.left, best);
+        let right = self.dfs(current.right, best);
+
+        let left_chain = match current.left {
+            Some(l) if self.nodes[l].val == current.val => left + 1,
+            _ => 0,
+        };
+        let right_chain = match current.right {
+            Some(r) if self.nodes[r].val == current.val => right + 1,
+            _ => 0,
+        };
+
+        *best = (*best).max(left_chain + right_chain);
+        left_chain.max(right_chain)
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
+use std::rc::Rc;
 
 impl Solution {
     /// @param root tree root
     /// @return     length of the longest univalue path (in edges)
     pub fn longest_univalue_path(root: Option<Rc<RefCell<TreeNode>>>) -> i32 {
         fn dfs(node: Option<Rc<RefCell<TreeNode>>>, best: &mut i32) -> i32 {
-            match node {
-                None => 0,
-                Some(n) => {
-                    let left = dfs(n.borrow().left.clone(), best);
-                    let right = dfs(n.borrow().right.clone(), best);
-                    let val = n.borrow().val;
+            let Some(n) = node else { return 0; };
+            let n = n.borrow();
 
-                    let cl = if n.borrow().left.as_ref().is_some_and(|l| l.borrow().val == val) { left + 1 } else { 0 };
-                    let cr = if n.borrow().right.as_ref().is_some_and(|r| r.borrow().val == val) { right + 1 } else { 0 };
+            let left = dfs(n.left.clone(), best);
+            let right = dfs(n.right.clone(), best);
 
-                    *best = (*best).max(cl + cr);   // bend through me
-                    cl.max(cr)                      // straight chain up
-                }
-            }
+            let cl = if n.left.as_ref().is_some_and(|l| l.borrow().val == n.val) {
+                left + 1
+            } else {
+                0
+            };
+            let cr = if n.right.as_ref().is_some_and(|r| r.borrow().val == n.val) {
+                right + 1
+            } else {
+                0
+            };
+
+            *best = (*best).max(cl + cr);
+            cl.max(cr)
         }
 
         let mut best = 0;
@@ -194,39 +274,37 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `root = [5,4,5,1,1,null,5]`.
 
 ```
-dfs(4): children 1,1 (mismatch) -> cl=0, cr=0.  report 0.  best 0.
-dfs(left 5): child 4 (mismatch) -> 0.  report 0.
-dfs(right 5): left null -> 0.  right 5: dfs(5): 0,0 -> report 0.  cr = 0+1 = 1.  best 1.
-  report 1.
-dfs(root 5): left: 4 mismatch -> 0.  right: 5 matches -> cr = 1+1 = 2.
-  best = max(1, 0 + 2) = 2.  report 2.
+dfs(4): children 1, 1 (mismatch) -> cl=0, cr=0, report 0, best=0
+dfs(right 5): left null -> cl=0; right 5 returns 0 and matches -> cr=0+1=1, best=1, report 1
+dfs(root 5): left 4 mismatches -> cl=0; right 5 matches -> cr=1+1=2
+  best = max(1, 0 + 2) = 2, report 2
 
-Output: 2 ✓
+Output: 2
 ```
 
-The chain accounting: the right 5's child 5 gives `cr = 1` at the right 5, which the root 5 extends to `cr = 2` — a straight 5→5→5 chain of 2 edges. The `cl + cr` bend candidate (e.g. a node with matching children on both sides) would capture paths through a middle node.
+The right child `5` receives `cr = 1` from its right child `5`, and the root `5` extends that chain to `cr = 2`, forming the straight `5 -> 5 -> 5` path of 2 edges. When a node has matching children on both sides, the `cl + cr` candidate records the bent path through that node.
 
 ## Complexity
 
-**Time.** Each node once:
+**Time.** Each node is visited once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion:
+**Space.** Recursion stack proportional to tree height $h$:
 
 $$
 S(n) = O(h)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Binary Tree Maximum Path Sum** ([5.4](binary-tree-maximum-path-sum.md)) — the same global-best/bend-vs-straight structure with sums.
-- **Diameter Of Binary Tree** ([5.10](diameter-of-binary-tree.md)) — the same post-order, counting edges without the value condition.
-- **Interview follow-up:** "Why does the upward return differ from the best?" A parent's chain must be straight — a bent path through a child can't extend upward. The return is the *usable* (straight) length; the global best separately considers the unusable-but-valid bend. Two values, two purposes.
+- **Binary Tree Maximum Path Sum** ([5.4](binary-tree-maximum-path-sum.md)): uses the same separation between a bent global-best candidate and a straight upward return, aggregating sums rather than edge counts.
+- **Diameter of Binary Tree** ([5.10](diameter-of-binary-tree.md)): applies the same post-order edge-counting structure without the equal-value constraint.
+- **Follow-up question:** "Why does the upward return value differ from the global best?" A parent can only extend a straight downward chain from a child; a path that already bends at a child cannot continue upward without forming a three-way branch. Separating the usable straight return from the global bent candidate keeps both quantities exact.

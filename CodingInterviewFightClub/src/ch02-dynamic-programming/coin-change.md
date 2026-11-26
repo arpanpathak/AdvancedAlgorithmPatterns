@@ -1,13 +1,13 @@
 # 2.16 Coin Change
 
-> **Source:** [`src/main/kotlin/array/dp/CoinChange.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/dp/CoinChange.kt) (+ `CoinChangeBottomUp.kt`, `CoinChange_II.kt`, `CoinChangeBFS.kt` — four repo implementations)
+> **Source:** [`src/main/kotlin/array/dp/CoinChange.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/dp/CoinChange.kt) (alongside `CoinChangeBottomUp.kt`, `CoinChange_II.kt`, and `CoinChangeBFS.kt`)
 > **Pattern:** unbounded-knapsack minimization · **Core page**
 
 ## The Problem
 
-Given `coins` (denominations, unlimited supply) and an `amount`, return the **fewest coins** that make that amount, or `-1`.
+Given an array `coins` of distinct positive denominations (each available in unlimited supply) and a non-negative integer `amount`, return the **minimum number of coins** required to form `amount`, or `-1` if `amount` cannot be formed by any combination of the given denominations.
 
-- Constraints: $1 \le$ coins ≤ 12; amount ≤ 10⁴; coin values ≤ 2³¹.
+- Constraints: $1 \le |\text{coins}| \le 12$; $0 \le \text{amount} \le 10^4$; $1 \le \text{coins}[i] \le 2^{31} - 1$.
 
 ## Examples
 
@@ -16,25 +16,66 @@ Input:  coins = [1,2,5], amount = 11   -> Output: 3   (5 + 5 + 1)
 Input:  coins = [2], amount = 3        -> Output: -1  (impossible)
 ```
 
-## Intuition — `dp[a]` = fewest coins for amount a; every coin is one more step
+<figure>
+<img src="../figures/ch02_coin_change.svg" alt="Coin Change diagram"/>
+</figure>
 
-The classic unbounded-knapsack minimization. Define `dp[a]` = minimum coins to make exactly `a`. The last coin chosen is some `c ≤ a`, so:
+## Intuition: Unbounded-Knapsack Minimization and Equivalent Formulations
+
+### Why Exhaustive Search and Greedy Selection Fail
+
+Exploring every sequence of coin additions recursively forms a branching tree of depth up to $A = \text{amount}$ and branching factor $C = |\text{coins}|$, yielding $O(C^A)$ calls in the worst case because identical intermediate amounts are recomputed exponentially many times.
+
+A greedy heuristic that repeatedly subtracts the largest denomination not exceeding the remaining amount succeeds on canonical currency systems (such as `{1, 5, 10, 25}`) but fails on arbitrary denominations. For `coins = [1, 3, 4]` and `amount = 6`, greedy selection chooses `4 + 1 + 1` (three coins), whereas `3 + 3` reaches the target in two coins. Even more severely, for `coins = [2, 5]` and `amount = 6`, greedy selection takes `5` and becomes stranded at remainder `1`, incorrectly reporting impossibility when `2 + 2 + 2` is valid.
+
+### Optimal Substructure and Minimal Sufficient State
+
+Coin Change is the canonical minimization instance of the unbounded knapsack problem. Suppose an optimal multiset of coins sums to `a` and contains denomination $c$. Removing one copy of $c$ leaves a multiset summing to `a - c` that must itself be optimal for `a - c`; otherwise, replacing it with a smaller multiset for `a - c` would strictly improve the solution for `a`. Therefore, the current remaining amount `a` is the minimal sufficient state.
+
+Define `dp[a]` as the fewest coins required to sum exactly to `a`, with base case `dp[0] = 0` (zero coins are needed to form amount zero). Because the final coin added to reach `a` must be some denomination $c \in \text{coins}$ with $c \le a$, optimal substructure yields the recurrence:
 
 $$
-dp[a] = 1 + \min_{c \in coins,\; c \le a} dp[a - c]
+dp[a] = 1 + \min_{c \in \text{coins},\; c \le a} dp[a - c]
 $$
 
-**Top-down** (the repo's `CoinChange.kt`): `coinChange(amount)` recurses on `amount - coin`; the `dp` array is the memo. **Bottom-up** (`CoinChangeBottomUp.kt` / `coinChangeCleanAf`): fill `dp[1..amount]` in order — every subproblem's answer is already computed because `a - c < a`. Both are the [2.4](zero-one-knapsack.md) unbounded shape; the difference is max-value → min-count.
+Both top-down memoization (`CoinChange.kt`) and bottom-up tabulation (`CoinChangeBottomUp.kt` / `coinChangeCleanAf`) evaluate this exact relation. In the bottom-up formulation, computing `dp[1..amount]` in ascending order guarantees that every prerequisite subproblem `dp[a - c]` has already been finalized because $a - c < a$. Structurally, this mirrors the unbounded knapsack template of [2.5](unbounded-knapsack.md), substituting minimum coin count for maximum value.
 
-**The `amount + 1` sentinel** — `dp` initialized to `amount + 1` (an impossible count) makes "can't reach" self-evident: if `dp[amount]` is still the sentinel, return `-1`. No separate visited bookkeeping.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+Every reachable amount <code>a</code> satisfies <code>dp[a] = 1 + min(dp[a - c])</code> over all denominations <code>c &lt;= a</code>. Sweeping <code>a</code> in ascending order from <code>1</code> to <code>amount</code> evaluates every subproblem in topological order of the implicit directed acyclic graph where each coin defines a unit-weight edge <code>x -&gt; x + c</code>.
+</div>
 
-**The BFS variant** (`CoinChangeBFS.kt`) — each "amount" is a node, each coin an edge `a → a - c`; the first time `0` is reached gives the fewest coins. Same complexity, a different mental model.
+**Shortest-path equivalence (`CoinChangeBFS.kt`):** Modeling each intermediate sum $x \in [0, \text{amount}]$ as a vertex and each coin addition $x \to x + c$ as a unit-weight directed edge transforms the minimization problem into an unweighted single-source shortest-path query from `0` to `amount`. Breadth-first search therefore discovers the optimal coin count on the first visit to `amount` with the same asymptotic worst-case complexity.
 
-## Approach 1 — Greedy (fails!)
+### State Progression Table
 
-Take the largest coin first: `[1,3,4], amount = 6` → greedy picks 4+1+1 (3 coins); optimal is 3+3 (2). Coin systems aren't canonical — this is the [11.0](../ch11-greedy/pattern-primer.md) greedy-fails red flag.
+For `coins = [1, 2, 5]` and `amount = 11`, initializing `dp[0] = 0` and `dp[1..11] = 12` (the sentinel `amount + 1`) yields the following step-by-step table:
 
-## Approach 2 — Bottom-up DP (the repo's versions, optimal)
+| Amount `i` | Candidate `c = 1` (`dp[i-1]+1`) | Candidate `c = 2` (`dp[i-2]+1`) | Candidate `c = 5` (`dp[i-5]+1`) | Final `dp[i]` | Optimal Composition |
+|---|---|---|---|---|---|
+| 0 | base | base | base | **0** | `{}` |
+| 1 | `0 + 1 = 1` | skipped (`2 > 1`) | skipped (`5 > 1`) | **1** | `1` |
+| 2 | `1 + 1 = 2` | `0 + 1 = 1` | skipped | **1** | `2` |
+| 3 | `1 + 1 = 2` | `1 + 1 = 2` | skipped | **2** | `2 + 1` |
+| 4 | `2 + 1 = 3` | `1 + 1 = 2` | skipped | **2** | `2 + 2` |
+| 5 | `2 + 1 = 3` | `2 + 1 = 3` | `0 + 1 = 1` | **1** | `5` |
+| 6 | `1 + 1 = 2` | `2 + 1 = 3` | `1 + 1 = 2` | **2** | `5 + 1` |
+| 7 | `2 + 1 = 3` | `1 + 1 = 2` | `1 + 1 = 2` | **2** | `5 + 2` |
+| 8 | `2 + 1 = 3` | `2 + 1 = 3` | `2 + 1 = 3` | **3** | `5 + 2 + 1` |
+| 9 | `3 + 1 = 4` | `2 + 1 = 3` | `2 + 1 = 3` | **3** | `5 + 2 + 2` |
+| 10 | `3 + 1 = 4` | `3 + 1 = 4` | `1 + 1 = 2` | **2** | `5 + 5` |
+| 11 | `2 + 1 = 3` | `3 + 1 = 4` | `2 + 1 = 3` | **3** | `5 + 5 + 1` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+Initialize unreachable entries to <code>amount + 1</code> rather than <code>Int.MAX_VALUE</code> in the bottom-up loop: because every denomination is at least <code>1</code>, no valid solution uses more than <code>amount</code> coins, so <code>amount + 1</code> is strictly unreachable while remaining safe from 32-bit signed integer overflow when computing <code>dp[i - c] + 1</code>. Guard every transition with <code>coin &lt;= i</code> because denominations may reach <code>2^31 - 1</code>, and handle <code>amount == 0</code> by returning <code>0</code>.
+</div>
+
+## Approach 1: Greedy Coin Selection (Incorrect)
+
+Selecting the largest denomination not exceeding the remaining amount fails on non-canonical coin systems. For example, given `coins = [1, 3, 4]` and `amount = 6`, greedy selection chooses `4 + 1 + 1` (three coins), whereas the optimal solution is `3 + 3` (two coins). As analyzed in [11.0](../ch11-greedy/pattern-primer.md), the absence of the greedy-choice property necessitates dynamic programming or shortest-path search.
+
+## Approach 2: Bottom-Up Dynamic Programming (Optimal)
 
 ```kotlin
 class CoinChange {
@@ -147,21 +188,21 @@ impl Solution {
 }
 ```
 
-> **Sources:** [`src/main/kotlin/array/dp/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/array/dp) — `CoinChange.kt`, `CoinChangeBottomUp.kt`, `CoinChangeBFS.kt`, `CoinChange_II.kt`, `CoinChange_II_BottomUp.kt`
-> **Pattern:** variant gallery — one problem, four engines ([2.16](../ch02-dynamic-programming/coin-change.md) covers the bottom-up winner)
+> **Sources:** [`src/main/kotlin/array/dp/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/array/dp) (`CoinChange.kt`, `CoinChangeBottomUp.kt`, `CoinChangeBFS.kt`, `CoinChange_II.kt`, `CoinChange_II_BottomUp.kt`)
+> **Pattern:** variant gallery covering four algorithmic formulations of the same state space
 
-### The family map
+### Implementation Family Overview
 
-| File | Engine | What it proves |
+| File | Engine | Algorithmic Property Illustrated |
 |---|---|---|
-| `CoinChange.kt` | memoized top-down + `coinChangeCleanAf` bottom-up | both spellings, one file |
-| `CoinChangeBottomUp.kt` | bottom-up + a functional `forEach` flavor | the table fill in filter-min style |
-| `CoinChangeBFS.kt` | **BFS over amounts** | "fewest coins" is a shortest-path problem |
-| `CoinChange_II.kt` / `_BottomUp.kt` | ways-counting DP | the *counting* twin ([2.16](../ch02-dynamic-programming/coin-change.md) variants) |
+| `CoinChange.kt` | Memoized top-down and `coinChangeCleanAf` bottom-up | Equivalence of top-down and bottom-up recurrences |
+| `CoinChangeBottomUp.kt` | Bottom-up table with functional `forEach` style | Declarative filter-and-minimize table sweep |
+| `CoinChangeBFS.kt` | **Breadth-first search over amounts** | Reduction of minimum coin count to unweighted shortest path |
+| `CoinChange_II.kt` / `_BottomUp.kt` | Ways-counting dynamic programming | Counting twin replacing `min` with summation |
 
-### The BFS surprise: `CoinChangeBFS.kt`
+### Shortest-Path Formulation: `CoinChangeBFS.kt`
 
-The coolest of the four: "fewest coins to reach `amount`" is exactly "shortest path from `0` to `amount` in a graph where each coin is an edge `x → x + coin`". BFS finds it in `O(amount · coins)`:
+Minimizing the number of coins needed to reach `amount` is equivalent to finding the shortest path from vertex `0` to vertex `amount` in an implicit directed graph where each coin defines an edge `x -> x + coin`. Level-order breadth-first search explores states in non-decreasing order of coin count and terminates in $O(\text{amount} \cdot |\text{coins}|)$ worst-case time:
 
 ```kotlin
 fun coinChangeBFS(coins: IntArray, amount: Int): Int {
@@ -188,13 +229,13 @@ fun coinChangeBFS(coins: IntArray, amount: Int): Int {
 }
 ```
 
-**Why it's correct:** every path from 0 to `amount` uses `k` edges = `k` coins, and BFS finds the minimum hop count. **Why `visited`?** Amounts are re-reachable many ways (`0+1+1` vs `0+2`); the first visit is the fewest coins, so revisits are pruned — same as [6.14](../ch06-graphs/rotting-oranges.md)'s `fresh == INF` guard. The `steps` counter with `repeat(queue.size)` is the [5.2](../ch05-trees/binary-tree-level-order-traversal.md) level fence.
+**Correctness and pruning:** Every path of length $k$ from `0` to `amount` corresponds to a multiset of $k$ coins summing to `amount`, and breadth-first search expands vertices in strictly non-decreasing order of hop count. The `visited` set prunes redundant arrivals at intermediate sums (for instance, reaching `2` via `0 + 2` before `0 + 1 + 1`), mirroring the visited guard in [6.14](../ch06-graphs/rotting-oranges.md). Tracking `steps` alongside `repeat(queue.size)` enforces level boundaries in the same manner as [5.2](../ch05-trees/binary-tree-level-order-traversal.md).
 
-**When to reach for it in an interview:** when the problem is *phrased* as reachability ("can you make the amount? what's the minimum number of coins?") — the graph framing is a different intuition that some interviewers love, and it pairs beautifully with the DP as "two views of the same recurrence".
+**Relationship to dynamic programming:** When the problem is framed as reachability or minimum transformation steps, the graph formulation provides a complementary perspective to bottom-up tabulation and often terminates earlier in practice when `amount` is reachable in a small number of large-denomination steps.
 
-### The counting twin: `CoinChange_II.kt`
+### The Counting Twin: `CoinChange_II.kt`
 
-"Number of ways" flips the recurrence from `min` to `sum`, and the **loop order matters** — coins outer, amounts inner makes each combination counted once:
+Counting the number of distinct combinations replaces the `min` operator with summation, and the loop order becomes critical: placing the coin loop on the outside and the amount loop on the inside ensures that each multiset combination is counted exactly once:
 
 ```kotlin
 // CoinChange_II.kt (bottom-up counting)
@@ -211,9 +252,9 @@ fun change(amount: Int, coins: IntArray): Int {
 }
 ```
 
-The coin-outer loop is the classic "count combinations vs permutations" distinction ([2.6](../ch02-dynamic-programming/partition-equal-subset-sum.md)'s ascending-vs-descending discussion is this exact subtlety). `dp[0] = 1` seeds the empty combination.
+Placing the coin loop outside separates combination counting from permutation counting, echoing the loop-direction invariant analyzed in [2.6](../ch02-dynamic-programming/partition-equal-subset-sum.md). Initializing `dp[0] = 1` represents the unique empty combination summing to zero.
 
-### The top-down in the same file: `CoinChange.kt`
+### Top-Down Memoization: `CoinChange.kt`
 
 ```kotlin
 class CoinChange {
@@ -243,9 +284,9 @@ class CoinChange {
 }
 ```
 
-The `Int.MAX_VALUE` sentinel marks "unreachable"; the `.also { dp[amount] = it }` memoizes on every return path (including the base cases — harmless). The `-1` sentinel in the public wrapper distinguishes "impossible" from "0 coins".
+Here `Int.MAX_VALUE` serves as the unreachable sentinel, and `.also { dp[amount] = it }` records the computed value in the cache on every return path (including the base case). The public wrapper translates `Int.MAX_VALUE` into `-1` so that an impossible target is unambiguously distinguished from the zero-coin base case.
 
-### Dry run (BFS)
+### Dry Run (BFS)
 
 **Input:** `coins = [1,2,5]`, `amount = 11`.
 
@@ -256,10 +297,10 @@ steps=2: 1 -> 2(seen),3,6.  2 -> 3(seen),4,7.  5 -> 6(seen),7(seen),10.  queue=[
 steps=3: 3 -> 4(seen),5(seen),8.  6 -> 7(seen),8(seen),11 == amount -> return 3 ✓
 ```
 
-BFS finds 11 at depth 3 (5+5+1) — the `visited` set keeps the frontier small (amounts reached cheaply are never re-expanded). The DP and BFS agree: fewest coins = 3.
+Breadth-first search reaches `11` at depth `3` (corresponding to `5 + 5 + 1`). The `visited` set bounds the frontier by preventing any previously discovered sum from being re-expanded at a strictly larger coin count. Both BFS and dynamic programming converge on the optimal count of `3`.
 
 
-## Dry run
+## Dry Run (Bottom-Up DP)
 
 **Input:** `coins = [1,2,5]`, `amount = 11`.
 
@@ -276,24 +317,24 @@ dp[11] = min(1+dp[10],1+dp[9],1+dp[6]) = min(3,4,3) = 3.
 Output: 3 ✓   (5 + 5 + 1)
 ```
 
-The `min` over coins is the whole algorithm: each `dp[i]` re-uses the best answer for `i - c`, and the sentinel `12` never propagates into reachable cells. `coins = [2], amount = 3` → `dp[3]` stays the sentinel → `-1` ✓.
+Each entry `dp[i]` queries already-computed states `dp[i - c]`, and the sentinel value `12` never overrides a reachable count. On an impossible instance such as `coins = [2], amount = 3`, `dp[3]` remains equal to the sentinel `4` and the wrapper returns `-1`.
 
 ## Complexity
 
-**Time.** Amount × coins:
+**Time.** Let $A = \text{amount}$ and $C = |\text{coins}|$. Each of the $A$ target subproblems examines all $C$ denominations:
 
 $$
 T(A, C) = O(A \cdot C)
 $$
 
-**Space.** The dp array:
+**Space.** The one-dimensional table (or the BFS queue and visited set) stores at most $A + 1$ entries:
 
 $$
 S(A) = O(A)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Coin Change II** (`array/dp/CoinChange_II.kt`, also `CoinChange_II_BottomUp.kt`) — count the *ways* instead of the minimum: `dp[c] += dp[c - coin]` with the coin loop outside (order matters — see the [2.6](partition-equal-subset-sum.md) ascending-vs-descending discussion).
-- **Minimum Number Of Refueling Stops** ([11.7](../ch11-greedy/minimum-number-of-refueling-stops.md)) — the greedy twin: reachability with a max-heap instead of a table.
-- **Interview follow-up:** "Why does the coin loop need the `coin <= i` guard?" `dp[i - coin]` would index below 0 for a coin larger than the current amount — the guard is the bounds check that keeps the recurrence valid. (And why greedy fails: `[1,3,4], 6` → 4+1+1 vs 3+3, because non-canonical systems break the "largest-first" assumption.)
+- **Coin Change II ([2.30](coin-change-ii.md)):** Counts the total number of combinations rather than minimizing coin count, using `dp[c] += dp[c - coin]` with the coin loop outside to prevent permutation overcounting (consistent with the loop-ordering analysis in [2.6](partition-equal-subset-sum.md)).
+- **Minimum Number of Refueling Stops ([11.7](../ch11-greedy/minimum-number-of-refueling-stops.md)):** Solves a related minimum-count reachability problem where a max-heap greedy strategy suffices because fuel can be retroactively drawn from any previously passed station.
+- **Bounds Guard and Non-Canonical Systems:** The condition `coin <= i` prevents negative array indexing on `dp[i - coin]` when a denomination exceeds the current subproblem amount. Furthermore, greedy selection fails whenever the denomination set is non-canonical, as demonstrated by `coins = [1, 3, 4]` and `amount = 6`, where `4 + 1 + 1` is strictly suboptimal relative to `3 + 3`.

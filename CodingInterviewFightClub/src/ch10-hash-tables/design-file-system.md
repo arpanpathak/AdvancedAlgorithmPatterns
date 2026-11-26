@@ -1,13 +1,16 @@
 # 10.32 Design File System
 
-> **Source**: [`src/main/kotlin/hashtable/DesignFileSystem.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/hashtable/DesignFileSystem.kt)
-> **Pattern**: trie-lite path map · **Core page**
+> **Source:** [`src/main/kotlin/hashtable/DesignFileSystem.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/hashtable/DesignFileSystem.kt)
+> **Pattern:** path hash map · **Core page**
 
 ## The Problem
 
-`createPath(path, value)` (parent must exist) and `get(path)`.
+Design an in-memory file system supporting two operations:
 
-- Constraints: ≤ 10⁴ calls.
+- `createPath(path, value)`: creates a new absolute path associated with `value` and returns `true`, provided `path` does not already exist and its immediate parent path already exists (or `path` is a top-level path such as `"/a"`). Returns `false` otherwise.
+- `get(path)`: returns the integer value associated with `path`, or `-1` if `path` does not exist.
+
+- Constraints: at most $10^4$ calls.
 
 ## Examples
 
@@ -17,7 +20,39 @@
 -> [null,true,1,true,2]
 ```
 
-## Intuition — a map of paths; creation needs the parent present
+<figure>
+<img src="../figures/ch10_design_file_system.svg" alt="Design File System diagram"/>
+</figure>
+
+## Intuition: Path-to-Value Map with Parent Verification
+
+Storing created entries in a flat list and scanning linearly on every `createPath` or `get` call degrades to $O(n \cdot L)$ per operation for $n$ stored paths of length $L$, totaling $O(n^2 L)$ across $10^4$ calls. Building an explicit component-level tree (trie) achieves $O(L)$ time per operation, but requires splitting strings into path components, allocating intermediate hash-map nodes at every directory level, and walking pointer chains on every query.
+
+When the interface supports only exact-path insertion and lookup (without directory listing or subtree deletion), the hierarchy invariant can be enforced without a tree structure. Because every valid path must be inserted after its immediate parent, induction on path depth guarantees that a path's full ancestor chain already exists if and only if its **immediate parent prefix** (the substring preceding the final `'/'`) is present in the hash map. Storing the full path string as the key in a single `HashMap<String, Int>` collapses both parent verification and value retrieval to direct hash-table lookups of $O(L)$ time.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+By induction on directory depth, checking that the immediate parent prefix `parent = path[0 .. lastIndexOf('/'))` exists in a full-path hash map is both necessary and sufficient to preserve prefix-closed tree validity. Top-level paths such as `"/a"` yield an empty parent prefix `""`, which represents the implicit root directory and is always valid.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Root and duplicate guards</span>
+
+Extracting the substring before the final `'/'` returns `""` for both `"/a"` (a valid top-level path) and `"/"` (the root itself, which cannot be created). Explicitly rejecting `path == "/"` and already-existing keys (`path in fileSystem`) before checking `parentPath` prevents overwriting stored values or inserting the bare root.
+
+</div>
+
+**State progression on `createPath("/a", 1)`, `createPath("/a/b", 2)`, `createPath("/c/d", 3)`, `createPath("/a", 4)`, `get("/a/b")`:**
+
+| Operation | Extracted `parentPath` | Validation check | Return | `fileSystem` state |
+| :--- | :--- | :--- | :---: | :--- |
+| `createPath("/a", 1)` | `""` | Not present; empty parent (root) valid | `true` | `{"/a": 1}` |
+| `createPath("/a/b", 2)` | `"/a"` | Not present; `"/a"` exists in map | `true` | `{"/a": 1, "/a/b": 2}` |
+| `createPath("/c/d", 3)` | `"/c"` | `"/c"` absent from map | `false` | `{"/a": 1, "/a/b": 2}` |
+| `createPath("/a", 4)` | N/A | `"/a"` already exists in map | `false` | `{"/a": 1, "/a/b": 2}` |
+| `get("/a/b")` | N/A | Key found in map | `2` | `{"/a": 1, "/a/b": 2}` |
 
 ```kotlin
 fun createPath(path: String, value: Int): Boolean {
@@ -34,7 +69,7 @@ fun createPath(path: String, value: Int): Boolean {
 fun get(path: String): Int = fileSystem[path] ?: -1
 ```
 
-## Approach 1 — Path map (the repo's version, optimal)
+## Approach 1: Path Hash Map (Optimal)
 
 ```kotlin
 class DesignFileSystem {
@@ -161,16 +196,22 @@ struct FileSystem {
 }
 
 impl FileSystem {
-    fn new() -> Self { Self { map: HashMap::new() } }
+    fn new() -> Self {
+        Self { map: HashMap::new() }
+    }
 
     /// @param path  absolute path
     /// @param value assigned value
     /// @return      true if created
     fn create_path(&mut self, path: String, value: i32) -> bool {
-        if self.map.contains_key(&path) || path == "/" { return false; }
+        if self.map.contains_key(&path) || path == "/" {
+            return false;
+        }
 
-        let parent = path.rsplit_once('/').map(|(p, _)| p.to_string()).unwrap_or_default();
-        if !parent.is_empty() && !self.map.contains_key(&parent) { return false; }
+        let parent = path.rsplit_once('/').map_or("", |(p, _)| p);
+        if !parent.is_empty() && !self.map.contains_key(parent) {
+            return false;
+        }
 
         self.map.insert(path, value);
         true
@@ -179,14 +220,14 @@ impl FileSystem {
     /// @param path absolute path
     /// @return     value or -1
     fn get(&self, path: String) -> i32 {
-        self.map.get(&path).copied().unwrap_or(-1)
+        self.map.get(&path).map_or(-1, |&v| v)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example.
+**Input:** the example sequence.
 
 ```
 create /a: parent "" -> ok.  get /a: 1.
@@ -196,18 +237,18 @@ create /a: exists -> false ✓
 
 ## Complexity
 
-**Time.** O(path length) per op:
+**Time.** Proportional to path length $L$ for hashing and substring extraction per operation:
 
 $$
 T = O(L)
 $$
 
-**Space.** The map:
+**Space.** Proportional to the total length of all stored paths (or $O(n)$ entries for bounded path length):
 
 $$
 S = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why the parent check?" The problem's contract requires parent-first creation — the map lookup enforces it in O(1), unlike a real trie.
+- **Parent-existence contract:** Because the interface requires parent-first creation, checking the parent prefix in the hash map enforces the invariant in a single lookup without traversing a component-level trie. A trie becomes advantageous when directory listing or prefix deletion is also required.

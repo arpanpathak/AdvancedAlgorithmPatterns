@@ -1,13 +1,13 @@
 # 14.5 H-Index
 
 > **Source:** [`src/main/kotlin/sorting/HIndex.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/sorting/HIndex.kt)
-> **Pattern:** sort + scan · **Core page**
+> **Pattern:** sort and scan · **Core page**
 
 ## The Problem
 
-Given an array `citations` where `citations[i]` is the citation count of paper `i`, return the **h-index**: the largest `h` such that **at least `h` papers have at least `h` citations**.
+Given an array `citations` where `citations[i]` denotes the citation count of paper `i`, return the researcher's **h-index**: the largest integer `h` such that **at least `h` papers have at least `h` citations**.
 
-- Constraints: $1 \le n \le 5000$; $0 \le citations[i] \le 1000$.
+- Constraints: $1 \le n \le 5000$; $0 \le \text{citations}[i] \le 1000$.
 
 ## Examples
 
@@ -16,23 +16,48 @@ Input:  citations = [3,0,6,1,5]   -> Output: 3   (papers with >= 3 citations: 3,
 Input:  citations = [1,3,1]       -> Output: 1
 ```
 
-## Intuition — sort descending, then "rank vs citations" is the check
+<figure>
+<img src="../figures/ch14_h_index.svg" alt="H-Index diagram"/>
+</figure>
 
-Sort descending. Now `citations[i]` is the citation count of the `i+1`-th most-cited paper, and the h-index definition becomes a single scan:
+## Intuition: Descending Sort and Boundary Scan
 
-> `h` is the largest value where `citations[i] >= i + 1` still holds.
+Testing each candidate threshold $h \in \{0, 1, \dots, n\}$ directly by scanning the unsorted array to count how many papers satisfy `citations[j] >= h` requires $O(n^2)$ time. The bottleneck is that an unsorted array scatters high-citation papers across arbitrary indices.
 
-Walk the sorted array; the first position where `citations[i] < i + 1` breaks the run — and the answer is `i` (that many papers met the bar). If no break, every paper clears the bar, and the answer is `n`.
+Sorting `citations` in **descending order** converts this global counting predicate into a single local boundary condition. Once sorted non-increasingly, index `i` holds the $(i + 1)$-th most-cited paper, and every preceding paper `0..i - 1` has at least `citations[i]` citations. Consequently:
+- At least `i + 1` papers have at least `i + 1` citations **if and only if** `citations[i] >= i + 1`.
+- The sequence of values `citations[i]` is non-increasing while the required threshold `i + 1` is strictly increasing, so the predicate `citations[i] >= i + 1` flips from true to false **at most once**.
 
-**Why does the sorted scan capture the definition?** "At least h papers with ≥ h citations" — in descending order, that's "the first h papers all have ≥ h citations". The scan finds the largest such h by checking the boundary position where the requirement fails: papers `0..i-1` have ≥ i citations, paper `i` doesn't.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why not test all h?** You *could* binary search h or count frequencies (the counting variant, $O(n + \text{max citation})$). The sort-then-scan is the simplest correct shape; the counting version is the "no sort needed" optimization when citations are bounded (≤ 1000 here, so `O(n + 1000)` counting beats `O(n log n)`).
+In descending citation order, the first index `i` where `citations[i] < i + 1` marks the exact crossing point: the `i` papers at indices `0..i - 1` each have at least `i` citations, while no larger $h$ is feasible. The h-index is therefore `i` (or `n` if every paper satisfies the inequality).
 
-## Approach 1 — Count frequencies (O(n + maxC))
+</div>
 
-`count[c]` = papers with exactly c citations; walk from max down accumulating papers ≥ h: $O(n + \text{maxC})$, no sort. The "values are bounded" optimization worth mentioning.
+For `citations = [3, 0, 6, 1, 5]`, sorting descending yields `[6, 5, 3, 1, 0]`:
 
-## Approach 2 — Sort descending + scan (the repo's version, optimal)
+| Index `i` | Paper Count `i + 1` | `citations[i]` | Predicate `citations[i] >= i + 1` | Best Valid $h$ |
+|-----------|---------------------|----------------|-----------------------------------|----------------|
+| `0` | `1` | `6` | `6 >= 1` (true) | `1` |
+| `1` | `2` | `5` | `5 >= 2` (true) | `2` |
+| `2` | `3` | `3` | `3 >= 3` (true) | `3` |
+| `3` | `4` | `1` | `1 >= 4` (false) | **Stop -> return `3`** |
+
+<div class="callout warn">
+<span class="label">Boundary traps</span>
+
+Two off-by-one errors commonly occur here: comparing `citations[i] < i` instead of `citations[i] < i + 1` (forgetting that index `i` represents the $(i + 1)$-th paper), and forgetting the post-loop fallback `return citations.size` when all papers satisfy `citations[i] >= i + 1` (for example, `[10, 10, 10]` has h-index `3`).
+
+</div>
+
+**Linear-time trade-off.** Because $h \le n$, clamping citation counts above $n$ to $n$ permits a counting-sort bucket pass in $O(n)$ time and $O(n)$ space, whereas descending sort-and-scan runs in $O(n \log n)$ time and $O(1)$ auxiliary space.
+
+## Approach 1: Counting Frequencies ($O(n + \text{maxC})$ or $O(n)$)
+
+Record `count[min(c, n)]` for each citation count `c`, then accumulate paper counts from `n` downward until the running total is at least the current threshold $h$. This achieves $O(n)$ time and $O(n)$ auxiliary space without sorting.
+
+## Approach 2: Descending Sort and Scan
 
 ```kotlin
 class HIndex {
@@ -116,21 +141,19 @@ def h_index(citations: list[int]) -> int:
 impl Solution {
     /// @param citations citations[i] = citation count of paper i
     /// @return         the h-index
-    pub fn h_index(citations: Vec<i32>) -> i32 {
-        let mut citations = citations;
-        citations.sort_unstable_by(|a, b| b.cmp(a));   // descending
+    pub fn h_index(mut citations: Vec<i32>) -> i32 {
+        citations.sort_unstable_by(|a, b| b.cmp(a));
 
-        for (i, &c) in citations.iter().enumerate() {
-            if c < (i + 1) as i32 {
-                return i as i32;             // papers 0..i-1 met the bar
-            }
-        }
-        citations.len() as i32               // every paper met the bar
+        citations
+            .iter()
+            .enumerate()
+            .find(|&(i, &c)| c < (i + 1) as i32)
+            .map_or(citations.len(), |(i, _)| i) as i32
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `citations = [3,0,6,1,5]`.
 
@@ -139,24 +162,24 @@ sorted descending: [6,5,3,1,0]
 i=0: 6 >= 1 ok.  i=1: 5 >= 2 ok.  i=2: 3 >= 3 ok.  i=3: 1 >= 4? NO -> return 3 ✓
 ```
 
-Check the definition against the answer: h=3 means "≥3 papers with ≥3 citations" — papers with citations 6,5,3 (three of them) ✓. And h=4 fails: only 3 papers have ≥4 citations. The first failed check (`1 < 4`) is exactly where the definition stops holding.
+Verifying against the definition: $h = 3$ holds because three papers (`6, 5, 3`) have at least $3$ citations, whereas $h = 4$ fails because only two papers have at least $4$ citations. The first failed check (`1 < 4` at `i = 3`) pinpoints the exact transition.
 
 ## Complexity
 
-**Time.** Sort dominates:
+**Time.** Sorting dominates the subsequent linear scan:
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** In-place sort:
+**Space.** In-place sorting (for primitive arrays or `Vec`):
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Counting version** — with citations ≤ 1000, count frequencies and walk backward accumulating: $O(n + \text{maxC})$, no sort. Mention when values are bounded.
-- **H-Index II** — the *sorted* input version: binary search for the boundary in $O(\log n)$.
-- **Interview follow-up:** "Why is the boundary check `citations[i] < i + 1` the whole problem?" After sorting descending, the condition "the first i papers have ≥ i citations" is checked at exactly one position — paper i is the first one *failing* the bar, so the count of passing papers is i. The sort converts a counting question into a boundary scan.
+- **Linear-Time Counting Variant:** Clamping values above `n` to `n` allows a frequency array of length `n + 1` and a reverse cumulative scan in $O(n)$ time and $O(n)$ space.
+- **H-Index II (Pre-Sorted Input):** When `citations` is already sorted in ascending order, binary search locates the threshold index where `citations[mid] >= n - mid` in $O(\log n)$ time.
+- **Structural Reduction:** Sorting converts a global counting predicate ("at least $h$ elements $\ge h$") into a single monotonic boundary test (`citations[i] < i + 1`).

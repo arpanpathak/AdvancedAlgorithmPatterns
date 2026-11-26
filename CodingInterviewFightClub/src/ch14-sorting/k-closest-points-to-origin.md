@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given `points[i] = [x, y]`, return the `k` closest points to the origin `(0,0)` (Euclidean distance, any order).
+Given an array of planar coordinates `points[i] = [x, y]` and an integer `k`, return the `k` points closest to the origin `(0, 0)` by Euclidean distance, in any order.
 
 - Constraints: $1 \le k \le n \le 10^4$.
 
@@ -16,24 +16,50 @@ Input:  points = [[1,3],[-2,2]], k = 1
 Output: [[-2,2]]     (distance sqrt(8) vs sqrt(5))
 
 Input:  points = [[3,3],[5,-1],[-2,4]], k = 2
-Output: [[3,3],[-2,4]]   (distances sqrt(18), sqrt(26), sqrt(20) — two smallest)
+Output: [[3,3],[-2,4]]   (distances sqrt(18), sqrt(26), sqrt(20); two smallest)
 ```
 
-## Intuition — the [14.2](kth-largest-element.md) loop, re-keyed
+<figure>
+<img src="../figures/ch14_k_closest_points_to_origin.svg" alt="K Closest Points To Origin diagram"/>
+</figure>
 
-The k *closest* points are the k *smallest* by distance — so this is the same quickselect skeleton, with the partition key being **squared distance** (`x² + y²`, no sqrt needed since comparison order is preserved) and the target being index `k - 1`.
+## Intuition: Quickselect Keyed by Squared Distance
 
-The repo's loop narrows until the k-th point is at its final position, then returns `points.copyOfRange(0, K)` — the first k elements are *guaranteed* to be the k closest (all ≤ pivot ≤ the rest) even though their internal order is arbitrary.
+Sorting all $n$ points by distance and returning the first $k$ requires $O(n \log n)$ time, performing unnecessary ordering work inside both the top-$k$ set and the discarded $n - k$ tail. Because the problem permits returning the $k$ closest points in **any order**, only the partition boundary at 0-based index `k - 1` must be established.
 
-**Why squared distance?** `sqrt` is monotonic — `d1 < d2 ⟺ d1² < d2²` — and computing the square avoids floating point entirely. Using `x*x + y*y` as the comparator key is a micro-optimization that also dodges precision concerns (the values fit in Int at these bounds).
+Two invariants unlock an $O(n)$ expected-time, $O(1)$ auxiliary-space solution:
+1. **Monotonicity of squaring:** Because $f(d) = d^2$ is strictly increasing on $[0, \infty)$, $\sqrt{x_1^2 + y_1^2} < \sqrt{x_2^2 + y_2^2} \iff x_1^2 + y_1^2 < x_2^2 + y_2^2$. Partitioning by the exact integer key $d^2 = x^2 + y^2$ eliminates floating-point square roots and rounding error.
+2. **Prefix partition invariant:** Applying the randomized Lomuto partition from [14.2](kth-largest-element.md) with target index `k - 1` terminates once every point in `[0..k - 1]` has squared distance $\le$ the boundary pivot and every point in `[k..n - 1]` has squared distance $\ge$ it.
 
-**Why quickselect over sorting?** Same argument as [14.2](kth-largest-element.md): only the position `k-1` must be final, so one-sided partition ($O(n)$ expected) beats a full sort ($O(n \log n)$). The heap alternative from [Chapter 7](../ch07-heaps/index.md) ($O(n \log k)$) is the guaranteed-worst-case cousin.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Sort by distance, take k
+Selecting the $k$ smallest points is equivalent to placing the $k$-th smallest point at index `k - 1` via one-sided randomized partitioning on $x^2 + y^2$. Once `pivotIndex == k - 1` (or `start == end`), the unsorted prefix `points[0..k)` is guaranteed to contain exactly the $k$ closest points.
 
-`points.sortedBy { it[0]*it[0] + it[1]*it[1] }.take(k)`: $O(n \log n)$ — correct, and the "simple first" answer to improve.
+</div>
 
-## Approach 2 — Quickselect on squared distance (the repo's version, optimal)
+For `points = [[3, 3], [5, -1], [-2, 4]]` (squared distances `18, 26, 20`) and `k = 2` (`target = k - 1 = 1`):
+
+| Iteration | Active Range `[start, end]` | Pivot (`d²`) | Partitioned Points (`d²`) | `pivotIndex` | Action vs. `k - 1 = 1` |
+|-----------|-----------------------------|--------------|---------------------------|--------------|------------------------|
+| `1` | `[0, 2]` | `[5, -1]` (`26`) | `[3,3](18), [-2,4](20), [5,-1](26)` | `2` | `2 > 1` -> `end = 1` |
+| `2` | `[0, 1]` | `[3, 3]` (`18`) | `[3,3](18), [-2,4](20), [5,-1](26)` | `0` | `0 < 1` -> `start = 1` |
+| `3` | `[1, 1]` | `start == end` | Loop ends | `1` | Return `points[0..2)` |
+
+<div class="callout warn">
+<span class="label">Overflow and target-index boundary</span>
+
+With 32-bit signed coordinates bounded by $10^4$, $x^2 + y^2 \le 2 \times 10^8$ fits safely in `Int` / `i32`. If coordinate bounds exceed $4.6 \times 10^4$, compute $x^2 + y^2$ in 64-bit integers (`Long` / `i64`) to prevent signed overflow. Note also that the target index for the $k$ *smallest* elements is `k - 1`, whereas [14.2](kth-largest-element.md) targets `n - k` for the $k$-th *largest*.
+
+</div>
+
+**Comparison with heaps.** A size-$k$ max-heap ([Chapter 7](../ch07-heaps/index.md)) provides a deterministic $O(n \log k)$ worst-case bound and supports streaming inputs, whereas randomized quickselect achieves $O(n)$ expected time in place with $O(1)$ extra space.
+
+## Approach 1: Sort by Distance and Take Prefix ($O(n \log n)$)
+
+Sorting all points by $x^2 + y^2$ and returning the first `k` elements runs in $O(n \log n)$ time. This provides a direct baseline that quickselect improves to $O(n)$ expected time.
+
+## Approach 2: Quickselect on Squared Distance (Optimal)
 
 ```kotlin
 import kotlin.random.Random
@@ -206,48 +232,49 @@ def k_closest(points: list[list[int]], k: int) -> list[list[int]]:
 
 ```rust
 use rand::Rng;
+use std::cmp::Ordering;
 
 impl Solution {
     /// @param points points[i] = [x, y]
     /// @param k      how many closest to return
     /// @return       the k closest points to the origin (any order)
-    pub fn k_closest(points: Vec<Vec<i32>>, k: i32) -> Vec<Vec<i32>> {
-        fn dist(p: &Vec<i32>) -> i32 { p[0] * p[0] + p[1] * p[1] }   // squared
+    pub fn k_closest(mut points: Vec<Vec<i32>>, k: i32) -> Vec<Vec<i32>> {
+        let dist = |p: &[i32]| p[0] * p[0] + p[1] * p[1];
 
-        fn partition(points: &mut Vec<Vec<i32>>, start: usize, end: usize) -> usize {
-            let pivot_idx = start + rand::thread_rng().gen_range(0..end - start + 1);
-            points.swap(pivot_idx, end);
-            let pivot_dist = dist(&points[end]);
+        let partition = |pts: &mut [Vec<i32>], start: usize, end: usize| -> usize {
+            let pivot_idx = rand::thread_rng().gen_range(start..=end);
+            pts.swap(pivot_idx, end);
+            let pivot_dist = dist(&pts[end]);
 
             let mut i = start;
             for j in start..end {
-                if dist(&points[j]) <= pivot_dist {
-                    points.swap(i, j);
+                if dist(&pts[j]) <= pivot_dist {
+                    pts.swap(i, j);
                     i += 1;
                 }
             }
-            points.swap(i, end);
+            pts.swap(i, end);
             i
-        }
+        };
 
-        let mut points = points;
         let k = k as usize;
         let (mut start, mut end) = (0, points.len() - 1);
 
         while start < end {
             let pivot_index = partition(&mut points, start, end);
-            if pivot_index < k - 1 { start = pivot_index + 1; }
-            else if pivot_index > k - 1 { end = pivot_index - 1; }
-            else { break; }
+            match pivot_index.cmp(&(k - 1)) {
+                Ordering::Less => start = pivot_index + 1,
+                Ordering::Greater => end = pivot_index - 1,
+                Ordering::Equal => break,
+            }
         }
-        points.truncate(k);                       // the k closest
+        points.truncate(k);
         points
     }
 }
 ```
 
-
-## Dry run
+## Dry Run
 
 **Input:** `points = [[3,3],[5,-1],[-2,4]]`, `k = 2`.
 
@@ -265,25 +292,25 @@ partition(0,1): subarray [[3,3],[-2,4]]; random pivot [3,3] (18):
 return points[0..2) = [[3,3],[-2,4]] ✓
 ```
 
-The subtle line is the second partition: `[-2,4]` (20) is *not* closer than the pivot (18), so it stays right — the pivot `[3,3]` lands at index 0, exactly the k-th position. The quickselect property holds: everything in `[0, k)` is ≤ everything in `[k, n)`, which is all "k closest" needs.
+In the second partition, `[-2, 4]` (squared distance 20) is greater than the pivot `[3, 3]` (squared distance 18), so it remains to the right of the pivot at index 1. When `start == end == 1`, the partition invariant guarantees that every point in `[0, k)` has squared distance less than or equal to every point in `[k, n)`.
 
 ## Complexity
 
-**Time.** Expected one-sided partitions:
+**Time.** Expected one-sided partitions over $n$ points:
 
 $$
 T(n) = O(n) \text{ average}, \quad O(n^2) \text{ worst}
 $$
 
-**Space.** In place:
+**Space.** In-place partitioning:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Kth Largest Element** ([14.2](kth-largest-element.md)) — the identical loop; only the key (distance vs value) and target index differ.
-- **Heap version** — a max-heap of size k keyed on distance: $O(n \log k)$ guaranteed; the "I want a worst-case bound" answer.
-- **Sorting version** — `sortedBy(distance).take(k)`: $O(n \log n)$; the simplest correct answer and the baseline quickselect beats.
-- **Interview follow-up:** "Why is squared distance safe?" Because `sqrt` is strictly increasing, `d1 < d2 ⟺ d1² < d2²` — comparisons are identical, and avoiding the sqrt keeps the computation in exact integers with no floating-point risk. State this before being asked.
+- **Kth Largest Element** ([14.2](kth-largest-element.md)): Uses the same quickselect loop with scalar values and target index `n - k`.
+- **Max-Heap Selection:** Maintaining a max-heap of size $k$ keyed by squared distance guarantees $O(n \log k)$ worst-case time and supports streaming inputs.
+- **Full Sort Baseline:** Sorting by distance and slicing the first $k$ elements runs in $O(n \log n)$ time.
+- **Integer Overflow Consideration:** For coordinates exceeding $\approx 4.6 \times 10^4$, $x^2 + y^2$ exceeds 32-bit signed integer capacity and should be computed in 64-bit integers (`long` / `i64`).

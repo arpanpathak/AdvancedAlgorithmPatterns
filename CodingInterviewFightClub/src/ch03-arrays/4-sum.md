@@ -1,13 +1,13 @@
 # 3.37 4Sum
 
-> **Source**: [`src/main/kotlin/array/twopointer/4Sum.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/twopointer/4Sum.kt)
-> **Pattern**: k-sum recursion · **Core page**
+> **Source:** [`src/main/kotlin/array/twopointer/4Sum.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/twopointer/4Sum.kt)
+> **Pattern:** k-sum recursion · **Core page**
 
 ## The Problem
 
-All distinct quadruplets summing to `target`.
+Given an integer array `nums` and an integer `target`, return all unique quadruplets `[nums[a], nums[b], nums[c], nums[d]]` with distinct indices such that their sum equals `target`.
 
-- Constraints: n ≤ 200.
+- Constraints: $n \le 200$.
 
 ## Examples
 
@@ -16,9 +16,21 @@ Input:  nums = [1,0,-1,0,-2,2], target = 0
 Output: [[-2,-1,1,2],[-2,0,0,2],[-1,0,0,1]]
 ```
 
-## Intuition — the [3.5](three-sum.md) k-sum generalization
+<figure>
+<img src="../figures/ch03_4_sum.svg" alt="4Sum diagram"/>
+</figure>
 
-Sort; recurse k down to 2 with the two-pointer base case — dedupe by skipping equal neighbors:
+## Intuition: Generalizing [3.5](three-sum.md) to $k$-Sum
+
+Enumerating all four-element index tuples $(a, b, c, d)$ with $0 \le a < b < c < d < n$ examines $\binom{n}{4} = \Theta(n^4)$ candidates and requires an auxiliary hash set of sorted quadruplets to remove value duplicates. Even at $n = 200$, $\binom{200}{4}$ exceeds $6.4 \times 10^7$ combinations, and the brute-force structure does not generalize cleanly to arbitrary tuple sizes.
+
+Sorting `nums` in non-decreasing order transforms the search space into a structured hierarchy. Once the array is sorted, fixing the first element `nums[i]` reduces finding a $k$-tuple summing to `target` in `nums[start..n-1]` to finding a $(k - 1)$-tuple summing to `target - nums[i]` in the strict suffix `nums[i+1..n-1]`. Repeating this reduction $k - 2$ times reaches the base case $k = 2$, where two opposing pointers (`left` starting at `start` and `right` starting at `n - 1`) sweep the remaining suffix in $O(n)$ time. Because the inner two-sum sweep eliminates a full factor of $n$, the total complexity drops from $O(n^k)$ to $O(n^{k-1})$, yielding $O(n^3)$ for $k = 4$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span> Sorting enables three simultaneous optimizations: recursive arity reduction down to a linear two-pointer base case, constant-time duplicate skipping by comparing adjacent indices at each recursion level, and exact lower- and upper-bound pruning using the smallest and largest remaining values.
+</div>
+
+At every recursion level, the algorithm enforces two structural invariants before exploring subproblems. First, **duplicate suppression** skips any index `i > start` with `nums[i] == nums[i - 1]` because every valid $(k - 1)$-tuple available to the right of `i` was already available to the right of `i - 1`; inside `twoSum`, the same rule advances `left` and retreats `right` past identical values after recording a matching pair. Second, **monotonic range pruning** checks whether `target` lies within the extreme sums achievable by choosing $k$ elements from `nums[start..n-1]`. Because `nums` is sorted, the smallest possible sum of $k$ elements is bounded below by $k \cdot \text{nums}[\text{start}]$ and the largest is bounded above by $k \cdot \text{nums}[n - 1]$. If `target` falls outside this closed interval, no valid $k$-tuple exists in the suffix and the call terminates immediately.
 
 ```kotlin
 nums.sort()
@@ -39,9 +51,23 @@ fun kSum(nums, target, start, k): List<List<Int>> {
 }
 ```
 
-**Why the pruning bounds?** `nums[start] * k > target` (even the smallest k-tuple exceeds) and `target > nums.last() * k` — the sorted order makes both decisive early exits.
+<div class="callout warn">
+<span class="label">Boundary Condition</span> Individual elements and the input <code>target</code> may reach $\pm 10^9$. Computing <code>nums[start] * k</code>, <code>nums[left] + nums[right]</code>, or <code>target - nums[i]</code> in 32-bit signed arithmetic can overflow and invert branch decisions. Promoting <code>target</code>, intermediate sums, and pruning products to 64-bit signed integers eliminates overflow across all recursion depths. In addition, the duplicate guard must require <code>i &gt; start</code> rather than <code>i &gt; 0</code> so that a valid quadruplet can still contain repeated values drawn from distinct indices (such as <code>[-2, 0, 0, 2]</code>).
+</div>
 
-## Approach 1 — kSum recursion (the repo's version, optimal)
+Tracing `nums = [1, 0, -1, 0, -2, 2]` (sorted as `[-2, -1, 0, 0, 1, 2]`) with `target = 0` illustrates how outer loops fix prefixes, skip duplicates, prune infeasible suffixes, and delegate to `twoSum`:
+
+| Outer `i` (`nums[i]`) | Inner `j` (`nums[j]`) | Remaining Target | Suffix for `twoSum` | Pruning / Action | Emitted Quadruplets |
+|---|---|---|---|---|---|
+| `0` (`-2`) | `1` (`-1`) | `3` | `[0, 0, 1, 2]` | `left=2, right=5` finds `(1, 2)` | `[-2, -1, 1, 2]` |
+| `0` (`-2`) | `2` (`0`) | `2` | `[0, 1, 2]` | `left=3, right=5` finds `(0, 2)` | `[-2, 0, 0, 2]` |
+| `0` (`-2`) | `3` (`0`) | `2` | `[1, 2]` | Skipped (`nums[3] == nums[2]`) | none |
+| `0` (`-2`) | `4` (`1`) | `1` | `[2]` | Pruned (`2 * 2 = 4 > 1`) | none |
+| `1` (`-1`) | `2` (`0`) | `1` | `[0, 1, 2]` | `left=3, right=5` finds `(0, 1)` | `[-1, 0, 0, 1]` |
+| `1` (`-1`) | `3` (`0`) | `1` | `[1, 2]` | Skipped (`nums[3] == nums[2]`) | none |
+| `2` (`0`) | `3` (`0`) | `0` | `[1, 2]` | Pruned (`1 * 2 = 2 > 0`) | none |
+
+## Approach 1: Recursive $k$-Sum (Reference Implementation, Optimal)
 
 ```kotlin
 class FourSum {
@@ -245,26 +271,24 @@ def four_sum(nums: list[int], target: int) -> list[list[int]]:
 ```
 
 ```rust
+use std::cmp::Ordering;
+
 impl Solution {
     /// @param nums   input array
     /// @param target target sum
     /// @return       all quadruplets
     pub fn four_sum(mut nums: Vec<i32>, target: i32) -> Vec<Vec<i32>> {
         nums.sort_unstable();
-        let target = target as i64;
 
-        fn k_sum(nums: &Vec<i32>, target: i64, start: usize, k: i32) -> Vec<Vec<i32>> {
-            if start == nums.len() || nums[start] as i64 * k as i64 > target
-                || target > nums[nums.len() - 1] as i64 * k as i64 { return vec![]; }
-
-            if k == 2 {
-                let (mut left, mut right) = (start, nums.len() - 1);
-                let mut result = Vec::new();
-                while left < right {
-                    let sum = nums[left] as i64 + nums[right] as i64;
-                    if sum < target { left += 1; }
-                    else if sum > target { right -= 1; }
-                    else {
+        fn two_sum(nums: &[i32], target: i64, start: usize) -> Vec<Vec<i32>> {
+            let (mut left, mut right) = (start, nums.len() - 1);
+            let mut result = Vec::new();
+            while left < right {
+                let sum = nums[left] as i64 + nums[right] as i64;
+                match sum.cmp(&target) {
+                    Ordering::Less => left += 1,
+                    Ordering::Greater => right -= 1,
+                    Ordering::Equal => {
                         result.push(vec![nums[left], nums[right]]);
                         left += 1;
                         right -= 1;
@@ -272,13 +296,24 @@ impl Solution {
                         while left < right && nums[right] == nums[right + 1] { right -= 1; }
                     }
                 }
-                return result;
+            }
+            result
+        }
+
+        fn k_sum(nums: &[i32], target: i64, start: usize, k: i64) -> Vec<Vec<i32>> {
+            if start == nums.len()
+                || nums[start] as i64 * k > target
+                || target > *nums.last().unwrap() as i64 * k
+            {
+                return Vec::new();
+            }
+            if k == 2 {
+                return two_sum(nums, target, start);
             }
 
             let mut result = Vec::new();
             for i in start..nums.len() {
                 if i > start && nums[i] == nums[i - 1] { continue; }
-
                 for mut sub in k_sum(nums, target - nums[i] as i64, i + 1, k - 1) {
                     sub.insert(0, nums[i]);
                     result.push(sub);
@@ -287,40 +322,45 @@ impl Solution {
             result
         }
 
-        k_sum(&nums, target, 0, 4)
+        k_sum(&nums, target as i64, 0, 4)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [1,0,-1,0,-2,2]` (sorted: [-2,-1,0,0,1,2]), `target = 0`.
+**Input:** `nums = [1,0,-1,0,-2,2]` (sorted: `[-2,-1,0,0,1,2]`), `target = 0`.
 
 ```
-kSum(0, 4, 0): i=0 (-2): kSum(1, 3, 2): i=1 (-1): kSum(2, 2, 3): twoSum on [0,0,1,2] target 3:
-  (0,2)? 0+2=2 no... (0,0,1,2): pairs summing 3: (1,2) -> [-2,-1,1,2] ✓
-  i=2 (0): kSum(3, 2, 2): twoSum [0,1,2] target 2: (0,2) -> [-2,0,0,2] ✓
-  i=3 (0): kSum(4, 2, 2): twoSum [1,2] target 2: none.
-  i=4 (1): kSum(5, 2, 1): twoSum [2] target 1: none.
-  i=1 (-1): kSum(2, 3, 1): i=2 (0): twoSum [0,1,2] target 1: (0,1)? 0+1=1 -> [-1,0,0,1] ✓
-Output: [[-2,-1,1,2],[-2,0,0,2],[-1,0,0,1]] ✓
+kSum(0, 4, 0):
+  i=0 (-2): kSum(1, 3, 2):
+    i=1 (-1): kSum(2, 2, 3): twoSum on [0,0,1,2] target 3: (1,2) -> [-2,-1,1,2]
+    i=2 (0):  kSum(3, 2, 2): twoSum on [0,1,2]   target 2: (0,2) -> [-2,0,0,2]
+    i=3 (0):  duplicate of nums[2], skipped.
+    i=4 (1):  kSum(5, 2, 1): twoSum on [2]       target 1: pruned.
+  i=1 (-1): kSum(2, 3, 1):
+    i=2 (0):  kSum(3, 2, 1): twoSum on [0,1,2]   target 1: (0,1) -> [-1,0,0,1]
+    i=3 (0):  duplicate of nums[2], skipped.
+  i=2 (0):  kSum(3, 3, 0): nums[3]*3 == 0, remaining suffix yields no match.
+
+Output: [[-2,-1,1,2],[-2,0,0,2],[-1,0,0,1]]
 ```
 
 ## Complexity
 
-**Time.** O(n³):
+**Time.** Sorting requires $O(n \log n)$ time; the recursion fixes $k - 2 = 2$ elements and runs linear two-pointer scans at the leaves:
 
 $$
 T(n) = O(n^3)
 $$
 
-**Space.** The result:
+**Space.** Auxiliary recursion stack depth is $O(k) = O(1)$ (or $O(n)$ including sorting and intermediate sub-lists):
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Three Sum** ([3.5](three-sum.md)) — the k=3 ancestor.
-- **Interview follow-up:** "Why does kSum beat nested loops?" One generic recursion handles any k with the same dedupe/pruning logic — the [3.5](three-sum.md) machinery lifted to arbitrary arity.
+- **Three Sum** ([3.5](three-sum.md)): the $k = 3$ specialization of the same pattern.
+- **Interview follow-up:** "Why prefer recursive $k$-sum over four nested loops?" A single recursive routine handles arbitrary arity $k$ while centralizing deduplication and sorted-order pruning, extending the [3.5](three-sum.md) two-pointer machinery without code duplication.

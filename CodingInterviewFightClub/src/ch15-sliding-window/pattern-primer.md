@@ -1,33 +1,62 @@
-# 15.0 Pattern Primer — The Moving Window
+# 15.0 Pattern Primer: The Moving Window
 
-A sliding window is **two pointers that delimit a contiguous range**, plus a **running state** that's updated in $O(1)$ per step instead of recomputed per range. The whole art is deciding *when the left pointer moves*:
+A sliding window consists of **two indices delimiting a contiguous range** paired with a **running state** that updates in $O(1)$ amortized time per step rather than being recomputed from scratch for each range. The central design decision is determining *when the left boundary advances*.
 
-## Fixed-size windows
+<figure>
+<img src="../figures/ch15_pattern_primer.svg" alt="Pattern Primer diagram"/>
+</figure>
 
-The window is always exactly `k` long: `right` advances every step, and `left = right - k + 1` is *derived*, never chosen. The state update is **add the entering element, remove the leaving one** — the running sum of [15.4](maximum-average-subarray.md) is the archetype. No condition, no shrink logic; the left pointer is arithmetic.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Variable-size (shrink-until-valid) windows
+Every sliding window algorithm achieves linear time by exploiting monotonicity: as the right endpoint advances, each element enters the window once and leaves at most once, so the total number of boundary updates across the entire traversal is bounded by $2n$.
 
-Here `left` moves *conditionally* — the window must satisfy a property, and the answer is the *largest* (or *smallest*) valid window:
+</div>
+
+## Window Taxonomy at a Glance
+
+Before choosing an implementation, identify the predicate monotonicity and the window-length constraint. The table below classifies the four structural families developed across this chapter.
+
+| Window Family | Left-Pointer Rule | Running State | Per-Step Cost | Representative Problem |
+|---------------|-------------------|---------------|---------------|------------------------|
+| Fixed-size | Arithmetic (`left = right - k + 1`) | Sum, vowel count, or 26-slot frequency array | $O(1)$ | [15.4](maximum-average-subarray.md), [15.8](permutation-in-string.md) |
+| Variable-size (shrink-until-valid) | Conditional `while` or single-step `if` | Frequency map, `formed` counter, or zero budget | $O(1)$ amortized | [15.2](minimum-window-substring.md), [15.5](minimum-size-subarray-sum.md) |
+| Last-index jump | Direct jump (`left = max(left, prev + 1)`) | Direct-addressed array or map of last positions | $O(1)$ worst-case | [15.1](longest-substring-without-repeating-characters.md) |
+| Monotonic deque | Front expiration + back dominance eviction | Deque of candidate indices with monotone values | $O(1)$ amortized | [15.6](sliding-window-maximum.md) |
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+A variable-size sliding window requires a monotone predicate: expanding the window must move the state monotonically in one direction, and contracting must move it in the opposite direction. When negative numbers appear in a subarray-sum problem, removing a negative element increases the sum, violating monotonicity and invalidating greedy left-pointer contraction.
+
+</div>
+
+## Fixed-Size Windows
+
+In a fixed-size window, the length remains exactly `k` at every step: `right` advances by one on each iteration, and `left = right - k + 1` is determined arithmetically rather than conditionally. The state transition consists of **incorporating the entering element and evicting the leaving element**, as illustrated by the running sum in [15.4](maximum-average-subarray.md). No inner contraction loop is required because the left endpoint follows directly from the window length.
+
+## Variable-Size (Shrink-Until-Valid) Windows
+
+In a variable-size window, `left` advances *conditionally* so that the window satisfies a domain invariant, and the objective is the *largest* or *smallest* valid window:
 
 ```
 for right in 0..n-1:
     state.add(s[right])                        # expand
-    while not valid(state):                    # the window broke the rule
-        state.remove(s[left]); left++          # shrink from the left
+    while not valid(state):                    # invariant violated
+        state.remove(s[left]); left++          # contract from the left
     answer = max(answer, right - left + 1)
 ```
 
-The **monotonicity requirement**: shrinking must eventually restore validity (validity is monotone — a sub-window of a valid window is valid). If the property isn't monotone, this template breaks. Used by [15.2](minimum-window-substring.md), [15.3](longest-repeating-character-replacement.md), [15.5](minimum-size-subarray-sum.md), [15.7](max-consecutive-ones-iii.md).
+**Monotonicity requirement:** Contraction must eventually restore validity (every sub-window of a valid window remains valid, or conversely every super-window of a valid window remains valid when minimizing length). If the predicate lacks monotonicity, this template cannot be applied directly. Problems [15.2](minimum-window-substring.md), [15.3](longest-repeating-character-replacement.md), [15.5](minimum-size-subarray-sum.md), and [15.7](max-consecutive-ones-iii.md) follow this structure.
 
-## The "last index" map trick
+## The Last-Index Map Technique
 
-[Longest Substring Without Repeating Characters](longest-substring-without-repeating-characters.md) stores `char -> last position`; a repeat pulls `left` *directly* past the previous occurrence (the [10.2](../ch10-hash-tables/contains-duplicate-ii.md) value-to-state move) — no while loop needed, because the condition is "no repeats", which is fully determined by the last sighting.
+[Longest Substring Without Repeating Characters](longest-substring-without-repeating-characters.md) maintains a mapping from each character to its most recent index (`char -> last position`). When a duplicate character appears, `left` jumps *directly* past the previous occurrence (the same value-to-index state transition used in [10.2](../ch10-hash-tables/contains-duplicate-ii.md)). No inner `while` loop is required because the uniqueness invariant depends exclusively on the most recent sighting of the incoming character.
 
-## The monotonic deque
+## The Monotonic Deque
 
-[Sliding Window Maximum](sliding-window-maximum.md) needs "max of the current window" in $O(1)$ per step. The deque keeps **indices with decreasing values** — the front is the current max; expired indices pop from the front, smaller values pop from the back before inserting. It's the [monotonic stack](../ch08-stacks/index.md) idea turned into a two-ended structure with an expiry condition.
+[Sliding Window Maximum](sliding-window-maximum.md) requires querying the maximum element in the current window in $O(1)$ time per step. A double-ended queue stores **indices whose corresponding values are strictly decreasing**: the front holds the current maximum, indices that fall outside the window are evicted from the front, and elements smaller than or equal to the incoming value are evicted from the back before insertion. This structure generalizes the [monotonic stack](../ch08-stacks/index.md) by adding front-end expiration.
 
-## Complexity intuition
+## Complexity Analysis
 
-Every element enters the window once and leaves once → **$O(n)$ total** regardless of the inner while loops. The running state is $O(1)$ per update (a sum, a count, a deque operation). The interview tell: *"contiguous subarray/substring" + "largest/smallest satisfying a condition"* → sliding window, not nested loops. The nested loop is $O(n^2)$; the window is $O(n)$ because no element is processed twice.
+Each element enters the window once and leaves at most once, yielding **$O(n)$ total time** even when an inner `while` loop is present. Each state update executes in $O(1)$ time (an arithmetic update, a counter increment, or an amortized deque operation). Problems asking for a *contiguous subarray or substring* that maximizes or minimizes length under a monotone predicate admit a linear-time sliding window instead of an $O(n^2)$ nested enumeration because no element is processed more than twice.

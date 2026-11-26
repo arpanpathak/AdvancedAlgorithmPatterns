@@ -1,11 +1,11 @@
 # 2.13 Maximum Profit In Job Scheduling
 
 > **Source:** [`src/main/kotlin/dynamic_programming/MaximumProfitInJobScheduling.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/dynamic_programming/MaximumProfitInJobScheduling.kt)
-> **Pattern:** sort + binary-search DP · **Gym page — DP meets this book's Chapter 1**
+> **Pattern:** Sorting with binary-search dynamic programming
 
 ## The Problem
 
-You have `n` jobs, each with a `startTime`, an `endTime`, and a `profit`. You can schedule **non-overlapping** jobs (a job's start must be ≥ the previous job's end) to maximize total profit. Return the max profit.
+Given $n$ jobs where job $i$ is defined by a half-open interval $[\text{startTime}[i], \text{endTime}[i])$ and an associated integer $\text{profit}[i]$, select a subset of pairwise non-overlapping jobs whose total profit is maximized. Two jobs are non-overlapping if the start time of the later job is greater than or equal to the end time of the earlier job ($\text{start}_b \ge \text{end}_a$).
 
 - Constraints: $1 \le n \le 5 \times 10^4$.
 
@@ -14,39 +14,64 @@ You have `n` jobs, each with a `startTime`, an `endTime`, and a `profit`. You ca
 ```
 startTime = [1, 2, 3, 3], endTime = [3, 4, 5, 6], profit = [50, 10, 40, 70]
 Output: 120
-Explanation: job 1 (1→3, 50) + job 3 (3→5, 40) + job 4 (3→6, 70)? No — jobs 3 and 4 both start at 3.
-             Best: job 1 (50) + job 4 (70) = 120 (1→3 then 3→6). Or job 1 + job 3 = 90.
-             Actually job 1 (50) + job 3 (40) + ... job 3 ends at 5, nothing after. 120 it is.
+Explanation: Job 1 ([1, 3), profit 50) and Job 4 ([3, 6), profit 70) do not overlap and yield 120.
+             Jobs 3 and 4 both start at 3, so they cannot both be scheduled.
 
 startTime = [1, 2, 3, 4, 6], endTime = [3, 5, 10, 6, 9], profit = [20, 20, 100, 70, 60]
 Output: 150
-Explanation: job 4 (4→6, 70) + job 5 (6→9, 60) = 130; job 2 (2→5,20) + job 5 = 80...
-             job 1 (20) + job 2 (20) + job 5 (60) = 100; job 3 alone = 100;
-             job 2 (2→5, 20) + job 4 (4→6, 70)? overlap. 150 = job 1 (20) + job 4 (70) + job 5 (60) = 150 ✓
+Explanation: Scheduling Job 1 ([1, 3), 20), Job 4 ([4, 6), 70), and Job 5 ([6, 9), 60)
+             produces a non-overlapping schedule with total profit 20 + 70 + 60 = 150.
 ```
 
-## Intuition — "skip or take" with a binary search for the predecessor
+<figure>
+<img src="../figures/ch02_maximum_profit_in_job_scheduling.svg" alt="Maximum Profit In Job Scheduling diagram"/>
+</figure>
 
-This is a *weighted* interval scheduling — the classic DP that every real "resource scheduling" system uses. The recipe:
+## Intuition: Binary-Search Predecessor Selection
 
-1. **Sort jobs by end time.** Now "consider the first i jobs" is a meaningful prefix, and "the last job that doesn't overlap job i" is a **contiguous prefix** of the sorted list (all jobs with `end <= start_i` come before some point).
-2. **DP on the prefix:**
+This problem is the classical *weighted interval scheduling* formulation that underpins resource allocation and task scheduling engines. Exhaustively testing all $2^n$ job subsets for pairwise non-overlap requires $O(n \cdot 2^n)$ time, which is infeasible for $n = 5 \times 10^4$. Local greedy rules also fail once arbitrary profits are introduced:
+
+- **Earliest-finish-time greedy fails:** Given `[1, 3)` (profit 10), `[2, 5)` (profit 100), and `[4, 6)` (profit 10), selecting earliest-finishing compatible jobs picks `[1, 3)` and `[4, 6)` for total profit 20, whereas `[2, 5)` alone yields 100.
+- **Highest-profit-first greedy fails:** Given `[1, 10)` (profit 100), `[1, 5)` (profit 70), and `[5, 10)` (profit 70), selecting the highest-profit job `[1, 10)` yields 100, whereas scheduling `[1, 5)` followed by `[5, 10)` yields 140.
+
+Dynamic programming restores optimality through two coordinated mechanisms. First, all jobs are sorted in ascending order of end time. Under this ordering, any prefix of the first $i + 1$ jobs forms a well-defined subproblem, and the set of all jobs that finish on or before $\text{start}_i$ occupies a contiguous prefix of the sorted array. Second, a one-dimensional table $dp[i]$ records the maximum profit achievable using any non-overlapping subset of the first $i + 1$ jobs:
 
 $$
 dp[i] = \max\!\big(\underbrace{dp[i-1]}_{\text{skip job } i}, \underbrace{profit_i + dp[p(i)]}_{\text{take job } i}\big)
 $$
 
-where $p(i)$ = index of the **last job before i with `end <= start_i`** — found by **binary search** on the sorted-by-end list (Chapter 1's lower-bound machinery from [1.0](../ch01-binary-search/pattern-primer.md)).
+Here $p(i)$ denotes the largest index $j < i$ such that $\text{end}_j \le \text{start}_i$ (with $dp[-1] = 0$ by convention). Because end times are monotonically non-decreasing, $p(i)$ is located in $O(\log n)$ time via binary search over the sorted prefix `0..i-1`, applying the boundary-search framework from [1.0](../ch01-binary-search/pattern-primer.md).
 
-**Why $dp[p(i)]$ and not "the best non-overlapping anything"?** Any valid schedule ending before `start_i` is, by the end-time ordering, a schedule among the first `p(i)` jobs — and the best such schedule is exactly `dp[p(i)]` by induction. So "take job i" reduces to "best schedule that finishes before job i starts" — one binary search + one lookup.
+The correctness of indexing directly into $dp[p(i)]$ follows from induction on the end-time ordering. Every valid schedule that terminates at or before $\text{start}_i$ consists exclusively of jobs within indices $0 \dots p(i)$, and by the inductive hypothesis $dp[p(i)]$ already captures the highest-profit non-overlapping subset among those jobs. Consequently, committing to job $i$ reduces to one binary search and one constant-time table lookup. Sorting by start time instead of end time destroys this prefix invariant, because a job with a late start time may still finish earlier than a previously indexed job, scattering compatible predecessors across non-contiguous positions.
 
-**Why sorting by end (not start)?** The prefix property "jobs ≤ some point all end before a deadline" is only true in end-time order. Sorting by start breaks it (a late-starting job can end early).
+On the first example (`jobs` sorted by end time: `[1,3):50`, `[2,4):10`, `[3,5):40`, `[3,6):70`), the `dp` array and binary-search predecessor index $p(i)$ evolve step by step as follows:
 
-## Approach 1 — Brute force
+| Index `i` | Job `[start, end)` | `profit` | Search Range `[low, high]` | Predecessor `p(i)` | Skip `dp[i-1]` | Take `profit + dp[p(i)]` | Final `dp[i]` |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| 0 | `[1, 3)` | 50 | base case | n/a | n/a | 50 | **50** |
+| 1 | `[2, 4)` | 10 | `[0, 0]` | `-1` | 50 | `10 + 0 = 10` | **50** |
+| 2 | `[3, 5)` | 40 | `[0, 1]` | `0` (`end=3 <= 3`) | 50 | `40 + 50 = 90` | **90** |
+| 3 | `[3, 6)` | 70 | `[0, 2]` | `0` (`end=3 <= 3`) | 90 | `70 + 50 = 120` | **120** |
 
-Try all $2^n$ subsets, check pairwise non-overlap. $2^{50000}$ — the prompt itself is the joke.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Sort + binary-search DP (optimal)
+Sorting jobs by ascending end time enforces two invariants simultaneously: all jobs compatible with job $i$ form a contiguous prefix $0 \dots p(i)$ discoverable in $O(\log n)$ time via binary search, and $dp[p(i)]$ already encapsulates the optimal schedule over that entire prefix, collapsing a quadratic scan into $O(n \log n)$ total time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Three boundary conditions require care. First, when no earlier job finishes on or before $\text{start}_i$, binary search returns <code>-1</code> and the take branch must add <code>0</code> rather than indexing <code>dp[-1]</code>. Second, because touching intervals with $\text{end}_a = \text{start}_b$ are non-overlapping, the binary search predicate must test <code>jobs[mid].end &lt;= currentJob.start</code> (not strict <code>&lt;</code>). Third, the binary search upper bound must be <code>i - 1</code> so a zero-length or same-index interval can never select itself as its own predecessor.
+
+</div>
+
+## Approach 1: Exhaustive Subset Enumeration
+
+Evaluating all $2^n$ subsets of jobs and checking each subset for pairwise non-overlap requires $O(n \cdot 2^n)$ time. For $n = 5 \times 10^4$, exponential enumeration is computationally infeasible.
+
+## Approach 2: Sorting and Binary-Search Dynamic Programming (Optimal)
 
 ```kotlin
 /**
@@ -233,37 +258,28 @@ impl Solution {
     /// @return           the maximum profit from non-overlapping jobs
     pub fn job_scheduling(start_time: Vec<i32>, end_time: Vec<i32>, profit: Vec<i32>) -> i32 {
         let n = start_time.len();
-        let mut jobs: Vec<(i32, i32, i32)> = (0..n).map(|i| (start_time[i], end_time[i], profit[i])).collect();
-        jobs.sort_by_key(|j| j.1);                           // sort by end time
+        let mut jobs: Vec<(i32, i32, i32)> = (0..n)
+            .map(|i| (start_time[i], end_time[i], profit[i]))
+            .collect();
+        jobs.sort_unstable_by_key(|j| j.1);
 
         let mut dp = vec![0i32; n];
         dp[0] = jobs[0].2;
         for i in 1..n {
-            dp[i] = dp[i - 1];                               // skip job i
-            // binary search: last job with end <= start of job i
-            let (mut lo, mut hi, mut best) = (0usize, i, usize::MAX);
-            while lo < hi {
-                let mid = (lo + hi) / 2;
-                if jobs[mid].1 <= jobs[i].0 {
-                    best = mid;
-                    lo = mid + 1;
-                } else {
-                    hi = mid;
-                }
-            }
-            let prev = if best == usize::MAX { 0 } else { dp[best] };
-            dp[i] = dp[i].max(jobs[i].2 + prev);
+            let idx = jobs[..i].partition_point(|j| j.1 <= jobs[i].0);
+            let prev = if idx > 0 { dp[idx - 1] } else { 0 };
+            dp[i] = dp[i - 1].max(jobs[i].2 + prev);
         }
         dp[n - 1]
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `startTime = [1,2,3,3]`, `endTime = [3,4,5,6]`, `profit = [50,10,40,70]`.
+**Input:** `startTime = [1, 2, 3, 3]`, `endTime = [3, 4, 5, 6]`, `profit = [50, 10, 40, 70]`.
 
-**Sort by end:** jobs become `[1→3:50]`, `[2→4:10]`, `[3→5:40]`, `[3→6:70]`.
+**Sorted by end time:** `[1->3: 50]`, `[2->4: 10]`, `[3->5: 40]`, `[3->6: 70]`.
 
 ```
 i=0: dp[0] = 50                                        (take job 0)
@@ -276,23 +292,23 @@ i=2: skip -> dp[2] = 50
 i=3: skip -> dp[3] = 90
      findLastNonOverlapping(3): jobs[2].end=5<=3?NO; jobs[1].end=4<=3?NO; jobs[0].end=3<=3?YES -> best=0
      take -> 70 + dp[0] = 70 + 50 = 120. dp[3] = max(90, 120) = 120
-Answer: 120 ✓  (job 0 then job 3: [1→3] + [3→6])
+Answer: 120 (job 0 followed by job 3: [1->3] + [3->6])
 ```
 
-The binary search at `i=3` found `jobs[0]` (end 3 ≤ start 3 — sharing an instant is allowed) in 2 probes instead of scanning 3 jobs. With $n = 5 \times 10^4$, that's the difference between $O(n^2)$ (2.5 billion) and $O(n \log n)$ (~800k).
+At $i = 3$, binary search identifies `jobs[0]` (whose end time $3$ satisfies $3 \le \text{start}_3$, confirming that shared endpoints are permitted) in two probes rather than a linear scan. At the upper constraint $n = 5 \times 10^4$, replacing linear predecessor scans with binary search reduces the operation count from $O(n^2)$ (approximately $2.5 \times 10^9$ comparisons) to $O(n \log n)$ (approximately $8 \times 10^5$ comparisons).
 
 ## Complexity
 
-**Time.** Sorting $O(n \log n)$ + one binary search per job:
+**Time.** Sorting the jobs requires $O(n \log n)$ time, and the subsequent dynamic programming loop executes one $O(\log n)$ binary search per job:
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** $O(n)$ (jobs + dp).
+**Space.** Storing the sorted job descriptors and the one-dimensional dynamic programming table requires $O(n)$ auxiliary space.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Weighted interval scheduling** — this exact problem is the textbook example; the unweighted version is greedy (earliest finish time), the weighted one *needs* DP. Saying why (weight makes "more jobs" ≠ "more value") is a classic probe.
-- **Interview follow-up:** "What if jobs can share boundaries (end == start)?" The code already allows it (`end <= start`); if instead they couldn't, flip to `end < start` — one character.
-- **Interview follow-up:** "Reconstruct the schedule." Store the *choice*: if `dp[i]` came from `take`, walk back via `p(i)`; else via `i-1`. $O(n)$ reconstruction after the table.
+- **Unweighted versus weighted interval scheduling:** In the unweighted case, greedily selecting the earliest-finishing compatible job is provably optimal via an exchange argument. Introducing non-uniform weights breaks the exchange argument because a single high-profit interval can outweigh multiple shorter intervals, necessitating dynamic programming.
+- **Strict non-overlap at boundaries:** The implementation permits touching intervals where $\text{end}_a = \text{start}_b$ through the predicate `jobs[mid].end <= currentJob.start`. If strict separation ($\text{end}_a < \text{start}_b$) is required, changing `<=` to `<` in the binary search predicate adapts the algorithm without altering its asymptotic complexity.
+- **Schedule reconstruction:** To output the optimal subset of jobs rather than only its profit, the algorithm can record whether each $dp[i]$ arose from taking or skipping job $i$ (or compare $dp[i]$ against $dp[i - 1]$ during backtracking). Starting at $i = n - 1$, if job $i$ was taken, it is emitted and traversal jumps to $p(i)$; otherwise traversal steps to $i - 1$, reconstructing the full schedule in $O(n)$ time.

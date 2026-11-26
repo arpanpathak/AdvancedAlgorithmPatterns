@@ -5,9 +5,9 @@
 
 ## The Problem
 
-`next()` returns the next smallest BST value; `hasNext()` — both O(1) amortized, O(h) space.
+Design an iterator over a binary search tree (BST) that yields elements in ascending inorder sequence. The iterator must provide `next()`, which returns the next smallest value in the tree, and `hasNext()`, which reports whether an unvisited element remains. Both operations must execute in $O(1)$ amortized time while consuming $O(h)$ auxiliary space, where $h$ denotes the height of the tree.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $n \le 10^5$ nodes.
 
 ## Examples
 
@@ -17,9 +17,42 @@
 -> [null,3,7,true,9,true,15,true,20,false]
 ```
 
-## Intuition — the [5.7](../ch05-trees/binary-tree-inorder-traversal-iterative.md) traversal as a stateful iterator
+<figure>
+<img src="../figures/ch18_bst_iterator.svg" alt="BST Iterator diagram"/>
+</figure>
 
-Inorder = left, node, right. The iterative version pushes the **left spine** onto a stack; `next()` pops the top (the next smallest), and pushes the popped node's **right subtree's left spine** — the [5.7](../ch05-trees/binary-tree-inorder-traversal-iterative.md) loop, split into constructor + next:
+## Intuition: The Iterative Inorder Traversal as a Stateful Iterator
+
+Flattening the entire BST into an array inside the constructor delivers $O(1)$ `next()` and `hasNext()`, but allocates $\Theta(n)$ auxiliary memory and violates the $O(h)$ space contract. Standard recursive inorder traversal uses $O(h)$ stack frames, but cannot pause and resume across arbitrary external calls to `next()`.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Suspending iterative inorder traversal (Section [5.7](../ch05-trees/binary-tree-inorder-traversal-iterative.md)) across method calls yields a pull-based iterator in $O(h)$ space. The explicit stack maintains one invariant: it always holds the **unvisited left spine** leading down to the smallest remaining node at the top. Popping that node and pushing the left spine of its right child advances to the exact inorder successor, visiting every node once for $O(1)$ amortized time.
+
+</div>
+
+<figure>
+<img src="../figures/ch18_bst_iterator_trace.svg" alt="BST Iterator left-spine stack evolution diagram"/>
+</figure>
+
+The state table below traces the left-spine stack on `[7, 3, 15, null, null, 9, 20]`:
+
+| Operation | Stack Before (Top on Right) | Right-Spine Push | Stack After (Top on Right) | Return |
+|---|---|---|---|---|
+| `init(7)` | `[]` | push `7 -> 3` | `[7, 3]` | void |
+| `next()` | `[7, 3]` | `3.right` is `null` | `[7]` | `3` |
+| `next()` | `[7]` | push `15 -> 9` | `[15, 9]` | `7` |
+| `next()` | `[15, 9]` | `9.right` is `null` | `[15]` | `9` |
+| `next()` | `[15]` | push `20` | `[20]` | `15` |
+| `next()` | `[20]` | `20.right` is `null` | `[]` | `20` |
+
+<div class="callout warn">
+<span class="label">Amortized vs worst-case bound</span>
+
+A single `next()` call can descend $O(h)$ links when `node.right` has a deep left spine, so `next()` is $O(1)$ **amortized** rather than $O(1)$ worst-case. Across all $n$ calls, each node is pushed once and popped once, bounding total stack work by $2n = \Theta(n)$.
+
+</div>
 
 ```kotlin
 class BSTIterator(root: TreeNode?) {
@@ -45,15 +78,13 @@ class BSTIterator(root: TreeNode?) {
 }
 ```
 
-**Why does this produce inorder?** The stack holds the left spine — the next smallest is always on top (leftmost unvisited). After visiting a node, its right subtree's left spine joins the stack, preserving the order. Each node pushed once, popped once → O(1) amortized.
+**Height-bounded memory footprint.** At any instant, the stack contains at most one path descending from the root toward a leaf, namely the active left frontier. Consequently, peak memory usage is bounded by the tree height $h$ rather than the total node count $n$, preserving the space efficiency of the iterative traversal in Section [5.7](../ch05-trees/binary-tree-inorder-traversal-iterative.md) within a pull-based streaming API.
 
-**Why O(h) space?** The stack holds at most one root-to-leaf spine (the current left frontier) — height h, not n. The [5.7](../ch05-trees/binary-tree-inorder-traversal-iterative.md) space story, now as a streaming API.
+## Approach 1: Eager Inorder Flattening ($O(n)$ Space)
 
-## Approach 1 — Collect all values, index them (O(n) space)
+A straightforward baseline performs a full inorder traversal inside the constructor, storing all $n$ values in a contiguous array and advancing an index cursor on each call to `next()`. Although `next()` and `hasNext()` both run in worst-case $O(1)$ time, materializing the entire sequence upfront requires $\Theta(n)$ auxiliary memory and violates the $O(h)$ space bound.
 
-Inorder traversal into a list, `next` = pointer: correct, violates the O(h) constraint.
-
-## Approach 2 — Left-spine stack iterator (the repo's version, optimal)
+## Approach 2: Left-Spine Stack Iterator (Optimal)
 
 ```kotlin
 class BSTIterator(root: TreeNode?) {
@@ -179,6 +210,48 @@ class BSTIterator:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct TreeNode {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct BSTIterator<'a> {
+    nodes: &'a [TreeNode],
+    stack: Vec<NodeIndex>,
+}
+
+impl<'a> BSTIterator<'a> {
+    fn new(nodes: &'a [TreeNode], root: Option<NodeIndex>) -> Self {
+        let mut it = Self { nodes, stack: Vec::new() };
+        it.push_left(root);
+        it
+    }
+
+    fn push_left(&mut self, mut node: Option<NodeIndex>) {
+        while let Some(idx) = node {
+            self.stack.push(idx);
+            node = self.nodes[idx].left;
+        }
+    }
+
+    fn next(&mut self) -> i32 {
+        let idx = self.stack.pop().expect("next called on exhausted iterator");
+        self.push_left(self.nodes[idx].right);
+        self.nodes[idx].val
+    }
+
+    fn has_next(&self) -> bool {
+        !self.stack.is_empty()
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -203,8 +276,12 @@ impl BSTIterator {
     /// @return the next smallest value
     fn next(&mut self) -> i32 {
         let node = self.stack.pop().unwrap();
-        self.push_left(node.borrow().right.clone());   // the right subtree's left spine
-        node.borrow().val
+        let (val, right) = {
+            let n = node.borrow();
+            (n.val, n.right.clone())
+        };
+        self.push_left(right);   // the right subtree's left spine
+        val
     }
 
     /// @return true iff a next value exists
@@ -230,17 +307,17 @@ next(): pop 20.  pushLeft(null).  return 20 ✓
 hasNext(): false ✓
 ```
 
-The pop-then-push-right rhythm is the iterator's heartbeat: each `next` takes the leftmost unvisited node, and the right subtree's left spine replenishes the stack — the [5.7](../ch05-trees/binary-tree-inorder-traversal-iterative.md) traversal split into a stateful machine. Order emitted: 3, 7, 9, 15, 20 — perfect inorder.
+The pop-then-push-right rhythm governs the iterator's state transitions: each call to `next()` extracts the leftmost unvisited node, and the left spine of its right subtree replenishes the stack, realizing the iterative traversal from Section [5.7](../ch05-trees/binary-tree-inorder-traversal-iterative.md) as a resumable state machine. The emitted sequence is $3, 7, 9, 15, 20$, matching the exact inorder sequence of the tree.
 
 ## Complexity
 
-**Time.** Amortized O(1) per op (each node pushed once, popped once):
+**Time.** Each of the $n$ nodes is pushed onto the stack once and popped once, yielding amortized constant time per operation:
 
 $$
 T = O(1) \text{ amortized}
 $$
 
-**Space.** The left-spine stack:
+**Space.** The explicit stack stores at most one root-to-leaf left spine at any time:
 
 $$
 S = O(h)
@@ -248,6 +325,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Binary Tree Inorder Traversal** ([5.7](../ch05-trees/binary-tree-inorder-traversal-iterative.md)) — the one-shot traversal this page streams.
-- **Peeking Iterator** ([18.3](peeking-iterator.md)) — the iterator-decorator family.
-- **Interview follow-up:** "Why is `hasNext` O(1) with no lookahead?" The stack's emptiness IS the answer — the next smallest node is always the top, and the invariant "stack holds the left spine of the unvisited frontier" never needs a peek. The O(1)-amortized argument is the push-once/pop-once accounting.
+- **Binary Tree Inorder Traversal** ([5.7](../ch05-trees/binary-tree-inorder-traversal-iterative.md)): the one-shot iterative traversal that this iterator converts into a stateful streaming interface.
+- **Peeking Iterator** ([18.3](peeking-iterator.md)): a related design pattern in the iterator-decorator family.
+- **Interview follow-up (constant-time `hasNext()` without lookahead):** Because the stack invariant guarantees that the next smallest unvisited node always sits at the top of the stack, `hasNext()` reduces to a constant-time emptiness check with no auxiliary lookahead buffer. The amortized $O(1)$ bound on `next()` follows directly from the aggregate accounting argument that every node enters and leaves the stack at most once.

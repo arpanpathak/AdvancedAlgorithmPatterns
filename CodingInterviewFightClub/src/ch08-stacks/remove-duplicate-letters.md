@@ -1,24 +1,30 @@
 # 8.19 Remove Duplicate Letters
 
 > **Source:** [`src/main/kotlin/stack/RemoveDuplicateLetters.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/RemoveDuplicateLetters.kt)
-> **Pattern:** monotonic stack with last-occurrence guards · **Core page**
+> **Pattern:** Monotonic stack with last-occurrence guards · **Core page**
 
 ## The Problem
 
-The **smallest lexicographic** string using each letter once, preserving order.
+Given a lowercase ASCII string `s`, return the **lexicographically smallest** subsequence that contains every distinct character of `s` exactly once, preserving relative order.
 
-- Constraints: n ≤ 10⁴; lowercase.
+- Constraints: $1 \le n \le 10^4$; `s` consists of lowercase English letters.
 
 ## Examples
 
 ```
-Input:  s = "bcabc"   -> Output: "abc"
+Input:  s = "bcabc"    -> Output: "abc"
 Input:  s = "cbacdcbc" -> Output: "acdb"
 ```
 
-## Intuition — a monotonic stack that pops only when the letter can still appear later
+<figure>
+<img src="../figures/ch08_remove_duplicate_letters.svg" alt="Remove Duplicate Letters diagram"/>
+</figure>
 
-Keep the result stack lexicographically smallest: on each char, pop bigger stack tops *if* they appear later (`lastIndex[top] > i`), and skip chars already placed:
+## Intuition: A Monotonic Stack Guarded by Last Occurrence
+
+Sorting the distinct characters alphabetically fails because relative order in `s` must be preserved (for `s = "cbacdcbc"`, `'a'` appears before `'c'` and `'d'` before `'b'`, yielding `"acdb"` rather than `"abcd"`). Repeatedly scanning the remaining suffix for the smallest character that still allows all remaining letters to appear after it is correct, yet rescans up to $26n$ positions.
+
+To construct the lexicographically smallest subsequence in a single pass, maintain a stack of chosen characters in monotonically increasing order, augmented with two $O(1)$ lookup tables: `lastIndex[ch]` (the final position of `ch` in `s`) and `inStack[ch]` (whether `ch` is already placed on the stack). For each character `c` at index `i`, if `inStack[c]` is true, skip `c`. Otherwise, repeatedly pop any lexicographically larger character at the top of the stack provided that character appears again later in the string (`lastIndex[top] > i`):
 
 ```kotlin
 val lastIndex = IntArray(26) { -1 }
@@ -41,15 +47,39 @@ for (i in s.indices) {
 return stack.joinToString("")
 ```
 
-**Why the `lastIndex > i` guard?** Popping is only legal if the popped letter *re-appears* later — otherwise it's lost forever. The guard is what makes the greedy safe; the stack is monotone increasing, the [8.5](largest-rectangle-in-histogram.md) monotonic-stack discipline with a data-dependency.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why `inStack`?** A letter already in the result can't be re-added — duplicates skip. The boolean mirrors the stack's contents ([8.4](next-greater-element-ii.md) visited-map style).
+Popping `top > c` improves the lexicographical prefix whenever `lastIndex[top] > i` guarantees that `top` can still be re-inserted later. Combining a monotonic increasing stack with `lastIndex` and `inStack` guards achieves $O(n)$ time and $O(1)$ auxiliary space over the 26-letter alphabet.
 
-## Approach 1 — Greedy pick-min each round (O(26n))
+</div>
 
-Repeatedly find the smallest char whose prefix is removable: correct, slow.
+<div class="callout warn">
+<span class="label">Warning</span>
 
-## Approach 2 — Monotonic stack + lastIndex (the repo's version, optimal)
+Skipping `c` when `inStack[c]` is already `true` must happen *before* the `while` loop. If a duplicate `c` already on the stack were allowed to enter the pop loop, it could pop smaller-or-larger intervening characters that were already anchored in optimal order relative to the earlier placement of `c`.
+
+</div>
+
+Tracing `s = "bcabc"` (`lastIndex`: `'a' -> 2`, `'b' -> 3`, `'c' -> 4`) demonstrates the guarded pops:
+
+| Index `i` | `c` | `inStack[c]` | Popped Characters (`top > c` & `last > i`) | Stack After Step |
+|---|---|---|---|---|
+| 0 | `'b'` | `false` | None | `['b']` |
+| 1 | `'c'` | `false` | None (`'b' < 'c'`) | `['b', 'c']` |
+| 2 | `'a'` | `false` | Pop `'c'` (`4 > 2`), Pop `'b'` (`3 > 2`) | `['a']` |
+| 3 | `'b'` | `false` | None (`'a' < 'b'`) | `['a', 'b']` |
+| 4 | `'c'` | `false` | None (`'b' < 'c'`) | `['a', 'b', 'c']` (`"abc"`) |
+
+Because each character is pushed and popped at most once per occurrence, the total work is linear in $n$.
+
+## Approach 1: Iterative Greedy Minimum Selection ($O(26n)$)
+
+In each round, identify the smallest available character whose suffix still contains all remaining distinct characters, append it to the result, and discard all occurrences of that character from the remaining suffix. This strategy is correct, but rescanning the string up to 26 times incurs $O(26n)$ work.
+
+## Approach 2: Monotonic Stack with Last-Occurrence Table (Optimal)
+
+Precompute the final index of each character in one linear pass, then perform a single monotonic-stack pass over `s`.
 
 ```kotlin
 class RemoveDuplicateLetters {
@@ -173,37 +203,41 @@ def remove_duplicate_letters(s: str) -> str:
 ```
 
 ```rust
-use std::collections::HashSet;
-
 impl Solution {
     /// @param s input string
     /// @return  smallest lexicographic result with each letter once
     pub fn remove_duplicate_letters(s: String) -> String {
-        let bytes: Vec<char> = s.chars().collect();
-        let mut last = std::collections::HashMap::new();
-        for (i, &ch) in bytes.iter().enumerate() { last.insert(ch, i); }
+        let bytes = s.as_bytes();
+        let mut last = [0usize; 26];
+        for (i, &b) in bytes.iter().enumerate() {
+            last[(b - b'a') as usize] = i;
+        }
 
-        let mut placed: HashSet<char> = HashSet::new();
-        let mut stack: Vec<char> = Vec::new();
+        let mut in_stack = [false; 26];
+        let mut stack: Vec<u8> = Vec::with_capacity(26);
 
-        for (i, &ch) in bytes.iter().enumerate() {
-            if placed.contains(&ch) { continue; }
-
-            while let Some(&top) = stack.last() {
-                if top < ch || last[&top] < i { break; }
-                placed.remove(&top);
-                stack.pop();
+        for (i, &b) in bytes.iter().enumerate() {
+            let idx = (b - b'a') as usize;
+            if in_stack[idx] {
+                continue;
             }
 
-            stack.push(ch);
-            placed.insert(ch);
+            while stack.last().is_some_and(|&top| top > b && last[(top - b'a') as usize] > i) {
+                if let Some(popped) = stack.pop() {
+                    in_stack[(popped - b'a') as usize] = false;
+                }
+            }
+
+            stack.push(b);
+            in_stack[idx] = true;
         }
-        stack.into_iter().collect()
+
+        stack.into_iter().map(char::from).collect()
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "bcabc"`.
 
@@ -216,27 +250,27 @@ i=2 'a': top c > a && last[c]=4 > 2 -> pop c.  top b > a && last[b]=3 > 2 -> pop
 i=3 'b': top a < b -> push.  [a,b].  {a,b}
 i=4 'c': push.  [a,b,c].
 
-Output: "abc" ✓
+Output: "abc"
 ```
 
-The pops at i=2 are the algorithm's heart: both `c` and `b` are bigger than `a` *and* re-appear later (indices 4, 3) — popping them makes the result start with `a`, the lexicographic win. The `lastIndex > i` guard is what permits the pops; without it, "b" would be lost.
+The pops at `i = 2` illustrate the core invariant: both `'c'` and `'b'` are lexicographically greater than `'a'` and appear again later (at indices 4 and 3). Popping them allows the result to begin with `'a'`, achieving the lexicographic minimum while preserving completeness.
 
 ## Complexity
 
-**Time.** Each char pushed/popped once:
+**Time.** Each character is pushed and popped at most once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Stack + flags:
+**Space.** The stack and auxiliary arrays (bounded by the alphabet size $\Sigma = 26$, or $O(n)$ for an unbounded alphabet):
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Smallest Subsequence Of Distinct Characters** — the identical problem (duplicate file).
-- **Monotonic stack family** ([8.3](daily-temperatures.md), [8.5](largest-rectangle-in-histogram.md)) — the pop-when-dominated engine.
-- **Interview follow-up:** "Why is the pop safe only with `lastIndex > i`?" Popping removes a letter from the result — if it never appears again, the result becomes impossible. The last-occurrence table answers "can I afford to defer it?" in O(1); that deferral is exactly what buys the lexicographic minimum.
+- **Smallest Subsequence of Distinct Characters:** Identical problem statement and optimal solution.
+- **Monotonic stack family** ([8.3](daily-temperatures.md), [8.5](largest-rectangle-in-histogram.md)): Shares the pop-while-dominated stack structure.
+- **Interview follow-up:** *Why is popping valid only when `lastIndex[top] > i`?* Popping removes a letter from the tentative subsequence; if no later occurrence exists, that letter would be permanently omitted from the output. The last-occurrence table determines in $O(1)$ time whether deferring the character is feasible, which is what enables greedy lexicographic minimization.

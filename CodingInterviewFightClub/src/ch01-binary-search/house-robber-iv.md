@@ -5,9 +5,9 @@
 
 ## The Problem
 
-There are `n` houses in a row; house `i` holds `nums[i]` money. You must rob **exactly `k`** houses, **no two adjacent**, and you want to minimize the **maximum amount robbed from any single house** (the "capability" of the heist).
+A street contains `n` houses in a row, where house `i` holds `nums[i]` units of money. Exactly `k` houses must be selected such that **no two selected houses are adjacent**, with the objective of minimizing the **maximum amount taken from any single house** (termed the *capability* of the selection).
 
-Formally: choose indices $i_1 < i_2 < \cdots < i_k$ with $i_{j+1} - i_j \ge 2$ minimizing $\max_j nums[i_j]$. Return that minimum capability.
+Formally, choose indices $i_1 < i_2 < \cdots < i_k$ satisfying $i_{j+1} - i_j \ge 2$ to minimize $\max_j nums[i_j]$, and return that minimum capability.
 
 - Constraints: $1 \le k \le \lceil n/2 \rceil$, $1 \le n \le 10^5$.
 
@@ -16,30 +16,56 @@ Formally: choose indices $i_1 < i_2 < \cdots < i_k$ with $i_{j+1} - i_j \ge 2$ m
 ```
 Input:  nums = [2, 3, 5, 9], k = 2
 Output: 5
-Explanation: robbing houses 1 and 3 (values 3, 5) or 2 and 4 (5, 9): min max = max(3,5) = 5.
-             Robbing 0 and 2 (2, 5) is also valid: max = 5. Can't do better: any 2-house
-             choice with max < 5 must use two houses both < 5 = {2, 3}, but they're adjacent.
+Explanation: Selecting houses 1 and 3 (values 3, 5) or 0 and 2 (2, 5) yields max = 5.
+             Any 2-house choice with max < 5 must use {2, 3}, which are adjacent.
 
 Input:  nums = [2, 7, 9, 3, 1], k = 2
 Output: 2
-Explanation: rob house 0 (2) and house 4 (1): max = 2. The two cheapest non-adjacent.
+Explanation: Selecting house 0 (2) and house 4 (1) yields max = 2, the smallest
+             possible maximum among all non-adjacent pairs.
 ```
 
-## Intuition — a minimax problem, inverted
+<figure>
+<img src="../figures/ch01_house_robber_iv.svg" alt="House Robber IV diagram"/>
+</figure>
 
-"Minimize the maximum" is the smell of **binary search on the answer**. The direct optimization ("which k houses?") is combinatorial — $\binom{n}{k}$ choices. But the *decision version* is trivial:
+## Intuition: Inverting a Minimax Optimization
 
-> **Decision:** can we pick $k$ non-adjacent houses, all with value $\le cap$?
+An objective of the form "minimize the maximum" is a direct signal for **binary search on the answer**. Enumerating all non-adjacent subsets of size $k$ inspects up to $\binom{n}{k}$ combinations, which grows exponentially and becomes intractable well before $n = 10^5$. Dynamic programming over `(index, count)` still requires $O(n \cdot k)$ time, which reaches $O(n^2)$ when $k \approx n / 2$.
 
-Greedy answer: scan left to right; whenever `nums[i] <= cap`, rob it and skip the next house (greedy non-adjacent selection). The greedy count is *maximal* — skipping a rob-able house can never let you rob more — so `greedyCount(cap) >= k` is exactly "feasible". And feasibility is **monotone in cap**: bigger cap → more rob-able houses → never fewer rob-able choices.
+Inverting the optimization into a threshold decision problem collapses the work per test to $O(n)$:
 
-So the answer is $\min\{cap : \text{greedyCount}(cap) \ge k\}$ over $cap \in [\min(nums), \max(nums)]$ — **Template A from [1.0](pattern-primer.md)** with the feasibility check being the greedy robber. This is the same skeleton as Koko ([1.1](koko-eating-bananas.md)) and Capacity ([1.2](capacity-to-ship-packages.md)): *binary search on the answer + O(n) check*.
+> **Decision problem:** Given a candidate capability ceiling `cap`, can at least $k$ non-adjacent houses be selected such that every chosen house satisfies `nums[i] <= cap`?
 
-## Approach 1 — Brute force
+A single left-to-right greedy scan answers this decision problem exactly: whenever `nums[i] <= cap`, select house `i` and advance the index by two (`i += 2`) to respect non-adjacency; otherwise advance by one (`i += 1`). An exchange argument proves greedy optimality: if `nums[i] <= cap`, choosing `i` and recursing on `[i + 2..n - 1]` leaves at least as many selectable houses as skipping `i` and choosing any house from `[i + 1..n - 1]`, because any valid selection on `[i + 1..n - 1]` can take at most one of `{i + 1, i + 2}` and therefore cannot outperform taking `i` plus the suffix from `i + 2`.
 
-Try every subset of exactly k non-adjacent houses: $\binom{n}{k}$ subsets, each costing $O(k)$ to evaluate → exponential. For $n = 10^5$, hopeless.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Binary search on capability (optimal)
+Let <code>P(cap)</code> be true if and only if <code>greedyCount(cap) &gt;= k</code>. Increasing <code>cap</code> can only expand the set of eligible houses and never lowers the maximum selectable count, so <code>P(cap)</code> is strictly monotone over <code>[min(nums), max(nums)]</code>. The optimal capability is the first true boundary <code>min{cap : P(cap)}</code>, found by Template A in <code>O(n log V)</code> time.
+
+</div>
+
+The table below traces the outer binary search and inner greedy feasibility check on `nums = [2, 3, 5, 9]`, `k = 2` over the capability domain `[2, 9]`:
+
+| Step | `left` | `right` | `mid` (`cap`) | Eligible houses (`<= cap`) | Greedy picks | `robbed >= 2` | Next `[left, right]` |
+|---|---|---|---|---|---|---|---|
+| 1 | `2` | `9` | `5` | `{0:2, 1:3, 2:5}` | `0` (`2`), `2` (`5`) -> `2` | `true` | `[2, 5]` |
+| 2 | `2` | `5` | `3` | `{0:2, 1:3}` | `0` (`2`) -> `1` | `false` | `[4, 5]` |
+| 3 | `4` | `5` | `4` | `{0:2, 1:3}` | `0` (`2`) -> `1` | `false` | `[5, 5]` -> return `5` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The minimum feasible capability <code>cap*</code> is always equal to an actual element of <code>nums</code>: if <code>cap*</code> were not present in <code>nums</code>, then <code>cap* - 1</code> would admit the exact same set of eligible houses and would also be feasible, contradicting minimality. When house values reach <code>10^9</code>, compute <code>left + (right - left) / 2</code> to prevent signed 32-bit overflow.
+
+</div>
+
+## Approach 1: Brute Force
+
+Enumerate every subset of $k$ non-adjacent houses and evaluate the maximum value in each subset. With $\binom{n}{k}$ candidate subsets and $O(k)$ work per subset, the running time is exponential and intractable for $n = 10^5$.
+
+## Approach 2: Binary Search on Capability (Optimal)
 
 ```kotlin
 /**
@@ -195,7 +221,10 @@ impl Solution {
     /// @param k    the exact number of non-adjacent houses to rob
     /// @return     the minimum possible maximum amount robbed from any single house
     pub fn min_capability(nums: Vec<i32>, k: i32) -> i32 {
-        let (mut left, mut right) = (*nums.iter().min().unwrap(), *nums.iter().max().unwrap());
+        let (Some(&mut_lo), Some(&mut_hi)) = (nums.iter().min(), nums.iter().max()) else {
+            return 0;
+        };
+        let (mut left, mut right) = (mut_lo, mut_hi);
 
         while left < right {
             let mid = left + (right - left) / 2;
@@ -213,8 +242,7 @@ impl Solution {
     /// @param k    the number of houses required
     /// @return     true iff greedy can pick >= k non-adjacent houses with value <= cap
     fn can_rob(nums: &[i32], cap: i32, k: i32) -> bool {
-        let mut robbed = 0;
-        let mut i = 0;
+        let (mut robbed, mut i) = (0, 0);
         while i < nums.len() {
             if nums[i] <= cap {
                 robbed += 1;
@@ -228,7 +256,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [2, 3, 5, 9]`, `k = 2`. Search space $[2, 9]$:
 
@@ -239,7 +267,7 @@ left=4  right=5  mid=4  canRob(4): rob 2 (i->2), 5>4 no, 9>4 no -> 1 robbed NOT 
 left=5  right=5  -> return 5 ✓
 ```
 
-Verify the greedy counts by hand:
+Verification of the greedy counts:
 
 | cap | greedy trace | robbed | ≥ 2? |
 |---|---|---|---|
@@ -247,22 +275,22 @@ Verify the greedy counts by hand:
 | 4 | 2 ✓ (skip 3), 5 ✗, 9 ✗ | 1 | ✗ |
 | 3 | 2 ✓ (skip 3), 5 ✗, 9 ✗ | 1 | ✗ |
 
-**Why the greedy is optimal:** when `nums[i] <= cap`, robbing house `i` and skipping `i+1` is never worse than skipping `i` (which would leave you at `i+1`, adjacent to nothing robbed yet — strictly fewer options). The greedy count is therefore the *maximum* number of rob-able houses, so it decides feasibility exactly.
+**Optimality of the greedy choice:** When `nums[i] <= cap`, selecting house `i` and advancing to `i + 2` is at least as good as skipping `i` and advancing to `i + 1`, because any valid selection starting at `i + 1` can pick at most one of `{i + 1, i + 2}` and therefore yields no more total houses than taking `i` plus an optimal selection from `i + 2` onward. Thus, the greedy scan computes the exact maximum number of eligible non-adjacent houses.
 
 ## Complexity
 
-**Time.** $\log_2(\max - \min)$ halving steps × an $O(n)$ greedy pass each:
+**Time.** $\log_2(\max - \min)$ halving iterations, each executing an $O(n)$ greedy pass:
 
 $$
 T(n) = O(n \log V), \qquad V = \max(nums) - \min(nums) \le 10^9
 $$
 
-With $n = 10^5$: $\approx 10^5 \times 30 = 3 \times 10^6$ operations. (The values fit in `Int`, so `(left + right) / 2` is safe here, but the overflow-proof `left + (right - left) / 2` is the habit to keep.)
+For $n = 10^5$, this requires approximately $10^5 \times 30 = 3 \times 10^6$ operations. Using `left + (right - left) / 2` avoids signed 32-bit overflow when house values approach $10^9$.
 
 **Space.** $O(1)$.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Koko Eating Bananas** ([1.1](koko-eating-bananas.md)) and **Capacity to Ship** ([1.2](capacity-to-ship-packages.md)) — the same "binary search on the answer + greedy feasibility" skeleton; the only difference is *what* the greedy counts.
-- **House Robber** (classic DP, `src/main/kotlin/array/dp/`) — same "no two adjacent" constraint but *maximizing total value*; that's a DP, not a binary search. Knowing *why* (no monotone ceiling to search) is the interview gold.
-- **Interview follow-up:** "Why is 'exactly k' the same as 'at least k' here?" If you can rob $m > k$ non-adjacent houses with max value ≤ cap, you can drop any $m - k$ of them and still have $k$ non-adjacent with max ≤ cap — so feasibility is preserved. That's why `robbed >= k` is the right check.
+- **Koko Eating Bananas** ([1.1](koko-eating-bananas.md)) and **Capacity to Ship Packages** ([1.2](capacity-to-ship-packages.md)): Share the same binary-search-on-answer and greedy-feasibility architecture, differing only in the feasibility predicate.
+- **House Robber** (dynamic programming, [`src/main/kotlin/array/dp/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/array/dp/)): Enforces the same non-adjacency constraint while maximizing the *total sum* rather than minimizing the maximum element. Because total-sum maximization lacks a monotone ceiling predicate, it requires dynamic programming instead of binary search.
+- **Follow-up question:** *"Why is selecting 'exactly $k$' houses equivalent to selecting 'at least $k$' houses in the feasibility check?"* If a valid non-adjacent subset of size $m > k$ exists with every element at most `cap`, discarding any $m - k$ elements produces a valid non-adjacent subset of size exactly $k$ whose maximum remains at most `cap`. Therefore `robbed >= k` is an exact feasibility test.

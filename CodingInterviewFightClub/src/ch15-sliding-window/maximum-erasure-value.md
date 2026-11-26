@@ -5,20 +5,30 @@
 
 ## The Problem
 
-Given `nums`, find the **maximum sum** of a subarray with **all distinct** elements.
+Given an array of positive integers `nums`, return the **maximum sum** of a contiguous subarray containing **all distinct** elements.
 
-- Constraints: $1 \le n \le 10^5$; values fit in `Int`.
+- Constraints: $1 \le n \le 10^5$; elements are positive integers whose sums fit in 32-bit signed `Int`.
 
 ## Examples
 
 ```
-Input:  nums = [4,2,4,5,6]   -> Output: 17   (the subarray [2,4,5,6])
-Input:  nums = [5,2,1,2,5,2,1,2,5] -> Output: 8   ([5,2,1] or [1,2,5])
+Input:  nums = [4,2,4,5,6]         -> Output: 17   (the subarray [2,4,5,6])
+Input:  nums = [5,2,1,2,5,2,1,2,5] -> Output: 8    ([5,2,1] or [1,2,5])
 ```
 
-## Intuition — the [15.1](longest-substring-without-repeating-characters.md) window, tracking the *sum* not the length
+<figure>
+<img src="../figures/ch15_maximum_erasure_value.svg" alt="Maximum Erasure Value diagram"/>
+</figure>
 
-"All distinct" is the [15.1](longest-substring-without-repeating-characters.md) constraint; the twist is maximizing **sum** instead of length. Same machinery — a `Set` and a left pointer — plus a running `windowSum`:
+## Intuition: All-Unique Window with Running Sum
+
+### Why the Baseline Fails
+
+Evaluating every subarray by starting a fresh hash set and running sum at each index `left` requires $O(n^2)$ time in the worst case (for example, when all elements are distinct). When a duplicate is encountered at `right`, restarting at `left + 1` discards the distinctness and partial sum already established for `nums[left + 1..right - 1]`.
+
+### The Structural Invariant
+
+The uniqueness constraint matches [15.1](longest-substring-without-repeating-characters.md), while the objective shifts from maximizing length to maximizing **sum**. Because all elements of `nums` are positive, extending a valid unique window strictly increases its sum, and contracting a window removes elements from the left without introducing duplicates. The algorithm couples a hash set and a left index `windowStart` with a running `windowSum`:
 
 ```
 for num in nums:
@@ -31,15 +41,37 @@ for num in nums:
 return maxSum
 ```
 
-**Why the `while`-shrink instead of `if`?** The duplicate may be anywhere in the window — `[2,4,5,4]` adding the second `4` needs to evict everything *through* the first `4`. The while-loop slides `windowStart` forward, subtracting each evicted value from the running sum — the [15.5](minimum-size-subarray-sum.md) shrink discipline with sum-tracking.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why does the set + sum stay consistent?** Every add/remove updates both structures together — the set is the distinctness constraint, `windowSum` its numeric echo. The window is always valid (all-distinct) after the shrink, so `maxSum` is taken over valid windows only.
+The hash set and `windowSum` are updated in strict lockstep on every insertion and eviction. Immediately after the contraction loop evicts the earlier copy of `num` and inserts the new `num`, the window `[windowStart, right]` is the *longest* duplicate-free subarray ending at `right`; because all entries are positive, it is also the *maximum-sum* valid subarray ending at `right`.
 
-## Approach 1 — Check all subarrays (O(n²))
+</div>
 
-Every window, verify distinctness: correct, quadratic.
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-## Approach 2 — Shrink-on-duplicate window (the repo's version, optimal)
+The optimality of keeping `windowStart` as far left as possible depends on every element being positive (`nums[i] > 0`). If negative integers were permitted, a shorter suffix of `[windowStart, right]` could achieve a strictly larger sum than the maximal unique window ending at `right`, breaking the greedy sum invariant.
+
+</div>
+
+### Intermediate State Progression (`nums = [4, 2, 4, 5, 6]`)
+
+| Index | Incoming `num` | Duplicate in `set`? | Evicted Elements | Active Window | `windowSum` | `maxSum` |
+|-------|----------------|---------------------|------------------|---------------|-------------|----------|
+| 0 | `4` | no | none | `[4]` | `4` | `4` |
+| 1 | `2` | no | none | `[4, 2]` | `6` | `6` |
+| 2 | `4` | yes | `nums[0] = 4` (`start = 1`) | `[2, 4]` | `6` | `6` |
+| 3 | `5` | no | none | `[2, 4, 5]` | `11` | `11` |
+| 4 | `6` | no | none | `[2, 4, 5, 6]` | `17` | `17` |
+
+**Why use a `while` loop to contract?** When an incoming element `num` duplicates an element inside the current window, every element from `windowStart` through the earlier occurrence of `num` must be evicted and subtracted from `windowSum`. Each element is inserted once and evicted at most once, bounding the total loop iterations by $2n$ in $O(1)$ amortized time per element, analogous to [15.5](minimum-size-subarray-sum.md).
+
+## Approach 1: Exhaustive Subarray Checking ($O(n^2)$)
+
+Evaluating every subarray and checking distinctness with a fresh set per start index is correct but requires quadratic time.
+
+## Approach 2: Shrink-on-Duplicate Window with Running Sum (Optimal)
 
 ```kotlin
 class MaximumErasureValue {
@@ -152,7 +184,7 @@ impl Solution {
         let (mut total, mut start, mut best) = (0, 0, 0);
 
         for &num in &nums {
-            while seen.contains(&num) {            // shrink past the duplicate
+            while seen.contains(&num) {
                 total -= nums[start];
                 seen.remove(&nums[start]);
                 start += 1;
@@ -166,53 +198,42 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [4,2,4,5,6]`.
 
 ```
-set={}, sum=0, start=0, best=0
-num=4: not in set.  sum=4.  best=4.  set={4}
-num=2: sum=6.  best=6.  set={4,2}
-num=4: IN set -> shrink: sum-=nums[0]=4 -> 2.  set.remove(4), start=1.  (4 now absent)
-       sum-=nums[1]=2 -> 0.  set.remove(2), start=2.  set empty.
-       sum+=4 -> 4.  best=6.  set={4}
-num=5: sum=9.  best=9.  set={4,5}
-num=6: sum=15.  best=15.  set={4,5,6}
+set = {}, sum = 0, start = 0, best = 0
 
-Output: 15? — WRONG TRACE, the window is [4,5,6] = 15.  The correct answer is 17 ([2,4,5,6]).
+num = 4 (idx 0): not in set -> sum = 4, best = 4, set = {4}
+num = 2 (idx 1): not in set -> sum = 6, best = 6, set = {4, 2}
+num = 4 (idx 2): in set -> evict nums[0] = 4: sum = 2, start = 1, set = {2}
+                 4 is no longer in set -> loop stops
+                 add 4: sum = 6, best = 6, set = {2, 4}   (window [2, 4])
+num = 5 (idx 3): not in set -> sum = 11, best = 11, set = {2, 4, 5}
+num = 6 (idx 4): not in set -> sum = 17, best = 17, set = {2, 4, 5, 6}
+
+Output: 17 ✓   (the subarray [2, 4, 5, 6])
 ```
 
-**Correction — the shrink must stop at the duplicate's *first* occurrence:**
-
-```
-The second 4 at index 2: shrink only until 4 is out -> evict index 0 (4): sum = 6-4 = 2, start=1, set={2}.
-                       the while loop: set.contains(4)? NO (removed) -> stop.
-sum += 4 -> 6.  best=6 (window [2,4]).  set={2,4}
-num=5: sum=11.  best=11.  set={2,4,5}
-num=6: sum=17.  best=17.  set={2,4,5,6}
-
-Output: 17 ✓  (the window [2,4,5,6])
-```
-
-The subtlety: the `while` evicts **only until the duplicate is gone** — after removing the first `4`, `4` is out of the set, so the loop stops and the window becomes `[2,4,5,6]`. Evicting the second `4` too (my wrong trace) over-shrinks. The set's `contains` check after each removal is what stops exactly at the right spot.
+At index 2, the `while` loop stops immediately after evicting `nums[0] = 4`, because `4` is no longer in `seen`. Preserving `2` in the active window allows the subsequent elements `5` and `6` to form the optimal subarray `[2, 4, 5, 6]` of sum 17.
 
 ## Complexity
 
-**Time.** Each element added/removed once:
+**Time.** Each element is inserted into and removed from the set at most once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The distinctness set:
+**Space.** The hash set stores at most $n$ distinct elements:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Longest Substring Without Repeating Characters** ([15.1](longest-substring-without-repeating-characters.md)) — the length version of the identical window.
-- **Minimum Window Substring** ([15.2](minimum-window-substring.md)) — the formed-counter shrink family.
-- **Interview follow-up:** "Why track `windowSum` instead of recomputing?" The running sum makes each shrink O(1) (one subtraction per eviction) instead of O(window). The sum and the set are mirrors — any divergence between them is a bug; keeping them updated in lockstep is the invariant to state out loud.
+- **Longest Substring Without Repeating Characters** ([15.1](longest-substring-without-repeating-characters.md)): optimizes length instead of sum under the identical uniqueness invariant.
+- **Minimum Window Substring** ([15.2](minimum-window-substring.md)): applies variable-size contraction to satisfy a frequency-coverage predicate.
+- **Prefix-sum alternative:** Combining a last-index map with a prefix-sum array allows `windowStart` to jump directly past the duplicate in $O(1)$ without a `while` loop, computing the window sum as `prefix[right + 1] - prefix[windowStart]` in the same $O(n)$ time and space.

@@ -5,9 +5,9 @@
 
 ## The Problem
 
-A **peak** in an array is an element that is strictly greater than its neighbors. An array may have multiple peaks; return the index of **any** peak. You may assume `nums[-1] = nums[n] = -∞` (the boundaries count as "not greater than anything").
+A **peak** in an array is an element that is strictly greater than its adjacent neighbors. An array may contain multiple peaks; the task is to return the index of **any** peak. The out-of-bounds sentinels are defined as `nums[-1] = nums[n] = -∞`, so elements at the array boundaries are strictly greater than their missing exterior neighbor.
 
-- Constraints: $1 \le n \le 10^4$, values distinct-ish (the algorithm works with duplicates too).
+- Constraints: $1 \le n \le 10^4$, with adjacent elements distinct (the slope-descent logic also terminates on a local maximum when duplicates are present, though strict inequality is guaranteed for distinct neighbors).
 
 ## Examples
 
@@ -16,7 +16,7 @@ Input:  nums = [1, 2, 3, 1]
 Output: 2                  (nums[2] = 3 > 2 and 3 > 1)
 
 Input:  nums = [1, 2, 1, 3, 5, 6, 4]
-Output: 5                  (nums[5] = 6 is a peak; index 1 is also a peak — either is accepted)
+Output: 5                  (nums[5] = 6 is a peak; index 1 is also a peak, either is accepted)
 
 Input:  nums = [1, 2, 3]   (monotone increasing)
 Output: 2                  (3 > 2 and nums[3] = -∞)
@@ -25,22 +25,46 @@ Input:  nums = [3, 2, 1]   (monotone decreasing)
 Output: 0                  (3 > -∞ and 3 > 2)
 ```
 
-## Intuition — "climb the mountain"
+<figure>
+<img src="../figures/ch01_find_peak_element.svg" alt="Find Peak Element diagram"/>
+</figure>
 
-The naive approach scans for any element greater than both neighbors: $O(n)$. But there's a *directional* structure: at any position `mid`, compare `nums[mid]` with `nums[mid+1]`:
+## Intuition: Binary Search on the Slope
 
-- **`nums[mid] < nums[mid+1]` — the array is rising at `mid`.** Somewhere to the *right* there must be a peak. Why? The sequence starting at `mid+1` either keeps rising forever — in which case the last element is a peak (its right neighbor is $-\infty$) — or it eventually falls, and the first fall *is* a peak. Either way: **a peak exists strictly to the right**.
-- **`nums[mid] > nums[mid+1]` — the array is falling at `mid`.** Symmetrically, a peak exists at `mid` or to its *left* (walk left and the sequence either keeps falling — first element is a peak since its left neighbor is $-\infty$ — or turns up, and the turn is a peak).
+A linear scan checks each element against both neighbors in $O(n)$ time. Because the input array is unsorted and may contain multiple local maxima, global value comparisons against a target do not apply. Nevertheless, the array satisfies a **local slope invariant** that permits halving the search space on every iteration.
 
-So the comparison `nums[mid] vs nums[mid+1]` tells us which half **provably contains a peak**. That's a monotone-ish predicate (once the array starts descending, it's "peaky on the left") — Template A again, but with a *geometric* argument instead of a value ordering. This is sometimes called **"binary search on the slope."**
+At any midpoint `mid`, comparing `nums[mid]` with its right neighbor `nums[mid + 1]` reveals the local direction of ascent:
 
-The boundary assumption $nums[-1] = nums[n] = -\infty$ is what makes the "must exist" arguments airtight. Without it, a monotone array would have no peak.
+- **`nums[mid] < nums[mid + 1]` (ascending slope at `mid`):** A peak must exist strictly to the right of `mid`. Starting from `mid + 1`, the sequence either continues increasing to the end of the array (making index $n - 1$ a peak because `nums[n] = -∞`) or eventually drops (making the first element before the drop a peak). Discarding `[left, mid]` (`left = mid + 1`) preserves the existence of a peak in the retained interval.
+- **`nums[mid] > nums[mid + 1]` (descending slope at `mid`):** Symmetrically, a peak must exist at `mid` or to its left. Walking leftward from `mid`, the sequence either rises monotonically to index `0` (making `nums[0]` a peak because `nums[-1] = -∞`) or turns downward (making the turning point a peak). Retaining `[left, mid]` (`right = mid`) preserves the invariant.
 
-## Approach 1 — Linear scan
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Check every element against its two neighbors. $O(n)$. The classic $O(\log n)$ requirement is the whole point.
+Binary search here maintains an <em>existence invariant</em> rather than a sorted-order invariant: at the start of every iteration, <code>nums[left - 1] &lt; nums[left]</code> and <code>nums[right] &gt; nums[right + 1]</code> (using <code>-infinity</code> at the exterior boundaries). Because the interval <code>[left, right]</code> rises into its left edge and falls out of its right edge, its global maximum is guaranteed to be a peak inside <code>[left, right]</code>.
 
-## Approach 2 — Slope-descent binary search (optimal)
+</div>
+
+The table below traces how the boundary-rising invariant contracts on `nums = [1, 2, 1, 3, 5, 6, 4]`:
+
+| Step | `left` | `right` | `mid` | `nums[mid]` vs. `nums[mid + 1]` | Local slope | Update | Retained `[left, right]` |
+|---|---|---|---|---|---|---|---|
+| 1 | `0` | `6` | `3` | `3 < 5` | Ascending | `left = 4` | `[4, 6]` (`[5, 6, 4]`) |
+| 2 | `4` | `6` | `5` | `6 > 4` | Descending | `right = 5` | `[4, 5]` (`[5, 6]`) |
+| 3 | `4` | `5` | `4` | `5 < 6` | Ascending | `left = 5` | `[5, 5]` -> return `5` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The loop condition must remain strict (<code>left &lt; right</code>) with <code>right = nums.lastIndex</code>. Under <code>left &lt; right</code>, floor division guarantees <code>mid &lt;= right - 1 &lt; n - 1</code>, so <code>nums[mid + 1]</code> is always in bounds without an explicit length check. Changing the loop condition to <code>left &lt;= right</code> would allow <code>mid == n - 1</code> and trigger an out-of-bounds read on <code>nums[mid + 1]</code>.
+
+</div>
+
+## Approach 1: Linear Scan
+
+Inspect every element and compare it with its left and right neighbors. This requires $O(n)$ time and does not satisfy the $O(\log n)$ complexity bound.
+
+## Approach 2: Slope-Descent Binary Search (Optimal)
 
 ```kotlin
 /**
@@ -126,7 +150,7 @@ impl Solution {
     /// @param nums the input array (boundaries count as -infinity)
     /// @return     the index of any peak element
     pub fn find_peak_element(nums: Vec<i32>) -> i32 {
-        let (mut left, mut right) = (0usize, nums.len() - 1);
+        let (mut left, mut right) = (0usize, nums.len().saturating_sub(1));
         while left < right {
             let mid = left + (right - left) / 2;
             if nums[mid] > nums[mid + 1] {
@@ -140,9 +164,9 @@ impl Solution {
 }
 ```
 
-### 4. `FindPeakElementBetterSolution.kt` — boundary-safe peak
+### Boundary-Safe Variant (`FindPeakElementBetterSolution.kt`)
 
-[1.6](../ch01-binary-search/find-peak-element.md) documents the standard binary-search peak; this file's "better" claim is **explicit boundary handling** — neighbors default to `Int.MIN_VALUE` at the edges:
+While the standard formulation relies on the loop invariant `left < right` to ensure `mid + 1` stays in bounds, an alternative implementation handles array boundaries explicitly by substituting `Int.MIN_VALUE` for missing exterior neighbors:
 
 ```kotlin
 class FindPeakElementBetterSolution {
@@ -169,10 +193,9 @@ class FindPeakElementBetterSolution {
 }
 ```
 
-**What's cool:** the `Int.MIN_VALUE` neighbors make the boundary cells valid peaks (a single-element array's only element is a peak); the `when` reads as the three-way decision; and `Int?` return explicitly signals "empty input". The three-branch structure also avoids [1.7](../ch01-binary-search/find-peak-element-safe.md)'s separate "safe boundaries" page — this file *is* that page's idea in one method.
+Substituting `Int.MIN_VALUE` at the boundaries allows edge elements (including the sole element of a single-element array) to satisfy the peak condition directly. The nullable return type `Int?` signals an empty input explicitly, and the three-way `when` expression consolidates the explicit boundary checks discussed separately in [1.7](../ch01-binary-search/find-peak-element-safe.md) into a single method.
 
-
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1, 2, 3, 1]`
 
@@ -182,14 +205,14 @@ left=2  right=3  mid=2  nums[2]=3  nums[3]=1  3 > 1? YES -> right=2
 left=2  right=2  -> return 2 ✓   (nums[2] = 3 is the peak)
 ```
 
-**Input:** `nums = [1, 2, 3]` (monotone rising — peak is the last element)
+**Input:** `nums = [1, 2, 3]` (monotone rising; peak is the last element)
 
 ```
 left=0  right=2  mid=1  nums[1]=2  nums[2]=3  2 > 3? NO -> left=2
 left=2  right=2  -> return 2 ✓   (last element; its right neighbor is -infinity)
 ```
 
-**Input:** `nums = [3, 2, 1]` (monotone falling — peak is the first element)
+**Input:** `nums = [3, 2, 1]` (monotone falling; peak is the first element)
 
 ```
 left=0  right=2  mid=1  nums[1]=2  nums[2]=1  2 > 1? YES -> right=1
@@ -197,7 +220,7 @@ left=0  right=1  mid=0  nums[0]=3  nums[1]=2  3 > 2? YES -> right=0
 left=0  right=0  -> return 0 ✓   (first element; its left neighbor is -infinity)
 ```
 
-The two monotone cases are worth tracing twice — they're the *proof* that a peak always exists on the chosen side, and they're exactly what an interviewer will probe.
+Tracing both monotone edge cases verifies that the boundary sentinels preserve the existence invariant on the selected side at every step.
 
 ## Complexity
 
@@ -209,10 +232,10 @@ $$
 
 **Space.** $O(1)$.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **[1.13](peak-index-in-mountain-array.md)** — the same slope descent, but the array is *unimodal* (strictly rises then strictly falls) so there's exactly one peak.
-- **[1.20](valley-element.md)** — mirror image: follow the *descending* direction to find a local minimum.
-- **[1.7](find-peak-element-safe.md)** — a boundary-safe variant that reads both neighbors (works when you can't rely on the $±\infty$ convention).
-- **Find Peak Element II (2D)** — the same "climb the slope" idea generalized to a matrix: find the max of the middle column, then recurse on the half that slopes up. $O(n \log m)$ instead of $O(nm)$.
-- **Interview follow-up:** "Prove a peak exists in a non-empty array." The element with the maximum value is always a peak (it's ≥ both neighbors; with strict inequalities and distinct values it's strictly greater). Existence is free — the search just needs to *find* one without scanning.
+- **[1.13](peak-index-in-mountain-array.md):** Uses the same slope-descent invariant on a *unimodal* array (strictly increasing, then strictly decreasing), which guarantees a unique peak.
+- **[1.20](valley-element.md):** The dual problem, following the descending direction to locate a local minimum.
+- **[1.7](find-peak-element-safe.md):** A boundary-safe formulation that inspects both neighbors explicitly without relying on the $\pm\infty$ convention.
+- **Find Peak Element II (2D):** Generalizes slope descent to a matrix by finding the maximum element of the middle column and recursing into the half with the larger adjacent neighbor, achieving $O(n \log m)$ time instead of $O(nm)$.
+- **Follow-up question:** *"Prove that a peak exists in every non-empty array."* Every finite non-empty array attains a global maximum. With distinct adjacent elements and exterior sentinels equal to $-\infty$, the global maximum is strictly greater than both of its neighbors and is therefore a peak. Existence is guaranteed; binary search locates one in logarithmic time.

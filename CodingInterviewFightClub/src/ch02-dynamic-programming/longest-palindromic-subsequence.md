@@ -1,24 +1,59 @@
 # 2.35 Longest Palindromic Subsequence
 
-> **Source**: [`src/main/kotlin/string/dynamic_programming/LongestPalindromicSubsequence.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/dynamic_programming/LongestPalindromicSubsequence.kt)
-> **Pattern**: LPS memo / LCS with reverse · **Core page**
+> **Source:** [`src/main/kotlin/string/dynamic_programming/LongestPalindromicSubsequence.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/dynamic_programming/LongestPalindromicSubsequence.kt)
+> **Pattern:** LPS memo / LCS with reverse · **Core page**
 
 ## The Problem
 
-The longest **subsequence** (not substring!) that is a palindrome.
+Given a string `s`, determine the length of the **longest palindromic subsequence** in `s`. Unlike a substring, a subsequence preserves the relative order of characters without requiring them to be contiguous.
 
-- Constraints: n ≤ 1000.
+- Constraints: $1 \le n \le 1000$.
 
 ## Examples
 
 ```
 Input:  s = "bbbab"   -> Output: 4   ("bbbb")
-Input:  s = "cbbd"    -> Output: 2
+Input:  s = "cbbd"    -> Output: 2   ("bb")
 ```
 
-## Intuition — the recurrence: match the ends or drop one
+<figure>
+<img src="../figures/ch02_longest_palindromic_subsequence.svg" alt="Longest Palindromic Subsequence diagram"/>
+</figure>
 
-`lps(start, end)`: ends equal → 2 + inner; else the max of dropping either end:
+## Intuition: Matching Endpoints or Discarding One End
+
+An exhaustive baseline enumerates all $2^n$ subsequences of `s` and checks each for symmetry in $O(n)$ time, resulting in $O(n \cdot 2^n)$ total time. For $n = 1000$, exponential enumeration is infeasible. Local greedy heuristics also fail whenever the two outer characters disagree (`s[i] != s[j]`): deciding which endpoint to discard based on the nearest repeating character can miss a much longer interior palindrome. For example, in `s = "abacdefgfed"`, `s[0] = 'a'` repeats at distance 2 (forming `"aba"` of length 3), whereas `s[10] = 'd'` repeats at distance 6; greedily preserving `'a'` and discarding `'d'` misses the optimal palindrome `"defgfed"` of length 7.
+
+Optimal substructure emerges over contiguous index intervals `[start, end]`. Let `lps(start, end)` denote the length of the longest palindromic subsequence within the slice `s[start..end]`. If the slice has length 0 or 1, it is already palindromic with length equal to its size. Otherwise, comparing the two endpoints yields two mutually exclusive cases:
+
+- If `s[start] == s[end]`, an exchange argument proves that pairing both endpoints is optimal: any palindrome inside `s[start..end]` that omits one or both endpoints can be weakly improved by wrapping the interior subsequence with `s[start]` and `s[end]`, contributing `2 + lps(start + 1, end - 1)`.
+- If `s[start] != s[end]`, the two endpoints cannot both belong to the same palindrome, so at least one must be excluded, yielding `max(lps(start + 1, end), lps(start, end - 1))`.
+
+Because every recursive transition strictly reduces the interval length (`length - 2` on a match, `length - 1` on a mismatch), the subproblem dependency graph is acyclic. In bottom-up tabulation, filling `dp[i][j]` in ascending order of interval length (`len = 1` through `n`) guarantees that the three prerequisite cells `dp[i + 1][j - 1]` (south-west), `dp[i + 1][j]` (south), and `dp[i][j - 1]` (west) are finalized before `dp[i][j]` is computed. On `s = "bbbab"`, the upper-triangular `dp[i][j]` table evolves diagonal by diagonal to reach `dp[0][4] = 4`:
+
+| `i \ j` | `0 ('b')` | `1 ('b')` | `2 ('b')` | `3 ('a')` | `4 ('b')` |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| **`0 ('b')`** | 1 | 2 | 3 | 3 | **4** |
+| **`1 ('b')`** | 0 | 1 | 2 | 2 | 3 |
+| **`2 ('b')`** | 0 | 0 | 1 | 1 | 3 |
+| **`3 ('a')`** | 0 | 0 | 0 | 1 | 1 |
+| **`4 ('b')`** | 0 | 0 | 0 | 0 | 1 |
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+The boundary pair <code>(i, j)</code> is the minimal sufficient state because matching endpoints always contribute <code>2</code> to the inner interval <code>(i + 1, j - 1)</code>, while mismatched endpoints force dropping either <code>i</code> or <code>j</code>. Algebraically, this recurrence is identical to computing $\text{LCS}(s, \text{reverse}(s))$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+When <code>length == 2</code> and <code>s[i] == s[j]</code>, the inner interval <code>(i + 1, j - 1)</code> is empty (<code>i + 1 &gt; j - 1</code>). In bottom-up tabulation, initializing the entire $n \times n$ matrix to <code>0</code> ensures <code>dp[i + 1][j - 1] = 0</code>, yielding <code>2 + 0 = 2</code> without special-casing length 2. In addition, iterating <code>i</code> upward in the outer loop breaks dependencies because <code>dp[i + 1][j]</code> has not yet been computed; bottom-up loops must either iterate over increasing interval <code>length</code> or sweep <code>i</code> downward from <code>n - 1</code> to <code>0</code>.
+
+</div>
+
+The repository encodes this recurrence in top-down memoized form parameterized by `(start, length)`:
 
 ```kotlin
 fun lps(start: Int, length: Int): Int {
@@ -33,11 +68,15 @@ fun lps(start: Int, length: Int): Int {
 }
 ```
 
-**Why the [2.3](longest-common-subsequence.md) shape?** LPS(s) = LCS(s, reverse(s)) — the same recurrence family; the memoized `(start, length)` version computes it directly. The [9.5](../ch09-strings/longest-palindromic-substring.md) substring twin, without the contiguity constraint.
+This interval recurrence shares the same algebraic structure as the Longest Common Subsequence formulation in [2.3](longest-common-subsequence.md). Formally, $\text{LPS}(s) = \text{LCS}(s, \text{reverse}(s))$: any common subsequence of $s$ and its reversal reads identically forward and backward, and conversely every palindromic subsequence of $s$ appears in both $s$ and $\text{reverse}(s)$. Whereas [9.5](../ch09-strings/longest-palindromic-substring.md) enforces contiguity and admits center expansion, relaxing contiguity turns the problem into interval dynamic programming over $(i, j)$ pairs.
 
-## Approach 1 — Memoized LPS (the repo's version, optimal)
+## Approach 1: Memoized Interval DP (Repository Implementation, Optimal)
 
-## Approach 2 — LCS(s, rev(s)) table — the equivalence proof
+The top-down implementation caches every `(start, end)` subproblem in an $n \times n$ table, avoiding recomputation of overlapping intervals.
+
+## Approach 2: Bottom-Up Interval Table and LCS Equivalence
+
+Iterating over increasing interval lengths from `1` to `n` computes the same recurrence iteratively without recursion overhead, and is algebraically equivalent to filling the $\text{LCS}(s, \text{reverse}(s))$ table:
 
 ```kotlin
 class LongestPalindromicSubsequence {
@@ -160,37 +199,41 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `s = "bbbab"`.
+**Input:** `s = "bbbab"` ($n = 5$, indices $0 \dots 4$).
 
 ```
-len 1: all 1.  len 2: "bb": 2.  "bb": 2.  "ba": max(1,1)=1.  "ab": 1.
-len 3: "bbb": ends b==b -> 2 + dp[1][1]=1 -> 3.  "bba": b!=a -> max(dp[1][2]=2, dp[0][1]=2)=2.
-  "bab": b==b -> 2 + dp[1][1]=1 -> 3.
-len 4: "bbba": b!=a -> max(dp[1][3]=3, dp[0][2]=3)=3.  "bbab": b==b -> 2 + dp[1][2]=2 -> 4.
-len 5: "bbbab": b==b -> 2 + dp[1][3]=3 -> 5?  Wait the answer for "bbbab" is 4 ("bbbb")!
-  dp[1][3] = "bba" = 2?  Let me recompute: dp[1][3] is indices 1..3 = "bba" -> len 3: b==a? no
-  -> max(dp[2][3]="ba"=1, dp[1][2]="bb"=2) = 2.  So dp[0][4] = 2 + 2 = 4 ✓  ("bbbb")
-Output: 4 ✓
+len = 1: dp[0][0]=1, dp[1][1]=1, dp[2][2]=1, dp[3][3]=1, dp[4][4]=1
+len = 2: dp[0][1] ("bb") = 2, dp[1][2] ("bb") = 2, dp[2][3] ("ba") = 1, dp[3][4] ("ab") = 1
+len = 3: dp[0][2] ("bbb"): s[0]==s[2] -> 2 + dp[1][1] = 3
+         dp[1][3] ("bba"): s[1]!=s[3] -> max(dp[2][3]=1, dp[1][2]=2) = 2
+         dp[2][4] ("bab"): s[2]==s[4] -> 2 + dp[3][3] = 3
+len = 4: dp[0][3] ("bbba"): s[0]!=s[3] -> max(dp[1][3]=2, dp[0][2]=3) = 3
+         dp[1][4] ("bbab"): s[1]==s[4] -> 2 + dp[2][3] = 3
+len = 5: dp[0][4] ("bbbab"): s[0]==s[4] -> 2 + dp[1][3] = 2 + 2 = 4 ("bbbb")
+
+Output: 4
 ```
+
+At length 5, the outer `'b'` characters at indices 0 and 4 match, adding 2 to the optimal palindromic subsequence of the inner slice `s[1..3] = "bba"`, whose length is `dp[1][3] = 2` (`"bb"`). Combining them yields `"bbbb"` of length 4.
 
 ## Complexity
 
-**Time.** O(n²):
+**Time.** There are $\Theta(n^2)$ distinct intervals $(i, j)$ with $0 \le i \le j < n$, and each state is evaluated in $O(1)$ time:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** The table:
+**Space.** Storing the $n \times n$ memoization or dynamic programming table requires quadratic memory (reducible to $O(n)$ in the bottom-up formulation by keeping only the previous two diagonals):
 
 $$
 S(n) = O(n^2)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Valid Palindrome III** ([2.34](valid-palindrome-iii.md)) — the LPS test `>= n - k`.
-- **Longest Palindromic Substring** ([9.5](../ch09-strings/longest-palindromic-substring.md)) — contiguity makes it O(n²) center-expansion instead.
-- **Interview follow-up:** "Why does LPS equal LCS(s, rev(s))?" A palindrome read backward is itself — the longest common subsequence between s and its reverse picks exactly the chars of a palindromic subsequence, in mirrored positions.
+- **Valid Palindrome III ([2.34](valid-palindrome-iii.md)):** Deciding whether a string can be turned into a palindrome by deleting at most $k$ characters reduces directly to checking $\text{LPS}(s) \ge n - k$.
+- **Longest Palindromic Substring ([9.5](../ch09-strings/longest-palindromic-substring.md)):** Enforcing contiguity allows $O(n^2)$ time with $O(1)$ auxiliary space via center expansion (or $O(n)$ via Manacher's algorithm).
+- **Equivalence of $\text{LPS}(s)$ and $\text{LCS}(s, \text{reverse}(s))$:** A sequence is a palindrome if and only if it equals its own reversal. Any common subsequence between $s$ and $\text{reverse}(s)$ pairs matching characters in symmetric positions, and maximizing its length recovers the longest palindromic subsequence of $s$.

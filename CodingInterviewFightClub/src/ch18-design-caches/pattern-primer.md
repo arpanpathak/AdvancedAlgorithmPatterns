@@ -1,28 +1,39 @@
-# 18.0 Pattern Primer — Composing Structures
+# 18.0 Pattern Primer: Composing Structures
 
-Design problems are *complexity contracts*: "support these operations at O(1)". No single structure satisfies them; the skill is the **composition**. Four recurring composites:
+Data-structure design problems specify *complexity contracts* that require a set of operations to execute within strict asymptotic bounds, typically $O(1)$. Because no single primitive structure satisfies every requirement simultaneously, the core engineering task is **composition**: pairing complementary structures and maintaining invariants that keep them synchronized.
 
-## Map + order (LRU)
+<figure>
+<img src="../figures/ch18_pattern_primer.svg" alt="Pattern Primer: Composing Data Structures diagram"/>
+</figure>
 
-"Get and put in O(1)" is a hash map. "Evict the *least recently used*" adds *recency order* — and the trick is the **LinkedHashMap with access-order**: a hash map whose entries form a doubly-linked list, re-linked to the tail on every access. `removeEldestEntry` auto-evicts the head. The hand-rolled equivalent (hash map key→node + doubly linked list) is the interview answer when the language lacks it.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Count + buckets (LFU)
+Every constant-time data structure design pairs one primary index for membership (typically a hash map) with a secondary structure for ordering, random indexing, or deferred updates, coupled by a strict representation invariant.
 
-LFU needs "evict the least *frequently* used, tie-break LRU". The composition is **three maps**: `val` → value, `val` → frequency, `freq` → ordered set of keys (LinkedHashSet). A get/push bumps the key into the next frequency bucket; eviction pops the first key of the *minimum* frequency bucket. The min-frequency counter is the only stateful bookkeeping — O(1) because buckets move in one step.
+</div>
 
-## Random access + O(1) delete (GetRandom)
+## Map and Order (LRU)
 
-Arrays give O(1) random index; maps give O(1) membership. The join is **swap-remove**: deleting an element swaps it with the *last* element, then pops — O(1) with no holes. The map keeps value → index so the swap can be located. The invariant "list is exactly the map's keys, compactly" is the whole design.
+Supporting `get` and `put` in $O(1)$ time requires a hash map. Evicting the *least recently used* entry introduces a recency ordering. The standard library composition is a **LinkedHashMap with access-order**: a hash map whose entries are threaded into a doubly-linked list and relocated to the tail on every access. Overriding `removeEldestEntry` automatically evicts the head upon overflow. The manual equivalent pairs a hash map (`key -> node`) with a doubly-linked list (or an index-based arena in Rust).
 
-## Lazy state (iterators and the increment stack)
+## Count and Buckets (LFU)
 
-Iterators hold *deferred* state: the [peeking iterator](peeking-iterator.md) buffers one element ahead; the [flattened iterator](flatten-nested-list-iterator.md) keeps a stack of not-yet-flattened lists. The [increment stack](design-a-stack-with-increment-operations.md) delays bulk increments in an `increments` array, *carrying* the increment down one slot at pop — O(1) amortized by never touching the whole stack.
+Least Frequently Used (LFU) eviction removes the entry with the lowest access count, breaking ties by recency. The canonical composition uses **three maps**: `key -> value`, `key -> frequency`, and `frequency -> LinkedHashSet<key>`. Each access promotes a key from bucket $f$ to bucket $f + 1$, while eviction removes the oldest entry from the bucket at `minFreq`. Because each operation moves a key by at most one frequency level, `minFreq` updates in $O(1)$ time without scanning.
 
-## The design checklist
+## Random Access and Constant-Time Deletion (GetRandom)
 
-1. **What's the contract?** — write the ops and their required complexities.
-2. **Which structure gives each op its O(1)?** — map for membership, list for order, array for index.
-3. **How do the structures stay consistent?** — the invariant each op must preserve (e.g., "the list contains exactly the map keys, in recency order").
-4. **What's the eviction/cleanup rule?** — LRU head, LFU min-bucket first, swap-remove, buffer refill.
+Contiguous arrays support $O(1)$ uniform random indexing, whereas hash maps support $O(1)$ membership testing. Combining both via **swap-remove** achieves $O(1)$ deletion without leaving gaps: the target element is swapped with the final element in the array, the array pops its last slot, and the map updates the moved element's index. The invariant is that the array stores the exact set of keys present in the map in a compact prefix.
 
-State the invariant out loud; the code then writes itself.
+## Deferred State (Iterators and the Increment Stack)
+
+Stateful iterators and range-update stacks avoid upfront materialization by deferring work until consumption. The [Peeking Iterator](peeking-iterator.md) buffers a single lookahead element; the [Flatten Nested List Iterator](flatten-nested-list-iterator.md) maintains a stack of unexpanded sublists and flattens on demand. Similarly, the [Increment Stack](design-a-stack-with-increment-operations.md) records bulk increments in an auxiliary array and propagates each accumulated delta downward by one slot during `pop`, achieving $O(1)$ time per operation without touching the entire stack.
+
+## The Design Checklist
+
+1. **Specify the contract:** List every operation along with its required time and space complexity.
+2. **Assign responsibilities:** Select the primitive structure that delivers each operation's bound (a hash map for membership, a linked list for recency, an array for uniform random indexing).
+3. **Define the coupling invariant:** State the exact relationship every operation must preserve (for example, the doubly-linked list contains the exact keys of the hash map in recency order).
+4. **Formalize eviction and cleanup:** Specify the exact boundary rule (LRU head removal, LFU minimum-bucket head removal, swap-remove, or buffer refill).
+
+Stating the invariant before writing code ensures that every state transition remains consistent across all edge cases.

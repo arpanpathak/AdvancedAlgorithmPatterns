@@ -5,11 +5,9 @@
 
 ## The Problem
 
-Koko loves bananas. There are `n` piles, and the `i`-th pile has `piles[i]` bananas. The guards are going to be away for `h` hours, and Koko wants to eat **all** the bananas before they return.
+There are `n` piles of bananas, where the `i`-th pile contains `piles[i]` bananas. The guards will return in `h` hours. Koko chooses a constant integer eating speed `k` (bananas per hour). During each hour, she selects one pile and eats up to `k` bananas from it. If the pile has fewer than `k` bananas, she finishes that pile and does not eat from any other pile during the remainder of that hour.
 
-Koko decides her eating speed: `k` bananas per hour. Each hour she picks one pile and eats `k` bananas from it. If a pile has fewer than `k` bananas, she eats the whole pile and then **cannot** eat anything else that hour (the hour is "wasted"). She can choose `k` freely, and can change it between hours — but the speed must be an integer.
-
-Find the **minimum** integer `k` such that Koko can finish all piles within `h` hours.
+Determine the **minimum** integer eating speed `k` such that Koko can finish all piles within `h` hours.
 
 - Constraints: $1 \le n \le 10^4$, $n \le h \le 10^9$, $1 \le piles[i] \le 10^9$.
 
@@ -29,29 +27,60 @@ Output: 30
 Explanation: with only 5 hours, Koko must finish each pile in exactly 1 hour → k = 30 (max pile).
 ```
 
-## Intuition — why binary search applies at all
+<figure>
+<img src="../figures/ch01_koko_eating_bananas.svg" alt="Koko Eating Bananas diagram"/>
+</figure>
 
-Two facts make this a binary search problem instead of a brute-force problem:
+## Intuition: Searching the Answer Space
 
-1. **The answer lives in a small, ordered range.** The speed is between $1$ and $\max(piles)$ — eating faster than the largest pile never helps (each pile already takes ≥ 1 hour). So the candidate space is $[1, \max(piles)]$, size $R \le 10^9$.
+Suppose Koko has piles `[3, 6, 7, 11]` and `8` hours. Before thinking about formulas, test a single concrete speed: say `4` bananas per hour.
+- The pile of `3` finishes in `1` hour.
+- The pile of `6` needs `2` hours (4 in the first hour, 2 in the second).
+- The pile of `7` needs `2` hours (4, then 3).
+- The pile of `11` needs `3` hours (4, 4, then 3).
 
-2. **Feasibility is monotone in the speed.** Define $P(k)$ = "Koko can finish all piles in $\le h$ hours at speed $k$." If $k$ works, then **any** faster speed $k' > k$ also works — eating more bananas per hour can never make her *slower*. So $P$ looks like:
+That adds up to `1 + 2 + 2 + 3 = 8` hours, which fits inside the 8-hour budget. Now ask two direct questions:
+
+1. **If speed `4` finishes in time, could speed `5`, `6`, or `11` ever fail?** No. Eating faster can only finish each pile in the same number of hours or fewer.
+2. **If speed `3` takes `10` hours (too slow), could speed `2` or `1` ever succeed?** No. Eating slower only adds more hours.
+
+This single observation splits every possible speed from `1` up to the largest pile (`11`) into two clean halves: a left region that is always too slow, and a right region that always finishes in time. Eating faster than the largest pile (`11`) never helps because each pile still consumes at least one full hour, so `max(piles)` is always a valid upper bound.
 
 ```
-P(k):   F F F F F T T T T T
-              ^
-          answer = first true
+speed k:   1  2  3 | 4  5  6  7  8  9 10 11
+fits 8h?:  F  F  F | T  T  T  T  T  T  T  T
+                     ^
+                 minimum valid speed = 4
 ```
 
-This is *exactly* the **Binary Search Theorem** from [1.0](pattern-primer.md): the boundary between "too slow" and "fast enough" is the minimum valid speed, and halving finds it in $O(\log R)$ feasibility checks.
+Testing speeds one by one (`k = 1, 2, 3, ...`) would check up to a billion speeds when piles hold $10^9$ bananas. Because the yes/no answer flips from false to true at a single boundary, binary search tests the midpoint speed, discards half of all remaining speeds on every check, and reaches the exact minimum in roughly 30 checks ($\lceil \log_2(10^9) \rceil$).
 
-**The cost of one check:** at speed $k$, pile $i$ takes $\lceil piles[i] / k \rceil = \lfloor (piles[i] + k - 1) / k \rfloor$ hours (integer ceiling division — the "+k−1 then integer divide" trick). Sum over all piles, compare to $h$: $O(n)$ per check.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Total: $O(n \log R)$ — about $10^4 \times 30 = 3 \times 10^5$ operations for the worst case. A linear scan over all $R$ candidate speeds would be $10^4 \times 10^9$ — hopeless. **This is the entire point.**
+For a single pile of size `p` at speed `k`, the hours needed is integer ceiling division `(p + k - 1) / k`. Checking whether a candidate speed finishes within `h` hours takes one linear pass over the piles, and binary search over `[1, max(piles)]` finds the smallest feasible speed in $O(n \log \max(\text{piles}))$ time.
 
-## Approach 1 — Brute force (linear scan over speeds)
+</div>
 
-Try $k = 1, 2, 3, \dots$ until one works. The first working $k$ is the answer.
+The table below traces how the candidate interval `[left, right]` contracts on `piles = [3, 6, 7, 11]`, `h = 8`:
+
+| Step | `left` | `right` | `mid` (`k`) | Per-pile hours `[3, 6, 7, 11]` | Total hours | `<= 8`? | Next `[left, right]` |
+|---|---|---|---|---|---|---|---|
+| 1 | `1` | `11` | `6` | `[1, 1, 2, 2]` | `6` | `true` | `[1, 6]` |
+| 2 | `1` | `6` | `3` | `[1, 2, 3, 4]` | `10` | `false` | `[4, 6]` |
+| 3 | `4` | `6` | `5` | `[1, 2, 2, 3]` | `8` | `true` | `[4, 5]` |
+| 4 | `4` | `5` | `4` | `[1, 2, 2, 3]` | `8` | `true` | `[4, 4]` -> return `4` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Two integer overflow pitfalls occur when <code>piles[i]</code> and <code>k</code> approach <code>10^9</code>. First, the numerator <code>pile + k - 1</code> can approach <code>2 * 10^9</code> and overflow 32-bit signed arithmetic if <code>pile</code> and <code>k</code> are near <code>Int.MAX_VALUE</code>; widening to 64-bit integers (<code>(pile + k - 1L) / k</code>) or rewriting as <code>(pile - 1) / k + 1</code> (valid for <code>pile &gt;= 1</code>) prevents numerator overflow. Second, when <code>k = 1</code> and <code>n = 10^4</code> with <code>piles[i] = 10^9</code>, <code>totalHours</code> can reach <code>10^13</code>, so accumulating into a 64-bit integer is required in fixed-width languages.
+
+</div>
+
+## Approach 1: Brute force (linear scan over speeds)
+
+Test $k = 1, 2, 3, \dots$ sequentially and return the first speed that satisfies the time budget.
 
 ```python
 def min_eating_speed(piles: list[int], h: int) -> int:
@@ -62,12 +91,12 @@ def min_eating_speed(piles: list[int], h: int) -> int:
     return max(piles)
 ```
 
-- **Time:** $O(R \cdot n)$ where $R = \max(piles)$ — up to $10^{13}$ operations. Dead on arrival for real constraints.
+- **Time:** $O(R \cdot n)$ where $R = \max(piles)$, reaching $10^{13}$ operations under the stated constraints. This exceeds practical time limits.
 - **Space:** $O(1)$.
 
-The structure ($P$ monotone) is exactly what binary search is for. The brute force *throws away* that structure; the optimal solution *exploits* it.
+An exhaustive scan ignores the monotonicity of $P(k)$; the optimal algorithm exploits it directly.
 
-## Approach 2 — Binary search on the answer (optimal)
+## Approach 2: Binary search on the answer (optimal)
 
 ```kotlin
 /**
@@ -222,13 +251,15 @@ impl Solution {
     /// @param h     the number of hours the guards are away (h >= piles.len())
     /// @return      the minimum integer speed k such that all piles finish within h hours
     pub fn min_eating_speed(piles: Vec<i32>, h: i32) -> i32 {
-        let (mut left, mut right) = (1, *piles.iter().max().unwrap());   // right = always-feasible
+        let mut left = 1;
+        let mut right = piles.iter().map(|&v| v).max().unwrap_or(1);
+
         while left < right {
             let mid = left + (right - left) / 2;
             if Self::can_eat_all(&piles, h, mid) {
-                right = mid;                 // feasible -> try slower
+                right = mid;
             } else {
-                left = mid + 1;              // infeasible -> must go faster
+                left = mid + 1;
             }
         }
         left
@@ -239,7 +270,8 @@ impl Solution {
     /// @param k     candidate speed to test
     /// @return      true iff sum of ceil(pile / k) over all piles is <= h
     fn can_eat_all(piles: &[i32], h: i32, k: i32) -> bool {
-        let total: i64 = piles.iter().map(|&p| (p as i64 + k as i64 - 1) / k as i64).sum();
+        let k = k as i64;
+        let total: i64 = piles.iter().map(|&p| (p as i64 + k - 1) / k).sum();
         total <= h as i64
     }
 }
@@ -257,33 +289,33 @@ left=4  right=5   mid=4  -> hours(4) = 1+2+2+3 = 8  <= 8  FEASIBLE -> right=4
 left=4  right=4   -> loop ends, return 4
 ```
 
-Let's verify the feasibility check by hand for the two interesting midpoints:
+The table below verifies the feasibility calculation for the two critical midpoints:
 
-| Speed k | pile 3 | pile 6 | pile 7 | pile 11 | total hours | vs h=8 |
+| Speed $k$ | pile 3 | pile 6 | pile 7 | pile 11 | total hours | vs $h=8$ |
 |---|---|---|---|---|---|---|
-| 3 | ⌈3/3⌉=1 | ⌈6/3⌉=2 | ⌈7/3⌉=3 | ⌈11/3⌉=4 | **10** | too slow ✗ |
-| 4 | ⌈3/4⌉=1 | ⌈6/4⌉=2 | ⌈7/4⌉=2 | ⌈11/4⌉=3 | **8** | works ✓ |
+| 3 | $\lceil 3/3 \rceil=1$ | $\lceil 6/3 \rceil=2$ | $\lceil 7/3 \rceil=3$ | $\lceil 11/3 \rceil=4$ | **10** | infeasible ✗ |
+| 4 | $\lceil 3/4 \rceil=1$ | $\lceil 6/4 \rceil=2$ | $\lceil 7/4 \rceil=2$ | $\lceil 11/4 \rceil=3$ | **8** | feasible ✓ |
 
-Notice the search never even *looked* at speeds 1, 2, 7–11 — it discarded them in 5 halving steps. Brute force would have examined 11.
+The search never evaluates speeds 1, 2, or 7 to 11, discarding them in 4 halving steps instead of inspecting up to 11 candidates.
 
-**Why `right` lands on a feasible answer:** `right` starts at $\max(piles)$ (feasible: each pile takes exactly 1 hour) and only ever moves *down* onto feasible midpoints. `left` starts at 1 (infeasible whenever $h < n$; but even when 1 is feasible, the invariant still finds the *minimum* feasible because we always probe lower). The invariant "left infeasible, right feasible" survives every iteration, so at termination `left == right` is the boundary = answer.
+**Invariant preservation:** `right` starts at $\max(piles)$ (always feasible, since each pile takes at most one hour) and only moves downward onto feasible midpoints. Every value strictly below `left` has been proven infeasible. Consequently, when `left == right`, that single value is the minimum feasible speed.
 
 ## Complexity
 
-**Time.** Each iteration runs `canEatAllBananas` in $O(n)$ (one pass, integer divisions). The search space $[1, \max(piles)]$ has size $R$, halved $\log_2 R$ times:
+**Time.** Each iteration executes `canEatAllBananas` in $O(n)$ time (one linear pass with constant-time integer division). The search space $[1, \max(piles)]$ has size $R$ and is halved $\lceil \log_2 R \rceil$ times:
 
 $$
 T(n) = n \cdot \log_2 R = O(n \log R)
 $$
 
-With $n \le 10^4$ and $R \le 10^9$: $\approx 10^4 \times 30 = 3 \times 10^5$ operations.
+For $n \le 10^4$ and $R \le 10^9$, this requires approximately $10^4 \times 30 = 3 \times 10^5$ operations.
 
-**Space.** Four scalar variables plus the input: $O(1)$ auxiliary.
+**Space.** Four scalar variables beyond the input array: $O(1)$ auxiliary space.
 
 ## Variants & follow-ups
 
-- **Capacity To Ship Packages Within D Days** ([1.2](capacity-to-ship-packages.md)) — identical shape; the feasibility check becomes a greedy packer.
-- **Minimum Number of Taps to Water a Garden** (`src/main/kotlin/array/greedy/`) — "monotone in the answer" again, but the check is greedy interval covering.
-- **House Robber IV** ([1.10](house-robber-iv.md)) — binary search on the *capability* (a value), with a greedy "rob non-adjacent" check.
-- **Interview follow-up:** "What if `h` can be smaller than `n`?" Then the answer is still well-defined, but the range shrinks — the loop handles it, because $k \ge \max(piles)$ is always feasible and the search space is never empty.
-- **Interview follow-up:** "Prove ceiling division." $\lceil a/b \rceil = \lfloor (a + b - 1) / b \rfloor$ because $a = qb + r$ with $0 \le r < b$; adding $b - 1$ pushes the numerator past the next multiple of $b$ exactly when $r > 0$.
+- **Capacity To Ship Packages Within D Days** ([1.2](capacity-to-ship-packages.md)): identical binary-search structure, with a greedy day-packing feasibility check.
+- **Minimum Number of Taps to Water a Garden** ([`src/main/kotlin/array/greedy/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/array/greedy/)): monotone answer space paired with a greedy interval-covering check.
+- **House Robber IV** ([1.10](house-robber-iv.md)): binary search over a capability threshold paired with a greedy non-adjacent selection check.
+- **Follow-up question:** What if `h` equals `n`? The search range remains valid because $k = \max(piles)$ is feasible and requires exactly $n$ hours, so the loop converges directly to $\max(piles)$.
+- **Follow-up question:** Prove the integer ceiling-division identity. Writing $a = qb + r$ with $0 \le r < b$, the expression $\lfloor (a + b - 1) / b \rfloor = q + \lfloor (r + b - 1) / b \rfloor$ equals $q$ when $r = 0$ and $q + 1$ when $1 \le r < b$, matching $\lceil a / b \rceil$ in all cases.

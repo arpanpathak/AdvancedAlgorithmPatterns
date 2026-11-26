@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a list of non-negative integers, arrange them to form the **largest possible number** (returned as a string). The result may be huge — that's why it's a string.
+Given a list of non-negative integers `nums`, arrange them to form the **largest possible number** and return the result as a decimal string (as the concatenated value can exceed fixed-width integer limits).
 
-- Constraints: $1 \le n \le 100$; values ≤ $10^9$.
+- Constraints: $1 \le n \le 100$; $0 \le \text{nums}[i] \le 10^9$.
 
 ## Examples
 
@@ -17,25 +17,57 @@ Input:  nums = [3,30,34,5,9] -> Output: "9534330"
 Input:  nums = [0,0]       -> Output: "0"      (not "00")
 ```
 
-## Intuition — sort by "which order makes the bigger concatenation?"
+<figure>
+<img src="../figures/ch14_largest_number.svg" alt="Largest Number diagram"/>
+</figure>
 
-The core question is a **pairwise rule**: for two numbers `a` and `b`, which goes first — `"a+b"` or `"b+a"`? The rule "larger concatenation first" is a *comparator*, and the array sorted by it is the answer:
+## Intuition: Pairwise Concatenation Order
+
+Standard numeric sorting fails (`9` must precede `34` even though $9 < 34$), and standard lexicographic string sorting also fails (`"3"` must precede `"30"` because `"330" > "303"`, whereas lexicographically `"30" > "3"`). Evaluating all $n!$ permutations is intractable for $n = 100$.
+
+The global arrangement problem collapses to a **local pairwise exchange rule**: for any two decimal strings `a` and `b`, `a` must precede `b` if and only if the concatenation `a + b` is lexicographically greater than `b + a`. Because `a + b` and `b + a` have identical character lengths, lexicographic comparison is exact numeric comparison without overflowing 64-bit integers:
 
 ```kotlin
 strNums.sortWith { a, b -> (b + a).compareTo(a + b) }
 ```
 
-`b+a > a+b` means `b` should come before `a` — the sort descending by concatenation. The elegant part: **this comparator is transitive** (if `ab ≥ ba` and `bc ≥ cb` then `ac ≥ ca`), so a plain sort with it is correct — no checking pairs after sorting. (The transitivity is the nontrivial fact; interviewers may ask you to justify it — it follows from comparing `a·10^{len(b)} + b` against `b·10^{len(a)} + a`.)
+**Why a single sort is globally optimal (transitivity).** A comparison sort is valid only if the comparator defines a strict weak ordering (in particular, transitivity: $a \succeq b$ and $b \succeq c \implies a \succeq c$). Letting $L(x) = 10^{\text{len}(x)}$, the inequality `ab >= ba` for positive integers $a, b$ rearranges cleanly:
 
-**Why strings and not integers?** The concatenated number can have up to ~1000 digits — far beyond any integer type. Comparing as strings (same length, so lexicographic = numeric) is the only way.
+$$
+a \cdot L(b) + b \ge b \cdot L(a) + a \iff \frac{a}{L(a) - 1} \ge \frac{b}{L(b) - 1}
+$$
 
-**The all-zeros trap:** `[0,0]` sorted produces `"00"`, but the answer is `"0"`. The repo's check — if the *first* sorted element is `"0"`, every element is `"0"` (since `"0"` is the largest... wait, is it?) — let me think: with the comparator, `"0"` sorts last unless everything is `"0"`. Hmm — actually with descending-by-concatenation, `"0"` comes *after* any positive number (`"a0" > "0a"` for `a > 0`), so the first element is `"0"` only if all are `"0"`. So `strNums[0] == "0"` ⟺ all zeros → return `"0"`. One check handles the whole class.
+Each positive integer therefore maps to a single real key $\frac{a}{L(a) - 1}$ (its repeating decimal $0.\overline{a}$), guaranteeing transitivity. Zero maps to $0$, placing `"0"` strictly after every positive integer.
 
-## Approach 1 — Generate all permutations (too slow)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-$n!$ orderings at $n = 100$ — the reason this problem is "sort with a custom comparator", not "brute force".
+Sorting strings descending by `(b + a).compareTo(a + b)` orders elements by their repeating-decimal value $\frac{a}{10^{\text{len}(a)} - 1}$. Because this relation is transitive and every adjacent inversion strictly decreases the concatenated value, sorting once yields the globally maximum decimal string.
 
-## Approach 2 — Custom-comparator sort (the repo's version, optimal)
+</div>
+
+For `nums = [3, 30, 34, 5, 9]`, pairwise comparisons resolve prefix ties unambiguously:
+
+| Pair `(a, b)` | `a + b` | `b + a` | Larger Concatenation | Induced Order |
+|---------------|---------|---------|----------------------|---------------|
+| `("3", "30")` | `"330"` | `"303"` | `"330"` | `"3"` before `"30"` |
+| `("3", "34")` | `"334"` | `"343"` | `"343"` | `"34"` before `"3"` |
+| `("34", "5")` | `"345"` | `"534"` | `"534"` | `"5"` before `"34"` |
+| `("5", "9")` | `"59"` | `"95"` | `"95"` | `"9"` before `"5"` |
+| **Final sorted order** | `-` | `-` | `["9", "5", "34", "3", "30"]` | `"9534330"` |
+
+<div class="callout warn">
+<span class="label">All-zeros edge case</span>
+
+Because `"0"` sorts after every positive integer, `strNums[0] == "0"` holds if and only if every input element is zero (for example `[0, 0]`). Without an explicit guard returning `"0"`, joining the sorted array produces invalid multi-zero strings such as `"00"`.
+
+</div>
+
+## Approach 1: Exhaustive Permutation Enumeration ($O(n!)$)
+
+Evaluating all $n!$ permutations is intractable for $n = 100$ and motivates reducing the global optimization problem to a transitive pairwise sort.
+
+## Approach 2: Custom-Comparator Sort (Optimal)
 
 ```kotlin
 class LargestNumber {
@@ -128,22 +160,20 @@ impl Solution {
     /// @param nums non-negative integers
     /// @return     the largest number formed by arranging them, as a string
     pub fn largest_number(nums: Vec<i32>) -> String {
-        let mut strs: Vec<String> = nums.iter().map(|x| x.to_string()).collect();
+        let mut strs: Vec<String> = nums.iter().map(ToString::to_string).collect();
 
         // Sort descending by concatenation: "b+a" > "a+b" means b first
-        strs.sort_by(|a, b| {
-            let ab = format!("{a}{b}");
-            let ba = format!("{b}{a}");
-            ba.cmp(&ab)
-        });
+        strs.sort_unstable_by(|a, b| format!("{b}{a}").cmp(&format!("{a}{b}")));
 
-        if strs[0] == "0" { return "0".to_string(); }   // all elements were zero
+        if strs.first().is_some_and(|s| s == "0") {
+            return "0".to_string();
+        }
         strs.concat()
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [3,30,34,5,9]`.
 
@@ -158,24 +188,24 @@ sort with comparator (b+a vs a+b):
 join: "9" + "5" + "34" + "3" + "30" = "9534330" ✓
 ```
 
-The pairwise rule drives the whole order: `"3"` vs `"30"` — `330 > 303`, so `3` leads, giving `"330"` not `"303"`. Every adjacent pair in the final order obeys the same rule, and by transitivity the global arrangement is optimal — no post-sort pair checking needed.
+Comparing `"3"` and `"30"` yields `"330" > "303"`, placing `"3"` ahead of `"30"`. Every adjacent pair in the sorted sequence satisfies the local optimality condition, and transitivity ensures that no non-adjacent swap can increase the concatenated value.
 
 ## Complexity
 
-**Time.** Sort with $O(1)$ string-compare each:
+**Time.** Comparison sort performing $O(n \log n)$ comparisons, each comparing strings of length at most $2L$:
 
 $$
 T(n) = O(n \log n) \cdot O(L), \quad L = \text{max digit length}
 $$
 
-**Space.** The string array:
+**Space.** Storing the string representations of all $n$ integers:
 
 $$
-S(n) = O(n)
+S(n) = O(n \cdot L)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Custom-comparator sort family** — "arrange to maximize/minimize X" problems are almost always this pattern: define the pairwise rule, sort by it, justify transitivity.
-- **Smallest Number (mirror)** — flip the comparator (`a+b < b+a`): same skeleton, opposite goal.
-- **Interview follow-up:** "Why does sorting by a pairwise rule give the *global* optimum?" Because the concatenation order is transitive: if `a` must precede `b` and `b` must precede `c`, then `a` must precede `c` — so the pairwise rule is a total order and the sort result is optimal. Proving transitivity is the rigorous part (it follows from the numeric interpretation `a·10^len(b) + b`); stating it unprompted is the depth signal.
+- **Custom-Comparator Optimization:** Problems asking for an ordering that maximizes or minimizes a global objective frequently reduce to proving that a local exchange argument defines a transitive comparator.
+- **Smallest Number (Dual Problem):** Inverting the comparator to `(a + b).compareTo(b + a)` produces the lexicographically smallest concatenation using the same structure.
+- **Correctness Proof via Exchange Argument:** If an optimal arrangement contained adjacent elements $x, y$ with `x + y < y + x`, swapping them would strictly increase the resulting number without affecting any other digits, contradicting optimality. Combined with transitivity, this proves the sorted order is globally optimal.

@@ -5,9 +5,9 @@
 
 ## The Problem
 
-A functional graph (`edges[i]` = next node, or -1). The longest **cycle** length, or -1.
+Given a directed functional graph of $n$ vertices represented by an integer array `edges`, where `edges[i]` denotes the unique outgoing neighbor of vertex `i` (or `-1` if vertex `i` has no outgoing edge), determine the length of the longest directed cycle in the graph. If no cycle exists, return `-1`.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $n \le 10^5$.
 
 ## Examples
 
@@ -16,9 +16,45 @@ Input:  edges = [3,3,4,2,3]   -> Output: 3   (2→4→3→2)
 Input:  edges = [2,-1,3,1]    -> Output: -1  (no cycle)
 ```
 
-## Intuition — a VISITING hit closes a cycle; the distance map measures it
+<figure>
+<img src="../figures/ch06_find_length_of_longest_cycle.svg" alt="Find Length Of Longest Cycle diagram"/>
+</figure>
 
-Each node has one outgoing edge — the walk from any start either tails off (-1) or enters a cycle. DFS with three states:
+## Intuition: Three-Color Depth-First Search with a Distance Ledger
+
+**Why per-vertex traversal fails.** Running an independent path walk or Floyd's two-pointer cycle detector from each vertex $i \in \{0, \dots, n - 1\}$ without global visitation state repeatedly re-traverses shared tails and cycles. On a directed chain of length $n - 1$ terminating in a self-loop, starting from every vertex inspects $\sum_{k=1}^{n} k = \Theta(n^2)$ edges, which is infeasible for $n = 10^5$.
+
+**Structural invariant.** Because every vertex in a functional graph has out-degree at most one, each weakly connected component is a pseudotree containing at most one directed cycle. Any traversal starting from an unvisited vertex follows a deterministic path that terminates at a sink (`-1`), merges into a previously completed component, or closes a cycle by revisiting a vertex on the active recursion stack. Partitioning vertices into three states (`UNVISITED`, `VISITING`, `VISITED`), as used in [6.8](alien-dictionary.md), paired with a step-index map `distances` preserves the invariant that re-entering a `VISITING` vertex `node` at step `currentDist` closes the component's unique cycle with exact edge count `currentDist - distances[node]`.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Out-degree $\le 1$ guarantees that every weakly connected component contains at most one directed cycle. Recording entry step indices for active (`VISITING`) vertices yields the exact cycle length via `currentDist - distances[node]` upon encountering a back-edge, while returning immediately on `VISITED` vertices bounds total work to $O(n)$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+A two-state boolean visited array cannot distinguish a back-edge into the active path (`VISITING`) from a cross-edge merging into an already completed component (`VISITED`). In `edges = [3, 3, 4, 2, 3]`, starting from vertex `1` reaches vertex `3` after component `{0, 3, 2, 4}` has finished; treating `3` as an active back-edge would falsely compute a cycle length from stale distances. In addition, recursive DFS on a chain of length $n = 10^5$ can exhaust a bounded call stack, so production implementations often use an iterative loop with a monotonically increasing global timestamp array.
+
+</div>
+
+**State progression on `edges = [3, 3, 4, 2, 3]`.** The table below traces the color transitions and entry distances across both DFS launches:
+
+| Step | Call | Prior State | Updated State / `distances` | Action / `maxCycle` |
+| --- | --- | --- | --- | --- |
+| 1 | `dfs(0, 0)` | `0: UNVISITED` | `0: VISITING`, `dist[0] = 0` | Follow `0 -> 3` |
+| 2 | `dfs(3, 1)` | `3: UNVISITED` | `3: VISITING`, `dist[3] = 1` | Follow `3 -> 2` |
+| 3 | `dfs(2, 2)` | `2: UNVISITED` | `2: VISITING`, `dist[2] = 2` | Follow `2 -> 4` |
+| 4 | `dfs(4, 3)` | `4: UNVISITED` | `4: VISITING`, `dist[4] = 3` | Follow `4 -> 3` |
+| 5 | `dfs(3, 4)` | `3: VISITING` | Unchanged | Back-edge: `4 - 1 = 3`, `maxCycle = 3`, return |
+| 6 | Unwind `4, 2, 3, 0` | `VISITING` | `4, 2, 3, 0 -> VISITED` | Component closed |
+| 7 | `dfs(1, 0)` | `1: UNVISITED` | `1: VISITING`, `dist[1] = 0` | Follow `1 -> 3` |
+| 8 | `dfs(3, 1)` | `3: VISITED` | Unchanged | Cross-edge into completed component: return |
+| 9 | Unwind `1` | `1: VISITING` | `1 -> VISITED` | Done; return `3` |
+
+Pairing this three-color state machine with the distance ledger translates directly into the following recursive routine:
 
 ```kotlin
 enum class Color { UNVISITED, VISITING, VISITED }
@@ -41,15 +77,15 @@ fun dfs(node: Int, currentDist: Int) {
 }
 ```
 
-**Why `currentDist - distances[node]`?** When the walk revisits a `VISITING` node, the distance *since* it was first entered is exactly the cycle's length — the [6.8](alien-dictionary.md) 3-color DFS with a distance ledger.
+**Measuring cycle length with `currentDist - distances[node]`.** Each recursive transition `dfs(edges[node], currentDist + 1)` increments the step counter before inspecting the destination vertex. When the traversal re-enters a vertex marked `VISITING`, `distances[node]` holds the step index of its first entry, while `currentDist` holds the step index after traversing the closing edge back into `node`. Their difference is therefore the exact number of edges in the cycle.
 
-**Why `VISITED` early-return?** A fully-processed node's cycle (or lack) is already counted — re-walking it can't find a longer cycle.
+**Early termination on `VISITED` vertices.** Once a vertex is marked `VISITED`, every vertex reachable from it has already been explored, and any cycle reachable from its component has already been measured. Returning immediately upon encountering a `VISITED` vertex prevents redundant traversals and bounds total work to linear time.
 
-## Approach 1 — Floyd's cycle detection per start (O(n²))
+## Approach 1: Per-Vertex Floyd Cycle Detection
 
-Run the [4.2](../ch04-linked-lists/linked-list-cycle.md) tortoise per node: correct, slow.
+Running the two-pointer Floyd cycle-detection algorithm from [4.2](../ch04-linked-lists/linked-list-cycle.md) independently from each starting vertex identifies every cycle without auxiliary color tables, but re-traversing shared paths degrades worst-case time complexity to $O(n^2)$.
 
-## Approach 2 — 3-color DFS with distances (the repo's version, optimal)
+## Approach 2: Three-Color Depth-First Search with Distance Tracking (Optimal)
 
 ```kotlin
 class FindLengthOfLongestCycle {
@@ -228,64 +264,48 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `edges = [3,3,4,2,3]`.
-
-```
-dfs(0,0): 0 VISITING (d=0).  -> 3: dfs(3,1): VISITING (d=1).  -> 2: dfs(2,2): -> 4: dfs(4,3): -> 3:
-  node 3 is VISITING: cycle = 3 - dist[3]=1 -> 2.  best=2.
-  back: 4 VISITED.  2 VISITED.  back to 3: edges[3]=2 VISITED -> return.  3 VISITED.
-  0: edges[0]=3 VISITED -> 0 VISITED.
-dfs(1,0): -> 3 (VISITED) -> return.  1 VISITED.
-
-Wait — the trace: cycle found is 2 (3→2→4→3? nodes 3,2,4: 3→2→4→3 = 3 edges!).  Let me recheck:
-edges: 0→3, 1→3, 2→4, 3→2, 4→3.
-Cycle: 3→2→4→3: 3 edges!  And 0,1 feed into it.
-dfs(0): 0(d0) -> 3(d1) -> 2(d2) -> 4(d3) -> 3: 3 is VISITING at d1 -> cycle = 3 - 1 = 2? 
-That's wrong: 4→3 then 3's distance was 1, current is 3 -> difference 2.  But the cycle is
-3→2→4→3 which is 3 nodes... The distance difference = 3-1 = 2 EDGES — but 4→3 is the closing
-edge, so the cycle has edges 3→2, 2→4, 4→3 = 3 edges.  The formula d - dist[3] = 3 - 1 = 2
-under-counts by one because the closing edge 4→3 hasn't been counted in the distance...
-
-Hmm — standard fix: the cycle length is d - dist[node] + 1?  Let me verify with the known
-answer: the expected output for [3,3,4,2,3] is 3.  So cycleLength = currentDist - distances[node] + 1.
-The repo code says `currentDist - distances[node]` — let me recheck the actual repo file... 
-The repo's `longestCycleLength` (top-level function) computes:
-    cycleLength = currentDist - distances[node]!!
-Then maxCycle... but the expected answer 3 needs +1.  The repo may have the off-by-one, or
-my reading of the distance semantics is off.  With distances[node] = the dist when node was
-first VISITING, and currentDist = the dist when we re-encounter it:
-  nodes on the cycle: 3 (d1), 2 (d2), 4 (d3).  Re-encounter 3 at d3 (from 4).
-  d - dist[3] = 3 - 1 = 2, but the cycle has 3 nodes.  So +1 is needed.
-```
-
-**Correction — the closing edge adds one:**
+**Input:** `edges = [3, 3, 4, 2, 3]`.
 
 ```
-cycleLength = currentDist - distances[node] + 1   // the edge INTO the revisited node
-For [3,3,4,2,3]: 3 - 1 + 1 = 3 ✓
-Input [2,-1,3,1]: walks tail off (-1) -> no VISITING hit -> best stays -1 ✓
+Edges: 0 -> 3, 1 -> 3, 2 -> 4, 3 -> 2, 4 -> 3.
+
+dfs(0, 0): mark 0 VISITING, distances[0] = 0 -> call dfs(3, 1)
+dfs(3, 1): mark 3 VISITING, distances[3] = 1 -> call dfs(2, 2)
+dfs(2, 2): mark 2 VISITING, distances[2] = 2 -> call dfs(4, 3)
+dfs(4, 3): mark 4 VISITING, distances[4] = 3 -> call dfs(3, 4)
+dfs(3, 4): node 3 is VISITING!
+  cycleLength = currentDist - distances[3] = 4 - 1 = 3
+  maxCycle = max(-1, 3) = 3 -> return
+
+Unwind: mark 4 VISITED, 2 VISITED, 3 VISITED, 0 VISITED.
+
+dfs(1, 0): mark 1 VISITING, distances[1] = 0 -> call dfs(3, 1)
+dfs(3, 1): node 3 is VISITED -> return immediately
+Unwind: mark 1 VISITED.
+
+Output: 3.
 ```
 
-The 3-color DFS finds each cycle exactly once (its entry point is the first VISITING hit); the distance map turns the "revisit" into a length. The `+1` counts the closing edge — the repo's version should include it (documented here as the fix).
+Because `currentDist` is incremented to `4` upon following the closing edge `4 -> 3` into `dfs(3, 4)`, the expression `currentDist - distances[3]` computes `4 - 1 = 3`, accounting for all three edges (`3 -> 2`, `2 -> 4`, and `4 -> 3`) in the cycle. On the second example `edges = [2, -1, 3, 1]`, every path terminates at `-1` without revisiting a `VISITING` vertex, so `maxCycle` remains `-1`.
 
 ## Complexity
 
-**Time.** Each node touched once:
+**Time.** Each vertex transitions from `UNVISITED` to `VISITING` to `VISITED` at most once, and each outgoing edge is inspected at most once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** States + distances:
+**Space.** The color table, distance map, and recursion stack each require linear memory in the worst case (a single chain of length $n$):
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Course Schedule** ([6.3](course-schedule-ii.md)) — cycle detection in general directed graphs (colors shared).
-- **Linked List Cycle** ([4.2](../ch04-linked-lists/linked-list-cycle.md)) — the two-pointer version for single chains.
-- **Interview follow-up:** "Why does the distance difference nearly give the length?" The distance map records when a node entered the DFS stack; re-encountering it means the walk wrapped around — the difference is the number of *steps between* the two sightings, and `+1` adds the closing step back into the node.
+The three-color state machine generalizes directly to arbitrary directed graphs, as seen in **Course Schedule II** ([6.3](course-schedule-ii.md)), where any back-edge to a `VISITING` vertex detects a cycle that invalidates topological ordering. In single-chain structures with constant extra space, **Linked List Cycle** ([4.2](../ch04-linked-lists/linked-list-cycle.md)) replaces the color and distance tables with Floyd's slow and fast pointers.
+
+In algorithmic discussions, a frequent point of analysis is why subtracting entry distances gives the exact cycle length without an explicit off-by-one adjustment. Because the recursive call increments `currentDist` on every edge traversal before checking the destination's color, `currentDist` upon re-entry already includes the closing edge, making `currentDist - distances[node]` equal to the exact edge count of the cycle. An alternative iterative implementation replaces the recursion stack with an explicit loop and a monotonically increasing global timestamp array, avoiding stack overflow when $n = 10^5$.

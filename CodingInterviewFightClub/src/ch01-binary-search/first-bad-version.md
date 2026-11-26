@@ -5,7 +5,7 @@
 
 ## The Problem
 
-You are a product manager leading a team developing a product. The latest version `n` has a bug; a previous version may have introduced it. Once a version is bad, **all subsequent versions are bad**:
+A software product has `n` sequential versions numbered `1` through `n`. The latest version fails a quality check, and because each version is built upon the previous one, **every version after a bad version is also bad**:
 
 ```
 versions:  1  2  3  4  5  6  7
@@ -14,21 +14,52 @@ quality:   G  G  B  B  B  B  B
              first bad = 3
 ```
 
-You have an API `isBadVersion(version)` that returns `true` iff that version is bad. Find the **first bad version**, minimizing the number of API calls.
+An oracle API `isBadVersion(version)` returns `true` if and only if `version` is bad. The objective is to identify the **first bad version** while minimizing the number of calls to the API.
 
-- Constraints: $1 \le n \le 2^{31} - 1$ — a linear scan of a billion versions is disqualifying; the API-call budget must be logarithmic.
+- Constraints: $1 \le n \le 2^{31} - 1$. A linear scan over up to two billion versions is infeasible; the API-call count must remain logarithmic.
+
+<figure>
+<img src="../figures/ch01_first_bad_version.svg" alt="First Bad Version diagram"/>
+</figure>
 
 ## Intuition
 
-The "badness" predicate $P(v)$ = `isBadVersion(v)` is **monotone by definition**: good, good, ..., good, bad, bad, ..., bad — exactly one flip. This is the textbook instance of the [Binary Search Theorem](pattern-primer.md): find the **first true** in $[1, n]$. Template A from 1.0, verbatim, with the array access replaced by the API call.
+A linear scan invokes `isBadVersion(v)` for $v = 1, 2, \dots, n$ until the first `true` response appears. Because $n$ can reach $2^{31} - 1 \approx 2.1 \times 10^9$, this baseline requires billions of oracle calls in the worst case and ignores the causal structure of the build history.
 
-This problem is the *canonical* "binary search on a predicate" — no array exists at all. If you can solve this, you can solve any "first true" problem (Koko, Capacity, House Robber IV all reduce to it with a fancier predicate).
+The defect predicate $P(v) = \text{isBadVersion}(v)$ is **monotone by definition**: because every release inherits the state of its predecessor, once a defect enters the codebase at version $b^*$, every version $v \ge b^*$ also fails. Consequently, the oracle partitions the integer domain $[1, n]$ into a contiguous prefix of `false` values $[1, b^* - 1]$ followed by a contiguous suffix of `true` values $[b^*, n]$, with a single transition boundary at $b^*$.
 
-## Approach 1 — Linear scan
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Call `isBadVersion(i)` for `i = 1..n`, return the first `true`. $O(n)$ API calls — 2 billion in the worst case. The problem exists to teach you not to do this.
+Evaluating the oracle at the midpoint <code>mid</code> resolves half of the version history in a single query. If <code>isBadVersion(mid)</code> is <code>true</code>, the defect appeared at or before <code>mid</code>, so the search contracts to <code>[start, mid]</code>. If it is <code>false</code>, every version in <code>[start, mid]</code> is clean, so the search advances to <code>[mid + 1, end]</code>.
 
-## Approach 2 — Binary search on the predicate (optimal)
+</div>
+
+By the [Binary Search Theorem](pattern-primer.md), finding the **first `true`** in $[1, n]$ maps directly to Template A from [1.0](pattern-primer.md), with the array lookup replaced by an oracle call. At the start of every iteration, the loop invariant guarantees that all versions strictly less than `start` are good (`false`), while `end` is bad (`true`). When the loop terminates with `start == end`, that single remaining version must be $b^*$.
+
+This problem is the canonical instance of binary search over an abstract predicate where no backing array exists. Problems such as Koko Eating Bananas ([1.1](koko-eating-bananas.md)), Capacity to Ship Packages ([1.2](capacity-to-ship-packages.md)), and House Robber IV ([1.10](house-robber-iv.md)) reduce to this same lower-bound structure with richer feasibility predicates.
+
+The state progression table below traces how the candidate interval `[start, end]` contracts for `n = 7` with first bad version $b^* = 3$:
+
+| Step | `start` | `end` | `mid` | `isBadVersion(mid)` | Invariant preserved | Next interval |
+|---|---|---|---|---|---|---|
+| 1 | `1` | `7` | `4` | `true` | `end = 4` is bad; `[5..7]` discarded | `[1, 4]` |
+| 2 | `1` | `4` | `2` | `false` | `[1..2]` are good; `start = 3` | `[3, 4]` |
+| 3 | `3` | `4` | `3` | `true` | `end = 3` is bad; `[4..4]` discarded | `[3, 3]` |
+| Done | `3` | `3` | `-` | `-` | `start == end == 3` | return `3` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Because <code>n</code> can equal <code>2^31 - 1</code>, evaluating <code>(start + end) / 2</code> overflows 32-bit signed integers whenever <code>start + end &gt; Int.MAX_VALUE</code>. Computing <code>start + (end - start) / 2</code> keeps every intermediate quantity within <code>[1, n]</code>. In addition, the loop condition must be strict (<code>start &lt; end</code>) because the <code>true</code> branch assigns <code>end = mid</code> rather than <code>mid - 1</code>; using <code>start &lt;= end</code> would loop indefinitely once <code>start == end</code>.
+
+</div>
+
+## Approach 1: Linear Scan
+
+Invoke `isBadVersion(i)` sequentially for `i = 1..n` and return the first index that evaluates to `true`. This requires $O(n)$ API calls (up to $2^{31} - 1$ in the worst case), which fails to exploit the monotonicity of the predicate.
+
+## Approach 2: Binary Search on the Predicate (Optimal)
 
 ```kotlin
 /**
@@ -140,9 +171,9 @@ impl Solution {
 }
 ```
 
-> **Rust note:** `start + (end - start) / 2` overflows `i32` for $n = 2^{31}-1$ (mid can exceed `i32::MAX/2` only via the sum — actually `start + (end-start)/2` stays within $[start, end] \subseteq [1, 2^{31}-1]$, which fits — but the *explicit* `(start + end)` form would not). The i64 widening shown here is belt-and-suspenders and keeps the code obviously correct. The **other languages must use the same overflow-safe form**: `left + (right - left) / 2`, never `(left + right) / 2`.
+> **Overflow note:** When $n = 2^{31} - 1$, computing `(start + end) / 2` in 32-bit signed arithmetic overflows as soon as `start + end` exceeds `i32::MAX`. Computing `start + (end - start) / 2` keeps every intermediate value within $[start, end] \subseteq [1, 2^{31} - 1]$. The Rust implementation also widens bounds to `i64` for defensive safety, while the other implementations rely on the overflow-safe midpoint identity.
 
-## Dry run
+## Dry Run
 
 **Input:** `n = 7`, bad versions start at 3 (`isBadVersion(v) = v >= 3`)
 
@@ -153,7 +184,7 @@ start=3  end=4  mid=3  isBadVersion(3)=true  -> end=3
 start=3  end=3  -> return 3 ✓
 ```
 
-**Input:** `n = 5`, everything good (`isBadVersion(v) = false` always)
+**Input:** `n = 5`, all versions good (`isBadVersion(v) = false` for all `v`)
 
 ```
 start=1  end=5  mid=3  false -> start=4
@@ -161,11 +192,11 @@ start=4  end=5  mid=4  false -> start=5
 start=5  end=5  -> return 5
 ```
 
-The algorithm returns `n` when no version is bad — a sensible "no bug" answer, and exactly what the invariant guarantees (the first true is at the right edge).
+When no version is bad, the loop converges to `n`, consistent with the invariant that the search collapses to the right boundary if no `true` value is observed.
 
 ## Complexity
 
-**Time.** Each API call halves the range:
+**Time.** Each API call halves the remaining search interval:
 
 $$
 T(n) = O(\log n) \text{ API calls}
@@ -173,9 +204,9 @@ $$
 
 **Space.** $O(1)$.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Guess Number Higher Or Lower** ([1.9](guess-number-higher-or-lower.md)) — same halving, but the oracle returns *three* answers (-1/0/1) instead of a boolean, so the loop is the exact-match Template B.
-- **Kth Missing Positive Number** ([1.11](kth-missing-positive-number.md)) — "first true" on a *derived* predicate (missing-count ≥ k).
-- **Interview follow-up:** "The API is flaky and occasionally lies." Now binary search can converge to the wrong boundary; you'd sample each version multiple times (majority vote) and pay a constant-factor blowup — a nice robustness discussion that shows systems thinking.
-- **Interview follow-up:** "What's the minimum number of calls for n = 2^31 − 1?" Exactly $\lceil \log_2(2^{31}-1) \rceil = 31$ calls. Say it with the halving identity: $2^{30} < 2^{31}-1 \le 2^{31}$.
+- **Guess Number Higher Or Lower** ([1.9](guess-number-higher-or-lower.md)): Uses the same interval-halving strategy, but the oracle returns a three-way comparison (`-1`, `0`, `1`) rather than a boolean, matching exact-match Template B.
+- **Kth Missing Positive Number** ([1.11](kth-missing-positive-number.md)): Applies the same lower-bound search to a derived predicate ($\text{missing}(i) \ge k$).
+- **Follow-up question:** *"What if the API is noisy and occasionally returns an incorrect result?"* A single erroneous response can divert binary search into the wrong half. Mitigation requires repeated sampling at each midpoint (using a majority vote) or backtracking when contradictions arise, trading a constant-factor increase in API calls for higher confidence.
+- **Follow-up question:** *"What is the worst-case number of API calls for $n = 2^{31} - 1$?"* At most $\lceil \log_2(2^{31} - 1) \rceil = 31$ calls, since $2^{30} < 2^{31} - 1 \le 2^{31}$.

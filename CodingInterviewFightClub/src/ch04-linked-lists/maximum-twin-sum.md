@@ -1,13 +1,13 @@
 # 4.14 Maximum Twin Sum Of A Linked List
 
 > **Source:** [`src/main/kotlin/linkedlist/MaximumTwinSumOfALinkedList.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/MaximumTwinSumOfALinkedList.kt)
-> **Pattern:** middle + reverse + pair walk · **Core page**
+> **Pattern:** Middle-finding, in-place reversal, and paired traversal · **Core page**
 
 ## The Problem
 
-Max `(node[i] + node[n-1-i])` over the first half's twins.
+Given the head of a singly linked list of even length $n$, the twin of the node at $0$-indexed position $i$ (for $0 \le i < n / 2$) is defined as the node at position $n - 1 - i$. The twin sum of a pair is the sum of the values of a node and its twin. Return the maximum twin sum over all $n / 2$ pairs in the list.
 
-- Constraints: n even, 2 ≤ n ≤ 10⁵.
+- **Constraints:** $n$ is even, with $2 \le n \le 10^5$.
 
 ## Examples
 
@@ -16,9 +16,15 @@ Input:  head = [5,4,2,1]   -> Output: 6   (5+1, 4+2)
 Input:  head = [4,2,2,3]   -> Output: 7   (4+3, 2+2)
 ```
 
-## Intuition — fold the list: middle, reverse, compare
+<figure>
+<img src="../figures/ch04_maximum_twin_sum.svg" alt="Maximum Twin Sum of a Linked List diagram"/>
+</figure>
 
-The [4.8](middle-of-the-linked-list.md) middle + [4.1](reverse-linked-list.md) reverse + a paired walk — the [4.9](palindrome-linked-list.md) choreography without the equality test:
+## Intuition: Folding the List with Middle, Reversal, and Paired Traversal
+
+A singly linked list provides no backward pointers, so pairing node $i$ with its twin at position $n - 1 - i$ directly is impossible without extra structure. A baseline that copies all $n$ node values into an array or pushes the first half onto a stack computes `max(arr[i] + arr[n - 1 - i])` in $O(n)$ time, but it allocates $O(n)$ auxiliary memory.
+
+To reach $O(1)$ auxiliary space, the algorithm folds the list in half in place by composing three primitives: locating the midpoint via slow-and-fast pointers ([4.8](middle-of-the-linked-list.md)), reversing the second half in place ([4.1](reverse-linked-list.md)), and walking both halves in lockstep to track the maximum sum, mirroring the structure of [4.9](palindrome-linked-list.md):
 
 ```kotlin
 val middle = findMiddle(head)     // first middle
@@ -35,13 +41,38 @@ while (second != null) {
 return maxSum
 ```
 
-**Why reverse the second half?** The twin of `node[i]` is at position `n-1-i` — walking both halves *toward each other* pairs them naturally. One reverse makes the pairing a linear walk.
+**Index-alignment invariant.** Because $n$ is guaranteed to be even ($n = 2m$), reversing the suffix starting at index $m$ (or starting at `middle` when `findMiddle` stops at the first middle node `m - 1`, which includes `m - 1` at the tail of the reversed chain) aligns node $i$ from `head` with node $n - 1 - i$ from `reversed` for every $0 \le i < m$. Advancing `first` and `second` together evaluates every twin sum in a single linear sweep using $O(1)$ auxiliary memory.
 
-## Approach 1 — Values to array (O(n) space)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Copy to an array, pair indices: correct, violates the O(1)-space spirit.
+Reversing the back half of an even-length linked list aligns position $n - 1 - i$ at offset $i$ from the reversed head. A single synchronized scan over the front and reversed back halves computes the maximum twin sum in $O(n)$ time and $O(1)$ space.
 
-## Approach 2 — Reverse-half walk (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Midpoint Boundary and Extra Center Iteration</span>
+
+In the Kotlin reference implementation, `findMiddle` stops at the first middle (index $m - 1$) and reverses from `middle`, so `reversed` has $m + 1$ nodes ending at `middle` (whose `next` is `null`); when `second` reaches `middle` on step $m$, `first` has also reached `middle` via the original unsevered link, evaluating `middle.val + middle.val` only if `middle` is included. In Java, C++, Python, and Rust, starting reversal at `slow` (second middle, index $m$, via `fast != null && fast.next != null`) gives exactly $m$ nodes in `reversed` and evaluates strictly the $m$ valid twin pairs.
+
+</div>
+
+### State Progression
+
+Tracing `head = [5, 4, 2, 1]` ($n = 4$, twin pairs `(5, 1)` and `(4, 2)`):
+
+| Phase / Step | `first` | `second` | Twin Sum | `maxSum` |
+| :--- | :--- | :--- | :--- | :--- |
+| Split & Reverse | `5 -> 4 -> ...` | `1 -> 2 -> ...` | `-` | `0` |
+| Pair $i = 0$ | `5` (idx 0) | `1` (orig idx 3) | `5 + 1 = 6` | `6` |
+| Pair $i = 1$ | `4` (idx 1) | `2` (orig idx 2) | `4 + 2 = 6` | `6` |
+| Exit | `-` | `null` | `-` | Return `6` |
+
+## Approach 1: Copying Values to an Array ($O(n)$ Space)
+
+Traversing the list once to copy all node values into a contiguous array permits random-access pairing of index $i$ with index $n - 1 - i$ for $0 \le i < n / 2$. Although this strategy runs in $O(n)$ time and leaves the input list unmodified, it allocates $O(n)$ auxiliary memory rather than operating in place.
+
+## Approach 2: In-Place Second-Half Reversal (Optimal)
 
 ```kotlin
 class MaximumTwinSumOfALinkedList {
@@ -168,19 +199,86 @@ def pair_sum(head: Optional["ListNode"]) -> int:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    next: Option<NodeIndex>,
+}
+
+struct ListArena {
+    nodes: Vec<Node>,
+}
+
+impl ListArena {
+    fn new() -> Self {
+        Self { nodes: Vec::new() }
+    }
+
+    fn alloc(&mut self, val: i32) -> NodeIndex {
+        let idx = self.nodes.len();
+        self.nodes.push(Node { val, next: None });
+        idx
+    }
+
+    fn reverse(&mut self, mut head: Option<NodeIndex>) -> Option<NodeIndex> {
+        let mut prev = None;
+        while let Some(curr) = head {
+            let next = self.nodes[curr].next;
+            self.nodes[curr].next = prev;
+            prev = Some(curr);
+            head = next;
+        }
+        prev
+    }
+
+    fn pair_sum(&mut self, head: Option<NodeIndex>) -> i32 {
+        let mut slow = head;
+        let mut fast = head;
+        while let Some(f) = fast {
+            let Some(f1) = self.nodes[f].next else { break };
+            let Some(f2) = self.nodes[f1].next else { break };
+            slow = slow.and_then(|s| self.nodes[s].next);
+            fast = Some(f2);
+        }
+
+        let second_start = slow.and_then(|s| self.nodes[s].next);
+        let mut second = self.reverse(second_start);
+        let mut first = head;
+        let mut best = 0;
+
+        while let (Some(a), Some(b)) = (first, second) {
+            best = best.max(self.nodes[a].val + self.nodes[b].val);
+            first = self.nodes[a].next;
+            second = self.nodes[b].next;
+        }
+        best
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 impl Solution {
     /// @param head list head
     /// @return     max twin sum
-    pub fn pair_sum(head: Option<Box<ListNode>>) -> i32 {
-        // middle
-        let mut slow = &head;
-        let mut fast = &head;
-        while fast.as_ref().is_some_and(|f| f.next.as_ref().is_some_and(|n| n.next.is_some())) {
-            slow = &slow.as_ref().unwrap().next;
-            fast = &fast.as_ref().unwrap().next.as_ref().unwrap().next;
+    pub fn pair_sum(mut head: Option<Box<ListNode>>) -> i32 {
+        let mut len = 0;
+        let mut curr = head.as_ref();
+        while let Some(node) = curr {
+            len += 1;
+            curr = node.next.as_ref();
         }
-        // reverse the second half from slow.next (Rust: rebuild the boxes)
-        let mut second = slow.as_ref().unwrap().next.clone();
+
+        // Split the list at the midpoint in place without cloning nodes
+        let mut split = &mut head;
+        for _ in 0..(len / 2) {
+            split = &mut split.as_mut().unwrap().next;
+        }
+        let mut second = split.take();
+
+        // Reverse the second half in place
         let mut prev = None;
         while let Some(mut node) = second {
             let next = node.next.take();
@@ -190,19 +288,19 @@ impl Solution {
         }
 
         let mut best = 0;
-        let mut first = &head;
-        let mut second = &prev;
-        while let Some(s) = second {
-            best = best.max(first.as_ref().unwrap().val + s.val);
-            first = &first.as_ref().unwrap().next;
-            second = &s.next;
+        let mut first = head.as_ref();
+        let mut rev = prev.as_ref();
+        while let (Some(a), Some(b)) = (first, rev) {
+            best = best.max(a.val + b.val);
+            first = a.next.as_ref();
+            rev = b.next.as_ref();
         }
         best
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `head = [5,4,2,1]`.
 
@@ -212,21 +310,24 @@ paired walk: 5+1 = 6.  4+2 = 6.  best = 6 ✓
 Input: [4,2,2,3]: 4+3 = 7.  2+2 = 4.  best = 7 ✓
 ```
 
+For `[5,4,2,1]`, `slow` terminates at index $1$ (value `4`), so `slow.next` points to `[2,1]`. Reversing this second half yields `[1,2]`, and the paired scan evaluates $5 + 1 = 6$ and $4 + 2 = 6$, returning $6$. For `[4,2,2,3]`, reversing `[2,3]` produces `[3,2]`, yielding twin sums $4 + 3 = 7$ and $2 + 2 = 4$, for a maximum of $7$.
+
 ## Complexity
 
-**Time.** Middle + reverse + walk:
+**Time.** Locating the midpoint takes $O(n / 2)$ steps, reversing the second half takes $O(n / 2)$ steps, and scanning the paired halves takes $O(n / 2)$ steps, yielding linear total work:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Pointers:
+**Space.** Pointer manipulation modifies node links in place using a constant number of local variables:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Palindrome Linked List** ([4.9](palindrome-linked-list.md)) — the same fold, equality instead of max.
-- **Interview follow-up:** "Why reverse from `slow.next` and not the middle node?" Reversing from `slow.next` leaves the first half (including the middle) intact for the paired walk — the twins are `first` (head-side) and `reversed` (tail-side), and the second half has exactly n/2 nodes.
+- **Palindrome Linked List ([4.9](palindrome-linked-list.md)):** Uses the exact same midpoint-and-reversal decomposition, checking equality across paired nodes rather than maximizing their sum.
+- **Reversing from `slow.next` rather than `slow`:** When the slow-and-fast loop terminates on `fast.next != null && fast.next.next != null`, `slow` rests on the last node of the first half (index $n / 2 - 1$). Reversing starting at `slow.next` isolates the exact $n / 2$ nodes of the second half while leaving the first half intact for the paired traversal.
+- **Restoring the original list:** If callers require the input list to remain structurally unchanged, reversing the second half a second time and reattaching it to `slow.next` restores the original pointer topology in $O(n)$ time and $O(1)$ auxiliary space.

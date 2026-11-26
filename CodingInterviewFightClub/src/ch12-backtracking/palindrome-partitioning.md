@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given a string `s`, return **all possible palindrome partitions** — every way to split `s` into substrings that are each a palindrome.
+Given a string `s`, return **all possible palindrome partitions**, meaning every way to split `s` into contiguous substrings such that each substring is a palindrome.
 
 - Constraints: $1 \le n \le 16$.
 
@@ -19,9 +19,22 @@ Input:  s = "a"
 Output: [["a"]]
 ```
 
-## Intuition — choose the *length of the next piece*, only if it's a palindrome
+<figure>
+<img src="../figures/ch12_palindrome_partitioning.svg" alt="Palindrome Partitioning diagram"/>
+</figure>
 
-The partition structure is a sequence of *cut positions*. Backtracking walks the string with a `start` index; at each position the question is **"how long is the next piece?"** — and the pruning is: *only consider a piece that is itself a palindrome*.
+## Intuition: Choosing the Length of the Next Palindromic Piece
+
+An exhaustive baseline enumerates all $2^{n-1}$ subsets of cut positions between adjacent characters of `s`, slices the string into segments, and checks whether every segment is a palindrome. Whenever the very first prefix `s[0..end]` fails the palindrome check, that baseline still constructs all $2^{n - 1 - \text{end}}$ suffix segmentations before discarding the entire subtree.
+
+The structural invariant that eliminates wasted suffix work is **local prefix decomposability**: a partition of `s` is valid if and only if its first piece `s[start..end]` is a palindrome *and* the remaining suffix `s[end + 1..n - 1]` admits a valid palindrome partition. Because no global constraint couples distinct pieces, validating `s[start..end]` before recursing guarantees that every leaf reached at `start == s.length` is automatically valid.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Validating `isPalindrome(s, start, end)` prior to descending turns the pruning filter into an inductive correctness proof: every substring appended to `path` is already verified, so reaching `start == s.length` requires zero post-validation at the leaves.
+
+</div>
 
 ```
 dfs(start, path):
@@ -33,17 +46,24 @@ dfs(start, path):
             path.removeLast()
 ```
 
-**Why does "all pieces are palindromes" at the end suffice?** The *only* constraint is per-piece; there's no global constraint on the partition. So a complete partition (every character consumed) where every piece passed the palindrome check at add-time is automatically valid — the pruning *is* the correctness. Contrast with Sudoku, where validity depends on the whole board.
+For `s = "aab"`, the intermediate state progression shows how rejecting `"ab"` and `"aab"` prunes non-palindromic subtrees immediately:
 
-**The palindrome check** (`isPalindrome(s, left, right)`): two pointers from the ends meeting in the middle, $O(\text{piece length})$. At $n \le 16$ the naive check is fine; the standard optimization (precompute `pal[i][j]` in $O(n^2)$) pays off only at larger `n`.
+| Call `dfs(start)` | Candidate `[start..end]` | Substring | Palindrome? | `path` After Choose | Next Action |
+|-------------------|--------------------------|-----------|-------------|---------------------|-------------|
+| `dfs(0)` | `[0..0]` | `"a"` | Yes | `["a"]` | recurse `dfs(1)` |
+| `dfs(1)` | `[1..1]` | `"a"` | Yes | `["a", "a"]` | recurse `dfs(2)` |
+| `dfs(2)` | `[2..2]` | `"b"` | Yes | `["a", "a", "b"]` | `dfs(3)` -> record `["a","a","b"]` |
+| `dfs(1)` | `[1..2]` | `"ab"` | No | `["a"]` | pruned immediately |
+| `dfs(0)` | `[0..1]` | `"aa"` | Yes | `["aa"]` | recurse `dfs(2)` -> record `["aa","b"]` |
+| `dfs(0)` | `[0..2]` | `"aab"` | No | `[]` | pruned immediately |
 
-**The decision tree shape:** at each `start` there are up to `n - start` possible piece lengths, but the palindrome filter prunes most of them — that filter is what keeps the tree near the output size.
+Each candidate substring is verified by `isPalindrome(s, left, right)`, which advances two pointers inward in $O(\text{piece length})$ time. Under $n \le 16$, direct two-pointer verification incurs negligible overhead; for larger inputs, precomputing a 2D dynamic programming table `pal[i][j]` in $O(n^2)$ time reduces each palindrome test to $O(1)$.
 
-## Approach 1 — All $2^{n-1}$ partitions, filter palindromes
+## Approach 1: Enumerating All $2^{n-1}$ Partitions and Filtering
 
-Enumerate every cut pattern and check each piece: correct, but it builds invalid partitions before discarding them.
+An exhaustive baseline enumerates all $2^{n-1}$ possible cut patterns of the string and checks whether every resulting substring is a palindrome. Although this method is correct, it constructs complete invalid partitions before discarding them, wasting work on prefixes that could have been rejected early.
 
-## Approach 2 — Palindrome-pruned backtracking (the repo's version, optimal)
+## Approach 2: Palindrome-Pruned Backtracking (Optimal)
 
 ```kotlin
 class PalindromePartitioning {
@@ -248,25 +268,24 @@ dfs(0):
 result: [["a","a","b"],["aa","b"]] ✓
 ```
 
-The pruning is visible at `end=2` of `dfs(1)`: `"ab"` fails the palindrome check and its entire subtree never exists. The cuts are the decision — piece lengths, not characters.
+The pruning effect is visible at `end=2` during `dfs(1)`: the substring `"ab"` fails the palindrome check, so its entire subtree is never generated. The branching decision at each level selects the length of the next cut rather than individual characters.
 
 ## Complexity
 
-**Time.** Output-sized ($2^{n-1}$ partitions worst case), $O(n)$ copy per leaf, $O(n)$ palindrome checks:
+**Time.** In the worst case (such as a string of identical characters), there are $2^{n-1}$ valid partitions, each requiring $O(n)$ work to copy at the leaf and up to $O(n)$ work for palindrome checks:
 
 $$
 T(n) = O(n \cdot 2^n)
 $$
 
-**Space.** Recursion depth plus output:
+**Space.** The call stack reaches depth $O(n)$, while storing all output partitions requires:
 
 $$
 S(n) = O(n \cdot 2^n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Palindrome Partitioning II** (`src/main/kotlin/string/dynamic_programming/PalindromePartitioning_II.kt`) — *minimum* cuts instead of all partitions: the counting version is DP (each cut is a DP transition), not enumeration.
-- **Word Break II** (`src/main/kotlin/string/backtracking/WordBreak_II.kt`) — the same "choose the next piece length" skeleton, with dictionary membership instead of palindrome-ness as the filter.
-- **Palindrome Partitioning III / IV** — palindromes *after* edits: adds a DP cost per piece; the filter becomes "edits needed ≤ k".
-- **Interview follow-up:** "Why is no *global* validity check needed at the leaves?" Unlike Sudoku, a partition's validity is the conjunction of independent per-piece checks — each piece was validated at add-time, so a complete partition is automatically valid. The pruning isn't just an optimization here; it's the correctness proof.
+Several related problems share or adapt this cut-based partitioning structure. **Palindrome Partitioning II** ([`src/main/kotlin/string/dynamic_programming/PalindromePartitioning_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/dynamic_programming/PalindromePartitioning_II.kt)) asks for the *minimum* number of cuts rather than enumerating all partitions; because only an optimal scalar count is required, each cut becomes a state transition in dynamic programming instead of a backtracking branch. **Word Break II** ([`src/main/kotlin/string/backtracking/WordBreak_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/backtracking/WordBreak_II.kt)) uses the exact same skeleton of choosing the next substring length, replacing the palindrome test with dictionary membership. **Palindrome Partitioning III and IV** allow edits to form palindromes, introducing a dynamic programming cost per substring so that the filter checks whether the required edit count is at most $k$.
+
+A common conceptual follow-up asks why no global validity check is required upon reaching a leaf. Unlike Sudoku, where cell assignments interact globally across rows, columns, and boxes, the validity of a palindrome partition is the conjunction of independent per-substring conditions. Because every substring is verified before it is appended to `path`, reaching `start == s.length` guarantees a valid complete partition; the pruning condition serves simultaneously as an optimization and as the inductive proof of correctness.

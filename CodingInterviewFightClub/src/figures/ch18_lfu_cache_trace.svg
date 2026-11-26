@@ -1,0 +1,115 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 456" width="800" height="456" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="LFU Cache: Frequency-Bucket Promotion and minFreq Transitions">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #1B1F27; }
+    .paper { fill: #FFFFFF; }
+    .frame { fill: #FFFFFF; stroke: #DCE0E7; stroke-width: 1.2; }
+    .card { fill: #FFFFFF; }
+    .hair { stroke: #DCE0E7; stroke-width: 1.2; fill: none; }
+    .muted { fill: #566070; }
+    .ink { fill: #1B1F27; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #566070; }
+    .c-blue { fill: #E6EFFD; }
+    .m-blue { fill: #C7DBFA; }
+    .a-blue { fill: #1A5FC4; }
+    .t-blue { fill: #1A5FC4; }
+    .w-blue { stroke: #1A5FC4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #1A5FC4; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #1A5FC4; stroke-width: 1.4; }
+    .c-green { fill: #E2F4E7; }
+    .m-green { fill: #BEE5C9; }
+    .a-green { fill: #1B7A3A; }
+    .t-green { fill: #1B7A3A; }
+    .w-green { stroke: #1B7A3A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #1B7A3A; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #1B7A3A; stroke-width: 1.4; }
+    .c-amber { fill: #FFF1D9; }
+    .m-amber { fill: #FFDDA1; }
+    .a-amber { fill: #9A5600; }
+    .t-amber { fill: #9A5600; }
+    .w-amber { stroke: #9A5600; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #9A5600; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #9A5600; stroke-width: 1.4; }
+    .c-red { fill: #FDE8E4; }
+    .m-red { fill: #F8C8BF; }
+    .a-red { fill: #BF3620; }
+    .t-red { fill: #BF3620; }
+    .w-red { stroke: #BF3620; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #BF3620; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #BF3620; stroke-width: 1.4; }
+    .c-purple { fill: #EFE9FC; }
+    .m-purple { fill: #D9CDF8; }
+    .a-purple { fill: #6240C4; }
+    .t-purple { fill: #6240C4; }
+    .w-purple { stroke: #6240C4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #6240C4; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #6240C4; stroke-width: 1.4; }
+    .c-teal { fill: #DDF3F1; }
+    .m-teal { fill: #B3E3DE; }
+    .a-teal { fill: #0E7168; }
+    .t-teal { fill: #0E7168; }
+    .w-teal { stroke: #0E7168; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #0E7168; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #0E7168; stroke-width: 1.4; }
+    .c-gray { fill: #EEF0F4; }
+    .m-gray { fill: #D9DDE5; }
+    .a-gray { fill: #566070; }
+    .t-gray { fill: #566070; }
+    .w-gray { stroke: #566070; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #566070; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #566070; stroke-width: 1.4; }
+    .c-wire { fill: #EEF0F4; }
+    .m-wire { fill: #D9DDE5; }
+    .a-wire { fill: #5B6676; }
+    .t-wire { fill: #5B6676; }
+    .w-wire { stroke: #5B6676; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #5B6676; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #5B6676; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="454" rx="12" />
+  <text class="title" x="28" y="34">LFU Cache: Frequency-Bucket Promotion and minFreq Transitions</text>
+  <text class="sub" x="28" y="54">Tracking key movement across ordered frequency tiers on LFUCache(2)</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="86">Stage A: After put(1,1), put(2,2)   [minFreq = 1]</text>
+  <rect class="c-blue" x="28" y="98" width="356" height="40" rx="8" />
+  <text class="monob" x="42" y="122">freq 1:</text>
+  <text class="mono" x="118" y="122">[ 1,  2 ]  (1 is LRU)</text>
+  <rect class="c-gray" x="416" y="98" width="356" height="40" rx="8" />
+  <text class="monob" x="430" y="122">freq 2:</text>
+  <text class="mono" x="506" y="122">[ empty ]</text>
+  <text class="small muted" x="28" y="156">vals={1:1, 2:2}  |  freq={1:1, 2:1}</text>
+  <text class="monob t-blue" x="28" y="188">Stage B: After get(1) -&gt; 1   [minFreq = 1, key 1 promoted]</text>
+  <rect class="c-amber" x="28" y="200" width="356" height="40" rx="8" />
+  <text class="monob" x="42" y="224">freq 1:</text>
+  <text class="mono" x="118" y="224">[ 2 ]  (victim)</text>
+  <rect class="c-green" x="416" y="200" width="356" height="40" rx="8" />
+  <text class="monob" x="430" y="224">freq 2:</text>
+  <text class="mono" x="506" y="224">[ 1 ]</text>
+  <text class="small muted" x="28" y="258">bucket 1 still non-empty -&gt; minFreq stays 1</text>
+  <text class="monob t-blue" x="28" y="290">Stage C: After put(3,3) then get(3) -&gt; 3   [evict 2, then minFreq -&gt; 2]</text>
+  <rect class="c-gray" x="28" y="302" width="356" height="40" rx="8" />
+  <text class="monob" x="42" y="326">freq 1:</text>
+  <text class="mono" x="118" y="326">[ empty ]  (3 promoted)</text>
+  <rect class="c-purple" x="416" y="302" width="356" height="40" rx="8" />
+  <text class="monob" x="430" y="326">freq 2:</text>
+  <text class="mono" x="506" y="326">[ 1,  3 ]  (1 is LRU)</text>
+  <text class="small muted" x="28" y="360">evict 2 at put(3,3); get(3) empties bucket 1 -&gt; minFreq = 2</text>
+  <rect class="c-teal" x="28" y="384" width="744" height="54" rx="10" />
+  <text class="monob t-teal" x="44" y="406">O(1) minFreq Invariant: minFreq increases only by +1 when bucket[minFreq] empties on promotion,</text>
+  <text class="small" x="44" y="426" font-size="12.8">and resets to 1 on any new insertion. LinkedHashSet preserves LRU tie-breaking inside each tier.</text>
+</svg>

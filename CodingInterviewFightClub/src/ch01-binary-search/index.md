@@ -1,10 +1,12 @@
-# Chapter 1 — Binary Search
+# Chapter 1: Binary Search
+
+<img class="plate" src="../art/ch01-plate.svg" alt="Chapter 01 cover plate">
 
 > **Source:** `src/main/kotlin/binarysearch/` (22 problems)
 >
-> **Master idea:** every problem in this chapter is a different face of the same theorem — *if a predicate on a range is monotone, the boundary where it flips can be found in $O(\log n)$.*
+> **Core principle:** Every problem in this chapter instantiates the same theorem: if a predicate on an ordered range is monotone, the boundary where its truth value changes can be located in $O(\log n)$ evaluations.
 >
-> **Prerequisites:** the halving math in [Reference: Big-O & Complexity Math](../reference/complexity.md).
+> **Prerequisites:** The halving recurrence and logarithmic bounds in [Reference: Big-O & Complexity Math](../reference/complexity.md).
 
 ## Problems at a glance
 
@@ -33,8 +35,8 @@
 | 1.21 | Apartment Hunting | binary search + nearest neighbor | $O(BR \log K)$ | [→](apartment-hunting.md) |
 | 1.22 | Closest Subsequence Sum | meet-in-the-middle + binary search | $O(2^{n/2} \log 2^{n/2})$ | [→](../ch12-backtracking/closest-subsequence-sum.md) |
 
-## Reading order
+## Recommended reading order
 
-Work through the sections in order *the first time*: 1.0 → 1.1 → 1.2 → 1.8 → 1.5 → 1.17 → 1.6 → 1.12. That path covers every sub-pattern (answer-space search, lower bound, rotated arrays, slope descent, partition search) with the minimum number of pages. The rest are variants and gyms that cement the same five moves.
+On a first pass, read the sections in the sequence 1.0 → 1.1 → 1.2 → 1.8 → 1.5 → 1.17 → 1.6 → 1.12. This progression introduces all five core sub-patterns (answer-space search, lower-bound search, rotated arrays, slope descent, and partition search) with minimal redundancy. The remaining sections present variations and edge-case analyses that reinforce these five techniques.
 
-Afterwards, close the book and try to derive 1.12's partition condition from scratch — if you can, you own this chapter.
+As a self-check after completing the chapter, derive the partition invariant of Section 1.12 from first principles without consulting the text.

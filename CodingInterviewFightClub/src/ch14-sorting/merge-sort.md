@@ -1,13 +1,13 @@
 # 14.1 Merge Sort
 
 > **Source:** [`src/main/kotlin/sorting/MergeSort.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/sorting/MergeSort.kt)
-> **Pattern:** divide + merge · **Core page**
+> **Pattern:** divide and merge · **Core page**
 
 ## The Problem
 
-Implement merge sort — sort an array of integers.
+Sort an array of integers in non-decreasing order using merge sort.
 
-- Constraints: classic sorting; $O(n \log n)$ worst case, stable.
+- Constraints: $O(n \log n)$ worst-case time complexity; stable ordering.
 
 ## Examples
 
@@ -16,25 +16,57 @@ Input:  [38, 27, 43, 3, 9, 82, 10]
 Output: [3, 9, 10, 27, 38, 43, 82]
 ```
 
-## Intuition — sort halves, then *merge* two sorted halves
+<figure>
+<img src="../figures/ch14_merge_sort.svg" alt="Merge Sort diagram"/>
+</figure>
 
-Merge sort is the divide-and-conquer template:
+## Intuition: Divide Into Halves and Merge Sorted Sequences
 
-1. **Divide** — split the array at `mid = n / 2`.
-2. **Conquer** — recursively sort the left half and the right half.
-3. **Merge** — the key step: two *sorted* halves merge into one sorted whole by the classic two-pointer compare-and-append.
+Quadratic sorting algorithms such as bubble sort and insertion sort resolve at most one inversion per adjacent swap. Because an array of length $n$ can contain up to $\binom{n}{2} = \Theta(n^2)$ inversions, any algorithm that moves elements by only one position per comparison is bounded below by $\Omega(n^2)$ work in the worst case.
 
-**Why is the merge correct and cheap?** Merging two sorted lists is $O(n)$: at every step the smallest remaining element overall is one of the two fronts — the same compare-and-advance from [4.3](../ch04-linked-lists/merge-two-sorted-lists.md), applied to arrays. The recursion splits until single-element arrays (trivially sorted), then merges upward — so every level merges $O(n)$ total elements, and there are $\log n$ levels: $O(n \log n)$.
+Merge sort breaks this quadratic barrier by **eliminating inversions across long distances in bulk** through divide-and-conquer:
 
-**The space cost is the honest trade-off:** each recursion level allocates the `L` and `R` copies — $O(n)$ per level, $O(n \log n)$ if naively allocated per call (the repo's version allocates per call; an in-place merge with a single buffer reduces it to $O(n)$). This is the classic "merge sort vs quicksort" contrast: guaranteed $O(n \log n)$ and stable, at the price of extra memory.
+1. **Divide:** Split the array at `mid = n / 2` into two halves of sizes $\lfloor n/2 \rfloor$ and $\lceil n/2 \rceil$.
+2. **Conquer:** Recursively sort the left half `L` and the right half `R` until reaching base subarrays of length $0$ or $1$, which are vacuously sorted.
+3. **Merge:** Combine the two sorted halves into a single sorted sequence using a two-pointer scan.
 
-**Why learn it?** It's the template for: counting inversions ($O(n \log n)$, the merge's compare counts), merge-k-lists ([Chapter 4](../ch04-linked-lists/index.md)), and external sorts. The merge step is the reusable piece; the divide is boilerplate.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Bubble/insertion sort (too slow)
+Once `L` and `R` are individually sorted, the globally smallest remaining element must sit at either `L[i]` or `R[j]`. Each comparison therefore places one element into its final position in the merged segment in $O(1)$ time, yielding $O(n)$ merge work per recursion level across $\lceil \log_2 n \rceil$ balanced levels for a guaranteed $\Theta(n \log n)$ bound.
 
-$O(n^2)$ comparisons — fine for small arrays, and a good "why we need better" baseline.
+</div>
 
-## Approach 2 — Recursive merge sort (the repo's version, optimal)
+<figure>
+<img src="../figures/ch14_merge_sort_trace.svg" alt="Merge Sort Two-Pointer Merge and Per-Level Work Invariant"/>
+</figure>
+
+For the top-level merge of `L = [27, 38, 43]` and `R = [3, 9, 10, 82]`, the two pointers advance monotonically across the sorted fronts:
+
+| Step | `i` (`L[i]`) | `j` (`R[j]`) | Comparison | Written to `A[k]` | Output Prefix `A[0..k]` |
+|------|--------------|--------------|------------|-------------------|-------------------------|
+| `1` | `0` (`27`) | `0` (`3`) | `3 < 27` | `R[0] = 3` | `[3]` |
+| `2` | `0` (`27`) | `1` (`9`) | `9 < 27` | `R[1] = 9` | `[3, 9]` |
+| `3` | `0` (`27`) | `2` (`10`) | `10 < 27` | `R[2] = 10` | `[3, 9, 10]` |
+| `4` | `0` (`27`) | `3` (`82`) | `27 <= 82` | `L[0] = 27` | `[3, 9, 10, 27]` |
+| `5` | `1` (`38`) | `3` (`82`) | `38 <= 82` | `L[1] = 38` | `[3, 9, 10, 27, 38]` |
+| `6` | `2` (`43`) | `3` (`82`) | `43 <= 82` | `L[2] = 43` | `[3, 9, 10, 27, 38, 43]` |
+| `7` | `3` (done) | `3` (`82`) | drain `R` | `R[3] = 82` | `[3, 9, 10, 27, 38, 43, 82]` |
+
+<div class="callout warn">
+<span class="label">Stability boundary</span>
+
+Stability requires breaking ties in favor of the left half (`L[i] <= R[j]`). Using strict `<` (as in the raw Kotlin snippet below) still produces a correctly sorted integer array, but reverses the relative order of equal keys when sorting structured records.
+
+</div>
+
+**Space trade-off and generalizations.** Allocating temporary halves `L` and `R` requires $O(n)$ auxiliary space (or $O(n)$ total when backed by a single reusable scratch buffer), trading linear memory for guaranteed $\Theta(n \log n)$ worst-case time and stability. The same merge invariant powers inversion counting (accumulating `leftCount - i` whenever `R[j] < L[i]`), $k$-way merging in [4.3](../ch04-linked-lists/merge-two-sorted-lists.md), and external disk-based sorting.
+
+## Approach 1: Quadratic Comparison Sorts ($O(n^2)$)
+
+Bubble sort and insertion sort require $O(n^2)$ comparisons in the worst case. While practical for very small arrays, they do not scale to large inputs and serve primarily as a baseline motivating $O(n \log n)$ divide-and-conquer algorithms.
+
+## Approach 2: Recursive Merge Sort (Optimal)
 
 ```kotlin
 class MergeSort {
@@ -163,7 +195,7 @@ impl Solution {
         fn merge(a: &[i32], b: &[i32]) -> Vec<i32> {
             let mut out = Vec::with_capacity(a.len() + b.len());
             let (mut i, mut j) = (0, 0);
-            while i < a.len() && j < b.len() {           // two-pointer compare-and-advance
+            while i < a.len() && j < b.len() {
                 if a[i] <= b[j] { out.push(a[i]); i += 1; } else { out.push(b[j]); j += 1; }
             }
             out.extend_from_slice(&a[i..]);
@@ -173,12 +205,12 @@ impl Solution {
 
         if arr.len() < 2 { return arr; }
         let mid = arr.len() / 2;
-        merge(&merge_sort(arr[..mid].to_vec()), &merge_sort(arr[mid..].to_vec()))
+        merge(&Self::merge_sort(arr[..mid].to_vec()), &Self::merge_sort(arr[mid..].to_vec()))
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `[38, 27, 43, 3, 9, 82, 10]`.
 
@@ -193,25 +225,24 @@ merge_sort([38,27,43,3,9,82,10])   n=7, mid=3
     3,9,10 < 27 -> [3,9,10]; then 27,38,43,82 -> [3,9,10,27,38,43,82] ✓
 ```
 
-The merge at the top level shows the compare-and-advance in full: three elements from `R` (3,9,10) are consumed before any of `L` — the two pointers walking independent fronts, exactly like the linked-list merge of [4.3](../ch04-linked-lists/merge-two-sorted-lists.md).
+At the top-level merge, three elements from `R` (`3, 9, 10`) are copied before any element of `L`, illustrating the independent two-pointer scan across sorted fronts, analogous to the linked-list merge in [4.3](../ch04-linked-lists/merge-two-sorted-lists.md).
 
 ## Complexity
 
-**Time.** $\log n$ levels, $O(n)$ merges:
+**Time.** $\log n$ recursion levels with $O(n)$ merge work per level:
 
 $$
-T(n) = O(n \log n) \quad \text{(worst, average, best — all identical)}
+T(n) = O(n \log n) \quad \text{(worst, average, and best cases are identical)}
 $$
 
-**Space.** $O(n)$ per merge level (or $O(n)$ total with a shared buffer):
+**Space.** $O(n)$ auxiliary buffer space (plus $O(\log n)$ recursion stack depth):
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Count Inversions** — the merge's comparison can *count*: every time `R[j]` is taken before `L[i]`, the remaining `L[i..]` are all inversions. Same $O(n \log n)$; the "merge step carries extra state" pattern.
-- **Merge K Sorted Lists** ([4.3](../ch04-linked-lists/index.md) variant) — pairwise merge this template $k-1$ times, or heap it.
-- **Sort An Array** — the repo's `sorting/` folder plus the standard-library sort; the interview value of this page is writing merge by hand *once*.
-- **Interview follow-up:** "Why is merge sort stable but quicksort not?" Stability comes from the merge's `<=` tie-break (left elements before right ones on ties); quicksort's swap-based partition moves equal elements across each other. Stability matters when sorting by one key while preserving another's order — say that context unprompted.
+- **Count Inversions:** Augment the merge comparison to accumulate `leftCount - i` whenever `R[j] < L[i]`, counting all inversions in $O(n \log n)$ time.
+- **Merge K Sorted Lists** ([4.3](../ch04-linked-lists/index.md)): Apply divide-and-conquer pairwise merging across $k$ sorted sequences, or maintain a min-heap of size $k$.
+- **Stability of Merge Sort vs. Quicksort:** Merge sort is stable when the merge condition uses `<=` (selecting from the left half on equal keys), preserving the relative order of equal elements. In-place quicksort swaps elements across long distances during partitioning, which can invert the relative order of equal keys. Stability is essential when sorting records by a secondary key followed by a primary key.

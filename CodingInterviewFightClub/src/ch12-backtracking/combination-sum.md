@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `candidates` (distinct, positive) and a `target`, return **all unique combinations** where the candidates sum to `target`. Each candidate may be used **unlimited times**; order doesn't matter (`[2,2,3]` and `[3,2,2]` are the same).
+Given an array of distinct positive integers `candidates` and a `target` integer, return all unique combinations of `candidates` whose elements sum to `target`. Each candidate may be selected an unlimited number of times, and element order does not distinguish combinations (`[2, 2, 3]` and `[3, 2, 2]` are considered identical).
 
-- Constraints: $1 \le$ candidates ≤ 30; target ≤ 40.
+- Constraints: $1 \le \text{candidates.length} \le 30$; $1 \le \text{target} \le 40$.
 
 ## Examples
 
@@ -16,30 +16,57 @@ Input:  candidates = [2,3,6,7], target = 7
 Output: [[2,2,3],[7]]
 ```
 
-## Intuition — the [12.1](subsets.md) template with *unbounded* inclusion
+<figure>
+<img src="../figures/ch12_combination_sum.svg" alt="Combination Sum diagram"/>
+</figure>
 
-The decision at each candidate is "how many copies?" — and the include/exclude recursion from [12.1](subsets.md) generalizes with one change: after **including** a candidate, the recursion **stays on the same index** (repetition allowed), while the exclude branch advances:
+## Intuition: The Subsets Template with Unbounded Inclusion
+
+An unconstrained search that tries every element of `candidates` at every recursion depth produces all ordered *permutations* summing to `target`, generating `[2, 2, 3]`, `[2, 3, 2]`, and `[3, 2, 2]` as distinct branches and forcing expensive post-hoc sorting and hash-set deduplication. Without a remaining-sum guard, branches also continue recursing even after exceeding `target`.
+
+Two invariants from [12.1](subsets.md) adapt cleanly to unbounded repetition:
+1. **Non-decreasing index monotonicity:** On the *include* branch, the recursion keeps the same index `start` so `candidates[start]` can be selected repeatedly; on the *exclude* branch, the recursion advances permanently to `start + 1`. Because `start` never decreases, every multiset is built in one canonical index order.
+2. **Positive-sum monotonicity:** Because every candidate is strictly positive, once `remaining < 0` no further additions can ever restore `remaining` to `0`, so the branch terminates immediately.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Passing `start` (unchanged) on the include branch and `start + 1` on the exclude branch allows unlimited reuse of `candidates[start]` while guaranteeing that once a candidate is bypassed, it is never revisited. This structurally eliminates permutation duplicates such as `[3, 2, 2]` without sorting or a hash set.
+
+</div>
 
 ```
 findCombinations(current, start, remaining):
     remaining == 0          -> record (a valid combination)
     remaining > 0 && start < size:
-        include candidates[start]: recurse(start, remaining - candidates[start])   # same index!
+        include candidates[start]: recurse(start, remaining - candidates[start])   # same index
         removeLast
-        exclude: recurse(start + 1, remaining)                                      # next index
+        exclude: recurse(start + 1, remaining)                                     # next index
 ```
 
-**Why "same index" on include?** The unlimited-repetition rule — once `2` is chosen, `2` may be chosen again. The exclude branch is what eventually moves on. (Contrast [12.1](subsets.md)'s `i + 1` — the no-repetition rule.)
+For `candidates = [2, 3, 6, 7]` and `target = 7`, the state table below traces how same-index inclusion and next-index exclusion converge on `[2, 2, 3]` and `[7]`:
 
-**Why no duplicate combinations?** The `start` parameter only ever advances — a combination is built in non-decreasing candidate order, so `[3,2,2]` can never be produced once `[2,2,3]` exists. Order-irrelevance is enforced structurally, the same trick as [12.1](subsets.md).
+| Step | `start` (Value) | `current` | `remaining` | Decision | Resulting State |
+|------|-----------------|-----------|-------------|----------|-----------------|
+| 1 | `0` (`2`) | `[]` | `7` | Include `2` | `([2], start=0, rem=5)` |
+| 2 | `0` (`2`) | `[2]` | `5` | Include `2` | `([2, 2], start=0, rem=3)` |
+| 3 | `0` (`2`) | `[2, 2]` | `3` | Include `2` | `([2, 2, 2], start=0, rem=1)` -> all next < 0, prune |
+| 4 | `0` (`2`) | `[2, 2]` | `3` | Exclude `2` | `([2, 2], start=1, rem=3)` |
+| 5 | `1` (`3`) | `[2, 2]` | `3` | Include `3` | `([2, 2, 3], start=1, rem=0)` -> **record `[2, 2, 3]`** |
+| 6 | `3` (`7`) | `[]` | `7` | Include `7` | `([7], start=3, rem=0)` -> **record `[7]`** |
 
-**The `remaining` arithmetic is the pruning:** the `remaining > 0` guard plus the `remaining == 0` base case kill any branch whose partial sum overshoots or hits — no separate sum check, no visited set.
+<div class="callout warn">
+<span class="label">Termination trap</span>
 
-## Approach 1 — Generate all subsets, filter by sum (2^n · n)
+If `candidates` could contain `0` or negative values, keeping `start` unchanged on the include branch would cause infinite recursion (`remaining` would never strictly decrease). The problem's constraint that all candidates are strictly positive guarantees strict termination along every include chain.
 
-Enumerate every subset with repetition then keep those summing to target: wasteful, and duplicates abound.
+</div>
 
-## Approach 2 — Include/exclude with same-index recursion (the repo's version, optimal)
+## Approach 1: Generate All Subsets and Filter by Sum
+
+Enumerating all multisets up to a depth bound and filtering for those summing to `target` explores many infeasible branches and produces duplicate orderings unless deduplicated.
+
+## Approach 2: Include/Exclude Backtracking with Same-Index Recursion (Optimal)
 
 ```kotlin
 class CombinationSum {
@@ -162,18 +189,20 @@ impl Solution {
         let mut result = Vec::new();
         let mut current = Vec::new();
 
-        fn dfs(start: usize, remaining: i32, candidates: &Vec<i32>,
+        fn dfs(start: usize, remaining: i32, candidates: &[i32],
                current: &mut Vec<i32>, result: &mut Vec<Vec<i32>>) {
             if remaining == 0 {
-                result.push(current.clone());            // valid combination
+                result.push(current.clone());
                 return;
             }
-            if remaining < 0 || start >= candidates.len() { return; }
+            if remaining < 0 || start >= candidates.len() {
+                return;
+            }
 
             current.push(candidates[start]);
-            dfs(start, remaining - candidates[start], candidates, current, result);  // include
+            dfs(start, remaining - candidates[start], candidates, current, result);
             current.pop();
-            dfs(start + 1, remaining, candidates, current, result);                  // exclude
+            dfs(start + 1, remaining, candidates, current, result);
         }
 
         dfs(0, target, &candidates, &mut current, &mut result);
@@ -182,9 +211,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `candidates = [2,3,6,7]`, `target = 7`.
+**Input:** `candidates = [2, 3, 6, 7]`, `target = 7`.
 
 ```
 dfs([], start=0, rem=7):
@@ -204,24 +233,24 @@ dfs([], start=0, rem=7):
 result: [[2,2,3],[7]] ✓
 ```
 
-The `remaining < 0` guard is the pruning engine: the branch `[2,2,2]` with rem 1 *tries* 2 (rem -1, dies instantly) before excluding to 3 — overshoot branches are killed at depth, never explored further. The `start` monotonicity keeps `[3,2,2]` impossible.
+The `remaining < 0` check prunes every branch that exceeds `target`. For instance, `[2, 2, 2]` with `remaining = 1` attempts to include `2`, reaches `remaining = -1`, and terminates immediately before backtracking to exclude `2` and test `3`. Because `start` never decreases, permutations such as `[3, 2, 2]` are never generated.
 
 ## Complexity
 
-**Time.** Exponential in the answer size (bounded by the combinations of candidates summing to target):
+**Time.** Exponential in the target divided by the smallest candidate, heavily reduced by pruning:
 
 $$
 T(n, t) = O(t^{t/\min}) \text{ worst}, \text{ pruned heavily}
 $$
 
-**Space.** Recursion depth + output:
+**Space.** Recursion depth plus output storage:
 
 $$
 S = O(t) + O(\text{output})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Combination Sum II** (`array/backtracking/CombinationSum_II.kt`) — *no repetition* + duplicate candidates: sort first, and skip `i` when `nums[i] == nums[i-1] && i > start` — the [12.1](subsets.md)-style dedupe guard.
-- **Combination Sum III** (`array/backtracking/CombinationSum3.kt`) — exactly k elements from 1..9: the same template with a size limit.
-- **Interview follow-up:** "Why does 'same index on include, next index on exclude' produce no duplicates?" Every combination is emitted in non-decreasing candidate order — the include branch can re-pick the current candidate, the exclude branch permanently abandons it. No other ordering is ever produced, so `[3,2,2]`-style permutations are structurally impossible.
+- **Combination Sum II** (`array/backtracking/CombinationSum_II.kt`): Disallows element reuse and permits duplicate values in the input. Sorting the array and skipping `i` when `nums[i] == nums[i - 1] && i > start` deduplicates sibling branches, as in [12.12 Subsets II](subsets-ii.md).
+- **Combination Sum III** ([12.13](combination-sum-iii.md)): Restricts combinations to exactly `k` distinct elements from `1..9`, adding a size condition to the same template.
+- **Follow-up question:** Why does using the same index on inclusion and the next index on exclusion prevent duplicates? Every combination is built in non-decreasing index order: the include branch may repeat the current candidate, while the exclude branch permanently moves past it. Consequently, alternative permutations such as `[3, 2, 2]` are structurally excluded.

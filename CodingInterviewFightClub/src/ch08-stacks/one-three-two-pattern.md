@@ -1,13 +1,13 @@
 # 8.20 One Three Two Pattern
 
-> **Source**: [`src/main/kotlin/stack/OneThreeTwoPattern.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/OneThreeTwoPattern.kt)
-> **Pattern**: decreasing stack with a third-element memory · **Core page**
+> **Source:** [`src/main/kotlin/stack/OneThreeTwoPattern.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/OneThreeTwoPattern.kt)
+> **Pattern:** Decreasing stack with third-element memory · **Core page**
 
 ## The Problem
 
-Does `nums` contain `i < j < k` with `nums[i] < nums[k] < nums[j]`?
+Given an integer array `nums`, determine whether there exist indices $i < j < k$ such that $nums[i] < nums[k] < nums[j]$.
 
-- Constraints: n ≤ 2×10⁵.
+- Constraints: $1 \le n \le 2 \times 10^5$.
 
 ## Examples
 
@@ -17,9 +17,15 @@ Input:  nums = [3,1,4,2]    -> Output: true   (1 < 2 < 4)
 Input:  nums = [-1,3,2,0]   -> Output: true
 ```
 
-## Intuition — scan right-to-left; the stack holds candidate `j`s; `third` is the best `k`
+<figure>
+<img src="../figures/ch08_one_three_two_pattern.svg" alt="One Three Two Pattern diagram"/>
+</figure>
 
-Walk from the right. `third` = the largest value that has a smaller element to its left (a valid `k`). For each `nums[i]`: if `nums[i] < third`, we've found `i < k < j` → true. The stack keeps a **decreasing** sequence of candidate `j`s; popping smaller values updates `third`:
+## Intuition: Scan Right to Left With Candidate `j` Values and Best `k`
+
+Checking all triples $i < j < k$ takes $O(n^3)$ time, and tracking the running prefix minimum `minLeft[j]` while scanning $k > j$ still takes $O(n^2)$ time, both exceeding limits when $n = 2 \times 10^5$. Scanning left to right with a single stack also fails to retain the optimal upper-middle pair `(nums[j], nums[k])` because `nums[k]` arrives last.
+
+Reversing the scan direction unlocks a single-pass monotonic invariant. Scanning from right to left lets the algorithm maximize `thirdElement` (the candidate `"2"`, `nums[k]`) among all values that already have a strictly larger value (`nums[j]`, the `"3"`) to their left. The stack maintains a **monotonic decreasing** sequence of candidate `"3"` values; whenever the current `nums[i]` exceeds the stack top, every popped value is strictly smaller than `nums[i]` and lies to its right, so the last popped value updates `thirdElement`. As soon as any later (further left) `nums[i]` satisfies `nums[i] < thirdElement`, the triple `(nums[i], matching_j, thirdElement)` forms a valid `132` pattern:
 
 ```kotlin
 val stack = ArrayDeque<Int>()
@@ -36,13 +42,35 @@ for (i in nums.size - 1 downTo 0) {
 return false
 ```
 
-**Why does the stack stay decreasing?** Only values larger than the current top remain — smaller ones pop and become `third` candidates. The invariant: the stack is decreasing, and `third` is the max of everything popped (the [8.3](daily-temperatures.md) monotonic discipline with a memory).
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Brute force triples (O(n³))
+Scanning right to left with a monotonic decreasing stack guarantees that `thirdElement` always equals the largest valid `"2"` candidate seen so far with a strictly larger `"3"` to its left. Maximizing `"2"` makes the final condition `nums[i] < thirdElement` as permissive as possible, resolving the entire problem in $O(n)$ time.
 
-Check all i<j<k: correct, absurd.
+</div>
 
-## Approach 2 — Decreasing stack + third memory (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Both inequalities must be strict (`nums[i] < thirdElement` and `nums[i] > stack.last()`). Using `>=` in the pop loop would promote an equal element to `thirdElement`, violating the strict `nums[k] < nums[j]` requirement. Note also that because the stack is decreasing from bottom to top, popped elements arrive in increasing order, so `thirdElement = stack.removeLast()` is automatically monotonically non-decreasing.
+
+</div>
+
+Tracing `nums = [3, 1, 4, 2]` right to left (`i = 3` down to `0`):
+
+| Index `i` | `nums[i]` | Check `nums[i] < third` | Popped Values | `thirdElement` | Stack After Push |
+|---|---|---|---|---|---|
+| 3 | `2` | `2 < -inf` (false) | None | `-inf` | `[2]` |
+| 2 | `4` | `4 < -inf` (false) | Pop `2` (`4 > 2`) | `2` | `[4]` |
+| 1 | `1` | `1 < 2` (**true**) | Return `true` (`1 < 2 < 4`) | `2` | `[4]` |
+
+This adapts the monotonic discipline from [8.3](daily-temperatures.md) by retaining the largest popped element as state.
+
+## Approach 1: Exhaustive Triple Enumeration ($O(n^3)$)
+
+Checking every triple $i < j < k$ directly is correct but cubic in $n$, exceeding time limits for $n \le 2 \times 10^5$.
+
+## Approach 2: Decreasing Stack With Third-Element Memory (Reference Implementation, Optimal)
 
 ```kotlin
 class OneThreeTwoPattern {
@@ -151,11 +179,15 @@ impl Solution {
         let mut third = i32::MIN;
 
         for &num in nums.iter().rev() {
-            if num < third { return true; }
-
+            if num < third {
+                return true;
+            }
             while let Some(&top) = stack.last() {
-                if num <= top { break; }
-                third = stack.pop().unwrap();
+                if num <= top {
+                    break;
+                }
+                third = top;
+                stack.pop();
             }
             stack.push(num);
         }
@@ -164,9 +196,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [3,1,4,2]`.
+**Input:** `nums = [3, 1, 4, 2]`.
 
 ```
 scan right: 2: stack [].  push 2.  third = MIN.
@@ -174,23 +206,23 @@ scan right: 2: stack [].  push 2.  third = MIN.
 1: 1 < 2? YES -> return true ✓   (1 < 2 < 4 at indices 1, 3, 2)
 ```
 
-The intuition crystallizes: at `4`, popping `2` records "there is a 2 with a smaller element to its left" (the eventual 1); the next smaller element (`1`) beats it → 132 found. The stack's decreasing order means every pop produces a valid `(j, k)` pair waiting for an `i`.
+At value `4`, popping `2` establishes that `2` lies to the right of `4`, forming a valid `(j, k)` pair `(4, 2)`. When `1` arrives next, `1 < 2` confirms the 132 pattern `(1, 4, 2)`. Because the stack is strictly decreasing, every pop produces a valid `(j, k)` pair with the largest possible `k` value awaiting a smaller `i`.
 
 ## Complexity
 
-**Time.** Each element pushed/popped once:
+**Time.** Each element is pushed and popped at most once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The stack:
+**Space.** The stack stores at most $n$ elements:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Next Greater Element** ([8.4](next-greater-element-ii.md)) — the monotonic-stack family.
-- **Interview follow-up:** "Why right-to-left?" Scanning rightward would need to track both `j` and `k` simultaneously; right-to-left lets the stack + `third` encode the `(j, k)` pairs as they're discovered, and a smaller `i` triggers instantly.
+- **Next Greater Element II** ([8.4](next-greater-element-ii.md)): Shares the monotonic-stack foundation.
+- **Interview follow-up:** "Why scan right to left instead of left to right?" Scanning rightward requires tracking multiple open `(i, j)` intervals simultaneously because a future `k` must fall strictly between them. Scanning right to left allows the stack and `third` to encode the optimal `(j, k)` pair as it is discovered, so any smaller `nums[i]` immediately satisfies the pattern.

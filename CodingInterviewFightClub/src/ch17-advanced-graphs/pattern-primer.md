@@ -1,30 +1,41 @@
-# 17.0 Pattern Primer — Flow, Matching, MST, and State-Space BFS
+# 17.0 Pattern Primer: Flow, Matching, MST, and State-Space BFS
 
-Chapter 6 solved *reachability*; this chapter solves *optimization on graphs*. Four engines:
+Whereas Chapter 6 addresses graph reachability, this chapter addresses optimization on graphs through four foundational algorithmic mechanisms.
 
-## The augmenting-path idea (flow + matching)
+<figure>
+<img src="../figures/ch17_pattern_primer.svg" alt="Pattern Primer diagram"/>
+</figure>
 
-Both max flow and bipartite matching run on one mechanism: **find a path that increases the result, push flow / reassign along it, repeat until none exists.**
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-- **Flow** ([17.1](max-flow-edmonds-karp.md)): the residual graph (forward edges = unused capacity, backward edges = "undo" capacity). BFS finds a shortest augmenting path; the bottleneck is subtracted forward and *added backward* — the backward edge is the undo that makes the greedy correct. Edmonds-Karp = BFS-chosen paths → $O(VE^2)$.
-- **Matching** ([17.2](maximum-bipartite-matching.md)): for each left node, try to match it; if its worker is taken, recursively try to *reassign* the displaced job — the augmenting path of reassignments. No flow machinery needed for bipartite graphs; Kuhn's is the direct version.
+Advanced graph optimization reduces to four structural invariants: residual augmenting paths for flow and matching, the cut property for minimum spanning trees, subset compression via bitmasks for Hamiltonian tours, and augmented vertex states for constrained shortest paths.
 
-## The MST cut property (Prim / Kruskal)
+</div>
 
-**"Take the cheapest edge crossing any cut"** — that's the MST. Prim grows one tree by always adding the cheapest edge from the tree to the outside (a min-heap of frontier edges, [17.3](min-cost-to-connect-all-points-prims.md)); Kruskal sorts all edges and unions components ([6.6](../ch06-graphs/min-cost-to-connect-all-points.md)). Both are the same theorem, two growth strategies. The proof is an exchange argument: any MST can be rearranged to include the cheapest crossing edge without increasing weight.
+## The Augmenting-Path Mechanism (Flow and Matching)
 
-## Bitmask DP over subsets (TSP)
+Both maximum flow and maximum bipartite matching operate on a single iterative invariant: locate a path that strictly improves the objective, update flow or assignments along that path, and repeat until no augmenting path remains.
 
-"Visit all nodes optimally" has $n!$ orders — but only $2^n$ subsets. **Held-Karp** ([17.4](travelling-salesman-held-karp.md)): `dp[mask][city]` = cheapest way to have visited exactly `mask` and end at `city`; transitions add one unvisited city. The mask is the [Chapter 16](../ch16-bit-manipulation/index.md) bitmask used as a *set*. Cost $O(n^2 2^n)$ vs $O(n!)$ — the subset structure beats the permutation structure.
+- **Maximum Flow** ([17.1](max-flow-edmonds-karp.md)): Maintains a residual graph whose forward edges record unused capacity and whose backward edges record reversible flow. Breadth-first search locates a shortest augmenting path; the bottleneck capacity is subtracted from forward edges and added to backward edges, allowing subsequent iterations to redirect flow. Selecting shortest augmenting paths via BFS yields the Edmonds-Karp algorithm in $O(VE^2)$ time.
+- **Bipartite Matching** ([17.2](maximum-bipartite-matching.md)): For each vertex on the left partition, attempts to assign an adjacent vertex on the right partition. If the candidate is already matched, a recursive search attempts to reassign the displaced vertex, forming an augmenting path of reassignments. On bipartite graphs, Kuhn's algorithm implements this directly without constructing an explicit flow network.
 
-## State-space BFS
+## The Minimum Spanning Tree Cut Property (Prim and Kruskal)
 
-Some problems hide a *bigger state* than "node": [17.5](shortest-path-visiting-all-nodes.md) tracks `(node, visited-mask)` — the "visited set" is part of the BFS state; [17.6](reorder-routes-to-make-all-paths-lead-to-city-zero.md) and [17.7](evaluate-division.md) add *labels* to edges (direction, weight) that the traversal must interpret. The tell: *"visit all / ratio / direction"* → the state carries more than the node id.
+By the cut property, the minimum-weight edge crossing any partition of the vertices belongs to some minimum spanning tree. Prim's algorithm grows a single connected component by repeatedly selecting the minimum-weight frontier edge via a min-heap ([17.3](min-cost-to-connect-all-points-prims.md)), whereas Kruskal's algorithm sorts all edges by weight and merges components with disjoint-set union ([6.6](../ch06-graphs/min-cost-to-connect-all-points.md)). Both algorithms follow from the same exchange argument: any spanning tree omitting the minimum crossing edge can be modified to include it without increasing total weight.
 
-## Complexity intuition
+## Bitmask Dynamic Programming over Subsets (TSP)
 
-- Flow: $O(VE^2)$ (Edmonds-Karp), each BFS $O(E)$ and at most $O(VE)$ augmentations.
-- Matching: $O(VE)$ (each of V left nodes runs a DFS over E edges).
-- MST: $O(E \log V)$ (heap) or $O(n^2)$ (dense Prim).
-- TSP bitmask DP: $O(n^2 2^n)$ — exponential in $n$, but *the* polynomial-vs-factorial win.
-- State BFS: $O(\text{states})$ — count states as `nodes × possible-masks`.
+Finding an optimal Hamiltonian tour over $n$ vertices spans $n!$ permutations, yet only $2^n$ vertex subsets exist. The **Held-Karp** algorithm ([17.4](travelling-salesman-held-karp.md)) defines `dp[mask][city]` as the minimum cost to visit exactly the vertices in `mask` and terminate at `city`, transitioning by appending one unvisited vertex. The bitmask represents a subset (as introduced in [Chapter 16](../ch16-bit-manipulation/index.md)), reducing complexity from $O(n!)$ to $O(n^2 2^n)$ by collapsing permutation histories into subset states.
+
+## State-Space Breadth-First Search
+
+Several graph problems require a richer state than a vertex identifier alone. [Section 17.5](shortest-path-visiting-all-nodes.md) tracks `(node, visited_mask)` so that the set of visited vertices forms part of the BFS state. [Section 17.6](reorder-routes-to-make-all-paths-lead-to-city-zero.md) and [Section 17.7](evaluate-division.md) attach directional or multiplicative labels to edges that the traversal must evaluate. Whenever a problem asks to visit all nodes, maintain ratios, or account for edge orientations, the search state must encode additional metadata beyond the vertex identifier.
+
+## Complexity Summary
+
+- **Maximum flow (Edmonds-Karp):** $O(VE^2)$, with each BFS taking $O(E)$ time across at most $O(VE)$ augmentations.
+- **Bipartite matching (Kuhn's algorithm):** $O(VE)$, executing one $O(E)$ DFS per vertex in the left partition.
+- **Minimum spanning tree:** $O(E \log V)$ with a binary heap, or $O(n^2)$ for dense Prim's algorithm.
+- **TSP bitmask DP:** $O(n^2 2^n)$, exponential in $n$ but strictly asymptotically superior to $O(n!)$.
+- **State-space BFS:** $O(\text{states})$, where the state count equals the product of vertices and reachable masks.

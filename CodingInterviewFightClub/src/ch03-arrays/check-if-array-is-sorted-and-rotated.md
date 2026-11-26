@@ -1,13 +1,13 @@
 # 3.42 Check If Array Is Sorted And Rotated
 
-> **Source**: [`src/main/kotlin/array/CheckkIfArrayIsSortedAndRotated.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/CheckkIfArrayIsSortedAndRotated.kt)
-> **Pattern**: descent-count test · **Core page**
+> **Source:** [`src/main/kotlin/array/CheckkIfArrayIsSortedAndRotated.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/CheckkIfArrayIsSortedAndRotated.kt)
+> **Pattern:** descent-count test · **Core page**
 
 ## The Problem
 
-Is `nums` a sorted array rotated at some pivot (duplicates allowed)?
+Given an integer array `nums`, determine whether it was originally sorted in non-decreasing order and then rotated by some number of positions (including zero). Duplicate values are permitted.
 
-- Constraints: n ≤ 100.
+- Constraints: $n \le 100$.
 
 ## Examples
 
@@ -16,7 +16,21 @@ Input:  nums = [3,4,5,1,2]   -> Output: true
 Input:  nums = [2,1,3,4]     -> Output: false
 ```
 
-## Intuition — a sorted-rotated array has at most ONE descent
+<figure>
+<img src="../figures/ch03_check_if_array_is_sorted_and_rotated.svg" alt="Check If Array Is Sorted And Rotated diagram"/>
+</figure>
+
+## Intuition: At Most One Cyclic Descent
+
+A baseline approach constructs a sorted copy of `nums` in $O(n \log n)$ time and tests all $n$ cyclic shifts of the sorted copy against the input in $O(n^2)$ time (or concatenates `nums` with itself and searches for the sorted copy as a contiguous subarray). Both strategies perform redundant work because verifying cyclic sortedness requires neither sorting nor materializing rotated copies.
+
+Consider arranging the elements of a non-decreasing array $a_0 \le a_1 \le \dots \le a_{n-1}$ around a directed ring so that $a_{n-1}$ is followed immediately by $a_0$. Around this ring, every consecutive step satisfies $a_i \le a_{(i+1) \bmod n}$ except possibly the single wrap-around edge from the global maximum $a_{n-1}$ back to the global minimum $a_0$, where $a_{n-1} > a_0$ whenever the array contains at least two distinct values. Rotating the linear array by $r$ positions moves the starting index along the ring without altering any directed adjacency edge. Consequently, the number of strict descents $nums[i] > nums[(i + 1) \bmod n]$ is a rotation invariant.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span> An array is a cyclic rotation of a non-decreasing sequence if and only if the directed ring formed by connecting <code>nums[n - 1]</code> to <code>nums[0]</code> contains at most one strict descent where <code>nums[i] &gt; nums[(i + 1) % n]</code>.
+</div>
+
+The sufficiency of this invariant follows directly from cutting the ring. If the ring contains zero strict descents, all elements are equal and every rotation is non-decreasing. If the ring contains exactly one strict descent at index $p$, cutting the ring immediately after $p$ places `nums[(p + 1) % n]` at the front and traverses the remaining $n - 1$ edges with no strict descents, yielding a non-decreasing linear sequence. Conversely, if two or more strict descents exist on the ring, any single cut removes at most one descent, leaving at least one inversion in the linearized array.
 
 ```kotlin
 var count = 0
@@ -29,9 +43,21 @@ for (i in 0 until n) {
 return true
 ```
 
-**Why the modulo wrap?** The pivot is the single place where `nums[i] > nums[i+1]` — the wrap also checks the last→first boundary (a fully sorted array has zero descents).
+<div class="callout warn">
+<span class="label">Boundary Condition</span> Omitting the wrap-around comparison between <code>nums[n - 1]</code> and <code>nums[0]</code> fails on inputs such as <code>[2, 1, 3, 4]</code>, which have only one interior descent (<code>2 &gt; 1</code>) yet violate cyclic order because <code>4 &gt; 2</code> across the boundary. In addition, the inequality must be strict (<code>&gt;</code> rather than <code>&gt;=</code>) so that adjacent duplicate values and constant arrays (such as <code>[2, 2, 2]</code>, where <code>count == 0</code>) do not register false descents.
+</div>
 
-## Approach 1 — Descent count (the repo's version, optimal)
+The following state table contrasts the cyclic descent scan on a valid rotated input `[3, 4, 5, 1, 2]` and an invalid input `[2, 1, 3, 4]`:
+
+| Step `i` | Valid `[3,4,5,1,2]` Pair `(nums[i], nums[(i+1)%n])` | Descent? | `count` | Invalid `[2,1,3,4]` Pair `(nums[i], nums[(i+1)%n])` | Descent? | `count` |
+|---|---|---|---|---|---|---|
+| `0` | `(3, 4)` | No | `0` | `(2, 1)` | Yes | `1` |
+| `1` | `(4, 5)` | No | `0` | `(1, 3)` | No | `1` |
+| `2` | `(5, 1)` | Yes | `1` | `(3, 4)` | No | `1` |
+| `3` | `(1, 2)` | No | `1` | `(4, 2)` (wrap) | Yes | `2` |
+| `4` | `(2, 3)` (wrap) | No | `1` | terminated (`n = 4`) | | `2` (`false`) |
+
+## Approach 1: Cyclic Descent Count (Reference Implementation, Optimal)
 
 ```kotlin
 class CheckkIfArrayIsSortedAndRotated {
@@ -108,13 +134,12 @@ impl Solution {
     /// @return     true iff sorted and rotated
     pub fn check(nums: Vec<i32>) -> bool {
         let n = nums.len();
-        let count = (0..n).filter(|&i| nums[i] > nums[(i + 1) % n]).count();
-        count <= 1
+        (0..n).filter(|&i| nums[i] > nums[(i + 1) % n]).count() <= 1
     }
 }
 ```
 
-## Reading the code — what's actually happening
+## Code Walkthrough
 
 ```kotlin
 var count = 0
@@ -127,39 +152,39 @@ for (i in 0 until n) {
 return count <= 1
 ```
 
-Picture the array wrapped into a circle — `nums[n-1]` sits right next to `nums[0]`. A sorted-rotated array read around that circle is *almost* perfectly increasing, except at exactly one place: the pivot, where the big values end and the small ones begin.
+Treating the array as a ring places `nums[n - 1]` immediately before `nums[0]`. Traversing a sorted-and-rotated array around this ring visits values in non-decreasing order everywhere except at the rotation boundary, where the maximum element transitions to the minimum element.
 
-- **`nums[i] > nums[i+1]` detects a "descent" — a drop in the circle.** In a sorted-rotated array, the only drop happens at the pivot (`5 > 1` in `[3,4,5,1,2]`). Everywhere else the values climb or stay equal.
-- **`(i + 1) % n` closes the circle.** For `i = n-1`, the "next" element is `nums[0]`, not an out-of-bounds index. This wrap is what makes a *fully sorted* array (pivot at position 0, e.g. `[1,2,3,4]`) count as valid: `4 > 1`? No — zero descents, `count = 0`.
-- **`count <= 1` is the shape test.** Zero descents = already sorted (rotated by a full lap). One descent = sorted with a genuine pivot. Two or more descents means the circular order is broken in multiple places — like `[2,1,3,4]` (`2>1` at index 0, then `4>2` across the wrap) — and no single rotation can fix it. Duplicates are handled automatically since `>` (strict) ignores equal neighbors.
+- **Strict inequality `nums[i] > nums[(i + 1) % n]` detects a descent.** In `[3,4,5,1,2]`, the sole descent occurs at `5 > 1`. Because the comparison is strict, adjacent duplicate values do not register as descents.
+- **Modulo indexing `(i + 1) % n` closes the ring.** At `i = n - 1`, the successor is `nums[0]`. For an already sorted array such as `[1,2,3,4]`, the single descent occurs at the wrap boundary (`4 > 1`), yielding `count = 1`. If all elements are identical, `count = 0`.
+- **The threshold `count <= 1` characterizes validity.** Zero or one descent implies the cyclic sequence can be cut at a single point to form a non-decreasing array. Two or more descents, as in `[2,1,3,4]` (`2 > 1` at index 0 and `4 > 2` across the wrap), prove that no single rotation restores sorted order.
 
-Trace `[3,4,5,1,2]`: `3>4` no, `4>5` no, `5>1` **yes** (count 1), `1>2` no, `2>3` (wrap) no → `count=1` → `true` ✓.
+Tracing `[3,4,5,1,2]`: `3 > 4` (false), `4 > 5` (false), `5 > 1` (true, `count = 1`), `1 > 2` (false), `2 > 3` (false), returning `true`.
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [3,4,5,1,2]`.
 
 ```
 3>4? no.  4>5? no.  5>1? yes (1).  1>2? no.  2>3 (wrap)? no.
-count = 1 <= 1 -> true ✓
-Input: [2,1,3,4]: 2>1 (1).  1>3 no.  3>4 no.  4>2 wrap (2).  count=2 -> false ✓
+count = 1 <= 1 -> true
+Input: [2,1,3,4]: 2>1 (1).  1>3 no.  3>4 no.  4>2 wrap (2).  count=2 -> false
 ```
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One linear scan across all $n$ cyclic pairs:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Constant auxiliary storage:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Find Minimum In Rotated Sorted Array** ([1.x](../ch01-binary-search/pattern-primer.md)) — the pivot hunt.
-- **Interview follow-up:** "Why does ≤ 1 descents characterize the shape?" A sorted-rotated array is sorted except at the pivot — exactly one descent. Fully sorted (pivot at 0) has zero. Two or more descents means the cyclic order is broken.
+- **Find Minimum In Rotated Sorted Array** ([1.x](../ch01-binary-search/pattern-primer.md)): locating the pivot index in $O(\log n)$ time using binary search.
+- **Interview follow-up:** "Why does having at most one cyclic descent characterize all sorted-and-rotated arrays?" A non-decreasing sequence arranged on a circle drops at most once (from the maximum back to the minimum). Any second drop breaks cyclic monotonicity, making it impossible to linearize the array into non-decreasing order by a single rotation.

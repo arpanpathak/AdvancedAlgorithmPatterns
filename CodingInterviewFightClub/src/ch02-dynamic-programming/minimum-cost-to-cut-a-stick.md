@@ -1,54 +1,84 @@
 # 2.10 Minimum Cost To Cut A Stick
 
 > **Source:** [`src/main/kotlin/dynamic_programming/MinimumCostToCutAStick.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/dynamic_programming/MinimumCostToCutAStick.kt)
-> **Pattern:** interval DP · **Core page — the interval-DP template**
+> **Pattern:** Interval dynamic programming
 
 ## The Problem
 
-You have a wooden stick of length `n`. You must make all the cuts at the positions given in `cuts` (you can cut in any order). **The cost of a cut is the length of the stick segment you are cutting.** Minimize the total cost.
+Given a wooden stick of length $n$ and an integer array `cuts` specifying the positions where cuts must be performed (in any order), determine the minimum total cost required to execute all cuts. Each cut incurs a cost equal to the length of the stick segment currently being divided.
 
-- Constraints: $2 \le n \le 10^6$, $1 \le cuts.length \le 100$.
+- Constraints: $2 \le n \le 10^6$, $1 \le \text{cuts.length} \le 100$.
 
 ## Examples
 
 ```
 n = 7, cuts = [1, 3, 4, 5]
 Output: 16
-Explanation: cutting at 3 first (cost 7), then 1 (cost 3), then 4 (cost 3), then 5 (cost 3)? 
-             Let's find the optimal order: cut 3 → cost 7 (whole stick).
-             Left [0,3]: cut 1 → cost 3. Right [3,7]: cut 5 → cost 4, then 4 → cost 2.
-             Total = 7+3+4+2 = 16.
+Explanation: Optimal order: cut at 3 (cost 7, splitting [0, 7] into [0, 3] and [3, 7]).
+             On [0, 3], cut at 1 (cost 3). On [3, 7], cut at 5 (cost 4), then at 4 (cost 2).
+             Total = 7 + 3 + 4 + 2 = 16.
 
 n = 9, cuts = [5, 6, 1, 4, 2]
 Output: 22
 ```
 
-## Intuition — "the last cut" is the anchor
+<figure>
+<img src="../figures/ch02_minimum_cost_to_cut_a_stick.svg" alt="Minimum Cost To Cut A Stick diagram"/>
+</figure>
 
-This is the canonical **interval DP**. The trap is thinking about the *first* cut; the insight is to think about the **last** cut.
+## Intuition: Interval Decomposition and Boundary Augmentation
 
-Imagine a segment `[left, right]` (bounded by two *already-made* cuts). Whatever order we cut inside it, consider the **last cut made inside this segment**, at position `k`:
+An exhaustive baseline that evaluates all $c!$ permutations of the $c$ cuts requires factorial time and fails long before the $c = 100$ limit. A natural greedy heuristic, repeatedly selecting the cut closest to the geometric midpoint of the current stick segment to balance the two resulting pieces, also fails to guarantee optimality. Consider `n = 8` with `cuts = [1, 3, 4, 5]`:
+- The geometric midpoint of `[0, 8]` is `4`, so greedy midpoint splitting chooses `4` first (cost `8`). The left segment `[0, 4]` with cuts `{1, 3}` requires cost `4 + 3 = 7`, and the right segment `[4, 8]` with cut `{5}` requires cost `4`, giving a total cost of `8 + 7 + 4 = 19`.
+- Choosing the off-center cut `3` first (cost `8`) produces `[0, 3]` with cut `{1}` (cost `3`) and `[3, 8]` with cuts `{4, 5}` (cut at `5` costing `5`, then `[3, 5]` at `4` costing `2`, for a subtotal of `7`), yielding a strictly lower total cost of `8 + 3 + 7 = 18`.
 
-- Cutting the segment into `[left, k]` and `[k, right]` — *but by the time this is the last cut, both halves are already fully cut*.
-- Total cost for `[left, right]` = (cost to fully cut `[left, k]`) + (cost to fully cut `[k, right]`) + **the cost of the last cut itself**, which is the current segment length `points[right] - points[left]` (because at that moment the two halves are still attached, so the segment being cut is the whole `[left, right]`).
+This problem exemplifies canonical **interval dynamic programming**. Augment the sorted cut coordinates with the two physical endpoints of the stick to form `points = [0] + sorted(cuts) + [n]`, of length $m = c + 2$. Indexing the DP table by cut indices $0 \dots m - 1$ rather than raw stick coordinates $0 \dots n$ is essential because $n \le 10^6$ while $m \le 102$. Sorting the coordinates is mandatory so that every index pair `(left, right)` corresponds to a contiguous subsegment `[points[left], points[right]]` whose internal cuts partition cleanly without cross-boundary interference.
 
-That gives the recurrence:
+Define $dp[\text{left}][\text{right}]$ as the minimum cost to perform all required cuts strictly inside the intact segment bounded by `points[left]` and `points[right]`. Consider any valid cutting sequence for this segment, and focus on the dividing cut at index $k \in (\text{left}, \text{right})$ that splits the intact segment `[points[left], points[right]]` into `[points[left], points[k]]` and `[points[k], points[right]]` (equivalently, when viewed in reverse time as reassembling the stick, the *last* merge that rejoins the two halves):
+
+- Because the entire segment `[points[left], points[right]]` is intact at the moment of this split, the cost of executing the cut at $k$ is deterministically `points[right] - points[left]`, independent of the internal order used within either half.
+- Once split at $k$, the left subsegment `(left, k)` and the right subsegment `(k, right)` never interact again, yielding completely independent subproblems.
+
+Minimizing over every candidate split index $k$ produces the interval recurrence:
 
 $$
-dp[left][right] = \min_{k \in (left, right)} \Big( dp[left][k] + dp[k][right] + \underbrace{(points[right] - points[left])}_{\text{cost of the last cut}} \Big)
+dp[left][right] = \min_{k \in (left, right)} \Big( dp[left][k] + dp[k][right] + \underbrace{(points[right] - points[left])}_{\text{cost of splitting the intact segment}} \Big)
 $$
 
-with `dp[left][left+1] = 0` (no cuts between two adjacent cut-points). The answer is `dp[0][m-1]` where `points = [0] + sorted(cuts) + [n]` — the cut positions plus the two ends of the stick.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why the last cut, not the first?** The cost of a cut depends on the *current* segment length, which is determined by which cuts have already been made. Reasoning forward, the first cut's cost is always `n` (fixed) but it splits into subproblems of *unknown* length relationships. Reasoning backward, when the last cut at `k` happens, the segment `[left, right]` is still whole (both halves uncut), so its cost is *deterministic*: `points[right] - points[left]`. Backward reasoning turns an unknown future into a known present.
+The cost of the first cut executed inside an intact segment `[points[left], points[right]]` depends strictly on its boundary endpoints (`points[right] - points[left]`), regardless of which interior cut `k` is chosen. Because that cut decouples the stick into two non-overlapping subintervals `(left, k)` and `(k, right)`, optimizing over all `k` yields exact $O(m^3)$ interval dynamic programming.
 
-**Why sort the cuts?** The interval `[left, right]` must be a *contiguous* range of cut positions; only with sorted cuts do the subintervals partition cleanly.
+</div>
 
-## Approach 1 — Try all permutations
+The base case is $dp[\text{left}][\text{left} + 1] = 0$, since no cut positions exist strictly between two adjacent coordinates. The final answer is $dp[0][m - 1]$. For `n = 7` and `cuts = [1, 3, 4, 5]` (`points = [0, 1, 3, 4, 5, 7]`), the DP table evolves by increasing index span `right - left`:
 
-There are `m!` orders of the `m` cuts. For `m = 100`: astronomically impossible. The DP collapses this to $O(m^3)$.
+| Span `right - left` | State `(left, right)` | Physical Segment | Segment Length | Optimal Split `k` (`points[k]`) | `dp[left][right]` |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| `2` | `(0, 2)` | `[0, 3]` | `3` | `k = 1` (`1`) | `3 + 0 + 0 = 3` |
+| `2` | `(1, 3)` | `[1, 4]` | `3` | `k = 2` (`3`) | `3 + 0 + 0 = 3` |
+| `2` | `(2, 4)` | `[3, 5]` | `2` | `k = 3` (`4`) | `2 + 0 + 0 = 2` |
+| `2` | `(3, 5)` | `[4, 7]` | `3` | `k = 4` (`5`) | `3 + 0 + 0 = 3` |
+| `3` | `(0, 3)` | `[0, 4]` | `4` | `k = 1` or `2` | `4 + 0 + 3 = 7` |
+| `3` | `(1, 4)` | `[1, 5]` | `4` | `k = 2` (`3`) | `4 + 0 + 2 = 6` |
+| `3` | `(2, 5)` | `[3, 7]` | `4` | `k = 4` (`5`) | `4 + 2 + 0 = 6` |
+| `4` | `(0, 4)` | `[0, 5]` | `5` | `k = 2` (`3`) | `5 + 3 + 2 = 10` |
+| `4` | `(1, 5)` | `[1, 7]` | `6` | `k = 2, 3,` or `4` | `6 + 3 + 3 = 12` |
+| `5` | `(0, 5)` | `[0, 7]` | `7` | `k = 2` (`3`) | `7 + 3 + 6 = 16` |
 
-## Approach 2 — Interval DP (optimal)
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Failing to sort `cuts` before building `points` breaks the contiguous subsegment invariant and causes negative segment lengths. Furthermore, the DP state must be indexed over the $m = |\text{cuts}| + 2$ compressed coordinates rather than $0 \dots n$, because $n$ can be as large as $10^6$. Adjacent indices (`left + 1 >= right`) contain zero interior cuts and must return `0` without adding `points[right] - points[left]`.
+
+</div>
+
+## Approach 1: Exhaustive Permutation Search
+
+Evaluating all $c!$ orderings of the $c$ cuts requires factorial time. For $c = 100$, exhaustive permutation search is completely intractable. Interval dynamic programming exploits overlapping subintervals to collapse the search space to $O(m^3)$.
+
+## Approach 2: Interval Dynamic Programming (Optimal)
 
 ```kotlin
 /**
@@ -197,44 +227,42 @@ def min_cost(n: int, cuts: list[int]) -> int:
 ```
 
 ```rust
-use std::collections::HashMap;
-
 impl Solution {
     /// @param n    the length of the stick
     /// @param cuts the positions where cuts must be made (any order)
     /// @return     the minimum total cost to make all cuts
-    pub fn min_cost(n: i32, cuts: Vec<i32>) -> i32 {
-        let mut cuts = cuts;
+    pub fn min_cost(n: i32, mut cuts: Vec<i32>) -> i32 {
         cuts.sort_unstable();
-        let mut points = vec![0];
+        let mut points = Vec::with_capacity(cuts.len() + 2);
+        points.push(0);
         points.extend(cuts);
         points.push(n);
 
-        let mut memo: HashMap<(usize, usize), i32> = HashMap::new();
-        fn solve(points: &[i32], memo: &mut HashMap<(usize, usize), i32>, left: usize, right: usize) -> i32 {
+        let m = points.len();
+        let mut memo = vec![vec![-1; m]; m];
+        fn solve(points: &[i32], memo: &mut [Vec<i32>], left: usize, right: usize) -> i32 {
             if left + 1 >= right {
                 return 0;
             }
-            if let Some(&v) = memo.get(&(left, right)) {
-                return v;
+            if memo[left][right] != -1 {
+                return memo[left][right];
             }
-            let mut best = i32::MAX;
-            for k in (left + 1)..right {
-                best = best.min(
-                    (points[right] - points[left]) + solve(points, memo, left, k) + solve(points, memo, k, right),
-                );
-            }
-            memo.insert((left, right), best);
+            let cost = points[right] - points[left];
+            let best = (left + 1..right)
+                .map(|k| cost + solve(points, memo, left, k) + solve(points, memo, k, right))
+                .min()
+                .unwrap_or(0);
+            memo[left][right] = best;
             best
         }
-        solve(&points, &mut memo, 0, points.len() - 1)
+        solve(&points, &mut memo, 0, m - 1)
     }
 }
 ```
 
-### 2. `StoneGame.kt` — the zero-sum relative score
+### Related Interval Formulation: `StoneGame.kt` (Zero-Sum Relative Score)
 
-The "Current Player's Score − Opponent's Score" trick lets the DP avoid tracking turns:
+A closely related interval dynamic programming problem uses a relative-score formulation (`Current Player's Score - Opponent's Score`) to eliminate explicit turn tracking:
 
 ```kotlin
 fun stoneGame(piles: IntArray): Boolean {
@@ -262,14 +290,13 @@ fun stoneGame(piles: IntArray): Boolean {
 }
 ```
 
-**What's cool:** `piles[i] - pick(i+1, j)` — the *relative* score means the recursion never asks "whose turn?"; the sign flips encode it. The `when (i) { j -> ... }` base case is the single-pile boundary. This is the [2.x](../ch02-dynamic-programming/pattern-primer.md) interval-DP family ([2.10](../ch02-dynamic-programming/minimum-cost-to-cut-a-stick.md) style) with the zero-sum trick as the differentiator.
+In `piles[i] - pick(i + 1, j)`, negating the recursive call encodes the role swap between players without introducing a boolean turn dimension. The base case `when (i) { j -> piles[i] }` handles the single-pile boundary. This formulation belongs to the same interval dynamic programming family ([2.0](../ch02-dynamic-programming/pattern-primer.md)) as stick cutting, distinguished by its zero-sum minimax transition.
 
+## Dry Run
 
-## Dry run
+**Input:** `n = 7`, `cuts = [1, 3, 4, 5]`, giving `points = [0, 1, 3, 4, 5, 7]`.
 
-**Input:** `n = 7`, `cuts = [1, 3, 4, 5]` → `points = [0, 1, 3, 4, 5, 7]`.
-
-Compute bottom-up-ish by increasing interval width (trace the key cells):
+Evaluating subproblems in order of increasing interval width:
 
 ```
 Width 1 (adjacent): solve(0,1)=solve(1,2)=...=0      (no cuts inside)
@@ -280,52 +307,49 @@ Width 2:
   solve(3,5): segment [4,7], cut at 5: cost (7-4) + 0 + 0 = 3
 Width 3:
   solve(0,3): segment [0,4], cuts at {1,3}:
-      last cut at 1 -> 4 + solve(0,1)=0 + solve(1,3)=3  = 7
-      last cut at 3 -> 4 + solve(0,2)=3 + solve(2,3)=0  = 7   => 7
+      k=1 (cut 1): (4-0) + solve(0,1)=0 + solve(1,3)=3 = 7
+      k=2 (cut 3): (4-0) + solve(0,2)=3 + solve(2,3)=0 = 7   => 7
   solve(1,4): segment [1,5], cuts at {3,4}:
-      last at 3 -> 4 + 0 + solve(3,4)=0? wait solve(1,3)=3 ... recompute:
-      last at 3 -> (5-1)=4 + solve(1,3)=3 + solve(3,4)=0 = 7
-      last at 4 -> 4 + solve(1,4)... hmm (1..4) excludes 4? k in (1,4) = {2,3}
-      k=2 (cut 3): 4 + solve(1,2)=0 + solve(2,4)=2 = 6
-      k=3 (cut 4): 4 + solve(1,3)=3 + solve(3,4)=0 = 7   => 6
+      k=2 (cut 3): (5-1) + solve(1,2)=0 + solve(2,4)=2 = 6
+      k=3 (cut 4): (5-1) + solve(1,3)=3 + solve(3,4)=0 = 7   => 6
   solve(2,5): segment [3,7], cuts at {4,5}:
-      k=3 (cut 4): (7-3)=4 + solve(2,3)=0 + solve(3,5)=3 = 7
-      k=4 (cut 5): 4 + solve(2,4)=2 + solve(4,5)=0 = 6      => 6
+      k=3 (cut 4): (7-3) + solve(2,3)=0 + solve(3,5)=3 = 7
+      k=4 (cut 5): (7-3) + solve(2,4)=2 + solve(4,5)=0 = 6   => 6
 Width 4:
   solve(0,4): segment [0,5], cuts at {1,3,4}:
       k=1: 5 + solve(0,1)=0 + solve(1,4)=6  = 11
       k=2: 5 + solve(0,2)=3 + solve(2,4)=2  = 10
-      k=3: 5 + solve(0,3)=7 + solve(3,4)=0  = 12           => 10
+      k=3: 5 + solve(0,3)=7 + solve(3,4)=0  = 12             => 10
   solve(1,5): segment [1,7], cuts at {3,4,5}:
       k=2: 6 + solve(1,2)=0 + solve(2,5)=6  = 12
       k=3: 6 + solve(1,3)=3 + solve(3,5)=3  = 12
-      k=4: 6 + solve(1,4)=6 + solve(4,5)=0  = 12           => 12
+      k=4: 6 + solve(1,4)=6 + solve(4,5)=0  = 12             => 12
 Width 5 (the answer):
   solve(0,5): segment [0,7], cuts at {1,3,4,5}:
       k=1: 7 + solve(0,1)=0 + solve(1,5)=12 = 19
-      k=2: 7 + solve(0,2)=3 + solve(2,5)=6  = 16   ← best
+      k=2: 7 + solve(0,2)=3 + solve(2,5)=6  = 16   <- best
       k=3: 7 + solve(0,3)=7 + solve(3,5)=3  = 17
       k=4: 7 + solve(0,4)=10 + solve(4,5)=0 = 17
-Answer: 16 ✓   (last cut at 3: halves [0,3] cost 3 and [3,7] cost 6, plus the final 7)
+Answer: 16 (split at 3 costing 7; left [0,3] costs 3, right [3,7] costs 6)
 ```
 
-The winning strategy reads off the trace: solve `[0,3]` and `[3,7]` fully (costs 3 and 6), then cut at 3 (cost 7) — total 16, matching the problem statement's optimal order.
+The optimal plan reads directly from the trace: divide `[0, 7]` at `3` (cost `7`), then cut `[0, 3]` at `1` (cost `3`) and `[3, 7]` at `5` followed by `4` (cost `4 + 2 = 6`), totaling `16`.
 
 ## Complexity
 
-**Time.** The state space is $O(m^2)$ intervals, each scanning $O(m)$ possible last cuts:
+**Time.** There are $O(m^2)$ interval states `(left, right)`, and each state evaluates $O(m)$ split positions $k$, where $m = |\text{cuts}| + 2$:
 
 $$
-T(n) = O(m^3), \qquad m = \#cuts
+T(n) = O(m^3), \qquad m = \#cuts + 2
 $$
 
-With `m ≤ 100`: $\approx 10^6$ operations — trivial. (The length `n` never appears in the DP itself, only through `points`.)
+With $|\text{cuts}| \le 100$, the cubic bound requires at most roughly $10^6$ operations. Note that the stick length $n$ does not enter the asymptotic complexity; it affects only the arithmetic values stored in `points`.
 
-**Space.** $O(m^2)$ memo table.
+**Space.** The two-dimensional memoization table requires $O(m^2)$ space, and the recursion stack depth is at most $O(m)$.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **[2.11](minimum-cost-to-merge-stones.md)** — the same interval shape with a different "last operation" story.
-- **Burst Balloons** (`src/main/kotlin/array/dp/BurstBaloons.kt`) — the same "think about the last one" trick: fix the *last* balloon popped, then the subintervals are independent.
-- **Interview follow-up:** "Why is the cost `points[right] - points[left]` and not `points[k+1] - points[k-1]`?" Because the *last* cut inside `[left, right]` happens when both halves are still attached — the segment being cut is the entire `[left, right]`. If we reasoned about the *first* cut, the future segment lengths would be unknown; backward reasoning makes them known.
-- **Interview follow-up:** "Bottom-up version?" Fill by increasing interval width: `for (len in 2..m) for (left in 0..m-len) { right = left+len; ... }` — every cell reads strictly smaller intervals, so the order is safe.
+- **Minimum Cost to Merge Stones ([2.11](minimum-cost-to-merge-stones.md)):** Extends the same interval dynamic programming structure by adding a third dimension for intermediate pile counts.
+- **Burst Balloons ([`src/main/kotlin/array/dp/BurstBaloons.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/dp/BurstBaloons.kt)):** Applies the dual reverse-time technique by fixing the *last* balloon burst inside an interval so that its boundary neighbors are deterministic and the left and right subintervals decouple.
+- **Segment cost invariance:** The term `points[right] - points[left]` depends exclusively on the interval boundaries rather than `points[k + 1] - points[k - 1]` because the cut at $k$ operates on the entire intact segment `[points[left], points[right]]` before any interior cuts subdivide it.
+- **Bottom-up tabulation:** Replacing memoized recursion with an iterative loop over increasing interval width (`for (len in 2 until m) for (left in 0 until m - len) { val right = left + len; ... }`) guarantees that every strictly shorter subinterval `(left, k)` and `(k, right)` is already populated before `(left, right)` is computed.

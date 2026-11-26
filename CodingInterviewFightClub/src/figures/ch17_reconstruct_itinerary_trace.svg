@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" width="800" height="440" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Reconstruct Itinerary (Hierholzer): Post-Order Dead-End Deferral">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #1B1F27; }
+    .paper { fill: #FFFFFF; }
+    .frame { fill: #FFFFFF; stroke: #DCE0E7; stroke-width: 1.2; }
+    .card { fill: #FFFFFF; }
+    .hair { stroke: #DCE0E7; stroke-width: 1.2; fill: none; }
+    .muted { fill: #566070; }
+    .ink { fill: #1B1F27; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #566070; }
+    .c-blue { fill: #E6EFFD; }
+    .m-blue { fill: #C7DBFA; }
+    .a-blue { fill: #1A5FC4; }
+    .t-blue { fill: #1A5FC4; }
+    .w-blue { stroke: #1A5FC4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #1A5FC4; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #1A5FC4; stroke-width: 1.4; }
+    .c-green { fill: #E2F4E7; }
+    .m-green { fill: #BEE5C9; }
+    .a-green { fill: #1B7A3A; }
+    .t-green { fill: #1B7A3A; }
+    .w-green { stroke: #1B7A3A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #1B7A3A; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #1B7A3A; stroke-width: 1.4; }
+    .c-amber { fill: #FFF1D9; }
+    .m-amber { fill: #FFDDA1; }
+    .a-amber { fill: #9A5600; }
+    .t-amber { fill: #9A5600; }
+    .w-amber { stroke: #9A5600; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #9A5600; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #9A5600; stroke-width: 1.4; }
+    .c-red { fill: #FDE8E4; }
+    .m-red { fill: #F8C8BF; }
+    .a-red { fill: #BF3620; }
+    .t-red { fill: #BF3620; }
+    .w-red { stroke: #BF3620; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #BF3620; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #BF3620; stroke-width: 1.4; }
+    .c-purple { fill: #EFE9FC; }
+    .m-purple { fill: #D9CDF8; }
+    .a-purple { fill: #6240C4; }
+    .t-purple { fill: #6240C4; }
+    .w-purple { stroke: #6240C4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #6240C4; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #6240C4; stroke-width: 1.4; }
+    .c-teal { fill: #DDF3F1; }
+    .m-teal { fill: #B3E3DE; }
+    .a-teal { fill: #0E7168; }
+    .t-teal { fill: #0E7168; }
+    .w-teal { stroke: #0E7168; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #0E7168; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #0E7168; stroke-width: 1.4; }
+    .c-gray { fill: #EEF0F4; }
+    .m-gray { fill: #D9DDE5; }
+    .a-gray { fill: #566070; }
+    .t-gray { fill: #566070; }
+    .w-gray { stroke: #566070; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #566070; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #566070; stroke-width: 1.4; }
+    .c-wire { fill: #EEF0F4; }
+    .m-wire { fill: #D9DDE5; }
+    .a-wire { fill: #5B6676; }
+    .t-wire { fill: #5B6676; }
+    .w-wire { stroke: #5B6676; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #5B6676; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #5B6676; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="438" rx="12" />
+  <text class="title" x="28" y="34">Reconstruct Itinerary (Hierholzer): Post-Order Dead-End Deferral</text>
+  <text class="sub" x="28" y="54" font-size="12.7">Prepending airports upon exhausting outgoing edges splices side cycles ahead of the terminal suffix</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="90">Dead-End Trap: tickets = [["JFK","KUL"], ["JFK","NRT"], ["NRT","JFK"]]</text>
+  <rect class="c-red" x="28" y="108" width="356" height="122" rx="10" />
+  <text class="monob t-red" x="44" y="132">1. Greedy Pre-Order Fails</text>
+  <text class="small" x="44" y="154">At JFK, min-heap offers "KUL" &lt; "NRT".</text>
+  <text class="small" x="44" y="174">Pre-order emits ["JFK", "KUL"] and stalls:</text>
+  <text class="small" x="44" y="194">KUL has out-degree 0, leaving ["JFK","NRT"]</text>
+  <text class="small" x="44" y="214">and ["NRT","JFK"] permanently unused.</text>
+  <rect class="c-green" x="404" y="108" width="368" height="122" rx="10" />
+  <text class="monob t-green" x="420" y="132">2. Hierholzer Post-Order Splices Cycles</text>
+  <text class="small" x="420" y="154" font-size="12.9">Dead-end KUL finishes first -&gt; addFirst("KUL").</text>
+  <text class="small" x="420" y="174" font-size="12.1">DFS returns to JFK, which still has "NRT" in heap.</text>
+  <text class="small" x="420" y="194">Traverses JFK -&gt; NRT -&gt; JFK, then prepends in</text>
+  <text class="small" x="420" y="214">reverse unwind order before "KUL".</text>
+  <rect class="c-gray" x="28" y="246" width="744" height="26" rx="6" />
+  <text class="monob muted" x="34" y="264">Step</text>
+  <text class="monob muted" x="124" y="264">DFS Call / Action</text>
+  <text class="monob muted" x="374" y="264">JFK Heap</text>
+  <text class="monob muted" x="516" y="264">itinerary (front-prepended)</text>
+  <rect class="c-gray" x="28" y="278" width="744" height="25" rx="5" opacity="0.35" />
+  <text class="monob" x="34" y="295">1</text>
+  <text class="small" x="124" y="295">dfs(JFK) polls KUL -&gt; dfs(KUL)</text>
+  <text class="mono t-blue" x="374" y="295">[NRT]</text>
+  <text class="monob t-green" x="516" y="295">[]</text>
+  <rect class="c-amber" x="28" y="307" width="744" height="25" rx="5" opacity="0.65" />
+  <text class="monob" x="34" y="324">2</text>
+  <text class="small" x="124" y="324">KUL empty -&gt; addFirst(KUL)</text>
+  <text class="mono t-blue" x="374" y="324">[NRT]</text>
+  <text class="monob t-green" x="516" y="324">[KUL]</text>
+  <rect class="c-gray" x="28" y="336" width="744" height="25" rx="5" opacity="0.35" />
+  <text class="monob" x="34" y="353">3</text>
+  <text class="small" x="124" y="353">Back at JFK: poll NRT -&gt; dfs(NRT)</text>
+  <text class="mono t-blue" x="374" y="368.5">[]</text>
+  <text class="monob t-green" x="516" y="353">[KUL]</text>
+  <rect class="c-gray" x="28" y="365" width="744" height="25" rx="5" opacity="0.35" />
+  <text class="monob" x="34" y="382">4</text>
+  <text class="small" x="124" y="382">dfs(NRT) polls JFK -&gt; dfs(JFK)</text>
+  <text class="mono t-blue" x="374" y="383.8">[]</text>
+  <text class="monob t-green" x="516" y="382">[KUL]</text>
+  <rect class="c-green" x="28" y="394" width="744" height="25" rx="5" opacity="0.65" />
+  <text class="monob" x="34" y="411">5</text>
+  <text class="small" x="124" y="411">Unwind JFK, NRT, JFK -&gt; addFirst</text>
+  <text class="mono t-blue" x="374" y="411">[]</text>
+  <text class="monob t-green" x="516" y="411">[JFK, NRT, JFK, KUL]</text>
+</svg>

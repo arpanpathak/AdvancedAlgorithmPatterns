@@ -1,13 +1,24 @@
-# 13.0 Pattern Primer — The Prefix Structure
+# 13.0 Pattern Primer: The Prefix Structure
 
-A **trie** (prefix tree) is a tree where each *edge* is a character and each *node* represents a prefix — the path from the root spells it out. Words that share a prefix share the path: `"cat"`, `"car"`, and `"cart"` all live under `c -> a`. The payoff:
+A **trie** (prefix tree) is a rooted tree in which each *edge* represents a character and each *node* represents the prefix spelled by the path from the root to that node. Words that share a common prefix share the corresponding path: `"cat"`, `"car"`, and `"cart"` all descend through `c -> a`. This representation yields two fundamental properties:
 
-- **insert** / **search** / **startsWith** all cost $O(L)$ — the word length — *independent of how many words are stored*;
-- prefix queries ("what words start with `ca`?") need no scanning — just walk to the prefix's node and read its subtree.
+- **insert**, **search**, and **startsWith** each execute in $O(L)$ time, where $L$ denotes the word length, *independent of the total number of stored words*.
+- Prefix queries ("which stored words begin with `ca`?") require no full-dictionary scan: the algorithm traverses to the node representing the prefix and inspects its subtree.
 
-Compare with a hash set: `startsWith` would need a full scan ($O(nL)$), because a hash set indexes *whole words*, not prefixes. That's the entire niche: **tries are the data structure for prefix structure.**
+<figure>
+<img src="../figures/ch13_pattern_primer.svg" alt="Pattern Primer diagram"/>
+</figure>
 
-## The node anatomy
+By contrast, a hash set indexes *whole words* rather than prefixes; answering `startsWith` against a hash set requires a linear scan in $O(nL)$ time.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+A trie trades per-character node storage for $O(L)$ prefix lookup independent of dictionary size $n$. The boolean terminator flag (`isWord`) distinguishes a stored word from a proper prefix of a longer word.
+
+</div>
+
+## Node Anatomy
 
 ```kotlin
 class TrieNode {
@@ -20,22 +31,22 @@ class TrieNode {
 }
 ```
 
-**`isWord` is what separates a prefix from a word.** `"car"` being stored doesn't make `"ca"` a word — only nodes marked `isWord` count. Forgetting the flag (or conflating "node exists" with "word exists") is the classic trie bug, especially with prefixes of longer words (`insert("cart")` then `search("car")` must return `false`).
+**`isWord` separates a prefix from a stored word.** Storing `"car"` does not make `"ca"` a stored word: only nodes with `isWord == true` denote complete entries. Omitting this flag, or conflating node existence with word membership, is a common implementation defect, particularly when querying a prefix of a longer stored word (`insert("cart")` followed by `search("car")` must return `false`).
 
-**Children as `Map` vs array:** a `Map<Char, TrieNode>` is space-efficient for sparse alphabets (the repo's style); a 26-slot array is faster for dense lowercase alphabets at higher memory cost. Say both, use the map.
+**Children as a `Map` versus a fixed array:** A `Map<Char, TrieNode>` is space-efficient for sparse or large alphabets (the convention used in the repository), whereas a fixed 26-slot array offers faster direct indexing for dense lowercase English alphabets at a higher memory footprint per node.
 
-## The moves
+## Fundamental Operations and Patterns
 
-**Insert — the fold.** Walk the path, `getOrPut` every character, mark `isWord` at the end. (The repo's `AbstractTrie` does this with a `fold` — one line.)
+**Insertion via iterative descent or fold.** Traverse the characters of the word, allocating missing child nodes with `getOrPut`, and set `isWord = true` on the terminal node. In `AbstractTrie`, this traversal is expressed as a single `fold`.
 
-**Search — the nullable walk.** Walk the path; if any character is missing, `false`; at the end, return `isWord`. **StartsWith** is the same walk without the `isWord` check — that one-character difference is the whole "prefix vs word" distinction.
+**Exact search versus prefix search.** Traverse the characters of the query; if any transition is absent, return `false`. Upon reaching the final node, `search` returns `isWord`, whereas `startsWith` returns `true` unconditionally. That single check constitutes the complete operational distinction between word membership and prefix membership.
 
-**The wildcard** ([13.3](design-add-and-search-words.md)) — a `.` character means "any child": the walk becomes a DFS that branches over all children at that position. Exponential worst case, tiny in practice.
+**Wildcard branching** ([13.3](design-add-and-search-words.md)): A `.` character matches any child edge, transforming the deterministic walk into a depth-first search that branches across all existing children at that position. The worst-case time complexity is exponential in the number of wildcards, though trie sparsity prunes dead branches in practice.
 
-**Subtree collection** ([13.5](search-suggestion-system.md), [13.7](design-autocomplete-system.md)) — after walking to the prefix node, DFS its subtree collecting every `isWord` path. The answers are *ranked* by adding per-node scores ([13.4](count-words-with-a-given-prefix.md) counts as it inserts; [13.7](design-autocomplete-system.md) accumulates hotness).
+**Subtree collection** ([13.5](search-suggestion-system.md), [13.7](design-autocomplete-system.md)): After traversing to the prefix node, perform a depth-first traversal over its subtree to collect every path ending at a marked word node. Results can be aggregated or ranked using per-node metadata: [13.4](count-words-with-a-given-prefix.md) increments prefix counts during insertion, and [13.7](design-autocomplete-system.md) accumulates hotness scores at sentence terminators.
 
-**Trie as an index** ([13.2](word-break.md), [13.6](word-squares.md)) — the trie answers "which words match this prefix?" in $O(L)$ instead of scanning a dictionary; the surrounding algorithm (DP or backtracking) then queries it per position. This is the *advanced* move: the trie is not the solution, it's the accelerator.
+**Trie as a prefix index** ([13.2](word-break.md), [13.6](word-squares.md)): The trie answers prefix queries in $O(L)$ time instead of scanning a dictionary, while an outer dynamic programming or backtracking routine queries the trie at each decision point. In these problems, the trie acts as an indexing accelerator for the surrounding search algorithm.
 
-## Complexity intuition
+## Complexity Intuition
 
-$O(L)$ per basic operation, $O(\text{total characters})$ space (shared prefixes amortize). Searches that must *enumerate* a subtree cost the subtree size on top ($O(k)$ for k completions). The recurring interview claim: "insert and search are $O(L)$ *regardless of $n$*" — that's the sentence that justifies the trie.
+Each basic operation requires $O(L)$ time, and total memory is $O(\text{total characters})$ with shared prefixes amortized across words. Queries that enumerate completions incur an additional $O(k)$ cost proportional to the size of the traversed subtree. The defining property of a trie is that `insert`, `search`, and `startsWith` run in $O(L)$ time *regardless of the dictionary size $n$*.

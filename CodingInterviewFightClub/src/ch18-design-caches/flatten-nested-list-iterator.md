@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Design an iterator that flattens a nested list of integers **lazily**: `NestedInteger` is either an `Int` or a `List<NestedInteger>`. `next()` must return the next integer, `hasNext()` report whether one remains.
+Design a **lazy iterator** that flattens an arbitrarily nested list of integers, where each `NestedInteger` element is either a single integer or a nested `List<NestedInteger>`. The iterator must provide `next()`, which returns the next integer in left-to-right flattened order, and `hasNext()`, which reports whether another integer remains.
 
-- Constraints: the nesting can be arbitrarily deep; total elements ≤ $5 \times 10^4$.
+- Constraints: nesting depth may be arbitrary; total nested elements $\le 5 \times 10^4$.
 
 ## Examples
 
@@ -16,9 +16,33 @@ Input:  [[1,1],2,[1,1]]   -> next(): 1,1,2,1,1
 Input:  [1,[4,[6]]]       -> next(): 1,4,6
 ```
 
-## Intuition — a stack of *not-yet-flattened* sublists; expand on demand
+<figure>
+<img src="../figures/ch18_flatten_nested_list_iterator.svg" alt="Flatten Nested List Iterator diagram"/>
+</figure>
 
-The lazy flattening keeps a stack of `NestedInteger`s, with **hasNext() doing the work**: as long as the top is a *list*, pop it and push its elements (in reverse, so the first is on top). When the top is an integer, we're ready. `next()` pops that integer.
+## Intuition: On-Demand Expansion Using an Explicit Stack
+
+Eagerly flattening the entire nested structure inside the constructor requires $O(n)$ upfront time and $O(n)$ space even if the consumer reads only the first element. Conversely, unpacking a nested list lazily inside `next()` fails when trailing nested lists are empty (such as `[1, [], [[]]]`), because `hasNext()` would mistakenly report `true` before discovering that no integers remain.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Maintain an explicit LIFO stack of unexpanded `NestedInteger` items pushed in **reverse order**, and place the expansion loop inside `hasNext()`. Whenever the stack top is a list, `hasNext()` pops it and pushes its children in reverse order until either an integer sits at the top or the stack empties. Every `NestedInteger` is pushed once and popped once across the entire traversal, yielding $O(1)$ amortized cost per operation.
+
+</div>
+
+The state table below traces lazy expansion on `[1, [4, [6]], []]`:
+
+| Call | Stack Before (Bottom $\to$ Top) | Expansion Work | Stack After (Bottom $\to$ Top) | Return |
+|---|---|---|---|---|
+| `init` | `[]` | push reversed | `[[], [4, [6]], 1]` | void |
+| `hasNext()` | `[[], [4, [6]], 1]` | top `1` is integer | `[[], [4, [6]], 1]` | `true` |
+| `next()` | `[[], [4, [6]], 1]` | pop `1` | `[[], [4, [6]]]` | `1` |
+| `hasNext()` | `[[], [4, [6]]]` | unpack `[4, [6]]` | `[[], [6], 4]` | `true` |
+| `next()` | `[[], [6], 4]` | pop `4` | `[[], [6]]` | `4` |
+| `hasNext()` | `[[], [6]]` | unpack `[6]` | `[[], 6]` | `true` |
+| `next()` | `[[], 6]` | pop `6` | `[[]]` | `6` |
+| `hasNext()` | `[[]]` | pop empty `[]` | `[]` | `false` |
 
 ```
 init:  push all items in reverse order (so item[0] is on top)
@@ -29,17 +53,20 @@ hasNext():
 next(): return stack.pop() as Int   # hasNext guaranteed the top is an integer
 ```
 
-**Why does pushing in reverse work?** A stack pops top-first; pushing `[a,b,c]` as `c,b,a` makes `a` come out first — preserving the original order. The "reverse the sublist, then push" step is the standard stack-as-queue trick.
+<div class="callout warn">
+<span class="label">Boundary trap</span>
 
-**Why is `hasNext` doing the flattening (not the constructor)?** Lazy evaluation: a huge nested structure is *not* materialized until the iterator is actually consumed. `hasNext` expands only the top of the stack, one level at a time — the amortized cost per element is O(1) because each nested item is pushed and popped once.
+Always perform list expansion inside `hasNext()`, not inside `next()`. Deeply nested empty lists such as `[[], [[]]]` contain zero integers; only running the expansion loop in `hasNext()` ensures those empty containers are drained before returning `false`.
 
-**Why not flatten eagerly?** Eager flattening (recursively collect all ints into a list) is simpler but O(total) upfront memory and breaks laziness — for streaming or huge inputs, the stack version wins. The repo's `array.dfs.NestedInteger` is the input type; the iterator wraps it.
+</div>
 
-## Approach 1 — Eager flatten with recursion
+**Preserving left-to-right order through reversed pushes.** Because a stack operates in last-in, first-out (LIFO) order, pushing the elements of a sublist `[a, b, c]` in reverse sequence (`c`, then `b`, then `a`) places `a` at the top, ensuring that elements emerge in their original left-to-right order.
 
-Collect all integers into a list in the constructor, then index through: correct, but O(n) upfront and not lazy.
+## Approach 1: Eager Recursive Flattening
 
-## Approach 2 — Stack with on-demand expansion (the repo's version, optimal)
+A recursive depth-first traversal inside the constructor collects all integers into a flat array, and `next()` advances an array cursor. Although `next()` and `hasNext()` run in worst-case $O(1)$ time, this strategy sacrifices laziness and materializes all $n$ integers upfront.
+
+## Approach 2: Explicit Stack with On-Demand Expansion (Optimal)
 
 ```kotlin
 class NestedIterator(nestedList: List<NestedInteger>) {
@@ -167,7 +194,7 @@ impl Solution {
 
 ## Dry run
 
-**Input:** `[[1,1],2,[1,1]]` — items: L[1,1], 2, L[1,1].
+**Input:** `[[1,1],2,[1,1]]` (top-level items: `L[1,1]`, `2`, `L[1,1]`).
 
 ```
 init: stack = [L[1,1], 2, L[1,1]] (top = L[1,1])
@@ -181,17 +208,17 @@ hasNext(): true.  next() -> 1.   stack = []
 hasNext(): false ✓
 ```
 
-The expansion is strictly on-demand: the second `L[1,1]` stays *unexpanded* until the iterator reaches it — nothing is flattened upfront. Each nested item is popped once and pushed once, which is the O(1)-amortized claim.
+Expansion occurs strictly on demand: the second `L[1,1]` remains unexpanded on the stack until all preceding items have been consumed. Because each nested item is pushed once and popped once over the lifetime of the iterator, the amortized cost per operation is $O(1)$.
 
 ## Complexity
 
-**Time.** Each item pushed and popped once:
+**Time.** Each nested integer or sublist is pushed once and popped once across a full iteration, giving amortized constant time per operation:
 
 $$
 T(n) = O(1) \text{ amortized per operation}
 $$
 
-**Space.** The stack (worst case holds all items):
+**Space.** In the worst case, the stack holds all top-level and partially expanded elements simultaneously:
 
 $$
 S(n) = O(n)
@@ -199,6 +226,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Peeking Iterator** ([18.4](peeking-iterator.md)) — the one-element-buffer member of the lazy-iterator family.
-- **Mini Parser / Nested List Weight Sum** — the same nesting processed recursively (DFS) instead of lazily.
-- **Interview follow-up:** "Why is `hasNext` the right place to expand?" `next()` must be O(1) and the API guarantees `next()` is only called after `hasNext()` returned true — so the flattening work belongs in `hasNext`, where it's amortized over the traversal. Expanding in the constructor would trade laziness (and memory) for nothing.
+- **Peeking Iterator** ([18.4](peeking-iterator.md)): a single-element lookahead member of the lazy-iterator design family.
+- **Mini Parser and Nested List Weight Sum:** related recursive structures processed via depth-first traversal rather than lazy streaming.
+- **Interview follow-up (why expansion belongs in `hasNext()`):** Under the standard iterator contract, callers invoke `hasNext()` before `next()`, and empty sublists must be skipped before reporting whether an integer exists. Placing the expansion loop in `hasNext()` guarantees that `next()` executes in worst-case $O(1)$ time while keeping empty sublists transparent and avoiding eager constructor materialization.

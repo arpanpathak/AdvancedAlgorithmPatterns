@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Design a data structure supporting `insert(val)` (false if present), `remove(val)` (false if absent), and `getRandom()` — a uniformly random existing value — all in **O(1)**.
+Design a set data structure storing unique integers that supports `insert(val)` (returning `false` if already present), `remove(val)` (returning `false` if absent), and `getRandom()` (returning a uniformly random existing element), all in average $O(1)$ time.
 
-- Constraints: up to $2 \times 10^5$ operations; values are unique.
+- Constraints: up to $2 \times 10^5$ operations; all stored values are unique.
 
 ## Examples
 
@@ -16,36 +16,61 @@ RandomizedSet rs = new RandomizedSet();
 rs.insert(1); rs.insert(2); rs.getRandom() -> 1 or 2 (uniform); rs.remove(1); rs.getRandom() -> 2
 ```
 
-## Intuition — a map alone can't be random; a list alone can't delete in O(1); *together* they can
+<figure>
+<img src="../figures/ch18_insert_delete_getrandom.svg" alt="Insert Delete GetRandom O(1) diagram"/>
+</figure>
 
-The two requirements pull in opposite directions:
+## Intuition: Combining a Dense Dynamic Array with an Index Hash Map
 
-- `getRandom()` in O(1) needs an **array** (random index);
-- `remove(val)` in O(1) needs a **hash map** (locate the value).
+The API imposes two conflicting structural requirements that no single primitive structure satisfies:
 
-The composition: keep the elements in a **list** (the array for random access) and a **map `value -> index`** (for O(1) location). The join is **swap-remove**: to delete `val`, swap it with the *last* element, then pop the back:
+- A hash set supports $O(1)$ `insert` and `remove`, but its internal bucket table contains empty slots and collision chains, so selecting a uniformly random element requires $O(n)$ iteration or unbounded rejection sampling.
+- A dynamic array supports $O(1)$ uniform random access via `list[rand(0..n-1)]`, but finding a value for `remove` or shifting trailing elements after an interior deletion costs $O(n)$ time.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Maintain a dense dynamic array `elements[0..k-1]` paired with an inverse hash map `elementIndices[value] = index`. Because set semantics impose no ordering constraint, `remove(val)` replaces `elements[index]` with the final element `last`, updates `elementIndices[last] = index`, pops the tail, and erases `val`. This **swap-remove** preserves the compact prefix $[0, k-1]$ in $O(1)$ time, keeping every random index draw strictly uniform with probability $1/k$.
+
+</div>
+
+<figure>
+<img src="../figures/ch18_insert_delete_getrandom_trace.svg" alt="RandomizedSet swap-remove bijection preservation trace"/>
+</figure>
+
+The state progression below traces `insert` and `remove` on a four-element set:
+
+| Operation | `elements` Array | `elementIndices` Map | Invariant Check |
+|---|---|---|---|
+| After inserts `10, 20, 30, 40` | `[10, 20, 30, 40]` | `{10:0, 20:1, 30:2, 40:3}` | Dense $[0..3]$ |
+| `remove(20)` step 1 (locate & copy tail) | `[10, 40, 30, 40]` | `{10:0, 20:1, 30:2, 40:1}` | `40` moved to slot `1` |
+| `remove(20)` step 2 (pop & erase) | `[10, 40, 30]` | `{10:0, 40:1, 30:2}` | Dense $[0..2]$, $P = 1/3$ |
+| `remove(30)` (removing tail element) | `[10, 40]` | `{10:0, 40:1}` | Guard skips self-overwrite |
 
 ```
 remove(val):
     index = map[val]                 # O(1) locate
     last = list.removeLast()
-    if index < list.size:            # val wasn't already last
+    if index < list.size:            # val was not already last
         list[index] = last           # the last element moves into the hole
         map[last] = index            # ...and its index follows
     map.remove(val)                  # drop val's entry
 ```
 
-**Why swap-remove and not list-remove?** Removing from the middle of a list shifts everything right of it — O(n). Swapping with the last element turns the delete into a constant-time pop, and the map update is a single overwrite. The invariant "list is exactly the map's keys, compactly" is preserved by the swap.
+<div class="callout warn">
+<span class="label">Boundary trap</span>
 
-**Why is `getRandom` uniform?** The list is dense (no holes — swap-remove guarantees it), so a random index picks each value with equal probability. A sparse list (with tombstones) would bias the sampling.
+When `val` is already the last element in the array (`pos == list.size - 1`), executing `map.remove(val)` *before* `map.put(last, pos)` re-inserts the deleted value back into `map` as a ghost entry. Either remove `val` *after* updating `map[last]`, or guard the overwrite with `if (index < list.size)` after popping the tail.
 
-**Why does `insert` reject duplicates?** The map's presence check (`map[value]` exists) is the O(1) membership test; the list must not hold duplicates or the index map breaks.
+</div>
 
-## Approach 1 — Set + list without swap (O(n) remove)
+**Uniqueness enforcement in `insert(val)`.** Checking key existence in the hash map provides an $O(1)$ duplicate filter before appending, preserving the one-to-one correspondence between values and array indices.
 
-A `HashSet` plus a list that does `list.remove(value)`: correct, but shifts O(n) per delete.
+## Approach 1: Hash Set Plus Linear Array Removal ($O(n)$ Remove)
 
-## Approach 2 — Map + swap-remove (the repo's version, optimal)
+Pairing a `HashSet` with a dynamic array that deletes via linear search and shifting (`list.remove(value)`) satisfies $O(1)$ `insert` and `getRandom`, but degrades `remove` to $O(n)$ time.
+
+## Approach 2: Hash Map with Swap-Remove (Optimal)
 
 ```kotlin
 class InsertDeleteGetRandom {
@@ -254,17 +279,17 @@ getRandom(): -> 2 (only element).
 remove(1): 1 not in index -> false ✓
 ```
 
-The swap-remove's critical case is `remove(1)` with `[1,2]`: the last element `2` moves into position 0 — overwriting the doomed value — and its map entry follows. The list stays dense (`[2]`, not `[_, 2]`), which is what keeps `getRandom` uniform and `insert`'s `list.size` index correct.
+The defining step occurs during `remove(1)` on `[1, 2]`: the final element `2` is copied into slot `0`, overwriting the removed value, and its index entry in the map is updated to `0` before the tail is popped. The array remains compact (`[2]` rather than leaving an empty slot), which keeps `getRandom()` strictly uniform and ensures that subsequent insertions append at `list.size`.
 
 ## Complexity
 
-**Time.** All operations are O(1) (hash + array ops):
+**Time.** Every operation performs a constant number of hash-table lookups/updates and array-end accesses:
 
 $$
 T(n) = O(1) \text{ per operation}
 $$
 
-**Space.** The list + map:
+**Space.** Both the dense array and the value-to-index map store one entry per active element:
 
 $$
 S(n) = O(n)
@@ -272,7 +297,7 @@ $$
 
 ## Variants & follow-ups
 
-- **Insert Delete GetRandom With Duplicates** — the map becomes value → set of indices; the swap-remove extends with one more bookkeeping layer.
-- **RandomizedCollection / Blacklist variants** — the same dense-list + map design with extra rules.
-- **LRU Cache** ([18.1](lru-cache.md)) — the sibling "map + ordered structure" design; this page's list plays the role of LRU's linked list.
-- **Interview follow-up:** "Why must the list stay dense?" `getRandom` samples a random *index* — uniform only if every index holds exactly one live value. Swap-remove guarantees density by always replacing a hole with the last element; any tombstone scheme would skew the sampling and is the classic wrong answer to name.
+- **Insert Delete GetRandom O(1) - Duplicates Allowed:** Generalizes the index map to store a set of indices per value (`value -> Set<Int>`), allowing swap-remove to handle duplicate occurrences in $O(1)$ average time.
+- **Random Pick with Blacklist:** Applies a similar dense-range remapping technique to sample uniformly over valid values without allocating the entire domain.
+- **LRU Cache** ([18.1](lru-cache.md)): a sibling composite design pairing a hash map with an ordered backing structure (a doubly-linked list rather than a dense array).
+- **Interview follow-up (why density is mandatory):** Because `getRandom()` samples a uniform integer index in $[0, \text{size} - 1]$, uniformity holds if and only if every index stores one live element. Swap-remove enforces this invariant in $O(1)$ time, whereas leaving tombstones breaks uniformity or forces costly retries.

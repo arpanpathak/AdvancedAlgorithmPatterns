@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given accounts `[name, email1, email2, ...]`, merge accounts sharing an email. Return `[name, sorted unique emails]` per merged account.
+Given a list of accounts where each entry has the form `[name, email1, email2, ...]`, merge any two accounts that share at least one email address. Return each merged account in the format `[name, sorted unique emails]`.
 
-- Constraints: accounts ≤ 1000; emails ≤ 10 per account.
+- Constraints: at most 1000 accounts; at most 10 emails per account.
 
 ## Examples
 
@@ -21,9 +21,29 @@ Output: [["John","john00@mail.com","john_newyork@mail.com","johnsmith@mail.com"]
          ["John","johnnybravo@mail.com"]]
 ```
 
-## Intuition — emails are the nodes; accounts union them
+<figure>
+<img src="../figures/ch06_accounts_merge.svg" alt="Accounts Merge diagram"/>
+</figure>
 
-Two accounts belong together iff they *share an email*. So: **each email is a Union-Find node; every email of an account is unioned with the account's first email.** Then group emails by their root:
+## Intuition: Emails as Vertices in a Disjoint-Set Forest
+
+A direct baseline compares every pair of accounts for a shared email and merges overlapping lists repeatedly until no further merges occur. Because transitive chains can link account $A$ to $B$ and $B$ to $C$ through distinct addresses, repeated pairwise scanning requires $O(A^2 \cdot L)$ time in the worst case (for $A$ accounts of up to $L$ emails each) and complicates deduplication. Building an explicit undirected email-to-email adjacency graph reduces time complexity to linear in the number of email occurrences, at the cost of allocating adjacency lists and managing explicit traversal state.
+
+Sharing an email defines an equivalence relation (reflexive, symmetric, and transitive) over the set of all email addresses. Modeling each unique email as a vertex in a Union-Find (disjoint-set union) forest and unioning every email within an account with that account's first email maintains a structural invariant: after all accounts are processed, two emails share the same representative root if and only if they belong to the same merged account.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Linking every email in an account to `account[1]` forms a star over that account's addresses. Whenever two accounts share an email, their stars intersect and Union-Find merges the entire equivalence class in $O(\alpha(E))$ amortized time, while `emailToName` retains the owner name for each email without grouping by potentially duplicated names.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Distinct individuals can share the same owner name (such as the two `"John"` accounts in the example). Grouping accounts by `name` instead of by email address erroneously merges unrelated people. In addition, every email must be registered in the disjoint-set forest before calling `union`, including single-email accounts that have no second address to link.
+
+</div>
 
 ```
 emailToName = {}          # email -> owner name (first seen)
@@ -41,15 +61,24 @@ for email in emailToName:
 return [[emailToName[root], *sorted(emails)] for root, emails in groups]
 ```
 
-**Why union with the account's *first* email?** It's the account's representative — every email in the account gets connected through it, so all accounts sharing any email converge to the same root. The [6.6](min-cost-to-connect-all-points.md) Union-Find engine, nodes = emails.
+Tracing the 4-account example shows how disjoint sets evolve as each account links its emails to its first address:
 
-**Why the owner name from the first sighting?** The problem guarantees the same name per merged account; storing it when first seen avoids the `union`-by-name dance. `find(email)` returns the representative email; its stored name is the account's.
+| Step | Account Processed | Union Operations | Disjoint Sets (Representative in Bold) |
+| :--- | :--- | :--- | :--- |
+| 1 | `["John", "johnsmith", "john_newyork"]` | `union(johnsmith, john_newyork)` | `{`**`johnsmith`**`, john_newyork}` |
+| 2 | `["John", "johnsmith", "john00"]` | `union(johnsmith, john00)` | `{`**`johnsmith`**`, john_newyork, john00}` |
+| 3 | `["Mary", "mary"]` | `union(mary, mary)` | `{`**`johnsmith`**`, john_newyork, john00}`, `{`**`mary`**`}` |
+| 4 | `["John", "johnnybravo"]` | `union(johnnybravo, johnnybravo)` | `{`**`johnsmith`**`, john_newyork, john00}`, `{`**`mary`**`}`, `{`**`johnnybravo`**`}` |
 
-## Approach 1 — BFS/DFS over an email graph (adjacency + traversal)
+**Why union with the first email of each account?** The first email acts as a local representative for that account. Linking every email in the account to this representative ensures that any two accounts sharing an email merge into the same connected component, reusing the Union-Find structure from [6.6](min-cost-to-connect-all-points.md) with email addresses as vertices.
 
-Build email→email edges, traverse components: correct, more machinery than needed.
+**Why record the owner name on first encounter?** The problem guarantees that all merged accounts share the same owner name. Storing the mapping from each email to its owner name avoids grouping by name directly; once emails are partitioned by `find(email)`, the name associated with any email in a component identifies the owner of the entire merged account.
 
-## Approach 2 — Union-Find over emails (the repo's version, optimal)
+## Approach 1: Graph Traversal over an Email Adjacency List
+
+Constructing an explicit undirected graph of email-to-email edges and running BFS or DFS to extract connected components produces the correct result, but it requires additional adjacency-list memory and traversal bookkeeping compared to Union-Find.
+
+## Approach 2: Union-Find over Emails (Optimal)
 
 ```kotlin
 class AccountMerge {
@@ -305,7 +334,7 @@ impl UnionFind {
     fn new() -> Self { Self { parent: HashMap::new(), rank: HashMap::new() } }
 
     fn add(&mut self, x: String) {
-        self.parent.entry(x.clone()).or_insert(x);
+        self.parent.entry(x.clone()).or_insert_with(|| x.clone());
         self.rank.entry(x).or_insert(0);
     }
 
@@ -384,24 +413,24 @@ Output: [["John","john00@mail.com","john_newyork@mail.com","johnsmith@mail.com"]
          ["John","johnnybravo@mail.com"]] ✓
 ```
 
-The union through the shared email is the merge: acc0 and acc1 converge because both connect to `johnsmith@mail.com` — Union-Find's transitive closure does the "sharing an email means same account" logic automatically. The rank + path-compression keep it near-O(1) per op.
+The union through the shared email performs the merge: `acc0` and `acc1` converge because both connect to `johnsmith@mail.com`, and the transitive closure of Union-Find automatically groups all accounts linked by shared emails. Union by rank and path compression keep each disjoint-set operation near $O(1)$ amortized time.
 
 ## Complexity
 
-**Time.** Union-Find near-linear:
+**Time.** Let $E$ be the total number of email occurrences across all accounts. Union-Find operations take near-linear time (excluding the $O(E \log E)$ sorting of unique emails within components):
 
 $$
 T(E, \alpha) = O(E \cdot \alpha(E))
 $$
 
-**Space.** Maps for parent/name/groups:
+**Space.** Hash maps for parent pointers, owner names, and component groupings require linear space:
 
 $$
 S(E) = O(E)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Redundant Connection** ([6.11](redundant-connection.md)) — the same Union-Find engine finding the cycle edge.
-- **The Earliest Moment Everyone Became Friends** ([6.10](the-earliest-moment-everyone-became-friends.md)) — time-ordered unions.
-- **Interview follow-up:** "Why are emails the nodes and not accounts?" The merge rule is "shares an email" — emails are the *edges' endpoints*; unioning them per account connects the whole account. Making accounts the nodes would need email→account edges and a second traversal — the email-node framing is the [6.6](min-cost-to-connect-all-points.md) "choose the natural node" lesson.
+- **Redundant Connection** ([6.11](redundant-connection.md)): uses the same Union-Find structure to identify the first edge that closes a cycle.
+- **The Earliest Moment Everyone Became Friends** ([6.10](the-earliest-moment-everyone-became-friends.md)): processes time-ordered unions until all vertices belong to a single component.
+- **Design question:** *Why model emails as vertices rather than accounts?* The equivalence relation is defined over shared email addresses, so emails are the natural endpoints of the unions within each account. Modeling accounts as vertices would require an auxiliary email-to-account index and a second pass to deduplicate and collect emails, illustrating the vertex-selection principle discussed in [6.6](min-cost-to-connect-all-points.md).

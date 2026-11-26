@@ -5,9 +5,9 @@
 
 ## The Problem
 
-A gene string is 8 chars from `A,C,G,T`. A valid mutation changes **one char** to a bank-valid string. Min mutations from `startGene` to `endGene`, or -1.
+A gene string consists of 8 characters drawn from the alphabet `{'A', 'C', 'G', 'T'}`. A single valid mutation alters exactly **one character** to produce another string present in a given `bank`. Return the minimum number of mutations required to transform `startGene` into `endGene`, or `-1` if no valid transformation sequence exists.
 
-- Constraints: bank size ≤ 10; all strings length 8.
+- Constraints: bank size $\le 10$; all gene strings have fixed length 8.
 
 ## Examples
 
@@ -16,9 +16,19 @@ Input:  start = "AACCGGTT", end = "AAACGGTA", bank = ["AACCGGTA","AACCGCTA","AAA
 Output: 2   ("AACCGGTT" -> "AACCGGTA" -> "AAACGGTA")
 ```
 
-## Intuition — it's Word Ladder ([6.1](../ch06-graphs/word-ladder.md)) with 4 letters
+<figure>
+<img src="../figures/ch17_minimum_genetic_mutations.svg" alt="Minimum Genetic Mutations diagram"/>
+</figure>
 
-Each gene is a node; an edge connects genes differing in one position. BFS from `start` counting levels = mutations. The neighbor generator tries all `4 × 8` one-char changes and keeps the ones in the bank:
+## Intuition: Unweighted Shortest Path Over a Four-Letter State Space
+
+### Why the Baseline Fails
+
+Running depth-first search over valid single-character mutations does not guarantee discovering the shortest transformation first; it must explore all simple paths and track the global minimum, degrading to exponential time on dense mutation graphs.
+
+### The Structural Invariant
+
+This problem is structurally identical to Word Ladder ([6.1](../ch06-graphs/word-ladder.md)) restricted to the four-letter alphabet `{'A', 'C', 'G', 'T'}`. Each gene string is a vertex in an unweighted graph where an edge connects two strings differing at one position. Level-order **breadth-first search (BFS)** from `startGene` visits genes in non-decreasing order of mutation count, so the first level that encounters `endGene` is guaranteed to be optimal. At each vertex, generating all $3 \times 8 = 24$ single-character substitutions and checking membership in `geneBank` discovers all valid neighbors:
 
 ```kotlin
 val bases = listOf('A','C','G','T')
@@ -46,15 +56,34 @@ fun getNeighbors(gene: String): List<String> {
 // remove used genes from the bank (dedupe by construction)
 ```
 
-**Why remove used genes from the bank?** The bank doubles as the visited set — a gene removed from `geneBank` can't be re-visited (BFS reaches each gene at its shortest distance first). One structure serves both roles, exactly like [6.1](../ch06-graphs/word-ladder.md)'s `wordSet` pruning.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why `if (endGene !in geneBank) return -1` up front?** If the target isn't a valid mutation, no path exists — the check prunes the BFS before it starts.
+Deleting each discovered gene from `geneBank` at the moment it is enqueued unifies the validity dictionary and the `visited` set into one hash set. Because BFS reaches every vertex along a shortest path first, no later path can improve upon the initial discovery (mirroring `wordSet` pruning in [6.1](../ch06-graphs/word-ladder.md)).
 
-## Approach 1 — BFS over the bank with a distance map (the [6.1](../ch06-graphs/word-ladder.md) recipe)
+</div>
 
-Queue + distances, explicit visited set: correct — this page's algorithm with a map instead of bank-removal.
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-## Approach 2 — BFS with bank-as-visited (the repo's version, optimal)
+Check `if (endGene !in geneBank) return -1` before starting BFS (assuming `startGene != endGene`), and always restore `arr[i] = gene[i]` after mutating position `i` in `getNeighbors`. Forgetting to restore the character causes subsequent iterations to generate multi-character mutations.
+
+</div>
+
+### Intermediate State Progression (`start = "AACCGGTT"`, `end = "AAACGGTA"`)
+
+| BFS Level (`mutations`) | Popped Gene | Valid Bank Neighbors | Remaining `geneBank` | Action |
+|-------------------------|-------------|----------------------|----------------------|--------|
+| `0` | `"AACCGGTT"` | `"AACCGGTA"` | `{"AACCGCTA", "AAACGGTA"}` | enqueue `"AACCGGTA"` |
+| `1` | `"AACCGGTA"` | `"AACCGCTA"`, `"AAACGGTA"` | `{}` | enqueue both |
+| `2` | `"AACCGCTA"` | none | `{}` | continue |
+| `2` | `"AAACGGTA"` | equals `endGene` | `{}` | return `2` |
+
+## Approach 1: BFS with an Explicit Distance Map
+
+Maintaining a separate `visited` set or distance map alongside an immutable bank set (following the recipe in [6.1](../ch06-graphs/word-ladder.md)) achieves the same asymptotic complexity while allocating an additional hash table.
+
+## Approach 2: Level-Order BFS with Bank-as-Visited Pruning (Optimal)
 
 ```kotlin
 class MinimumGeneticMutations {
@@ -302,17 +331,17 @@ level 2 (2 mutations): neighbors of AACCGGTA:
    position 6: G->A: "AACCGGAA" no.  position 2: C->A: "AAACGGTA" IN bank == end -> return 2 ✓
 ```
 
-The BFS fence (one level = one mutation) plus the bank-removal visited-set: the first level finds `AACCGGTA` (the only 1-char change in the bank); the second finds `AAACGGTA` at exactly 2. A longer bank would fan out more, but the removal keeps each gene's first-visit distance minimal.
+The level-fenced BFS loop pairs each level increment with one mutation step while bank removal enforces single-visit discipline. During level 1, `AACCGGTA` is the unique bank entry at Hamming distance 1 from `startGene`; during level 2, `AAACGGTA` is reached and immediately returns 2. Even on larger banks with higher branching factors, removing each gene upon first discovery ensures that every vertex is expanded at its minimum distance.
 
 ## Complexity
 
-**Time.** 4 × 8 neighbors per gene, bank lookup O(1):
+**Time.** Generating at most $3 \times 8 = 24$ (bounded by 32) candidate mutations per visited bank string with $O(1)$ expected hash lookup yields linear time in the bank size $n$:
 
 $$
 T(n) = O(32 \cdot n) = O(n)
 $$
 
-**Space.** The bank + queue:
+**Space.** Storing the bank set and BFS queue requires linear space:
 
 $$
 S(n) = O(n)
@@ -320,6 +349,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Word Ladder** ([6.1](../ch06-graphs/word-ladder.md)) — the 26-letter sibling; same BFS, bigger alphabet.
-- **Bus Routes** ([17.12](bus-routes.md)) — the two-layer BFS that models a cost per *vehicle* instead of per *edit*.
-- **Interview follow-up:** "Why is the bank both the dictionary and the visited set?" BFS visits each gene at its shortest distance; the first time a mutation lands on a bank gene, that *is* the minimum distance. Removing it from the bank prevents later, longer re-visits — the [6.1](../ch06-graphs/word-ladder.md) pruning in its minimal form.
+- **Word Ladder** ([6.1](../ch06-graphs/word-ladder.md)): the 26-letter generalization of this problem using the same implicit-graph BFS structure.
+- **Bus Routes** ([17.12](bus-routes.md)): a two-layer BFS variant in which each level counts a transit-line transfer rather than a single-character edit.
+- **Interview follow-up:** When asked why `geneBank` can act as both the dictionary and the visited set, explain that BFS explores vertices in non-decreasing order of distance from `startGene`. Consequently, the first time a mutation lands on a bank string, that discovery corresponds to its shortest path; removing the string from `geneBank` eliminates longer revisits without needing a separate visited structure.

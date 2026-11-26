@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Merge `nums2` (length `n`) into `nums1` (length `m + n`, first `m` elements valid, rest zeroed) in place, sorted.
+Given two non-decreasing integer arrays `nums1` and `nums2` with valid lengths `m` and `n`, merge `nums2` into `nums1` in place so that `nums1` contains all $m + n$ elements in non-decreasing order. The array `nums1` has total capacity $m + n$, with its first $m$ entries initialized to valid elements and its trailing $n$ entries padded with zeros.
 
-- Constraints: $0 \le m, n \le 200$; both arrays sorted.
+- Constraints: $0 \le m, n \le 200$; both arrays are sorted in non-decreasing order.
 
 ## Examples
 
@@ -16,9 +16,15 @@ Input:  nums1 = [1,2,3,0,0,0], m = 3, nums2 = [2,5,6], n = 3
 Output: [1,2,2,3,5,6]
 ```
 
-## Intuition — merge from the *back*, where the empty space is
+<figure>
+<img src="../figures/ch03_merge_sorted_array.svg" alt="Merge Sorted Array diagram"/>
+</figure>
 
-The standard merge ([4.3](../ch04-linked-lists/merge-two-sorted-lists.md)) walks from the front — but that would overwrite `nums1`'s valid prefix. The trick: **fill from the end** (`m+n-1` downward), where `nums1` has guaranteed empty slots. Compare the last valid elements of each side and place the larger one:
+## Intuition: Merging from the Back
+
+Copying `nums2` into the trailing slots of `nums1` and sorting the combined array requires $O((m + n) \log(m + n))$ time, discarding the pre-sorted structure of both inputs. A standard forward two-pointer merge from index `0`, as used for linked lists in [4.3](../ch04-linked-lists/merge-two-sorted-lists.md), achieves $O(m + n)$ time but requires an $O(m)$ auxiliary copy of `nums1`'s valid prefix because writing directly to `nums1[0..m - 1]` would overwrite unread elements.
+
+Because the `n` unused buffer slots occupy the tail of `nums1` (`indices m .. m + n - 1`), reversing the merge direction eliminates both sorting and auxiliary allocation. The algorithm initializes two read pointers `x = m - 1` and `y = n - 1` at the largest elements of each array, and a write pointer `ptr = m + n - 1` at the end of `nums1`. Each step places the larger of `nums1[x]` and `nums2[y]` at `nums1[ptr]` and decrements the corresponding pointers:
 
 ```
 x = m - 1, y = n - 1, ptr = m + n - 1
@@ -28,15 +34,42 @@ while y >= 0:                                # nums2 leftovers (nums1's are alre
     nums1[ptr--] = nums2[y--]
 ```
 
-**Why is the `nums1` leftover loop unnecessary?** If `x` runs out first, the remaining `nums1` elements are already in their final sorted positions at the front. If `y` runs out first, `nums2` is fully placed — done. Only `nums2`'s leftovers need copying.
+Two structural invariants guarantee correctness and memory safety:
 
-**Why does this never clobber?** `ptr` starts at the last (empty) slot and only writes positions that are either empty or already consumed — the classic "write where you've already read" safety of reverse-direction merges. The repo's version has the first loop stop at `y > 0` (a hair early) and relies on the leftover loop; the canonical `y >= 0` form below is equivalent and cleaner.
+1. **Overwrite safety:** At every iteration, `x + 1` elements remain unplaced in `nums1`, `y + 1` elements remain unplaced in `nums2`, and `ptr + 1` slots remain unfilled at the front of `nums1`. Because total remaining elements equal total remaining slots, `ptr = x + y + 1`. Whenever `y >= 0`, this identity implies `ptr > x` strictly, so every write targets either an unused padding slot or an index whose original value has already been read and relocated.
+2. **Asymmetric cleanup:** If `y` drops below `0` first, all elements of `nums2` have been placed, `ptr == x`, and the remaining prefix `nums1[0..x]` already sits in its exact final sorted positions. Only when `x` drops below `0` while `y >= 0` must the remaining prefix `nums2[0..y]` be copied into `nums1[0..ptr]`.
 
-## Approach 1 — Copy and sort (O((m+n) log(m+n)))
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-`System.arraycopy` then sort: trivial, but ignores the sorted inputs.
+Merging from back to front maintains the exact slot invariant <code>ptr = x + y + 1</code>. While <code>y &gt;= 0</code>, the write pointer stays strictly ahead of the <code>nums1</code> read pointer (<code>ptr &gt; x</code>), guaranteeing zero overwrites in $O(m + n)$ time and $O(1)$ auxiliary space.
 
-## Approach 2 — Reverse merge (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+When <code>m == 0</code>, <code>x</code> starts at <code>-1</code>, the primary loop is skipped, and the second loop copies every element of <code>nums2</code> into <code>nums1</code>. When <code>n == 0</code>, <code>y</code> starts at <code>-1</code>, both loops are skipped, and <code>nums1</code> remains unchanged. In languages with unsigned indexing such as Rust, storing 1-based counts <code>x = m</code>, <code>y = n</code>, and <code>ptr = m + n</code> and accessing <code>x - 1</code>, <code>y - 1</code>, and <code>ptr - 1</code> prevents unsigned integer underflow when a pointer reaches zero.
+
+</div>
+
+### State Progression Trace
+
+Consider `nums1 = [1, 2, 3, 0, 0, 0]` (`m = 3`) and `nums2 = [2, 5, 6]` (`n = 3`):
+
+| Step | `(x, y, ptr)` | Comparison | Write Action | `nums1` After Step |
+| :---: | :---: | :--- | :--- | :--- |
+| 1 | `(2, 2, 5)` | `nums1[2] (3) > nums2[2] (6)` (false) | `nums1[5] = 6`, `y--`, `ptr--` | `[1, 2, 3, 0, 0, 6]` |
+| 2 | `(2, 1, 4)` | `nums1[2] (3) > nums2[1] (5)` (false) | `nums1[4] = 5`, `y--`, `ptr--` | `[1, 2, 3, 0, 5, 6]` |
+| 3 | `(2, 0, 3)` | `nums1[2] (3) > nums2[0] (2)` (true) | `nums1[3] = 3`, `x--`, `ptr--` | `[1, 2, 3, 3, 5, 6]` |
+| 4 | `(1, 0, 2)` | `nums1[1] (2) > nums2[0] (2)` (false) | `nums1[2] = 2`, `y--`, `ptr--` | `[1, 2, 2, 3, 5, 6]` |
+| 5 | `(1, -1, 1)` | `y < 0`: loop terminates | Prefix `nums1[0..1]` already in place | `[1, 2, 2, 3, 5, 6]` |
+
+## Approach 1: Copy and Sort ($O((m + n) \log(m + n))$)
+
+Copying the $n$ elements of `nums2` into the trailing slots of `nums1` and sorting the combined array produces the correct result in $O((m + n) \log(m + n))$ time, but discards the pre-sorted structure of both inputs.
+
+## Approach 2: Reverse Two-Pointer Merge (Reference Implementation, Optimal)
 
 ```kotlin
 class MergeSortedArray {
@@ -160,7 +193,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums1 = [1,2,3,0,0,0]`, `m = 3`, `nums2 = [2,5,6]`, `n = 3`.
 
@@ -175,24 +208,24 @@ y < 0 -> stop.  nums1's leftover (1) is already home.
 nums1 = [1,2,2,3,5,6] ✓
 ```
 
-The reverse direction does all the work: the tail writes land in `nums1`'s guaranteed-empty slots (`ptr` from 5 down), and the tie at `3 vs 2` sends `nums2`'s 2 — order is preserved because each side's pointer only moves after its element is placed.
+Writing from index `5` downward places the largest tail elements directly into the unused trailing slots of `nums1`. Once `y` reaches `-1`, all elements from `nums2` are placed, and the remaining prefix `[1, 2]` of `nums1` already sits in sorted order.
 
 ## Complexity
 
-**Time.** Linear in both arrays:
+**Time.** Each element from both arrays is inspected and placed at most once:
 
 $$
 T(m, n) = O(m + n)
 $$
 
-**Space.** In place:
+**Space.** The merge modifies `nums1` in place using constant auxiliary state:
 
 $$
 S(m, n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Merge Two Sorted Lists** ([4.3](../ch04-linked-lists/merge-two-sorted-lists.md)) — the linked-list twin; there the "empty space" problem doesn't exist (new nodes), here it dictates the reverse direction.
-- **Merge Intervals** ([3.4](merge-intervals.md)) — "merge" in the overlap sense: sort + adjacency, the [11.9](../ch11-greedy/non-overlapping-intervals.md) family.
-- **Interview follow-up:** "Why merge from the back instead of the front?" A front merge writes `nums1[0]` (valid data) before reading it — the classic overwrite bug. Backward writes only target slots that are empty or already consumed, so no data is ever lost.
+- **Merge Two Sorted Lists** ([4.3](../ch04-linked-lists/merge-two-sorted-lists.md)): the linked-list analogue, where pointer relinking eliminates the need to reverse the merge direction.
+- **Merge Intervals** ([3.4](merge-intervals.md)): merges overlapping numeric ranges via sorting and a single forward sweep, related to [11.9](../ch11-greedy/non-overlapping-intervals.md).
+- **Interview follow-up:** "Why merge from the back instead of the front?" A forward in-place merge writes to `nums1[0]` before unread elements in `nums1` have been relocated, causing data loss unless an $O(m)$ auxiliary copy is allocated. Merging backward maintains `ptr >= x`, ensuring writes only target padding slots or positions whose elements have already been copied.

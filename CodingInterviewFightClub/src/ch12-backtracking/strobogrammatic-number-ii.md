@@ -5,9 +5,9 @@
 
 ## The Problem
 
-All **length-n** numbers that read the same upside-down (rotated 180°).
+Given an integer `n`, return all **length-$n$ strobogrammatic numbers**, meaning numeric strings that read identically when rotated 180 degrees.
 
-- Constraints: n ≤ 14.
+- Constraints: $1 \le n \le 14$.
 
 ## Examples
 
@@ -15,9 +15,27 @@ All **length-n** numbers that read the same upside-down (rotated 180°).
 Input:  n = 2   -> Output: ["11","69","88","96"]
 ```
 
-## Intuition — build from the outside in with the rotation pairs
+<figure>
+<img src="../figures/ch12_strobogrammatic_number_ii.svg" alt="Strobogrammatic Number II diagram"/>
+</figure>
 
-The rotation pairs: 0↔0, 1↔1, 6↔9, 8↔8, 9↔6. A length-n strobogrammatic has the pair at both ends and a length-(n-2) one inside:
+## Intuition: Recursive Construction from the Outside In
+
+Enumerating all $10^n$ numeric strings of length $n$ and checking each for 180-degree rotational symmetry is intractable: at $n = 14$, that baseline would inspect $10^{14}$ strings even though only $4 \times 5^6 = 62{,}500$ strobogrammatic numbers exist.
+
+The mathematical invariant that generates *only* valid strobogrammatic strings is **180-degree paired rotational symmetry**: a string $s[0..n - 1]$ reads identically upside down if and only if:
+1. Every mirrored endpoint pair `(s[k], s[n - 1 - k])` belongs to the 5-element set `{("0","0"), ("1","1"), ("6","9"), ("8","8"), ("9","6")}`.
+2. If $n$ is odd, the single middle digit $s[\lfloor n / 2 \rfloor]$ is self-symmetric (`"0"`, `"1"`, or `"8"`).
+3. If $n > 1$, the outermost pair is not `("0", "0")` (no leading zero).
+
+Consequently, every length-$n$ strobogrammatic string decomposes recursively into an outer rotation pair wrapping an arbitrary length-$(n - 2)$ strobogrammatic core.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Shrinking the target length by 2 per recursive level reduces the search space from $10^n$ to $O(5^{n/2})$. Distinguishing the outermost frame (`currentLength == n`) from inner frames (`currentLength < n`) enforces the no-leading-zero rule at the boundary while allowing `"0"` pairs inside multi-digit strings such as `"1001"`.
+
+</div>
 
 ```kotlin
 val pairs = listOf("0" to "0", "1" to "1", "6" to "9", "8" to "8", "9" to "6")
@@ -39,9 +57,24 @@ fun generateStrobogrammatic(currentLength: Int): List<String> {
 }
 ```
 
-**Why the leading-zero skip?** Only the outermost position forbids '0' — inner zeros are fine. The `currentLength == n` check is the outermost frame.
+Tracing `n = 3` and `n = 4` demonstrates how the two base cases (`0` and `1`) feed the outer wrapping layers:
 
-## Approach 1 — Recursive pairing (the repo's version, optimal)
+| Call `generate(cur)` | `cur == n`? | Base / Inner Results | Pairs Admitted | Resulting Count | Sample Outputs |
+|----------------------|-------------|----------------------|----------------|-----------------|----------------|
+| `generate(0)` (for `n = 4`) | No | `[""]` | Base case | `1` | `""` |
+| `generate(2)` (for `n = 4`) | No | `[""]` | All 5 (incl. `"00"`) | `5` | `"00", "11", "69", "88", "96"` |
+| `generate(4)` (for `n = 4`) | Yes | 5 inner strings | 4 (skip `"00"`) | `4 * 5 = 20` | `"1001", "6009", "8118", ...` |
+| `generate(1)` (for `n = 3`) | No | `["0", "1", "8"]` | Base case | `3` | `"0", "1", "8"` |
+| `generate(3)` (for `n = 3`) | Yes | 3 inner strings | 4 (skip `"00"`) | `4 * 3 = 12` | `"101", "609", "888", "916", ...` |
+
+<div class="callout warn">
+<span class="label">Leading-zero scope trap</span>
+
+Skipping `("0", "0")` unconditionally at *every* recursion depth (omitting the `currentLength == n` check) drops all valid strings containing internal zeros, such as `"1001"` for $n = 4$ or `"8008"`. Conversely, omitting the `currentLength == n` guard entirely emits invalid leading-zero strings such as `"00"` for $n = 2$.
+
+</div>
+
+## Approach 1: Recursive Outside-In Pairing (Optimal)
 
 ```kotlin
 class Strobogrammatic_Number_II {
@@ -207,19 +240,20 @@ Output: ["11","69","88","96"] ✓
 
 ## Complexity
 
-**Time.** O(5^{n/2}) strings:
+**Time.** Each recursive step reduces the length by 2 and multiplies the number of strings by up to 5 (4 at the outermost layer), generating $O(5^{n/2})$ strings of length $n$:
 
 $$
-T(n) = O(5^{n/2})
+T(n) = O(n \cdot 5^{n/2})
 $$
 
-**Space.** The result:
+**Space.** Storing the generated output list requires:
 
 $$
-S(n) = O(5^{n/2})
+S(n) = O(n \cdot 5^{n/2})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Strobogrammatic Number** — the single-number check (I).
-- **Interview follow-up:** "Why is the middle base length 1 → 0,1,8?" The center digit must self-rotate — only 0, 1, 8 survive a 180° turn. The length-0 base wraps even lengths; the length-1 base handles odd.
+**Strobogrammatic Number** (Part I) is the corresponding decision problem that verifies whether a single given string is strobogrammatic using two pointers moving inward. **Strobogrammatic Number III** extends generation to count all strobogrammatic numbers falling within a numerical range `[low, high]`.
+
+A natural structural question concerns the two base cases: `currentLength == 0` returning `[""]` and `currentLength == 1` returning `["0", "1", "8"]`. When $n$ is even, shrinking by 2 terminates at length 0, providing the empty center wrapped by matched outer pairs. When $n$ is odd, shrinking by 2 terminates at length 1; the single center digit must map to itself under a 180-degree rotation, and only `'0'`, `'1'`, and `'8'` satisfy that self-symmetry property.

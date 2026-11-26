@@ -5,9 +5,9 @@
 
 ## The Problem
 
-All **distinct** subsets (nums may have duplicates).
+Given an integer array `nums` that may contain duplicate values, return all **distinct** subsets (the unique power set).
 
-- Constraints: n ≤ 15.
+- Constraints: $1 \le n \le 15$.
 
 ## Examples
 
@@ -15,9 +15,24 @@ All **distinct** subsets (nums may have duplicates).
 Input:  nums = [1,2,2]   -> Output: [[],[1],[1,2],[1,2,2],[2],[2,2]]
 ```
 
-## Intuition — the [12.1](subsets.md) backtrack with a skip rule
+<figure>
+<img src="../figures/ch12_subsets_ii.svg" alt="Subsets II diagram"/>
+</figure>
 
-Sort first. In the for-loop, skip a value equal to its predecessor unless it's the *first* at this level — that dedupes identical subsets:
+## Intuition: Sorted Backtracking with Sibling Duplicate Skipping
+
+Applying the distinct-element template of [12.1](subsets.md) directly to an input with duplicates such as `nums = [1, 2, 2]` generates `[1, 2]` twice (once using index `1`, once using index `2`) and `[2]` twice. Sorting every generated subset and inserting it into a hash set corrects the output, yet it still explores every redundant exponential subtree and pays $O(n \log n)$ sorting and hashing overhead per duplicate subset.
+
+The structural invariant that eliminates duplicate subsets *during* traversal is **sorted sibling-only skipping**:
+1. Sort `nums` ascending in $O(n \log n)$ time so all equal values occupy contiguous runs.
+2. Within recursion frame `start`, skip candidate index `i` whenever `i > start && nums[i - 1] == nums[i]`.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+The condition `i > start` distinguishes *child* extensions from *sibling* duplicates. When `i == start`, `nums[start]` is allowed even if `nums[start] == nums[start - 1]` (selected by a parent frame), so multi-copy subsets such as `[1, 2, 2]` are preserved. When `i > start`, the previous iteration in the *same* frame already explored the entire subtree beginning with that value, so skipping `i` prunes the duplicate branch completely.
+
+</div>
 
 ```kotlin
 fun backtrack(start: Int) {
@@ -33,13 +48,29 @@ fun backtrack(start: Int) {
 }
 ```
 
-**Why `i > start`?** The duplicate must be skipped only among *siblings* — `nums[start]` itself may equal `nums[start-1]` but must still be taken (it's a new position in the subset). The `i > start` guard is the exact sibling test.
+For sorted `nums = [1, 2, 2]`, the state table below illustrates how `i == start` admits `[1, 2, 2]` while `i > start` prunes the duplicate `[2]`:
 
-## Approach 1 — Set-based dedupe (the lazy way)
+| Frame `start` | Recorded `current` | Loop `i` (`nums[i]`) | `i > start && nums[i-1] == nums[i]` | Action |
+|---------------|--------------------|----------------------|-------------------------------------|--------|
+| `0` | `[]` | `0` (`1`) | `false` (`i == start`) | Choose `1` -> `backtrack(1)` |
+| `1` | `[1]` | `1` (`2`) | `false` (`i == start`) | Choose `2` -> `backtrack(2)` |
+| `2` | `[1, 2]` | `2` (`2`) | `false` (`i == start`, parent picked `2`) | Choose `2` -> `backtrack(3)` records `[1, 2, 2]` |
+| `1` | (already recorded) | `2` (`2`) | `true` (`2 > 1 && 2 == 2`) | **Pruned** (prevents second `[1, 2]`) |
+| `0` | (already recorded) | `1` (`2`) | `false` (`1 != 2`) | Choose `2` -> `backtrack(2)` records `[2]`, `[2, 2]` |
+| `0` | (already recorded) | `2` (`2`) | `true` (`2 > 0 && 2 == 2`) | **Pruned** (prevents second `[2]`) |
 
-Generate all subsets into a set: correct, wasteful.
+<div class="callout warn">
+<span class="label">Guard-order trap</span>
 
-## Approach 2 — Sorted skip rule (the repo's version, optimal)
+Writing `i > 0` instead of `i > start` suppresses *every* second occurrence of a duplicate value across the entire recursion tree, erroneously omitting `[1, 2, 2]` and `[2, 2]`. Likewise, omitting `nums.sort()` before recursing breaks the contiguity invariant on unsorted inputs such as `[2, 1, 2]`.
+
+</div>
+
+## Approach 1: Set-Based Deduplication
+
+Generating all $2^n$ index-based subsets and inserting each sorted subset into a hash set yields the correct unique collection, but it constructs and hashes every redundant branch instead of pruning duplicate subtrees structurally.
+
+## Approach 2: Sorted Sibling-Skip Backtracking (Optimal)
 
 ```kotlin
 class Subsets_II {
@@ -199,20 +230,20 @@ Output: [[],[1],[1,2],[2],[2,2]] ✓
 
 ## Complexity
 
-**Time.** 2ⁿ subsets:
+**Time.** Sorting takes $O(n \log n)$, and in the worst case (when all elements are distinct) there are $2^n$ subsets copied in $O(n)$ time each:
 
 $$
-T(n) = O(2^n)
+T(n) = O(n \cdot 2^n)
 $$
 
-**Space.** The recursion + result:
+**Space.** Accounting for the recursion stack ($O(n)$) and the output collection:
 
 $$
-S(n) = O(2^n)
+S(n) = O(n \cdot 2^n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Subsets** ([12.1](subsets.md)) — the no-duplicates ancestor.
-- **Combination Sum II** — the same skip rule in a sum context.
-- **Interview follow-up:** "Why does sorting make the skip exact?" Equal values become adjacent — the sibling test `nums[i-1] == nums[i]` detects "we already branched with this value at this level". The `i > start` guard keeps the first occurrence.
+This problem directly extends **Subsets** ([12.1](subsets.md)), which handles distinct elements without sorting or sibling pruning. **Combination Sum II** applies the identical sorted sibling-skip rule in the context of target-sum combinations.
+
+Sorting makes the skip condition exact because it groups all equal values into contiguous runs. Within any recursion frame starting at `start`, the adjacency check `nums[i - 1] == nums[i]` combined with `i > start` detects precisely when a value has already been branched upon at that depth, ensuring that the first occurrence explores all multiplicities while later sibling occurrences are pruned without losing any valid subset.

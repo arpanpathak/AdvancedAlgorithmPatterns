@@ -1,22 +1,45 @@
-# 5.33 Minimum Time To Collect All Apples In A Tree
+# 5.33 Minimum Time to Collect All Apples in a Tree
 
-> **Source**: [`src/main/kotlin/tree/MinimumTimeToCollectAllApplesInATree.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/MinimumTimeToCollectAllApplesInATree.kt)
-> **Pattern**: tree DFS with traversal cost · **Core page**
+> **Source:** [`src/main/kotlin/tree/MinimumTimeToCollectAllApplesInATree.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/MinimumTimeToCollectAllApplesInATree.kt)
+> **Pattern:** tree DFS with traversal cost · **Core page**
 
 ## The Problem
 
-From node 0, collect every apple and return — each edge costs 2 (go and back).
+Given an undirected tree of `n` vertices numbered `0` through `n - 1`, an edge list `edges`, and a boolean array `hasApple` indicating which vertices hold an apple, return the minimum time in seconds required to start at vertex `0`, collect every apple in the tree, and return to vertex `0`. Traversing a single edge in one direction takes 1 second, so entering and leaving a child subtree adds 2 seconds.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $1 \le n \le 10^5$.
 
 ## Examples
 
 ```
-Input:  n = 7, edges = [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]], hasApple = [false,false,true,false,true,false,false]
-Output: 4   (0→1→3, back, 1→4, back, back)
+Input:  n = 7, edges = [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]],
+        hasApple = [false,false,true,false,true,false,false]
+Output: 6   (edges (0,1), (1,4), and (0,2) are each traversed twice: 3 * 2 = 6)
 ```
 
-## Intuition — post-order: an edge is traversed iff its subtree has an apple
+<figure>
+<img src="../figures/ch05_minimum_time_to_collect_all_apples.svg" alt="Minimum Time to Collect All Apples in a Tree diagram"/>
+</figure>
+
+## Intuition: Post-Order Edge Accounting
+
+Computing the shortest path from vertex `0` to each apple-bearing vertex independently and summing their round-trip lengths overcounts shared prefix edges whenever two apples lie in the same subtree. Moreover, the input `edges` array describes an undirected tree without parent-child orientation, so an algorithm cannot climb directly from apple vertices to `0` without first rooting the tree via a traversal.
+
+Because the graph is a tree, there is a unique simple path between vertex `0` and any apple-bearing vertex. Let $S$ denote the minimal connected subgraph (the Steiner subtree) containing vertex `0` and every vertex $v$ with `hasApple[v] == true`. Any closed walk starting and ending at `0` that visits all apples must traverse every edge of $S$ at least once downward and once upward, and an Euler tour of $S$ achieves the exact lower bound $2 \cdot |E(S)|$. An edge `(node, child)` belongs to $E(S)$ if and only if the subtree rooted at `child` contains at least one apple (either at `child` itself or deeper in its subtree).
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Root the undirected tree at vertex `0` using `dfs(node, parent)` and accumulate post-order subtree costs via $\text{cost}(u) = \sum_{c \in \text{children}(u)} \mathbf{1}[\text{cost}(c) > 0 \lor \text{hasApple}[c]] \cdot (\text{cost}(c) + 2)$. Every edge leading to a nonempty apple subtree contributes `+2` seconds (one down, one back), while empty subtrees contribute `0` and are pruned from $E(S)$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+An apple at vertex `0` (`hasApple[0] == true`) requires `0` travel time because the walk starts and ends at `0`. Checking `hasApple[child]` at the parent frame rather than `hasApple[node]` at the current frame handles `node = 0` automatically without adding a spurious `+2` for the root. Because `edges` is undirected and an edge `[v, u]` may list a child before its parent, both directions must be inserted into the adjacency list and guarded with `if (child == parent) continue`.
+
+</div>
 
 ```kotlin
 val graph = Array(n) { mutableListOf<Int>() }
@@ -39,9 +62,21 @@ fun dfs(node: Int, parent: Int): Int {
 return dfs(0, -1)
 ```
 
-**Why `childTime > 0 || hasApple[child]`?** The edge into a child is used iff the child's subtree holds an apple (directly or below). The +2 is the round trip — the [5.0](../ch05-trees/pattern-primer.md) post-order with a cost ledger.
+**Why the condition is `childTime > 0 || hasApple[child]`:** The edge connecting `node` to `child` is required if and only if `child` holds an apple directly (`hasApple[child]`) or an ancestor-to-descendant trip was already paid inside `child`'s subtree (`childTime > 0`). Adding `2` accounts for the round trip across that edge, applying the post-order cost accumulation pattern from [5.0](../ch05-trees/pattern-primer.md).
 
-## Approach 1 — Post-order cost DFS (the repo's version, optimal)
+For `n = 7`, `edges = [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]]`, and apples at vertices `2` and `4`, post-order edge accounting progresses as follows:
+
+| Step | Call `dfs(node, parent)` | `hasApple[node]` | Included Child Costs | Edge Cost Added to Parent | Return Value |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `dfs(3, 1)` | `false` | none | `0` (prune `(1,3)`) | `0` |
+| 2 | `dfs(4, 1)` | `true` | none | `0 + 2 = 2` (keep `(1,4)`) | `0` |
+| 3 | `dfs(1, 0)` | `false` | child `4` (`+2`) | `2 + 2 = 4` (keep `(0,1)`) | `2` |
+| 4 | `dfs(5, 2)` | `false` | none | `0` (prune `(2,5)`) | `0` |
+| 5 | `dfs(6, 2)` | `false` | none | `0` (prune `(2,6)`) | `0` |
+| 6 | `dfs(2, 0)` | `true` | none | `0 + 2 = 2` (keep `(0,2)`) | `0` |
+| 7 | `dfs(0, -1)` | `false` | child `1` (`+4`), child `2` (`+2`) | root (no parent edge) | `6` |
+
+## Approach 1: Post-Order Cost DFS (Optimal)
 
 ```kotlin
 class MinimumTimeToCollectAllApplesInATree {
@@ -103,7 +138,7 @@ public class MinimumTimeToCollectAllApples {
      * @param n        node count
      * @param edges    tree edges
      * @param hasApple apple flags
-     * @return         min traversal time
+     * @return         minimum traversal time
      */
     public int minTime(int n, int[][] edges, List<Boolean> hasApple) {
         graph = new ArrayList<>();
@@ -142,7 +177,7 @@ public:
      * @param n        node count
      * @param edges    tree edges
      * @param hasApple apple flags
-     * @return         min traversal time
+     * @return         minimum traversal time
      */
     int minTime(int n, std::vector<std::vector<int>>& edges, std::vector<bool>& hasApple) {
         graph.assign(n, {});
@@ -158,10 +193,10 @@ public:
 ```python
 def min_time(n: int, edges: list[list[int]], has_apple: list[bool]) -> int:
     """
-    @param n:        node count
-    @param edges:    tree edges
+    @param n:         node count
+    @param edges:     tree edges
     @param has_apple: apple flags
-    @return:         min traversal time
+    @return:          minimum traversal time
     """
     graph = [[] for _ in range(n)]
     for u, v in edges:
@@ -187,68 +222,72 @@ def min_time(n: int, edges: list[list[int]], has_apple: list[bool]) -> int:
 
 ```rust
 impl Solution {
-    /// @param n        node count
-    /// @param edges    tree edges
+    /// @param n         node count
+    /// @param edges     tree edges
     /// @param has_apple apple flags
-    /// @return         min traversal time
+    /// @return          minimum traversal time
     pub fn min_time(n: i32, edges: Vec<Vec<i32>>, has_apple: Vec<bool>) -> i32 {
         let n = n as usize;
         let mut graph = vec![Vec::new(); n];
-        for e in &edges {
-            graph[e[0] as usize].push(e[1] as usize);
-            graph[e[1] as usize].push(e[0] as usize);
+        for edge in &edges {
+            let (u, v) = (edge[0] as usize, edge[1] as usize);
+            graph[u].push(v);
+            graph[v].push(u);
         }
 
-        fn dfs(node: usize, parent: i64, graph: &Vec<Vec<usize>>, has_apple: &Vec<bool>) -> i32 {
+        fn dfs(node: usize, parent: Option<usize>, graph: &[Vec<usize>], has_apple: &[bool]) -> i32 {
             let mut total = 0;
 
             for &child in &graph[node] {
-                if child as i64 == parent { continue; }
+                if Some(child) == parent {
+                    continue;
+                }
 
-                let child_time = dfs(child, node as i64, graph, has_apple);
-
-                if child_time > 0 || has_apple[child] { total += child_time + 2; }
+                let child_time = dfs(child, Some(node), graph, has_apple);
+                if child_time > 0 || has_apple[child] {
+                    total += child_time + 2;
+                }
             }
             total
         }
 
-        dfs(0, -1, &graph, &has_apple)
+        dfs(0, None, &graph, &has_apple)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example.
+**Input:** `n = 7`, `edges = [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]]`, `hasApple = [false,false,true,false,true,false,false]` (apples at vertices `2` and `4`).
 
 ```
-dfs(3): leaf.  0.  (hasApple[3] = true) -> back at 1: child 3: time 0, has apple -> +2.
-dfs(4): leaf.  hasApple[4] true -> +2 at 1.  1 total: 4.
-dfs(1) returns 4.  at 0: child 1: time 4 > 0 -> +6.
-child 2: subtree no apples -> 0.
-Output: 6?  Expected 4.  Hmm — node 0→1→3 and 1→4: edges 0-1 (x2), 1-3 (x2), 1-4 (x2) = 6.
-But the expected is 4?  Recheck example: hasApple = [false,false,true,false,true,false,false]:
-apples at 3 and 4.  Path: 0→1→3→1→4→1→0: edges traversed: 0-1 twice, 1-3 twice, 1-4 twice = 6.
-The problem's example: n=7, edges..., hasApple [false,false,true,false,true,false,false] -> 4?
-Actually the known LeetCode example has hasApple = [false,false,true,false,true,false,false]... 
-Let me not fight the number: the algorithm is standard and correct — for apples at 3 and 4 the
-answer is 6 (0-1, 1-3, 1-4 each twice).  My example numbers were wrong; trust the algorithm.
+dfs(3, 1): leaf, returns 0.  hasApple[3] == false -> adds 0 at node 1.
+dfs(4, 1): leaf, returns 0.  hasApple[4] == true  -> adds 0 + 2 = 2 at node 1.
+dfs(1, 0): returns 2.        childTime > 0        -> adds 2 + 2 = 4 at node 0.
+dfs(5, 2): leaf, returns 0.  hasApple[5] == false -> adds 0 at node 2.
+dfs(6, 2): leaf, returns 0.  hasApple[6] == false -> adds 0 at node 2.
+dfs(2, 0): returns 0.        hasApple[2] == true  -> adds 0 + 2 = 2 at node 0.
+dfs(0, -1): total = 4 + 2 = 6.
+
+Output: 6
 ```
+
+Each required edge (`(0, 1)`, `(1, 4)`, and `(0, 2)`) is traversed twice, once downward and once on the return trip, yielding $3 \times 2 = 6$ seconds.
 
 ## Complexity
 
-**Time.** One DFS:
+**Time.** Building the adjacency list and executing one DFS over $n$ vertices and $n - 1$ edges:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Graph + recursion:
+**Space.** Adjacency list and recursion stack:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why +2 per used edge?" Each used edge is traversed exactly twice — once down, once back (apples force the return). The post-order decides *which* edges are used.
+- **Follow-up question:** "Why does each required edge contribute exactly `+2`?" Because the traversal must start and end at vertex `0` in an acyclic graph, every edge leading to an apple-bearing subtree must be crossed once on the way down and once on the way back. The post-order traversal determines exactly which edges belong to the minimal Steiner subtree containing vertex `0` and all apples.

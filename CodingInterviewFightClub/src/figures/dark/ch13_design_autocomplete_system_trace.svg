@@ -1,0 +1,143 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" width="800" height="420" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Design Autocomplete System: Incremental Cursor, Ranking, and '#' Commit">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="418" rx="12" />
+  <text class="title" x="28" y="34">Design Autocomplete System: Incremental Cursor, Ranking, and '#' Commit</text>
+  <text class="sub" x="28" y="54">Session state evolution across input('i'), input(' '), input('a'), and input('#')</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <rect class="c-blue" x="28" y="94" width="176" height="250" rx="10" />
+  <text class="monob t-blue" x="40" y="118">1. input('i')</text>
+  <text class="small muted" x="40" y="136">prefix = "i"</text>
+  <line class="hair" x1="38" y1="146" x2="194" y2="146" />
+  <text class="small" x="40" y="166">Subtree candidates:</text>
+  <text class="small" x="40" y="186">  i love you (5)</text>
+  <text class="small" x="40" y="206">  island (3)</text>
+  <text class="small" x="40" y="226">  i love leetcode (2)</text>
+  <text class="small" x="40" y="246">  ironman (2)</text>
+  <text class="monob" x="40" y="266">Top 3 (hotness, lex):</text>
+  <text class="small" x="40" y="286">  ["i love you",</text>
+  <text class="small" x="40" y="306">   "island",</text>
+  <text class="small" x="40" y="326">   "i love leetcode"]</text>
+  <line x1="204.0" y1="219.0" x2="209.5" y2="219.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="216.0,219.0 207.5,222.6 209.9,219.0 207.5,215.4" class="a-blue" />
+  <rect class="c-teal" x="216" y="94" width="176" height="250" rx="10" />
+  <text class="monob t-teal" x="228" y="118">2. input(' ')</text>
+  <text class="small muted" x="228" y="136">prefix = "i "</text>
+  <line class="hair" x1="226" y1="146" x2="382" y2="146" />
+  <text class="small" x="228" y="166">Advance cursor -&gt; ' '</text>
+  <text class="small" x="228" y="186">Subtree narrows to:</text>
+  <text class="small" x="228" y="206">  i love you (5)</text>
+  <text class="small" x="228" y="226">  i love leetcode (2)</text>
+  <text class="monob" x="228" y="266">Top 3 output:</text>
+  <text class="small" x="228" y="286">  ["i love you",</text>
+  <text class="small" x="228" y="306">   "i love leetcode"]</text>
+  <line x1="392.0" y1="219.0" x2="397.5" y2="219.0" class="w-teal" stroke-width="1.8" />
+  <polygon points="404.0,219.0 395.5,222.6 397.9,219.0 395.5,215.4" class="a-teal" />
+  <rect class="c-amber" x="404" y="94" width="176" height="250" rx="10" />
+  <text class="monob t-amber" x="416" y="118">3. input('a')</text>
+  <text class="small muted" x="416" y="136">prefix = "i a"</text>
+  <line class="hair" x1="414" y1="146" x2="570" y2="146" />
+  <text class="small" x="416" y="166">Lookup child 'a':</text>
+  <text class="small" x="416" y="186">  edge absent!</text>
+  <text class="small" x="416" y="206">cursor = None</text>
+  <text class="small" x="416" y="246">Subtree empty:</text>
+  <text class="small" x="416" y="266">  no DFS needed</text>
+  <text class="monob" x="416" y="286">Output:</text>
+  <text class="small" x="416" y="306">  []</text>
+  <line x1="580.0" y1="219.0" x2="585.5" y2="219.0" class="w-amber" stroke-width="1.8" />
+  <polygon points="592.0,219.0 583.5,222.6 585.9,219.0 583.5,215.4" class="a-amber" />
+  <rect class="c-green" x="592" y="94" width="176" height="250" rx="10" />
+  <text class="monob t-green" x="604" y="118">4. input('#')</text>
+  <text class="small muted" x="604" y="136">commit &amp; reset</text>
+  <line class="hair" x1="602" y1="146" x2="758" y2="146" />
+  <text class="monob" x="604" y="166">append("i a", +1)</text>
+  <text class="small" x="604" y="186">  creates 'a' node</text>
+  <text class="small" x="604" y="206">  isSentence = true</text>
+  <text class="small" x="604" y="226">  hotness = 1</text>
+  <text class="small" x="604" y="246">Reset session:</text>
+  <text class="small" x="604" y="266">  prefix = ""</text>
+  <text class="small" x="604" y="286">  cursor = root</text>
+  <text class="monob" x="604" y="306">Output: []</text>
+  <rect class="c-gray" x="28" y="362" width="744" height="40" rx="8" />
+  <text class="mono muted" x="44" y="387" font-size="11.7">Terminal nodes store canonical (isSentence, hotness); '#' commits online so future queries surface "i a".</text>
+</svg>

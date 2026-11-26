@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Start indices of all `p`-anagram substrings in `s`.
+Given two strings `s` and `p`, return a list of all starting indices of substrings in `s` that are anagrams of `p`.
 
-- Constraints: lengths ≤ 3×10⁴.
+- Constraints: $|s|, |p| \le 3 \times 10^4$; lowercase English letters.
 
 ## Examples
 
@@ -16,9 +16,19 @@ Input:  s = "cbaebabacd", p = "abc"   -> Output: [0,6]
 Input:  s = "abab", p = "ab"          -> Output: [0,1,2]
 ```
 
-## Examples — the counts of p match a window's counts
+<figure>
+<img src="../figures/ch15_find_all_anagrams.svg" alt="Find All Anagrams In A String diagram"/>
+</figure>
 
-An anagram window has the **same character frequency vector** as `p`. Slide a fixed-size window, update its `IntArray(26)` counts, compare to `p`'s:
+## Intuition: Matching Character Frequency Vectors
+
+### Why the Baseline Fails
+
+Extracting every length-$|p|$ substring of `s` and rebuilding its frequency vector (or sorting its characters) from scratch repeats $|p| - 1$ character inspections on every shift, resulting in $O(n \cdot |p|)$ time. When $|s| = 3 \times 10^4$ and $|p| = 1.5 \times 10^4$, the baseline executes over $2 \times 10^8$ redundant increments.
+
+### The Structural Invariant
+
+A substring of `s` is an anagram of `p` if and only if both strings share the **same character frequency vector**. Because every candidate anagram has fixed length $m = |p|$, the algorithm initializes two 26-element count arrays (`pCount` and `sCount`) over the first $m$ characters and then slides the half-open window `[i - m, i)` rightward by one character per step:
 
 ```kotlin
 val pCount = IntArray(26)
@@ -39,15 +49,42 @@ for (i in p.length..s.length) {
 }
 ```
 
-**Why the array-equality compare?** `contentEquals` on `IntArray(26)` is O(26) — a fixed cost per window, giving O(26n) total. The [9.2](../ch09-strings/group-anagrams.md)/[15.8](permutation-in-string.md) frequency-vector machinery.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why the slide with `i - p.length`?** The window is `[i - p.length, i)`; sliding adds `s[i]` and evicts `s[i - p.length]` — the [15.0](pattern-primer.md) fixed-window update, one add + one remove per step.
+Pre-populating the initial window `[0, m)` separates warm-up from the main loop. On each iteration `i` from `m` through `n`, `sCount` already holds the exact frequency vector of `[i - m, i)`, so the equality test runs first and the slide (`+s[i]`, `-s[i - m]`) executes only when `i < n`.
 
-## Approach 1 — Check every substring (O(n·|p|·26))
+</div>
 
-Extract each window, count, compare: correct, slow.
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-## Approach 2 — Frequency compare + slide (the repo's version, optimal)
+Two boundary conditions require care: first, if `s.length < p.length`, the initialization loop `for (i in p.indices)` would index out of bounds unless guarded by an early return. Second, the main loop runs up to `s.length` *inclusive* so that the final window `[n - m, n)` is tested before termination, while the slide inside `if (i < s.length)` avoids reading `s[s.length]`.
+
+</div>
+
+### Intermediate State Progression (`s = "cbaebabacd"`, `p = "abc"`)
+
+`pCount = {a:1, b:1, c:1}`, $m = 3$.
+
+| `i` | Tested Window `[i - 3, i)` | `sCount` (non-zero) | Match? | Slide (`i < 10`): `+s[i]`, `-s[i - 3]` | `result` |
+|-----|----------------------------|---------------------|--------|----------------------------------------|----------|
+| 3 | `[0, 3)` `"cba"` | `{a:1, b:1, c:1}` | yes | `+'e'`, `-'c'` | `[0]` |
+| 4 | `[1, 4)` `"bae"` | `{a:1, b:1, e:1}` | no | `+'b'`, `-'b'` | `[0]` |
+| 5 | `[2, 5)` `"aeb"` | `{a:1, b:1, e:1}` | no | `+'a'`, `-'a'` | `[0]` |
+| 6 | `[3, 6)` `"eba"` | `{a:1, b:1, e:1}` | no | `+'b'`, `-'e'` | `[0]` |
+| 7 | `[4, 7)` `"bab"` | `{a:1, b:2}` | no | `+'a'`, `-'b'` | `[0]` |
+| 8 | `[5, 8)` `"aba"` | `{a:2, b:1}` | no | `+'c'`, `-'a'` | `[0]` |
+| 9 | `[6, 9)` `"bac"` | `{a:1, b:1, c:1}` | yes | `+'d'`, `-'b'` | `[0, 6]` |
+| 10 | `[7, 10)` `"acd"` | `{a:1, c:1, d:1}` | no | loop ends (`i == 10`) | `[0, 6]` |
+
+**Why compare fixed-size arrays directly?** Invoking `contentEquals` on `IntArray(26)` performs at most 26 comparisons per window, a constant cost per step that yields $O(26n) = O(n)$ total time. This uses the same frequency-vector representation as [9.2](../ch09-strings/group-anagrams.md) and [15.8](permutation-in-string.md).
+
+## Approach 1: Exhaustive Substring Counting ($O(n \cdot |p|)$)
+
+Extracting each substring of length $|p|$ and rebuilding its frequency vector from scratch is correct, but it repeats work across overlapping windows and requires $O(n \cdot |p|)$ time.
+
+## Approach 2: Fixed-Size Sliding Window with Frequency Comparison (Optimal)
 
 ```kotlin
 class FindAllAnagrams {
@@ -185,7 +222,9 @@ impl Solution {
     pub fn find_anagrams(s: String, p: String) -> Vec<i32> {
         let (sb, pb) = (s.as_bytes(), p.as_bytes());
         let mut result = Vec::new();
-        if sb.len() < pb.len() { return result; }
+        if sb.len() < pb.len() {
+            return result;
+        }
 
         let mut p_count = [0; 26];
         let mut w_count = [0; 26];
@@ -196,7 +235,9 @@ impl Solution {
         }
 
         for i in pb.len()..=sb.len() {
-            if p_count == w_count { result.push((i - pb.len()) as i32); }
+            if p_count == w_count {
+                result.push((i - pb.len()) as i32);
+            }
 
             if i < sb.len() {
                 w_count[(sb[i] - b'a') as usize] += 1;
@@ -208,7 +249,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "cbaebabacd"`, `p = "abc"`.
 
@@ -224,24 +265,24 @@ window [6,9) = "bac": == p -> add 6.
 Output: [0,6] ✓
 ```
 
-The fixed window never re-counts — each slide is one `+` and one `-` on the 26-slot vector, and `contentEquals` is the O(26) anagram test. "abab"/"ab" → every window matches → [0,1,2] ✓.
+The fixed window never recounts from scratch: each slide performs one increment and one decrement on the 26-slot vector, and `contentEquals` tests anagram equivalence in $O(26)$ time. For `s = "abab"` and `p = "ab"`, every window matches and produces `[0, 1, 2]`.
 
 ## Complexity
 
-**Time.** O(26) per window:
+**Time.** Constant $O(26)$ work per window across $n$ positions:
 
 $$
 T(n) = O(26n) = O(n)
 $$
 
-**Space.** Two count arrays:
+**Space.** Two fixed-size frequency arrays of length 26:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Permutation In String** ([15.8](permutation-in-string.md)) — the boolean twin (any window is an anagram).
-- **Group Anagrams** ([9.2](../ch09-strings/group-anagrams.md)) — the static frequency-vector grouping.
-- **Interview follow-up:** "Why not a `formed`-counter like [15.2](minimum-window-substring.md)?" This window is *fixed-size* — the compare is always valid, no need to track how many chars matched. The formed-counter optimization shines for variable windows; the O(26) array compare is simpler and equally O(n) here.
+- **Permutation In String** ([15.8](permutation-in-string.md)): the boolean decision variant that returns true as soon as any window matches.
+- **Group Anagrams** ([9.2](../ch09-strings/group-anagrams.md)): static partitioning of strings using the same frequency-vector representation.
+- **Design comparison:** A `formed` match counter (as in [15.2](minimum-window-substring.md)) can also maintain the count of matching characters in $O(1)$ per step, eliminating the 26-element scan. Because the alphabet size is fixed at 26 and the window length is constant, direct array comparison preserves $O(n)$ time complexity with simpler control flow.

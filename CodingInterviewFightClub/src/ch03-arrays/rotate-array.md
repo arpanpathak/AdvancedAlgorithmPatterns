@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Rotate `nums` **right** by `k` steps in place, O(1) space.
+Given an integer array `nums` and a non-negative integer `k`, rotate the elements of `nums` to the right by `k` positions in place using $O(1)$ auxiliary space.
 
-- Constraints: $1 \le n \le 10^5$; $k$ can exceed `n`.
+- Constraints: $1 \le n \le 10^5$; $k$ may exceed $n$.
 
 ## Examples
 
@@ -16,9 +16,15 @@ Input:  nums = [1,2,3,4,5,6,7], k = 3   -> Output: [5,6,7,1,2,3,4]
 Input:  nums = [-1,-100,3,99], k = 2    -> Output: [3,99,-1,-100]
 ```
 
-## Intuition — three reverses move every element exactly once
+<figure>
+<img src="../figures/ch03_rotate_array.svg" alt="Rotate Array diagram"/>
+</figure>
 
-The classic in-place rotation:
+## Intuition: Three Reversals Decompose Cyclic Rotation
+
+Rotating an array right by one step at a time $k$ times requires $O(n \cdot k)$ element moves, which degrades to $O(n^2)$ when $k$ is proportional to $n$. Allocating an auxiliary array of size $n$ and placing each `nums[i]` at `(i + k) % n` achieves $O(n)$ time, but uses $O(n)$ extra memory and violates the $O(1)$ space constraint.
+
+The optimal $O(1)$-space algorithm relies on a block-reversal identity from elementary string algebra. Partition the array of length $n$ into a prefix $A$ of length $n - k$ and a suffix $B$ of length $k$, so that the initial array is the concatenation $AB$. A right rotation by $k$ positions moves $B$ ahead of $A$, producing $BA$. Denoting contiguous reversal by a superscript $R$, reversing the entire array transforms $AB$ into $(AB)^R = B^R A^R$: both blocks now occupy their final index ranges, but the elements inside each block appear in inverted order. Applying two independent in-place reversals to the prefix of length $k$ and the suffix of length $n - k$ yields $(B^R)^R (A^R)^R = BA$, restoring internal order in three linear-time passes with zero auxiliary storage:
 
 ```
 reverse(nums, 0, n-1)      # whole array:   [7,6,5,4,3,2,1]
@@ -26,17 +32,40 @@ reverse(nums, 0, k-1)      # first k:       [5,6,7,4,3,2,1]
 reverse(nums, k, n-1)      # the rest:      [5,6,7,1,2,3,4]
 ```
 
-**Why does this work?** A right-rotation moves the last `k` elements to the front. Reversing the whole array puts them there (in reverse order); reversing the two blocks separately fixes their internal order. Three O(n/2) passes, zero extra space.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why `k % n` first?** Rotating by `n` returns the array unchanged — `k % n` is the effective shift. Without the mod, `k = 10⁵` on a small array still works (reverses are O(n)) but the block sizes would misalign when `k > n`.
+Representing the array as $AB$ where $|B| = k \bmod n$, the identity $( (AB)^R ) = B^R A^R$ moves both blocks into their target spans in a single full reversal, after which reversing each block individually yields $(B^R)^R (A^R)^R = BA$ in $O(n)$ time and $O(1)$ space.
 
-**The repo's `also`-swap** — `nums[s] = nums[e].also { nums[e] = nums[s] }` is the idiomatic Kotlin exchange inside the reverse helper.
+</div>
 
-## Approach 1 — Extra array (O(n) space)
+**Modular normalization (`k % n`).** Rotating an array of length $n$ by any multiple of $n$ produces the identity permutation, so `steps = k % n` captures the exact effective displacement. Normalizing `k` before invoking the reversal routine guarantees that the partition boundary lies within $[0, n - 1]$ even when $k > n$ (for example, $k = 10^5$ on a short array), preventing out-of-bounds indices and misaligned block sizes.
 
-Copy `nums[(i - k) mod n]` into a new array: trivial, violates the in-place requirement.
+**Idiomatic in-place exchange.** In the Kotlin reference implementation, the reversal helper exchanges `nums[s]` and `nums[e]` via `nums[s] = nums[e].also { nums[e] = nums[s] }`, which evaluates `nums[e]` as the return value while assigning the prior value of `nums[s]` into `nums[e]` without declaring an explicit temporary variable.
 
-## Approach 2 — Three reverses (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+When <code>k % n == 0</code> (including $k = 0$, $k = n$, or $n = 1$), the second call invokes <code>reverse(nums, 0, -1)</code>. Because the reversal loop executes only while <code>s &lt; e</code>, this call is a safe no-op, and the third call <code>reverse(nums, 0, n - 1)</code> undoes the first full reversal, restoring the original array intact.
+
+</div>
+
+Tracing the three reversal phases on `nums = [1, 2, 3, 4, 5, 6, 7]` with `k = 3` (`steps = 3 % 7 = 3`) shows how blocks $A = [1, 2, 3, 4]$ and $B = [5, 6, 7]$ move into place:
+
+| Phase | Operation | Range | Block Structure | Array State |
+| :---: | :--- | :---: | :---: | :--- |
+| `0` | initial state | - | $A \cdot B$ | `[1, 2, 3, 4, 5, 6, 7]` |
+| `1` | reverse whole array | `0..6` | $B^R \cdot A^R$ | `[7, 6, 5, 4, 3, 2, 1]` |
+| `2` | reverse first `steps` | `0..2` | $B \cdot A^R$ | `[5, 6, 7, 4, 3, 2, 1]` |
+| `3` | reverse remaining `n - steps` | `3..6` | $B \cdot A$ | `[5, 6, 7, 1, 2, 3, 4]` |
+
+Every element participates in at most two swaps across all three phases, bounding total work tightly by $n$ exchanges.
+
+## Approach 1: Auxiliary Array ($O(n)$ Space)
+
+Allocating a second array of length $n$ and placing each element `nums[i]` at index `(i + k) % n` (equivalently reading from `(i - k) mod n`) achieves $O(n)$ time complexity. However, the additional $O(n)$ buffer violates the $O(1)$ in-place space constraint.
+
+## Approach 2: Three Reversals (Reference Implementation, Optimal)
 
 ```kotlin
 class RotateArray {
@@ -139,7 +168,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1,2,3,4,5,6,7]`, `k = 3`.
 
@@ -151,24 +180,24 @@ reverse 3..6: [5,6,7,1,2,3,4]     (the first-4 elements restored)
 Output: [5,6,7,1,2,3,4] ✓
 ```
 
-The three reverses compose: the whole-reverse moves the last `k` to the front (reversed), and the two block-reverses restore internal order. `k = 10` on this array: `10 % 7 = 3` → same result — the mod is what keeps the block boundaries inside the array.
+The three reversals compose sequentially: the full-array reversal brings the trailing `k` elements to the front in inverted order, and the subsequent two block reversals restore the original relative ordering within each partition. When $k = 10$ on this seven-element array, normalizing via $10 \bmod 7 = 3$ produces the exact same partition boundaries and final output, keeping both subarray ranges within array bounds.
 
 ## Complexity
 
-**Time.** Three half-array passes:
+**Time.** The full reversal touches $n / 2$ pairs and the two subarray reversals together touch another $n / 2$ pairs, yielding linear total work:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** In place:
+**Space.** All swaps occur in place using a constant number of index variables:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Rotate List** (`linkedlist/RotateList.kt`) — the linked-list twin: find the new tail, rewire pointers (no reverses needed).
-- **Reverse Words In A String** ([9.6](../ch09-strings/reverse-words-in-a-string.md)) — the same reverse-reverse-reverse choreography for word order.
-- **Interview follow-up:** "Why `k % n`?" Rotating by a full cycle returns the array unchanged — `k % n` is the *effective* displacement. It's also what keeps `reverse(0, k-1)` and `reverse(k, n-1)` as valid (non-empty, in-bounds) blocks for every k.
+- **Rotate List** (`linkedlist/RotateList.kt`): the singly linked list counterpart locates the new tail node and rewires pointers directly rather than performing subarray reversals.
+- **Reverse Words In A String** ([9.6](../ch09-strings/reverse-words-in-a-string.md)): applies the same three-reversal decomposition to reorder space-delimited words in place.
+- **Interview follow-up:** "Why is `k % n` required before reversing?" Rotating by a full cycle of length $n$ leaves the array unchanged, so `k % n` yields the effective displacement. Normalizing $k$ also guarantees that the subarray ranges `0..steps - 1` and `steps..n - 1` remain valid, in-bounds intervals for every non-negative integer $k$.

@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 416" width="800" height="416" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Pattern Primer: Pointer Manipulation">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #1B1F27; }
+    .paper { fill: #FFFFFF; }
+    .frame { fill: #FFFFFF; stroke: #DCE0E7; stroke-width: 1.2; }
+    .card { fill: #FFFFFF; }
+    .hair { stroke: #DCE0E7; stroke-width: 1.2; fill: none; }
+    .muted { fill: #566070; }
+    .ink { fill: #1B1F27; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #566070; }
+    .c-blue { fill: #E6EFFD; }
+    .m-blue { fill: #C7DBFA; }
+    .a-blue { fill: #1A5FC4; }
+    .t-blue { fill: #1A5FC4; }
+    .w-blue { stroke: #1A5FC4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #1A5FC4; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #1A5FC4; stroke-width: 1.4; }
+    .c-green { fill: #E2F4E7; }
+    .m-green { fill: #BEE5C9; }
+    .a-green { fill: #1B7A3A; }
+    .t-green { fill: #1B7A3A; }
+    .w-green { stroke: #1B7A3A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #1B7A3A; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #1B7A3A; stroke-width: 1.4; }
+    .c-amber { fill: #FFF1D9; }
+    .m-amber { fill: #FFDDA1; }
+    .a-amber { fill: #9A5600; }
+    .t-amber { fill: #9A5600; }
+    .w-amber { stroke: #9A5600; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #9A5600; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #9A5600; stroke-width: 1.4; }
+    .c-red { fill: #FDE8E4; }
+    .m-red { fill: #F8C8BF; }
+    .a-red { fill: #BF3620; }
+    .t-red { fill: #BF3620; }
+    .w-red { stroke: #BF3620; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #BF3620; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #BF3620; stroke-width: 1.4; }
+    .c-purple { fill: #EFE9FC; }
+    .m-purple { fill: #D9CDF8; }
+    .a-purple { fill: #6240C4; }
+    .t-purple { fill: #6240C4; }
+    .w-purple { stroke: #6240C4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #6240C4; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #6240C4; stroke-width: 1.4; }
+    .c-teal { fill: #DDF3F1; }
+    .m-teal { fill: #B3E3DE; }
+    .a-teal { fill: #0E7168; }
+    .t-teal { fill: #0E7168; }
+    .w-teal { stroke: #0E7168; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #0E7168; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #0E7168; stroke-width: 1.4; }
+    .c-gray { fill: #EEF0F4; }
+    .m-gray { fill: #D9DDE5; }
+    .a-gray { fill: #566070; }
+    .t-gray { fill: #566070; }
+    .w-gray { stroke: #566070; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #566070; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #566070; stroke-width: 1.4; }
+    .c-wire { fill: #EEF0F4; }
+    .m-wire { fill: #D9DDE5; }
+    .a-wire { fill: #5B6676; }
+    .t-wire { fill: #5B6676; }
+    .w-wire { stroke: #5B6676; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #5B6676; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #5B6676; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10"/>
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="414" rx="12"/>
+  <text class="title" x="28" y="34">Pattern Primer: Pointer Manipulation</text>
+  <text class="sub" x="28" y="54">Pattern: Algorithmic Invariant</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66"/>
+  <text class="monob t-blue" x="28" y="88">Concrete Input Layout (Pointer Chain &amp; Contiguous Arena Vec&lt;Node&gt;)</text>
+  <rect class="c-teal" x="28" y="98" width="124" height="44" rx="7"/>
+  <text class="monob" x="90" y="117" text-anchor="middle">[0] val=3</text>
+  <text class="small muted" x="90" y="134" text-anchor="middle">next: 1</text>
+  <line class="w-teal" x1="152" y1="120" x2="178" y2="120" stroke-width="2"/>
+  <rect class="c-teal" x="178" y="98" width="124" height="44" rx="7"/>
+  <text class="monob" x="240" y="117" text-anchor="middle">[1] val=6</text>
+  <text class="small muted" x="240" y="134" text-anchor="middle">next: 2</text>
+  <line class="w-teal" x1="302" y1="120" x2="328" y2="120" stroke-width="2"/>
+  <rect class="c-teal" x="328" y="98" width="124" height="44" rx="7"/>
+  <text class="monob" x="390" y="117" text-anchor="middle">[2] val=7</text>
+  <text class="small muted" x="390" y="134" text-anchor="middle">next: 3</text>
+  <line class="w-teal" x1="452" y1="120" x2="478" y2="120" stroke-width="2"/>
+  <rect class="c-teal" x="478" y="98" width="124" height="44" rx="7"/>
+  <text class="monob" x="540" y="117" text-anchor="middle">[3] val=11</text>
+  <text class="small muted" x="540" y="134" text-anchor="middle">next: 4</text>
+  <line class="w-teal" x1="602" y1="120" x2="628" y2="120" stroke-width="2"/>
+  <rect class="c-teal" x="628" y="98" width="124" height="44" rx="7"/>
+  <text class="monob" x="690" y="117" text-anchor="middle">[4] val=15</text>
+  <text class="small muted" x="690" y="134" text-anchor="middle">next: None</text>
+  <text class="monob t-teal" x="28" y="168">Step-by-Step Intermediate State Progression</text>
+  <rect class="c-blue" x="28" y="180" width="744" height="34" rx="7"/>
+  <rect class="card" x="36" y="186" width="64" height="22" rx="5"/>
+  <text class="monob t-blue" x="68" y="201" text-anchor="middle">Step 1</text>
+  <text class="mono" x="112" y="201">Init: sentinel dummy -&gt; head=2, prev=None, curr=0 (arena idx)</text>
+  <line class="w-wire" x1="68" y1="214" x2="68" y2="222" stroke-width="1.8"/>
+  <rect class="c-purple" x="28" y="222" width="744" height="34" rx="7"/>
+  <rect class="card" x="36" y="228" width="64" height="22" rx="5"/>
+  <text class="monob t-purple" x="68" y="243" text-anchor="middle">Step 2</text>
+  <text class="mono" x="112" y="243">Step: inspect node[2], save next index before rewiring link</text>
+  <line class="w-wire" x1="68" y1="256" x2="68" y2="264" stroke-width="1.8"/>
+  <rect class="c-amber" x="28" y="264" width="744" height="34" rx="7"/>
+  <rect class="card" x="36" y="270" width="64" height="22" rx="5"/>
+  <text class="monob t-amber" x="68" y="285" text-anchor="middle">Step 3</text>
+  <text class="mono" x="112" y="285">Advance: shift pointers/indices monotonically without losing tail</text>
+  <line class="w-wire" x1="68" y1="298" x2="68" y2="306" stroke-width="1.8"/>
+  <rect class="c-teal" x="28" y="306" width="744" height="34" rx="7"/>
+  <rect class="card" x="36" y="312" width="64" height="22" rx="5"/>
+  <text class="monob t-teal" x="68" y="327" text-anchor="middle">Final</text>
+  <text class="mono" x="112" y="327">Done: return dummy.next (or arena head index) in O(n) time</text>
+  <rect class="c-purple" x="28" y="356" width="744" height="44" rx="8"/>
+  <text class="monob t-purple" x="44" y="375">Invariant: Algorithmic Invariant</text>
+  <text class="mono muted" x="44" y="392">Time: Optimal   |   Space: Auxiliary bound</text>
+</svg>

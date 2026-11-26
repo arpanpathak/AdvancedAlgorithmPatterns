@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The **maximum area** of an island in a 0/1 grid (4-connected 1s).
+Given an $m \times n$ binary grid in which `1` represents land and `0` represents water, find the maximum area of an island, defined as a maximal 4-directionally connected component of land cells. If the grid contains no land, return `0`.
 
-- Constraints: m, n ≤ 50.
+- Constraints: $m, n \le 50$.
 
 ## Examples
 
@@ -18,9 +18,47 @@ Input:  grid = [[0,0,1,0,0,0,0,1,0,0,0,0,0],
 Output: 6   (the big island at the top-right)
 ```
 
-## Intuition — DFS each 1, sink it, count the size
+<figure>
+<img src="../figures/ch06_max_area_of_island.svg" alt="Max Area Of Island diagram"/>
+</figure>
 
-Every land cell starts a DFS that floods its whole island, *sinking* visited cells (set to 0) so no island is counted twice — the [6.16](surrounded-regions.md) `#`-marking idea, here as permanent removal:
+## Intuition: In-Place Sinking and Recursive Area Accumulation
+
+**Why uncached component recounting fails.** Launching a traversal from every land cell without permanently marking explored cells re-traverses an island of area $k$ from all $k$ of its cells, inflating total work to $\Theta((m \cdot n)^2)$ when the grid is predominantly land. Worse, omitting a visited marker during the traversal itself allows orthogonally adjacent land cells to recurse back and forth indefinitely.
+
+**Structural invariant.** The binary grid defines an implicit undirected graph whose connected components are pairwise disjoint islands. Because the problem requires only the maximum component cardinality and never queries component membership afterward, overwriting `grid[r][c] = 0` (*sinking* the cell) upon first entry partitions the land cells into disjoint DFS spanning trees. Every land cell is counted once, and the area rooted at `(r, c)` satisfies the exact additive decomposition:
+
+$$\text{area}(r, c) = 1 + \sum_{(nr, nc) \in N(r, c)} \text{area}(nr, nc)$$
+
+This technique mirrors the sentinel marking in [6.16](surrounded-regions.md), applied here as permanent removal because the grid is not queried again after component areas are measured.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Sinking each visited land cell (`grid[r][c] = 0`) embeds the visited set directly inside the input matrix. Each cell is expanded at most once, yielding $O(m \cdot n)$ time with zero auxiliary visited-table allocation.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+The mutation `grid[r][c] = 0` must execute *before* the four recursive neighbor calls, rather than after them. Sinking on post-order unwind leaves `grid[r][c] == 1` while neighbors execute, causing immediate re-entry and stack overflow. In addition, in-place sinking destroys the caller's matrix; when input immutability is required, an auxiliary `BooleanArray` visited matrix must replace the mutation.
+
+</div>
+
+**State progression on `grid = [[0,0,1,0,0],[0,1,1,0,0],[0,0,1,0,0]]`.** The table below traces the sink-and-count DFS initiated at the first land cell `(0, 2)`:
+
+| Step | Call | Guard / Action | Returned Value | Remaining Land Cells |
+| --- | --- | --- | --- | --- |
+| 1 | `dfs(0, 2)` | Sink `(0, 2) -> 0`; recurse on neighbors | Pending | `{(1,1), (1,2), (2,2)}` |
+| 2 | `dfs(1, 2)` | Sink `(1, 2) -> 0`; recurse on neighbors | Pending | `{(1,1), (2,2)}` |
+| 3 | `dfs(2, 2)` | Sink `(2, 2) -> 0`; all 4 neighbors `0`/OOB | `1` | `{(1,1)}` |
+| 4 | `dfs(0, 2)` (from `(1, 2)`) | Already `0` (sunk) | `0` | `{(1,1)}` |
+| 5 | `dfs(1, 1)` | Sink `(1, 1) -> 0`; all 4 neighbors `0`/OOB | `1` | `{}` |
+| 6 | Unwind `dfs(1, 2)` | `1 + 1 (down) + 0 (up) + 0 (right) + 1 (left)` | `3` | `{}` |
+| 7 | Unwind `dfs(0, 2)` | `1 + 3 (down) + 0 (up) + 0 (right) + 0 (left)` | `4` | `{}` |
+
+The scan encounters no further `1` cells and returns `maxArea = 4`. In code, the guard clause and recursive area accumulation take the following form:
 
 ```kotlin
 fun dfs(r: Int, c: Int): Int {
@@ -36,15 +74,15 @@ for (r in 0 until rows)
         if (grid[r][c] == 1) maxArea = maxOf(maxArea, dfs(r, c))
 ```
 
-**Why sink instead of a visited set?** Mutating `grid[r][c] = 0` is the [6.x](../ch06-graphs/pattern-primer.md) visited-set in place — each island's cells are consumed exactly once. No extra memory, no double-count.
+**In-place mutation as a visited set.** Setting `grid[r][c] = 0` implements the graph-traversal visited set from [6.x](../ch06-graphs/pattern-primer.md) directly inside the input matrix. Each land cell is consumed exactly once, eliminating auxiliary boolean matrices while guaranteeing termination and preventing double-counting.
 
-**Why `1 + four neighbors`?** The area is the count of land cells in the component; each cell contributes itself plus its four-connected neighbors' areas. The bounds check doubles as the base case (`return 0` on water/boundary).
+**Recursive area decomposition.** The area of an island rooted at `(r, c)` equals `1` (for the current cell) plus the sum of areas discovered along its four orthogonal directions. The initial guard clause handles both out-of-bounds coordinates and water (or already sunken) cells by returning `0`, unifying boundary validation with the base case.
 
-## Approach 1 — BFS per island (queue, count pops)
+## Approach 1: Breadth-First Search per Island
 
-Same sink logic with a queue: correct, identical complexity.
+Replacing the recursive depth-first traversal with an iterative queue-based breadth-first search applies the same sinking logic while counting dequeued land cells. It achieves identical $O(m \cdot n)$ time and space complexity and avoids call-stack overflow on very large grids.
 
-## Approach 2 — Sink-and-count DFS (the repo's version, optimal)
+## Approach 2: Sink-and-Count Depth-First Search (Optimal)
 
 ```kotlin
 class MaxAreaOfIsland {
@@ -196,43 +234,42 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `grid = [[0,0,1,0,0],[0,1,1,0,0],[0,0,1,0,0]]`.
 
 ```
-r=0,c=2 (1): dfs(0,2):
-  sink (0,2).  area 1
-  dfs(1,2): sink (1,2).  1 + dfs(2,2): sink.  1 + 0s = 3
-  dfs(1,1): sink (1,1).  1 + 0 = 1
-  total: 1 + 3 + 1 = 5? — recount: dfs(0,2) = 1 + dfs(1,2)=3 + ... let me recount:
+Scan encounters land at (0,2):
+  dfs(0,2): sink (0,2) -> 1 + dfs(1,2) + dfs(-1,2) + dfs(0,3) + dfs(0,1)
+    dfs(1,2): sink (1,2) -> 1 + dfs(2,2) + dfs(0,2) + dfs(1,3) + dfs(1,1)
+      dfs(2,2): sink (2,2) -> 1 + 0 + 0 + 0 + 0 = 1
+      dfs(0,2): already 0 -> 0
+      dfs(1,3): water -> 0
+      dfs(1,1): sink (1,1) -> 1 + 0 + 0 + 0 + 0 = 1
+    dfs(1,2) returns 1 + 1 + 0 + 0 + 1 = 3
+  dfs(0,2) returns 1 + 3 + 0 + 0 + 0 = 4
 
-dfs(0,2): sink (0,2).  return 1 + dfs(1,2) + 0 + 0 + 0
-dfs(1,2): sink (1,2).  return 1 + dfs(2,2) + dfs(1,1) + 0 + 0
-dfs(2,2): sink (2,2).  return 1
-dfs(1,1): sink (1,1).  return 1
-=> dfs(1,2) = 1 + 1 + 1 = 3.  dfs(0,2) = 1 + 3 = 4.  best = 4 ✓
+Remaining cells are all 0 -> maxArea = 4.
 ```
 
-The sink makes each cell count exactly once: the cross-shaped island (4 cells) yields 4. The `grid[r][c] = 0` mutation is what prevents re-entry from another branch — without it, the same cell would be counted in every neighbor's area. Water cells and boundaries short-circuit to 0, ending the flood.
+Sinking each cell immediately upon entry guarantees that every cell in the four-cell T-shaped island is counted exactly once. Without the `grid[r][c] = 0` mutation prior to recursing, adjacent cells would revisit one another indefinitely or double-count shared subcomponents. Out-of-bounds indices and water cells short-circuit to `0`, bounding the flood fill strictly to the component perimeter.
 
 ## Complexity
 
-**Time.** Each cell visited at most once:
+**Time.** Every cell in the $m \times n$ grid is scanned once by the outer loops and visited at most once by `dfs`, with four constant-time neighbor checks per land cell:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** Recursion depth:
+**Space.** No auxiliary visited array is allocated, so memory consumption is governed by the worst-case recursion stack depth when the entire grid forms a single connected island:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Number Of Islands** (`grid/NumberOfIslands.kt`) — count instead of max-area; identical machinery.
-- **Making A Large Island** (`grid/MakingALargeIsland.kt`) — the "flip one 0" upgrade: component IDs + neighbor sums.
-- **Surrounded Regions** ([6.16](surrounded-regions.md)) — the border-seed sibling.
-- **Interview follow-up:** "Why mutate instead of a visited set?" The grid is the visit log — `0` = water or visited, `1` = unexplored land. Mutation is O(1) per cell with zero allocation; the cost is destroying the input, which the problem permits. Name the tradeoff and the interviewer knows you've internalized it.
+Several grid-traversal problems share this exact connected-component architecture. **Number Of Islands** (`grid/NumberOfIslands.kt`) increments a component counter per top-level flood fill rather than summing cell counts. **Making A Large Island** ([6.20](making-a-large-island.md), `grid/MakingALargeIsland.kt`) extends the problem by permitting a single `0`-to-`1` flip, which requires stamping distinct component IDs rather than sinking cells to `0`. **Surrounded Regions** ([6.16](surrounded-regions.md)) uses the same DFS mechanics seeded exclusively from boundary cells.
+
+In system-design and interview discussions, mutating the input grid represents an explicit tradeoff between space efficiency and input immutability. Overwriting `1` with `0` performs $O(1)$ bookkeeping with zero heap allocation, but it destroys the caller's matrix. When the caller requires the input grid to remain unmodified (for example, under concurrent reads or shared immutable buffers), an auxiliary `BooleanArray` visited matrix or a coordinate hash set preserves immutability at the cost of $O(m \cdot n)$ additional space.

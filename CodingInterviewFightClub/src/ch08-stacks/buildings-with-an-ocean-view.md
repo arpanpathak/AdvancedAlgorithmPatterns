@@ -1,13 +1,13 @@
 # 8.27 Buildings With An Ocean View
 
-> **Source**: [`src/main/kotlin/stack/BuildingsWithAnOceanView.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/BuildingsWithAnOceanView.kt)
-> **Pattern**: right-to-left running max · **Core page**
+> **Source:** [`src/main/kotlin/stack/BuildingsWithAnOceanView.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/BuildingsWithAnOceanView.kt)
+> **Pattern:** right-to-left running max · **Core page**
 
 ## The Problem
 
-Indices of buildings with no taller-or-equal building to their right.
+Given an array `heights` of building heights facing an ocean to the right, return the sorted list of indices of buildings that have an ocean view (that is, no building to their right has a height greater than or equal to theirs).
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $n \le 10^5$.
 
 ## Examples
 
@@ -15,7 +15,15 @@ Indices of buildings with no taller-or-equal building to their right.
 Input:  heights = [4,2,3,1]   -> Output: [0,2,3]
 ```
 
-## Intuition — walk right-to-left; a building sees the ocean iff it's a new maximum
+<figure>
+<img src="../figures/ch08_buildings_with_an_ocean_view.svg" alt="Buildings With An Ocean View diagram"/>
+</figure>
+
+## Intuition: Scan Right-to-Left for Strict Suffix Maxima
+
+Checking every building `i` by scanning all indices `j > i` to verify `heights[i] > heights[j]` requires $O(n^2)$ time on strictly decreasing skylines when $n = 10^5$.
+
+A building at index `i` has an unobstructed ocean view if and only if its height is **strictly greater** than the maximum height among all buildings to its right: `heights[i] > max(heights[i+1..n-1])`. Scanning right to left reduces that entire suffix check to a single $O(1)$ comparison against the running suffix maximum (equivalently, the height of the most recently recorded building in `result`):
 
 ```kotlin
 val result = mutableListOf<Int>()
@@ -28,7 +36,32 @@ for (i in heights.indices.reversed()) {
 return result.reversed().toIntArray()
 ```
 
-## Approach 1 — Right-to-left max (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Sweeping right to left maintains the exact suffix maximum in $O(1)$ extra state: every strict new maximum is guaranteed to see the ocean, eliminating both the $O(n^2)$ suffix scan and the pop loop of a left-to-right monotonic decreasing stack.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Equal-height buildings block one another, so the comparison must be strict (`heights[i] > maxRight`, not `>=`). Because the right-to-left scan collects visible indices in descending order, the result list must be reversed before returning.
+
+</div>
+
+Tracing `heights = [4, 2, 3, 1]` from right to left (`i = 3` down to `0`):
+
+| Index `i` | `heights[i]` | Prior Suffix Max | Visible (`h > max`)? | Collected Indices |
+|---|---|---|---|---|
+| 3 | `1` | None (`0`) | Yes | `[3]` |
+| 2 | `3` | `1` | Yes (`3 > 1`) | `[3, 2]` |
+| 1 | `2` | `3` | No (`2 <= 3`) | `[3, 2]` |
+| 0 | `4` | `3` | Yes (`4 > 3`) | `[3, 2, 0]` |
+
+Reversing `[3, 2, 0]` returns `[0, 2, 3]` in $O(n)$ time.
+
+## Approach 1: Right-to-Left Running Maximum (Repository Version, Optimal)
 
 ```kotlin
 class BuildingsWithAnOceanView {
@@ -126,10 +159,10 @@ impl Solution {
         let mut result = Vec::new();
         let mut max_height = 0;
 
-        for i in (0..heights.len()).rev() {
-            if heights[i] > max_height {
+        for (i, &h) in heights.iter().enumerate().rev() {
+            if h > max_height {
                 result.push(i as i32);
-                max_height = heights[i];
+                max_height = h;
             }
         }
 
@@ -139,7 +172,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Reading the Code: How the Scan Operates
 
 ```kotlin
 val result = mutableListOf<Int>()
@@ -151,16 +184,16 @@ for (i in heights.indices.reversed()) {
 return result.reversed().toIntArray()
 ```
 
-Stand on the **rightmost** building: it always has an ocean view (nothing to its right). Walk leftward from there, and a building has a view **iff it's taller than every building already seen** — because those are the buildings between it and the ocean.
+The **rightmost** building always has an ocean view because no building stands to its right. Moving leftward, a building has an unobstructed view **if and only if it is strictly taller than every building already visited**, since those visited buildings are precisely the ones between it and the ocean.
 
-- **`heights.indices.reversed()` walks right to left.** The ocean is on the right, so we judge buildings from the ocean side inward — each building's view depends only on what's *already* been judged (everything to its right).
-- **`result.last()` is a clever running-max trick.** `result` collects the indices of view-having buildings *in decreasing index order*. Its last element is the *leftmost* view-having building so far — which is the *tallest* building to the right (any taller building to the right would itself have a view and be in the list... more precisely, the leftmost one with a view is the max of the right side). Comparing `heights[i] > heights[result.last()]` is therefore "am I taller than everything to my right?" — the exact view condition.
-- **`result.add(i)` records a view-building; the empty check lets the rightmost building in** (`result.isEmpty()` → add unconditionally, since nothing blocks it).
-- **`result.reversed()` fixes the order.** The loop produced indices from right to left (`[3,2,0]`); the answer must be ascending (`[0,2,3]`), so one reversal at the end.
+- **`heights.indices.reversed()` scans from right to left.** Because the ocean lies to the right, evaluating buildings from the ocean side inward ensures that every building's visibility depends solely on elements already processed.
+- **`result.last()` tracks the running maximum.** The list `result` collects qualifying indices in decreasing index order. Its final element is the leftmost qualifying building found so far, which is also the tallest building seen to the right (any taller building further right would have blocked it). Checking `heights[i] > heights[result.last()]` therefore verifies whether `heights[i]` exceeds the suffix maximum.
+- **`result.isEmpty()` admits the rightmost building unconditionally.** With nothing to its right, the rightmost index is always recorded first.
+- **`result.reversed()` restores ascending order.** The right-to-left scan produces indices in decreasing order (such as `[3, 2, 0]`); reversing once at the end yields the required ascending sequence (`[0, 2, 3]`).
 
-Trace `[4,2,3,1]`: `i=3` (1) → add 3; `i=2` (3) > 1 → add 2; `i=1` (2) not > 3 → skip; `i=0` (4) > 3 → add 0. `[3,2,0]` reversed → `[0,2,3]` ✓.
+Tracing `[4, 2, 3, 1]`: `i = 3` (height `1`) adds `3`; `i = 2` (height `3 > 1`) adds `2`; `i = 1` (height `2 <= 3`) is skipped; `i = 0` (height `4 > 3`) adds `0`. Reversing `[3, 2, 0]` produces `[0, 2, 3]`.
 
-## Dry run
+## Dry Run
 
 **Input:** `heights = [4,2,3,1]`.
 
@@ -171,19 +204,19 @@ result [3,2,0] reversed -> [0,2,3] ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** The algorithm performs one linear pass and one reversal:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The result:
+**Space.** Storing the output indices requires linear space:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Daily Temperatures** ([8.3](daily-temperatures.md)) — the next-greater sibling.
-- **Interview follow-up:** "Why is the running max enough?" A building's view is blocked by the *first* taller-or-equal building — equivalently, it must exceed everything to its right, i.e. be a suffix maximum.
+- **Daily Temperatures** ([8.3](daily-temperatures.md)): the next-greater-element counterpart using an explicit monotonic stack.
+- **Interview follow-up:** "Why is tracking a single running maximum sufficient?" A building's view is obstructed if and only if at least one building to its right has height greater than or equal to its own; equivalently, it has a view if and only if its height strictly exceeds the suffix maximum.

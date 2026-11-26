@@ -1,13 +1,13 @@
 # 5.35 Path Sum
 
 > **Source**: [`src/main/kotlin/tree/PathSum.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/PathSum.kt)
-> **Pattern**: root-to-leaf target subtraction · **Core page**
+> **Pattern**: Root-to-leaf target subtraction · **Core page**
 
 ## The Problem
 
-Does a **root-to-leaf** path sum to `targetSum`?
+Given the root of a binary tree and an integer `targetSum`, determine whether the tree contains a **root-to-leaf** path whose node values sum to `targetSum`. A leaf is a node with no children.
 
-- Constraints: n ≤ 5000.
+- Constraints: $0 \le n \le 5000$.
 
 ## Examples
 
@@ -15,7 +15,44 @@ Does a **root-to-leaf** path sum to `targetSum`?
 Input:  root = [5,4,8,11,null,13,4,7,2,null,null,null,1], targetSum = 22 -> Output: true
 ```
 
-## Intuition — subtract the value as you descend; the leaf test
+<figure>
+<img src="../figures/ch05_path_sum.svg" alt="Path Sum diagram"/>
+</figure>
+
+## Intuition: Target Subtraction and the Leaf Test
+
+A naive baseline enumerates every root-to-leaf path into an explicit list and sums each list upon reaching a leaf. On a tree with $\Theta(n)$ leaves at depth $\Theta(h)$, materializing those paths consumes $O(n \cdot h)$ time and $O(n \cdot h)$ auxiliary memory. Even a recursive traversal that passes both an accumulated `runningSum` and `targetSum` duplicates state in every stack frame and obscures the local termination condition.
+
+The optimal recursion exploits additive reduction along the root-to-node prefix. For any node $u$ with ancestor path $P(r \leadsto u)$ excluding $u$, a root-to-leaf path passing through $u$ and terminating at a leaf $v$ sums to $T$ if and only if the suffix path from $u$ to $v$ satisfies:
+
+$$\sum_{w \in P(u \leadsto v)} \text{val}(w) = T - \sum_{a \in \text{anc}(u)} \text{val}(a).$$
+
+Instead of passing a running sum downward and comparing it to the original target at every leaf, the recursion subtracts each node's value from `targetSum` as it descends. At any node, the parameter `targetSum` represents the remaining residual sum required from the current subtree.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Subtracting `root.val` from `targetSum` before recursing into `root.left` and `root.right` folds the prefix sum and the global target into a single scalar invariant $R(u)$. The global path-sum query then reduces to a local equality check $R(v) = \text{val}(v)$ at each leaf $v$, combined by short-circuiting logical disjunction across the left and right subtrees.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Two edge cases invalidate careless base checks. First, evaluating `targetSum == 0` at a `null` child falsely accepts an empty tree (`root == null`, `targetSum == 0`) and falsely accepts an internal node with a missing child whose prefix sum happens to equal `targetSum` (for example, `root = [1, 2]` with `targetSum = 1`, where node `1` has a `null` right child yet remains an internal node). The equality check must execute strictly when `root.left == null && root.right == null`. Second, node values and `targetSum` may be negative, so the search cannot prune early when the residual target drops to zero or below zero at an internal node.
+
+</div>
+
+Tracing `targetSum = 22` on the example tree `[5,4,8,11,null,13,4,7,2,null,null,null,1]` illustrates how the residual target contracts along the active DFS branch:
+
+| Step | Active Node | Residual `targetSum` | Leaf Check | Action / Return |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `5` | `22` | No (`left=4, right=8`) | Recurse left with `22 - 5 = 17` |
+| 2 | `4` | `17` | No (`left=11`) | Recurse left with `17 - 4 = 13` |
+| 3 | `11` | `13` | No (`left=7, right=2`) | Recurse left with `13 - 11 = 2` |
+| 4 | `7` | `2` | Yes (`2 == 7` is `false`) | Return `false` |
+| 5 | `2` | `2` | Yes (`2 == 2` is `true`) | Return `true` |
+| 6 | `11 -> 4 -> 5` | `N/A` | Short-circuit `||` | Propagate `true`; right subtree of `5` is skipped |
 
 ```kotlin
 fun hasPathSum(root: TreeNode?, targetSum: Int): Boolean {
@@ -28,7 +65,9 @@ fun hasPathSum(root: TreeNode?, targetSum: Int): Boolean {
 }
 ```
 
-## Approach 1 — Target subtraction (the repo's version, optimal)
+## Approach 1: Target Subtraction (Optimal)
+
+The recursive implementation checks the base cases (an empty subtree or a leaf) and otherwise delegates the reduced target to the left and right children.
 
 ```kotlin
 class PathSum {
@@ -86,46 +125,82 @@ public:
 ```python
 def has_path_sum(root: Optional["TreeNode"], target_sum: int) -> bool:
     """
-    @param root:      tree root
+    @param root:       tree root
     @param target_sum: target sum
-    @return:          true iff a root-to-leaf path sums to it
+    @return:           true iff a root-to-leaf path sums to it
     """
     if not root:
         return False
     if not root.left and not root.right:
         return target_sum == root.val
 
-    return has_path_sum(root.left, target_sum - root.val) or \
-           has_path_sum(root.right, target_sum - root.val)
+    return (
+        has_path_sum(root.left, target_sum - root.val)
+        or has_path_sum(root.right, target_sum - root.val)
+    )
 ```
 
 ```rust
-use std::rc::Rc;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    pub fn has_path_sum(&self, root: Option<NodeIndex>, target_sum: i32) -> bool {
+        let Some(idx) = root else {
+            return false;
+        };
+        let node = &self.nodes[idx];
+
+        if node.left.is_none() && node.right.is_none() {
+            return target_sum == node.val;
+        }
+
+        let remaining = target_sum - node.val;
+        self.has_path_sum(node.left, remaining) || self.has_path_sum(node.right, remaining)
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
+use std::rc::Rc;
 
 impl Solution {
     /// @param root       tree root
     /// @param target_sum target sum
     /// @return           true iff a root-to-leaf path sums to it
     pub fn has_path_sum(root: Option<Rc<RefCell<TreeNode>>>, target_sum: i32) -> bool {
-        match root {
-            None => false,
-            Some(n) => {
-                let left = n.borrow().left.clone();
-                let right = n.borrow().right.clone();
-                let val = n.borrow().val;
+        let Some(node) = root else {
+            return false;
+        };
+        let borrowed = node.borrow();
+        let val = borrowed.val;
+        let left = borrowed.left.clone();
+        let right = borrowed.right.clone();
+        drop(borrowed);
 
-                if left.is_none() && right.is_none() { return target_sum == val; }
-
-                Self::has_path_sum(left, target_sum - val)
-                    || Self::has_path_sum(right, target_sum - val)
-            }
+        if left.is_none() && right.is_none() {
+            return target_sum == val;
         }
+
+        let remaining = target_sum - val;
+        Self::has_path_sum(left, remaining) || Self::has_path_sum(right, remaining)
     }
 }
 ```
 
-## Reading the code — what's actually happening
+## Reading the Code
 
 ```kotlin
 fun hasPathSum(root: TreeNode?, targetSum: Int): Boolean {
@@ -138,39 +213,40 @@ fun hasPathSum(root: TreeNode?, targetSum: Int): Boolean {
 }
 ```
 
-The neat trick here is **working backward**: instead of carrying a running sum down and comparing to the target at the leaf, we *subtract* values as we descend and ask "did the target shrink to exactly zero at this node?" — well, to exactly the node's value.
+The algorithm operates by backward reduction: rather than carrying an accumulated sum down the tree and comparing it to the target at each leaf, it subtracts each node's value upon descent and checks whether the remaining target matches the leaf value.
 
-- **`root == null -> false` is the dead-end case.** An empty subtree can't contain a root-to-leaf path. This also handles the "tree is empty" input. (Note: it does *not* mean "empty path with sum 0 counts" — leaves, not nulls, are the goal.)
-- **The leaf test is the heart: `root.left == null && root.right == null && targetSum == root.val`.** Only when both children are missing do we have a complete root-to-leaf path. And the check is a *single equality* — thanks to the subtract-as-you-go design, `targetSum` at this point already means "the remaining sum this leaf must supply". If it equals the leaf's value, the path totals the original target.
-- **The else branch descends with the budget reduced.** `targetSum - root.val` is "what the rest of the path still needs to add". The `||` means "either the left subtree contains such a continuation, or the right one does" — a path exists if *any* branch finds one, and the recursion explores both.
-- **Why subtract and not accumulate?** If we carried `soFar` down, the leaf test would need `soFar + root.val == targetSum` — two pieces of state threaded through every call. Subtracting folds that state into the single `targetSum` parameter, which is why the leaf case is one comparison.
+- **Null guard (`root == null -> false`):** An empty subtree cannot contain a root-to-leaf path. This guard also handles an empty input tree. An empty path with sum $0$ does *not* satisfy the specification because a valid path must terminate at a leaf node rather than a null child.
+- **Leaf test (`root.left == null && root.right == null && targetSum == root.val`):** A complete root-to-leaf path is formed only when both children are absent. Because prior ancestors have already been subtracted from `targetSum`, this check reduces to a single equality test: the leaf must supply the exact remaining sum.
+- **Recursive descent:** In the `else` branch, `targetSum - root.val` specifies the sum required from the remainder of the path. The logical OR (`||`) succeeds if either the left subtree or the right subtree contains a valid continuation, short-circuiting as soon as a valid path is found.
+- **Subtraction versus accumulation:** Carrying a running sum `soFar` downward would require passing two integer parameters (`soFar` and `targetSum`) and evaluating `soFar + root.val == targetSum` at every leaf. Subtracting folds both quantities into a single parameter.
 
-Trace `targetSum = 22` on the example: `5` → remaining 17 → `4` → remaining 13 → `11` → remaining 2 → `7`: leaf, `2 != 7` no; backtrack → `2`: leaf, `2 == 2` ✓ → `true`. The recursion found the path `5 → 4 → 11 → 2` by subtracting exactly along it.
+Tracing `targetSum = 22` on the example tree: node `5` leaves remainder `17`, node `4` leaves `13`, and node `11` leaves `2`. At leaf `7`, `2 != 7` returns `false`. Backtracking to leaf `2`, `2 == 2` holds and returns `true`, confirming the path `5 -> 4 -> 11 -> 2`.
 
-## Dry run
+## Dry Run
 
-**Input:** the example; `targetSum = 22`.
+**Input:** the example tree with `targetSum = 22`.
 
 ```
-5 -> 4 -> 11 -> 7: 5+4+11+7 = 27 no.  5->4->11->2 = 22 ✓ -> true
+5 -> 4 -> 11 -> 7: 5+4+11+7 = 27 (false)
+5 -> 4 -> 11 -> 2: 5+4+11+2 = 22 (true) -> Output: true
 ```
 
 ## Complexity
 
-**Time.** Each node once (worst):
+**Time.** Each node is visited at most once in the worst case:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion:
+**Space.** The recursion stack depth is bounded by the tree height $h$:
 
 $$
 S(n) = O(h)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Path Sum II** — collect the paths.
-- **Path Sum III** ([5.9](path-sum-iii.md)) — any start/end, prefix-sum map.
-- **Interview follow-up:** "Why subtract instead of accumulate?" Carrying `target - soFar` makes the leaf test a single equality — no separate sum state.
+- **Path Sum II:** Collect all root-to-leaf paths that sum to `targetSum`.
+- **Path Sum III** ([5.9](path-sum-iii.md)): Count downward paths starting and ending at any nodes using a prefix-sum map.
+- **Follow-up question:** *Why subtract instead of accumulate?* Maintaining `targetSum - soFar` eliminates the second state parameter and reduces the leaf check to a single equality comparison.

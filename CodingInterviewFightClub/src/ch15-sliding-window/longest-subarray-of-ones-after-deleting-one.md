@@ -5,21 +5,31 @@
 
 ## The Problem
 
-The longest subarray of `1`s after deleting **exactly one** element.
+Given a binary array `nums`, return the length of the longest non-empty subarray containing only `1`s after deleting **exactly one** element from the array.
 
-- Constraints: $1 \le n \le 10^5$; binary array.
+- Constraints: $1 \le n \le 10^5$; `nums[i]` $\in \{0, 1\}$.
 
 ## Examples
 
 ```
-Input:  nums = [1,1,0,1]        -> Output: 3   (delete the 0: [1,1,1])
+Input:  nums = [1,1,0,1]           -> Output: 3   (delete the 0: [1,1,1])
 Input:  nums = [0,1,1,1,0,1,1,0,1] -> Output: 5   (delete a 0, keep the longest run)
-Input:  nums = [1,1,1]          -> Output: 2   (must delete one!)
+Input:  nums = [1,1,1]             -> Output: 2   (one element must be deleted)
 ```
 
-## Intuition — a window with at most one `0`, and the answer is `window − 1`
+<figure>
+<img src="../figures/ch15_longest_subarray_of_ones_after_deleting_one.svg" alt="Longest Subarray Of 1s After Deleting One Element diagram"/>
+</figure>
 
-The [15.7](max-consecutive-ones-iii.md) window with `k = 1` zeros allowed — but the answer *subtracts the deleted element*:
+## Intuition: A Window with at Most One Zero and Length `window - 1`
+
+### Why the Baseline Fails
+
+Trying every deletion index $d \in [0, n - 1]$ and scanning the resulting array for the longest run of `1`s requires $\Theta(n^2)$ time. Even splitting the array into maximal runs of `1`s and merging adjacent runs separated by a single `0` requires separate boundary logic for all-ones and all-zeros inputs.
+
+### The Structural Invariant
+
+Deleting exactly one element to produce a contiguous run of `1`s is equivalent to finding the **longest contiguous subarray containing at most one `0`** and subtracting `1` from its length to account for the mandatory deletion. This specializes [15.7](max-consecutive-ones-iii.md) to a zero budget of `k = 1`, with the deleted slot excluded from the final count:
 
 ```kotlin
 var (zeroCount, longestWindow, windowStart) = Triple(0, 0, 0)
@@ -36,15 +46,39 @@ for (i in indices) {
 return longestWindow
 ```
 
-**Why `i - windowStart` instead of `i - windowStart + 1`?** The window contains exactly one `0` (the deleted element) in the interesting case — its length `+1` minus the deleted 0 is `i - windowStart`. For an all-ones array, the window is all 1s but we *must* delete one → `i - windowStart` still correct (`[1,1,1]`: window 3, answer 2).
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why count zeros via `1 - nums[i]`?** The [15.7](max-consecutive-ones-iii.md) counting idiom: `1 - bit` is 1 for 0, 0 for 1 — the zero-counter without a branch. The shrink loop evicts while zeroCount exceeds the deletion budget.
+A valid window `[windowStart, i]` has length `i - windowStart + 1` and contains either zero or one `0`. Recording `i - windowStart` (length minus 1) handles both cases uniformly without branching: if one `0` is present, deleting it leaves `i - windowStart` ones; if no `0` is present (an all-ones array), one `1` must still be deleted, leaving `i - windowStart = n - 1` ones.
 
-## Approach 1 — Split on zeros, combine adjacent runs (O(n))
+</div>
 
-Find all-zero gaps, merge the adjacent 1-runs: correct, fiddly edge cases.
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-## Approach 2 — Zero-count window (the repo's version, optimal)
+Using `i - windowStart + 1` instead of `i - windowStart` fails on all-ones inputs such as `nums = [1, 1, 1]`, where the problem requires deleting exactly one element so the correct answer is `2`, not `3`.
+
+</div>
+
+### Intermediate State Progression (`nums = [0, 1, 1, 1, 0, 1, 1, 0, 1]`)
+
+| `i` | `nums[i]` | `zeroCount` Before Shrink | Contraction (`zeroCount > 1`) | Active Window `[start..i]` | `i - start` | `longestWindow` |
+|-----|-----------|---------------------------|-------------------------------|----------------------------|-------------|-----------------|
+| 0 | `0` | 1 | none | `[0]` | 0 | 0 |
+| 1..3 | `1, 1, 1` | 1 | none | `[0, 1, 1, 1]` | 3 | 3 |
+| 4 | `0` | 2 | evict `nums[0] = 0` (`start = 1`) | `[1, 1, 1, 0]` | 3 | 3 |
+| 5 | `1` | 1 | none | `[1, 1, 1, 0, 1]` | 4 | 4 |
+| 6 | `1` | 1 | none | `[1, 1, 1, 0, 1, 1]` | 5 | 5 |
+| 7 | `0` | 2 | evict `nums[1..4]` until `0` exits (`start = 5`) | `[1, 1, 0]` | 2 | 5 |
+| 8 | `1` | 1 | none | `[1, 1, 0, 1]` | 3 | 5 |
+
+**Branchless zero counting (`1 - nums[i]`):** Because every element is either `0` or `1`, the expression `1 - bit` evaluates to `1` for `0` and `0` for `1`, updating `zeroCount` without branching. Whenever `zeroCount` exceeds 1, the `while` loop advances `windowStart` until the invariant is restored.
+
+## Approach 1: Splitting on Zeros and Merging Adjacent Runs ($O(n)$)
+
+Segmenting the array into maximal runs of `1`s and summing adjacent runs separated by a single `0` achieves linear time, but requires explicit handling of boundary cases such as all-ones or all-zeros inputs.
+
+## Approach 2: Zero-Count Sliding Window (Optimal)
 
 ```kotlin
 class LongestSubArraysOfOneAfterDeletingOneElement {
@@ -165,7 +199,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [0,1,1,1,0,1,1,0,1]`.
 
@@ -183,24 +217,24 @@ i=8 (1): best=5.
 Output: 5 ✓
 ```
 
-The `i - windowStart` accounting: at i=6, windowStart=1, so `6 - 1 = 5` — the window `[1,1,1,0,1,1]` has length 6, one 0 (deleted), five 1s. All-ones input `[1,1,1]`: window never shrinks, `i - start` runs 0,1,2 → 2 ✓ (the forced deletion). Single-0 input `[1,1,0,1]`: best 3 ✓.
+At `i = 6` and `windowStart = 1`, the window `[1, 1, 1, 0, 1, 1]` has length 6, contains one `0`, and yields `6 - 1 = 5` ones after deletion. On the all-ones input `[1, 1, 1]`, the window never contracts and `i - start` evaluates to `0, 1, 2`, returning `2` to reflect the mandatory deletion. On `[1, 1, 0, 1]`, the maximum evaluates to `3`.
 
 ## Complexity
 
-**Time.** Each element in/out once:
+**Time.** Each element enters and exits the window at most once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Scalars:
+**Space.** Constant scalar state:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Max Consecutive Ones III** ([15.7](max-consecutive-ones-iii.md)) — the general `k` zeros; this page is `k=1` with the −1 answer.
-- **Maximum Erasure Value** ([15.9](maximum-erasure-value.md)) — the all-distinct window twin.
-- **Interview follow-up:** "Why `i - windowStart` instead of `+1`?" The window's `1s` count is length − zeroCount, and zeroCount is exactly 1 in the maximal case — so the answer is `length − 1 = i − windowStart`. For all-ones windows the same formula handles the mandatory deletion. The −1 is the problem's "delete exactly one" baked into the length.
+- **Max Consecutive Ones III** ([15.7](max-consecutive-ones-iii.md)): generalizes the zero budget to an arbitrary $k$ and retains the flipped positions in the length.
+- **Maximum Erasure Value** ([15.9](maximum-erasure-value.md)): applies the same shrink-until-valid structure to enforce element uniqueness.
+- **Formula verification:** Because the maximal window contains at most one `0` and exactly one element must be deleted, the resulting count of `1`s is always `window_length - 1 = i - windowStart`, uniformly handling both mixed and all-ones inputs without a separate branch.

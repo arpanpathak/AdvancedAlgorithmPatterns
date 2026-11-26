@@ -5,9 +5,7 @@
 
 ## The Problem
 
-Given a valid Roman numeral string, return its integer value. Roman numerals use `I(1) V(5) X(10) L(50) C(100) D(500) M(1000)`, with the *subtractive rule*: a smaller numeral before a larger one subtracts (`IV` = 4, `IX` = 9, `XL` = 40, ...).
-
-- Constraints: $1 \le n \le 15$; valid Roman numerals in `[1, 3999]`.
+Given a valid Roman numeral string `s` representing an integer in the range $[1, 3999]$, convert `s` into its corresponding decimal integer value. Roman numerals combine seven symbols (`I = 1`, `V = 5`, `X = 10`, `L = 50`, `C = 100`, `D = 500`, `M = 1000`) under the *subtractive rule*: whenever a symbol of smaller value immediately precedes a symbol of larger value, the smaller value is subtracted rather than added (for example, `IV = 4`, `IX = 9`, `XL = 40`). Input strings have length $1 \le n \le 15$.
 
 ## Examples
 
@@ -17,24 +15,55 @@ Input:  s = "LVIII"     -> Output: 58    (50 + 5 + 3)
 Input:  s = "MCMXCIV"   -> Output: 1994  (1000 + 900 + 90 + 4)
 ```
 
-## Intuition — "bigger before smaller adds; smaller before bigger subtracts"
+<figure>
+<img src="../figures/ch10_roman_to_integer.svg" alt="Roman To Integer diagram"/>
+</figure>
 
-The brute force is a table of six subtractive pairs (`IV`, `IX`, `XL`, `XC`, `CD`, `CM`) — correct but clunky. The elegant observation: **scan right to left**, and the rule becomes *local*:
+## Intuition: Local Sign Determination via Right-to-Left Traversal
 
-- if the current numeral's value is **>=** the value to its right (the "previous" in a right-to-left scan), **add** it;
-- otherwise (a smaller numeral before a larger one — the subtractive case) **subtract** it.
+Summing symbol values independently fails on subtractive pairs such as `IV` ($4$ rather than $6$) and `CM` ($900$ rather than $1100$). A left-to-right parser backed by an explicit table of all six subtractive two-character pairs (`IV`, `IX`, `XL`, `XC`, `CD`, `CM`) works in linear time, but hardcodes grammar special cases, allocates two-character substrings, and requires variable cursor strides (`i += 2` versus `i += 1`) with end-of-string boundary checks.
 
-`"MCMXCIV"` right-to-left: `V(5) add`, `I(1) < 5 subtract -> 4`, `C(100) add`, `X(10) < 100 subtract`, `M(1000) add`, `C(100) < 1000 subtract`, `M(1000) add` — total `1000 - 100 + 1000 - 10 + 100 - 1 + 5 = 1994`. One pass, one comparison per character.
+The structural invariant underlying valid Roman numerals is a local sign rule. For any valid numeral $s = c_0 c_1 \dots c_{n-1}$ with symbol weights $v(c_i)$, its integer value is the signed sum
 
-**Why right-to-left and not left-to-right?** The subtractive case is decided by the *right* neighbor (`IV`: the `I` is special because `V` follows). Scanning right to left, the deciding value is already known — it's the previous iteration's value. Left-to-right requires *looking ahead*, which is the same information but expressed as a peek. Both work; right-to-left is the canonical form because the rule reads naturally ("if this is smaller than what's after it").
+$$
+\sum_{i=0}^{n-1} \sigma_i \cdot v(c_i), \quad \sigma_i = \begin{cases} -1 & \text{if } i < n - 1 \text{ and } v(c_i) < v(c_{i+1}), \\ +1 & \text{otherwise.} \end{cases}
+$$
 
-**The value table is the hash map:** the character-to-value mapping `I->1, V->5, ...` is exactly a lookup table — the [value-to-state](pattern-primer.md) move, here in its simplest form.
+Because $\sigma_i$ depends exclusively on the immediately following symbol $v(c_{i+1})$, scanning from right to left caches $v(c_{i+1})$ in a single scalar `prevVal` (initialized to `0`). At each index `i`, if `cur >= prevVal`, the symbol is in an additive position and is added to the running total; if `cur < prevVal`, it precedes a strictly larger symbol and is subtracted.
 
-## Approach 1 — Handle the six subtractive pairs explicitly
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Walk left to right; if the current pair is one of `IV IX XL XC CD CM`, add the pair's value and skip two characters, else add the single character: correct, but six special cases and a look-ahead.
+Traversing the numeral from right to left caches the decoded right neighbor in `prevVal`, reducing the entire Roman numeral grammar to a single local comparison (`cur >= prevVal` adds; `cur < prevVal` subtracts) with zero look-ahead bounds checks and zero hardcoded pair entries.
 
-## Approach 2 — Right-to-left with prev-value comparison (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+The additive branch must test non-strict inequality (`cur >= prevVal`) rather than strict inequality (`cur > prevVal`). Repeated identical symbols such as `"III"` or `"XXX"` are always additive; using strict `>` would erroneously subtract every repeated symbol after the rightmost copy.
+
+</div>
+
+Tracing `s = "MCMXCIV"` from right to left (`i = 6` down to `0`) shows how `prevVal` resolves all three subtractive pairs (`IV`, `XC`, `CM`) using the single comparison:
+
+| `i` | `s[i]` | `current` | `prevVal` (before) | `current >= prevVal` | Operation | `sum` (after) | `prevVal` (after) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `6` | `'V'` | `5` | `0` | `true` | `+5` | `5` | `5` |
+| `5` | `'I'` | `1` | `5` | `false` | `-1` | `4` | `1` |
+| `4` | `'C'` | `100` | `1` | `true` | `+100` | `104` | `100` |
+| `3` | `'X'` | `10` | `100` | `false` | `-10` | `94` | `10` |
+| `2` | `'M'` | `1000` | `10` | `true` | `+1000` | `1094` | `1000` |
+| `1` | `'C'` | `100` | `1000` | `false` | `-100` | `994` | `100` |
+| `0` | `'M'` | `1000` | `100` | `true` | `+1000` | `1994` | `1000` |
+
+Left-to-right scanning with a one-character look-ahead is mathematically equivalent, but right-to-left traversal maintains a single scalar state variable `prevVal` without index-out-of-bounds guards. The constant symbol-to-integer dictionary (`I -> 1`, `V -> 5`, ..., `M -> 1000`) exemplifies the fixed lookup-table pattern introduced in [pattern-primer.md](pattern-primer.md), decoupling numeral semantics from control flow.
+
+## Approach 1: Explicit Subtractive-Pair Table
+
+A left-to-right parser can inspect two-character substrings against an explicit table of the six subtractive pairs (`IV`, `IX`, `XL`, `XC`, `CD`, `CM`), advancing the cursor by $2$ on a match and by $1$ otherwise. Although linear in time, this formulation requires two-character slicing, boundary checks, and hardcoded pair entries.
+
+## Approach 2: Right-to-Left Accumulation with Previous-Value Comparison (Optimal)
 
 ```kotlin
 class RomanToInteger {
@@ -183,25 +212,28 @@ right to left:
 Output: 1994 ✓
 ```
 
-Watch how each `I`/`X`/`C` in subtractive position flips its sign purely from the *previous* (right-hand) value — no pair table, no look-ahead. The single comparison `cur >= prev` encodes the entire subtractive rule.
+Each subtractive symbol (`I`, `X`, or `C`) reverses its sign solely from comparing against the immediately preceding right-hand value `prev`, requiring neither a pair table nor look-ahead indexing. The single predicate `cur >= prev` captures the full semantics of valid Roman numerals.
 
 ## Complexity
 
-**Time.** One pass over the string:
+**Time Complexity.** The loop visits each character of `s` once and performs one $O(1)$ table lookup and comparison:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The constant value table:
+**Space Complexity.** The symbol lookup table has a fixed cardinality of $7$ entries independent of input length:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants & Follow-Ups
 
-- **Integer To Roman** (`src/main/kotlin/hashtable/IntegerToRoman.kt`) — the reverse direction: greedily subtract from a descending value table (the "largest-fit" loop); the mirror of this page.
-- **Integer To English Words** (`src/main/kotlin/array/hashtable/IntegerToEnglishWords.kt`) — the same table-driven decomposition at scale (thousands/millions tiers).
-- **Excel Sheet Column Number** (`src/main/kotlin/string/ExcelSheetToColumnNumber.kt`) — a base-26 numeral system without the subtractive quirk: the "characters are values" idea without the sign flip.
-- **Interview follow-up:** "Why does `cur >= prev` (not `>`) work for the add case?" Equal values can only repeat in a *non*-subtractive position (`"III"`: each `I` equals the previous, all add). The subtractive rule is strictly `smaller before larger`, so `>=` is exactly "not subtractive". A `>` would mis-evaluate any repeated run.
+**Integer To Roman ([`src/main/kotlin/hashtable/IntegerToRoman.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/hashtable/IntegerToRoman.kt)).** The inverse conversion greedily subtracts the largest fitting value from a descending table of $13$ canonical symbols and subtractive pairs (`M`, `CM`, `D`, `CD`, ..., `I`), emitting the corresponding token at each step.
+
+**Integer To English Words ([`src/main/kotlin/array/hashtable/IntegerToEnglishWords.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/hashtable/IntegerToEnglishWords.kt)).** Converting integers into English words generalizes table-driven numeral decomposition across hierarchical base-$1000$ tiers (thousands, millions, billions).
+
+**Excel Sheet Column Number ([`src/main/kotlin/string/ExcelSheetToColumnNumber.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/ExcelSheetToColumnNumber.kt)).** Column labels implement a bijective base-$26$ positional numeral system without subtractive pairs, mapping characters to numeric weights and accumulating via Horner's method.
+
+**Why the Additive Condition Uses `>=` Rather Than `>`.** A frequent interview question asks why the additive branch tests `cur >= prev` instead of strict inequality `cur > prev`. In valid Roman numerals, repeated identical symbols (such as `"III"` or `"XXX"`) appear exclusively in additive positions and sum together. Because the subtractive rule applies strictly when a smaller symbol precedes a larger one (`cur < prev`), its logical complement is `cur >= prev`; using strict `>` would erroneously subtract every repeated symbol after the rightmost copy.

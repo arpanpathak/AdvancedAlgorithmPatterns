@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Chapter 05: Trees &amp; Hierarchies">
+  <style>
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif; }
+    .mono { font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+  </style>
+  <rect x="0.5" y="0.5" width="959" height="399" rx="14" fill="#F5FAF8" stroke="#D0DAE6" stroke-width="1"/>
+  <line x1="40" y1="1" x2="40" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="80" y1="1" x2="80" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="120" y1="1" x2="120" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="160" y1="1" x2="160" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="200" y1="1" x2="200" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="240" y1="1" x2="240" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="280" y1="1" x2="280" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="320" y1="1" x2="320" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="360" y1="1" x2="360" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="400" y1="1" x2="400" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="440" y1="1" x2="440" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="480" y1="1" x2="480" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="520" y1="1" x2="520" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="560" y1="1" x2="560" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="600" y1="1" x2="600" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="640" y1="1" x2="640" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="680" y1="1" x2="680" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="720" y1="1" x2="720" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="760" y1="1" x2="760" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="800" y1="1" x2="800" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="840" y1="1" x2="840" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="880" y1="1" x2="880" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="920" y1="1" x2="920" y2="399" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="1" y1="40" x2="959" y2="40" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="1" y1="80" x2="959" y2="80" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="1" y1="120" x2="959" y2="120" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="1" y1="160" x2="959" y2="160" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="1" y1="200" x2="959" y2="200" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="1" y1="240" x2="959" y2="240" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="1" y1="280" x2="959" y2="280" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="1" y1="320" x2="959" y2="320" stroke="#DDEEE9" stroke-width="0.75"/>
+  <line x1="1" y1="360" x2="959" y2="360" stroke="#DDEEE9" stroke-width="0.75"/>
+  <rect x="44" y="42" width="124" height="30" rx="15" fill="#DCE9FD" stroke="#1A5FC4" stroke-width="1.2"/>
+  <text x="106" y="62" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#1A5FC4">CHAPTER 05</text>
+  <text x="44" y="136" class="sans" font-size="38" font-weight="800" fill="#161B26" letter-spacing="-0.8">Trees &amp;</text>
+  <text x="44" y="182" class="sans" font-size="38" font-weight="800" fill="#161B26" letter-spacing="-0.8">Hierarchies</text>
+  <line x1="44" y1="232" x2="140" y2="232" stroke="#0E7168" stroke-width="3"/>
+  <text x="44" y="264" class="sans" font-size="16" fill="#526075">Structural recursion, traversals,</text>
+  <text x="44" y="288" class="sans" font-size="16" fill="#526075">and BST bounds</text>
+  <rect x="440" y="36" width="484" height="328" rx="14" fill="#FFFFFF" stroke="#D0DAE6" stroke-width="1.2"/>
+  <line x1="682" y1="92" x2="582" y2="174" stroke="#1A5FC4" stroke-width="2"/>
+  <line x1="682" y1="92" x2="782" y2="174" stroke="#1A5FC4" stroke-width="2"/>
+  <line x1="582" y1="174" x2="528" y2="260" stroke="#1A5FC4" stroke-width="2"/>
+  <line x1="582" y1="174" x2="636" y2="260" stroke="#1A5FC4" stroke-width="2"/>
+  <line x1="782" y1="174" x2="728" y2="260" stroke="#1A5FC4" stroke-width="2"/>
+  <line x1="782" y1="174" x2="836" y2="260" stroke="#1A5FC4" stroke-width="2"/>
+  <circle cx="682" cy="92" r="22" fill="#D3EFEA" stroke="#0E7168" stroke-width="2"/>
+  <text x="682" y="97" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#161B26">8</text>
+  <circle cx="582" cy="174" r="22" fill="#DCE9FD" stroke="#1A5FC4" stroke-width="2"/>
+  <text x="582" y="179" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#161B26">4</text>
+  <circle cx="782" cy="174" r="22" fill="#D3EFEA" stroke="#0E7168" stroke-width="2"/>
+  <text x="782" y="179" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#161B26">12</text>
+  <circle cx="528" cy="260" r="22" fill="#DCE9FD" stroke="#1A5FC4" stroke-width="2"/>
+  <text x="528" y="265" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#161B26">2</text>
+  <circle cx="636" cy="260" r="22" fill="#DCE9FD" stroke="#1A5FC4" stroke-width="2"/>
+  <text x="636" y="265" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#161B26">6</text>
+  <circle cx="728" cy="260" r="22" fill="#D3EFEA" stroke="#0E7168" stroke-width="2"/>
+  <text x="728" y="265" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#161B26">10</text>
+  <circle cx="836" cy="260" r="22" fill="#DCE9FD" stroke="#1A5FC4" stroke-width="2"/>
+  <text x="836" y="265" text-anchor="middle" class="mono" font-size="14" font-weight="700" fill="#161B26">15</text>
+  <text x="682" y="328" text-anchor="middle" class="mono" font-size="13" fill="#526075">Structural recursion &amp; BST order invariant</text>
+</svg>

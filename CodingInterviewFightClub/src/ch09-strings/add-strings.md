@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Add two **non-negative integer strings** (`num1`, `num2`) without converting to integers (they can be huge).
+Given two non-negative integers represented as strings `num1` and `num2`, return their sum as a string without converting the entire inputs directly to fixed-width integer types.
 
-- Constraints: $1 \le$ length ≤ 10⁴; digits only.
+- Constraints: $1 \le |num1|, |num2| \le 10^4$; both strings contain ASCII decimal digits only.
 
 ## Examples
 
@@ -16,9 +16,21 @@ Input:  num1 = "11", num2 = "123"   -> Output: "134"
 Input:  num1 = "456", num2 = "77"   -> Output: "533"
 ```
 
-## Intuition — the [4.7](../ch04-linked-lists/add-two-numbers.md) carry loop, on strings
+<figure>
+<img src="../figures/ch09_add_strings.svg" alt="Add Strings diagram"/>
+</figure>
 
-Identical to the linked-list addition — right-to-left, `% 10` / `/ 10` carry — except digits come from `char - '0'` and the result is a `StringBuilder` (built reversed, then reversed back):
+## Intuition: Right-to-Left Carry Loop on Strings
+
+The direct baseline parses `num1` and `num2` into fixed-width integers, adds them, and converts the sum back to a string. That baseline fails because a signed 64-bit integer holds at most 19 decimal digits ($2^{63} - 1 \approx 9.22 \times 10^{18}$), whereas the inputs can reach $10^4$ digits. A second naive approach performs column-by-column addition but prepends each output digit at index `0` of a mutable string; shifting all previously emitted digits on every iteration incurs $\sum_{k=1}^{L} k = \Theta(L^2)$ character copies for $L = \max(|num1|, |num2|)$.
+
+Base-10 positional arithmetic yields a carry invariant that eliminates both bottlenecks. At column $k$ from the right, the two digits $d_1, d_2 \in \{0, \dots, 9\}$ and incoming carry $c_k \in \{0, 1\}$ satisfy:
+
+$$
+d_1 + d_2 + c_k = 10 c_{k+1} + r_k, \qquad 0 \le d_1 + d_2 + c_k \le 19
+$$
+
+Hence the emitted digit is $r_k = \text{sum} \bmod 10 \in \{0, \dots, 9\}$ and the outgoing carry $c_{k+1} = \lfloor \text{sum} / 10 \rfloor$ remains strictly in $\{0, 1\}$. The algorithm mirrors the linked-list carry loop in [Add Two Numbers](../ch04-linked-lists/add-two-numbers.md): traverse right to left, extract each digit with `char - '0'`, compute `sum % 10` and `sum / 10`, and accumulate the digits in a `StringBuilder` before reversing once at the end:
 
 ```kotlin
 var (i, j) = num1.length - 1 to num2.length - 1
@@ -35,15 +47,39 @@ while (i >= 0 || j >= 0 || carry != 0) {
 return sb.reverse().toString()
 ```
 
-**Why `char - '0'`?** `'5' - '0'` = 5 — the ASCII-offset digit extraction, the string-side twin of `node.val`. The `if (i >= 0)` elvis gives missing digits the value 0.
+**Why `char - '0'`?** Because ASCII decimal digits occupy contiguous code points (`'0'` is 48 through `'9'` at 57), subtracting `'0'` converts a character to its numeric value in constant time (`'5' - '0' = 5`). Guarding each access with `i >= 0` or `j >= 0` substitutes `0` when the shorter string is exhausted.
 
-**Why build reversed then `reverse()`?** Digits are appended least-significant first; the string must be most-significant first. One final reversal fixes the order — the same "accumulate backward, flip once" pattern as [4.7](../ch04-linked-lists/add-two-numbers.md)'s dummy-head (there the order is native, here it isn't).
+**Why append in reverse order and call `reverse()` once?** Digits are produced least-significant first, whereas decimal notation orders digits most-significant first. Appending to the end of a dynamic buffer is $O(1)$ amortized per digit, and a single final reversal restores the required order in $O(\max(n, m))$ total time.
 
-## Approach 1 — `BigInteger` / `toLong()` (overflow!)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Convert and add: breaks on 10⁴-digit inputs — the problem's hidden constraint.
+Column-wise base-10 addition maintains the invariant $c_k \in \{0, 1\}$ across arbitrarily long strings. Combining $O(1)$ ASCII digit extraction (`char - '0'`) with tail appends and a single final reversal achieves $O(\max(|num1|, |num2|))$ time without numeric overflow.
 
-## Approach 2 — Digit-wise carry (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Terminating the loop when `i < 0 && j < 0` without checking `carry != 0` truncates the leading `'1'` whenever the sum has one more digit than either operand (for example, `"999" + "1" = "1000"`). Reading `num1[i]` or `num2[j]` without an index guard causes an out-of-bounds error when operand lengths differ.
+
+</div>
+
+The following table traces the loop state for `num1 = "456"` and `num2 = "77"`:
+
+| Step | `i` (`digit1`) | `j` (`digit2`) | Incoming `carry` | `sum` | Emitted digit (`sum % 10`) | Outgoing `carry` (`sum / 10`) | `sb` buffer |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `2` (`6`) | `1` (`7`) | `0` | `13` | `'3'` | `1` | `"3"` |
+| 2 | `1` (`5`) | `0` (`7`) | `1` | `13` | `'3'` | `1` | `"33"` |
+| 3 | `0` (`4`) | `-1` (`0`) | `1` | `5` | `'5'` | `0` | `"335"` |
+
+Reversing `"335"` produces `"533"`.
+
+## Approach 1: Direct Integer Conversion (Overflow Failure)
+
+Parsing `num1` and `num2` with fixed-width integer types such as 64-bit `Long` overflows once inputs exceed 19 digits, failing well below the $10^4$-digit upper bound. Arbitrary-precision libraries bypass the algorithmic objective of the problem.
+
+## Approach 2: Digit-Wise Carry (Reference Implementation, Optimal)
 
 ```kotlin
 class AddStrings {
@@ -151,25 +187,29 @@ impl Solution {
     /// @return     their sum as a string
     pub fn add_strings(num1: String, num2: String) -> String {
         let (b1, b2) = (num1.as_bytes(), num2.as_bytes());
-        let (mut i, mut j) = (b1.len() as i32 - 1, b2.len() as i32 - 1);
-        let mut carry = 0u8;
-        let mut result = String::new();
+        let (mut i, mut j, mut carry) = (b1.len(), b2.len(), 0u8);
+        let mut result = String::with_capacity(b1.len().max(b2.len()) + 1);
 
-        while i >= 0 || j >= 0 || carry > 0 {
-            let d1 = if i >= 0 { b1[i as usize] - b'0' } else { 0 };
-            let d2 = if j >= 0 { b2[j as usize] - b'0' } else { 0 };
-            let sum = d1 + d2 + carry;
+        while i > 0 || j > 0 || carry > 0 {
+            let mut sum = carry;
+            if i > 0 {
+                i -= 1;
+                sum += b1[i] - b'0';
+            }
+            if j > 0 {
+                j -= 1;
+                sum += b2[j] - b'0';
+            }
             carry = sum / 10;
             result.push((b'0' + sum % 10) as char);
-            i -= 1;
-            j -= 1;
         }
+
         result.chars().rev().collect()
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `num1 = "456"`, `num2 = "77"`.
 
@@ -180,7 +220,7 @@ i=0 ('4'), j<0,     carry=1: sum = 4+0+1 = 5.   carry=0.  sb="335".  i=-1
 i<0, j<0, carry=0 -> stop.  reverse: "533" ✓
 ```
 
-The carry propagation through the unequal lengths is the whole story: the `if (j >= 0)` elvis gives the missing tens-digit a 0, and the final `carry = 1` (from 13) rolls into the hundreds. `"11" + "123"` → `"134"` the same way. `BigInteger` would break at 10⁴ digits; this loop never does.
+The index guard `j >= 0` supplies `0` for the missing hundreds digit of `"77"`, while the carry from the tens column propagates into the hundreds column. Inputs such as `"11"` and `"123"` follow the same trace to produce `"134"`, scaling linearly to $10^4$-digit operands without numeric overflow.
 
 ## Complexity
 
@@ -190,14 +230,14 @@ $$
 T(n) = O(\max(|num1|, |num2|))
 $$
 
-**Space.** The result builder:
+**Space.** The output string buffer:
 
 $$
 S = O(\max(|num1|, |num2|))
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Add Two Numbers** ([4.7](../ch04-linked-lists/add-two-numbers.md)) — the linked-list twin; identical carry loop.
-- **Multiply Strings** (`math/MultiplyStrings.kt`) — the multiplication upgrade: per-digit products into a running array.
-- **Interview follow-up:** "Why is `char - '0'` the right extraction?" Digits in ASCII are contiguous — `'0'` is 48, `'9'` is 57, so `'5' - '0' = 5`. It's the zero-cost integer conversion that makes string math feasible at 10⁴ digits.
+- **Add Two Numbers** ([4.7](../ch04-linked-lists/add-two-numbers.md)): The linked-list counterpart using an identical carry loop.
+- **Multiply Strings** ([9.27](multiply-strings.md)): Extends digit-wise arithmetic to multiplication by accumulating partial products into an index-addressed array.
+- **Interview follow-up:** "Why is `char - '0'` preferred over string-to-integer parsing per character?" Because ASCII digits are contiguous (`'0'` is 48 and `'9'` is 57), subtracting `'0'` performs an $O(1)$ arithmetic conversion with zero allocation overhead.

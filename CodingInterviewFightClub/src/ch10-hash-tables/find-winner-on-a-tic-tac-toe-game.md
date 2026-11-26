@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `moves` (alternating A, B), return the outcome: "A"/"B"/"Draw"/"Pending".
+Two players, `A` and `B`, alternate placing marks on an initially empty $3 \times 3$ tic-tac-toe grid, with player `A` moving first. Given a sequence `moves` of coordinate pairs `[row, col]`, return the outcome of the game: `"A"` or `"B"` if that player completes three marks in a row, column, or diagonal; `"Draw"` if all 9 cells are filled without a winner; or `"Pending"` if fewer than 9 moves have been played and neither player has won.
 
-- Constraints: moves ≤ 9.
+- Constraints: $1 \le \text{moves.length} \le 9$; all moves are valid and target distinct unoccupied cells within the $3 \times 3$ grid.
 
 ## Examples
 
@@ -16,22 +16,52 @@ Input:  moves = [[0,0],[2,0],[1,1],[2,1],[2,2]]   -> Output: "A"
 Input:  moves = [[0,0],[1,1],[0,1],[0,2],[1,0],[2,0]] -> Output: "B"
 ```
 
-## Intuition — place, then check the just-touched lines
+<figure>
+<img src="../figures/ch10_find_winner_on_a_tic_tac_toe_game.svg" alt="Find Winner On A TicTacToe Game diagram"/>
+</figure>
 
-After each move, check the row, column, and (if on a diagonal) the diagonals for a three-in-a-row:
+## Intuition: Localized Line Verification After Each Move
+
+Scanning all $n$ rows, $n$ columns, and $2$ diagonals on an $n \times n$ grid after every placement performs $\Theta(n^2)$ cell inspections per move and $\Theta(n^4)$ work across a full game of $n^2$ moves. Even on a fixed $3 \times 3$ board, verifying lines that do not contain the latest move repeats checks whose outcomes were already established as false on the preceding turn.
+
+Because the game terminates as soon as a player completes a line of three marks, an induction invariant holds before each move $i$: no winning line exists anywhere on the board prior to placing `(row, col)`. Therefore, any winning configuration formed on move $i$ must include the newly placed cell `(row, col)`. After recording the current player's mark on the board, it suffices to inspect only the lines passing through `(row, col)`: its row, its column, the main diagonal, and the anti-diagonal:
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Early termination preserves the invariant that no winning line exists prior to move $i$. Consequently, move $i$ at `(row, col)` can complete a win only along row `row`, column `col`, the main diagonal (`row == col`), or the anti-diagonal (`row + col == 2`). If the loop exhausts all moves without triggering a win, the outcome is `"Draw"` when `moves.size == 9` and `"Pending"` otherwise.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary and state traps</span>
+
+Two implementation errors occur frequently. First, checking `moves.size == 9` before validating the ninth placement misclassifies a final-move victory as `"Draw"`. Second, storing `board` as an instance field on a reusable solver object retains marks from previous invocations unless the board is allocated locally per call or explicitly cleared.
+
+</div>
 
 ```kotlin
 if (checkRow(row, player) || checkColumn(col, player) ||
     checkDiagonal(player) || checkAntiDiagonal(player)) return player
 ```
 
-**Why check only the affected lines?** Only the just-placed cell can complete a line — checking the whole board each move is redundant. The [18.20](../ch18-design-caches/design-tic-tac-toe.md) counter design makes this O(1).
+Restricting verification to the lines incident to `(row, col)` eliminates redundant scans of unaffected rows and columns. If all moves are replayed without triggering a winning line, the final state is determined solely by move count: 9 moves fill the grid and yield `"Draw"`, whereas fewer than 9 moves leave unoccupied squares and yield `"Pending"`. On a generalized $n \times n$ board, replacing cell scans with per-line counters (see [18.20](../ch18-design-caches/design-tic-tac-toe.md)) reduces each move's win check from $O(n)$ to $O(1)$.
 
-## Approach 1 — Check whole board per move (O(9) per move)
+The table below traces the move-by-move state progression on `moves = [[0,0],[2,0],[1,1],[2,1],[2,2]]`:
 
-Scan all rows/cols/diagonals: fine at this size.
+| Move `i` | Player | Cell `(r, c)` | Row `r` | Col `c` | Main diag | Anti-diag | Result |
+|---|---|---|---|---|---|---|---|
+| `0` | `'A'` | `(0, 0)` | `A, _, _` | `A, _, _` | `A, _, _` | `_, _, _` | Continue |
+| `1` | `'B'` | `(2, 0)` | `B, _, _` | `A, _, B` | `A, _, _` | `_, _, B` | Continue |
+| `2` | `'A'` | `(1, 1)` | `_, A, _` | `_, A, _` | `A, A, _` | `_, A, B` | Continue |
+| `3` | `'B'` | `(2, 1)` | `B, B, _` | `_, A, B` | `A, A, _` | `_, A, B` | Continue |
+| `4` | `'A'` | `(2, 2)` | `B, B, A` | `_, _, A` | `A, A, A` | `_, A, B` | Return `"A"` |
 
-## Approach 2 — Line-check per move (the repo's version, optimal)
+## Approach 1: Full-Board Scan Per Move
+
+A straightforward alternative scans all 3 rows, 3 columns, and 2 diagonals after every placement. Because the board dimensions are fixed at $3 \times 3$, this still executes in $O(1)$ time, although it performs unnecessary checks on lines untouched by the latest move.
+
+## Approach 2: Affected-Line Verification Per Move (Optimal)
 
 ```kotlin
 class FindWinnerOnATicTacToeGame {
@@ -189,7 +219,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `moves = [[0,0],[2,0],[1,1],[2,1],[2,2]]`.
 
@@ -198,21 +228,24 @@ A(0,0).  B(2,0).  A(1,1).  B(2,1).  A(2,2): row 2 = A,B,A no.  col 2 = A? no...
   diagonal (1,1): (0,0) A, (1,1) A, (2,2) A -> WIN -> "A" ✓
 ```
 
+At move index 4, player `A` places a mark at `(2, 2)`. Checking row 2 (`B, B, A`) and column 2 (`empty, empty, A`) finds no match, whereas checking the main diagonal verifies `(0, 0) = 'A'`, `(1, 1) = 'A'`, and `(2, 2) = 'A'`, terminating immediately with `"A"`.
+
 ## Complexity
 
-**Time.** ≤ 9 moves × O(1):
+**Time.** At most 9 moves are processed, and each move checks at most four lines of length 3, yielding constant time overall:
 
 $$
 T = O(1)
 $$
 
-**Space.** The 3×3 board:
+**Space.** The $3 \times 3$ board matrix occupies constant memory:
 
 $$
 S = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Design TicTacToe** ([18.20](../ch18-design-caches/design-tic-tac-toe.md)) — the O(1) counter version for large n.
-- **Interview follow-up:** "Why check only four lines?" A win must include the just-placed cell — only its row, column, and (if on a diagonal) the two diagonals can complete. The checks are O(3) each; skipping unrelated lines is both correct and constant-time.
+**Design Tic-Tac-Toe** ([18.20](../ch18-design-caches/design-tic-tac-toe.md)) generalizes this problem to an $n \times n$ grid using signed row, column, and diagonal counters to achieve $O(1)$ time per move and $O(n)$ space.
+
+**Minimal line checks (interview follow-up).** An interviewer may ask why checking at most four lines suffices after each placement. Because no player had won prior to the current move, any newly completed winning line must contain the newly placed cell `(row, col)`. The only lines passing through `(row, col)` are row `row`, column `col`, and, when applicable, the main diagonal (`row == col`) and anti-diagonal (`row + col == 2`). Skipping all other lines preserves correctness while reducing per-move work from $O(n^2)$ to $O(n)$ on general $n \times n$ boards, or constant time for $n = 3$.

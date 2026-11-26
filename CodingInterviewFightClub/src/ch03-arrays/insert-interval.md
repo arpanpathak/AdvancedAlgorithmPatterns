@@ -1,13 +1,13 @@
 # 3.5 Insert Interval
 
 > **Source:** [`src/main/kotlin/array/InsertInterval.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/InsertInterval.kt)
-> **Pattern:** three-phase sweep · **Core page — the "already sorted" twin of 3.4**
+> **Pattern:** Three-phase sweep · **Core page (sorted counterpart to 3.4)**
 
 ## The Problem
 
-Given a **sorted, non-overlapping** list of intervals and a `newInterval`, insert `newInterval` (merging if it overlaps) and return the updated list — still sorted and non-overlapping.
+Given a sorted, non-overlapping list of inclusive intervals and a `newInterval`, insert `newInterval` into the list, merging any overlapping intervals so that the returned list remains sorted and non-overlapping.
 
-- Constraints: $1 \le n \le 10^4$, intervals sorted by start, no overlaps.
+- Constraints: $1 \le n \le 10^4$, intervals sorted by start time, no overlaps.
 
 ## Examples
 
@@ -22,26 +22,51 @@ Input:  intervals = [], newInterval = [5, 7]
 Output: [[5, 7]]
 ```
 
-## Intuition — the three phases of the timeline
+<figure>
+<img src="../figures/ch03_insert_interval.svg" alt="Insert Interval diagram"/>
+</figure>
 
-Because the input is *already sorted and disjoint*, the new interval's interaction with the timeline has exactly **three phases**:
+## Intuition: Three-Phase Timeline Partition
 
-1. **Before (no overlap):** intervals ending strictly before `newInterval` starts (`iv.end < new.start`) — copy them unchanged.
-2. **During (overlap):** intervals whose start ≤ the running merged end — absorb them into `newInterval` by widening its bounds. This phase *grows* the merged interval to cover everything it touches.
-3. **After (no overlap):** everything remaining — copy unchanged.
+Appending `newInterval` to `intervals` and invoking the general sort-and-sweep algorithm from [3.4](merge-intervals.md) produces the correct union, but sorting incurs $O(n \log n)$ time and discards the strongest precondition of the problem: `intervals` is already sorted by start coordinate and pairwise disjoint.
 
-The two overlap conditions are asymmetric on purpose:
+On a sorted, disjoint timeline, inserting `newInterval = [s, e]` partitions the input array into three contiguous, mutually exclusive segments:
 
-- Phase 1 test: `iv[1] < new[0]` (strict — touching at a point still counts as overlap for inclusive intervals).
-- Phase 2 test: `iv[0] <= merged[1]` (the merged interval keeps growing, so the test is against the *running* end, not the original).
+1. **Phase 1 (strictly before):** Every interval satisfying `intervals[i][1] < newInterval[0]` ends strictly before `newInterval` starts. None of these intervals can intersect `newInterval`, so each is copied to the output unchanged.
+2. **Phase 2 (overlapping run):** Every remaining interval starts at or after the end of Phase 1, meaning `intervals[i][1] >= newInterval[0]`. Such an interval overlaps the running union `merged` if and only if `intervals[i][0] <= merged[1]`. Absorbing `intervals[i]` updates the lower bound `merged[0] = min(merged[0], intervals[i][0])` and extends the upper bound `merged[1] = max(merged[1], intervals[i][1])`. Once the loop terminates, `merged` is appended to the output.
+3. **Phase 3 (strictly after):** Because the input is sorted by start coordinate, every interval remaining after Phase 2 begins strictly after `merged[1]`. These intervals are disjoint from `merged` and from one another, so they are copied directly to the output.
 
-Why no sort? The input is already sorted, so a single forward pass suffices — $O(n)$, not $O(n \log n)$. (If you *did* sort + reuse [3.4](merge-intervals.md), you'd get the same result at higher cost — a classic "solve it the expensive way, then notice the structure" conversation.)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Append, re-sort, merge
+A single index <code>i</code> advances monotonically from <code>0</code> to <code>n</code> across all three phases. Because each interval is inspected once and belongs to exactly one phase, the partition runs in $O(n)$ time with $O(1)$ auxiliary working state beyond the output list.
 
-Append `newInterval`, run [3.4](merge-intervals.md): $O(n \log n)$. Correct but wasteful.
+</div>
 
-## Approach 2 — Three-phase sweep (optimal)
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The two loop predicates are intentionally asymmetric because the intervals are closed (inclusive). Phase 1 uses strict inequality (<code>intervals[i][1] &lt; newInterval[0]</code>) so that touching intervals such as <code>[1, 3]</code> and <code>[3, 5]</code> enter Phase 2 and merge. Phase 2 uses non-strict inequality against the <em>running</em> upper bound (<code>intervals[i][0] &lt;= merged[1]</code>) rather than the static <code>newInterval[1]</code>, because absorbing an interval can extend <code>merged[1]</code> and chain into subsequent overlaps. Edge cases where <code>intervals</code> is empty, or where <code>newInterval</code> falls entirely before or after all existing intervals, require no special branches: zero iterations execute in the unused phases and <code>merged</code> is emitted in its exact sorted position.
+
+</div>
+
+### State Progression Trace
+
+Consider `intervals = [[1, 2], [3, 5], [6, 7], [8, 10], [12, 16]]` and `newInterval = [4, 8]`:
+
+| Step | `i` | `intervals[i]` | Phase | Predicate Evaluation | `merged` | `result` |
+| :---: | :---: | :---: | :---: | :--- | :---: | :--- |
+| 1 | `0` | `[1, 2]` | 1 (Before) | `2 < 4` (true) | `[4, 8]` | `[[1, 2]]` |
+| 2 | `1` | `[3, 5]` | 1 -> 2 | `5 < 4` (false); `3 <= 8` (true) | `[3, 8]` | `[[1, 2]]` |
+| 3 | `2` | `[6, 7]` | 2 (Overlap) | `6 <= 8` (true) | `[3, 8]` | `[[1, 2]]` |
+| 4 | `3` | `[8, 10]` | 2 (Overlap) | `8 <= 8` (true, extends end) | `[3, 10]` | `[[1, 2]]` |
+| 5 | `4` | `[12, 16]` | 2 -> 3 | `12 <= 10` (false); emit `merged`, copy `[12, 16]` | `[3, 10]` | `[[1, 2], [3, 10], [12, 16]]` |
+
+## Approach 1: Append, Sort, and Merge
+
+Appending `newInterval` to `intervals` and running [3.4](merge-intervals.md) produces the correct result in $O(n \log n)$ time, but ignores the precondition that the input is already sorted.
+
+## Approach 2: Three-Phase Sweep (Optimal)
 
 ```kotlin
 /**
@@ -183,32 +208,27 @@ impl Solution {
     /// @param new_interval the interval to insert
     /// @return             the updated sorted, non-overlapping intervals
     pub fn insert(intervals: Vec<Vec<i32>>, new_interval: Vec<i32>) -> Vec<Vec<i32>> {
-        let mut result: Vec<Vec<i32>> = Vec::new();
-        let (mut i, n) = (0usize, intervals.len());
+        let mut result = Vec::with_capacity(intervals.len() + 1);
+        let mut merged = new_interval;
+        let mut it = intervals.into_iter().peekable();
 
-        while i < n && intervals[i][1] < new_interval[0] {    // phase 1: before
-            result.push(intervals[i].clone());
-            i += 1;
+        while let Some(iv) = it.next_if(|iv| iv[1] < merged[0]) {
+            result.push(iv);
         }
 
-        let mut merged = new_interval.clone();
-        while i < n && intervals[i][0] <= merged[1] {         // phase 2: overlap
-            merged[0] = merged[0].min(intervals[i][0]);
-            merged[1] = merged[1].max(intervals[i][1]);
-            i += 1;
+        while let Some(iv) = it.next_if(|iv| iv[0] <= merged[1]) {
+            merged[0] = merged[0].min(iv[0]);
+            merged[1] = merged[1].max(iv[1]);
         }
         result.push(merged);
 
-        while i < n {                                         // phase 3: after
-            result.push(intervals[i].clone());
-            i += 1;
-        }
+        result.extend(it);
         result
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `intervals = [[1, 2], [3, 5], [6, 7], [8, 10], [12, 16]]`, `newInterval = [4, 8]`
 
@@ -227,22 +247,22 @@ Phase 3: copy the rest:
 Result: [[1,2], [3,10], [12,16]] ✓
 ```
 
-Note how `merged` *grew* during phase 2 ([4,8] → [3,8] → [3,10]) — the phase-2 test must be against the running `merged[1]`, or the chain-absorption would stop too early. That's the one place everyone gets Insert Interval wrong.
+During phase 2, `merged` expands from `[4, 8]` to `[3, 8]` and then to `[3, 10]`. Comparing against the updated `merged[1]` ensures that chained overlaps are absorbed completely rather than terminating prematurely.
 
-**Edge cases:** empty input → all phases skip, result = `[newInterval]`. New interval before everything → phase 1 copies nothing, phase 2 absorbs nothing, phase 3 copies all. New interval after everything → phase 1 copies all, then the merged interval appends at the end.
+**Boundary cases:** When `intervals` is empty, phases 1 and 3 do nothing and the output is `[newInterval]`. When `newInterval` precedes all existing intervals, phases 1 and 2 copy and absorb zero elements, `newInterval` is emitted first, and phase 3 copies the input. When `newInterval` follows all existing intervals, phase 1 copies the entire input and `newInterval` is appended last.
 
 ## Complexity
 
-**Time.** One forward pass:
+**Time.** One linear forward pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** $O(n)$ for the output (plus the merged copy).
+**Space.** $O(n)$ for the output list (plus $O(1)$ auxiliary space for the merged interval).
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **[3.4](merge-intervals.md)** — the "everything overlaps, sort first" twin; this page is the "input already sorted" case.
-- **Interview follow-up:** "What if the input intervals might overlap already?" Then the three-phase absorb isn't enough (an absorbed interval could overlap a *later* one that phase 3 would copy) — fall back to append + merge ([3.4](merge-intervals.md)), $O(n \log n)$.
-- **Interview follow-up:** "What if newInterval itself is empty (start > end)?" In this problem it isn't, but the phase-2 loop's `<= merged[1]` test would just fail immediately and the degenerate interval would be inserted as-is — a good edge to raise unprompted.
+- **[3.4](merge-intervals.md):** the unsorted counterpart requiring a sort followed by a linear sweep.
+- **Follow-up question:** *What if the input intervals may already overlap?* In that case, a three-phase sweep is insufficient because an unmerged interval copied in phase 3 could overlap another interval; falling back to append and merge ([3.4](merge-intervals.md)) resolves all overlaps in $O(n \log n)$ time.
+- **Follow-up question:** *What if `newInterval` is degenerate (`start > end`)?* Although precluded by the problem constraints, the phase-2 condition `intervals[i][0] <= merged[1]` would immediately evaluate to false and insert the degenerate interval unmodified, which is worth validating at API boundaries.

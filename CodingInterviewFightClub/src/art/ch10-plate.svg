@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Chapter 10: Hash Tables">
+  <style>
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif; }
+    .mono { font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+  </style>
+  <rect x="0.5" y="0.5" width="959" height="399" rx="14" fill="#F7F9FC" stroke="#D0DAE6" stroke-width="1"/>
+  <line x1="40" y1="1" x2="40" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="80" y1="1" x2="80" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="120" y1="1" x2="120" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="160" y1="1" x2="160" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="200" y1="1" x2="200" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="240" y1="1" x2="240" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="280" y1="1" x2="280" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="320" y1="1" x2="320" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="360" y1="1" x2="360" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="400" y1="1" x2="400" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="440" y1="1" x2="440" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="480" y1="1" x2="480" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="520" y1="1" x2="520" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="560" y1="1" x2="560" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="600" y1="1" x2="600" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="640" y1="1" x2="640" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="680" y1="1" x2="680" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="720" y1="1" x2="720" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="760" y1="1" x2="760" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="800" y1="1" x2="800" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="840" y1="1" x2="840" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="880" y1="1" x2="880" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="920" y1="1" x2="920" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="40" x2="959" y2="40" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="80" x2="959" y2="80" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="120" x2="959" y2="120" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="160" x2="959" y2="160" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="200" x2="959" y2="200" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="240" x2="959" y2="240" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="280" x2="959" y2="280" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="320" x2="959" y2="320" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="360" x2="959" y2="360" stroke="#E3EAF4" stroke-width="0.75"/>
+  <rect x="44" y="42" width="124" height="30" rx="15" fill="#DCE9FD" stroke="#1A5FC4" stroke-width="1.2"/>
+  <text x="106" y="62" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#1A5FC4">CHAPTER 10</text>
+  <text x="44" y="136" class="sans" font-size="38" font-weight="800" fill="#161B26" letter-spacing="-0.8">Hash Tables</text>
+  <line x1="44" y1="186" x2="140" y2="186" stroke="#0E7168" stroke-width="3"/>
+  <text x="44" y="218" class="sans" font-size="16" fill="#526075">Expected O(1) indexing and</text>
+  <text x="44" y="242" class="sans" font-size="16" fill="#526075">frequency invariants</text>
+  <rect x="440" y="36" width="484" height="328" rx="14" fill="#FFFFFF" stroke="#D0DAE6" stroke-width="1.2"/>
+  <rect x="478" y="92" width="84" height="44" rx="8" fill="#DCE9FD" stroke="#1A5FC4" stroke-width="1.5"/>
+  <text x="520" y="119" text-anchor="middle" class="mono" font-size="15" font-weight="700" fill="#161B26">k₁</text>
+  <rect x="478" y="174" width="84" height="44" rx="8" fill="#DCE9FD" stroke="#1A5FC4" stroke-width="1.5"/>
+  <text x="520" y="201" text-anchor="middle" class="mono" font-size="15" font-weight="700" fill="#161B26">k₂</text>
+  <rect x="478" y="256" width="84" height="44" rx="8" fill="#DCE9FD" stroke="#1A5FC4" stroke-width="1.5"/>
+  <text x="520" y="283" text-anchor="middle" class="mono" font-size="15" font-weight="700" fill="#161B26">k₃</text>
+  <rect x="616" y="156" width="84" height="58" rx="10" fill="#E5E4FC" stroke="#4F46E5" stroke-width="1.8"/>
+  <text x="658" y="191" text-anchor="middle" class="mono" font-size="15" font-weight="700" fill="#4F46E5">h(k)</text>
+  <rect x="756" y="76" width="132" height="44" rx="8" fill="#D3EFEA" stroke="#0E7168" stroke-width="1.4"/>
+  <text x="822" y="103" text-anchor="middle" class="mono" font-size="13" fill="#161B26">bucket[0]</text>
+  <rect x="756" y="138" width="132" height="44" rx="8" fill="#D3EFEA" stroke="#0E7168" stroke-width="1.4"/>
+  <text x="822" y="165" text-anchor="middle" class="mono" font-size="13" fill="#161B26">bucket[1]</text>
+  <rect x="756" y="200" width="132" height="44" rx="8" fill="#D3EFEA" stroke="#0E7168" stroke-width="1.4"/>
+  <text x="822" y="227" text-anchor="middle" class="mono" font-size="13" fill="#161B26">bucket[2]</text>
+  <rect x="756" y="262" width="132" height="44" rx="8" fill="#D3EFEA" stroke="#0E7168" stroke-width="1.4"/>
+  <text x="822" y="289" text-anchor="middle" class="mono" font-size="13" fill="#161B26">bucket[3]</text>
+  <line x1="562" y1="114" x2="616" y2="174" stroke="#1A5FC4" stroke-width="1.8"/>
+  <line x1="562" y1="196" x2="616" y2="185" stroke="#1A5FC4" stroke-width="1.8"/>
+  <line x1="562" y1="278" x2="616" y2="198" stroke="#1A5FC4" stroke-width="1.8"/>
+  <line x1="700" y1="174" x2="756" y2="98" stroke="#0E7168" stroke-width="1.8"/>
+  <line x1="700" y1="185" x2="756" y2="222" stroke="#0E7168" stroke-width="1.8"/>
+  <line x1="700" y1="198" x2="756" y2="284" stroke="#0E7168" stroke-width="1.8"/>
+</svg>

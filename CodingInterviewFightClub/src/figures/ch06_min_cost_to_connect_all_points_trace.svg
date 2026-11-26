@@ -1,0 +1,142 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 390" width="800" height="390" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Min Cost to Connect All Points: Kruskal MST &amp; Disjoint-Set Forest">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #1B1F27; }
+    .paper { fill: #FFFFFF; }
+    .frame { fill: #FFFFFF; stroke: #DCE0E7; stroke-width: 1.2; }
+    .card { fill: #FFFFFF; }
+    .hair { stroke: #DCE0E7; stroke-width: 1.2; fill: none; }
+    .muted { fill: #566070; }
+    .ink { fill: #1B1F27; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #566070; }
+    .c-blue { fill: #E6EFFD; }
+    .m-blue { fill: #C7DBFA; }
+    .a-blue { fill: #1A5FC4; }
+    .t-blue { fill: #1A5FC4; }
+    .w-blue { stroke: #1A5FC4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #1A5FC4; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #1A5FC4; stroke-width: 1.4; }
+    .c-green { fill: #E2F4E7; }
+    .m-green { fill: #BEE5C9; }
+    .a-green { fill: #1B7A3A; }
+    .t-green { fill: #1B7A3A; }
+    .w-green { stroke: #1B7A3A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #1B7A3A; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #1B7A3A; stroke-width: 1.4; }
+    .c-amber { fill: #FFF1D9; }
+    .m-amber { fill: #FFDDA1; }
+    .a-amber { fill: #9A5600; }
+    .t-amber { fill: #9A5600; }
+    .w-amber { stroke: #9A5600; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #9A5600; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #9A5600; stroke-width: 1.4; }
+    .c-red { fill: #FDE8E4; }
+    .m-red { fill: #F8C8BF; }
+    .a-red { fill: #BF3620; }
+    .t-red { fill: #BF3620; }
+    .w-red { stroke: #BF3620; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #BF3620; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #BF3620; stroke-width: 1.4; }
+    .c-purple { fill: #EFE9FC; }
+    .m-purple { fill: #D9CDF8; }
+    .a-purple { fill: #6240C4; }
+    .t-purple { fill: #6240C4; }
+    .w-purple { stroke: #6240C4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #6240C4; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #6240C4; stroke-width: 1.4; }
+    .c-teal { fill: #DDF3F1; }
+    .m-teal { fill: #B3E3DE; }
+    .a-teal { fill: #0E7168; }
+    .t-teal { fill: #0E7168; }
+    .w-teal { stroke: #0E7168; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #0E7168; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #0E7168; stroke-width: 1.4; }
+    .c-gray { fill: #EEF0F4; }
+    .m-gray { fill: #D9DDE5; }
+    .a-gray { fill: #566070; }
+    .t-gray { fill: #566070; }
+    .w-gray { stroke: #566070; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #566070; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #566070; stroke-width: 1.4; }
+    .c-wire { fill: #EEF0F4; }
+    .m-wire { fill: #D9DDE5; }
+    .a-wire { fill: #5B6676; }
+    .t-wire { fill: #5B6676; }
+    .w-wire { stroke: #5B6676; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #5B6676; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #5B6676; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="388" rx="12" />
+  <text class="title" x="28" y="34">Min Cost to Connect All Points: Kruskal MST &amp; Disjoint-Set Forest</text>
+  <text class="sub" x="28" y="54">Greedy acceptance of non-cyclic Manhattan edges until n - 1 = 4 edges span all 5 points</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="92">1. Manhattan MST on 5 Points</text>
+  <line x1="132" y1="232" x2="224" y2="232" class="w-green" stroke-width="2.2" />
+  <text class="monob t-green" x="178" y="224" text-anchor="middle">3</text>
+  <line x1="68" y1="286" x2="132" y2="232" class="w-green" stroke-width="2.2" />
+  <text class="monob t-green" x="92" y="252" text-anchor="middle">4</text>
+  <line x1="224" y1="232" x2="278" y2="286" class="w-green" stroke-width="2.2" />
+  <text class="monob t-green" x="262" y="252" text-anchor="middle">4</text>
+  <line x1="132" y1="232" x2="164" y2="126" class="w-green" stroke-width="2.2" />
+  <text class="monob t-green" x="132" y="178" text-anchor="middle">9</text>
+  <line x1="68" y1="286" x2="224" y2="232" class="w-red" stroke-width="2.2" stroke-dasharray="5 4" />
+  <text class="monob t-red" x="148" y="276" text-anchor="middle">7 (skip)</text>
+  <circle cx="68" cy="286" r="12" class="c-blue" />
+  <text class="small" x="68" y="290" text-anchor="middle">0</text>
+  <text class="small muted" x="68" y="312" text-anchor="middle">P0 (0,0)</text>
+  <circle cx="132" cy="232" r="12" class="c-blue" />
+  <text class="small" x="132" y="236" text-anchor="middle">1</text>
+  <text class="small muted" x="132" y="258" text-anchor="middle">P1 (2,2)</text>
+  <circle cx="164" cy="126" r="12" class="c-blue" />
+  <text class="small" x="164" y="130" text-anchor="middle">2</text>
+  <text class="small muted" x="164" y="110" text-anchor="middle">P2 (3,10)</text>
+  <circle cx="224" cy="232" r="12" class="c-blue" />
+  <text class="small" x="224" y="236" text-anchor="middle">3</text>
+  <text class="small muted" x="224" y="258" text-anchor="middle">P3 (5,2)</text>
+  <circle cx="278" cy="286" r="12" class="c-blue" />
+  <text class="small" x="278" y="290" text-anchor="middle">4</text>
+  <text class="small muted" x="278" y="312" text-anchor="middle">P4 (7,0)</text>
+  <text class="monob t-purple" x="342" y="92">2. Kruskal Sorted Edges &amp; Union-Find</text>
+  <text class="monob muted" x="342" y="118">Edge (w)</text>
+  <text class="monob muted" x="444" y="118">Decision</text>
+  <text class="monob muted" x="548" y="118">Components / Cost</text>
+  <line class="hair" x1="342" y1="126" x2="772" y2="126" />
+  <rect class="c-green" x="342" y="136" width="430" height="28" rx="5" />
+  <text class="monob" x="350" y="154">P1-P3 (3)</text>
+  <text class="monob" x="444" y="154">ACCEPT</text>
+  <text class="mono" x="548" y="154">{0},{1,3},{2},{4}  c=3</text>
+  <rect class="c-green" x="342" y="170" width="430" height="28" rx="5" />
+  <text class="monob" x="350" y="188">P0-P1 (4)</text>
+  <text class="monob" x="444" y="188">ACCEPT</text>
+  <text class="mono" x="548" y="188">{0,1,3},{2},{4}    c=7</text>
+  <rect class="c-green" x="342" y="204" width="430" height="28" rx="5" />
+  <text class="monob" x="350" y="222">P3-P4 (4)</text>
+  <text class="monob" x="444" y="222">ACCEPT</text>
+  <text class="mono" x="548" y="222">{0,1,3,4},{2}     c=11</text>
+  <rect class="c-red" x="342" y="238" width="430" height="28" rx="5" />
+  <text class="monob" x="350" y="256">P0-P3 (7)</text>
+  <text class="monob" x="444" y="256">SKIP</text>
+  <text class="mono" x="548" y="256">Same root -&gt; cycle</text>
+  <rect class="c-purple" x="342" y="272" width="430" height="28" rx="5" />
+  <text class="monob" x="350" y="290">P1-P2 (9)</text>
+  <text class="monob" x="444" y="290">ACCEPT</text>
+  <text class="mono" x="548" y="290">{0,1,2,3,4}       c=20</text>
+  <rect class="c-teal" x="342" y="314" width="430" height="54" rx="8" />
+  <text class="monob t-teal" x="354" y="336">Stop Early at n - 1 = 4 Accepted Edges</text>
+  <text class="small muted" x="354" y="356" font-size="12.4">Cut property guarantees each accepted edge is MST-optimal.</text>
+</svg>

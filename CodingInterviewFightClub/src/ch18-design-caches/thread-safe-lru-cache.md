@@ -5,25 +5,54 @@
 
 ## The Problem
 
-Make the [LRU cache](lru-cache.md) safe for **concurrent access**: many threads calling `get`/`put`/`remove` without corrupting state.
+Extend the [LRU cache](lru-cache.md) to support **concurrent access** so that multiple threads can invoke `get`, `put`, and `remove` safely without data races or structural corruption.
 
-- Constraints: generic `K, V`; shard count a power of 2.
+- Constraints: generic `K, V`; `shardCount` must be a power of 2.
 
-## Intuition — one lock serializes everything; *sharding* parallelizes
+<figure>
+<img src="../figures/ch18_thread_safe_lru_cache.svg" alt="Thread-Safe Sharded LRU Cache diagram"/>
+</figure>
 
-The naive fix — lock the whole cache — is correct but single-threaded in effect: every thread waits on one mutex. **Sharding** splits the cache into `shardCount` independent LRU caches, each with **its own lock**, and routes each key to one shard by hash. Concurrent accesses to *different* shards run in parallel; only same-shard accesses serialize.
+## Intuition: Sharding Eliminates Global Lock Contention
 
-**Why is the per-shard LRU unchanged?** Each shard is a complete little LRU cache (map + recency + capacity). The global capacity is split across shards (the repo distributes `totalCapacity / shardCount`, remainder to the first shards). The LRU semantics hold *within* a shard — which is the standard approximation: eviction is per-shard, not global.
+Wrapping a single LRU cache in one global mutex guarantees thread safety, but serializes every concurrent reader and writer behind one critical section. Even a `ReadWriteLock` fails to help LRU caches, because every `get(key)` mutates the doubly-linked list to refresh recency and therefore requires exclusive write-lock acquisition. Under $T$ concurrent cores, a single global lock collapses throughput to one thread at a time due to cache-line bouncing on the lock word.
 
-**The hash routing** (`shardOf`): `hashCode` spread (`h xor (h ushr 16)`) then masked by `shardCount - 1` — the mask works because the shard count is required to be a power of two. The spread step guards against weak hashCodes clustering (the same reason `HashMap` spreads hashes).
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why `removeEldestEntry` instead of manual eviction?** The repo's shard uses an *access-ordered* LinkedHashMap with `removeEldestEntry(size > maxCapacity)` — the map evicts automatically on the next insert past capacity. That's the [18.1](lru-cache.md) design in its most compact form, wrapped in a `ReentrantLock`.
+Lock striping (sharding) partitions the key space into $S = 2^k$ independent LRU shards, each owning a private `ReentrantLock` and local capacity slice $\lfloor C / S \rfloor$ (plus $1$ for the first $C \bmod S$ shards). Deterministic hash routing maps every key to exactly one shard, reducing lock contention probability by a factor of $S$ while keeping each shard's internal LRU invariants strictly isolated.
 
-## Approach 1 — One global lock (correct, serialized)
+</div>
 
-Lock every operation: safe but throughput collapses under contention.
+<figure>
+<img src="../figures/ch18_thread_safe_lru_cache_trace.svg" alt="Thread-Safe Sharded LRU Cache lock-striped request routing diagram"/>
+</figure>
 
-## Approach 2 — Sharded with per-shard locks (the repo's version, optimal for contention)
+The execution table below illustrates four concurrent threads issuing operations against a 4-shard cache (`totalCapacity = 8`, capacity 2 per shard):
+
+| Thread | Operation | Spread Hash Mask (`& 3`) | Target Lock | Concurrency Outcome |
+|---|---|---|---|---|
+| `T1` | `get("a")` | `0` | `Lock 0` | Acquires `Lock 0`, refreshes `"a"` |
+| `T2` | `put("b", 2)` | `2` | `Lock 2` | Executes in parallel with `T1` |
+| `T3` | `put("e", 5)` | `0` | `Lock 0` | Waits for `T1`, then updates Shard 0 |
+| `T4` | `get("d")` | `3` | `Lock 3` | Executes in parallel with `T1` and `T2` |
+
+**Hash routing (`shardOf`):** The key's hash code is spread via `h xor (h ushr 16)` and masked with `shardCount - 1`. Bitwise masking is valid because `shardCount` is constrained to a power of two, and the right-shift XOR mixes high-order bits into low-order bits to mitigate clustering from weak hash functions.
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+Two subtle constraints govern sharded caches: first, if `totalCapacity < shardCount`, integer division assigns `cap = 0` to the trailing shards, causing keys routed there to be immediately evicted; production configurations therefore require `totalCapacity >= shardCount`. Second, `size()` sums per-shard sizes sequentially without acquiring all locks simultaneously, so it returns a weakly consistent snapshot rather than a linearizable global count.
+
+</div>
+
+**Automatic eviction with `removeEldestEntry`:** In the JVM implementation, each shard delegates recency tracking and eviction to an access-ordered `LinkedHashMap` overriding `removeEldestEntry(size > maxCapacity)`, protected by a `ReentrantLock`.
+
+## Approach 1: Single Global Lock (Correct, Serialized)
+
+Guarding all operations with a single mutex preserves strict global LRU order, but throughput degrades rapidly under multi-threaded contention.
+
+## Approach 2: Sharded Cache with Per-Shard Locks (Optimal for Contention)
 
 ```kotlin
 import java.util.concurrent.locks.ReentrantLock
@@ -130,6 +159,7 @@ public class ShardedLruCache<K, V> {
 #include <list>
 #include <mutex>
 #include <unordered_map>
+#include <vector>
 
 template <typename K, typename V>
 class ShardedLruCache {
@@ -157,7 +187,7 @@ class ShardedLruCache {
             std::lock_guard<std::mutex> lock(mtx);
             auto it = map.find(key);
             if (it != map.end()) { it->second->second = value; touch(it); return; }
-            if ((int)map.size() == cap) {                       // evict the LRU (head)
+            if (static_cast<int>(map.size()) == cap) {          // evict the LRU (head)
                 map.erase(order.front().first);
                 order.pop_front();
             }
@@ -238,76 +268,246 @@ class _Shard:
 ```
 
 ```rust
-use std::collections::HashMap;
-use std::hash::Hash;
+// Idiomatic Rust (Arena / Simplified)
+use std::collections::{hash_map::DefaultHasher, HashMap};
+use std::hash::{Hash, Hasher};
 use std::sync::Mutex;
 
-struct ShardedLruCache<K: Hash + Eq + Clone, V: Clone> {
-    shards: Vec<Mutex<LruShard<K, V>>>,
+type NodeIndex = usize;
+
+struct Node<Key, Value> {
+    key: Key,
+    value: Value,
+    prev: Option<NodeIndex>,
+    next: Option<NodeIndex>,
 }
 
-struct LruShard<K: Hash + Eq + Clone, V: Clone> {
-    cap: usize,
-    order: Vec<K>,                                  // recency (front = LRU)
-    map: HashMap<K, (V, usize)>,                    // key -> (value, position in order)
+struct LruShard<Key, Value> {
+    map: HashMap<Key, NodeIndex>,
+    nodes: Vec<Node<Key, Value>>,
+    head: Option<NodeIndex>,
+    tail: Option<NodeIndex>,
+    capacity: usize,
 }
 
-impl<K: Hash + Eq + Clone, V: Clone> LruShard<K, V> {
-    fn get(&mut self, key: &K) -> Option<V> {
-        let (v, pos) = self.map.get(key)?;
-        let pos = *pos;
-        // move to the back (most recent): remove from order, re-push
-        self.order.remove(pos);
-        self.order.push(key.clone());
-        let last = self.order.len() - 1;
-        self.map.get_mut(key).unwrap().1 = last;
-        Some(v.clone())
+impl<Key, Value> LruShard<Key, Value>
+where
+    Key: Hash + Eq + Clone,
+    Value: Clone,
+{
+    fn with_capacity(capacity: usize) -> Self {
+        Self {
+            map: HashMap::with_capacity(capacity),
+            nodes: Vec::with_capacity(capacity),
+            head: None,
+            tail: None,
+            capacity,
+        }
     }
 
-    fn put(&mut self, key: K, value: V) {
-        if let Some(entry) = self.map.get_mut(&key) {
-            entry.0 = value;
-            let pos = entry.1;
-            self.order.remove(pos);
-            self.order.push(key.clone());
-            entry.1 = self.order.len() - 1;
+    fn get(&mut self, key: &Key) -> Option<Value> {
+        let index = *self.map.get(key)?;
+        self.detach(index);
+        self.push_front(index);
+        Some(self.nodes[index].value.clone())
+    }
+
+    fn put(&mut self, key: Key, value: Value) {
+        if self.capacity == 0 {
             return;
         }
-        if self.map.len() == self.cap {             // evict the LRU (front of order)
-            let lru = self.order.remove(0);
-            self.map.remove(&lru);
+        if let Some(&index) = self.map.get(&key) {
+            self.nodes[index].value = value;
+            self.detach(index);
+            self.push_front(index);
+            return;
         }
-        self.order.push(key.clone());
-        self.map.insert(key, (value, self.order.len() - 1));
+
+        let node = Node { key: key.clone(), value, prev: None, next: None };
+        let index = if self.nodes.len() < self.capacity {
+            self.nodes.push(node);
+            self.nodes.len() - 1
+        } else {
+            let Some(tail) = self.tail else { return };
+            self.detach(tail);
+            self.map.remove(&self.nodes[tail].key);
+            self.nodes[tail] = node;
+            tail
+        };
+
+        self.map.insert(key, index);
+        self.push_front(index);
+    }
+
+    fn detach(&mut self, index: NodeIndex) {
+        let Node { prev, next, .. } = self.nodes[index];
+        match prev {
+            Some(p) => self.nodes[p].next = next,
+            None => self.head = next,
+        }
+        match next {
+            Some(n) => self.nodes[n].prev = prev,
+            None => self.tail = prev,
+        }
+    }
+
+    fn push_front(&mut self, index: NodeIndex) {
+        self.nodes[index].prev = None;
+        self.nodes[index].next = self.head;
+        if let Some(old_head) = self.head {
+            self.nodes[old_head].prev = Some(index);
+        }
+        self.head = Some(index);
+        self.tail.get_or_insert(index);
     }
 }
 
-impl<K: Hash + Eq + Clone, V: Clone> ShardedLruCache<K, V> {
-    /// @param total_capacity total entries  @param shard_count power of 2
+struct ShardedLruCache<Key, Value> {
+    shards: Vec<Mutex<LruShard<Key, Value>>>,
+}
+
+impl<Key, Value> ShardedLruCache<Key, Value>
+where
+    Key: Hash + Eq + Clone,
+    Value: Clone,
+{
     fn new(total_capacity: usize, shard_count: usize) -> Self {
+        assert!(shard_count > 0 && shard_count.is_power_of_two(), "Shard count must be a power of 2");
         let base = total_capacity / shard_count;
         let rem = total_capacity % shard_count;
         let shards = (0..shard_count)
-            .map(|i| Mutex::new(LruShard { cap: base + (i < rem) as usize, order: Vec::new(), map: HashMap::new() }))
+            .map(|i| Mutex::new(LruShard::with_capacity(base + usize::from(i < rem))))
             .collect();
-        ShardedLruCache { shards }
+        Self { shards }
     }
 
-    fn shard_of(&self, key: &K) -> usize {
-        let mut h = std::collections::hash_map::DefaultHasher::new();
-        std::hash::Hash::hash(key, &mut h);
-        let h = std::hash::Hasher::finish(&h);
-        ((h ^ (h >> 16)) as usize) & (self.shards.len() - 1)   // power-of-2 mask
+    fn shard_of(&self, key: &Key) -> usize {
+        let mut hasher = DefaultHasher::new();
+        key.hash(&mut hasher);
+        let h = hasher.finish();
+        ((h ^ (h >> 16)) as usize) & (self.shards.len() - 1)
     }
 
-    fn get(&self, key: &K) -> Option<V> { self.shards[self.shard_of(key)].lock().unwrap().get(key) }
-    fn put(&self, key: K, value: V) { self.shards[self.shard_of(&key)].lock().unwrap().put(key, value) }
+    fn get(&self, key: &Key) -> Option<Value> {
+        self.shards[self.shard_of(key)].lock().ok()?.get(key)
+    }
+
+    fn put(&self, key: Key, value: Value) {
+        if let Ok(mut shard) = self.shards[self.shard_of(&key)].lock() {
+            shard.put(key, value);
+        }
+    }
 }
 ```
 
-## Dry run
+```rust
+// LeetCode Rust Signature
+use std::collections::{hash_map::DefaultHasher, HashMap};
+use std::hash::{Hash, Hasher};
+use std::sync::Mutex;
 
-**Input:** `ShardedLruCache(4, 2)` — two shards, capacity 2 each.
+type NodeIndex = usize;
+
+struct Node {
+    key: i32,
+    value: i32,
+    prev: Option<NodeIndex>,
+    next: Option<NodeIndex>,
+}
+
+struct Shard {
+    map: HashMap<i32, NodeIndex>,
+    nodes: Vec<Node>,
+    head: Option<NodeIndex>,
+    tail: Option<NodeIndex>,
+    capacity: usize,
+}
+
+impl Shard {
+    fn new(capacity: usize) -> Self {
+        Self { map: HashMap::with_capacity(capacity), nodes: Vec::with_capacity(capacity), head: None, tail: None, capacity }
+    }
+
+    fn get(&mut self, key: i32) -> i32 {
+        let Some(&i) = self.map.get(&key) else { return -1 };
+        self.detach(i);
+        self.push_front(i);
+        self.nodes[i].value
+    }
+
+    fn put(&mut self, key: i32, value: i32) {
+        if self.capacity == 0 { return; }
+        if let Some(&i) = self.map.get(&key) {
+            self.nodes[i].value = value;
+            self.detach(i);
+            self.push_front(i);
+            return;
+        }
+        let node = Node { key, value, prev: None, next: None };
+        let i = if self.nodes.len() < self.capacity {
+            self.nodes.push(node);
+            self.nodes.len() - 1
+        } else {
+            let Some(t) = self.tail else { return };
+            self.detach(t);
+            self.map.remove(&self.nodes[t].key);
+            self.nodes[t] = node;
+            t
+        };
+        self.map.insert(key, i);
+        self.push_front(i);
+    }
+
+    fn detach(&mut self, i: NodeIndex) {
+        let Node { prev, next, .. } = self.nodes[i];
+        match prev { Some(p) => self.nodes[p].next = next, None => self.head = next }
+        match next { Some(n) => self.nodes[n].prev = prev, None => self.tail = prev }
+    }
+
+    fn push_front(&mut self, i: NodeIndex) {
+        self.nodes[i].prev = None;
+        self.nodes[i].next = self.head;
+        if let Some(h) = self.head { self.nodes[h].prev = Some(i); }
+        self.head = Some(i);
+        self.tail.get_or_insert(i);
+    }
+}
+
+struct ThreadSafeLruCache {
+    shards: Vec<Mutex<Shard>>,
+}
+
+impl ThreadSafeLruCache {
+    fn new(total_capacity: i32, shard_count: i32) -> Self {
+        let total = total_capacity.max(0) as usize;
+        let count = shard_count.max(1) as usize;
+        let (base, rem) = (total / count, total % count);
+        let shards = (0..count).map(|i| Mutex::new(Shard::new(base + usize::from(i < rem)))).collect();
+        Self { shards }
+    }
+
+    fn shard_of(&self, key: i32) -> usize {
+        let mut h = DefaultHasher::new();
+        key.hash(&mut h);
+        let v = h.finish();
+        ((v ^ (v >> 16)) as usize) & (self.shards.len() - 1)
+    }
+
+    fn get(&self, key: i32) -> i32 {
+        self.shards[self.shard_of(key)].lock().map(|mut s| s.get(key)).unwrap_or(-1)
+    }
+
+    fn put(&self, key: i32, value: i32) {
+        if let Ok(mut s) = self.shards[self.shard_of(key)].lock() {
+            s.put(key, value);
+        }
+    }
+}
+```
+
+## Dry Run
+
+**Input:** `ShardedLruCache(4, 2)` (two shards, capacity 2 each).
 
 ```
 capacity split: base = 2, rem = 0 -> shard 0: cap 2, shard 1: cap 2.
@@ -318,27 +518,27 @@ put("c",3): shard 0 (say).  shard0 = {a:1, c:3}
 put("d",4): shard 1.  shard1 = {b:2, d:4}
 get("a"):   shard 0: move a to tail.  shard0 order = {c, a}.  -> 1
 put("e",5): shard 0 -> at cap (2) -> evict the LRU = c.  shard0 = {a:1, e:5}
-get("c"):   -1 (evicted from its shard) ✓
+get("c"):   -1 (evicted from its shard)
 ```
 
-The concurrency property is structural: `get("a")` and `get("b")` touch *different shards* (0 and 1), so their locks never contend — two threads can serve both simultaneously. Only keys landing in the same shard serialize. The per-shard LRU is exact; the *global* LRU is approximated by the hash split.
+Concurrency follows from structural partitioning: `get("a")` and `get("b")` address distinct shards (0 and 1), so their locks never contend and two threads serve both requests concurrently. Only keys hashing to the same shard serialize. Each shard enforces exact local LRU, while the combined cache approximates global LRU.
 
 ## Complexity
 
-**Time.** O(1) per operation (hash + lock + list moves):
+**Time.** Constant work per operation (hash computation, lock acquisition, and $O(1)$ map/list update):
 
 $$
 T(n) = O(1) \text{ per operation}
 $$
 
-**Space.** Total capacity across shards:
+**Space.** Total capacity distributed across all shards:
 
 $$
 S = O(\text{capacity})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **LRU Cache** ([18.1](lru-cache.md)) — the single-threaded base design this page shards.
-- **ConcurrentHashMap-based LRU** — the lock-free alternative: per-bucket concurrency via `ConcurrentHashMap`'s internal locking.
-- **Interview follow-up:** "Why does the shard count need to be a power of two?" The routing uses a mask (`hash & (shardCount - 1)`) — valid only when `shardCount - 1` is all-ones below the top bit, i.e., when `shardCount` is a power of two. A modulo would work for any count but costs a division; the mask is the constant-time form.
+- **LRU Cache** ([18.1](lru-cache.md)): The single-threaded structure partitioned by this design.
+- **ConcurrentHashMap-based LRU**: An alternative relying on per-bucket striping inside a concurrent map, paired with approximate eviction (such as Caffeine's Window-TinyLFU).
+- **Interview follow-up:** *Why must `shardCount` be a power of two?* Routing computes `hash & (shardCount - 1)`, which produces a uniform bitmask index only when `shardCount - 1` consists of contiguous low-order 1-bits. General modulo arithmetic works for arbitrary counts but requires an integer division instruction.

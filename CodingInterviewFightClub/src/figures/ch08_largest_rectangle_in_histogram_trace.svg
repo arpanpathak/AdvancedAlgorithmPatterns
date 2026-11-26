@@ -1,0 +1,135 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" width="800" height="420" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Largest Rectangle in Histogram: Pop-Time Boundary Resolution">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #1B1F27; }
+    .paper { fill: #FFFFFF; }
+    .frame { fill: #FFFFFF; stroke: #DCE0E7; stroke-width: 1.2; }
+    .card { fill: #FFFFFF; }
+    .hair { stroke: #DCE0E7; stroke-width: 1.2; fill: none; }
+    .muted { fill: #566070; }
+    .ink { fill: #1B1F27; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #566070; }
+    .c-blue { fill: #E6EFFD; }
+    .m-blue { fill: #C7DBFA; }
+    .a-blue { fill: #1A5FC4; }
+    .t-blue { fill: #1A5FC4; }
+    .w-blue { stroke: #1A5FC4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #1A5FC4; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #1A5FC4; stroke-width: 1.4; }
+    .c-green { fill: #E2F4E7; }
+    .m-green { fill: #BEE5C9; }
+    .a-green { fill: #1B7A3A; }
+    .t-green { fill: #1B7A3A; }
+    .w-green { stroke: #1B7A3A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #1B7A3A; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #1B7A3A; stroke-width: 1.4; }
+    .c-amber { fill: #FFF1D9; }
+    .m-amber { fill: #FFDDA1; }
+    .a-amber { fill: #9A5600; }
+    .t-amber { fill: #9A5600; }
+    .w-amber { stroke: #9A5600; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #9A5600; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #9A5600; stroke-width: 1.4; }
+    .c-red { fill: #FDE8E4; }
+    .m-red { fill: #F8C8BF; }
+    .a-red { fill: #BF3620; }
+    .t-red { fill: #BF3620; }
+    .w-red { stroke: #BF3620; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #BF3620; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #BF3620; stroke-width: 1.4; }
+    .c-purple { fill: #EFE9FC; }
+    .m-purple { fill: #D9CDF8; }
+    .a-purple { fill: #6240C4; }
+    .t-purple { fill: #6240C4; }
+    .w-purple { stroke: #6240C4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #6240C4; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #6240C4; stroke-width: 1.4; }
+    .c-teal { fill: #DDF3F1; }
+    .m-teal { fill: #B3E3DE; }
+    .a-teal { fill: #0E7168; }
+    .t-teal { fill: #0E7168; }
+    .w-teal { stroke: #0E7168; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #0E7168; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #0E7168; stroke-width: 1.4; }
+    .c-gray { fill: #EEF0F4; }
+    .m-gray { fill: #D9DDE5; }
+    .a-gray { fill: #566070; }
+    .t-gray { fill: #566070; }
+    .w-gray { stroke: #566070; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #566070; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #566070; stroke-width: 1.4; }
+    .c-wire { fill: #EEF0F4; }
+    .m-wire { fill: #D9DDE5; }
+    .a-wire { fill: #5B6676; }
+    .t-wire { fill: #5B6676; }
+    .w-wire { stroke: #5B6676; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #5B6676; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #5B6676; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="418" rx="12" />
+  <text class="title" x="28" y="34">Largest Rectangle in Histogram: Pop-Time Boundary Resolution</text>
+  <text class="sub" x="28" y="54">Tracing heights = [2, 1, 5, 6, 2, 3] with trailing sentinel 0 to resolve maximal spans</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="92">Histogram Bars &amp; Maximal Span at Pop of Index 2 (h = 5)</text>
+  <rect class="c-green" x="139" y="148" width="106" height="110" rx="6" opacity="0.65" />
+  <rect class="c-gray" x="34" y="214" width="46" height="44" rx="5" />
+  <text class="monob" x="57" y="208" text-anchor="middle">2</text>
+  <text class="small muted" x="57" y="276" text-anchor="middle">0</text>
+  <rect class="m-amber" x="88" y="236" width="46" height="22" rx="5" />
+  <text class="monob" x="111" y="230" text-anchor="middle">1</text>
+  <text class="small muted" x="111" y="276" text-anchor="middle">1</text>
+  <rect class="m-blue" x="142" y="148" width="46" height="110" rx="5" />
+  <text class="monob" x="165" y="149.0" text-anchor="middle">5</text>
+  <text class="small muted" x="165" y="276" text-anchor="middle">2</text>
+  <rect class="m-blue" x="196" y="126" width="46" height="132" rx="5" />
+  <text class="monob" x="219" y="120" text-anchor="middle">6</text>
+  <text class="small muted" x="219" y="276" text-anchor="middle">3</text>
+  <rect class="m-red" x="250" y="214" width="46" height="44" rx="5" />
+  <text class="monob" x="273" y="208" text-anchor="middle">2</text>
+  <text class="small muted" x="273" y="276" text-anchor="middle">4</text>
+  <rect class="c-gray" x="304" y="192" width="46" height="66" rx="5" />
+  <text class="monob" x="327" y="186" text-anchor="middle">3</text>
+  <text class="small muted" x="327" y="276" text-anchor="middle">5</text>
+  <rect class="c-gray" x="358" y="254" width="46" height="4" rx="5" />
+  <text class="monob" x="381" y="248" text-anchor="middle">0</text>
+  <text class="small muted" x="381" y="276" text-anchor="middle">6 (s)</text>
+  <text class="small t-amber" x="111" y="294" text-anchor="middle">L = 1</text>
+  <text class="small t-red" x="273" y="294" text-anchor="middle">R = 4</text>
+  <text class="monob t-green" x="192" y="134.5" text-anchor="middle">Area = 5 x (4 - 1 - 1) = 10</text>
+  <text class="monob t-purple" x="446" y="92">Monotonic Increasing Stack Snapshots</text>
+  <rect class="c-blue" x="446" y="106" width="326" height="38" rx="8" />
+  <text class="monob t-blue" x="456" y="122">i = 3 (h=6)</text>
+  <text class="monob" x="572" y="122">[1, 2, 3]</text>
+  <text class="small muted" x="456" y="138">heights [1, 5, 6], push 3</text>
+  <rect class="c-green" x="446" y="152" width="326" height="38" rx="8" />
+  <text class="monob t-green" x="456" y="168">i = 4 (h=2)</text>
+  <text class="monob" x="572" y="168">pop 3 -&gt; 6x1=6</text>
+  <text class="small muted" x="456" y="184">pop 2 -&gt; 5x2=10 (max)</text>
+  <rect class="c-amber" x="446" y="198" width="326" height="38" rx="8" />
+  <text class="monob t-amber" x="456" y="214">i = 4 after</text>
+  <text class="monob" x="572" y="214">[1, 4]</text>
+  <text class="small muted" x="456" y="230">heights [1, 2], push 4</text>
+  <rect class="c-purple" x="446" y="244" width="326" height="38" rx="8" />
+  <text class="monob t-purple" x="456" y="260">i = 6 (h=0)</text>
+  <text class="monob" x="572" y="260">pop 5, 4, 1</text>
+  <text class="small muted" x="456" y="276">areas: 3x1, 2x4=8, 1x6=6</text>
+  <rect class="c-gray" x="28" y="314" width="744" height="84" rx="10" />
+  <text class="monob t-blue" x="46" y="338">Boundary Resolution Invariant</text>
+  <text class="mono muted" x="46" y="360">When bar i pops top p: R = i is the first strictly shorter bar to the right; L = new stack.top</text>
+  <text class="mono muted" x="46" y="382">is the first shorter bar to the left (or -1 if empty). Width = R - L - 1; sentinel 0 flushes all.</text>
+</svg>

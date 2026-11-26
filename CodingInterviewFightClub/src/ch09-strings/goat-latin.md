@@ -1,13 +1,17 @@
 # 9.18 Goat Latin
 
-> **Source**: [`src/main/kotlin/string/GoatLatin.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/GoatLatin.kt)
-> **Pattern**: word transform · **Core page**
+> **Source:** [`src/main/kotlin/string/GoatLatin.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/GoatLatin.kt)
+> **Pattern:** word transform · **Core page**
 
 ## The Problem
 
-Transform each word: vowel-start → append "ma"; consonant-start → move the first letter to the end + "ma"; append `a` × (index+1).
+Given a sentence of space-separated words, transform each word according to the following rules:
 
-- Constraints: words ≤ 150; lowercase/uppercase.
+1. If the word begins with a vowel (`a`, `e`, `i`, `o`, `u`, case-insensitive), append `"ma"` to the end of the word.
+2. If the word begins with a consonant, move the first letter to the end of the word and append `"ma"`.
+3. Append `'a'` repeated `index + 1` times, where `index` is the 0-based position of the word in the sentence.
+
+- Constraints: at most $150$ characters; English uppercase and lowercase letters separated by single spaces.
 
 ## Examples
 
@@ -15,7 +19,21 @@ Transform each word: vowel-start → append "ma"; consonant-start → move the f
 Input:  sentence = "I speak Goat Latin"   -> Output: "Imaa peaksmaaa oatGmaaaa atinLmaaaaa"
 ```
 
-## Intuition — split, transform, rejoin with the per-word `a` count
+<figure>
+<img src="../figures/ch09_goat_latin.svg" alt="Goat Latin diagram"/>
+</figure>
+
+## Intuition: Indexed Split, Transform, and Join
+
+A naive baseline builds the transformed sentence by repeatedly concatenating each converted word onto an immutable result string (`result = result + " " + transformed`). Because each concatenation copies the entire accumulated prefix, building $w$ words incurs $\Theta(w \cdot |O|)$ character copies where $|O|$ is the output length. In addition, checking only lowercase vowels (`"aeiou"`) misclassifies capitalized vowel-initial words such as `"I"` or `"Apple"`, moving their leading vowel to the end.
+
+Because words are delimited by single spaces and each word's output depends solely on its own characters and its 0-based word index $i \in \{0, \dots, w - 1\}$, the sentence transformation decomposes into $w$ independent word morphisms:
+
+$$
+f_i(W_i) = \text{stem}(W_i) \mathbin{\Vert} \text{"ma"} \mathbin{\Vert} \text{'a'}^{i + 1}
+$$
+
+where $\text{stem}(W_i) = W_i$ if $W_i[0]$ is a vowel (case-insensitive) and $\text{stem}(W_i) = W_i[1..] \mathbin{\Vert} W_i[0]$ otherwise. The exact output length is $|S| + 2w + \frac{w(w + 1)}{2}$, so any algorithm requires $\Omega(|S| + w^2)$ time to write the result. Splitting the sentence on spaces and mapping each indexed word with an $O(1)$ vowel-set lookup achieves this output-sensitive lower bound:
 
 ```kotlin
 return sentence.split(" ").mapIndexed { index, word ->
@@ -27,9 +45,32 @@ return sentence.split(" ").mapIndexed { index, word ->
 }.joinToString(" ")
 ```
 
-The index IS the `a`-count — one pass, no bookkeeping.
+Because the 0-based word index directly determines the number of trailing `'a'` characters (`index + 1`), the transformation requires a single linear pass over the words with no auxiliary state.
 
-## Approach 1 — Transform map (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Tokenizing on spaces decomposes Goat Latin conversion into $w$ independent indexed morphisms $f_i(W_i) = \text{stem}(W_i) \mathbin{\Vert} \text{"ma"} \mathbin{\Vert} \text{'a'}^{i+1}$. Using an $O(1)$ case-insensitive vowel set and joining once achieves optimal output-sensitive complexity $O(|S| + w^2)$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+The vowel set must contain both lowercase and uppercase letters (`a, e, i, o, u, A, E, I, O, U`); omitting uppercase vowels misroutes words such as `"I"` into the consonant branch. For single-letter consonant words such as `"b"`, slicing `word.substring(1)` safely yields `""`, whereas indexing `word[1]` directly raises an out-of-bounds error.
+
+</div>
+
+The following table traces the indexed word transformations for `sentence = "I speak Goat Latin"`:
+
+| `index` | `word` | `word[0]` class | `stem(word)` | Suffix (`"ma"` + `'a'` $\times (\text{index} + 1)$) | Transformed word |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `0` | `"I"` | Vowel (`'I'`) | `"I"` | `"maa"` | `"Imaa"` |
+| `1` | `"speak"` | Consonant (`'s'`) | `"peaks"` | `"maaa"` | `"peaksmaaa"` |
+| `2` | `"Goat"` | Consonant (`'G'`) | `"oatG"` | `"maaaa"` | `"oatGmaaaa"` |
+| `3` | `"Latin"` | Consonant (`'L'`) | `"atinL"` | `"maaaaa"` | `"atinLmaaaaa"` |
+
+## Approach 1: Indexed Word Transformation (Optimal)
 
 ```kotlin
 class GoatLatin {
@@ -144,14 +185,15 @@ impl Solution {
             .split_whitespace()
             .enumerate()
             .map(|(i, word)| {
-                let mut w = word.to_string();
-                if !is_vowel(w.chars().next().unwrap()) {
-                    let first = w.remove(0);
-                    w.push(first);
-                }
-                w.push_str("ma");
-                w.push_str(&"a".repeat(i + 1));
-                w
+                let mut chars = word.chars();
+                let mut out = match chars.next() {
+                    Some(first) if is_vowel(first) => word.to_string(),
+                    Some(first) => format!("{}{}", chars.as_str(), first),
+                    None => String::new(),
+                };
+                out.push_str("ma");
+                out.push_str(&"a".repeat(i + 1));
+                out
             })
             .collect::<Vec<_>>()
             .join(" ")
@@ -159,7 +201,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `"I speak Goat Latin"`.
 
@@ -173,18 +215,18 @@ Output: "Imaa peaksmaaa oatGmaaaa atinLmaaaaa" ✓
 
 ## Complexity
 
-**Time.** Each char touched once:
+**Time.** Each character in the input and generated output is processed once. For an input of length $n$ containing $w$ words, the trailing `'a'` suffixes contribute $\sum_{i=1}^{w} i = O(w^2)$ characters, which is $O(n^2)$ in the worst case and $O(n)$ relative to output size:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The output:
+**Space.** Proportional to the constructed output string:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why does the `a`-count use the word index?" The rule is `a` repeated `wordIndex + 1` times — the 0-based enumerate index IS the repeat count, no separate counter needed.
+- **Analysis question:** *Why does the trailing `'a'` count use the word index?* The specification requires appending `'a'` repeated `wordIndex + 1` times for the 0-based word index; iterating with an index eliminates the need for a separate counter variable.

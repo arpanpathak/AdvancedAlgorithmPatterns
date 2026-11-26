@@ -5,13 +5,13 @@
 
 ## The Problem
 
-Design a structure initialized with an array of positive weights `w`. `pickIndex()` must return a random index `i` with probability proportional to `w[i]`:
+Design a data structure initialized with an array of positive weights `w`. The method `pickIndex()` must return a random index `i` with probability proportional to `w[i]`:
 
 $$
 P(i) = \frac{w[i]}{\sum_j w[j]}
 $$
 
-- Constraints: $1 \le w.length \le 10^4$, $1 \le w[i] \le 10^5$, many calls to `pickIndex`.
+- Constraints: $1 \le w.\text{length} \le 10^4$, $1 \le w[i] \le 10^5$, and repeated calls to `pickIndex`.
 
 ## Examples
 
@@ -20,9 +20,15 @@ w = [1, 3]
 P(0) = 1/4, P(1) = 3/4.  pickIndex() should return 1 about 75% of the time.
 ```
 
-## Intuition — the "roulette wheel" made of line segments
+<figure>
+<img src="../figures/ch01_random_pick_with_weight.svg" alt="Random Pick With Weight diagram"/>
+</figure>
 
-Draw each weight as a segment on a number line: weight 1 occupies `[0, 1)`, weight 3 occupies `[1, 4)`. Pick a uniform random point in `[0, total)`. The segment that contains the point is your answer:
+## Intuition: Partitioning a Number Line into Weighted Segments
+
+A direct expansion strategy allocates an array of length $W = \sum_i w[i]$ containing $w[i]$ copies of index $i$ and samples uniformly from it in $O(1)$ time. When $n = 10^4$ and $w[i] = 10^5$, however, $W$ reaches $10^9$ entries, requiring gigabytes of memory and making explicit materialization infeasible. Conversely, drawing a uniform integer $r \in [0, W)$ and subtracting `w[i]` sequentially takes $O(1)$ space but degrades each `pickIndex()` query to $O(n)$ time.
+
+Representing the weights as **contiguous half-open intervals** on the integer number line $[0, W)$ achieves both $O(n)$ space and $O(\log n)$ query time. For `w = [1, 3]`, index `0` owns `[0, 1)` (length 1) and index `1` owns `[1, 4)` (length 3):
 
 ```
 w = [1, 3]     total = 4
@@ -31,15 +37,31 @@ w = [1, 3]     total = 4
     ^ random point -> index 1
 ```
 
-The **prefix sums** `[1, 4]` record the *right ends* of the segments. Finding which segment contains `r` = "find the first prefix sum `> r`" — and because prefix sums are **sorted**, that's a binary search. 
+The **prefix sums** $P[i] = \sum_{j=0}^{i} w[j]$ record the exclusive right endpoints of these segments. Because every weight $w[i] \ge 1$ is strictly positive, the prefix-sum array $P$ is **strictly increasing**. Sampling a uniform integer $r \in [0, W)$ and mapping it to its owning segment reduces to finding the smallest index $i$ such that $P[i] > r$:
 
-Careful with the boundary convention: `Random.nextInt(total)` returns $r \in [0, total)$ (exclusive of total). With prefix `P = [1, 4]`, the condition `P[mid] > r` (strictly greater) maps:
-- $r \in [0, 1)$ → first prefix > r is `1` → index 0 (segment 0, length 1) ✓
-- $r \in [1, 4)$ → first prefix > r is `4` → index 1 (segment 1, length 3) ✓
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-This is **Template A** ([1.0](pattern-primer.md)) — "first true" for the predicate `prefix[mid] > r`.
+The discrete cumulative distribution function <code>P[i] = sum(w[0..i])</code> maps index <code>i</code> to the half-open interval <code>[P[i - 1], P[i])</code> of exact width <code>w[i]</code>. Because <code>P</code> is strictly increasing, locating the unique segment containing a uniform draw <code>r in [0, total)</code> is a Template A upper-bound search for the first index satisfying <code>P[mid] &gt; r</code> in <code>O(log n)</code> time.
 
-## Approach — prefix sums + binary search
+</div>
+
+The table below illustrates the prefix-sum interval partition and binary search mapping for `w = [1, 3, 2]` (`prefixSum = [1, 4, 6]`, `total = 6`):
+
+| Index `i` | Weight `w[i]` | `prefixSum[i]` | Owned interval `[P[i-1], P[i])` | Matching draws `r` | Exact probability |
+|---|---|---|---|---|---|
+| `0` | `1` | `1` | `[0, 1)` | `{0}` | `1 / 6` |
+| `1` | `3` | `4` | `[1, 4)` | `{1, 2, 3}` | `3 / 6` |
+| `2` | `2` | `6` | `[4, 6)` | `{4, 5}` | `2 / 6` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Align the random draw range with the inequality operator strictly. When drawing <code>r</code> uniformly from <code>[0, total)</code> (0-indexed), the predicate must be strict (<code>prefixSum[mid] &gt; r</code>) so that <code>r = P[i]</code> belongs to segment <code>i + 1</code> rather than segment <code>i</code>. If instead <code>r</code> were drawn from <code>[1, total]</code> (1-indexed), the predicate would change to non-strict (<code>prefixSum[mid] &gt;= r</code>). Mixing 0-indexed draws with <code>&gt;=</code> skews probabilities by one unit at every boundary.
+
+</div>
+
+## Approach: Prefix Sums with Binary Search
 
 ```kotlin
 /**
@@ -191,19 +213,20 @@ struct Solution {
 impl Solution {
     /// @param w the positive weights; index i must be picked with probability w[i] / sum(w)
     fn new(w: Vec<i32>) -> Self {
-        let mut prefix_sum = Vec::with_capacity(w.len());
-        let mut acc = 0;
-        for weight in w {
-            acc += weight;
-            prefix_sum.push(acc);
-        }
-        let total = acc;
+        let prefix_sum: Vec<i32> = w
+            .into_iter()
+            .scan(0, |acc, weight| {
+                *acc += weight;
+                Some(*acc)
+            })
+            .collect();
+        let total = prefix_sum.last().map_or(0, |&v| v);
         Self { prefix_sum, total }
     }
 
     /// @return a random index i with probability proportional to w[i]
     fn pick_index(&self) -> i32 {
-        let r = rand::thread_rng().gen_range(0..self.total);   // [0, total)
+        let r = rand::thread_rng().gen_range(0..self.total); // [0, total)
         let (mut start, mut end) = (0usize, self.prefix_sum.len());
         while start < end {
             let mid = start + (end - start) / 2;
@@ -218,13 +241,13 @@ impl Solution {
 }
 ```
 
-> **Rust note:** requires the `rand` crate. The code above uses `gen_range(0..self.total)` which matches `nextInt(total)`'s exclusive-upper-bound semantics exactly.
+> **Rust note:** This implementation requires the `rand` crate. Calling `gen_range(0..self.total)` matches the exclusive upper bound semantics of `nextInt(total)`.
 
-## Dry run
+## Dry Run
 
-**Input:** `w = [1, 3]` → `prefixSum = [1, 4]`, `total = 4`.
+**Input:** `w = [1, 3]`, yielding `prefixSum = [1, 4]` and `total = 4`.
 
-Say the RNG draws `r = 2`:
+Suppose the random number generator draws `r = 2`:
 
 ```
 start=0  end=2  mid=1  prefix[1]=4 > 2 -> end=1
@@ -232,29 +255,29 @@ start=0  end=1  mid=0  prefix[0]=1 > 2? NO -> start=1
 start=1  end=1  -> return 1 ✓   (segment 1, which spans [1, 4))
 ```
 
-Now enumerate **all** four possible draws to see the distribution:
+Enumerating all four possible draws confirms the exact distribution:
 
-| r | prefix[0]=1 > r? | first prefix > r | returned index |
+| `r` | `prefix[0] = 1 > r`? | First prefix `> r` | Returned index |
 |---|---|---|---|
 | 0 | yes | 1 | 0 |
 | 1 | no | 4 | 1 |
 | 2 | no | 4 | 1 |
 | 3 | no | 4 | 1 |
 
-Index 0 is returned for exactly 1 of 4 draws; index 1 for 3 of 4 — **exactly the weights**. The roulette wheel is exact.
+Index `0` is returned for 1 of the 4 equiprobable draws, and index `1` for 3 of the 4 draws, matching the target weights exactly.
 
 ## Complexity
 
-**Construction:** one pass to build prefix sums — $O(n)$ time, $O(n)$ space.
+**Construction:** A single linear pass builds the prefix-sum array in $O(n)$ time and $O(n)$ space.
 
-**pickIndex:** one halving search over $n$ prefix entries:
+**`pickIndex`:** Each query performs one binary search over $n$ prefix entries:
 
 $$
 T_{\text{pick}} = O(\log n), \qquad S = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Random Pick Index** (streaming version) — reservoir sampling, when the array is too big to prefix-sum; see `src/main/kotlin/probability/`.
-- **Interview follow-up:** "Why `nextInt(total)` and not `nextInt(total + 1)`?" The exclusive bound keeps `r` inside `[0, total)`, matching the segment layout `[prefix[i-1], prefix[i])`; an inclusive bound would need an extra case for `r == total`.
-- **Interview follow-up:** "What if weights are huge (sum overflows Int)?" Use `Long` prefix sums — the binary search is unchanged; the overflow is the only thing that breaks, and it breaks at construction, not at pick time.
+- **Random Pick Index (streaming version):** Uses reservoir sampling when the input stream is too large to materialize a prefix-sum array (see [`src/main/kotlin/probability/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/probability/)).
+- **Interview follow-up:** "Why use `nextInt(total)` rather than `nextInt(total + 1)`?" The exclusive upper bound restricts `r` to `[0, total)`, aligning with the half-open intervals `[prefix[i - 1], prefix[i])`. An inclusive bound would introduce an extra boundary case when `r == total`.
+- **Interview follow-up:** "What if the weights are large enough for their sum to overflow a 32-bit integer?" Store prefix sums in 64-bit integers (`Long`, `i64`, `long long`). The binary search logic remains identical, since overflow occurs during construction rather than during lookup.

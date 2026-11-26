@@ -5,20 +5,26 @@
 
 ## The Problem
 
-Taps at positions 0..n, each waters `[i - ranges[i], i + ranges[i]]`. Min taps to cover `[0, n]`.
+A one-dimensional garden spans the closed interval $[0, n]$ on the real line, with $n + 1$ taps positioned at integer coordinates $0, 1, \dots, n$. Given an integer array `ranges` of length $n + 1$, opening the tap at coordinate $i$ waters the closed subinterval $[i - \text{ranges}[i],\, i + \text{ranges}[i]]$. The objective is to determine the minimum number of taps that must be opened to water the entire garden $[0, n]$, or to return $-1$ if complete coverage is impossible.
 
-- Constraints: n ≤ 10⁴.
+- Constraints: $1 \le n \le 10^4$, $\text{ranges.length} = n + 1$, and $0 \le \text{ranges}[i] \le 100$.
 
 ## Examples
 
 ```
-Input:  n = 5, ranges = [3,4,1,1,0,0]   -> Output: 1   (tap 1 covers 0..5)
+Input:  n = 5, ranges = [3,4,1,1,0,0]   -> Output: 1   (tap 1 covers [0, 5])
 Input:  n = 3, ranges = [0,0,0,0]       -> Output: -1
 ```
 
-## Intuition — the [11.2](../ch11-greedy/jump-game-ii.md) greedy, on coverage intervals
+<figure>
+<img src="../figures/ch02_minimum_number_of_taps.svg" alt="Minimum Number Of Taps To Water The Garden diagram"/>
+</figure>
 
-Each tap is an interval `[left, right]`. Track `maxReach[left] = max right` — the farthest any tap starting at `left` reaches. Then the **minimum number of intervals covering [0, n]** is the jump-game-II frontier sweep:
+## Intuition: Interval Covering via the Jump-Game Frontier
+
+Each tap $i$ induces a clamped coverage interval $[\ell_i, r_i]$, where $\ell_i = \max(0, i - \text{ranges}[i])$ and $r_i = \min(n, i + \text{ranges}[i])$. Because every interval beginning at the same left endpoint $\ell$ is completely dominated by the interval with the largest right endpoint, the entire collection of taps collapses into a single reach table `maxReach`, where `maxReach[l]` stores the maximum right endpoint $r$ achievable by any tap whose left boundary is $\ell$.
+
+Once transformed into `maxReach`, selecting the minimum number of intervals covering $[0, n]$ reduces directly to the breadth-first frontier sweep of [Jump Game II](../ch11-greedy/jump-game-ii.md):
 
 ```kotlin
 val maxReach = IntArray(n + 1) { it }
@@ -44,15 +50,15 @@ for (i in 0 until n) {
 return -1
 ```
 
-**Why is this the minimum?** At each frontier boundary, taking the tap that extends coverage farthest is optimal (exchange argument — any other choice covers no more). The [11.2](../ch11-greedy/jump-game-ii.md) layer logic: `taps++` exactly when the current coverage ends.
+**Optimality via Exchange Argument.** Let `currEnd` denote the rightmost coordinate reachable using the currently committed `taps` intervals, and let `farthest` track $\max_{0 \le k \le i} \text{maxReach}[k]$ as the sweep advances to `currEnd`. Whenever the scan reaches the frontier boundary $i = \text{currEnd}$, at least one additional tap starting at or before `currEnd` must be chosen to extend coverage beyond `currEnd`. By a standard greedy exchange argument, selecting the tap that attains `farthest` dominates every alternative choice: any optimal solution that selects a tap reaching some $r < \text{farthest}$ can substitute the tap reaching `farthest` without reducing covered coordinates or increasing the tap count. If `farthest <= i` at the boundary, no tap bridges past coordinate $i$, which certifies an unbridgeable dry gap and yields $-1$.
 
-**Why `maxReach[left]` and not a sorted interval list?** All taps with the same left bound: only the farthest right matters (it dominates). The array collapses the intervals into the jump-game's "max jump from position i".
+**Dominance Compression into `maxReach`.** Sorting intervals by left endpoint would require $O(n \log n)$ time. Because all left endpoints lie in the bounded integer domain $\{0, 1, \dots, n\}$, bucket-collapsing intervals by $\ell_i$ and retaining only $\max r_i$ preserves optimality while reducing preprocessing to $O(n)$.
 
-## Approach 1 — DP over positions (O(n²))
+## Approach 1: Dynamic Programming over Coordinates ($O(n^2)$)
 
-`dp[i]` = min taps to cover [0, i]: correct, slower.
+A dynamic programming formulation defines $\text{dp}[x]$ as the minimum number of taps required to water the prefix $[0, x]$, initialized with $\text{dp}[0] = 0$ and $\text{dp}[x] = \infty$ for $x > 0$. For each tap with clamped interval $[\ell_i, r_i]$, every coordinate $x \in [\ell_i + 1, r_i]$ can be updated via $\text{dp}[x] = \min(\text{dp}[x], \text{dp}[\ell_i] + 1)$. Although straightforward, updating all coordinates inside each tap's span incurs $O(n \cdot R)$ time, where $R = \max_i \text{ranges}[i]$, or $O(n^2)$ in the general unbounded-range setting.
 
-## Approach 2 — Frontier greedy (the repo's version, optimal)
+## Approach 2: Frontier Greedy Sweep (Optimal)
 
 ```kotlin
 class MinimumNumberOfTapsToWaterGarden {
@@ -215,36 +221,43 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `n = 5, ranges = [3,4,1,1,0,0]`.
+**Input:** `n = 5, ranges = [3, 4, 1, 1, 0, 0]`.
 
 ```
-maxReach: tap0: [0,3] -> maxReach[0]=3.  tap1: [0,5] -> maxReach[0]=5.  tap2: [1,3] -> maxReach[1]=3.
-          tap3: [2,4] -> maxReach[2]=4.  tap4: [4,4].  tap5: [5,5].
-maxReach = [5,3,4,4,4,5]
+Clamped intervals and maxReach updates:
+  tap 0: [0, 3] -> maxReach[0] = 3
+  tap 1: [0, 5] -> maxReach[0] = 5
+  tap 2: [1, 3] -> maxReach[1] = 3
+  tap 3: [2, 4] -> maxReach[2] = 4
+  tap 4: [4, 4] -> maxReach[4] = 4
+  tap 5: [5, 5] -> maxReach[5] = 5
+Resulting array: maxReach = [5, 3, 4, 3, 4, 5]
 
-i=0: farthest = 5.  i == currEnd (0): taps=1, currEnd=5 >= n -> return 1 ✓
+Frontier sweep:
+  i = 0: farthest = max(0, 5) = 5.
+         i == currEnd (0) -> taps = 1, currEnd = 5 >= n -> return 1.
 ```
 
-One tap (tap 1, range 4) covers [0, 5] — the greedy finds it instantly. The failing case `ranges = [0,0,0,0]`: maxReach = [0,1,2,3]; i=0: taps=1, currEnd=0, `currEnd <= i` → -1 ✓ (no coverage can start). The frontier sweep is the jump-game engine with `maxReach` as the jump array.
+A single tap (tap 1, with range 4) covers the entire interval $[0, 5]$, and the frontier sweep terminates on the first iteration. For the degenerate input `n = 3, ranges = [0, 0, 0, 0]`, every tap covers only its own point, yielding `maxReach = [0, 1, 2, 3]`. At $i = 0$, `farthest` remains $0$, so after incrementing `taps` to $1$ and setting `currEnd = 0`, the condition `currEnd <= i` holds and the algorithm returns $-1$, proving that no tap can cover the open unit interval $(0, 1)$.
 
 ## Complexity
 
-**Time.** Two passes:
+**Time.** Constructing `maxReach` requires one linear pass over the $n + 1$ taps, and the frontier sweep requires at most $n$ iterations:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The reach array:
+**Space.** Storing the `maxReach` array of length $n + 1$ requires linear auxiliary memory:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Jump Game II** ([11.2](../ch11-greedy/jump-game-ii.md)) — the engine this page reuses.
-- **Video Stitching** (`array/greedy/VideoStitching.kt`) — the same interval-covering greedy on video clips.
-- **Interview follow-up:** "Why does collapsing by left-bound work?" For all taps starting at `left`, the one with the max right *dominates* the rest — any solution using a dominated tap can swap in the dominant one without losing coverage. The array form is the [11.2](../ch11-greedy/jump-game-ii.md) jump table; the frontier count is the min-cover count.
+- **Jump Game II ([11.2](../ch11-greedy/jump-game-ii.md)):** Shares the identical frontier-expansion greedy engine, where each index specifies a maximum jump distance rather than a clamped interval endpoint.
+- **Video Stitching (`array/greedy/VideoStitching.kt`):** Applies the same interval-covering reduction to select the minimum number of overlapping video clips spanning $[0, T]$.
+- **Follow-Up Analysis on Left-Endpoint Dominance:** Collapsing all taps sharing the same clamped left endpoint $\ell$ to a single maximum right endpoint $r^*$ is lossless because any interval $[\ell, r]$ with $r \le r^*$ is a subset of $[\ell, r^*]$. Replacing $[\ell, r]$ with $[\ell, r^*]$ in any valid cover preserves coverage of $[0, n]$ without increasing cardinality.

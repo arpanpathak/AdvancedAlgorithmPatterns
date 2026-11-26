@@ -1,12 +1,14 @@
-# Chapter 4 — Linked Lists
+# Chapter 4: Linked Lists
+
+<img class="plate" src="../art/ch04-plate.svg" alt="Chapter 04 cover plate">
 
 > **Source:** `src/main/kotlin/linkedlist/`
 >
-> **Master idea:** linked lists are *pointer choreography*. Every hard-looking problem is one of a handful of moves — dummy nodes, two-pointer runs, or recursion — applied twice.
+> **Central Principle:** Linked list algorithms rely on disciplined pointer manipulation. Most problems in this family reduce to a small set of primitives: sentinel nodes, two-pointer traversals, and recursive or iterative link reversal.
 >
-> **Prerequisites:** know what a `ListNode` is (`val` + `next`). Everything else is taught here.
+> **Prerequisites:** Familiarity with a singly linked `ListNode` containing a value field (`val`) and a successor reference (`next`).
 
-## Problems at a glance (this chapter's core set)
+## Problems at a Glance
 
 | # | Problem | Pattern | Complexity | Page |
 |---|---------|---------|------------|------|
@@ -15,7 +17,6 @@
 | 4.3 | Merge Two Sorted Lists | dummy node + two pointers | $O(n+m)$ | [→](merge-two-sorted-lists.md) |
 | 4.4 | Remove Nth Node From End | dummy node + offset pointers | $O(n)$ | [→](remove-nth-node-from-end.md) |
 | 4.5 | Linked List Cycle II | Floyd's with entry-point math | $O(n)$ | [→](linked-list-cycle-ii.md) |
-
 | 4.6 | Find The Duplicate Number | Floyd on an implicit graph | $O(n)$ | [→](find-the-duplicate-number.md) |
 | 4.7 | Add Two Numbers | digit-wise carry | $O(n)$ | [→](add-two-numbers.md) |
 | 4.8 | Middle Of The Linked List | slow-fast pointers | $O(n)$ | [→](middle-of-the-linked-list.md) |
@@ -29,6 +30,7 @@
 | 4.16 | Rotate List | circularize + cut | $O(n)$ | [→](rotate-list.md) |
 | 4.17 | Intersection Of Two Linked Lists | two-pointer switch | $O(n+m)$ | [→](intersection-of-two-linked-lists.md) |
 | 4.18 | Delete Middle Node | fast/slow with prev | $O(n)$ | [→](delete-middle-node-of-linked-list.md) |
-## The rest of the linkedlist/ directory
 
-`src/main/kotlin/linkedlist/` holds 20+ more: Palindrome, Middle Node, Odd-Even, Swap Nodes in Pairs, Reverse Nodes in K Groups, Rotate List, Merge K Sorted Lists (heap + iterative), Add Two Numbers, Copy List with Random Pointer, Intersection of Two Linked Lists, Insert Into a Sorted Circular List, Maximum Twin Sum, and more. New pages land in the table above as they're written; the rest are cataloged in the repository's own tree.
+## Additional Implementations in `linkedlist/`
+
+The [`src/main/kotlin/linkedlist/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/linkedlist/) directory contains over twenty additional solutions, including Merge K Sorted Lists (heap and iterative variants) and supplementary pointer-manipulation exercises. Core problems are cataloged in the table above; remaining implementations reside in the repository source tree.

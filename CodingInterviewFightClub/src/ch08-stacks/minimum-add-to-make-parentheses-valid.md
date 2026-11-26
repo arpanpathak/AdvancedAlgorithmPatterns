@@ -1,13 +1,13 @@
 # 8.17 Minimum Add To Make Parentheses Valid
 
 > **Source:** [`src/main/kotlin/stack/MinimumAddtoMakeParenthesesValid.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/MinimumAddtoMakeParenthesesValid.kt)
-> **Pattern:** unmatched-counter balance · **Core page**
+> **Pattern:** Unmatched-counter balance · **Core page**
 
 ## The Problem
 
-Min parentheses to add so `s` is valid (properly matched).
+Given a string `s` consisting of parentheses `'('` and `')'`, return the minimum number of parentheses that must be inserted at any positions so that the resulting string is valid (every opening parenthesis is matched by a closing parenthesis in proper nesting order).
 
-- Constraints: n ≤ 1000.
+- Constraints: $1 \le n \le 1000$.
 
 ## Examples
 
@@ -17,9 +17,15 @@ Input:  s = "((("   -> Output: 3
 Input:  s = "()"    -> Output: 0
 ```
 
-## Intuition — count unmatched opens and stray closes
+<figure>
+<img src="../figures/ch08_minimum_add_to_make_parentheses_valid.svg" alt="Minimum Add To Make Parentheses Valid diagram"/>
+</figure>
 
-Two counters: `open` = unmatched `(`, `minCount` = stray `)`. A `(` increments open; a `)` either matches an open (open--) or is stray (minCount++):
+## Intuition: Count Unmatched Opens and Stray Closes
+
+Computing only the global difference `|count('(') - count(')')|` fails because order matters: on `s = "))(("`, the counts of `'('` and `')'` are equal (difference `0`), yet zero pairs can match, requiring `4` insertions. Repeatedly erasing `"()"` pairs from the string until nothing can be cancelled works but degrades to $O(n^2)$ time on nested strings.
+
+Because only one delimiter type exists (`'('` and `')'`), every entry on a matching stack is identical (`'('`). Two quantities capture the exact deficit state: `open` (equivalently `stack.size`) tracks unmatched `'('` characters awaiting a future `')'`, and `minCount` (or `stray`) tracks unmatched `')'` characters that arrived when no `'('` was available:
 
 ```kotlin
 s.forEach { ch ->
@@ -32,15 +38,40 @@ s.forEach { ch ->
 return minCount + stack.size
 ```
 
-**Why the answer is `stray + remaining opens`?** Every unmatched `(` needs a `)`, every stray `)` needs a `(` — the two counters sum to the minimum insertions. The [8.1](valid-parentheses.md) match test, counting instead of just checking.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Stack (the repo's version)
+Every stray `')'` encountered with zero pending `'('` requires one inserted `'('` to its left, and every unmatched `'('` remaining at the end of the scan requires one inserted `')'` to its right. Because these two deficits can never cancel each other, the minimum insertion count is exactly `stray + open`.
 
-Push `(`, pop on matching `)`, count strays; answer = strays + stack size.
+</div>
 
-## Approach 2 — Two counters (O(1) space)
+<div class="callout warn">
+<span class="label">Warning</span>
 
-`open++` on `(`, `open-- or needsClose++` on `)`; answer = `open + needsClose` — the stack's essence without the container.
+A single signed balance variable `balance` cannot replace the two counters: allowing `balance` to go negative and later return to zero would let a subsequent `'('` cancel an earlier `')'` (as in `")("`), which is invalid. Whenever `open == 0` on a `')'`, `open` must stay `0` while `stray` increments.
+
+</div>
+
+Tracing `s = "()))(("` illustrates how both deficits accumulate independently:
+
+| Index | Char | Action | `open` (`stack.size`) | `stray` (`minCount`) |
+|---|---|---|---|---|
+| 0 | `'('` | Push `'('` | `1` | `0` |
+| 1 | `')'` | Match and pop `'('` | `0` | `0` |
+| 2 | `')'` | Empty stack: increment `stray` | `0` | `1` |
+| 3 | `')'` | Empty stack: increment `stray` | `0` | `2` |
+| 4 | `'('` | Push `'('` | `1` | `2` |
+| 5 | `'('` | Push `'('` | `2` | `2` |
+
+At termination, `stray + open = 2 + 2 = 4`. This extends the boolean validity check in [8.1](valid-parentheses.md) to an exact minimum-deficit count.
+
+## Approach 1: Stack (Reference Implementation)
+
+Push each `'('` onto a stack, pop when a matching `')'` arrives, and increment a stray counter whenever `')'` encounters an empty stack. The result is the stray count plus the final stack size.
+
+## Approach 2: Two Counters ($O(1)$ Space)
+
+Increment `open` on `'('`. On `')'`, decrement `open` if it is positive; otherwise increment `stray`. The result is `open + stray`, preserving the exact state of the stack without allocating a container.
 
 ```kotlin
 class MinimumAddtoMakeParenthesesValid {
@@ -133,16 +164,19 @@ impl Solution {
         let (mut open, mut stray) = (0, 0);
 
         for ch in s.chars() {
-            if ch == '(' { open += 1; }
-            else if open > 0 { open -= 1; }
-            else { stray += 1; }
+            match ch {
+                '(' => open += 1,
+                ')' if open > 0 => open -= 1,
+                ')' => stray += 1,
+                _ => {}
+            }
         }
         open + stray
     }
 }
 ```
 
-## Reading the code — what's actually happening
+## Reading the Code: Execution Trace
 
 ```kotlin
 var minCount = 0
@@ -160,16 +194,16 @@ s.forEach { ch ->
 return minCount + stack.size
 ```
 
-Read the string left to right and classify every character as one of three things: an **open** that's waiting for its match, a **close** that finds its match, or a **stray** close that has nothing to match. Each unmatched open needs one inserted `')'`, and each stray close needs one inserted `'('` — so the answer is simply the sum of the two leftover counts.
+Scanning left to right classifies every character into one of three categories: an **opening parenthesis** waiting for a match, a **closing parenthesis** that cancels the most recent open, or a **stray closing parenthesis** with no preceding open to match. Each unmatched open requires one inserted `')'`, and each stray close requires one inserted `'('`, so the minimum insertions equal the sum of the two remaining counts.
 
-- **`'(' -> stack.add(ch)`** — an open parenthesis goes on the stack, marking "I still need a close." The stack's depth is the number of currently unmatched opens.
-- **`')'` with a matching open on top (`stack.last() == '('`) → `removeLast()`** — the close cancels the most recent open. Using a stack (rather than a bare counter) is what makes this a proper *match* test — `"(]"`-style mismatches would be caught here in the general version.
-- **`')'` with an empty stack or non-`'('` top → `minCount++`** — a *stray* close: no open is waiting for it, so it can never be matched by anything to its left. It needs its own inserted `'('`; we count it and move on.
-- **`minCount + stack.size` is the grand total.** `stack.size` = opens still waiting for a close (each needs one inserted `')'`); `minCount` = stray closes (each needs one inserted `'('`). Every insertion fixes exactly one deficit, so the sum is both necessary and sufficient — the minimum number of insertions.
+- **`'(' -> stack.add(ch)`:** Pushes an opening parenthesis onto the stack, recording that it requires a matching close. The stack depth equals the number of currently unmatched opens.
+- **`')'` with a matching open on top (`stack.last() == '('`) -> `removeLast()`:** Cancels the most recent open. Retaining a stack rather than a single integer counter generalizes directly to multi-bracket alphabets where mismatches such as `"(]"` must be detected.
+- **`')'` with an empty stack or non-`'('` top -> `minCount++`:** Records a *stray* close. Because no unmatched open precedes it, it cannot be paired with any earlier character and requires its own inserted `'('`.
+- **`minCount + stack.size`:** Computes the total deficit. Here `stack.size` counts unmatched opens (each needing one inserted `')'`), and `minCount` counts stray closes (each needing one inserted `'('`). Every insertion resolves exactly one deficit, making the sum both necessary and sufficient.
 
-Trace `"())"`: `'('` → stack `[ ( ]`; `')'` → matches, stack `[ ]`; `')'` → stack empty → `minCount = 1`. Answer `1 + 0 = 1` ✓. Trace `"((("`: stack grows to 3, no strays → answer `0 + 3 = 3` ✓.
+For `"())"`: `'('` yields stack `[ ( ]`; the first `')'` matches and leaves stack `[ ]`; the second `')'` sees an empty stack and increments `minCount` to `1`. The result is `1 + 0 = 1`. For `"((("`: the stack grows to depth 3 with zero strays, yielding `0 + 3 = 3`.
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "())"`.
 
@@ -183,20 +217,20 @@ Input: ")(": ')': stray=1.  '(': open=1.  Output: 1 + 1 = 2 ✓  (need "()"+"()"
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** A single linear pass over the string:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** O(1) (counters) / O(n) (stack):
+**Space.** $O(1)$ with two counters, or $O(n)$ with an explicit stack:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Minimum Remove To Make Valid** ([8.18](minimum-remove-to-make-valid-parentheses.md)) — remove instead of add: indices get marked.
-- **Valid Parentheses** ([8.1](valid-parentheses.md)) — the checking ancestor.
-- **Interview follow-up:** "Why do the two counters never overcount?" Each `(` is either matched (open-- later) or left unmatched (counted at the end); each stray `)` is counted once at its occurrence. Every insertion fixes exactly one deficit — the sum is both necessary and sufficient.
+- **Minimum Remove To Make Valid** ([8.18](minimum-remove-to-make-valid-parentheses.md)): Removes unmatched parentheses rather than inserting pairs, requiring index tracking.
+- **Valid Parentheses** ([8.1](valid-parentheses.md)): The foundational matching check.
+- **Interview follow-up:** "Why do the two counters never overcount?" Each `'('` is either matched later (decrementing `open`) or left unmatched at the end of the scan; each stray `')'` is counted once at the position where it appears. Every insertion eliminates exactly one deficit, so the sum is both necessary and sufficient.

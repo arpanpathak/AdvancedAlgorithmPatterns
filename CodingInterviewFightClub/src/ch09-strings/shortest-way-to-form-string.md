@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Min copies of `source` (as subsequences) to form `target`, or -1.
+Given two strings `source` and `target`, return the minimum number of subsequences of `source` whose concatenation forms `target`. If `target` cannot be formed from subsequences of `source`, return `-1`.
 
-- Constraints: lengths ≤ 1000.
+- Constraints: $|source|, |target| \le 1000$.
 
 ## Examples
 
@@ -16,7 +16,48 @@ Input:  source = "abc", target = "abcbc"   -> Output: 2
 Input:  source = "abc", target = "acdbc"   -> Output: -1
 ```
 
-## Intuition — greedily match target chars against repeated source scans
+<figure>
+<img src="../figures/ch09_shortest_way_to_form_string.svg" alt="Shortest Way To Form String diagram"/>
+</figure>
+
+## Intuition: Greedy Subsequence Consumption Across Repeated Scans
+
+### Why Partition Search and Dynamic Programming Are Excessive
+
+A brute-force baseline enumerates all ways to split `target` (of length $m$) into contiguous substrings and tests whether each piece is a subsequence of `source` (of length $n$), exploring up to $O(2^m)$ partitions. Dynamic programming over prefixes of `target` avoids exponential blowup by checking, for each prefix length $i$, all split points $j < i$ such that `target[j..i)` is a subsequence of `source`. That formulation still costs $O(m^2 \cdot n)$ time, performing redundant subsequence checks because every shorter valid piece is already a prefix of a longer valid subsequence.
+
+### Greedy Stays-Ahead Invariant
+
+First verify that every character appearing in `target` exists in `source`; otherwise no concatenation of subsequences can produce `target`. When every character of `target` is present in `source`, a single left-to-right scan of `source` greedily matches the longest possible prefix of the remaining suffix `target[targetIndex..]`. By an exchange argument, suppose an optimal decomposition covers `target` using $k^*$ copies and reaches cumulative index $p_r^*$ after $r$ copies, while the greedy algorithm reaches index $p_r^{\text{greedy}}$. By induction, $p_r^{\text{greedy}} \ge p_r^*$ holds for every $r \ge 0$: if $p_{r-1}^{\text{greedy}} \ge p_{r-1}^*$, then the portion of the optimal $r$-th subsequence lying at or after $p_{r-1}^{\text{greedy}}$ is itself a valid subsequence of `source`, so the greedy $r$-th scan matches at least as far as $p_r^*$. Consequently, the greedy algorithm finishes in at most $k^*$ passes and is optimal.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Consuming the longest possible prefix of the remaining `target` suffix during each left-to-right pass over `source` satisfies a greedy stays-ahead invariant, reducing the time complexity from $O(m^2 \cdot n)$ dynamic programming to $O(m \cdot n)$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Pitfall</span>
+
+Upfront character-set validation (or verifying that `targetIndex` strictly increases during every pass) is mandatory. If `target` contains any character absent from `source`, the inner scan finishes without advancing `targetIndex`, trapping `while (targetIndex < target.length)` in an infinite loop unless `-1` is returned.
+
+</div>
+
+### Step-by-Step State Progression
+
+Tracing `source = "abc"` and `target = "abcbc"` (character set `{'a', 'b', 'c'}` passes validation):
+
+| Pass (`count`) | `sourceIndex` | `source[sourceIndex]` | `targetIndex` | `target[targetIndex]` | Match? | `targetIndex` (after) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `1` | `0` | `'a'` | `0` | `'a'` | yes | `1` |
+| `1` | `1` | `'b'` | `1` | `'b'` | yes | `2` |
+| `1` | `2` | `'c'` | `2` | `'c'` | yes | `3` |
+| `2` | `0` | `'a'` | `3` | `'b'` | no | `3` |
+| `2` | `1` | `'b'` | `3` | `'b'` | yes | `4` |
+| `2` | `2` | `'c'` | `4` | `'c'` | yes | `5` (done) |
+
+The outer loop terminates with `targetIndex == 5` and returns `count = 2`.
 
 ```kotlin
 val sourceSet = source.toSet()
@@ -41,7 +82,7 @@ while (targetIndex < target.length) {
 return count
 ```
 
-## Approach 1 — Greedy repeated scans (the repo's version, optimal)
+## Approach 1: Greedy Repeated Scans (Optimal)
 
 ```kotlin
 class ShortestWayToFormAString {
@@ -167,6 +208,8 @@ def shortest_way(source: str, target: str) -> int:
 ```
 
 ```rust
+use std::collections::HashSet;
+
 impl Solution {
     /// @param source source string
     /// @param target target string
@@ -174,9 +217,11 @@ impl Solution {
     pub fn shortest_way(source: String, target: String) -> i32 {
         let s: Vec<char> = source.chars().collect();
         let t: Vec<char> = target.chars().collect();
-        let chars: std::collections::HashSet<char> = s.iter().copied().collect();
+        let chars: HashSet<char> = s.iter().map(|&x| x).collect();
 
-        if t.iter().any(|c| !chars.contains(c)) { return -1; }
+        if t.iter().any(|c| !chars.contains(c)) {
+            return -1;
+        }
 
         let mut count = 0;
         let mut ti = 0;
@@ -186,7 +231,9 @@ impl Solution {
             let mut si = 0;
 
             while ti < t.len() && si < s.len() {
-                if s[si] == t[ti] { ti += 1; }
+                if s[si] == t[ti] {
+                    ti += 1;
+                }
                 si += 1;
             }
         }
@@ -195,31 +242,31 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `source = "abc", target = "abcbc"`.
 
 ```
-copy 1: scan abc: a(0)✓ b(1)✓ c(2)✓ b(3)✓ -> target 4.
-copy 2: scan abc: c(4)✓ -> 5.
+copy 1: scan abc: a(0)✓ b(1)✓ c(2)✓ -> target index 3.
+copy 2: scan abc: a(skip), b(3)✓, c(4)✓ -> target index 5.
 Output: 2 ✓
 ```
 
 ## Complexity
 
-**Time.** Scans per copy:
+**Time.** At most $m = |target|$ passes are required, and each pass scans $n = |source|$ characters:
 
 $$
 T(n, m) = O(m \cdot n)
 $$
 
-**Space.** The set:
+**Space.** Storing the character membership set for `source` takes space proportional to the alphabet size (bounded by $n$):
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Is Subsequence** ([9.20](is-subsequence.md)) — the single-copy test.
-- **Interview follow-up:** "Why is the greedy exact?" Each copy greedily consumes the longest prefix of target — any optimal solution uses at least as many copies because each copy can consume at most that much.
+- **Is Subsequence** ([9.20](is-subsequence.md)): the single-pass special case checking whether one copy suffices.
+- **Interview follow-up:** *Why is the greedy strategy optimal?* Each pass matches the longest possible prefix of the remaining target suffix. By a standard exchange argument, no valid decomposition can advance further in $k$ copies than the greedy decomposition, so the greedy strategy minimizes the total number of copies.

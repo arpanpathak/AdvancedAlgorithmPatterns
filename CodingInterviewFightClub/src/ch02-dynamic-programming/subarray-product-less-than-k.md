@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Count subarrays whose product is `< k`.
+Given an array of positive integers `nums` and an integer `k`, count the number of contiguous subarrays whose element product is strictly less than `k`.
 
-- Constraints: n ≤ 3×10⁴; k ≤ 10⁶.
+- Constraints: $n \le 3 \times 10^4$; $k \le 10^6$.
 
 ## Examples
 
@@ -15,9 +15,38 @@ Count subarrays whose product is `< k`.
 Input:  nums = [10,5,2,6], k = 100   -> Output: 8
 ```
 
-## Intuition — the sliding window: each right adds `right - left + 1` subarrays
+<figure>
+<img src="../figures/ch02_subarray_product_less_than_k.svg" alt="Subarray Product Less Than K diagram"/>
+</figure>
 
-Products grow — a window ending at `right` contributes all its suffixes:
+## Intuition: variable sliding window where each right index adds `right - left + 1` subarrays
+
+**Why exhaustive enumeration fails and why positivity enables monotonicity.** Enumerating every contiguous pair $(l, r)$ with $0 \le l \le r < n$ requires checking $\Theta(n^2)$ windows (up to $4.5 \times 10^8$ multiplications for $n = 3 \times 10^4$) and risks rapid integer overflow on long subarrays. Because all array elements are strictly positive integers ($\text{nums}[i] \ge 1$), extending a window to the right monotonically increases (or preserves) its product, and shrinking it from the left monotonically decreases (or preserves) its product.
+
+**Minimal-left-boundary invariant.** For each right endpoint `right`, let `left` denote the smallest index in $[0, \text{right} + 1]$ such that $\prod_{t=\text{left}}^{\text{right}} \text{nums}[t] < k$. Because every factor is at least $1$, advancing `right` can only increase or maintain the product; consequently, the minimal valid left boundary never moves leftward ($\text{left}_{r} \ge \text{left}_{r-1}$). Once the inner loop restores `product < k`, *every* suffix `[i, right]` with $\text{left} \le i \le \text{right}$ has product at most `product < k`, contributing exactly `right - left + 1` new valid subarrays ending at `right`.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Partitioning all valid subarrays by their right endpoint turns the counting problem into a monotonic two-pointer scan. Each element is multiplied into <code>product</code> exactly once and divided out at most once, yielding $O(n)$ amortized time, while adding <code>right - left + 1</code> counts all valid suffixes terminating at <code>right</code> in $O(1)$ time.
+
+</div>
+
+**Step-by-step state progression.** On `nums = [10, 5, 2, 6]` with $k = 100$, `product` starts at `1`, `left` starts at `0`, and `count` starts at `0`:
+
+| `right` | `nums[right]` | `product` after multiply | Shrink steps (`while product >= 100`) | Final `[left, right]` | Added `right - left + 1` | New subarrays ending at `right` | Cumulative `count` |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `0` | `10` | `10` | none | `[0, 0]` (`product = 10`) | `1` | `[10]` | `1` |
+| `1` | `5` | `50` | none | `[0, 1]` (`product = 50`) | `2` | `[5]`, `[10, 5]` | `3` |
+| `2` | `2` | `100` | divide by `nums[0] = 10`, `left -> 1` | `[1, 2]` (`product = 10`) | `2` | `[2]`, `[5, 2]` | `5` |
+| `3` | `6` | `60` | none | `[1, 3]` (`product = 60`) | `3` | `[6]`, `[2, 6]`, `[5, 2, 6]` | `8` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The early guard <code>if (k <= 1) return 0</code> is mandatory: because every element satisfies $\text{nums}[i] \ge 1$, no non-empty subarray can have a product strictly less than $1$. Without this guard, <code>while (product >= k)</code> would remain true even after the window empties (<code>product == 1 >= k</code>), advancing <code>left</code> past <code>right</code> and indexing out of bounds. When $k > 1$ and a single element satisfies <code>nums[right] >= k</code>, the loop shrinks until <code>left = right + 1</code> and <code>product = 1 < k</code>, so <code>right - left + 1</code> evaluates safely to <code>0</code>.
+
+</div>
 
 ```kotlin
 if (k <= 1) return 0
@@ -37,9 +66,9 @@ for (right in nums.indices) {
 return count
 ```
 
-**Why the early `k <= 1`?** With k ≤ 1 no positive product is < k — the while-loop would never terminate productively. The [15.x](../ch15-sliding-window/pattern-primer.md) variable window with a product payload.
+**Why guard against `k <= 1`?** Because every element is at least $1$, no non-empty subarray can have a product strictly less than $1$. Without this guard, the inner loop would advance `left` past `right`. This technique is an instance of the variable-length sliding window pattern ([Chapter 15](../ch15-sliding-window/pattern-primer.md)) maintaining a multiplicative invariant.
 
-## Approach 1 — Sliding product window (the repo's version, optimal)
+## Approach 1: Sliding product window (reference implementation, optimal)
 
 ```kotlin
 class SubArrayProductLessThanK {
@@ -129,7 +158,7 @@ def num_subarray_product_less_than_k(nums: list[int], k: int) -> int:
     if k <= 1:
         return 0
 
-    count = product = left = 0
+    count, product, left = 0, 1, 0
 
     for right, num in enumerate(nums):
         product *= num
@@ -149,12 +178,14 @@ impl Solution {
     /// @param k    bound (exclusive)
     /// @return     count of subarrays with product < k
     pub fn num_subarray_product_less_than_k(nums: Vec<i32>, k: i32) -> i32 {
-        if k <= 1 { return 0; }
+        if k <= 1 {
+            return 0;
+        }
 
-        let (mut count, mut product, mut left) = (0, 1, 0);
+        let (mut count, mut product, mut left) = (0usize, 1, 0usize);
 
-        for right in 0..nums.len() {
-            product *= nums[right];
+        for (right, &num) in nums.iter().enumerate() {
+            product *= num;
 
             while product >= k {
                 product /= nums[left];
@@ -182,18 +213,18 @@ Output: 8 ✓
 
 ## Complexity
 
-**Time.** Amortized O(n):
+**Time.** Both `left` and `right` advance monotonically at most $n$ times:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Constant auxiliary state:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and follow-ups
 
-- **Interview follow-up:** "Why does each right add `right - left + 1`?" Every subarray ending at `right` with product < k starts at some index ≥ left — exactly `right - left + 1` valid starts.
+- **Follow-up question:** "Why does each `right` index add `right - left + 1` to the total count?" Every valid subarray ending at `right` with product less than `k` begins at some index $i \in [\text{left}, \text{right}]$, yielding exactly `right - left + 1` distinct starting positions.

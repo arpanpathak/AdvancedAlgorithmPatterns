@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The longest chain where each word adds one character to the previous (any position).
+Given an array of words, find the length of the longest word chain such that each word in the chain is formed by inserting a single character at any position in the preceding word.
 
-- Constraints: words ≤ 1000; length ≤ 16.
+- Constraints: at most $1000$ words; each word has length at most $16$.
 
 ## Examples
 
@@ -15,7 +15,44 @@ The longest chain where each word adds one character to the previous (any positi
 Input:  words = ["a","b","ba","bca","bda","bdca"]   -> Output: 4  (a, ba, bda, bdca)
 ```
 
-## Intuition — sort by length; each word extends its best (word minus one char)
+<figure>
+<img src="../figures/ch02_string_chain.svg" alt="String Chain diagram"/>
+</figure>
+
+## Intuition: Sort by Length So Each Word Extends Its Best Single-Character Deletion
+
+An exhaustive search that enumerates ordered subsets of `words` and validates adjacent predecessor links inspects up to $\sum_{k=1}^{n} \frac{n!}{(n - k)!}$ chains, which is intractable for $n = 1000$. Even a pairwise quadratic comparison over unsorted words fails if states are computed in input order, because a shorter predecessor may appear after a longer successor in `words`. Similarly, a greedy heuristic that grows a single chain from the shortest word by picking the first valid extension can terminate prematurely: on `["a", "ab", "ac", "acd", "acde"]`, extending `"a"` to `"ab"` stalls at length 2, whereas extending `"a"` to `"ac"` reaches length 4 (`"a" -> "ac" -> "acd" -> "acde"`).
+
+The predecessor relation induces a Directed Acyclic Graph (DAG) stratified strictly by word length: whenever word $u$ precedes word $v$, the length identity $|u| = |v| - 1$ holds. Sorting `words` in ascending order of length therefore establishes a valid topological ordering of this DAG. Define the minimal sufficient state `dp[word]` as the length of the longest valid word chain ending at `word`. Because any valid predecessor `prev` of `word` is obtained by deleting exactly one character from `word`, the optimal substructure recurrence is:
+
+$$
+dp[w] = 1 + \max_{0 \le i < |w|} dp\!\big(w[0..i-1] + w[i+1..|w|-1]\big)
+$$
+
+where absent predecessors contribute $0$. Instead of scanning all $O(n)$ earlier words to test whether each is a predecessor of `word`, deleting each of the $L = |w|$ characters and probing a hash map `dp` evaluates all valid predecessors in $O(L^2)$ time per word. As the sorted array is traversed, `dp` accumulates finalized chain lengths for every shorter length layer, and `maxLen` tracks the global maximum across all terminating words.
+
+| Sorted Step | `word` | Candidate Deletions (`prev`) | Hits in `dp` | `dp[word]` | Running `maxLen` |
+| :---: | :---: | :--- | :--- | :---: | :---: |
+| 1 | `"a"` | `""` | none | 1 | 1 |
+| 2 | `"b"` | `""` | none | 1 | 1 |
+| 3 | `"ba"` | `"a"`, `"b"` | `dp["a"]=1`, `dp["b"]=1` | 2 | 2 |
+| 4 | `"bca"` | `"ca"`, `"ba"`, `"bc"` | `dp["ba"]=2` | 3 | 3 |
+| 5 | `"bda"` | `"da"`, `"ba"`, `"bd"` | `dp["ba"]=2` | 3 | 3 |
+| 6 | `"bdca"` | `"dca"`, `"bca"`, `"bda"`, `"bdc"` | `dp["bca"]=3`, `dp["bda"]=3` | 4 | 4 |
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Sorting by ascending word length topologically orders the predecessor DAG so every valid predecessor <code>prev</code> of length $|w| - 1$ is finalized before <code>word</code> is evaluated. Generating all $L$ single-character deletions and querying a hash map replaces $O(n)$ pairwise predecessor scans with $O(L)$ lookups per word, reducing total work from $O(n^2 \cdot L)$ to $O(n \log n + n \cdot L^2)$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Every word forms a valid chain of length 1 by itself, so <code>dp[word]</code> must be initialized to <code>1</code> before testing deletions. For single-character words, deleting index 0 produces the empty string <code>""</code>, which is absent from <code>dp</code> and safely resolves to <code>0</code> via default lookup. Because the input may contain words that never extend any shorter word, the final answer is the global maximum across all map values rather than the last sorted entry.
+
+</div>
 
 ```kotlin
 words.sortBy { it.length }
@@ -33,9 +70,9 @@ for (word in words) {
 return maxLen
 ```
 
-**Why sort by length?** A predecessor is strictly shorter — processing lengths ascending makes `dp[prev]` final when used. The [2.19](longest-increasing-subsequence.md) chain DP over words.
+**Why sort by length?** Every valid predecessor has length strictly less than the current word. Processing words in ascending order of length guarantees that `dp[prev]` is finalized before it is queried. This structure is the string analogue of the Longest Increasing Subsequence ([2.19](longest-increasing-subsequence.md)) recurrence.
 
-## Approach 1 — Sorted-length DP (the repo's version, optimal)
+## Approach 1: Sorted-length DP (reference implementation, optimal)
 
 ```kotlin
 class LongestStringChain {
@@ -150,19 +187,21 @@ impl Solution {
     /// @param words input words
     /// @return      longest chain length
     pub fn longest_str_chain(mut words: Vec<String>) -> i32 {
-        words.sort_by_key(|w| w.len());
+        words.sort_by_key(String::len);
         let mut dp: HashMap<String, i32> = HashMap::new();
         let mut best = 1;
 
-        for word in &words {
-            let mut cur = 1;
-            let bytes: Vec<char> = word.chars().collect();
+        for word in words {
+            let chars: Vec<char> = word.chars().collect();
+            let cur = (0..chars.len())
+                .map(|i| {
+                    let prev: String = chars[..i].iter().chain(&chars[i + 1..]).collect();
+                    dp.get(&prev).map_or(0, |&v| v) + 1
+                })
+                .max()
+                .unwrap_or(1);
 
-            for i in 0..bytes.len() {
-                let prev: String = bytes[..i].iter().chain(&bytes[i + 1..]).collect();
-                cur = cur.max(dp.get(&prev).copied().unwrap_or(0) + 1);
-            }
-            dp.insert(word.clone(), cur);
+            dp.insert(word, cur);
             best = best.max(cur);
         }
         best
@@ -184,19 +223,19 @@ Output: 4 ✓
 
 ## Complexity
 
-**Time.** Words × length:
+**Time.** Sorting takes $O(n \log n)$, and each of the $n$ words generates $L$ candidate predecessors of length $O(L)$:
 
 $$
 T(n, L) = O(n \cdot L^2)
 $$
 
-**Space.** The map:
+**Space.** The hash map stores at most $n$ entries:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and follow-ups
 
-- **Longest Increasing Subsequence** ([2.19](longest-increasing-subsequence.md)) — the numeric ancestor.
-- **Interview follow-up:** "Why must predecessors be strictly shorter?" A chain step adds exactly one char — the length order guarantees each word's predecessors were processed, so their dp values are final.
+- **Longest Increasing Subsequence** ([2.19](longest-increasing-subsequence.md)): the numeric counterpart over ordered values.
+- **Follow-up question:** "Why must predecessors be strictly shorter?" Each step in a chain inserts exactly one character, so sorting by ascending word length establishes a topological order in which every predecessor's state is finalized before it is referenced.

@@ -1,24 +1,63 @@
 # 11.14 Employee Free Time
 
 > **Source**: [`src/main/kotlin/sorting/EmployeeFreeTime.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/sorting/EmployeeFreeTime.kt)
-> **Pattern**: flatten + merge + gaps · **Core page**
+> **Pattern**: flatten, merge, and extract gaps · **Core page**
 
 ## The Problem
 
-Given every employee's busy intervals (sorted, non-overlapping per employee), the **free** intervals common to all.
+Given a list `schedule` containing each employee's busy intervals (sorted and non-overlapping per employee), return the finite **free** intervals of positive length that are common to all employees, in sorted order.
 
-- Constraints: total intervals ≤ 10⁵.
+- Constraints: total number of intervals $N \le 10^5$.
 
 ## Examples
 
 ```
-Input:  schedule = [[[1,2],[5,6]],[[1,3]],[[4,10]]]
-Output: [[3,4]]
+Input:  schedule = [[[1, 2], [5, 6]], [[1, 3]], [[4, 10]]]
+Output: [[3, 4]]
 ```
 
-## Intuition — merge all intervals; the gaps between merged blocks are free
+<figure>
+<img src="../figures/ch11_employee_free_time.svg" alt="Employee Free Time diagram"/>
+</figure>
 
-Flatten every employee's intervals, sort by start, then the standard [11.3](meeting-rooms.md) merge — the *gaps* between merged blocks are the free time:
+## Intuition: Merge All Intervals and Collect the Gaps
+
+Computing each employee's individual free intervals and intersecting $k$ separate free-time lists pairwise requires tracking $k$ boundaries simultaneously and wastes work on intermediate intersections that are later eliminated by another employee's busy block. De Morgan's law reframes the problem cleanly: let $B_e$ denote the union of employee $e$'s busy intervals. A point in time is free for *all* employees if and only if it belongs to the complement of the union of all busy intervals:
+
+$$
+\bigcap_{e=1}^{k} \overline{B_e} = \overline{\bigcup_{e=1}^{k} B_e}.
+$$
+
+Employee identities therefore become irrelevant once all intervals are pooled into a single collection. Flattening every employee's schedule and sorting all $N$ intervals by start time reduces the problem to computing the union of intervals (as in [3.4](../ch03-arrays/merge-intervals.md)) and emitting every gap between consecutive disjoint components of that union.
+
+**Running-frontier invariant.** Let `prevEnd` maintain the maximum end coordinate among all intervals processed so far in start-time order. Because every subsequent interval starts at or after the current `start`, the closed-open union of processed intervals ends at `prevEnd`. When `start > prevEnd`, no earlier interval reaches past `prevEnd` and no later interval begins before `start`, so `[prevEnd, start]` is guaranteed to be a maximal common free interval. Updating `prevEnd = max(prevEnd, end)` then absorbs overlapping or nested intervals in $O(1)$ time per interval.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+By De Morgan's law, common free time is the complement of the union of all busy intervals. Flattening all schedules, sorting by start time, and maintaining the running maximum end time `prevEnd` extracts every positive-length common free gap in a single linear pass.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Touching busy intervals such as `[1, 2]` and `[2, 3]` leave a zero-length boundary rather than a positive-length free interval, so the gap condition must be strict (`start > prevEnd`, *not* `>=`). In addition, `prevEnd` must be updated via `max(prevEnd, end)` rather than `end`, because a short nested interval (such as `[5, 6]` inside `[4, 10]`) must not shrink the union's frontier. Guard against an empty flattened list before indexing `allIntervals[0]`.
+
+</div>
+
+### State Progression
+
+Tracing `schedule = [[[1, 2], [5, 6]], [[1, 3]], [[4, 10]]]` after flattening and sorting to `[1, 2], [1, 3], [4, 10], [5, 6]`:
+
+| Step | Interval `[start, end]` | `prevEnd` before | Condition `start > prevEnd` | Gap Emitted | `prevEnd` after |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Init | `[1, 2]` | N/A | N/A | none | `2` |
+| `1` | `[1, 3]` | `2` | `1 > 2` (false; overlap) | none | `max(2, 3) = 3` |
+| `2` | `[4, 10]` | `3` | `4 > 3` (true; disjoint) | `[3, 4]` | `max(3, 10) = 10` |
+| `3` | `[5, 6]` | `10` | `5 > 10` (false; nested) | none | `max(10, 6) = 10` |
+
+The resulting single-pass scan implements this invariant directly:
 
 ```kotlin
 val allIntervals = schedule.flatten().sortedBy { it.start }
@@ -33,9 +72,7 @@ for (i in 1 until allIntervals.size) {
 }
 ```
 
-**Why merge first?** Free time exists only between the *union* of busy intervals — overlapping busy blocks from different employees leave no free space. The merge's running `prevEnd` finds the union's gaps in one pass.
-
-## Approach 1 — Sort + merge + gaps (the repo's version, optimal)
+## Approach 1: Sort, Merge, and Extract Gaps (Optimal)
 
 ```kotlin
 class EmployeeFreeTime {
@@ -144,13 +181,18 @@ impl Solution {
     /// @return         common free intervals
     pub fn employee_free_time(schedule: Vec<Vec<Vec<i32>>>) -> Vec<Vec<i32>> {
         let mut all: Vec<Vec<i32>> = schedule.into_iter().flatten().collect();
-        all.sort_by_key(|iv| iv[0]);
+        all.sort_unstable_by_key(|iv| iv[0]);
 
         let mut free = Vec::new();
-        let mut prev_end = all[0][1];
+        let Some(first) = all.first() else {
+            return free;
+        };
+        let mut prev_end = first[1];
 
-        for iv in all.iter().skip(1) {
-            if iv[0] > prev_end { free.push(vec![prev_end, iv[0]]); }
+        for iv in &all[1..] {
+            if iv[0] > prev_end {
+                free.push(vec![prev_end, iv[0]]);
+            }
             prev_end = prev_end.max(iv[1]);
         }
         free
@@ -158,37 +200,37 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `schedule = [[[1,2],[5,6]],[[1,3]],[[4,10]]]`.
+**Input:** `schedule = [[[1, 2], [5, 6]], [[1, 3]], [[4, 10]]]`.
 
 ```
-flatten + sort: [1,2],[1,3],[4,10],[5,6]
+flatten + sort: [1, 2], [1, 3], [4, 10], [5, 6]
 prevEnd = 2
-[1,3]: start 1 <= 2 (overlap).  prevEnd = 3.
-[4,10]: start 4 > 3 -> FREE [3,4].  prevEnd = 10.
-[5,6]: start 5 <= 10.  prevEnd = 10.
+[1, 3]:  start 1 <= 2 (overlap).  prevEnd = 3.
+[4, 10]: start 4 > 3  -> FREE [3, 4].  prevEnd = 10.
+[5, 6]:  start 5 <= 10 (overlap). prevEnd = 10.
 
-Output: [[3,4]] ✓
+Output: [[3, 4]]
 ```
 
-The merge absorbs overlaps; the gap test `start > prevEnd` fires exactly when the union has a hole. The per-employee sorted property isn't needed — the global sort does all the work.
+The merge absorbs overlapping intervals, and the condition `start > prevEnd` triggers precisely when a gap appears in the union. The per-employee sorted order is not required by this formulation because the global sort orders all intervals directly.
 
 ## Complexity
 
-**Time.** Sort + scan:
+**Time.** Global sorting followed by a single linear scan over all $N$ intervals:
 
 $$
 T(N) = O(N \log N)
 $$
 
-**Space.** The flattened list:
+**Space.** The flattened interval list stores all $N$ intervals:
 
 $$
 S(N) = O(N)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Meeting Rooms** ([11.3](meeting-rooms.md)) / **Non-Overlapping Intervals** ([11.9](non-overlapping-intervals.md)) — the interval-sort family.
-- **Interview follow-up:** "Why flatten before sorting?" The per-employee lists are already sorted, but merging k sorted lists (k-way) needs a heap; flattening + one sort is simpler and equally O(N log N) — the [7.11](../ch07-heaps/merge-k-sorted-lists.md) tradeoff, here in favor of simplicity.
+- **Meeting Rooms** ([11.3](meeting-rooms.md)) and **Non-Overlapping Intervals** ([11.9](non-overlapping-intervals.md)): related problems in the interval-sorting family.
+- **Interview follow-up:** "Why flatten before sorting instead of exploiting the per-employee sorted order?" Merging $k$ sorted lists via a min-heap (as in [7.11](../ch07-heaps/merge-k-sorted-lists.md)) reduces the time complexity to $O(N \log k)$ with $O(k)$ auxiliary heap space, whereas flattening and sorting runs in $O(N \log N)$ with simpler control flow and better cache locality when $k$ is close to $N$.

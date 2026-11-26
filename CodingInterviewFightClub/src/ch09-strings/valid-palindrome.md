@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a string, determine if it is a palindrome considering **only alphanumeric characters** and ignoring case.
+Given a string `s`, determine whether it reads the same forward and backward after converting all uppercase letters to lowercase and removing all non-alphanumeric characters.
 
-- Constraints: $1 \le n \le 2 \times 10^5$; printable ASCII.
+- Constraints: $1 \le n \le 2 \times 10^5$; `s` consists of printable ASCII characters.
 
 ## Examples
 
@@ -16,9 +16,15 @@ Input:  s = "A man, a plan, a canal: Panama"   -> Output: true
 Input:  s = "race a car"                       -> Output: false
 ```
 
-## Intuition — two pointers that *skip* non-alphanumerics
+<figure>
+<img src="../figures/ch09_valid_palindrome.svg" alt="Valid Palindrome diagram"/>
+</figure>
 
-The [3.1](../ch03-arrays/two-sum-ii.md) two-pointer shape, with the "advance" rules extended: on each side, skip any character that isn't a letter or digit, then compare the survivors case-insensitively. The repo's `isAlpha` predicate drives a 4-way `when`:
+## Intuition: Filtered Inward Two-Pointer Comparison
+
+A straightforward baseline constructs a cleaned copy of `s` containing only lowercase alphanumeric characters, reverses that buffer into a second string, and compares the two strings for equality. Although linear in time, materializing the filtered string and its reversal allocates $\Theta(n)$ auxiliary memory, which is unnecessary when palindrome symmetry can be verified directly on the original index range.
+
+This problem adapts the inward two-pointer traversal of [3.1](../ch03-arrays/two-sum-ii.md) by pairing pointer advancement with a character-filtering predicate. Let $F(s)$ denote the subsequence of lowercase alphanumeric characters of `s`. Starting from `left = 0` and `right = s.lastIndex`, the pointers maintain the invariant that every alphanumeric character strictly before `left` matches, in reverse order, the corresponding alphanumeric character strictly after `right`. Each side independently skips non-alphanumeric characters until both pointers rest on valid letters or digits, at which point their lowercase forms are compared for equality. In the reference Kotlin implementation, an `isAlpha` predicate drives a four-branch `when` expression:
 
 ```
 left = 0, right = last
@@ -32,15 +38,41 @@ while left < right:
 return true
 ```
 
-**Why skip *before* comparing?** The valid characters are the only ones that must mirror — punctuation and spaces are noise. The two-pointer skip is the [9.6](reverse-words-in-a-string.md) "filter as you go" discipline, avoiding a pre-filter pass.
+**Why filtering occurs prior to comparison.** Punctuation, whitespace, and symbols do not participate in the palindrome relation, so only alphanumeric characters must mirror one another. Skipping non-alphanumeric positions on the fly follows the in-place filtering discipline of [9.6](reverse-words-in-a-string.md), eliminating the need to allocate a cleaned copy of the input string.
 
-**Why case-insensitive?** `'A'` and `'a'` are the same letter for palindrome purposes — the `lowercaseChar()` comparison normalizes both sides. The repo's `isAlpha` uses `Character.isAlphabetic || Character.isDigit` — alphanumeric means letters *and* digits (`"0P"` is not a palindrome: `0 ≠ p`).
+**Case folding and alphanumeric scope.** Because uppercase and lowercase versions of the same letter are equivalent under the problem specification, both characters are normalized via `lowercaseChar()` at the comparison site. Note that alphanumeric includes both alphabetic letters and decimal digits (`Character.isAlphabetic || Character.isDigit`), so an input such as `"0P"` fails the palindrome check because `'0'` differs from `'p'`.
 
-## Approach 1 — Filter, reverse, compare (O(n) space)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-`filter(isAlphanumeric).lowercase()` then compare with its reverse: simple, but builds a second string.
+Skipping non-alphanumeric characters on the fly simulates a two-pointer scan over the virtual filtered subsequence $F(s)$ without materializing it. Every character is visited at most once, preserving $O(n)$ time while reducing auxiliary space from $O(n)$ to $O(1)$.
 
-## Approach 2 — Two-pointer with skip (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Decimal digits (`'0'` through `'9'`) are part of the alphanumeric alphabet; using a letter-only predicate (`isLetter`) falsely skips digits and misclassifies `"0P"` as `true`. In addition, inputs containing only punctuation or spaces (such as `".,"`) cause `left` and `right` to cross with zero comparisons, correctly returning `true` because the empty filtered string is a palindrome.
+
+</div>
+
+Tracing `s = "race a car"` shows how non-alphanumeric skipping interleaves with symmetric comparison until the first mismatch terminates the scan:
+
+| Step | `left` (`s[left]`) | `right` (`s[right]`) | Predicate check | Action |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `0` (`'r'`) | `9` (`'r'`) | Both alphanumeric; `'r' == 'r'` | `left = 1`, `right = 8` |
+| 2 | `1` (`'a'`) | `8` (`'a'`) | Both alphanumeric; `'a' == 'a'` | `left = 2`, `right = 7` |
+| 3 | `2` (`'c'`) | `7` (`'c'`) | Both alphanumeric; `'c' == 'c'` | `left = 3`, `right = 6` |
+| 4 | `3` (`'e'`) | `6` (`' '`) | `right` is non-alphanumeric | Skip space: `right = 5` |
+| 5 | `3` (`'e'`) | `5` (`'a'`) | Both alphanumeric; `'e' != 'a'` | Return `false` |
+
+## Approach 1: Pre-Filter, Reverse, and Compare
+
+A straightforward baseline filters `s` to retain only alphanumeric characters, converts the result to lowercase, and checks whether the normalized string equals its reverse. While concise, constructing the filtered string and its reversal requires $O(n)$ auxiliary memory.
+
+## Approach 2: In-Place Filtered Two-Pointer Scan (Optimal)
+
+The reference implementation avoids auxiliary string allocations by maintaining two converging indices over `s`. On each iteration, non-alphanumeric characters are bypassed from whichever end encounters them, and any case-insensitive mismatch between valid characters terminates the scan with `false`.
 
 ```kotlin
 class ValidPalindrome {
@@ -186,17 +218,17 @@ left=12 'c', right=12 'c' -> equal -> left=13, right=11 -> loop ends.
 Output: true ✓
 ```
 
-The skip rules interleave naturally: when `left` hits a space or comma, it advances alone; when `right` does, it retreats alone; only when both sides hold alphanumerics is there a comparison. `"race a car"` fails at the `'e'` vs `'c'` comparison (`race` vs `rac` are not mirrors).
+The skip rules interleave naturally during traversal: whenever `left` encounters a space or punctuation mark, it advances independently; whenever `right` encounters one, it retreats independently; and a case-insensitive equality check occurs only when both pointers rest on alphanumeric characters. For `"race a car"`, the scan terminates with `false` when `'e'` is compared against `'c'`.
 
 ## Complexity
 
-**Time.** One pass, O(1) per character:
+**Time.** Each pointer moves monotonically toward the center and inspects every character at most once in $O(1)$ work per step:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two pointers:
+**Space.** Only two integer index variables are maintained beyond the input string:
 
 $$
 S(n) = O(1)
@@ -204,7 +236,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Valid Palindrome II** (`string/ValidPalindrome_II.kt`) — one deletion allowed: on the first mismatch, check the two substrings skipping either side.
-- **Longest Palindromic Substring** ([9.4](longest-palindromic-substring.md)) — the expand-around-center upgrade of the same mirror idea.
-- **Reverse Vowels Of A String** (`string/ReverseVowelOfString.kt`) — two pointers with a vowel predicate: the same skip-and-swap rhythm.
-- **Interview follow-up:** "Why skip in both directions instead of pre-filtering?" Pre-filtering copies the string (O(n) space). The two-pointer skip does the filtering *during* the comparison — the same O(n) time with O(1) space, and the case-normalization happens at the comparison site.
+This filtered two-pointer pattern serves as the foundation for several related string problems. **Valid Palindrome II** (`string/ValidPalindrome_II.kt`) relaxes the condition to allow at most one character deletion by branching into two strict palindrome checks upon the first mismatch. **Longest Palindromic Substring** ([9.4](longest-palindromic-substring.md)) reverses the pointer direction, expanding outward from each candidate center to locate maximal palindromic substrings. **Reverse Vowels Of A String** (`string/ReverseVowelOfString.kt`) applies the same predicate-driven two-pointer rhythm to locate and swap vowels in place.
+
+An interview follow-up often asks why skipping non-alphanumeric characters during the inward scan is preferable to pre-filtering the string. Pre-filtering allocates a new buffer of up to $n$ characters ($O(n)$ space), whereas inline filtering and on-the-fly case normalization preserve the same $O(n)$ time bound while reducing auxiliary space to $O(1)$.

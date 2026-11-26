@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Merge two strings by alternating chars; append the longer string's remainder.
+Given two strings `word1` and `word2`, merge them by alternating characters starting with `word1`. If one string is longer than the other, append the remaining suffix to the end of the merged string.
 
-- Constraints: lengths ≤ 100.
+- Constraints: lengths $\le 100$.
 
 ## Examples
 
@@ -16,7 +16,15 @@ Input:  word1 = "abc", word2 = "pqr"   -> Output: "apbqcr"
 Input:  word1 = "ab", word2 = "pqrs"   -> Output: "apbqrs"
 ```
 
-## Intuition — one loop to the max length, guard each source
+<figure>
+<img src="../figures/ch09_merge_strings_alternately.svg" alt="Merge Strings Alternately diagram"/>
+</figure>
+
+## Intuition: Single Loop to the Maximum Length with Bounds Guards
+
+A naive baseline that concatenates characters onto an immutable string (`result += c`) inside the loop copies the entire accumulated prefix on every step, degrading runtime to $O((n + m)^2)$ and creating $O(n + m)$ intermediate string allocations. Even with a mutable buffer, splitting the merge into a zip loop up to $\min(n, m)$ followed by two separate tail-copy loops duplicates control logic without improving asymptotic complexity.
+
+The structural invariant that unifies both phases is index-aligned emission over $i \in [0, \max(n, m))$, where $n = |\text{word1}|$ and $m = |\text{word2}|$. While $i < \min(n, m)$, both predicates `i < n` and `i < m` hold, so iteration `i` appends `word1[i]` followed by `word2[i]`. Once $i \ge \min(n, m)$, the predicate for the shorter string remains false while the predicate for the longer string remains true, emitting the remaining suffix in order.
 
 ```kotlin
 for (i in 0 until maxOf(word1.length, word2.length)) {
@@ -25,13 +33,36 @@ for (i in 0 until maxOf(word1.length, word2.length)) {
 }
 ```
 
-The per-index guards handle the unequal lengths — the tail appends naturally.
+Checking the length of each string at every index handles unequal lengths automatically, appending the remaining suffix of the longer string without a separate post-loop phase.
 
-## Approach 1 — Two-pointer merge (the [4.7](../ch04-linked-lists/add-two-numbers.md) style)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-`i`/`j` walkers + remainder append: equivalent.
+Iterating a single index `i` across `[0, max(n, m))` with two independent bounds guards (`i < n` and `i < m`) merges the interleaved prefix and the trailing suffix in one $O(n + m)$ pass using a mutable character buffer.
 
-## Approach 2 — Max-length loop (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+The two bounds checks must be independent `if` statements rather than an `if / else if` chain; chaining them would skip `word2[i]` on every iteration where `word1` still has characters. Always write into a mutable buffer (`StringBuilder` or pre-sized `String::with_capacity`) to avoid quadratic string-copying overhead.
+
+</div>
+
+The following table traces the single-loop merge on `word1 = "ab"` ($n = 2$) and `word2 = "pqrs"` ($m = 4$):
+
+| Iteration `i` | `i < 2` (`word1`) | `i < 4` (`word2`) | Appended | `mergedString` |
+| :--- | :--- | :--- | :--- | :--- |
+| `0` | True (`'a'`) | True (`'p'`) | `'a'`, `'p'` | `"ap"` |
+| `1` | True (`'b'`) | True (`'q'`) | `'b'`, `'q'` | `"apbq"` |
+| `2` | False | True (`'r'`) | `'r'` | `"apbqr"` |
+| `3` | False | True (`'s'`) | `'s'` | `"apbqrs"` |
+
+## Approach 1: Two-Pointer Merge
+
+Maintaining two indices `i` and `j` (as in [4.7](../ch04-linked-lists/add-two-numbers.md)) and appending the unexhausted remainder after the main loop achieves the same asymptotic complexity.
+
+## Approach 2: Max-Length Loop (Optimal)
 
 ```kotlin
 class MergeStringAlternatively {
@@ -102,9 +133,6 @@ def merge_alternately(word1: str, word2: str) -> str:
     @return:      alternating merge
     """
     return "".join(
-        word1[i] if i < len(word1) else ""
-        for i in range(len(word1))
-    ) if False else "".join(
         (word1[i] if i < len(word1) else "") + (word2[i] if i < len(word2) else "")
         for i in range(max(len(word1), len(word2)))
     )
@@ -117,19 +145,22 @@ impl Solution {
     /// @return      alternating merge
     pub fn merge_alternately(word1: String, word2: String) -> String {
         let (b1, b2) = (word1.as_bytes(), word2.as_bytes());
-        let n = b1.len().max(b2.len());
         let mut result = String::with_capacity(b1.len() + b2.len());
 
-        for i in 0..n {
-            if i < b1.len() { result.push(b1[i] as char); }
-            if i < b2.len() { result.push(b2[i] as char); }
+        for i in 0..b1.len().max(b2.len()) {
+            if let Some(&c) = b1.get(i) {
+                result.push(c as char);
+            }
+            if let Some(&c) = b2.get(i) {
+                result.push(c as char);
+            }
         }
         result
     }
 }
 ```
 
-## Reading the code — what's actually happening
+## Reading the Code: Execution Walkthrough
 
 ```kotlin
 val mergedString = StringBuilder()
@@ -140,16 +171,16 @@ for (i in 0 until maxOf(word1.length, word2.length)) {
 return mergedString.toString()
 ```
 
-Imagine shuffling two decks of cards into one, alternating one card from each. The loop counter `i` is the "round number":
+The index `i` advances through both strings simultaneously, treating each iteration as a positional step:
 
-- **`maxOf(word1.length, word2.length)` sets the number of rounds** — the longer deck decides. We keep dealing until *both* decks are empty.
-- **`if (i < word1.length)` guards the first deck.** On every round we *try* to deal from `word1`, but only if it still has a card at position `i`. Once `word1` is exhausted (`i` past its length), the guard silently skips it for the rest of the rounds — no separate "append the remainder" step needed.
-- **The second `if` does the same for `word2`.** Because the two guards are independent `if`s (not `if/else`), a round can append *both* cards (both decks alive), *one* (one deck exhausted), or — on the first round of a hypothetical empty input — *neither*. That independence is the entire trick: the tail of the longer string is appended naturally, one card per remaining round.
-- **`StringBuilder` avoids O(n²) string copying.** Each `+` on a `String` allocates a fresh copy; the builder appends in place and materializes once at the end.
+- **Loop bound:** `maxOf(word1.length, word2.length)` sets the iteration count to the length of the longer input so that iteration continues until both strings are exhausted.
+- **First bounds guard:** `if (i < word1.length)` appends `word1[i]` only while `i` remains within `word1`. Once `word1` is exhausted, the condition evaluates to false on all remaining iterations, eliminating the need for a separate remainder-appending loop.
+- **Second bounds guard:** The second `if` performs the same check for `word2`. Because the two `if` statements are independent rather than mutually exclusive, an iteration appends two characters while both strings remain active, or one character after the shorter string ends.
+- **Linear-time string building:** Using `StringBuilder` avoids $O((n + m)^2)$ repeated copying caused by immutable string concatenation, amortizing each append to $O(1)$ time and materializing the final string once.
 
-Trace `word1 = "ab", word2 = "pqrs"`: round 0 → `a`, `p`; round 1 → `b`, `q`; round 2 → word1 has no index 2, so just `r`; round 3 → just `s`. Result `"apbqrs"` ✓ — the tail `"rs"` appeared with no separate append.
+For `word1 = "ab"` and `word2 = "pqrs"`, iteration 0 appends `a` and `p`; iteration 1 appends `b` and `q`; iteration 2 skips `word1` and appends `r`; iteration 3 appends `s`. The resulting string is `"apbqrs"`.
 
-## Dry run
+## Dry Run
 
 **Input:** `word1 = "ab", word2 = "pqrs"`.
 
@@ -161,19 +192,19 @@ Output: "apbqrs" ✓
 
 ## Complexity
 
-**Time.** Max length:
+**Time.** Proportional to the sum of the two lengths:
 
 $$
-T(n) = O(n + m)
+T(n, m) = O(n + m)
 $$
 
-**Space.** The builder:
+**Space.** Buffer for the merged output string:
 
 $$
-S(n) = O(n + m)
+S(n, m) = O(n + m)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interleaving String** ([2.22](../ch02-dynamic-programming/interleaving-string.md)) — the DP version deciding *if* a merge exists.
-- **Interview follow-up:** "Why the max-length loop with guards instead of zip-then-append?" The guards make the tail handling implicit — no post-loop remainder append. Both are O(n+m); the guarded loop is the one-expression spelling.
+- **Interleaving String** ([2.22](../ch02-dynamic-programming/interleaving-string.md)): a dynamic programming problem that determines whether a target string can be formed by interleaving two source strings.
+- **Interview follow-up:** "Why use a max-length loop with guards instead of zipping and appending the remainder?" Both approaches run in $O(n + m)$ time and space; the guarded loop unifies the interleaved phase and the tail-appending phase into a single control structure.

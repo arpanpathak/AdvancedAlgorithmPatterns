@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `logs[i] = [timestamp, x, y]` (x and y became friends at that time) and `n` people, return the **earliest timestamp** when everyone is connected (directly or transitively), or `-1`.
+Given an array of friendship records `logs[i] = [timestamp, x, y]` indicating that individuals `x` and `y` became friends at time `timestamp`, together with an integer `n` denoting the total number of individuals labeled $0$ through $n - 1$, return the earliest timestamp at which every person becomes acquainted with every other person (directly or transitively), or `-1` if full connectivity is never achieved.
 
-- Constraints: $1 \le n \le 100$; logs sorted-or-not; friends relation is transitive.
+- Constraints: $1 \le n \le 100$; `logs` is not guaranteed to be sorted by timestamp; friendship is symmetric and transitive.
 
 ## Examples
 
@@ -17,9 +17,41 @@ logs = [[20190101,0,1],[20190104,3,4],[20190107,2,3],[20190211,1,5],
 Output: 20190301   (the union that merges the last two components)
 ```
 
-## Intuition — the DSU **components counter** turns "are all connected?" into an O(1) test
+<figure>
+<img src="../figures/ch06_the_earliest_moment_everyone_became_friends.svg" alt="The Earliest Moment Everyone Became Friends diagram"/>
+</figure>
 
-Plain Union-Find ([6.9](redundant-connection.md)) answers "are x and y connected?"; this problem asks "is *everyone* connected?" The clean upgrade: the DSU **counts its components** (`components` starts at `n`, decremented on every *successful* union). Then "everyone connected" ⟺ `components == 1`.
+## Intuition: Maintaining a Component Counter in Disjoint-Set Union
+
+A direct graph-traversal baseline sorts the log entries by timestamp and, after adding each friendship edge to an adjacency list, executes a full BFS or DFS from vertex `0` to test whether all $n$ vertices are reachable. Repeating an $O(V + E)$ traversal after each of the $E$ events requires $O(E \cdot (V + E))$ time, recomputing global reachability from scratch even when a log entry connects vertices that were already acquainted.
+
+Friendship is symmetric, reflexive, and transitive, partitioning the $n$ individuals into disjoint equivalence classes (connected components of the evolving graph $G_t$). Because edges are never deleted, the number of connected components $c(t)$ is monotonically non-increasing in $t$. Starting from $c = n$ singleton sets in a Disjoint-Set Union (DSU) structure ([6.9](redundant-connection.md)), processing each chronologically sorted edge $(x, y)$ either merges two distinct components ($\text{find}(x) \neq \text{find}(y)$), decrementing $c$ by $1$, or forms an internal cycle ($\text{find}(x) = \text{find}(y)$), leaving $c$ unchanged. By monotonicity, the first timestamp that transitions $c$ to $1$ is provably the earliest moment of global connectivity.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Augmenting Disjoint-Set Union with a `components` counter initialized to $n$ and decremented strictly on distinct-root merges reduces the global connectivity check from an $O(V + E)$ graph traversal per edge to an $O(1)$ test (`components == 1`) after each $O(\alpha(n))$ union.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two boundary conditions break correctness if omitted. First, `logs` is not guaranteed to be sorted by timestamp; processing edges out of chronological order can return a later timestamp that happens to complete connectivity before an earlier bridging edge is processed. Second, decrementing `components` on every `union` call without checking `rootX != rootY` allows redundant cycle edges to reduce the counter prematurely and trigger a false early return.
+
+</div>
+
+Tracing the sorted example logs with `n = 6` shows how `components` tracks the partition state across merges and redundant edges:
+
+| Step | Timestamp | Edge `(x, y)` | `find(x) != find(y)` | Resulting Partition | `components` |
+|---|---|---|---|---|---|
+| 0 | Init | `None` | `None` | `{0}, {1}, {2}, {3}, {4}, {5}` | `6` |
+| 1 | `20190101` | `(0, 1)` | Yes | `{0, 1}, {2}, {3}, {4}, {5}` | `5` |
+| 2 | `20190104` | `(3, 4)` | Yes | `{0, 1}, {2}, {3, 4}, {5}` | `4` |
+| 3 | `20190107` | `(2, 3)` | Yes | `{0, 1}, {2, 3, 4}, {5}` | `3` |
+| 4 | `20190211` | `(1, 5)` | Yes | `{0, 1, 5}, {2, 3, 4}` | `2` |
+| 5 | `20190224` | `(2, 4)` | No (cycle) | `{0, 1, 5}, {2, 3, 4}` | `2` |
+| 6 | `20190301` | `(0, 3)` | Yes | `{0, 1, 2, 3, 4, 5}` | `1` -> return `20190301` |
 
 ```
 logs.sortBy { it[0] }                    # process friendships in time order
@@ -29,17 +61,13 @@ for (time, x, y) in logs:
 return -1
 ```
 
-**Why does sorting + first-hit work?** Connectivity only *improves* over time (unions never un-union). So the set of "moments when components == 1" is a suffix — the first such moment is the earliest answer. No need to check every log; the counter does it.
+Combining path compression in `find` with union by rank (attaching the shallower tree beneath the taller tree and incrementing the rank on ties) guarantees an amortized cost of $O(\alpha(n))$ per union operation, where $\alpha$ denotes the inverse Ackermann function.
 
-**Why `components--` only on a *real* union?** `union` of two already-connected people shouldn't change the component count — the repo's `union` checks `rootX != rootY` before decrementing (and the `else` branch is where the rank-based attach happens). The counter is only meaningful if it counts *merges*, not redundant edges.
+## Approach 1: Repeated Graph Traversal per Timestamp
 
-**Rank-based union:** the repo attaches the shorter tree under the taller (`rank[rootX] > rank[rootY] → parent[rootY] = rootX`, ties bump the rank) — the [6.9](redundant-connection.md) page's compression plus this balancing keeps every op near-O(1) α(n).
+A naive baseline sorts the logs and, after inserting each edge into an adjacency list, executes a full BFS or DFS from vertex `0` to verify whether all $n$ vertices are reachable. Although correct, re-traversing the graph after every log entry requires $O(E \cdot (V + E))$ time in the worst case.
 
-## Approach 1 — BFS/DFS per timestamp (O(E·V))
-
-Rebuild connectivity after each log: correct, quadratic.
-
-## Approach 2 — DSU with a components counter (the repo's version, optimal)
+## Approach 2: Disjoint-Set Union with Component Counter (Optimal)
 
 ```kotlin
 class DisjointSet(n: Int) {
@@ -273,9 +301,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example logs, `n = 6`.
+**Input:** the example logs with `n = 6`.
 
 ```
 components starts at 6.
@@ -288,25 +316,25 @@ t=20190224 (2,4): find(2) and find(4) same root -> no merge.  components stays 2
 t=20190301 (0,3): union -> {0,1,5} and {2,3,4} MERGE.  components=1 -> return 20190301 ✓
 ```
 
-The two components after 20190211 are `{0,1,5}` and `{2,3,4}`; the 20190224 log is redundant (already connected — the counter correctly ignores it), and the 20190301 log is the bridge that unites the halves. The `components == 1` check fires the moment the last gap closes.
+After processing timestamp `20190211`, the graph consists of two disjoint components, `{0, 1, 5}` and `{2, 3, 4}`. The subsequent event at `20190224` connects `2` and `4`, which already share a root, so the guard `rootX != rootY` leaves `components` unchanged at `2`. At timestamp `20190301`, the edge `(0, 3)` bridges the two remaining components, decrementing `components` to `1` and immediately terminating with `20190301`.
 
 ## Complexity
 
-**Time.** Sort + E near-O(1) unions:
+**Time Complexity.** Let $E$ denote the number of log entries. Sorting the logs takes $O(E \log E)$ time, and processing up to $E$ union operations with path compression and union by rank takes $O(E \cdot \alpha(n))$ time:
 
 $$
-T(E) = O(E \log E) + O(E \cdot \alpha(n))
+T(E, n) = O(E \log E + E \cdot \alpha(n))
 $$
 
-**Space.** The DSU arrays:
+**Space Complexity.** The `parent` and `rank` arrays require $O(n)$ space, plus $O(\log E)$ auxiliary stack space for in-place sorting:
 
 $$
-S = O(n)
+S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Redundant Connection** ([6.9](redundant-connection.md)) — the same DSU primitive detecting *cycles* instead of counting components.
-- **Number Of Islands II / Account Merge** (`disjointset/`) — the components counter is the shared trick: "how many islands are left?" answers in O(1) after each union.
-- **Kruskal's MST** ([6.6](min-cost-to-connect-all-points.md)) — `components == 1` is exactly Kruskal's termination condition.
-- **Interview follow-up:** "Why must the counter decrement only on *real* merges?" A redundant edge (already-same-root) changes connectivity not at all — counting it would under-report components and answer the query too early. The `rootX != rootY` guard is what makes `components` a truthful "number of connected groups" invariant.
+- **Redundant Connection ([6.9](redundant-connection.md)):** Uses the same Disjoint-Set Union primitive to detect the first edge whose endpoints already share a root, identifying a cycle rather than tracking global component count.
+- **Number of Islands II and Accounts Merge (`disjointset/`):** Both problems rely on the same component-counting invariant, answering dynamic queries for the current number of disjoint sets in $O(1)$ time after each union.
+- **Kruskal's Minimum Spanning Tree ([6.6](min-cost-to-connect-all-points.md)):** Sorting edges by weight and terminating once `components == 1` (equivalently, after $n - 1$ successful unions) mirrors the exact control flow of this algorithm.
+- **Correctness of the Non-Redundant Merge Guard:** If `components` were decremented on every call to `union` regardless of whether `rootX != rootY`, internal cycle edges would spuriously reduce the counter and cause the algorithm to return a premature timestamp before the graph is actually connected. Checking `rootX != rootY` maintains the invariant that `components` equals the exact number of connected components at every step.

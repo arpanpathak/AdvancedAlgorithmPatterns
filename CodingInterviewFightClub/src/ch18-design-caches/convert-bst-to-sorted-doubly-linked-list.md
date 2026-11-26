@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Convert a BST into a **sorted circular doubly-linked list** in place (left = prev, right = next).
+Convert a binary search tree (BST) in place into a **sorted circular doubly-linked list**, repurposing each node's `left` pointer as `prev` and its `right` pointer as `next`. The returned reference must point to the node holding the smallest value in the list.
 
-- Constraints: n ≤ 10⁴; must be in-place (no new nodes).
+- Constraints: $n \le 10^4$ nodes; the transformation must occur in place without allocating new list nodes.
 
 ## Examples
 
@@ -16,9 +16,38 @@ Input:  root = [4,2,5,1,3]
 Output: the circular list 1 <-> 2 <-> 3 <-> 4 <-> 5 (head = 1)
 ```
 
-## Intuition — inorder visits sorted; thread prev/next as you go
+<figure>
+<img src="../figures/ch18_convert_bst_to_sorted_doubly_linked_list.svg" alt="Convert BST To Sorted Doubly Linked List diagram"/>
+</figure>
 
-The inorder walk ([5.7](../ch05-trees/binary-tree-inorder-traversal-iterative.md)) visits values ascending. During the walk, link each node to the *previous* one; after the walk, close the circle:
+## Intuition: Threading Predecessor and Successor Links During Inorder Traversal
+
+Collecting all BST nodes into an auxiliary array during an inorder pass and then wiring `left`/`right` links between adjacent array entries requires $\Theta(n)$ extra memory beyond the recursion stack. Because every BST node already carries two pointer slots (`left` and `right`), the tree can be rewired into a doubly-linked list directly in place during the inorder traversal itself.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Maintain two boundary pointers across the inorder recursion: `first` (the smallest node, set once on the very first visit) and `last` (the most recently visited node). Upon visiting `node`, its left subtree is already completely processed, so overwriting `node.left = last` and `last.right = node` threads the sorted chain safely without corrupting any unvisited child pointer. After recursion finishes, linking `first.left = last` and `last.right = first` closes the circular ring.
+
+</div>
+
+The state progression below traces in-place threading on `root = [4, 2, 5, 1, 3]`:
+
+| Inorder Visit | `first` | `last` Before | Rewired Links | Threaded Prefix |
+|---|---|---|---|---|
+| Visit `1` | `1` | `null` | set `first = 1` | `1` |
+| Visit `2` | `1` | `1` | `1.right = 2`, `2.left = 1` | `1 <-> 2` |
+| Visit `3` | `1` | `2` | `2.right = 3`, `3.left = 2` | `1 <-> 2 <-> 3` |
+| Visit `4` | `1` | `3` | `3.right = 4`, `4.left = 3` | `1 <-> 2 <-> 3 <-> 4` |
+| Visit `5` | `1` | `4` | `4.right = 5`, `5.left = 4` | `1 <-> 2 <-> 3 <-> 4 <-> 5` |
+| Close ring | `1` | `5` | `1.left = 5`, `5.right = 1` | Circular `1 <-> ... <-> 5 <-> 1` |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+Guard against `root == null` before starting DFS; otherwise closing the ring dereferences `first` and `last` while both are `null`. For a single-node tree (`first == last == root`), closing the ring sets `root.left = root` and `root.right = root`, which is the valid 1-node circular doubly-linked list.
+
+</div>
 
 ```kotlin
 var first: Node? = null
@@ -45,13 +74,13 @@ first.left = last
 last.right = first
 ```
 
-**Why is inorder the sorted order?** A BST's inorder = ascending values — threading during the walk produces the sorted list with no extra work. The `left`/`right` pointers become `prev`/`next` — the conversion is a relabeling of the existing pointers.
+**Why pointer relabeling is safe during traversal.** Because the inorder recursion finishes exploring `node.left` before mutating `node.left` to point to `last`, and reads `node.right` only after updating `last.right` (where `last` is a strictly earlier node whose right subtree is either empty or already in the process of being traversed), no unvisited child pointer is prematurely overwritten. Each tree node already contains two structural references (`left` and `right`), so transforming the BST into a doubly-linked list requires zero node allocations.
 
-## Approach 1 — Collect nodes, rewire (O(n) space)
+## Approach 1: Collect Nodes and Rewire ($O(n)$ Extra Space)
 
-Inorder into a list, link: correct, violates in-place.
+A baseline approach performs an inorder traversal to append all node references into an auxiliary array, then iterates through the array to wire `left` and `right` pointers between consecutive elements and close the ends. While logically straightforward, storing all $n$ references in an external list requires $\Theta(n)$ auxiliary memory beyond the recursion stack.
 
-## Approach 2 — Inorder threading (the repo's version, optimal)
+## Approach 2: In-Place Inorder Threading (Optimal)
 
 ```kotlin
 class ConvertBInarySearchTreeToSortedDoublyLinkedList {
@@ -212,6 +241,63 @@ def tree_to_doubly_list(root: "Optional[Node]") -> "Optional[Node]":
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    /// Converts the BST rooted at `root` in place into a sorted circular doubly-linked list.
+    /// Returns the index of the head (minimum-value node).
+    fn tree_to_doubly_list(&mut self, root: Option<NodeIndex>) -> Option<NodeIndex> {
+        root?;
+        let mut first: Option<NodeIndex> = None;
+        let mut last: Option<NodeIndex> = None;
+
+        self.dfs(root, &mut first, &mut last);
+
+        if let (Some(f), Some(l)) = (first, last) {
+            self.nodes[f].left = Some(l);
+            self.nodes[l].right = Some(f);
+        }
+        first
+    }
+
+    fn dfs(
+        &mut self,
+        node: Option<NodeIndex>,
+        first: &mut Option<NodeIndex>,
+        last: &mut Option<NodeIndex>,
+    ) {
+        let Some(idx) = node else { return };
+        let left = self.nodes[idx].left;
+        let right = self.nodes[idx].right;
+
+        self.dfs(left, first, last);
+
+        if let Some(prev) = *last {
+            self.nodes[prev].right = Some(idx);
+            self.nodes[idx].left = Some(prev);
+        } else {
+            *first = Some(idx);
+        }
+        *last = Some(idx);
+
+        self.dfs(right, first, last);
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::rc::Rc;
 use std::cell::RefCell;
 
@@ -269,17 +355,17 @@ close: 1.left = 5.  5.right = 1.
 Output: head 1: 1 <-> 2 <-> 3 <-> 4 <-> 5 (circular) ✓
 ```
 
-The inorder visit order *is* the list order — each step threads one `prev`/`next` pair, and the `first`/`last` bookends close the circle. No new nodes: the BST's `left`/`right` become the list's `prev`/`next`.
+The inorder visitation sequence matches the sorted doubly-linked list order: each step threads one bidirectional `prev`/`next` pair, and the `first` and `last` boundary pointers close the ring once the traversal finishes. No new nodes are allocated because the tree's `left` and `right` fields are directly repurposed as `prev` and `next`.
 
 ## Complexity
 
-**Time.** One inorder walk:
+**Time.** Every node is visited and linked exactly once during a single inorder traversal:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion (or O(1) with Morris):
+**Space.** The recursive call stack is bounded by the tree height $h$ (reducible to $O(1)$ auxiliary space using Morris traversal):
 
 $$
 S(n) = O(h)
@@ -287,5 +373,5 @@ $$
 
 ## Variants & follow-ups
 
-- **Binary Tree Inorder Traversal** ([5.7](../ch05-trees/binary-tree-inorder-traversal-iterative.md)) — the walk this page threads.
-- **Interview follow-up:** "Why does this need no new nodes?" The BST's two pointers per node are exactly the DLL's two pointers — the conversion relabels them during the sorted walk. The `first`/`last` bookkeeping is the only extra state.
+- **Binary Tree Inorder Traversal** ([5.7](../ch05-trees/binary-tree-inorder-traversal-iterative.md)): the underlying inorder walk that this algorithm threads in place.
+- **Interview follow-up (in-place pointer reuse):** Because every BST node already stores two child references, converting the tree into a doubly-linked list requires only relabeling `left` as `prev` and `right` as `next` during the sorted traversal. The only additional state required is the pair of boundary references `first` and `last` (plus the $O(h)$ recursion stack).

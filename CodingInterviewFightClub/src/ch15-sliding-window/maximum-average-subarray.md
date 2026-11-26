@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given an array `nums` and a window size `k`, return the maximum **average** of any contiguous subarray of length exactly `k`.
+Given an integer array `nums` and a positive integer `k`, return the maximum **average value** among all contiguous subarrays of length exactly `k`.
 
-- Constraints: $1 \le k \le n \le 10^5$; values fit in `Double`.
+- Constraints: $1 \le k \le n \le 10^5$; sums fit within IEEE 754 `Double` precision.
 
 ## Examples
 
@@ -16,21 +16,58 @@ Input:  nums = [1,12,-5,-6,50,3], k = 4   -> Output: 12.75   (the window [12,-5,
 Input:  nums = [5], k = 1                  -> Output: 5.0
 ```
 
-## Intuition — the fixed-size window is arithmetic, not logic
+<figure>
+<img src="../figures/ch15_maximum_average_subarray.svg" alt="Maximum Average Subarray I diagram"/>
+</figure>
 
-The window is always exactly `k` long, so the left pointer is *derived* (`left = right - k + 1`), never chosen — there's no condition to satisfy, no shrink loop. The only question is updating the **running sum** in $O(1)$: add the entering element; once the window is full (`i >= k-1`), record `sum / k` and remove the leaving element.
+## Intuition: Fixed-Size Arithmetic Window
 
-**Why a running sum instead of recomputing?** Summing each window from scratch is $O(n \cdot k)$. The running sum does one add and one subtract per step — the entire savings of the sliding-window idea in its purest form. The maximum average is the maximum sum divided by the constant `k` — so tracking the *sum* and dividing at the end (or per window) are equivalent; the repo divides per window.
+### Why the Baseline Fails
 
-**The edge case rhythm:** the add happens first; the remove happens *after* recording. For `i < k-1` the window isn't full yet (only adds); for `i >= k-1` it's full — record, then remove `nums[i - k + 1]` to make room for the next add.
+Summing each contiguous length-$k$ subarray independently performs $k$ additions for every one of the $n - k + 1$ starting positions, totaling $\Theta(nk)$ operations. Adjacent windows `[i - k + 1, i]` and `[i - k + 2, i + 1]` share $k - 1$ identical elements; recomputing their sum from scratch repeats $k - 2$ additions at every step.
 
-**Negative numbers matter:** initializing `maxAverage` to `Double.NEGATIVE_INFINITY` (not 0) is what makes windows with negative sums (like `[-5,-6,...]`) counted correctly. A `0` initializer would wrongly report 0 when every window is negative.
+### The Structural Invariant
 
-## Approach 1 — Sum every window (O(nk))
+Because the window length is fixed at `k`, the left endpoint is determined arithmetically (`left = right - k + 1`) rather than conditionally, requiring no inner contraction loop. Let $S_i = \sum_{j = i - k + 1}^{i} \text{nums}[j]$ denote the sum of the window ending at index `i`. Consecutive window sums satisfy the constant-time recurrence:
 
-For each start, sum k elements: the baseline that the running sum beats.
+$$
+S_{i} = S_{i - 1} + \text{nums}[i] - \text{nums}[i - k]
+$$
 
-## Approach 2 — Fixed-size running sum (the repo's version, optimal)
+Because $k > 0$ is constant across all windows, maximizing the average $S_i / k$ is mathematically equivalent to maximizing the running sum $S_i$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+In any fixed-size window of width `k`, advancing the right boundary by one position changes the active multiset by exactly two elements: `nums[i]` enters and `nums[i - k + 1]` departs after the window is scored. One addition and one subtraction per step collapse $\Theta(nk)$ work to $\Theta(n)$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Initializing `maxAverage` to `0.0` fails whenever every length-$k$ subarray has a negative sum (for example, `nums = [-5, -2, -8]`, `k = 2`), because `max(0.0, -3.5)` would erroneously return `0.0`. Initialize `maxAverage` to `Double.NEGATIVE_INFINITY` (or compute the first full window sum before the loop), and accumulate sums in 64-bit `Double` or `Long` to prevent 32-bit signed integer overflow when $k \le 10^5$.
+
+</div>
+
+### Intermediate State Progression (`nums = [1, 12, -5, -6, 50, 3]`, `k = 4`)
+
+| `i` | Entering `nums[i]` | `windowSum` Before Evict | Full (`i >= 3`)? | Candidate Average | Leaving `nums[i - 3]` | `windowSum` After Evict | `maxAverage` |
+|-----|--------------------|--------------------------|------------------|-------------------|-----------------------|-------------------------|--------------|
+| 0 | `1` | `1` | no | - | - | `1` | $-\infty$ |
+| 1 | `12` | `13` | no | - | - | `13` | $-\infty$ |
+| 2 | `-5` | `8` | no | - | - | `8` | $-\infty$ |
+| 3 | `-6` | `2` | yes (`[1,12,-5,-6]`) | `2 / 4 = 0.50` | `nums[0] = 1` | `1` | `0.50` |
+| 4 | `50` | `51` | yes (`[12,-5,-6,50]`) | `51 / 4 = 12.75` | `nums[1] = 12` | `39` | `12.75` |
+| 5 | `3` | `42` | yes (`[-5,-6,50,3]`) | `42 / 4 = 10.50` | `nums[2] = -5` | `47` | `12.75` |
+
+**Ordering of operations:** Addition occurs first; eviction occurs *after* recording the window average. For `i < k - 1`, the window is still accumulating its initial `k` elements. Once `i >= k - 1`, the window is full, so the average is evaluated and `nums[i - k + 1]` is subtracted before the next iteration.
+
+## Approach 1: Summing Every Length-$k$ Window ($O(nk)$)
+
+Summing `k` elements from each starting position `0..n - k` is straightforward but performs redundant additions across overlapping windows, running in $O(nk)$ time.
+
+## Approach 2: Fixed-Size Running Sum (Optimal)
 
 ```kotlin
 class MaximumAverageSubarray_I {
@@ -134,14 +171,14 @@ impl Solution {
     pub fn find_max_average(nums: Vec<i32>, k: i32) -> f64 {
         let k = k as usize;
         let mut window_sum = 0f64;
-        let mut max_average = f64::NEG_INFINITY;     // not 0: negative windows must count
+        let mut max_average = f64::NEG_INFINITY;
 
         for i in 0..nums.len() {
-            window_sum += nums[i] as f64;            // the entering element
+            window_sum += nums[i] as f64;
 
-            if i >= k - 1 {                          // window is full
+            if i >= k - 1 {
                 max_average = max_average.max(window_sum / k as f64);
-                window_sum -= nums[i - k + 1] as f64;   // the leaving element
+                window_sum -= nums[i - k + 1] as f64;
             }
         }
         max_average
@@ -149,7 +186,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1,12,-5,-6,50,3]`, `k = 4`.
 
@@ -166,25 +203,25 @@ i=5 (3):  sum=42.   FULL: avg = 42/4 = 10.5.  max stays 12.75.
 Output: 12.75 ✓   (the window [12,-5,-6,50])
 ```
 
-The add-record-remove rhythm in one view: the sum is always exactly the current k-window's total (after i=3), because every add past the full point is paired with a remove. The `-inf` initializer is what lets a window averaging *negative* (say `[-5,-6,...]`) still be the answer when all windows are negative.
+From `i = 3` onward, each addition is paired with a subsequent subtraction so `windowSum` always equals the sum of the active length-`k` subarray. Initializing `maxAverage` to $-\infty$ ensures negative averages are compared accurately.
 
 ## Complexity
 
-**Time.** One pass, O(1) per step:
+**Time.** One pass with $O(1)$ work per element:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two variables:
+**Space.** Two scalar accumulators:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Maximum Sum Of Distinct Subarrays With Length K** (`src/main/kotlin/sliding_window/`) — the same fixed window plus a distinctness condition (a set or map tracks duplicates, and the left pointer must also clear them).
-- **Sliding Window Maximum** ([15.6](sliding-window-maximum.md)) — the same fixed window but the *max* (not the sum) per window — needs the monotonic deque.
-- **Maximum Erasure Value** (`src/main/kotlin/sliding_window/`) — a variable-length window maximizing a sum with no repeats.
-- **Interview follow-up:** "Why divide per window instead of tracking the max sum and dividing once?" Both are correct (k is constant); dividing per window keeps the code directly readable as "average". The only care needed is floating point — `Double` for the sum avoids precision drift on large inputs.
+- **Maximum Sum Of Distinct Subarrays With Length K** ([`src/main/kotlin/sliding_window/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/sliding_window/)): adds a uniqueness constraint to the fixed-size window, tracked via a frequency map or set.
+- **Sliding Window Maximum** ([15.6](sliding-window-maximum.md)): queries the maximum element rather than the sum over each length-`k` window, requiring a monotonic deque.
+- **Maximum Erasure Value** ([15.9](maximum-erasure-value.md)): maximizes the sum over a variable-length window of distinct elements.
+- **Precision note:** Tracking the maximum integer sum and dividing by `k` once at return time avoids repeated floating-point divisions and eliminates intermediate rounding, while accumulating in 64-bit `Double` (or `Long`) prevents 32-bit integer overflow.

@@ -1,48 +1,59 @@
-# 6.0 Pattern Primer — The Seven Engines
+# 6.0 Pattern Primer: The Seven Engines
 
-A **graph** is a set of *vertices* $V$ and *edges* $E$ between them. A tree is a graph with no cycles and one component — so everything in [Chapter 5](../ch05-trees/index.md) is a special case. But graphs add three new freedoms that trees forbid:
+A **graph** is a pair $G = (V, E)$ consisting of a set of *vertices* $V$ and a set of *edges* $E$ connecting pairs of vertices. A tree is a connected acyclic graph, so the structures examined in [Chapter 5](../ch05-trees/index.md) form a special case. General graphs introduce three structural properties that trees exclude:
 
-1. **Cycles** — a node can be reached through many paths, so *visited* tracking is mandatory (a tree's structure made it redundant).
-2. **Multiple components** — you must loop over every start vertex, not just one root.
-3. **Weighted / directed edges** — "shortest" now has a real cost, and reachability is directional.
+1. **Cycles:** A vertex can be reached along multiple distinct paths, making explicit *visited* tracking mandatory to guarantee termination.
+2. **Multiple connected components:** Traversal must iterate over every unvisited starting vertex rather than assuming a single root reaches the entire graph.
+3. **Weighted and directed edges:** Path cost can differ from hop count, and reachability from $u$ to $v$ does not imply reachability from $v$ to $u$.
 
-This chapter is organized around **seven engines**. Almost every graph interview problem is "pick the right engine, feed it the right representation."
+<figure>
+<img src="../figures/ch06_pattern_primer.svg" alt="Pattern Primer diagram"/>
+</figure>
 
-| # | Engine | Answers "…" | Cost | Used by |
-|---|--------|-------------|------|---------|
-| 1 | BFS (unweighted) | shortest *hops*; level grouping | $O(V+E)$ | 6.1, 6.2 (BFS variant), 6.4 |
-| 2 | DFS | existence, reachability, cloning, finish-order | $O(V+E)$ | 6.2, 6.7 |
-| 3 | Topological sort | valid order of a DAG; cycle detection | $O(V+E)$ | 6.3 |
-| 4 | 2-coloring (BFS/DFS) | bipartiteness | $O(V+E)$ | 6.4 |
-| 5 | Dijkstra (+ variants) | cheapest path with edge weights | $O(E \log V)$ | 6.5 |
-| 6 | Union-Find | dynamic connectivity; Kruskal MST | $O(\alpha(V))$ / op | 6.6 |
-| 7 | SCC (Kosaraju / Tarjan) | strongly connected groups | $O(V+E)$ | 6.7 |
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Representation: adjacency list vs matrix
+Almost every graph algorithm problem reduces to two orthogonal choices: selecting the appropriate traversal or connectivity engine from the seven core families below, and defining the state representation passed into that engine.
 
-- **Adjacency list** — `Map<V, List<V>>` or `Array<MutableList<Int>>`: $O(V+E)$ memory, iterate a vertex's neighbors in $O(\deg)$ — **almost always the right default**. Every page in this chapter uses it.
-- **Adjacency matrix** — $V \times V$ boolean/cost table: $O(V^2)$ memory, $O(1)$ edge lookup. Only wins for dense graphs where you repeatedly ask "is there an edge?" (e.g., Floyd-Warshall).
+</div>
 
-## BFS vs DFS — the one-decision fork
+This chapter is organized around **seven core engines**:
 
-- **BFS** (queue) — explores in *layers*: gives shortest hop-distance, groups by level, and its "first time you see a vertex is its shortest distance" property is the engine behind 6.1.
-- **DFS** (stack/recursion) — dives deep first: natural for cloning, path enumeration, and anything where you process children *before* the parent (the post-order from [5.0](../ch05-trees/pattern-primer.md) reappears in 6.7's finish-order).
+| # | Engine | Problem Class | Cost | Core Sections |
+|---|--------|---------------|------|---------------|
+| 1 | BFS (unweighted) | Shortest hop count; level grouping | $O(V+E)$ | 6.1, 6.2 (BFS variant), 6.4 |
+| 2 | DFS | Existence, reachability, cloning, finish-order | $O(V+E)$ | 6.2, 6.7 |
+| 3 | Topological sort | Valid linear order of a DAG; cycle detection | $O(V+E)$ | 6.3 |
+| 4 | 2-coloring (BFS/DFS) | Bipartiteness testing | $O(V+E)$ | 6.4 |
+| 5 | Dijkstra (and variants) | Minimum-cost path with non-negative weights | $O(E \log V)$ | 6.5 |
+| 6 | Union-Find (DSU) | Dynamic connectivity; Kruskal MST | $O(\alpha(V))$ per op | 6.6 |
+| 7 | SCC (Kosaraju / Tarjan) | Strongly connected components | $O(V+E)$ | 6.7 |
 
-Both need a **visited** set — but "visited" is often really a *distance* array or a *color* array, and choosing which is the second decision. A plain `Boolean` says "seen"; an `IntArray` of distances says "seen, and here's how far"; a color array says "seen, and here's which side I'm on" (6.4).
+## Representation: Adjacency List vs. Adjacency Matrix
 
-## Think in states, not nodes
+- **Adjacency list** (`Map<V, List<V>>` or `Array<MutableList<Int>>`): Requires $O(V+E)$ memory and iterates over a vertex's neighbors in $O(\deg(v))$ time. It is the standard default for sparse and moderately dense graphs and is used throughout this chapter.
+- **Adjacency matrix** ($V \times V$ boolean or weight table): Requires $O(V^2)$ memory and supports $O(1)$ edge-existence queries. It is preferable for dense graphs where algorithms repeatedly test whether a specific edge $(u, v)$ exists, such as Floyd-Warshall.
 
-The biggest upgrade this chapter teaches: vertices are often not what you push onto the queue. The unit of work is a **state** — `(vertex, extra_info)`:
+## BFS vs. DFS: The Primary Traversal Fork
 
-- Word Ladder pushes `(word, level)` — the level is the answer.
-- Cheapest Flights pushes `(city, cost, stops)` — two pieces of extra info.
+- **BFS** (FIFO queue): Explores vertices in expanding layers of distance. Because vertices are discovered in non-decreasing order of hop count, the first time a vertex is reached yields its shortest unweighted path from the source (as in Section 6.1).
+- **DFS** (LIFO stack or recursion): Explores deeply along each branch before backtracking. It is well suited to graph cloning, exhaustive path enumeration, and algorithms that require processing descendants before ancestors (the post-order traversal from [Section 5.0](../ch05-trees/pattern-primer.md) reappears as finish-order in Section 6.7).
 
-The extra info is usually what the problem is *about* (distance, remaining budget). If your queue stores only nodes, the problem's answer is hiding somewhere you can't see — that's the signal you're missing a state.
+Both traversals require visited tracking, which frequently carries auxiliary semantics beyond a boolean flag. A `Boolean` array records whether a vertex has been seen; an `IntArray` of distances records both visitation and shortest distance; a color array records visitation together with partition membership (Section 6.4) or recursion-stack status (Section 6.8, Section 6.19).
 
-## Implicit graphs
+## Modeling States Rather Than Vertices
 
-Sometimes the graph is never materialized: vertices are *things* (words in 6.1), and edges are generated on the fly ("differ by one letter"). Building the graph explicitly would cost $O(n^2)$; generating neighbors lazily costs a tiny factor per vertex and keeps memory at $O(n)$. Whenever you see "connection defined by a rule," suspect an implicit graph.
+A recurring technique in graph problems is that the unit pushed onto a queue or priority queue is a **state** tuple `(vertex, extra_info)` rather than a bare vertex:
 
-## Complexity intuition
+- Word Ladder enqueues `(word, level)`, where `level` directly tracks the transformation length.
+- Cheapest Flights With K Stops enqueues `(city, cost, stops)`, carrying both accumulated cost and remaining stop budget.
 
-Every traversal engine costs $O(V+E)$: each vertex starts a constant amount of work (queue/stack ops, neighbor iteration) that sums to $O(E)$ across all vertices. Weighted engines add a $\log$ for the priority queue; sorting-based engines (Kruskal) pay $O(E \log E)$ once. Union-Find amortizes to *nearly constant* — $\alpha(V)$ is the inverse Ackermann function, effectively $\le 4$ for any input you'll ever see. State these bounds per-problem — the "which $V$ and $E$ are we trading?" question is half the interview.
+The auxiliary field typically captures the quantity being optimized or constrained (distance, remaining budget, or bitmask of visited resources). When a queue stores bare vertices while the problem constrains an additional resource, expanding the state space to include that resource resolves the ambiguity.
+
+## Implicit Graphs
+
+In many problems, the graph is never materialized in memory. Vertices are domain objects (such as strings in Section 6.1 or board configurations in Section 6.25), and edges are generated lazily from a transition rule (such as changing a single character). Materializing all edges explicitly can cost $O(n^2)$ time and space, whereas generating neighbors on demand keeps space at $O(n)$ and evaluates transitions only for reachable states. Whenever connectivity is defined by a local transformation rule, an implicit graph representation is appropriate.
+
+## Complexity Intuition
+
+Every linear traversal engine (BFS, DFS, topological sort, 2-coloring, and Kosaraju SCC) runs in $O(V+E)$ time: each vertex is processed a constant number of times, and iterating over its incident edges sums to $O(E)$ across the graph. Weighted shortest-path engines introduce a logarithmic priority-queue factor, yielding $O(E \log V)$, while sorting-based minimum spanning tree algorithms (Kruskal) incur a one-time $O(E \log E)$ sort. Disjoint Set Union (Union-Find) with path compression and union by rank achieves $O(\alpha(V))$ amortized time per operation, where $\alpha(V)$ is the inverse Ackermann function, which satisfies $\alpha(V) \le 4$ for all practical input sizes. Identifying the exact definitions of $V$ and $E$ in terms of the input parameters is essential to stating accurate bounds.

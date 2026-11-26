@@ -1,13 +1,13 @@
 # 3.33 Rectangle Area II
 
-> **Source**: [`src/main/kotlin/math/geometry/RectangleArea_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/math/geometry/RectangleArea_II.kt)
-> **Pattern**: coordinate compression sweep · **Core page**
+> **Source:** [`src/main/kotlin/math/geometry/RectangleArea_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/math/geometry/RectangleArea_II.kt)
+> **Pattern:** coordinate compression sweep · **Core page**
 
 ## The Problem
 
-The **union** area of many axis-aligned rectangles (overlaps counted once).
+Given a list of axis-aligned rectangles `[x1, y1, x2, y2]`, compute the total area of their union modulo $10^9 + 7$, counting overlapping regions once.
 
-- Constraints: ≤ 200 rectangles; coords ≤ 10⁹.
+- Constraints: at most $200$ rectangles; coordinates up to $10^9$.
 
 ## Examples
 
@@ -16,9 +16,41 @@ Input:  rectangles = [[0,0,2,2],[1,0,2,3],[1,0,3,1]]
 Output: 6
 ```
 
-## Intuition — compress the X coordinates; each vertical strip's covered height sums
+<figure>
+<img src="../figures/ch03_rectangle_area_ii.svg" alt="Rectangle Area II diagram"/>
+</figure>
 
-Collect every distinct x; each strip `[x[i], x[i+1]]` has a width and a covered height (the union of y-intervals of rectangles spanning the strip):
+## Intuition: Coordinate Compression and Vertical Strip Sweeping
+
+Two natural baselines fail as the number of rectangles $r$ grows. First, rasterizing the plane onto a unit grid requires up to $10^9 \times 10^9 = 10^{18}$ cells, which is impossible in both time and memory. Second, generalizing the two-rectangle inclusion-exclusion formula from [Section 3.30](rectangle-area.md) to $r$ rectangles requires summing over all $2^r - 1$ non-empty subsets of rectangles, taking $\Omega(2^r)$ exponential time for $r \le 200$.
+
+The key geometric observation is that the vertical cross-section of the union changes only at the vertical edges (`x1` and `x2`) of the input rectangles. Collecting all distinct $x$-coordinates from every rectangle and sorting them into $x_0 < x_1 < \dots < x_{m-1}$ (where $m \le 2r$) partitions the horizontal domain into $m - 1$ elementary vertical strips $[x_i, x_{i+1}]$. Because no rectangle begins or ends strictly inside $(x_i, x_{i+1})$, every input rectangle either spans the entire width of strip $[x_i, x_{i+1}]$ (satisfying `rect[0] <= x[i] && x[i + 1] <= rect[2]`) or has zero interior intersection with it.
+
+Within a single strip of width $w_i = x_{i+1} - x_i$, the set of active rectangles is constant across the strip. Projecting those active rectangles onto the $y$-axis produces a list of vertical intervals `[y1, y2]`. Sorting these $y$-intervals by lower endpoint `y1` and merging overlapping intervals computes the exact union height $H_i$ in $O(r \log r)$ time. The area contributed by strip $i$ is therefore $w_i \cdot H_i$, and summing over all strips yields the exact union area without double-counting any overlap.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Sorting all distinct $x$-boundaries into consecutive strips $[x_i, x_{i+1}]$ reduces a two-dimensional union area problem to at most $2r - 1$ independent one-dimensional interval-union problems. Inside each strip, vertical coverage is invariant across the strip width, so the strip area equals $(x_{i+1} - x_i) \times \text{mergedYHeight}$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Both width and merged height can reach $10^9$, so their product $w_i \cdot H_i$ can reach $10^{18}$, overflowing 32-bit signed integers immediately. Perform all width, height, and product arithmetic in 64-bit signed integers (<code>Long</code> / <code>i64</code>), and apply modulo $10^9 + 7$ after adding each strip area. In addition, initializing the merge state with sentinel <code>currentBottom = -1, currentTop = -1</code> works because all coordinates are non-negative ($y \ge 0$), so the first interval always satisfies <code>y1 &gt; currentTop</code> and contributes <code>(-1) - (-1) = 0</code> before resetting the active span.
+
+</div>
+
+The table below traces `rectangles = [[0,0,2,2], [1,0,2,3], [1,0,3,1]]`, whose sorted distinct $x$-coordinates are `xCoords = [0, 1, 2, 3]`:
+
+| Strip `[x_i, x_{i+1}]` | Width `w` | Active Rectangles | Sorted `y`-Intervals | Merged Union | `coveredHeight` | Strip Area | Cumulative `totalArea` |
+| :---: | :---: | :--- | :--- | :--- | :---: | :---: | :---: |
+| `[0, 1]` | `1` | `[0,0,2,2]` | `(0, 2)` | `[0, 2]` | `2` | `1 * 2 = 2` | `2` |
+| `[1, 2]` | `1` | `[0,0,2,2]`, `[1,0,2,3]`, `[1,0,3,1]` | `(0, 1), (0, 2), (0, 3)` | `[0, 3]` | `3` | `1 * 3 = 3` | `5` |
+| `[2, 3]` | `1` | `[1,0,3,1]` | `(0, 1)` | `[0, 1]` | `1` | `1 * 1 = 1` | `6` |
+
+The strip-sweep loop translates this coordinate compression directly into code:
 
 ```kotlin
 val xCoords = rectangles.flatMap { listOf(it[0], it[2]) }.distinct().sorted()
@@ -42,11 +74,11 @@ for (i in 0 until xCoords.size - 1) {
 }
 ```
 
-**Why compress?** Coordinates reach 10⁹ — sweeping every integer x is impossible. The ≤ 2n distinct x values define strips inside which coverage is constant ([3.31](rectangle-overlap.md) union in strip form).
+**Why coordinate compression is required:** Coordinates reach $10^9$, making unit-step iteration over $x$ infeasible. Sorting the at most $2r$ distinct $x$-boundaries yields strips within which vertical coverage is invariant, generalizing the overlap geometry of [Section 3.31](rectangle-overlap.md) to arbitrary unions.
 
-**Why merge the y-intervals per strip?** A strip's covered height is the *union* of the rectangles' y-ranges spanning it — overlapping y-ranges merge ([11.3](../ch11-greedy/meeting-rooms.md) merge machinery).
+**Why $y$-intervals are merged per strip:** Overlapping rectangles spanning the same strip must contribute their vertical union rather than their sum. Sorting and merging the active $y$-intervals follows the interval-merging procedure from [Section 11.3](../ch11-greedy/meeting-rooms.md).
 
-## Approach 1 — Coordinate compression + per-strip merge (the repo's version, optimal)
+## Approach 1: Coordinate Compression with Per-Strip Interval Merge (Optimal)
 
 ```kotlin
 class RectangleArea_II {
@@ -229,23 +261,24 @@ impl Solution {
     /// @param rectangles [x1, y1, x2, y2] list
     /// @return          union area mod 1e9+7
     pub fn rectangle_area(rectangles: Vec<Vec<i32>>) -> i32 {
-        let mut xs: Vec<i32> = rectangles.iter()
-            .flat_map(|r| vec![r[0], r[2]])
-            .collect();
+        const MOD: i64 = 1_000_000_007;
+
+        let mut xs: Vec<i32> = rectangles.iter().flat_map(|r| [r[0], r[2]]).collect();
         xs.sort_unstable();
         xs.dedup();
 
         let mut total: i64 = 0;
         for w in xs.windows(2) {
             let (x1, x2) = (w[0], w[1]);
-            if x1 == x2 { continue; }
-
-            let mut ys: Vec<(i32, i32)> = rectangles.iter()
+            let mut ys: Vec<(i32, i32)> = rectangles
+                .iter()
                 .filter(|r| r[0] <= x1 && x2 <= r[2])
                 .map(|r| (r[1], r[3]))
                 .collect();
-            if ys.is_empty() { continue; }
-            ys.sort();
+            if ys.is_empty() {
+                continue;
+            }
+            ys.sort_unstable();
 
             let mut height: i64 = 0;
             let (mut bottom, mut top) = (-1, -1);
@@ -260,14 +293,14 @@ impl Solution {
             }
             height += (top - bottom) as i64;
 
-            total = (total + (x2 - x1) as i64 * height) % 1_000_000_007;
+            total = (total + (x2 - x1) as i64 * height) % MOD;
         }
         total as i32
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `rectangles = [[0,0,2,2],[1,0,2,3],[1,0,3,1]]`.
 
@@ -279,23 +312,23 @@ strip [2,3]: rects: [1,0,3,1].  ys [(0,1)].  height 1.  area 1.
 total = 2 + 3 + 1 = 6 ✓
 ```
 
-The compression is the whole win: 4 strips instead of 10⁹ x-values. Each strip's y-merge is the [11.3](../ch11-greedy/meeting-rooms.md) union — overlapping ranges collapse into one covered span.
+Coordinate compression reduces the horizontal domain to three strips rather than $10^9$ integer coordinates. Within each strip, merging the active $y$-intervals collapses overlapping spans into their exact union height.
 
 ## Complexity
 
-**Time.** Strips × rectangles:
+**Time.** At most $2r$ strips, each collecting and sorting up to $r$ vertical intervals:
 
 $$
 T(r) = O(r^2 \log r)
 $$
 
-**Space.** Coordinates + intervals:
+**Space.** Storing the compressed $x$-coordinates and per-strip $y$-intervals:
 
 $$
 S(r) = O(r)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Rectangle Area** ([3.30](rectangle-area.md)) — the two-rectangle special case (no compression needed).
-- **Interview follow-up:** "Why is the per-strip coverage constant?" Between two consecutive distinct x-values, no rectangle edge crosses — every rectangle either fully spans the strip or misses it. Constant coverage per strip makes width × merged-height exact.
+- **Rectangle Area** ([Section 3.30](rectangle-area.md)): The two-rectangle special case solved in $O(1)$ time via inclusion-exclusion.
+- **Interview follow-up:** "Why is vertical coverage constant across each strip?" Because the strip endpoints are consecutive distinct $x$-coordinates from the input, no vertical rectangle boundary intersects the interior of a strip. Every rectangle either covers the entire strip width or misses it completely, making the product of strip width and merged vertical length exact.

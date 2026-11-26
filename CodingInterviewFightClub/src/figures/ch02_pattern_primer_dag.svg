@@ -1,0 +1,136 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 380" width="800" height="380" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Subproblem Collapse: Recursion Tree to Topological DAG">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #1B1F27; }
+    .paper { fill: #FFFFFF; }
+    .frame { fill: #FFFFFF; stroke: #DCE0E7; stroke-width: 1.2; }
+    .card { fill: #FFFFFF; }
+    .hair { stroke: #DCE0E7; stroke-width: 1.2; fill: none; }
+    .muted { fill: #566070; }
+    .ink { fill: #1B1F27; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #566070; }
+    .c-blue { fill: #E6EFFD; }
+    .m-blue { fill: #C7DBFA; }
+    .a-blue { fill: #1A5FC4; }
+    .t-blue { fill: #1A5FC4; }
+    .w-blue { stroke: #1A5FC4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #1A5FC4; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #1A5FC4; stroke-width: 1.4; }
+    .c-green { fill: #E2F4E7; }
+    .m-green { fill: #BEE5C9; }
+    .a-green { fill: #1B7A3A; }
+    .t-green { fill: #1B7A3A; }
+    .w-green { stroke: #1B7A3A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #1B7A3A; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #1B7A3A; stroke-width: 1.4; }
+    .c-amber { fill: #FFF1D9; }
+    .m-amber { fill: #FFDDA1; }
+    .a-amber { fill: #9A5600; }
+    .t-amber { fill: #9A5600; }
+    .w-amber { stroke: #9A5600; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #9A5600; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #9A5600; stroke-width: 1.4; }
+    .c-red { fill: #FDE8E4; }
+    .m-red { fill: #F8C8BF; }
+    .a-red { fill: #BF3620; }
+    .t-red { fill: #BF3620; }
+    .w-red { stroke: #BF3620; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #BF3620; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #BF3620; stroke-width: 1.4; }
+    .c-purple { fill: #EFE9FC; }
+    .m-purple { fill: #D9CDF8; }
+    .a-purple { fill: #6240C4; }
+    .t-purple { fill: #6240C4; }
+    .w-purple { stroke: #6240C4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #6240C4; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #6240C4; stroke-width: 1.4; }
+    .c-teal { fill: #DDF3F1; }
+    .m-teal { fill: #B3E3DE; }
+    .a-teal { fill: #0E7168; }
+    .t-teal { fill: #0E7168; }
+    .w-teal { stroke: #0E7168; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #0E7168; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #0E7168; stroke-width: 1.4; }
+    .c-gray { fill: #EEF0F4; }
+    .m-gray { fill: #D9DDE5; }
+    .a-gray { fill: #566070; }
+    .t-gray { fill: #566070; }
+    .w-gray { stroke: #566070; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #566070; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #566070; stroke-width: 1.4; }
+    .c-wire { fill: #EEF0F4; }
+    .m-wire { fill: #D9DDE5; }
+    .a-wire { fill: #5B6676; }
+    .t-wire { fill: #5B6676; }
+    .w-wire { stroke: #5B6676; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #5B6676; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #5B6676; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="378" rx="12" />
+  <text class="title" x="28" y="34">Subproblem Collapse: Recursion Tree to Topological DAG</text>
+  <text class="sub" x="28" y="54">Deduplicating overlapping states collapses exponential trees into linear or polynomial passes</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-red" x="28" y="92">1. Exhaustive Tree: Overlapping Subproblems Recomputed</text>
+  <line class="hair" x1="195" y1="140" x2="115" y2="162" stroke-width="1.6" />
+  <line class="hair" x1="195" y1="140" x2="275" y2="162" stroke-width="1.6" />
+  <line class="hair" x1="115" y1="194" x2="72" y2="216" stroke-width="1.6" />
+  <line class="hair" x1="115" y1="194" x2="158" y2="216" stroke-width="1.6" />
+  <line class="hair" x1="275" y1="194" x2="238" y2="216" stroke-width="1.6" />
+  <line class="hair" x1="275" y1="194" x2="312" y2="216" stroke-width="1.6" />
+  <rect class="c-blue" x="169" y="108" width="52" height="32" rx="7" />
+  <text class="monob" x="195" y="129" text-anchor="middle">F(4)</text>
+  <rect class="c-amber" x="89" y="162" width="52" height="32" rx="7" />
+  <text class="monob" x="115" y="183" text-anchor="middle">F(3)</text>
+  <rect class="c-red" x="249" y="162" width="52" height="32" rx="7" />
+  <text class="monob" x="275" y="183" text-anchor="middle">F(2)</text>
+  <rect class="c-red" x="46" y="216" width="52" height="32" rx="7" />
+  <text class="monob" x="72" y="237" text-anchor="middle">F(2)</text>
+  <rect class="c-gray" x="132" y="216" width="52" height="32" rx="7" />
+  <text class="monob" x="158" y="237" text-anchor="middle">F(1)</text>
+  <rect class="c-gray" x="212" y="216" width="52" height="32" rx="7" />
+  <text class="monob" x="238" y="237" text-anchor="middle">F(1)</text>
+  <rect class="c-gray" x="286" y="216" width="52" height="32" rx="7" />
+  <text class="monob" x="312" y="237" text-anchor="middle">F(0)</text>
+  <text class="small t-red" x="195" y="274" text-anchor="middle" font-size="11.1">Red nodes: F(2) evaluated repeatedly -&gt; O(phi^n) leaves</text>
+  <line class="hair" x1="398" y1="80" x2="398" y2="288" />
+  <text class="monob t-teal" x="422" y="107.2">2. Topological DAG + O(1) Rolling Window</text>
+  <rect class="c-teal" x="431" y="128" width="48" height="36" rx="7" />
+  <text class="monob" x="455" y="151" text-anchor="middle">dp[0]</text>
+  <line class="w-teal" x1="479" y1="146" x2="501" y2="146" stroke-width="1.8" />
+  <path class="w-blue" d="M 455 128 Q 525 102 595 128" stroke-width="1.5" />
+  <rect class="c-teal" x="501" y="128" width="48" height="36" rx="7" />
+  <text class="monob" x="525" y="151" text-anchor="middle">dp[1]</text>
+  <line class="w-teal" x1="549" y1="146" x2="571" y2="146" stroke-width="1.8" />
+  <path class="w-blue" d="M 525 128 Q 595 102 665 128" stroke-width="1.5" />
+  <rect class="c-teal" x="571" y="128" width="48" height="36" rx="7" />
+  <text class="monob" x="595" y="151" text-anchor="middle">dp[2]</text>
+  <line class="w-teal" x1="619" y1="146" x2="641" y2="146" stroke-width="1.8" />
+  <path class="w-blue" d="M 595 128 Q 665 102 735 128" stroke-width="1.5" />
+  <rect class="m-teal" x="641" y="128" width="48" height="36" rx="7" />
+  <text class="monob" x="665" y="151" text-anchor="middle">dp[3]</text>
+  <line class="w-teal" x1="689" y1="146" x2="711" y2="146" stroke-width="1.8" />
+  <rect class="m-teal" x="711" y="128" width="48" height="36" rx="7" />
+  <text class="monob" x="735" y="151" text-anchor="middle">dp[4]</text>
+  <rect class="c-blue" x="422" y="196" width="350" height="72" rx="9" />
+  <text class="monob t-blue" x="438" y="220">Rolling State Compression (Window Size = 2)</text>
+  <text class="mono muted" x="438" y="242">prev2 = dp[i-2],  prev1 = dp[i-1]</text>
+  <text class="mono muted" x="438" y="260" font-size="11.8">curr  = prev1 + prev2   =&gt;  O(n) time, O(1) space</text>
+  <rect class="c-gray" x="28" y="302" width="744" height="56" rx="9" />
+  <text class="monob" x="46" y="326">Design Invariant: State Space S x Transitions T = O(S * T)</text>
+  <text class="mono muted" x="46" y="346">Top-down memoizes on demand; bottom-up sweeps topological order to unlock rolling arrays.</text>
+</svg>

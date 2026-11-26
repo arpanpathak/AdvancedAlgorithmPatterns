@@ -5,7 +5,7 @@
 
 ## The Problem
 
-`mySqrt(x)` — the integer square root: the largest `r` with `r² ≤ x`, without floating point.
+Implement `mySqrt(x)` to compute the integer square root of a non-negative integer `x`: the largest integer `r` such that $r^2 \le x$, without using built-in exponentiation or floating-point operations.
 
 - Constraints: $0 \le x \le 2^{31} - 1$.
 
@@ -16,9 +16,22 @@ Input:  x = 4   -> Output: 2
 Input:  x = 8   -> Output: 2   (2² = 4 ≤ 8 < 3² = 9)
 ```
 
-## Intuition — binary search the answer in [1, x]
+<figure>
+<img src="../figures/ch01_sqrt_x.svg" alt="Sqrt(x) diagram"/>
+</figure>
 
-The answer is a *number*, monotone in `r² ≤ x` — the [1.0](pattern-primer.md) "binary search over the answer" shape: search `r` in `[1, x]`, comparing `r²` to `x`:
+## Intuition: Binary Search Over `[1, x]`
+
+Testing consecutive candidates $r = 1, 2, 3, \dots$ until $(r + 1)^2 > x$ takes $O(\sqrt{x})$ time. For $x = 2^{31} - 1$, that linear scan executes up to $46{,}341$ multiplications, even though the squaring function $f(r) = r^2$ is strictly increasing on non-negative integers.
+
+Because $f(r) = r^2$ is strictly increasing for $r \ge 0$, the feasibility predicate $P(r) \equiv (r^2 \le x)$ is **anti-monotone**: it holds for every $r \in [0, \lfloor \sqrt{x} \rfloor]$ and fails for every $r > \lfloor \sqrt{x} \rfloor$. Rather than scanning sequentially, binary search over the closed interval $[1, x]$ (for $x \ge 2$) locates the exact transition boundary in $O(\log x)$ comparisons (at most 31 iterations for any 32-bit signed integer):
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+The closed-interval search maintains two invariants simultaneously: every integer strictly below <code>left</code> satisfies <code>r^2 &lt; x</code>, and every integer strictly above <code>right</code> satisfies <code>r^2 &gt; x</code>. If an exact square root exists, <code>square == x</code> returns it immediately; otherwise, the loop exits with <code>left == right + 1</code>, leaving <code>right</code> as the largest integer satisfying <code>r^2 &lt;= x</code>.
+
+</div>
 
 ```kotlin
 var (left, right) = 1 to x
@@ -35,15 +48,26 @@ while (left <= right) {
 return right                               // largest r with r² <= x
 ```
 
-**Why `toLong()`?** `46341² > Int.MAX_VALUE` — squaring `mid` in `Int` overflows and corrupts the comparison. The `Long` cast is the [1.x](../ch01-binary-search/pattern-primer.md) overflow hygiene.
+The state progression table below traces the closed-interval contraction for `x = 8`:
 
-**Why return `right`?** The loop exits with `left > right` — `right` is the last candidate whose square was ≤ x (the exact match returns early). The `[1, x]` range with the `<`/`>` branches pins `right` at the floor.
+| Step | `left` | `right` | `mid` | `mid * mid` | Comparison vs. `8` | Update | Next `[left, right]` |
+|---|---|---|---|---|---|---|---|
+| 1 | `1` | `8` | `4` | `16` | `16 > 8` | `right = 3` | `[1, 3]` |
+| 2 | `1` | `3` | `2` | `4` | `4 < 8` | `left = 3` | `[3, 3]` |
+| 3 | `3` | `3` | `3` | `9` | `9 > 8` | `right = 2` | `[3, 2]` -> exit, return `right = 2` |
 
-## Approach 1 — Linear scan (O(√x))
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
 
-Square every integer up to the answer: correct, slow.
+Two arithmetic hazards must be prevented. First, when <code>x = 2^31 - 1</code>, the initial midpoint is roughly <code>1.07 * 10^9</code>, whose square overflows 32-bit signed integers (overflow begins at <code>46341^2 = 2,147,488,281 &gt; 2^31 - 1</code>); widening <code>mid</code> to 64-bit before squaring (or comparing <code>mid &lt;= x / mid</code>) eliminates overflow. Second, handle <code>x &lt; 2</code> before the loop so that <code>x = 0</code> and <code>x = 1</code> return immediately without dividing by zero or setting an invalid interval.
 
-## Approach 2 — Binary search on the answer (the repo's version, optimal)
+</div>
+
+## Approach 1: Linear Scan ($O(\sqrt{x})$)
+
+Testing consecutive integers $r = 1, 2, \dots$ until $(r + 1)^2 > x$ finds the exact floor in $O(\sqrt{x})$ time, which is asymptotically slower than binary search.
+
+## Approach 2: Binary Search on the Answer (Optimal)
 
 ```kotlin
 class Sqrt {
@@ -141,28 +165,32 @@ def my_sqrt(x: int) -> int:
 ```
 
 ```rust
+use std::cmp::Ordering;
+
 impl Solution {
     /// @param x non-negative integer
     /// @return  integer square root (floor)
     pub fn my_sqrt(x: i32) -> i32 {
-        if x < 2 { return x; }
+        if x < 2 {
+            return x;
+        }
 
-        let mut left = 1i64;
-        let mut right = x as i64;
+        let target = x as i64;
+        let (mut left, mut right) = (1i64, target);
         while left <= right {
             let mid = left + (right - left) / 2;
-            let square = mid * mid;          // i64: mid² can overflow i32
-
-            if square < x as i64 { left = mid + 1; }
-            else if square > x as i64 { right = mid - 1; }
-            else { return mid as i32; }
+            match (mid * mid).cmp(&target) {
+                Ordering::Less => left = mid + 1,
+                Ordering::Greater => right = mid - 1,
+                Ordering::Equal => return mid as i32,
+            }
         }
         right as i32
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `x = 8`.
 
@@ -174,24 +202,24 @@ mid=3: 9 > 8 -> right=2
 left=3 > right=2 -> exit.  return right = 2 ✓
 ```
 
-The comparison walks the invariant: `left` stays ≤ √x (square too small), `right` stays ≥ √x (square too big). At exit they cross with `right` as the last "small enough" candidate — exactly the floor. `x = 9`: mid=5 (25>9 → r=4), mid=2 (4<9 → l=3), mid=3 (9==9 → return 3) ✓.
+The loop maintains the invariant that every value strictly below `left` has a square less than `x`, and every value strictly above `right` has a square greater than `x`. Upon exit, `right` is the largest integer whose square does not exceed `x`. For `x = 9`, the trace evaluates `mid = 5` ($25 > 9 \implies \text{right} = 4$), `mid = 2` ($4 < 9 \implies \text{left} = 3$), and `mid = 3` ($9 = 9$), returning `3`.
 
 ## Complexity
 
-**Time.** Halving the search range:
+**Time.** Halving the search interval on every iteration:
 
 $$
 T(x) = O(\log x)
 $$
 
-**Space.** Scalars:
+**Space.** Constant scalar state:
 
 $$
 S(x) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Find Peak Element** ([1.6](find-peak-element.md)) — the same search-over-values family.
-- **Split Array Largest Sum** ([1.20](split-array-largest-sum.md)) — "binary search the answer" on a different monotone predicate.
-- **Interview follow-up:** "Why `mid.toLong() * mid` and not `mid * mid`?" `46341² = 2147488281 > Int.MAX_VALUE` — the product silently wraps in `Int`. The Long cast is the [1.x](../ch01-binary-search/pattern-primer.md) overflow lesson: the check happens *before* the arithmetic, not after.
+- **Find Peak Element** ([1.6](find-peak-element.md)): another application of binary search over a structured comparison predicate.
+- **Split Array Largest Sum** ([1.20](split-array-largest-sum.md)): binary search on a monotone answer space with a greedy feasibility check.
+- **Follow-up question:** "Why compute `mid.toLong() * mid` instead of `mid * mid`?" Because $46341^2 = 2{,}147{,}488{,}281$ exceeds `Int.MAX_VALUE`, causing 32-bit signed multiplication to wrap around. Casting to 64-bit before multiplying prevents overflow prior to the arithmetic operation.

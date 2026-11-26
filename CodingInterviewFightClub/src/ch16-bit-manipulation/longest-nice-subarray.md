@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The longest subarray where every pair's AND is 0 (all bits distinct).
+Given an array of positive integers `nums`, return the length of the longest contiguous subarray in which the bitwise AND of every pair of distinct elements equals 0 (all set bits across the subarray are mutually disjoint).
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $1 \le n \le 10^5$.
 
 ## Examples
 
@@ -15,7 +15,53 @@ The longest subarray where every pair's AND is 0 (all bits distinct).
 Input:  nums = [1,3,8,48,10]   -> Output: 3   ([3,8,48])
 ```
 
-## Intuition — the window's OR mask holds all bits; an AND ≠ 0 means a collision
+<figure>
+<img src="../figures/ch16_longest_nice_subarray.svg" alt="Longest Nice Subarray diagram"/>
+</figure>
+
+## Intuition: Maintaining a Disjoint Bitmask Window
+
+### Why the Baseline Fails
+
+Checking every contiguous subarray `nums[l..r]` by verifying `(nums[i] & nums[j]) == 0` for all pairs $l \le i < j \le r$ requires $O(n^3)$ time (or $O(n^2)$ time by maintaining a fresh running OR mask from each starting index `l`). Because $n \le 10^5$, any quadratic scan performs up to $5 \times 10^9$ operations and times out.
+
+### The Structural Invariant
+
+Pairwise bit-disjointness is **hereditary**: if a subarray `[left, right]` is nice, then every sub-window inside it is also nice. Conversely, if `nums[right]` shares a set bit with some element inside `[left, right - 1]`, no valid window ending at `right` can include that conflicting element.
+
+Because all elements currently inside `[left, right - 1]` have mutually disjoint set bits, their bitwise OR (`bitMask`) records the exact set of occupied bit positions across the entire window in a single 32-bit integer:
+- **Collision test in $O(1)$:** `(bitMask & nums[right]) != 0` detects whether `nums[right]` collides with *any* element currently in the window.
+- **Exact eviction in $O(1)$:** Because no two elements in `[left, right - 1]` share a set bit, every `1` bit in `nums[left]` is owned exclusively by `nums[left]`. Executing `bitMask ^= nums[left]` clears those exact bits without disturbing any other element in the window.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+A single integer `bitMask` compresses the entire active window's bit occupancy into $O(1)$ space. Because window elements are mutually bit-disjoint, bitwise OR inserts an element and bitwise XOR removes an element cleanly, turning pairwise compatibility testing into a linear sliding window ([Chapter 15](../ch15-sliding-window/pattern-primer.md)).
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+XOR eviction (`bitMask ^= nums[left]`) is valid **only** because the collision `while` loop runs *before* `bitMask |= nums[right]`. If `nums[right]` were ORed into `bitMask` first, a colliding bit would be shared by two elements, and XORing out `nums[left]` would erroneously clear that bit even though `nums[right]` still occupies it.
+
+</div>
+
+### Intermediate State Progression (`nums = [1, 3, 8, 48, 10]`, 6-bit view)
+
+| `right` | `nums[right]` (bin) | `bitMask & nums[right]` | Shrink Actions (`XOR` Evictions) | Updated `bitMask` | Active Window `[left..right]` | `maxLen` |
+|---------|---------------------|-------------------------|----------------------------------|-------------------|-------------------------------|----------|
+| 0 | `1` (`000001`) | `0` | None | `000001` (1) | `[1]` | `1` |
+| 1 | `3` (`000011`) | `000001` ($\ne 0$) | `mask ^= 1 -> 0`, `left = 1` | `000011` (3) | `[3]` | `1` |
+| 2 | `8` (`001000`) | `0` | None | `001011` (11) | `[3, 8]` | `2` |
+| 3 | `48` (`110000`) | `0` | None | `111011` (59) | `[3, 8, 48]` | `3` |
+| 4 | `10` (`001010`) | `001010` ($\ne 0$) | `mask ^= 3 -> 56`, `mask ^= 8 -> 48`, `left = 3` | `111010` (58) | `[48, 10]` | `3` |
+
+<figure>
+<img src="../figures/ch16_longest_nice_subarray_trace.svg" alt="Longest Nice Subarray bitmask collision and XOR eviction trace"/>
+</figure>
+
+The sliding-window loop implements this invariant in 14 lines:
 
 ```kotlin
 var left = 0
@@ -34,9 +80,9 @@ for (right in nums.indices) {
 return maxLen
 ```
 
-**Why the XOR removal?** The window's bits are distinct — `nums[left]`'s bits are exactly in the mask, so XOR (toggle) removes them on the shrink. The [15.x](../ch15-sliding-window/pattern-primer.md) variable window with a bit payload.
+**Correctness of XOR removal:** Because the window invariant guarantees that all elements in `[left, right - 1]` have mutually disjoint set bits, every bit set in `nums[left]` belongs uniquely to `nums[left]` within `bitMask`. Applying XOR clears those exact bits without disturbing any other element in the window. This is an instance of the variable-size sliding window pattern from [Chapter 15](../ch15-sliding-window/pattern-primer.md) with a bitmask payload.
 
-## Approach 1 — Sliding OR window (the repo's version, optimal)
+## Approach 1: Sliding OR Window (Optimal)
 
 ```kotlin
 class LongestNiceSubarray {
@@ -141,13 +187,13 @@ impl Solution {
     pub fn longest_nice_subarray(nums: Vec<i32>) -> i32 {
         let (mut left, mut mask, mut best) = (0, 0, 0);
 
-        for right in 0..nums.len() {
-            while mask & nums[right] != 0 {
+        for (right, &num) in nums.iter().enumerate() {
+            while mask & num != 0 {
                 mask ^= nums[left];
                 left += 1;
             }
 
-            mask |= nums[right];
+            mask |= num;
             best = best.max(right - left + 1);
         }
         best as i32
@@ -155,7 +201,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1,3,8,48,10]`.
 
@@ -169,18 +215,18 @@ best = 3 ✓
 
 ## Complexity
 
-**Time.** Amortized O(n):
+**Time.** Each element enters and leaves the window at most once, yielding amortized linear time:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Constant scalar state:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why does XOR remove exactly `nums[left]`?" The invariant guarantees the window's bits are disjoint — each value's bits appear once, so toggling restores the pre-add state.
+- **Interview follow-up:** "Why does XOR remove exactly `nums[left]`?" The window invariant guarantees that all elements inside the window have mutually disjoint set bits. Because no bit position is shared by two elements in the window, toggling the bits of `nums[left]` restores the exact bitmask of the remaining elements.

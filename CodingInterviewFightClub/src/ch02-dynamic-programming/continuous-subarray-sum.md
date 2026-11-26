@@ -5,9 +5,9 @@
 
 ## The Problem
 
-A subarray of length ≥ 2 whose sum is a multiple of `k`.
+Given an integer array `nums` and a positive integer `k`, determine whether there exists a contiguous subarray of length at least $2$ whose elements sum to a multiple of `k` (noting that $0$ is always a multiple of `k`).
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $1 \le n \le 10^5$.
 
 ## Examples
 
@@ -16,9 +16,38 @@ Input:  nums = [23,2,4,6,7], k = 6   -> Output: true  ([2,4])
 Input:  nums = [23,2,6,4,7], k = 6   -> Output: true  ([23,2,6,4,7])
 ```
 
-## Intuition — two equal prefix-sums (mod k) bracket a multiple-of-k window
+<figure>
+<img src="../figures/ch02_continuous_subarray_sum.svg" alt="Continuous Subarray Sum diagram"/>
+</figure>
 
-The [10.24](../ch10-hash-tables/contiguous-array.md) repeated-prefix idea: `sum[i] ≡ sum[j] (mod k)` means `nums[i+1..j]` sums to a multiple of k. Keep the *earliest* index per remainder, requiring length ≥ 2:
+## Intuition: Congruent Prefix Sums Modulo k
+
+**Why exhaustive enumeration and sliding windows fail.** Testing every contiguous subarray of length at least $2$ inspects $\binom{n}{2} = \Theta(n^2)$ index pairs; for $n = 10^5$, this requires roughly $5 \times 10^9$ checks. A two-pointer sliding window cannot be applied either because divisibility by $k$ is *not* monotonic under window expansion or contraction: adding a positive element can convert a non-multiple into a multiple or convert a multiple into a non-multiple, leaving no monotone criterion for advancing the left boundary.
+
+**Modular prefix-sum invariant.** Extending the repeated-prefix technique of [10.24](../ch10-hash-tables/contiguous-array.md) to modular arithmetic resolves the problem in linear time. Let $P_i = \sum_{t=0}^{i} \text{nums}[t]$ denote the prefix sum through index $i$, with $P_{-1} = 0$. The subarray `nums[i + 1 .. j]` has a sum divisible by $k$ if and only if $P_j - P_i \equiv 0 \pmod{k}$, which is equivalent to $P_j \equiv P_i \pmod{k}$. To satisfy the minimum-length requirement of $2$, the indices must satisfy $j - i \ge 2$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Two prefix sums sharing the same remainder modulo $k$ at indices separated by at least $2$ certify a contiguous subarray of length at least $2$ whose sum is a multiple of $k$. By the pigeonhole principle, there are only $k$ distinct residues in $\{0, 1, \dots, k - 1\}$, so the hash structure stores at most $\min(n, k)$ entries.
+
+</div>
+
+**Step-by-step state progression.** Maintaining a set of previously observed remainders delayed by one iteration enforces the $j - i \ge 2$ separation automatically. On `nums = [23, 2, 4, 6, 7]` with $k = 6$, `sum` starts at `0` (representing the empty prefix $P_{-1} = 0$) and `sumsSet` starts empty:
+
+| Index $i$ | `num` | `prevSum` (prior `sum`) | `sum = (sum + num) % 6` | `sum in sumsSet`? | `sumsSet` after `add(prevSum)` |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| init | `-` | `-` | `0` | `-` | `{}` |
+| `0` | `23` | `0` | `(0 + 23) % 6 = 5` | `false` | `{0}` |
+| `1` | `2` | `5` | `(5 + 2) % 6 = 1` | `false` | `{0, 5}` |
+| `2` | `4` | `1` | `(1 + 4) % 6 = 5` | `true` (matches `5`) | returns `true` (`[2, 4]`) |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Inserting the current remainder <code>sum</code> immediately rather than delaying insertion via <code>prevSum</code> causes a false positive on any single element divisible by <code>k</code> (for example, <code>[6]</code> with <code>k = 6</code> or a solitary <code>[0]</code>). Conversely, two consecutive zeros (<code>[0, 0]</code>) must return <code>true</code>: at index <code>0</code>, <code>prevSum = 0</code> enters <code>sumsSet</code>, and at index <code>1</code>, <code>sum = 0</code> matches the stored <code>0</code> with span <code>2</code>. If inputs can include negative integers, truncated modulo operators in C++, Java, and Kotlin can yield negative remainders and must be normalized via <code>((sum + num) % k + k) % k</code> (or Rust's <code>rem_euclid</code>).
+
+</div>
 
 ```kotlin
 val sumsSet: HashSet<Int> = HashSet(nums.size)
@@ -35,13 +64,13 @@ for (num in nums) {
 return false
 ```
 
-**Why the offset set trick?** Adding `prevSum` (one step behind) enforces length ≥ 2 — a remainder repeated by an adjacent pair (e.g. a single k-multiple element) doesn't falsely trigger. The [10.8](../ch10-hash-tables/subarray-sum-equals-k.md) prefix-frequency family.
+**Role of the one-step-delayed set:** Inserting `prevSum` (the prefix remainder from one step earlier) rather than the current `sum` guarantees that every entry present in `sumsSet` lies at least two positions behind the newly computed `sum`. Consequently, a single element that is itself a multiple of `k` (which repeats the immediately preceding remainder) does not trigger a false positive. This belongs to the same prefix-hash family as [10.8](../ch10-hash-tables/subarray-sum-equals-k.md).
 
-## Approach 1 — Earliest-remainder map (the canonical)
+## Approach 1: Earliest-Remainder Hash Map
 
-Keep the first index per remainder; check `i - first[rem] >= 2`. Simple, explicit.
+A direct alternative records the earliest index `first[rem]` at which each remainder `rem` appears, seeded with `first[0] = -1` for the empty prefix. Whenever the current remainder already exists in the map, the algorithm checks whether `i - first[rem] >= 2`; storing only the first occurrence maximizes the span `i - first[rem]` for every subsequent match.
 
-## Approach 2 — Offset set (the repo's version, optimal)
+## Approach 2: One-Step-Delayed Remainder Set (Optimal)
 
 ```kotlin
 class ContinuousSubarraySum {
@@ -180,19 +209,19 @@ prefix mods: 23%6=5.  (5+2)=7%6=1.  (1+4)=5 — repeated!  indices 0 and 2, leng
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** The array is scanned once with expected $O(1)$ hash-table operations per element:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The set/map:
+**Space.** The hash set or map stores at most $\min(n, k)$ distinct remainders (by the pigeonhole principle, any array of length exceeding $k + 1$ must repeat a remainder):
 
 $$
-S(n) = O(n)
+S(n) = O(\min(n, k))
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Subarray Sum Equals K** ([10.8](../ch10-hash-tables/subarray-sum-equals-k.md)) — the exact-sum cousin.
-- **Interview follow-up:** "Why the length ≥ 2 requirement matters?" A single element that's itself a multiple of k would repeat a remainder trivially — the offset/earliest-index machinery excludes it.
+- **Subarray Sum Equals K ([10.8](../ch10-hash-tables/subarray-sum-equals-k.md)):** Tracks exact prefix-sum frequencies rather than modular residues, counting all matching subarrays of any positive length.
+- **Minimum Length Constraint:** Requiring length at least $2$ prevents trivial matches from single elements divisible by `k` (such as a solitary `0` or `k`). Both the earliest-index check `i - first[rem] >= 2` and the one-step-delayed insertion of `prevSum` exclude length-1 matches while still accepting two consecutive zeros (whose subarray sum is `0`, a valid multiple of `k`).

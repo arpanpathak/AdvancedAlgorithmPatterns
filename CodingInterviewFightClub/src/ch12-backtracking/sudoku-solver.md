@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Fill the empty cells (`'.'`) of a 9x9 Sudoku board so that every row, column, and 3x3 box contains the digits 1-9 exactly once. The input is guaranteed to have exactly one solution; solve it in place.
+Fill the empty cells (`'.'`) of a 9x9 Sudoku board so that every row, column, and 3x3 sub-box contains the digits 1 through 9 exactly once. The input is guaranteed to have a unique solution and must be solved in place.
 
 - Constraints: fixed 9x9 board; exactly one solution.
 
@@ -18,40 +18,66 @@ Input:  board = [["5","3",".",".","7",".",".",".","."],
 Output: the completed board (in place)
 ```
 
-## Intuition — find the next empty cell, try every digit that fits
+<figure>
+<img src="../figures/ch12_sudoku_solver.svg" alt="Sudoku Solver diagram"/>
+</figure>
 
-The search space is "assign digits to empty cells," and the pruning is the Sudoku validity check from [10.4](../ch10-hash-tables/valid-sudoku.md). The recursion:
+## Intuition: Row-Major Cell Assignment with Constraint Pruning
 
-```
-solve():
-    find the next empty cell (row, col)          # scan row-major
-    if none: return true                          # board complete
-    for ch in '1'..'9':
-        if isValid(board, row, col, ch):          # not in row/col/box
-            board[row][col] = ch                  # choose
-            if solve(): return true               # explore — this digit led to a solution
-            board[row][col] = '.'                 # undo (the backtrack)
-    return false                                  # no digit works here: dead end
-```
+Assigning digits `'1'` through `'9'` to all $k$ empty cells before validating the completed grid examines $9^k$ boards (up to $9^{81}$), which is computationally intractable. Even checking only row and column uniqueness leaves $3 \times 3$ sub-box collisions undetected until deep in the search tree.
 
-**Why return-early and not collect?** The problem asks for *one* solution (guaranteed unique), so the recursion returns `true` the moment a complete assignment is found — the success signal propagates up the call stack, and the board is already mutated to the answer. This is backtracking in its "find one" mode, versus the "enumerate all" mode of [12.1](subsets.md).
-
-**The `isValid` check is the entire pruning.** For a candidate digit at `(row, col)`: scan row, column, and the 3x3 box for a conflict. The box coordinates are the trickiest arithmetic on the page:
+The structural invariant that makes Sudoku tractable is **online peer-constraint pruning coupled with an asymmetric single-solution undo contract**. Every cell `(row, col)` belongs to three 9-cell peer groups: row `row`, column `col`, and the $3 \times 3$ sub-box anchored at `(3 * (row / 3), 3 * (col / 3))`. A single index `i` from `0` to `8` inspects all 27 peer positions simultaneously via:
 
 ```
 boxRow = 3 * (row / 3) + i / 3
 boxCol = 3 * (col / 3) + i % 3
 ```
 
-— iterating `i in 0..8` walks the box's 9 cells. (The same indexing as [10.4](../ch10-hash-tables/valid-sudoku.md), turned into a query.)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why is the backtracking undo critical here?** A digit that fits *locally* may still lead to a dead end later. `board[row][col] = '.'` restores the cell so the next digit (or the caller's alternative) starts clean — without it, the board accumulates poisoned assignments and the search fails.
+Unlike "enumerate all" backtracking ([12.1](subsets.md)), Sudoku requires finding a *single* guaranteed solution in place. Consequently, the undo contract is asymmetric: returning `true` unwinds the call stack immediately *without* clearing cells so the solved board persists, whereas returning `false` restores `board[row][col] = '.'` before trying the next candidate digit.
 
-## Approach 1 — Brute force all $9^{81}$ boards (impossible)
+</div>
 
-No pruning: astronomical. The validity check is what makes the search tractable.
+<figure>
+<img src="../figures/ch12_sudoku_solver_trace.svg" alt="Sudoku Solver 3x3 Box Indexing and Dead-End State Restoration"/>
+</figure>
 
-## Approach 2 — Backtracking with row/col/box validity (the repo's version, optimal)
+```
+solve():
+    find the next empty cell (row, col)          # scan row-major
+    if none: return true                         # board complete
+    for ch in '1'..'9':
+        if isValid(board, row, col, ch):         # not in row/col/box
+            board[row][col] = ch                 # choose
+            if solve(): return true              # explore: keep solved board
+            board[row][col] = '.'                # undo (the backtrack)
+    return false                                 # no digit works here: dead end
+```
+
+Tracing the top-left $3 \times 3$ box (`5 3 . / 6 . . / . 9 8`) illustrates why local validity does not guarantee global solvability and why rollback is mandatory:
+
+| Step | Target Cell | Candidate `ch` | Peer Check (`isValid`) | Action Taken | Board Effect |
+|------|-------------|----------------|------------------------|--------------|--------------|
+| 1 | `(0, 2)` | `'1'` | Row/Col/Box clear | Place `'1'`, recurse | `board[0][2] = '1'` |
+| 2 | `(2, 0)` | `'1'` | Box `(0,0)` has `'1'` | Rejected immediately | unchanged |
+| 3 | Deeper cell | `'1'..'9'` | All 9 digits conflict | Return `false` | unwinds to `(0, 2)` |
+| 4 | `(0, 2)` | (rollback) | Subtree failed | Undo assignment | `board[0][2] = '.'` |
+| 5 | `(0, 2)` | `'4'` | Row/Col/Box clear | Place `'4'`, recurse | leads to unique solution |
+
+<div class="callout warn">
+<span class="label">Control-flow trap</span>
+
+If no digit `'1'..'9'` succeeds for the current empty cell `(row, col)`, `solve()` must immediately `return false` rather than continuing the outer `(row, col)` scan loop. Advancing to later empty cells while leaving `(row, col)` equal to `'.'` would produce a partially unfilled board and falsely report `true`.
+
+</div>
+
+## Approach 1: Unpruned Brute Force ($9^{81}$)
+
+Exhaustively filling all empty cells before checking board validity examines up to $9^{81}$ configurations, which is computationally intractable. Immediate constraint pruning at every placement reduces the search space to practical sizes.
+
+## Approach 2: Backtracking with Row, Column, and Box Validity (Optimal)
 
 ```kotlin
 class SudokuSolver {
@@ -260,25 +286,24 @@ solve():
   (8,8) filled -> no empty cells -> return true (propagates up)
 ```
 
-The critical moment: the digit `'1'` at `(0,2)` *looks* locally valid, leads the search into a wall, gets **undone**, and `'2'` takes its place. That undo is the difference between this working and silently failing.
+The decisive backtracking step occurs when `'1'` at `(0, 2)` satisfies local constraints, leads the search into a dead end deeper in the puzzle, is undone back to `'.'`, and is replaced by `'2'`. Without this restoration step, the invalid placement would persist and cause the solver to fail.
 
 ## Complexity
 
-**Time.** Bounded by $9^{k}$ (k empty cells) worst case; the validity pruning makes real puzzles fast:
+**Time.** With $k$ empty cells ($k \le 81$), the worst-case upper bound is $O(9^k)$, though row, column, and box pruning renders standard puzzles very fast in practice:
 
 $$
 T(k) = O(9^k) \text{ worst case, far less in practice}
 $$
 
-**Space.** Recursion depth (≤ 81) plus the board:
+**Space.** The recursion stack depth is bounded by the number of empty cells (at most 81) on a fixed-size board:
 
 $$
 S = O(81) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Sudoku Solver (set-based)** (`src/main/kotlin/backtracking/SudokuSolverSet.kt`) — precompute row/col/box *sets* (the [10.4](../ch10-hash-tables/valid-sudoku.md) layout) and prune candidates against them: `isValid` becomes O(1) membership, at the cost of maintaining the sets during undo.
-- **Valid Sudoku** ([10.4](../ch10-hash-tables/valid-sudoku.md)) — the checker this solver calls per candidate; the two pages are the same data, two directions.
-- **N-Queens** ([12.4](n-queens.md)) — the same placement+prune skeleton with an $n \times n$ board and `isSafe` instead of `isValid`.
-- **Interview follow-up:** "Why return early instead of continuing to enumerate?" The problem guarantees a single solution, so the first complete assignment *is* the answer. The `return true` chain is the success signal — each frame restores nothing on the success path (the board is already the solution) and only undoes on the failure path. That asymmetry is the "find one" flavor of backtracking.
+Several related problems share this constraint-satisfaction architecture. **Sudoku Solver (Set-Based)** ([`src/main/kotlin/backtracking/SudokuSolverSet.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/backtracking/SudokuSolverSet.kt)) precomputes row, column, and box membership sets (or bitmasks) mirroring [10.4](../ch10-hash-tables/valid-sudoku.md), reducing `isValid` to $O(1)$ lookup at the cost of updating the sets during both choose and undo steps. **Valid Sudoku** ([10.4](../ch10-hash-tables/valid-sudoku.md)) represents the verification counterpart of the exact same constraint rules. **N-Queens** ([12.4](n-queens.md)) applies the same placement-and-pruning backtracking skeleton on an $n \times n$ board using diagonal and column safety predicates in place of `isValid`.
+
+The asymmetry between the success path and the failure path is a defining characteristic of single-solution backtracking. Because the puzzle has a unique valid completion, propagating `return true` upward skips the undo step so that the in-place `board` retains the solved state, whereas returning `false` triggers `board[row][col] = '.'` to clean up dead-end assignments.

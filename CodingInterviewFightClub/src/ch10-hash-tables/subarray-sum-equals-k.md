@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `nums` (can be negative!) and `k`, count the number of **contiguous subarrays** whose sum equals `k`.
+Given an integer array `nums` (which may contain negative values) and an integer `k`, return the total number of **contiguous subarrays** whose elements sum to `k`.
 
-- Constraints: $1 \le n \le 2 \times 10^4$; values fit in `Int`.
+- Constraints: $1 \le n \le 2 \times 10^4$; values fit in a 32-bit signed integer.
 
 ## Examples
 
@@ -17,9 +17,48 @@ Input:  nums = [1,2,3], k = 3   -> Output: 2   ([1,2] and [3])
 Input:  nums = [1,-1,0], k = 0  -> Output: 3   ([1,-1], [0], [1,-1,0])
 ```
 
-## Intuition — a subarray's sum is a *difference of prefix sums*
+<figure>
+<img src="../figures/ch10_subarray_sum_equals_k.svg" alt="Subarray Sum Equals K diagram"/>
+</figure>
 
-`sum(nums[i..j]) = prefix[j] - prefix[i-1]`. So "subarrays ending at `j` with sum `k`" ⟺ "prefix sums before `j` equal to `prefix[j] - k`". One pass with a **frequency map of prefix sums seen so far**:
+## Intuition: Subarray Sums as Differences of Prefix Sums
+
+Enumerating every pair of endpoints $(l, r)$ inspects $\Theta(n^2)$ subarrays, which exceeds linear latency bounds when $n = 2 \times 10^4$. A two-pointer sliding window fails structurally because `nums` may contain negative values and zeros: shrinking the left boundary no longer guarantees a decrease in the window sum, breaking the monotonicity invariant that sliding-window pruning requires.
+
+Define the prefix sum $P[0] = 0$ and $P[r] = \sum_{m=0}^{r-1} \text{nums}[m]$ for $1 \le r \le n$. Every contiguous subarray $\text{nums}[l \dots r - 1]$ satisfies the difference identity:
+
+$$\sum_{m=l}^{r-1} \text{nums}[m] = P[r] - P[l]$$
+
+A subarray ending at index $r - 1$ sums to $k$ if and only if an earlier prefix satisfies $P[l] = P[r] - k$ for some $0 \le l < r$. Maintaining a hash map `preSumFreq` from each previously observed prefix sum to its multiplicity counts all valid starting boundaries for index $r - 1$ in a single $O(1)$ expected-time lookup.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Every subarray sum is a difference of two prefix sums, $P[r] - P[l] = k \iff P[l] = P[r] - k$. Seeding `preSumFreq` with `{0: 1}` represents the empty prefix $P[0] = 0$, allowing subarrays starting at index $0$ to match through the same lookup as interior subarrays without any monotonicity assumption on element signs.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Lookup-before-insert ordering</span>
+
+The lookup `preSumFreq[sum - k]` must execute before incrementing `preSumFreq[sum]`. Recording the current prefix first would permit a zero-length interval ($l = r$) to match itself whenever $k = 0$, inflating the answer by $n$.
+
+</div>
+
+Tracing `nums = [1, -1, 0]` with `k = 0` shows how negative elements and zeros revisit prefix sum `0` and accumulate multiple valid subarrays ending at the same index:
+
+| Index $j$ | `num` | Running `sum` | Target `sum - k` | `preSumFreq[sum - k]` | `count` | `preSumFreq` (after update) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Init | `-` | `0` | `-` | `-` | `0` | `{0: 1}` |
+| `0` | `1` | `1` | `1` | `0` | `0` | `{0: 1, 1: 1}` |
+| `1` | `-1` | `0` | `0` | `1` | `1` | `{0: 2, 1: 1}` |
+| `2` | `0` | `0` | `0` | `2` | `3` | `{0: 3, 1: 1}` |
+
+<figure>
+<img src="../figures/ch10_subarray_sum_equals_k_trace.svg" alt="Subarray Sum Equals K: Prefix-Sum Frequency Map Evolution"/>
+</figure>
+
+The resulting single-pass algorithm updates the frequency map immediately after querying it:
 
 ```
 preSumFreq = {0: 1}          # the empty prefix: subarrays starting at index 0
@@ -29,17 +68,17 @@ for num in nums:
     preSumFreq[sum]++                # this prefix is now available to later endings
 ```
 
-**Why does `{0: 1}` matter?** A subarray starting at index 0 has no earlier prefix — the "prefix before it" is the empty one (sum 0). Seeding the map makes `sum == k` count as a valid subarray.
+**Why `{0: 1}` is required.** A valid subarray beginning at index $0$ has no preceding element; its preceding prefix is the empty prefix of sum $0$. Seeding the map with `{0: 1}` ensures that any prefix with `sum == k` is counted as a valid subarray.
 
-**Why a map and not a sliding window?** The sliding-window template ([15.0](../ch15-sliding-window/pattern-primer.md)) requires *monotone* window sums — negatives break the shrink-until-valid logic. Prefix-sum counting handles negatives by construction: it never relies on ordering, only on "earlier prefix values".
+**Why a frequency map is required instead of a sliding window.** The sliding-window pattern ([15.0](../ch15-sliding-window/pattern-primer.md)) relies on *monotone* window sums, which negative elements violate. Prefix-sum counting depends only on equality of prefix values and therefore handles negative numbers without modification.
 
-**Order matters in the update:** count with `sum - k` *before* recording `sum` — otherwise a zero-length window (same index) would self-match. The repo's sequence (`count += ...` then `preSumFreq[sum]++`) is exactly that discipline.
+**Order of map operations.** The lookup for `sum - k` must occur *before* incrementing `preSumFreq[sum]`. Recording `sum` first would allow a zero-length subarray to match itself when $k = 0$.
 
-## Approach 1 — All subarrays (O(n^2))
+## Approach 1: Enumerate All Subarrays ($O(n^2)$)
 
-Double loop summing every window: correct, quadratic — and the baseline this map eliminates.
+A nested loop that accumulates the sum of every pair of endpoints $(i, j)$ is straightforward and uses $O(1)$ extra space, but runs in $O(n^2)$ time.
 
-## Approach 2 — Prefix-sum frequency map (the repo's version, optimal)
+## Approach 2: Prefix-Sum Frequency Map (Optimal)
 
 ```kotlin
 class SubArraySumEqualsToK {
@@ -140,13 +179,12 @@ impl Solution {
     /// @param k    target subarray sum
     /// @return     number of contiguous subarrays with sum == k
     pub fn subarray_sum(nums: Vec<i32>, k: i32) -> i32 {
-        let mut freq: HashMap<i32, i32> = HashMap::new();
-        freq.insert(0, 1);                     // the empty prefix
-
+        let mut freq = HashMap::from([(0, 1)]);   // the empty prefix
         let (mut count, mut total) = (0, 0);
+
         for num in nums {
             total += num;
-            count += freq.get(&(total - k)).copied().unwrap_or(0);   // completing windows
+            count += freq.get(&(total - k)).map_or(0, |&c| c);
             *freq.entry(total).or_insert(0) += 1;
         }
         count
@@ -154,7 +192,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1,1,1]`, `k = 2`.
 
@@ -168,25 +206,25 @@ num=1: total=3.  count += freq[1]=1 -> count=2.  freq[3]=1
 Output: 2 ✓   ([1,1] ending at index 1 via prefix 0; [1,1] ending at index 2 via prefix 1)
 ```
 
-The second window's count comes from the *first* `num=1`'s recorded prefix — the map's "earlier prefixes" are exactly the possible subarray starts. The negative-friendly `[1,-1,0], k=0` case works the same way: `total` revisits 0, and each revisit of `freq[0]` counts a zero-sum window.
+The second subarray is counted via the prefix sum recorded after the first element, because each stored prefix corresponds to a valid starting boundary. The same mechanism handles negative inputs such as `nums = [1,-1,0], k = 0`: `total` returns to $0$, and each revisit of `freq[0]` counts all zero-sum subarrays ending at the current index.
 
 ## Complexity
 
-**Time.** One pass with O(1) map ops:
+**Time.** One pass with $O(1)$ expected hash-map operations per element:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The prefix-frequency map:
+**Space.** The prefix-frequency map stores at most $n + 1$ distinct sums:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Path Sum III** ([5.9](../ch05-trees/path-sum-iii.md)) — the exact same prefix-counting on a *tree*, with DFS carry/restore replacing the single pass.
-- **Continuous Subarray Sum / Subarray Sums Divisible By K** (`array/prefixsum/`) — the same map keyed by `sum % k` for divisibility questions.
-- **Contiguous Array** (`array/prefixsum/ContiguousArray.kt`) — prefix sums with +1/-1 encoding; the map stores *first* occurrence instead of counts.
-- **Interview follow-up:** "Why can't the sliding window handle negatives?" Window shrink relies on monotonicity — removing elements must decrease the sum. Negatives break that, so the shrink-until-valid loop can't terminate correctly. Prefix-sum counting makes no monotonic assumption: it only asks "did this prefix value appear earlier?", which is order-agnostic and negative-safe.
+- **Path Sum III** ([5.9](../ch05-trees/path-sum-iii.md)): applies the same prefix-sum frequency map to root-to-node paths in a binary tree, backtracking map entries on DFS return.
+- **Subarray Sums Divisible By K** ([10.11](subarray-sums-divisible-by-k.md)): keys the frequency map by normalized remainders `sum mod k`.
+- **Contiguous Array** (`array/prefixsum/ContiguousArray.kt`): encodes binary values as $+1$ and $-1$ and stores the *first* occurrence index of each prefix sum instead of counts.
+- **Interview follow-up:** "Why cannot a sliding window solve this problem when negative numbers are present?" Shrinking a sliding window requires monotonicity so that removing elements from the left decreases the window sum. Negative elements break monotonicity, preventing the shrink condition from guaranteeing correctness. Prefix-sum counting makes no monotonicity assumption and depends solely on previously recorded prefix sums.

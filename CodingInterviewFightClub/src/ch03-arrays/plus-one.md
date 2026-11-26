@@ -1,13 +1,13 @@
 # 3.25 Plus One
 
-> **Source**: [`src/main/kotlin/math/PlusOne.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/math/PlusOne.kt)
-> **Pattern**: digit carry from the right · **Core page**
+> **Source:** [`src/main/kotlin/math/PlusOne.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/math/PlusOne.kt)
+> **Pattern:** right-to-left carry propagation · **Core page**
 
 ## The Problem
 
-Add one to a big integer represented as a digit array.
+Given a non-negative integer represented as a big-endian array of decimal digits `digits`, increment the integer by one and return the resulting digit array.
 
-- Constraints: n ≤ 100.
+- Constraints: $1 \le n \le 100$.
 
 ## Examples
 
@@ -16,9 +16,46 @@ Input:  digits = [1,2,3]   -> Output: [1,2,4]
 Input:  digits = [9,9,9]   -> Output: [1,0,0,0]
 ```
 
-## Intuition — the carry stops at the first non-9
+<figure>
+<img src="../figures/ch03_plus_one.svg" alt="Plus One diagram"/>
+</figure>
 
-Scan from the right: a digit < 9 just increments and returns; a 9 becomes 0 and carries:
+## Intuition: Carry Termination at the First Non-Nine Digit
+
+A baseline strategy that converts the array `digits` into a native integer, adds `1`, and splits the result back into decimal digits fails under the problem constraints. Because `digits` can hold up to $100$ decimal digits, the represented value reaches $10^{100} - 1$, far exceeding the range of a 64-bit unsigned integer ($\approx 1.84 \times 10^{19}$). Arithmetic must therefore operate directly on the base-10 positional representation.
+
+Adding `1` to a big-endian decimal array is a restricted case of elementary addition in which the incoming carry at the rightmost position (`digits.lastIndex`) is `1` and no second multi-digit operand exists. As the scan moves from right to left across index `i`:
+
+- **Case 1 (`digits[i] < 9`):** Adding the carry `1` produces `digits[i] + 1 <= 9`, so the outgoing carry becomes `0`. Because no further position to the left can change, the algorithm increments `digits[i]` in place and returns immediately.
+- **Case 2 (`digits[i] == 9`):** Adding the carry `1` produces `10`, so `digits[i]` wraps to `0` and an outgoing carry of `1` propagates to position `i - 1`.
+- **Loop exhaustion (all digits were `9`):** If the loop finishes index `0` without returning, every digit in the input was `9` and has now been reset to `0`. The represented value was $10^n - 1$, so the incremented value is $10^n$: a leading `1` followed by $n$ zeros.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+When adding <code>1</code> to a base-10 array, an explicit <code>carry</code> variable is unnecessary: the carry remains identically <code>1</code> for as long as the loop continues, and drops to <code>0</code> at the first digit strictly smaller than <code>9</code>, triggering an immediate return.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The all-nines input (such as <code>[9]</code> or <code>[9, 9, 9]</code>) is the sole case where the output length increases from <code>n</code> to <code>n + 1</code>. Because every element in <code>digits</code> has already been zeroed by the loop, allocating an array of length <code>n + 1</code> with index <code>0</code> set to <code>1</code> (or prepending <code>1</code>) produces the exact result without copying non-zero digits.
+
+</div>
+
+The table below traces two contrasting inputs: a partial carry (`[1, 2, 9]`) and a full-length overflow (`[9, 9, 9]`):
+
+| Input | Step (`i`) | `digits[i]` (before) | Branch Taken | Array State (after) | Status |
+| :--- | :---: | :---: | :--- | :--- | :--- |
+| `[1, 2, 9]` | `i = 2` | `9` | `== 9`: set to `0`, carry `1` | `[1, 2, 0]` | continue |
+| `[1, 2, 9]` | `i = 1` | `2` | `< 9`: increment to `3` | `[1, 3, 0]` | return immediately |
+| `[9, 9, 9]` | `i = 2` | `9` | `== 9`: set to `0`, carry `1` | `[9, 9, 0]` | continue |
+| `[9, 9, 9]` | `i = 1` | `9` | `== 9`: set to `0`, carry `1` | `[9, 0, 0]` | continue |
+| `[9, 9, 9]` | `i = 0` | `9` | `== 9`: set to `0`, carry `1` | `[0, 0, 0]` | loop ends |
+| `[9, 9, 9]` | Post-loop | - | prepend `1` | `[1, 0, 0, 0]` | return |
+
+This right-to-left termination logic translates directly to the following loop:
 
 ```kotlin
 for (i in digits.lastIndex downTo 0) {
@@ -31,11 +68,11 @@ for (i in digits.lastIndex downTo 0) {
 return intArrayOf(1) + digits     // all 9s: [9,9,9] -> [1,0,0,0]
 ```
 
-## Approach 1 — Convert to number (overflow!)
+## Approach 1: Integer Conversion (Overflow Risk)
 
-Parse and add: breaks for long arrays.
+Parsing the digit array into a fixed-width integer type, adding one, and converting back fails for arrays of length up to 100 because the value exceeds 64-bit integer limits.
 
-## Approach 2 — In-place carry (the repo's version, optimal)
+## Approach 2: In-Place Carry Propagation (Optimal)
 
 ```kotlin
 class PlusOne {
@@ -122,12 +159,12 @@ impl Solution {
     /// @param digits digit array
     /// @return      digits + 1
     pub fn plus_one(mut digits: Vec<i32>) -> Vec<i32> {
-        for i in (0..digits.len()).rev() {
-            if digits[i] < 9 {
-                digits[i] += 1;
+        for d in digits.iter_mut().rev() {
+            if *d < 9 {
+                *d += 1;
                 return digits;
             }
-            digits[i] = 0;
+            *d = 0;
         }
 
         digits.insert(0, 1);
@@ -136,7 +173,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Execution Walkthrough
 
 ```kotlin
 for (i in digits.lastIndex downTo 0) {
@@ -149,16 +186,16 @@ for (i in digits.lastIndex downTo 0) {
 return intArrayOf(1) + digits
 ```
 
-Adding 1 to a number written as digits is exactly like doing it on paper: start at the **rightmost** digit and work left, carrying a `1` only when a digit rolls over from 9.
+Incrementing an integer stored as decimal digits mirrors manual addition: start at the units place on the right and propagate a carry of `1` leftward only when a digit rolls over from `9`.
 
-- **The loop walks right-to-left (`lastIndex downTo 0`).** The units place is where the +1 begins; if it carries, the tens place absorbs it, and so on. There's no way to add "one" to the left side first — the carry always flows from right to left.
-- **`if (digits[i] < 9)` is the "carry dies here" check.** A digit below 9 can absorb the +1 without overflowing: `3` becomes `4`, the carry is spent, and the job is *done* — the early `return` hands back the mutated array. This is why the typical case is O(1): most numbers don't end in a run of 9s.
-- **`digits[i] = 0` is the carry propagation.** When the digit *is* 9, `9 + 1 = 10` — write 0 in this place and pass the carry to the next digit left. The loop then examines that next digit, repeating the decision.
-- **The final `intArrayOf(1) + digits` handles the all-9s case.** If the loop runs off the left end (e.g. `[9,9,9]` → all became 0), the carry still needs somewhere to go — a brand-new leading `1`. Prepending it gives `[1,0,0,0]`. This is the only case where the array grows, which is why the space complexity has that O(n) worst case.
+- **Right-to-left traversal (`lastIndex downTo 0`):** The increment applies at the least significant digit, and any resulting carry propagates toward more significant positions.
+- **Carry termination (`if (digits[i] < 9)`):** Any digit strictly below `9` absorbs the carry without overflow. Incrementing it and returning immediately handles the common case in $O(1)$ time, since most inputs do not end in a long sequence of `9`s.
+- **Carry propagation (`digits[i] = 0`):** When a digit equals `9`, adding `1` produces `10`, setting the current position to `0` and carrying `1` to the next position on the left.
+- **Overflow allocation (`intArrayOf(1) + digits`):** If the loop completes without returning, every digit was `9` and has been reset to `0`. Prepending a leading `1` produces the exact result (for example, `[9,9,9]` becomes `[1,0,0,0]`). This is the sole case requiring an allocation of size $n + 1$.
 
-Trace `[9,9,9]`: index 2: 9→0, index 1: 9→0, index 0: 9→0, loop ends → prepend 1 → `[1,0,0,0]` ✓. Trace `[1,2,3]`: index 2: 3<9 → 4, return `[1,2,4]` ✓ — one step, no carry at all.
+For `[9,9,9]`, indices 2, 1, and 0 each roll over from `9` to `0`, and prepending `1` yields `[1,0,0,0]`. For `[1,2,3]`, index 2 increments from `3` to `4` and returns `[1,2,4]` in a single iteration.
 
-## Dry run
+## Dry Run
 
 **Input:** `digits = [9,9,9]`.
 
@@ -169,19 +206,19 @@ Input: [1,2,3]: i=2: 3 -> 4.  return [1,2,4] ✓
 
 ## Complexity
 
-**Time.** O(n) worst (all 9s), O(1) typical:
+**Time.** $O(n)$ in the worst case (when all digits are `9`), and $O(1)$ amortized across uniform inputs:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** O(1) or O(n) for the all-9s case:
+**Space.** $O(1)$ auxiliary space in place, or $O(n)$ when all digits are `9` and a new array of length $n + 1$ must be allocated:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Add Two Numbers** ([4.7](../ch04-linked-lists/add-two-numbers.md)) — the digit-carry family.
-- **Interview follow-up:** "Why does the loop return early so often?" Only a 9 propagates a carry — a non-9 digit absorbs the increment locally and the carry dies. The all-9s case is the only one needing the extra leading 1.
+- **Add Two Numbers** ([Section 4.7](../ch04-linked-lists/add-two-numbers.md)): Generalizes digit-by-digit carry propagation to two arbitrary-length operands stored in linked lists.
+- **Interview follow-up:** "Why does the loop return early in most executions?" Only a `9` propagates a carry. Any digit smaller than `9` absorbs the increment locally and terminates the scan. The all-nines input is the only case requiring a new leading digit.

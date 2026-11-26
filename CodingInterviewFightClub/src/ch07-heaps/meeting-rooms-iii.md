@@ -5,42 +5,68 @@
 
 ## The Problem
 
-You have `n` rooms numbered `0..n-1`. Meetings arrive as `[start, end]` (half-open: `end` exclusive). Assign each meeting to a room: if a free room exists, use the **lowest-numbered** one; otherwise **delay** the meeting until the earliest-freed room and hold it there (keeping its original duration). Return the room that hosted the **most** meetings (ties: smallest index).
+Given `n` rooms numbered `0` through `n - 1` and an array of half-open meeting intervals `meetings[i] = [start, end)` with distinct start times, assign each meeting according to the following rules:
 
-- Constraints: $1 \le n \le 100$; $1 \le meetings.length \le 10^5$; `0 <= start < end <= 10^9`.
+1. If one or more rooms are free at `start`, assign the meeting to the **lowest-numbered** free room.
+2. Otherwise, **delay** the meeting until the earliest time a room becomes free (breaking ties by lowest room number) and hold it for its original duration `end - start`.
+
+Return the index of the room that hosted the most meetings (breaking ties by smallest room index).
+
+- Constraints: $1 \le n \le 100$; $1 \le \text{meetings.length} \le 10^5$; $0 \le \text{start} < \text{end} \le 10^9$.
 
 ## Examples
 
 ```
-Input:  n = 2, meetings = [[0,10],[1,5],[2,7],[3,4]]
-Output: 0   (room 0 hosts [0,10] and the delayed [10,11]; room 1 hosts [1,5] and [5,10] — tie, so 0)
+Input:  n = 2, meetings = [[0, 10], [1, 5], [2, 7], [3, 4]]
+Output: 0   (room 0 hosts [0, 10] and delayed [10, 11]; room 1 hosts [1, 5] and [5, 10]; tie -> 0)
 
-Input:  n = 3, meetings = [[1,20],[2,10],[3,5],[4,9],[6,8]]
+Input:  n = 3, meetings = [[1, 20], [2, 10], [3, 5], [4, 9], [6, 8]]
 Output: 1
 ```
 
-## Intuition — two heaps, one for "who is free", one for "who frees next"
+<figure>
+<img src="../figures/ch07_meeting_rooms_iii.svg" alt="Meeting Rooms III diagram"/>
+</figure>
 
-Every meeting needs one decision: **is there a free room, and if so which?** Two pools of rooms change over time, so each pool becomes a heap:
+## Intuition: two heaps separating idle rooms from occupied rooms
 
-- **availableRooms** (min-heap of indices) — rooms currently idle. The *lowest-numbered* free room is its root: the tie-break rule is free.
-- **busyRooms** (min-heap of `(endTime, index)`) — rooms in use, ordered by when they free up. The room that frees *earliest* is its root: the delay fallback is free.
+Scanning all `n` rooms linearly for each of the $m$ meetings to find either the lowest-numbered free room or the earliest-finishing occupied room requires $O(m \cdot n)$ time. Even worse, maintaining a single heap ordered solely by end time fails when multiple rooms finish before `start`: among all already-free rooms, the specification demands the **lowest room index**, not the one that became free earliest.
 
-The flow per meeting (in start-time order):
+Every room is in one of two disjoint states at any moment, and each state requires its own priority ordering:
 
-1. **Release**: while `busyRooms.peek().endTime <= start`, move that room back to `availableRooms`. (Half-open intervals make `<=` correct.)
-2. **Assign**: if `availableRooms` is non-empty, pop the lowest index, count it, and put it into `busyRooms` with `endTime = start + duration`.
-3. **Delay**: otherwise, pop the earliest-freed room, count it, and re-insert it with `endTime = earliestEnd + duration` — the meeting takes over the moment the room is free, *delayed* by however long it had to wait.
+- **`availableRooms` (min-heap of room indices):** stores idle rooms so that the lowest-numbered free room is extracted in $O(\log n)$ time.
+- **`busyRooms` (min-heap of `(endTime, index)`):** stores occupied rooms ordered by earliest `endTime` (breaking ties by smallest `index`), exposing the earliest-releasing room in $O(\log n)$ time.
 
-**Why does delaying preserve duration but shift the start?** A delayed meeting keeps its original length but begins when its room is available — that is the problem's contract, and it is the reason step 3 uses `earliest.endTime + duration` instead of the original `end`. The classic trap: the *start* moves, the *duration* does not.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why sort meetings first?** The release step must know "what time is it now" — and "now" is each meeting's start. Processing out of start-time order would break the release logic, so `meetings.sortBy { start }` is the very first move.
+**Two-state room partition invariant:** After sorting meetings by ascending `start` time, every room resides in either `availableRooms` or `busyRooms`. Before assigning `[start, end)`, flushing all `busyRooms` entries with `endTime <= start` into `availableRooms` ensures that `availableRooms` holds the exact set of idle rooms at time `start`. If `availableRooms` is non-empty, its root is the lowest-numbered free room; otherwise, `busyRooms.peek()` is the exact room that unlocks earliest (with ties broken by smallest index), and the delayed meeting finishes at `earliestEnd + (end - start)`.
 
-## Approach 1 — Brute force: scan rooms per meeting
+</div>
 
-For each meeting, scan all n rooms for the first free one, or the earliest end: $O(m \cdot n)$. Fine for small n, but at $n = 100$ and $m = 10^5$ it is $10^7$ — workable, yet the heap version is $O(m \log n)$ and is the interview answer.
+<div class="callout warn">
+<span class="label">Warning</span>
 
-## Approach 2 — Two heaps (the repo's version, optimal)
+Two overflow and semantics traps arise frequently: (1) accumulated delayed end times can exceed $2^{31} - 1$ when $10^5$ long meetings queue behind one another, so `endTime` must be stored in a 64-bit integer (`Long` / `long` / `i64`); and (2) half-open intervals `[start, end)` mean a room finishing at time `t` is free for a meeting starting at `t`, requiring `<=` (not `<`) in the release loop.
+
+</div>
+
+Tracing `n = 2`, `meetings = [[0, 10], [1, 5], [2, 7], [3, 4]]` shows how rooms transition between `availableRooms` and `busyRooms`:
+
+| Meeting `[s, e)` | Duration | Released to `available` | Action | `availableRooms` | `busyRooms (end, id)` | `roomUsage` |
+| :---: | :---: | :--- | :--- | :--- | :--- | :---: |
+| `[0, 10)` | `10` | None | Assign room `0` | `[1]` | `[(10, 0)]` | `[1, 0]` |
+| `[1, 5)` | `4` | None | Assign room `1` | `[]` | `[(5, 1), (10, 0)]` | `[1, 1]` |
+| `[2, 7)` | `5` | None | Delay on room `1` -> `[5, 10)` | `[]` | `[(10, 0), (10, 1)]` | `[1, 2]` |
+| `[3, 4)` | `1` | None | Delay on room `0` (tie) -> `[10, 11)` | `[]` | `[(10, 1), (11, 0)]` | `[2, 2]` |
+
+At completion, `roomUsage = [2, 2]`, and the tie-breaking scan selects room `0`. Processing meetings in chronological start-time order guarantees that simulation time advances monotonically across the release step.
+
+## Approach 1: Linear room scan per meeting ($O(m \cdot n)$)
+
+For each of the $m$ meetings, scanning all $n$ rooms to find either the first free room or the minimum end time runs in $O(m \cdot n)$ time. Although feasible for $n \le 100$, the dual-heap method scales logarithmically in $n$.
+
+## Approach 2: Dual min-heaps (optimal)
 
 ```kotlin
 import java.util.*
@@ -242,92 +268,78 @@ impl Solution {
     /// @param n        number of rooms (0..n-1)
     /// @param meetings meetings[i] = [start, end]
     /// @return         the room that hosted the most meetings (smallest index on ties)
-    pub fn most_booked(n: i32, meetings: Vec<Vec<i32>>) -> i32 {
-        let mut meetings = meetings;
-        meetings.sort();
+    pub fn most_booked(n: i32, mut meetings: Vec<Vec<i32>>) -> i32 {
+        meetings.sort_unstable();
 
         let n = n as usize;
         let mut usage = vec![0i32; n];
-        // busy: min-heap on (endTime, index); Reverse flips the whole tuple
         let mut busy: BinaryHeap<Reverse<(i64, usize)>> = BinaryHeap::new();
-        // free: min-heap of indices
         let mut free: BinaryHeap<Reverse<usize>> = (0..n).map(Reverse).collect();
 
         for m in meetings {
-            let (start, end) = (m[0] as i64, m[1] as i64);
-            let duration = end - start;
+            let (start, duration) = (m[0] as i64, (m[1] - m[0]) as i64);
 
-            while let Some(&Reverse((end_time, idx))) = busy.peek() {
-                if end_time > start { break; }
-                busy.pop();
-                free.push(Reverse(idx));                       // release freed rooms
+            while busy.peek().is_some_and(|&Reverse((end_time, _))| end_time <= start) {
+                if let Some(Reverse((_, idx))) = busy.pop() {
+                    free.push(Reverse(idx));
+                }
             }
 
             if let Some(Reverse(room)) = free.pop() {
-                busy.push(Reverse((start + duration, room)));  // lowest-numbered free room
+                busy.push(Reverse((start + duration, room)));
                 usage[room] += 1;
-            } else {
-                let Reverse((end_time, room)) = busy.pop().unwrap();
-                busy.push(Reverse((end_time + duration, room)));   // delay, keep duration
+            } else if let Some(Reverse((end_time, room))) = busy.pop() {
+                busy.push(Reverse((end_time + duration, room)));
                 usage[room] += 1;
             }
         }
 
-        // max usage, smallest index on ties
-        let mut max_usage = -1;
-        let mut result = 0;
-        for (i, &u) in usage.iter().enumerate() {
-            if u > max_usage { max_usage = u; result = i; }
-        }
-        result as i32
+        usage
+            .iter()
+            .enumerate()
+            .max_by_key(|&(i, &count)| (count, Reverse(i)))
+            .map_or(0, |(i, _)| i as i32)
     }
 }
 ```
 
 ## Dry run
 
-**Input:** `n = 2`, `meetings = [[0,10],[1,5],[2,7],[3,4]]`.
+**Input:** `n = 2`, `meetings = [[0, 10], [1, 5], [2, 7], [3, 4]]`.
 
 ```
-meetings sorted: [0,10], [1,5], [2,7], [3,4]
-free = {0,1}, busy = {}
+meetings sorted: [0, 10], [1, 5], [2, 7], [3, 4]
+free = {0, 1}, busy = {}
 
-[0,10] dur=10: release: busy empty.
-  free non-empty -> room 0.  busy={(10,0)},     usage[0]=1
-[1,5]  dur=4:  release: (10,0) end 10 <= 1? no.
-  free non-empty -> room 1.  busy={(5,1),(10,0)},  usage[1]=1
-[2,7]  dur=5:  release: (5,1) end 5 <= 2? no.
-  free empty -> delay: pop (5,1); new end = 5 + 5 = 10.
-                busy={(10,0),(10,1)},           usage[1]=2
-[3,4]  dur=1:  release: peek (10,0): 10 <= 3? no.
-  free empty -> delay: pop (10,0) (tie with (10,1), smaller index wins);
-                new end = 10 + 1 = 11.
-                busy={(10,1),(11,0)},           usage[0]=2
+[0, 10] dur = 10: release none; assign room 0 -> busy = {(10, 0)}, usage[0] = 1
+[1, 5]  dur = 4:  release none; assign room 1 -> busy = {(5, 1), (10, 0)}, usage[1] = 1
+[2, 7]  dur = 5:  release none; free empty -> delay into (5, 1), new end = 5 + 5 = 10
+                  busy = {(10, 0), (10, 1)}, usage[1] = 2
+[3, 4]  dur = 1:  release none; free empty -> delay into (10, 0) (tie broken by index 0), new end = 11
+                  busy = {(10, 1), (11, 0)}, usage[0] = 2
 
-usage = [2, 2] -> tie -> return 0 ✓
+usage = [2, 2] -> tie -> return 0
 ```
 
-The two subtle lines: `[2,7]` is delayed to `[5,10]` — its *start* shifted from 2 to 5 but its *duration* stayed 5 — and `[3,4]` is delayed into room **0** (the `(endTime, index)` comparator breaks the tie by index), which is exactly why the answer is 0 and not 1.
+Two details govern the outcome: `[2, 7]` shifts to `[5, 10]` while preserving its duration of 5, and `[3, 4]` selects room `0` over room `1` at $t = 10$ because the `(endTime, index)` comparator breaks ties by lowest room index.
 
 ## Complexity
 
-**Time.** Each meeting does a constant number of heap ops on heaps of size n:
+**Time.** Sorting $m$ meetings requires $O(m \log m)$ time, and each meeting performs a constant number of amortized heap operations over heaps of size at most $n$:
 
 $$
-T(m, n) = O(m \log n)
+T(m, n) = O(m \log m + m \log n)
 $$
 
-(plus $O(m \log m)$ for the initial sort).
-
-**Space.** Both heaps and the usage array:
+**Space.** Both heaps and the usage counter array store at most $n$ entries:
 
 $$
 S(m, n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and follow-ups
 
-- **Single Threaded CPU** ([7.7](single-threaded-cpu.md)) — the mirror image: instead of rooms racing for meetings, a CPU races through tasks; the "who frees next" heap becomes the ready queue.
-- **IPO** ([7.5](ipo.md)) — the same "sorted gate + priority ranking" shape, with affordability as the gate.
-- **Meeting Rooms II** — the "minimum number of rooms" version: one heap (end times) counting the peak overlap, no delay logic. This page is its full scheduling cousin.
-- **Interview follow-up:** "Why `<= start` in the release condition?" Meetings are half-open `[start, end)` — a room ending exactly at `start` is free for the new meeting. Using `<` would leave that room "busy" for one meeting and shift all later delays, changing the answer. Half-open semantics drive the whole comparison.
+- **Single Threaded CPU** ([7.7](single-threaded-cpu.md)): applies an event-driven ready heap to non-preemptive task scheduling.
+- **IPO** ([7.5](ipo.md)): uses the same sorted-gate plus priority-heap structure with capital as the gate.
+- **Meeting Rooms II:** counts the peak number of concurrent meetings using a single min-heap of end times without delay logic.
+- **Boundary condition (`<= start`):** Because meetings occupy half-open intervals `[start, end)`, a room whose previous meeting ends at `start` is immediately available. Using strict `<` would erroneously treat that room as occupied and cascade incorrect delays into subsequent assignments.

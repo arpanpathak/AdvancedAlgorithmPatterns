@@ -1,13 +1,13 @@
 # 3.38 Three Sum Closest
 
-> **Source**: [`src/main/kotlin/array/twopointer/ThreeSumClosest.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/twopointer/ThreeSumClosest.kt)
-> **Pattern**: two-pointer closest · **Core page**
+> **Source:** [`src/main/kotlin/array/twopointer/ThreeSumClosest.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/twopointer/ThreeSumClosest.kt)
+> **Pattern:** two-pointer closest sum · **Core page**
 
 ## The Problem
 
-The 3-sum **closest** to `target`.
+Given an integer array `nums` and an integer `target`, find three integers in `nums` such that their sum is **closest** to `target`, and return that sum.
 
-- Constraints: n ≤ 500.
+- Constraints: $3 \le n \le 500$.
 
 ## Examples
 
@@ -15,7 +15,33 @@ The 3-sum **closest** to `target`.
 Input:  nums = [-1,2,1,-4], target = 1   -> Output: 2  (-1+2+1)
 ```
 
-## Intuition — the [3.5](three-sum.md) two-pointer, tracking the closest
+<figure>
+<img src="../figures/ch03_three_sum_closest.svg" alt="Three Sum Closest diagram"/>
+</figure>
+
+## Intuition: Converging Two-Pointer Search Tracking the Minimum Distance
+
+Enumerating every triple `(i, j, k)` with `0 <= i < j < k < n` evaluates $\binom{n}{3} = O(n^3)$ sums. Even for $n = 500$, that exhaustive search performs over $2 \times 10^7$ iterations because it cannot discard candidate pairs once a sum overshoots or undershoots `target`.
+
+Sorting `nums` in non-decreasing order in $O(n \log n)$ time unlocks the same monotonic pruning structure used in [3.2](three-sum.md). For each fixed pivot `i`, pointers `left = i + 1` and `right = n - 1` bound the remaining sorted suffix and evaluate `sum = nums[i] + nums[left] + nums[right]`. After updating `closestSum` whenever `abs(sum - target) < abs(closestSum - target)`, the comparison between `sum` and `target` dictates a safe elimination step:
+
+- If `sum < target`, any index $r' < \text{right}$ satisfies `nums[i] + nums[left] + nums[r'] <= sum < target`, so every pair `(left, r')` is at least as far from `target` as the current pair. Incrementing `left` eliminates all dominated pairs in $O(1)$ time while moving the sum closer to `target`.
+- If `sum > target`, any index $l' > \text{left}$ satisfies `nums[i] + nums[l'] + nums[right] >= sum > target`, so decrementing `right` eliminates all dominated pairs without missing a closer sum.
+- If `sum == target`, the distance is zero, which is globally minimal, so the algorithm returns immediately.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+On a sorted suffix, the sign of <code>sum - target</code> identifies which pointer can safely discard an entire row or column of the pair search space without skipping a closer triple, reducing the search from O(n^3) to O(n^2).
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Initialize <code>closestSum</code> to the valid triple sum <code>nums[0] + nums[1] + nums[2]</code> rather than a sentinel such as <code>Int.MAX_VALUE</code>. Subtracting a negative <code>target</code> from <code>Int.MAX_VALUE</code> causes signed 32-bit integer overflow before <code>abs</code> is evaluated. Additionally, the outer loop must stop at <code>nums.size - 2</code> so that at least two indices remain to the right of pivot <code>i</code>.
+
+</div>
 
 ```kotlin
 nums.sort()
@@ -39,7 +65,19 @@ for (i in 0 until nums.size - 2) {
 return closestSum
 ```
 
-## Approach 1 — Two-pointer closest (the repo's version, optimal)
+### State Progression
+
+Tracing `nums = [-1, 2, 1, -4]` (sorted `[-4, -1, 1, 2]`) with `target = 1` starts with `closestSum = -4 + (-1) + 1 = -4` (`|-4 - 1| = 5`):
+
+| Step | Pivot `i` (`nums[i]`) | `left` (`nums[left]`) | `right` (`nums[right]`) | `sum` | `\|sum - 1\|` | `closestSum` | Pointer Update |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `0` (`-4`) | `1` (`-1`) | `3` (`2`) | `-3` | `4` | `-3` | `sum < 1`, `left -> 2` |
+| 2 | `0` (`-4`) | `2` (`1`) | `3` (`2`) | `-1` | `2` | `-1` | `sum < 1`, `left -> 3` (inner ends) |
+| 3 | `1` (`-1`) | `2` (`1`) | `3` (`2`) | `2` | `1` | `2` | `sum > 1`, `right -> 2` (inner ends) |
+
+All valid pivots have been exhausted (`i < 2`), so the algorithm returns `closestSum = 2`.
+
+## Approach 1: Two-Pointer Closest Search (Repository Implementation, Optimal)
 
 ```kotlin
 class ThreeSumClosest {
@@ -162,6 +200,8 @@ def three_sum_closest(nums: list[int], target: int) -> int:
 ```
 
 ```rust
+use std::cmp::Ordering;
+
 impl Solution {
     /// @param nums   input array
     /// @param target target sum
@@ -175,11 +215,14 @@ impl Solution {
 
             while left < right {
                 let sum = nums[i] + nums[left] + nums[right];
-                if (sum - target).abs() < (closest - target).abs() { closest = sum; }
-
-                if sum < target { left += 1; }
-                else if sum > target { right -= 1; }
-                else { return sum; }
+                if (sum - target).abs() < (closest - target).abs() {
+                    closest = sum;
+                }
+                match sum.cmp(&target) {
+                    Ordering::Less => left += 1,
+                    Ordering::Greater => right -= 1,
+                    Ordering::Equal => return sum,
+                }
             }
         }
         closest
@@ -187,13 +230,13 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [-1,2,1,-4]` (sorted [-4,-1,1,2]), `target = 1`.
+**Input:** `nums = [-1,2,1,-4]` (sorted `[-4,-1,1,2]`), `target = 1`.
 
 ```
 closest = -4-1+1 = -4.
-i=0 (-4): l=1(-1), r=3(2): sum -3.  |−4| > |−3|? closer -> closest=-3.  <1 -> l=2(1): sum -1 -> closest=-1.  <1 -> l=3? done.
+i=0 (-4): l=1(-1), r=3(2): sum -3.  |-4-1|=5 > |-3-1|=4 -> closest=-3.  <1 -> l=2(1): sum -1 -> closest=-1.  <1 -> l=3 done.
 i=1 (-1): l=2(1), r=3(2): sum 2.  |2-1|=1 < |-1-1|=2 -> closest=2.  >1 -> r=2 done.
 i=2 (1): done.
 Output: 2 ✓
@@ -201,19 +244,19 @@ Output: 2 ✓
 
 ## Complexity
 
-**Time.** O(n²):
+**Time.** Sorting takes $O(n \log n)$ and the nested two-pointer sweep takes $O(n^2)$:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** In place:
+**Space.** In-place sorting and constant auxiliary state:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Three Sum** ([3.5](three-sum.md)) — exact vs closest.
-- **Interview follow-up:** "Why does the two-pointer still work for 'closest'?" The sorted walk visits sums monotonically near the target — each pointer move is a strictly better-or-equal approximation direction.
+- **Three Sum** ([3.2](three-sum.md)): exact zero-sum enumeration with deduplication instead of closest-sum tracking.
+- **Interview follow-up:** "Why does the two-pointer scan remain valid when searching for the closest sum rather than an exact match?" On a sorted suffix, when `sum < target`, decreasing `right` can only produce smaller sums that are strictly farther from `target`, so advancing `left` is the only move that can improve the approximation. Symmetrically, when `sum > target`, only retreating `right` can reduce the distance.

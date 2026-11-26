@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a grid (`-1` wall, `0` gate, `INF` empty room), fill every empty room with the **distance to its nearest gate**.
+Given an $m \times n$ grid in which `-1` denotes a wall, `0` denotes a gate, and `INF` ($2^{31} - 1$) denotes an empty room, fill every reachable empty room in place with the **shortest distance to its nearest gate**. Unreachable rooms remain `INF`.
 
-- Constraints: $m, n \le 250$; values are -1, 0, or 2147483647.
+- Constraints: $m, n \le 250$; grid entries are `-1`, `0`, or `2147483647`.
 
 ## Examples
 
@@ -16,31 +16,51 @@ Input:  rooms = [[INF,-1,0,INF],[INF,INF,INF,-1],[INF,-1,INF,-1],[0,-1,INF,INF]]
 Output: [[3,-1,0,1],[2,2,1,-1],[1,-1,2,-1],[0,-1,3,4]]
 ```
 
-## Intuition — BFS from *every gate at once*; the first visit is the nearest distance
+<figure>
+<img src="../figures/ch17_walls_and_gates.svg" alt="Walls And Gates diagram"/>
+</figure>
 
-The naive approach (BFS from each room to find its gate) is O(rooms · cells). **Multi-source BFS** inverts it: seed *all gates* in one queue and spread one level at a time — the first time a room is reached, that's its **shortest** distance (BFS property), so it's written once and never revisited:
+## Intuition: Multi-Source BFS Expanding Simultaneously from All Gates
 
-```
-queue = all (r, c) with rooms[r][c] == 0
-while queue not empty:
-    (x, y) = queue.removeFirst()
-    for each 4-directional neighbor (nx, ny):
-        if in bounds and rooms[nx][ny] == INF:
-            rooms[nx][ny] = rooms[x][y] + 1      # nearest gate found
-            queue.add(nx, ny)
-```
+### Why the Baseline Fails
 
-**Why is the first visit the nearest?** BFS explores in distance order from *all* sources simultaneously — the frontier at distance d reaches every room whose nearest gate is d before any room at distance d+1. The `rooms[nx][ny] == INF` check doubles as the visited test: a written room (non-INF) is never re-enqueued.
+Launching a separate BFS from every empty room (`INF`) to locate its closest gate visits up to $O(mn)$ cells per room, resulting in $O((mn)^2)$ worst-case time. On a $250 \times 250$ open grid, that reaches nearly $4 \times 10^9$ cell visits.
 
-**Why no level fencing here (unlike [6.14](../ch06-graphs/rotting-oranges.md))?** The answer is per-cell *distances*, not a global minute count — each cell records `parent distance + 1` at write time, so the plain queue suffices. The fence only matters when you need "how many levels".
+### The Structural Invariant
 
-**The `INF == Int.MAX_VALUE` subtlety** — `rooms[x][y] + 1` could overflow if a gate's neighbor were MAX_VALUE + 1; the `== INF` guard means only INF cells are written, and they hold exactly MAX_VALUE, so `MAX_VALUE` cells adjacent to the frontier get `distance + 1 ≤ MAX_VALUE`. Safe by construction.
+**Multi-source BFS** reverses the direction of search: enqueue *all gates* (`rooms[i][j] == 0`) simultaneously at distance `0` and expand outward in a single wave. Because every grid step has unit cost `1`, the FIFO queue invariant guarantees that all rooms at distance $d$ from their nearest gate are discovered before any room at distance $d + 1$. Consequently, the first time an `INF` cell is reached, `rooms[x][y] + 1` is provably its exact shortest distance to the closest gate.
 
-## Approach 1 — BFS from each room (O(m²n²))
+Writing `rooms[newX][newY] = rooms[x][y] + 1` immediately upon enqueueing makes `rooms[newX][newY] == Int.MAX_VALUE` serve simultaneously as the emptiness test and the `visited` predicate. Unlike Rotting Oranges ([6.14](../ch06-graphs/rotting-oranges.md)), explicit level-size loops are unnecessary because each cell records its own distance directly.
 
-For every empty room, BFS to the nearest gate: correct, quadratic in cells.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Multi-source BFS from the gates (the repo's version, optimal)
+Seeding one BFS queue with every gate simultaneously computes all shortest-to-nearest-gate distances in a single $O(mn)$ pass: each reachable empty room is written and enqueued once, while walls (`-1`) and unreachable rooms (`INF`) are never enqueued.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Write the distance `rooms[newX][newY] = rooms[x][y] + 1` *before* pushing `(newX, newY)` into the queue rather than after popping it. Updating on pop allows two adjacent cells at distance `d` to both observe `rooms[newX][newY] == Int.MAX_VALUE` and enqueue the same room twice.
+
+</div>
+
+### Intermediate State Progression (`4 x 4` Example Grid)
+
+| Wave Distance `d` | Cells Enqueued at Distance `d` | Newly Written Neighbors (`d + 1`) |
+|-------------------|--------------------------------|-----------------------------------|
+| `0` (gates) | `(0, 2)`, `(3, 0)` | `(0, 3) = 1`, `(1, 2) = 1`, `(2, 0) = 1` |
+| `1` | `(0, 3)`, `(1, 2)`, `(2, 0)` | `(1, 1) = 2`, `(2, 2) = 2`, `(1, 0) = 2` |
+| `2` | `(1, 1)`, `(2, 2)`, `(1, 0)` | `(3, 2) = 3`, `(0, 0) = 3` |
+| `3` | `(3, 2)`, `(0, 0)` | `(3, 3) = 4` |
+| `4` | `(3, 3)` | none (queue empty, grid finalized) |
+
+## Approach 1: Individual BFS per Empty Room ($O(m^2 n^2)$)
+
+Initiating a fresh BFS from every `INF` cell until hitting the nearest `0` is correct, but its worst-case running time is quadratic in the total number of grid cells.
+
+## Approach 2: Multi-Source BFS from All Gates (Optimal)
 
 ```kotlin
 class WallsAndGates {
@@ -210,17 +230,17 @@ level 3: (1,0): writes (0,0)=3.
 Output: [[3,-1,0,1],[2,2,1,-1],[1,-1,2,-1],[0,-1,3,4]] ✓
 ```
 
-The grid fills in distance rings around both gates simultaneously: `(0,3)` and `(1,2)` get 1 (adjacent to the gate at `(0,2)`), then `(1,1)` gets 2, then `(1,0)` gets 2 via the `(3,0)` gate's ring — and `(0,0)` ends at 3 (two rings from `(0,2)`'s gate). The `== INF` guard writes each room exactly once — its nearest distance.
+The grid fills in concentric distance rings around both gates simultaneously: `(0, 3)` and `(1, 2)` receive distance 1 from the gate at `(0, 2)`, while `(2, 0)` receives distance 1 from the gate at `(3, 0)`. Subsequent expansions assign distance 2 to `(1, 1)` and `(1, 0)` and distance 3 to `(0, 0)`. Because the `== INF` guard permits each room to be written only once, every reachable cell receives its exact minimum gate distance.
 
 ## Complexity
 
-**Time.** Each room visited once:
+**Time.** Each grid cell is enqueued and relaxed at most once:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** The queue:
+**Space.** In the worst case, the BFS queue holds $O(m \cdot n)$ coordinates:
 
 $$
 S(m, n) = O(m \cdot n)
@@ -228,7 +248,7 @@ $$
 
 ## Variants & follow-ups
 
-- **Rotting Oranges** ([6.14](../ch06-graphs/rotting-oranges.md)) — the same multi-source BFS counting *minutes*; this page writes *distances* (no level fence needed).
-- **Shortest Distance From All Buildings** (`grid/ShortestDistanceFromAllBuildings.kt`) — the inverse: BFS from each building, summing distances.
-- **01 Matrix / As Far From Land As Possible** — the same "multi-source BFS from zeros" pattern.
-- **Interview follow-up:** "Why seed all gates instead of BFS per room?" BFS per room is O(cells²) — each empty room re-explores the grid. Multi-source runs *one* BFS where the first visit to a room is provably its nearest gate (BFS's level ordering from all sources). The `INF`-check is both the distance test and the visited set — no separate bookkeeping.
+- **Rotting Oranges** ([6.14](../ch06-graphs/rotting-oranges.md)): uses the same multi-source BFS pattern with level fencing to count elapsed global minutes rather than storing per-cell distances.
+- **Shortest Distance From All Buildings** (`grid/ShortestDistanceFromAllBuildings.kt`): inverts the aggregation by running BFS from each building and summing distances across all buildings.
+- **01 Matrix and As Far From Land As Possible:** direct instances of multi-source BFS initialized from all zero-valued cells.
+- **Interview follow-up:** When asked why seeding all gates simultaneously outperforms running BFS from each room, note that per-room BFS repeatedly traverses the same corridors in $O((mn)^2)$ time, whereas multi-source BFS visits each cell at most once in $O(mn)$ time while guaranteeing optimality on the first visit. Using the `INF` sentinel as both the unvisited flag and the initial distance eliminates any separate visited matrix.

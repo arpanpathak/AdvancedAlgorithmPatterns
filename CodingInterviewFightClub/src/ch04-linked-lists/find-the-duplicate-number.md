@@ -1,13 +1,13 @@
 # 4.6 Find The Duplicate Number
 
 > **Source:** [`src/main/kotlin/array/cycle/FindTheDuplicateNumber.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/cycle/FindTheDuplicateNumber.kt)
-> **Pattern:** Floyd's cycle on an implicit graph · **Core page**
+> **Pattern:** Floyd's cycle detection on an implicit graph · **Core page**
 
 ## The Problem
 
-Given `nums` of length `n + 1` where every value is in `[1, n]`, exactly **one number repeats** (any number of times). Find it, **without modifying the array**, in O(1) extra space.
+Given an array `nums` of length $n + 1$ in which every integer lies in $[1, n]$, exactly one integer repeats (two or more times). Return the repeated integer without modifying `nums` and using $O(1)$ auxiliary space.
 
-- Constraints: $1 \le n \le 10^5$; exactly one duplicate.
+- **Constraints:** $1 \le n \le 10^5$; exactly one repeated value exists.
 
 ## Examples
 
@@ -16,25 +16,59 @@ Input:  nums = [1,3,4,2,2]   -> Output: 2
 Input:  nums = [3,1,3,4,2]   -> Output: 3
 ```
 
-## Intuition — `nums[i]` is a *pointer*, and the duplicate is a cycle entry
+<figure>
+<img src="../figures/ch04_find_the_duplicate_number.svg" alt="Find The Duplicate Number diagram"/>
+</figure>
 
-The constraints are the giveaway: values in `[1, n]` and indices `[0, n]` mean **`nums[i]` is a valid index** — so `i -> nums[i]` defines a functional graph. Since one value repeats, **two different indices point to the same value** — and that value is the *entry of a cycle* in this graph. Finding the duplicate = finding the cycle entry, which is exactly **Floyd's algorithm** from [4.2](linked-list-cycle.md)/[4.5](linked-list-cycle-ii.md), applied to array indexing instead of list pointers:
+## Intuition: Array Values as Functional-Graph Pointers
+
+A hash-set baseline detects the repeated value in $O(n)$ time but consumes $O(n)$ auxiliary memory, while sorting or in-place sign-flipping mutates `nums`, violating the read-only constraint. A quadratic nested-loop scan preserves both constraints but degrades to $O(n^2)$ time.
+
+The key structural insight is that the range constraint $1 \le \text{nums}[i] \le n$ on an array of length $n + 1$ (valid indices $[0, n]$) turns `nums` into an **implicit singly linked list** (a functional graph with out-degree $1$ at every vertex) defined by the transition $i \mapsto \text{nums}[i]$. By the pigeonhole principle, because $n + 1$ indices map into only $n$ possible target values $[1, n]$, at least two distinct indices $i \ne j$ share the same target value $x = \text{nums}[i] = \text{nums}[j]$. Consequently:
+
+- Vertex $0$ has in-degree $0$ (no element equals $0$), so vertex $0$ lies strictly outside every cycle and forms the head of a stem entering a cycle.
+- The duplicate value $x$ has in-degree at least $2$ (one edge arriving from the stem and at least one edge from within the cycle), making $x$ the exact **cycle entry node**.
+
+Finding the duplicate therefore reduces directly to Floyd's two-phase cycle-entry algorithm ([4.2](linked-list-cycle.md), [4.5](linked-list-cycle-ii.md)) executed over array indices rather than heap pointers:
 
 ```
 slow = nums[0]; fast = nums[0]
-phase 1: slow = nums[slow]; fast = nums[nums[fast]]   // meet inside the cycle
-phase 2: slow = nums[0]; walk both one step until equal  // the meeting point = cycle entry
+Phase 1: slow = nums[slow]; fast = nums[nums[fast]]   // meet inside the cycle
+Phase 2: slow = nums[0]; advance both by one step until slow == fast
 ```
 
-**Why is the cycle entry the duplicate?** Index 0 is never pointed to (values are ≥ 1), so the walk from 0 must eventually enter a cycle. The entry node `x` is pointed to by two different nodes (that's what makes it a cycle entry on a functional graph with a duplicate value) — and `x` is a *value* in the array: the duplicate. Floyd's two phases find it in O(1) space with no mutation.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why can't we use a hash set?** The O(1)-space constraint bans it (and mutation bans sorting). Floyd is the answer the constraints are engineered for — the same "implicit graph + Floyd" trick as [1.17](../ch01-binary-search/search-in-rotated-sorted-array.md)'s cousins.
+Treating `i -> nums[i]` as a functional graph maps the duplicate value to a vertex with in-degree at least 2, which is the exact entry point of the cycle reachable from index $0$. Floyd's two-phase pointer algorithm recovers this entry point in $O(n)$ time and $O(1)$ space without mutating `nums`.
 
-## Approach 1 — Hash set / sort (space or mutation)
+</div>
 
-Mark seen values (O(n) space) or sort (mutates): both violate the constraints.
+<div class="callout warn">
+<span class="label">Initialization and Multiple-Duplicate Scope</span>
 
-## Approach 2 — Floyd on the implicit graph (the repo's version, optimal)
+Both `slow` and `fast` must begin at the same starting vertex (either both at `0` or both at `nums[0]`) and advance at least once before checking `slow == fast`, so Phase 1 does not exit prematurely on iteration 0. This reduction holds even when the single duplicate value repeats three or more times, because all incoming edges still converge on the same cycle entry.
+
+</div>
+
+### State Progression
+
+Tracing `nums = [1, 3, 4, 2, 2]` (functional graph `0 -> 1 -> 3 -> 2 -> 4 -> 2`, cycle entry at `2`):
+
+| Phase | Step | `slow` | `fast` | Next Transition |
+| :--- | :--- | :--- | :--- | :--- |
+| Phase 1 | Init | `1` (`nums[0]`) | `1` (`nums[0]`) | Enter `while (true)` |
+| Phase 1 | 1 | `3` (`nums[1]`) | `2` (`nums[nums[1]]`) | `slow != fast` |
+| Phase 1 | 2 | `2` (`nums[3]`) | `2` (`nums[nums[2]]`) | `slow == fast` -> exit Phase 1 |
+| Phase 2 | Init | `1` (`nums[0]`) | `2` | Reset `slow` to `nums[0]` |
+| Phase 2 | 1 | `3` (`nums[1]`) | `4` (`nums[2]`) | `slow != fast` |
+| Phase 2 | 2 | `2` (`nums[3]`) | `2` (`nums[4]`) | `slow == fast` -> return `2` |
+
+## Approach 1: Hash Set or Sorting
+
+Tracking seen values in a hash set uses $O(n)$ space, while sorting modifies the input array in place. Both violate the problem constraints.
+
+## Approach 2: Floyd's Algorithm on the Implicit Graph (Optimal)
 
 ```kotlin
 class FindTheDuplicateNumber {
@@ -149,7 +183,9 @@ impl Solution {
         loop {                             // phase 1: meet inside the cycle
             slow = nums[slow] as usize;
             fast = nums[nums[fast] as usize] as usize;
-            if slow == fast { break; }
+            if slow == fast {
+                break;
+            }
         }
 
         slow = nums[0] as usize;           // phase 2: walk to the cycle entry
@@ -162,39 +198,40 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [1,3,4,2,2]` (indices 0..4; the graph is `0->1, 1->3, 2->4, 3->2, 4->2`).
+**Input:** `nums = [1,3,4,2,2]` (indices $0 \dots 4$; functional graph: $0 \to 1 \to 3 \to 2 \to 4 \to 2$).
 
 ```
-phase 1: slow = fast = nums[0] = 1
-  slow=nums[1]=3,  fast=nums[nums[1]]=nums[3]=2
-  slow=nums[3]=2,  fast=nums[nums[2]]=nums[4]=2   -> meet at 2 (inside the cycle)
-phase 2: slow = nums[0] = 1, fast stays 2
-  slow=nums[1]=3,  fast=nums[2]=2
-  slow=nums[3]=2,  fast=nums[2]=2                 -> meet at 2
+Phase 1: slow = fast = nums[0] = 1
+  step 1: slow = nums[1] = 3,  fast = nums[nums[1]] = nums[3] = 2
+  step 2: slow = nums[3] = 2,  fast = nums[nums[2]] = nums[4] = 2 -> meet at 2
 
-Output: 2 ✓
+Phase 2: slow = nums[0] = 1, fast = 2
+  step 1: slow = nums[1] = 3,  fast = nums[2] = 4
+  step 2: slow = nums[3] = 2,  fast = nums[4] = 2 -> meet at 2
+
+Output: 2
 ```
 
-The graph view: `0 -> 1 -> 3 -> 2 -> 4 -> 2` — the arrow `4 -> 2` closes the cycle at value 2, and index 3 also points at 2, so value 2 is the duplicate. Phase 1 finds any point on the cycle; phase 2 walks from index 0 and the meeting point at equal speed, meeting exactly at the cycle entry — the duplicated value.
+In the functional graph $0 \to 1 \to 3 \to 2 \to 4 \to 2$, both index $3$ and index $4$ point to $2$, making $2$ the cycle entry. Phase 1 locates an arbitrary vertex inside the cycle; Phase 2 advances from index $0$ and the Phase 1 meeting point at unit speed until they coincide at the entry.
 
 ## Complexity
 
-**Time.** Two linear walks:
+**Time.** Two linear traversals over the implicit graph:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two variables (no mutation, no set):
+**Space.** Two integer index variables, with no array mutation:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Linked List Cycle II** ([4.5](linked-list-cycle-ii.md)) — the exact same two phases over *pointer* traversal; this page is the array-indexed twin.
-- **Binary-search alternative** — count elements ≤ mid: O(n log n), also valid (no mutation) — the "counting beats Floyd" contrast when the duplicate is dense.
-- **Interview follow-up:** "Why does the meeting point of phase 1 not directly give the answer?" It's *some* node inside the cycle — the duplicate is the cycle's *entry*, which the equal-speed phase-2 walk isolates. The two phases are the whole algorithm: detect a cycle member, then hunt the entry.
+- **Linked List Cycle II ([4.5](linked-list-cycle-ii.md)):** Executes the same two-phase algorithm over explicit linked-list pointers.
+- **Binary search on value range:** Counting how many elements in `nums` are $\le \text{mid}$ via the pigeonhole principle solves the problem in $O(n \log n)$ time and $O(1)$ space without mutating the array.
+- **Why Phase 1 alone is insufficient:** The Phase 1 meeting point can lie anywhere inside the cycle, whereas the duplicate value is specifically the cycle entry. Phase 2 is required to isolate that entry.

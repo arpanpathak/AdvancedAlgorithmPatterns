@@ -1,11 +1,11 @@
 # 5.10 Diameter Of Binary Tree
 
 > **Source:** [`src/main/kotlin/graph/DiameterOfBinaryTree.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/graph/DiameterOfBinaryTree.kt)
-> **Pattern:** post-order height + global best · **Core page**
+> **Pattern:** post-order height with global maximum · **Core page**
 
 ## The Problem
 
-Given a binary tree, return the **length of the longest path** between any two nodes (in edges; the path need not pass through the root).
+Given the root of a binary tree, return the **length of the longest path** between any two nodes in the tree. The length of a path is measured in edges, and the path does not need to pass through the root.
 
 - Constraints: $0 \le n \le 10^4$.
 
@@ -16,25 +16,55 @@ Input:  root = [1,2,3,4,5]
 Output: 3   (the path 4-2-1-3 or 5-2-1-3, 3 edges)
 ```
 
-## Intuition — every path is "left height + right height" through some node; maximize over all nodes
+<figure>
+<img src="../figures/ch05_diameter_of_binary_tree.svg" alt="Diameter Of Binary Tree diagram"/>
+</figure>
 
-Any tree path has a **highest node** (the LCA of its endpoints). The path through that node has length `leftHeight + rightHeight` (heights measured in edges). So the diameter is:
+## Intuition: Maximize Left Height Plus Right Height Over All Nodes
+
+Every simple path in a tree has a unique **highest node** (the lowest common ancestor of its two endpoints). A naive algorithm treats each node $u$ as a candidate highest node and invokes a separate height traversal on `u.left` and `u.right`. On a skewed tree of $n$ nodes, evaluating node $k$ traverses $n - k$ descendants, resulting in $\sum_{k=1}^{n} (n - k) = \Theta(n^2)$ total work because subtree heights are recomputed repeatedly from scratch.
+
+Define the edge-based height $h(u)$ of a node $u$ as the number of edges on the longest downward path from $u$ to a leaf, with $h(\text{null}) = -1$. By structural induction, $h(u) = 1 + \max(h(\text{left}(u)),\, h(\text{right}(u)))$. For any node $u$, the longest simple path whose highest node is $u$ traverses the edge to `u.left`, descends the deepest path in `u.left`, and symmetrically traverses `u.right`:
 
 $$
-\text{diameter} = \max_{\text{node}} (\text{height(left)} + \text{height(right)})
+\text{diameter} = \max_{u \in V} \bigl(2 + h(\text{left}(u)) + h(\text{right}(u))\bigr)
 $$
 
-**The post-order computation** — the [5.1](maximum-depth-of-binary-tree.md) height recursion, upgraded: each node computes its two child heights and *both* returns its own height (`1 + max(left, right)`) *and* checks the candidate `2 + left + right` against a global `max`. Same shape as [5.4](binary-tree-maximum-path-sum.md)'s "global best + return the single-branch contribution" idiom.
+Because both $h(u)$ and the split-path candidate at $u$ depend exclusively on the pair $(h(\text{left}(u)),\, h(\text{right}(u)))$, a single post-order traversal computes both quantities in $O(1)$ work per node.
 
-**Why `height(null) = -1`?** With edges-as-length, a leaf has height 0: `height(node) = 1 + max(left, right)`, so `height(leaf) = 1 + max(-1, -1) = 0`, and the candidate through a leaf is `2 + (-1) + (-1) = 0` — a single node has diameter 0, consistent. The repo's `-1` base is exactly this calibration.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why not just `height(root.left) + height(root.right)`?** The longest path may sit entirely inside a subtree — `[1,2,3,4,5]`-style trees where the root's own span is short but a grandchild's is long. Only the *global max over all nodes* catches that.
+Decoupling the **returned value** from the **global optimum** eliminates the $\Theta(n^2)$ recomputation bottleneck. Each post-order frame computes `left` and `right` once, updates the shared maximum with the two-branch split `2 + left + right`, and returns the single-branch height `1 + max(left, right)` to its parent, following the same post-order structure used in [5.1](maximum-depth-of-binary-tree.md) and [5.4](binary-tree-maximum-path-sum.md).
 
-## Approach 1 — Height per node, recomputed (O(n^2))
+</div>
 
-For each node compute both subtree heights from scratch: correct, quadratic on skewed trees.
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
 
-## Approach 2 — Post-order with a running max (the repo's version, optimal)
+Returning `0` for a `null` node measures height in vertices rather than edges, which inflates `2 + left + right` by two edges and yields a non-zero diameter for a single-node tree. Calibrating `height(null) = -1` ensures that every leaf satisfies `height(leaf) = 1 + max(-1, -1) = 0` and evaluates its candidate diameter to `2 + (-1) + (-1) = 0`. In addition, the longest path can lie entirely inside a proper subtree, so evaluating the split candidate at the root alone fails whenever a deep subtree sits beneath a child whose sibling is shallow.
+
+</div>
+
+<figure>
+<img src="../figures/ch05_diameter_of_binary_tree_trace.svg" alt="Diameter of Binary Tree post-order height and split trace"/>
+</figure>
+
+The table below traces the post-order state progression on `root = [1,2,3,4,5]`:
+
+| Step | Node Visited (Post-Order) | `left` Height | `right` Height | Candidate `2 + left + right` | Running `max` | Returned Height `1 + max(left, right)` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `4` (leaf) | `-1` | `-1` | `0` | `0` | `0` |
+| 2 | `5` (leaf) | `-1` | `-1` | `0` | `0` | `0` |
+| 3 | `2` | `0` | `0` | `2` | `2` | `1` |
+| 4 | `3` (leaf) | `-1` | `-1` | `0` | `2` | `0` |
+| 5 | `1` (root) | `1` | `0` | `3` | `3` | `2` |
+
+## Approach 1: Recomputed Subtree Heights ($O(n^2)$)
+
+Computing both subtree heights from scratch at every node yields a correct result, but repeated traversals degrade to $O(n^2)$ time on skewed trees.
+
+## Approach 2: Post-Order Height with Running Maximum (Optimal)
 
 ```kotlin
 class DiameterOfBinaryTree {
@@ -136,6 +166,36 @@ def diameter_of_binary_tree(root: Optional["TreeNode"]) -> int:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+pub struct Node {
+    pub val: i32,
+    pub left: Option<NodeIndex>,
+    pub right: Option<NodeIndex>,
+}
+
+pub fn diameter_of_binary_tree(nodes: &[Node], root: Option<NodeIndex>) -> i32 {
+    fn height(nodes: &[Node], idx: Option<NodeIndex>, max_diameter: &mut i32) -> i32 {
+        let Some(i) = idx else {
+            return -1; // edge-based height: null = -1
+        };
+
+        let left = height(nodes, nodes[i].left, max_diameter);
+        let right = height(nodes, nodes[i].right, max_diameter);
+
+        *max_diameter = (*max_diameter).max(2 + left + right);
+        1 + left.max(right)
+    }
+
+    let mut max_diameter = 0;
+    height(nodes, root, &mut max_diameter);
+    max_diameter
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -143,28 +203,29 @@ impl Solution {
     /// @param root tree root
     /// @return     longest path between any two nodes (in edges)
     pub fn diameter_of_binary_tree(root: Option<Rc<RefCell<TreeNode>>>) -> i32 {
-        let mut max = 0;
-
-        fn height(node: Option<Rc<RefCell<TreeNode>>>, max: &mut i32) -> i32 {
-            let Some(n) = node else { return -1; };    // edge-based height: null = -1
+        fn height(node: Option<Rc<RefCell<TreeNode>>>, max_diameter: &mut i32) -> i32 {
+            let Some(n) = node else {
+                return -1; // edge-based height: null = -1
+            };
             let n = n.borrow();
 
-            let left = height(n.left.clone(), max);
-            let right = height(n.right.clone(), max);
+            let left = height(n.left.clone(), max_diameter);
+            let right = height(n.right.clone(), max_diameter);
 
-            *max = (*max).max(2 + left + right);       // path through this node
-            1 + left.max(right)                        // this node's height for the parent
+            *max_diameter = (*max_diameter).max(2 + left + right);
+            1 + left.max(right)
         }
 
-        height(root, &mut max);
-        max
+        let mut max_diameter = 0;
+        height(root, &mut max_diameter);
+        max_diameter
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `root = [1,2,3,4,5]` — 1 (left 2, right 3); 2 (left 4, right 5).
+**Input:** `root = [1,2,3,4,5]` where node 1 has children 2 and 3, and node 2 has children 4 and 5.
 
 ```
 height(4) = 1 + max(-1,-1) = 0.  height(5) = 0.
@@ -175,25 +236,25 @@ height(1): left=1, right=0.  max = max(2, 2+1+0) = 3.  return 1.
 Output: 3 ✓   (the path 4-2-1-3, three edges)
 ```
 
-The `max` update at node 2 (candidate 2) is *local* — the path `4-2-5` — but node 1's candidate 3 wins: `left height 1` (through 2→4/5) + `right height 0` (3). The height return (single-branch) and the diameter check (both branches) are computed from the same two child values — one recursion, two answers.
+At node 2, the candidate path `4-2-5` updates `max` to 2. At node 1, combining the left height of 1 (through node 2 to 4 or 5) with the right height of 0 (node 3) produces candidate 3. Both the single-branch height returned to the parent and the two-branch diameter candidate are derived from the same pair of child heights in a single post-order traversal.
 
 ## Complexity
 
-**Time.** Each node visited once:
+**Time.** Each node is visited once during the post-order traversal:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion depth (worst case skewed):
+**Space.** The recursion stack depth is bounded by the tree height $h$, which is $O(n)$ in the worst case of a skewed tree:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Binary Tree Maximum Path Sum** ([5.4](binary-tree-maximum-path-sum.md)) — the weighted twin: same post-order "global best + return single-branch" skeleton, with values instead of edge counts (and the `max(0, ...)` drop for negative contributions).
-- **Diameter Of N-Array Tree** (`tree/DiameterOfNArrayTree.kt`) — the same two-largest-children idea over a list of children.
-- **Longest Univalue Path** (`tree/LongestUnivaluePath.kt`) — diameter with a value-equality constraint on the edges that count.
-- **Interview follow-up:** "Why `-1` for null height?" Counting *edges* means a leaf is height 0 — `1 + max(-1, -1) = 0` — and a single-node "path" is diameter 0 (`2 + (-1) + (-1)`). The `-1` base is the edge-counting calibration, not an arbitrary sentinel.
+- **Binary Tree Maximum Path Sum** ([5.4](binary-tree-maximum-path-sum.md)): the weighted counterpart using the same post-order "global optimum plus single-branch return" pattern, summing node values instead of edge counts and clamping negative branch contributions to zero.
+- **Diameter Of N-Array Tree** (`tree/DiameterOfNArrayTree.kt`): generalizes the two-branch sum to tracking the two largest child heights across an arbitrary number of children.
+- **Longest Univalue Path** (`tree/LongestUnivaluePath.kt`): restricts valid edges to adjacent nodes with equal values.
+- **Interview follow-up:** "Why return `-1` for a null node?" Measuring height in edges assigns leaves a height of $0$, so `1 + max(-1, -1) = 0`, and a single-node tree yields a diameter of `2 + (-1) + (-1) = 0`. The value `-1` calibrates the recurrence directly to edge counts.

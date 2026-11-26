@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The shortest path between **every pair** of vertices (weighted, possibly negative; no negative cycles).
+Given a weighted directed graph (edge weights may be negative, provided no negative-weight cycle exists), compute the shortest-path distance between **every pair** of vertices.
 
-- Constraints: n ≤ 500.
+- Constraints: $n \le 500$.
 
 ## Examples
 
@@ -16,9 +16,25 @@ Input:  graph = [[0,5,INF,10],[INF,0,3,INF],[INF,INF,0,1],[INF,INF,INF,0]]
 Output: all-pairs distances ([[0,5,8,9],[INF,0,3,4],[INF,INF,0,1],[INF,INF,INF,0]])
 ```
 
-## Intuition — relax through every intermediate k
+<figure>
+<img src="../figures/ch17_floyd_warshall.svg" alt="Floyd-Warshall diagram"/>
+</figure>
 
-`dist[i][j]` = shortest path using intermediates from {0..k} — the DP where k is the "allowed intermediate" dimension:
+## Intuition: Dynamic Programming over Allowed Intermediate Vertices
+
+### Why the Baseline Fails
+
+Running Bellman-Ford from every vertex computes all-pairs shortest paths with negative edges in $O(V^2 E)$ time, which degrades to $O(V^4)$ on dense graphs where $E = \Theta(V^2)$. Repeated Dijkstra achieves $O(VE \log V)$ only when all edge weights are non-negative.
+
+### The Structural Invariant
+
+**Floyd-Warshall** decomposes all-pairs shortest paths by restricting which **intermediate vertices** a path may use. Define `dist[k][i][j]` as the shortest distance from $i$ to $j$ using only intermediate vertices from $\{0, \dots, k\}$. When vertex $k$ is added to the allowed set, an optimal path either avoids $k$ or splits at $k$ into two subpaths that use only intermediates in $\{0, \dots, k - 1\}$:
+
+$$
+\text{dist}[k][i][j] = \min\bigl(\text{dist}[k - 1][i][j],\; \text{dist}[k - 1][i][k] + \text{dist}[k - 1][k][j]\bigr)
+$$
+
+Because neither `dist[i][k]` nor `dist[k][j]` changes during stage $k$ (assuming no negative cycles), the 3D table collapses in-place to a 2D matrix:
 
 ```kotlin
 val dist = Array(n) { i -> IntArray(n) { j -> graph[i][j] } }
@@ -35,15 +51,35 @@ for (k in 0 until n) {            // k = allowed intermediate
 return dist
 ```
 
-**Why k as the outer loop?** The DP order matters: using k as an intermediate requires the paths through {0..k−1} already computed — k outermost makes each relaxation use only earlier-k results. The [17.x](../ch17-advanced-graphs/pattern-primer.md) all-pairs DP, O(n³).
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why the INF guards?** `dist[i][k] + dist[k][j]` overflows if either side is unreachable — the guard skips non-paths.
+The intermediate vertex `k` must be the outermost loop. Placing `k` outside `(i, j)` guarantees that every subproblem `dist[i][k]` and `dist[k][j]` already incorporates all optimal paths through `{0, ..., k - 1}` before stage `k` combines them (see [Section 17.0](../ch17-advanced-graphs/pattern-primer.md)).
 
-## Approach 1 — Dijkstra per source (O(n² log n))
+</div>
 
-n Dijkstras: fine for sparse, O(n² log n) — but fails negative edges.
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-## Approach 2 — Floyd's DP (the repo's version, optimal for dense/all-pairs)
+Guard every relaxation with `dist[i][k] < INF && dist[k][j] < INF`. Without this check, adding `INF + INF` overflows signed integers, and adding `INF + negativeWeight` produces a finite value strictly smaller than `INF`, creating phantom paths through unreachable vertices.
+
+</div>
+
+### Intermediate State Progression (`graph = [[0,5,INF,10], [INF,0,3,INF], [INF,INF,0,1], [INF,INF,INF,0]]`)
+
+| Stage `k` | Allowed Intermediates | Newly Relaxed Entries | Key Path Discovered |
+|-----------|-----------------------|-----------------------|---------------------|
+| Init | $\emptyset$ | none | Direct edges only: `0->1 (5)`, `0->3 (10)`, `1->2 (3)`, `2->3 (1)` |
+| `k = 0` | `{0}` | none | No vertex has an incoming edge to `0` |
+| `k = 1` | `{0, 1}` | `dist[0][2]: INF -> 8` | `0 -> 1 -> 2` (`5 + 3 = 8`) |
+| `k = 2` | `{0, 1, 2}` | `dist[0][3]: 10 -> 9`, `dist[1][3]: INF -> 4` | `0 -> 1 -> 2 -> 3` (`8 + 1 = 9`), `1 -> 2 -> 3` (`3 + 1 = 4`) |
+| `k = 3` | `{0, 1, 2, 3}` | none | All-pairs matrix converged |
+
+## Approach 1: Repeated Dijkstra ($O(V \cdot E \log V)$)
+
+Running Dijkstra's algorithm from every source computes all-pairs shortest paths efficiently on sparse graphs, but it fails when negative edge weights are present.
+
+## Approach 2: Floyd-Warshall Dynamic Programming (Optimal for Dense Graphs)
 
 ```kotlin
 object FloydWarshallAlgorithm {
@@ -160,9 +196,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example matrix.
+**Input:** the example matrix above.
 
 ```
 dist0: [[0,5,INF,10],[INF,0,3,INF],[INF,INF,0,1],[INF,INF,INF,0]]
@@ -173,24 +209,24 @@ k=3: nothing.
 Output: [[0,5,8,9],[INF,0,3,4],[INF,INF,0,1],[INF,INF,INF,0]] ✓
 ```
 
-The k-outer loop's magic: after k=2, `dist[0][3]` uses the path 0→1→2→3 (discovered incrementally as k grows). Each intermediate gets "allowed" exactly once — the DP's correctness is the ordering.
+After stage `k = 2`, `dist[0][3]` reflects the path $0 \to 1 \to 2 \to 3$, discovered incrementally as each intermediate vertex enters the allowed set. This progressive expansion ensures correctness.
 
 ## Complexity
 
-**Time.** Triple loop:
+**Time.** Three nested loops of length $n$:
 
 $$
 T(n) = O(n^3)
 $$
 
-**Space.** The distance matrix:
+**Space.** The $n \times n$ distance matrix:
 
 $$
 S(n) = O(n^2)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Bellman-Ford** ([17.8](bellman-ford.md)) — the single-source negative-edge sibling.
-- **Dijkstra** ([6.5](../ch06-graphs/cheapest-flights-with-k-stops.md)) — the non-negative single-source engine.
-- **Interview follow-up:** "Why is k the outer loop?" Reusing k as an intermediate needs paths through {0..k−1} finalized — k outermost gives that ordering. Swapping the loops (i or j outside) breaks the DP's correctness — a classic trap.
+- **Bellman-Ford** ([17.8](bellman-ford.md)): Single-source shortest paths supporting negative edge weights.
+- **Dijkstra's Algorithm** ([6.5](../ch06-graphs/cheapest-flights-with-k-stops.md)): Single-source shortest paths for non-negative edge weights.
+- **Follow-up question:** *Why must `k` be the outermost loop?* Relaxing through vertex `k` depends on all shortest paths through $\{0, \dots, k-1\}$ having already been computed. Placing `i` or `j` outermost violates this subproblem ordering and can miss multi-hop shortest paths.

@@ -1,24 +1,62 @@
 # 11.17 Best Time To Buy And Sell Stock III
 
-> **Source**: [`src/main/kotlin/stock_market/dp/BestTimeToBuyAndSellStock_III.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stock_market/dp/BestTimeToBuyAndSellStock_III.kt) (a stub in the repo — the canonical solution below)
-> **Pattern**: two-pass partition or 4-state machine · **Core page**
+> **Source:** [`src/main/kotlin/stock_market/dp/BestTimeToBuyAndSellStock_III.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stock_market/dp/BestTimeToBuyAndSellStock_III.kt) (canonical implementation below)
+> **Pattern:** two-pass partition or 4-state machine · **Core page**
 
 ## The Problem
 
-**At most two** transactions (buy-sell pairs, non-overlapping). Max profit.
+Given an array `prices` of daily stock prices, compute the maximum profit achievable with **at most two** non-overlapping buy-sell transactions.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $n \le 10^5$.
 
 ## Examples
 
 ```
-Input:  prices = [3,3,5,0,0,3,1,4]   -> Output: 6   (3→5 and 0→3→4... = 2+4)
+Input:  prices = [3,3,5,0,0,3,1,4]   -> Output: 6   (3->5 and 0->4 = 2+4)
 Input:  prices = [1,2,3,4,5]         -> Output: 4   (one transaction suffices)
 ```
 
-## Intuition — split at the second buy: left profit + right profit
+<figure>
+<img src="../figures/ch11_best_time_to_buy_and_sell_stock_iii.svg" alt="Best Time To Buy And Sell Stock III diagram"/>
+</figure>
 
-With two transactions, there's a **cut day** where the first ends and the second begins. Compute for each day: `left[i]` = max profit in `prices[0..i]` ([11.16](best-time-to-buy-and-sell-stock.md) forward) and `right[i]` = max profit in `prices[i..n-1]` (backward). The answer is `max(left[i] + right[i])`:
+## Intuition: partition at a split day into prefix profit plus suffix profit
+
+Enumerating all valid quadruples $(b_1, s_1, b_2, s_2)$ with $b_1 < s_1 \le b_2 < s_2$ costs $O(n^4)$ time. Even fixing a split day `i` and running the single-transaction scan from [11.16](best-time-to-buy-and-sell-stock.md) independently on `prices[0..i]` and `prices[i..n-1]` requires $O(n)$ work per split, resulting in $O(n^2)$ total time, which exceeds the budget for $n \le 10^5$.
+
+Because two valid transactions cannot overlap, there exists a **partition day** `i` such that the first transaction finishes on or before day `i` and the second begins on or after day `i`. Precomputing two monotonic prefix and suffix tables eliminates the redundant scans:
+
+- `left[i]` stores the maximum single-transaction profit achievable inside the prefix `prices[0..i]`, computed left to right using a running minimum `minPrice`.
+- `right[i]` stores the maximum single-transaction profit achievable inside the suffix `prices[i..n-1]`, computed right to left using a running maximum `maxPrice`.
+
+The global optimum is then the single linear maximization $\max_{0 \le i < n} (\text{left}[i] + \text{right}[i])$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Non-overlapping two-transaction schedules decompose cleanly around a separating index $i$: precomputing the prefix optimum `left[i]` (forward running minimum) and suffix optimum `right[i]` (backward running maximum) factors an $O(n^2)$ split search into three $O(n)$ linear passes.
+
+</div>
+
+The state-progression table below traces `prices = [3, 3, 5, 0, 0, 3, 1, 4]`, showing how the forward prefix pass and backward suffix pass combine at every candidate split day `i`:
+
+| Split `i` | `prices[i]` | Prefix `minPrice` | `left[i]` | Suffix `maxPrice` | `right[i]` | `left[i] + right[i]` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | 3 | 3 | 0 | 5 | 4 | 4 |
+| 1 | 3 | 3 | 0 | 5 | 4 | 4 |
+| 2 | 5 | 3 | 2 | 5 | 4 | 6 |
+| 3 | 0 | 0 | 2 | 4 | 4 | 6 |
+| 4 | 0 | 0 | 2 | 4 | 4 | 6 |
+| 5 | 3 | 0 | 3 | 4 | 3 | 6 |
+| 6 | 1 | 0 | 3 | 4 | 3 | 6 |
+| 7 | 4 | 0 | 4 | 4 | 0 | 4 |
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Summing `left[i] + right[i]` permits the first trade to sell on day `i` and the second trade to buy on day `i`. This boundary reuse is algebraically equivalent to merging both trades into a single transaction and therefore never violates the at-most-two-transactions constraint. Additionally, guarding `n < 2` is essential before allocating `left` and `right` so that indexing `prices[0]` and `prices[n - 1]` cannot fail on empty or single-element arrays.
+
+</div>
 
 ```kotlin
 val left = IntArray(n)        // best single trade in [0..i]
@@ -38,11 +76,11 @@ for (i in n - 2 downTo 0) {
 return (0 until n).maxOf { left[it] + right[it] }
 ```
 
-**Why the cut works?** The two transactions are non-overlapping — some day `i` is the boundary. The left/right arrays make every boundary's total O(1); the max over boundaries is the optimum. The [11.16](best-time-to-buy-and-sell-stock.md) engine, run twice.
+**Why partitioning is exact:** Any pair of non-overlapping transactions has a separating boundary `i`. Precomputing `left` and `right` reduces evaluating each candidate boundary to $O(1)$ time, and maximizing over all `n` boundaries evaluates the entire feasible space. This applies the single-transaction algorithm from [11.16](best-time-to-buy-and-sell-stock.md) twice in opposite directions.
 
-**Why "at most" two?** A one-trade optimum appears as a boundary where one side is 0 (e.g. cutting at the best sell day). The `maxOf` over cuts includes it.
+**Handling at most two transactions:** A single-transaction optimum (or zero-transaction optimum) is automatically covered by boundaries where one side contributes `0` (for example, `i = 0` or `i = n - 1`).
 
-## Approach 1 — Partition with left/right arrays (the canonical, optimal)
+## Approach 1: Prefix-suffix partition arrays (canonical, optimal)
 
 ```kotlin
 class BestTimeToBuyAndSellStock_III {
@@ -171,7 +209,9 @@ impl Solution {
     /// @return      max profit with at most two transactions
     pub fn max_profit(prices: Vec<i32>) -> i32 {
         let n = prices.len();
-        if n < 2 { return 0; }
+        if n < 2 {
+            return 0;
+        }
 
         let mut left = vec![0; n];
         let mut min_price = prices[0];
@@ -187,7 +227,7 @@ impl Solution {
             right[i] = right[i + 1].max(max_price - prices[i]);
         }
 
-        (0..n).map(|i| left[i] + right[i]).max().unwrap()
+        left.iter().zip(&right).map(|(l, r)| l + r).max().unwrap_or(0)
     }
 }
 ```
@@ -201,18 +241,18 @@ left:  [0,0,2,2,2,3,3,4]   (best single trade in prefixes)
 right: [4,4,4,4,4,3,3,0]   (best single trade in suffixes)
 sums:  4,4,6,6,6,6,6,4  -> max 6 ✓
 
-(2 transactions: 3→5 (profit 2) on days 0-2, 0→4 (profit 4) on days 3-7 — the cut at day 2)
+(2 transactions: 3->5 (profit 2) on days 0-2, 0->4 (profit 4) on days 3-7 -- cut at day 2)
 ```
 
 ## Complexity
 
-**Time.** Three passes:
+**Time.** Three linear passes:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two arrays (or the 4-state machine's O(1)):
+**Space.** Two auxiliary arrays of length $n$ (reducible to $O(1)$ using the 4-state machine):
 
 $$
 S(n) = O(n)
@@ -220,6 +260,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Best Time I** ([11.16](best-time-to-buy-and-sell-stock.md)) — one transaction (a single left[] pass).
-- **Best Time With Cooldown** ([11.18](best-time-to-buy-and-sell-stock-with-cooldown.md)) — the state-machine upgrade.
-- **Interview follow-up:** "What's the O(1)-space alternative?" The 4-state machine: `buy1, sell1, buy2, sell2` updated per day — `buy2 = max(buy2, sell1 - price); sell2 = max(sell2, buy2 + price)`. Same result, no arrays; the partition version is the *explanation*, the machine is the *optimization*.
+- **Best Time I** ([11.16](best-time-to-buy-and-sell-stock.md)): single transaction, corresponding to one `left[]` pass.
+- **Best Time With Cooldown** ([11.18](best-time-to-buy-and-sell-stock-with-cooldown.md)): state-machine and memoized dynamic programming generalization.
+- **Interview follow-up:** "What is the $O(1)$-space alternative?" A 4-state machine tracks `buy1`, `sell1`, `buy2`, and `sell2` per day using `buy2 = max(buy2, sell1 - price)` and `sell2 = max(sell2, buy2 + price)`. Both formulations produce identical results; the prefix-suffix partition makes the non-overlapping structure explicit, while the 4-state machine eliminates the auxiliary arrays.

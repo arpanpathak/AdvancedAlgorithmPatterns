@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `beginWord`, `endWord`, and a `wordList`, return the length of the **shortest transformation sequence** from `beginWord` to `endWord` — where each step changes exactly one letter, and every intermediate word (including the end) must be in `wordList`. Return `0` if impossible.
+Given `beginWord`, `endWord`, and a dictionary `wordList`, return the number of words in the shortest transformation sequence from `beginWord` to `endWord` such that each consecutive pair of words differs by exactly one character and every transformed word (including `endWord`) belongs to `wordList`. Return `0` if no valid transformation sequence exists.
 
-- Constraints: $1 \le n \le 5000$; all words the same length $L \le 10$; lowercase letters only.
+- Constraints: $1 \le n \le 5000$; all words share the same length $L \le 10$ and consist of lowercase English letters.
 
 ## Examples
 
@@ -20,26 +20,52 @@ Input:  beginWord = "hit", endWord = "cog", wordList = ["hot","dot","dog","lot",
 Output: 0   (cog isn't in the list, so it's unreachable)
 ```
 
-## Intuition — the graph is hiding in the rule
+<figure>
+<img src="../figures/ch06_word_ladder.svg" alt="Word Ladder diagram"/>
+</figure>
 
-The problem never mentions graphs, but "words connected if they differ by one letter" *is* an edge rule. Each word is a **vertex**; two vertices are connected when they differ in exactly one position. The shortest transformation is then the **shortest path** between two vertices — and since every edge costs one step, that's unweighted shortest path, i.e. **BFS**.
+## Intuition: Breadth-First Search on an Implicit Graph
 
-Two ways to build it:
+Two straightforward baselines fail under the constraints $n \le 5000$ and $L \le 10$. First, constructing an explicit adjacency list by comparing every pair of dictionary words to test whether they differ in one character requires $\binom{n}{2} \cdot L = \Theta(n^2 \cdot L)$ time (over $1.25 \times 10^8$ character comparisons at the upper bound) and up to $\Theta(n^2)$ memory for dense clusters. Second, running depth-first search instead of breadth-first search finds an arbitrary path rather than a shortest path, forcing exhaustive backtracking across cyclic subgraphs to guarantee minimality.
 
-1. **Explicitly** — compute all pairs differing by one letter: $O(n^2 \cdot L)$ — fine for small $n$, death at $n = 5000$.
-2. **Implicitly** — never build the graph at all; for a given word, *generate* its neighbors by trying all $26$ letters at each of the $L$ positions and checking membership in a `HashSet`. That's $O(26 \cdot L)$ per word instead of $O(n \cdot L)$ — and $n$ is usually much bigger than $26 \cdot L$.
+The single-character edit rule defines an unweighted, undirected implicit graph $G = (V, E)$ in which each word is a vertex and $(u, v) \in E$ if and only if the Hamming distance $d_H(u, v) = 1$. Instead of materializing $E$, the algorithm evaluates neighborhoods on demand (the implicit-graph formulation of [6.0](pattern-primer.md)) by substituting each of the $26$ lowercase letters at each of the $L$ positions and testing membership in a `HashSet`. Each word expansion performs $26 \cdot L$ lookups in $O(26 \cdot L^2)$ time, dominating $O(n \cdot L)$ explicit scanning whenever $26 \cdot L \ll n$. Because every edge has unit weight, breadth-first search explores vertices in strictly non-decreasing order of hop distance from `beginWord`, so the first generation of `endWord` is guaranteed to yield the minimum chain length `level + 1`.
 
-This "implicit graph" move (from the [primer](pattern-primer.md)) is the whole lesson: when the edge rule is cheap to evaluate, don't materialize the graph.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**The state tuple:** the queue carries `(word, level)` because the *level* is the answer. BFS's "first time a vertex is seen is the shortest distance" property means the moment `endWord` is generated, the level it lands on is the minimum — no second pass needed.
+Generating neighbors lazily via $26 \cdot L$ single-character mutations against a `HashSet` replaces $O(n^2 \cdot L)$ explicit graph construction with $O(n \cdot L^2)$ implicit-graph BFS, while the level-order invariant of BFS guarantees that the first sighting of `endWord` achieves the shortest possible chain length.
 
-**The `wordSet.remove(...)` trick:** instead of a separate `visited` set, delete each word from the set when enqueued. Same effect, one less structure, and it also guarantees we never re-queue a word.
+</div>
 
-## Approach 1 — Explicit graph, then BFS
+<div class="callout warn">
+<span class="label">Warning</span>
 
-Precompute `adj[w] = all words differing in one letter`, then BFS. $O(n^2 L)$ time, $O(n^2)$ space. Correct — and the exact candidate to *avoid* in the interview, since it explodes at $n = 5000$.
+Removing each discovered word from `wordSet` immediately upon enqueueing (rather than upon dequeueing) is required to maintain the single-visit invariant: deferring removal allows multiple words at the same depth to enqueue the same next-level word repeatedly. Checking `endWord !in wordList` before starting BFS is also mandatory, because otherwise generating `endWord` as a mutation of a reachable word would return a false positive even when `endWord` is absent from the dictionary.
 
-## Approach 2 — Implicit neighbor generation (the repo's version, optimal)
+</div>
+
+Tracing `beginWord = "hit"`, `endWord = "cog"`, `wordList = ["hot","dot","dog","lot","log","cog"]` shows the frontier expansion and visited-set pruning at each dequeue:
+
+| Step | Dequeued `(word, level)` | Valid Unvisited Neighbors | Queue After Expansion | Remaining `wordSet` |
+|---|---|---|---|---|
+| 0 | Init | `None` | `[(hit, 1)]` | `{hot, dot, dog, lot, log, cog}` |
+| 1 | `(hit, 1)` | `hot` | `[(hot, 2)]` | `{dot, dog, lot, log, cog}` |
+| 2 | `(hot, 2)` | `dot`, `lot` | `[(dot, 3), (lot, 3)]` | `{dog, log, cog}` |
+| 3 | `(dot, 3)` | `dog` | `[(lot, 3), (dog, 4)]` | `{log, cog}` |
+| 4 | `(lot, 3)` | `log` | `[(dog, 4), (log, 4)]` | `{cog}` |
+| 5 | `(dog, 4)` | `cog == endWord` | Terminates | Return `4 + 1 = 5` |
+
+<figure>
+<img src="../figures/ch06_word_ladder_trace.svg" alt="Word Ladder BFS Level Expansion Trace"/>
+</figure>
+
+Each queue entry stores a `(word, level)` pair tracking the number of words in the chain reaching `word`. Removing each discovered word from `wordSet` upon enqueueing acts directly as the visited marker, eliminating a separate `visited` set and ensuring every dictionary word enters the queue at most once.
+
+## Approach 1: Explicit Adjacency Graph with BFS
+
+Precomputing `adj[w]` for all pairs of words differing by one character and then running BFS takes $O(n^2 \cdot L)$ time and $O(n^2)$ space. Although correct, the quadratic preprocessing cost makes it unsuitable for large dictionaries.
+
+## Approach 2: Implicit Neighbor Generation with BFS (Optimal)
 
 ```kotlin
 import java.util.*
@@ -230,9 +256,9 @@ impl Solution {
 }
 ```
 
-> **Rust note:** mutating a byte inside a `String` is safe here only because `c` is always a lowercase ASCII letter — replacing one byte with another ASCII byte can't break UTF-8. The `unsafe` block documents exactly why.
+> **Rust Safety Note:** Mutating a byte inside a `String` is sound here because both the original character and the replacement byte `c` are valid single-byte ASCII values (`'a'..'z'`), so the resulting byte slice always remains valid UTF-8.
 
-## Dry run
+## Dry Run
 
 **Input:** `beginWord = "hit"`, `endWord = "cog"`, `wordList = ["hot","dot","dog","lot","log","cog"]`
 
@@ -253,26 +279,26 @@ pop (dog,4):
   neighbor "cog" == endWord -> return 4 + 1 = 5 ✓
 ```
 
-Note the two *valid* chains (`hit→hot→dot→dog→cog` and `hit→hot→lot→log→cog`) are both length 5; BFS explores them level by level and returns the first completion. If `cog` were absent from the set, the queue would drain and the function returns `0`.
+Both valid shortest chains (`hit -> hot -> dot -> dog -> cog` and `hit -> hot -> lot -> log -> cog`) have length 5. BFS explores both branches level by level and returns `5` upon the first generation of `cog`. If `cog` were absent from `wordList`, the initial membership check would return `0` immediately; if `cog` were present but disconnected, the queue would empty and the function would return `0`.
 
 ## Complexity
 
-**Time.** Each word generates at most $26 \cdot L$ neighbors; each generated word costs $O(1)$ set lookups (amortized, with $O(L)$ for the string build):
+**Time Complexity.** Each of the $n$ words is enqueued at most once and generates at most $26 \cdot L$ candidate strings, with each candidate taking $O(L)$ time to construct and hash:
 
 $$
-T(n, L) = O(n \cdot 26 \cdot L) = O(n \cdot L)
+T(n, L) = O(n \cdot 26 \cdot L^2) = O(n \cdot L^2)
 $$
 
-**Space.** The set plus the queue hold at most one copy of every word:
+**Space Complexity.** The hash set and BFS queue together store at most $n$ words of length $L$:
 
 $$
-S(n) = O(n)
+S(n, L) = O(n \cdot L)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Word Ladder II** (`src/main/kotlin/graph/WordLadder_II.kt`, `WordLadder_II_clean.kt`) — *all* shortest paths, not just the length: BFS to record each word's level, then DFS backtracking that only walks level-decreasing edges.
-- **Bidirectional BFS** — run BFS from both ends and stop when the two frontiers meet: worst case still $O(n \cdot L)$, but typically explores a much smaller frontier. The classic "how do we make it faster?" follow-up.
-- **Minimum Genetic Mutations** (`src/main/kotlin/graph/MinimumGeneticMutations.kt`) — identical engine, DNA alphabet of 4 instead of 26, and `start` need not be in the bank.
-- **Bus Routes** (`src/main/kotlin/graph/BusRoutes.kt`) — BFS over a *two-layer* graph (buses ↔ stops); the trick is choosing which layer to walk.
-- **Interview follow-up:** "Why BFS and not DFS?" DFS would find *a* path but not necessarily the shortest — and with cycles it needs extra bookkeeping. BFS's level property gives the minimum for free, which is exactly what "shortest transformation" asks for.
+- **Word Ladder II ([6.13](word-ladder-ii.md)):** Extends the task to returning all shortest transformation sequences rather than only the length, combining a shortest-path BFS pass with DFS reconstruction over distance-decreasing edges.
+- **Bidirectional BFS:** Expanding simultaneously from both `beginWord` and `endWord` (always advancing the smaller frontier) preserves the worst-case bound while dramatically reducing the number of explored states on high-branching dictionaries.
+- **Minimum Genetic Mutations (`graph/MinimumGeneticMutations.kt`):** Applies the identical implicit-graph BFS with a 4-character DNA alphabet instead of 26 lowercase letters.
+- **Bus Routes (`graph/BusRoutes.kt`):** Runs BFS over a bipartite implicit graph of routes and stops, demonstrating the importance of choosing the more compact state space for frontier expansion.
+- **Optimality of BFS over DFS:** Depth-first search finds an arbitrary path rather than a shortest path and requires backtracking or exhaustive exploration to guarantee minimality in cyclic graphs. BFS visits vertices in strictly increasing order of hop count, ensuring that the first discovery of `endWord` is globally optimal.

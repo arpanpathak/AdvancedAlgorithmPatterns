@@ -5,9 +5,9 @@
 
 ## The Problem
 
-`set(i, val)`, `snap()` → id, `get(i, snapId)` returning the value at that snapshot.
+Design a data structure that supports an array-like interface with versioning: `set(index, val)` sets the element at `index` to `val`, `snap()` takes a snapshot of the array and returns the `snapId` (starting at $0$ and incrementing by $1$ on each call), and `get(index, snapId)` returns the value at `index` as of the given `snapId`.
 
-- Constraints: n, ops ≤ 5×10⁴.
+- Constraints: $1 \le \text{length}, \text{ops} \le 5 \times 10^4$.
 
 ## Examples
 
@@ -17,9 +17,42 @@
 -> [null,null,0,null,5]
 ```
 
-## Intuition — each index keeps a (snapId → value) log; get = floor lookup
+<figure>
+<img src="../figures/ch10_snapshot_array.svg" alt="Snapshot Array diagram"/>
+</figure>
 
-Only *changes* are stored: `set` records `(currentSnapId, val)`; `get` finds the latest entry ≤ the query snap — the `TreeMap.floorEntry`:
+## Intuition: Per-Index Change Logs with Floor Lookup
+
+Deep-copying an array of length $n$ on every call to `snap()` requires $\Theta(n)$ time and memory per snapshot. Across $S$ snapshots, total work and storage grow as $\Theta(n \cdot S)$. At the upper constraint bounds ($n = 5 \times 10^4$, $S = 5 \times 10^4$), full copies allocate up to $2.5 \times 10^9$ cells even when most indices never change between snapshots.
+
+Because `snapId` increases monotonically ($0, 1, 2, \dots$), the value of index $i$ at snapshot $s$ equals the value written by the most recent update to index $i$ whose recorded snapshot identifier $t$ satisfies $t \le s$. Maintaining an ordered per-index history log of `(snapId, val)` entries seeded with `(0, 0)` records only actual mutations in $O(1)$ space per write and resolves any historical read `get(index, snapId)` through a predecessor (floor) query in $O(\log C_i)$ time, where $C_i$ is the number of distinct snapshots that modified index $i$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Monotonic snapshot identifiers induce a total temporal order on writes to each index. Storing per-index change logs `(snapId, val)` replaces $O(n)$ full-array snapshots with $O(1)$ counter increments, while `floorEntry(snapId)` (or binary search) retrieves the latest write at or before `snapId` in $O(\log C_i)$ time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Multiple writes per snapshot</span>
+
+Invoking `set(index, v1)` followed by `set(index, v2)` before the next `snap()` must expose `v2`, not `v1`, for the current `snapId`. Balanced trees (`TreeMap`, `std::map`, `BTreeMap`) overwrite the existing key `snapId` in place; append-only lists (such as the Python implementation) must query `bisect_right` with `(snap_id, float("inf"))` so the search lands on the last appended entry for `snap_id`.
+
+</div>
+
+Tracing `SnapshotArray(3)` through `set(0, 5)`, `snap()`, `set(0, 6)`, `get(0, 0)`, and `get(0, 1)` shows how per-index history evolves without copying indices `1` and `2`:
+
+| Operation | `snapId` (after) | `historyRecords[0]` | Return value |
+| :--- | :--- | :--- | :--- |
+| `SnapshotArray(3)` | `0` | `{0: 0}` | `null` |
+| `set(0, 5)` | `0` | `{0: 5}` | `null` |
+| `snap()` | `1` | `{0: 5}` | `0` |
+| `set(0, 6)` | `1` | `{0: 5, 1: 6}` | `null` |
+| `get(0, 0)` | `1` | `{0: 5, 1: 6}` | `5` (floor key `0`) |
+| `get(0, 1)` | `1` | `{0: 5, 1: 6}` | `6` (floor key `1`) |
+
+The core operations translate directly into three compact methods:
 
 ```kotlin
 private var snapId = 0
@@ -38,13 +71,13 @@ fun get(index: Int, snapId: Int): Int {
 }
 ```
 
-**Why logs instead of full copies?** Copying the whole array per snap is O(n·snaps); the per-index change-log is O(changes) total — the [18.x](../ch18-design-caches/pattern-primer.md) design tradeoff (space for time), with the floor lookup answering "what was the last set before snap?".
+**Why change logs outperform full copies.** Copying the entire array on every snapshot requires $O(n \cdot \text{snaps})$ time and space. Storing per-index change logs uses $O(\text{changes})$ space overall, illustrating the space-time tradeoff discussed in [Chapter 18](../ch18-design-caches/pattern-primer.md), while the floor lookup directly retrieves the last write at or before the requested snapshot.
 
-## Approach 1 — Full array copies per snap (O(n) per snap)
+## Approach 1: Full Array Copies per Snapshot ($O(n)$ per Snap)
 
-Snapshots as deep copies: correct, heavy.
+Deep-copying the entire array on each call to `snap()` provides $O(1)$ reads, but incurs $O(n)$ time and memory per snapshot. Under the problem constraints, this exceeds both time and memory limits.
 
-## Approach 2 — Per-index logs (the repo's version, optimal)
+## Approach 2: Per-Index History Logs (Optimal)
 
 ```kotlin
 class SnapshotArray(length: Int) {
@@ -192,13 +225,10 @@ struct SnapshotArray {
 
 impl SnapshotArray {
     fn new(length: i32) -> Self {
-        let mut history = Vec::new();
-        for _ in 0..length {
-            let mut map = BTreeMap::new();
-            map.insert(0, 0);
-            history.push(map);
+        Self {
+            history: vec![BTreeMap::from([(0, 0)]); length as usize],
+            snap_id: 0,
         }
-        Self { history, snap_id: 0 }
     }
 
     /// @param index index to set
@@ -209,26 +239,26 @@ impl SnapshotArray {
 
     /// @return the new snapshot id
     fn snap(&mut self) -> i32 {
+        let id = self.snap_id;
         self.snap_id += 1;
-        self.snap_id - 1
+        id
     }
 
-    /// @param index  index to read
+    /// @param index   index to read
     /// @param snap_id snapshot id
-    /// @return       value at that snapshot
+    /// @return        value at that snapshot
     fn get(&self, index: i32, snap_id: i32) -> i32 {
-        *self.history[index as usize]
+        self.history[index as usize]
             .range(..=snap_id)
             .next_back()
-            .map(|(_, v)| v)
-            .unwrap_or(&0)
+            .map_or(0, |(_, &v)| v)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example.
+**Input:** `SnapshotArray(3)`, `set(0, 5)`, `snap()`, `set(0, 6)`, `get(0, 0)`.
 
 ```
 set(0, 5): log[0] = [(0,5)].
@@ -239,19 +269,19 @@ get(0, 0): floor(0) = 5 ✓
 
 ## Complexity
 
-**Time.** O(log changes) per op:
+**Time.** Let $C$ denote the number of updates to an index. Both `set` and `get` run in logarithmic time with a balanced search tree (`snap` runs in $O(1)$):
 
 $$
 T = O(\log C)
 $$
 
-**Space.** The logs:
+**Space.** Proportional to the initial array length plus the total number of `set` operations:
 
 $$
 S = O(\text{total changes})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Design A Stack With Increment Operations** ([18.7](../ch18-design-caches/design-a-stack-with-increment-operations.md)) — the lazy-history design family.
-- **Interview follow-up:** "Why not copy the array per snap?" Snaps ≤ 5×10⁴ with n ≤ 5×10⁴ — copies blow to 2.5×10⁹ cells. The per-index logs store only *changes*, and the floor lookup answers any snapshot in O(log changes).
+- **Design A Stack With Increment Operations** ([18.7](../ch18-design-caches/design-a-stack-with-increment-operations.md)): applies a similar deferred-update design pattern.
+- **Interview follow-up:** "Why avoid copying the array on each snapshot?" With up to $5 \times 10^4$ snapshots and array length up to $5 \times 10^4$, full copies would require up to $2.5 \times 10^9$ cells. Per-index logs record only *changes*, and a floor lookup resolves any historical snapshot in $O(\log C)$ time.

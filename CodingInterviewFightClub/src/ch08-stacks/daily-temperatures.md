@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given an array `temperatures` (daily highs), return an array `answer` where `answer[i]` is the number of days you must wait until a **warmer** day — or `0` if none ever comes.
+Given an integer array `temperatures` representing daily high temperatures, return an integer array `answer` such that `answer[i]` equals the number of days after day `i` until a strictly warmer temperature occurs. If no future day has a strictly higher temperature, `answer[i]` is `0`.
 
-- Constraints: $1 \le n \le 10^5$; $30 \le temperatures[i] \le 100$.
+- Constraints: $1 \le n \le 10^5$; $30 \le \text{temperatures}[i] \le 100$.
 
 ## Examples
 
@@ -20,26 +20,56 @@ Input:  temperatures = [30,40,50,60]
 Output: [1,1,1,0]
 ```
 
-## Intuition — "who am I waiting for?" is a stack of unresolved days
+<figure>
+<img src="../figures/ch08_daily_temperatures.svg" alt="Daily Temperatures diagram"/>
+</figure>
 
-The naive double loop (for each day, scan forward for the first warmer) is $O(n^2)$. The monotonic-stack insight: **a day only stays unresolved while the following days keep getting colder.** The moment a warmer day arrives, *all* unresolved colder days that came before it get resolved at once — each by this same day.
+## Intuition: Monotonic Stack of Unresolved Days
 
-So maintain a stack of **indices of unresolved days**, in *decreasing temperature order* (the stack top is the coldest among them). For each new day `i`:
+A nested forward scan that checks subsequent days for each index $i$ requires $O(n^2)$ time in the worst case: on a monotonically non-increasing sequence of $10^5$ days, the inner loop performs $\frac{n(n-1)}{2} \approx 5 \times 10^9$ comparisons, exceeding standard execution budgets. The monotonic-stack formulation eliminates redundant comparisons through a structural observation: a day remains unresolved only while subsequent days are colder or equal in temperature. As soon as a strictly warmer day arrives, it simultaneously resolves every preceding unresolved day whose temperature is strictly lower.
 
-- while the stack is non-empty and `temperatures[i] > temperatures[stack.top]` — day `i` is the first warmer day for the top: resolve it (`answer[top] = i - top`), pop;
-- then push `i` (unresolved, for now).
+To exploit this property, the algorithm maintains a stack of indices corresponding to unresolved days, ordered so that their temperatures are monotonically non-increasing from bottom to top (`temperatures[s_0] >= temperatures[s_1] >= ... >= temperatures[s_k]`). Upon visiting day `i`, the algorithm repeatedly checks whether `temperatures[i] > temperatures[stack.top]`. Whenever the condition holds, day `i` is the first warmer day for `top`, so the algorithm records `answer[top] = i - top` and pops `top`. After all colder unresolved days are resolved, index `i` is pushed onto the stack.
 
-The "while" is the resolve-all-the-cold-ones sweep. Each index is pushed once and popped once, so the whole run is $O(n)$ — the amortization argument from the [primer](pattern-primer.md) in action.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why indices, not temperatures?** The answer needs *distance* (`i - top`). Storing temperatures would force a parallel array of positions; storing indices gives both the value (`temperatures[top]`) and the position. This is the same "store indices" lesson as [8.5](largest-rectangle-in-histogram.md).
+Every day index is pushed onto the decreasing stack once and popped at most once. Because each inner `while`-loop iteration permanently pops one index, total stack work across all $n$ days is bounded by $2n$ operations, yielding amortized $O(n)$ time.
 
-**What stays on the stack?** The unresolved *decreasing* tail — days that have no warmer day to their right yet. When the sweep ends, everything still on the stack gets `0` (the `IntArray` default) — no warmer day ever comes.
+</div>
 
-## Approach 1 — Nested scan (too slow)
+<div class="callout warn">
+<span class="label">Warning</span>
 
-For each day, scan right until a warmer day: worst case $O(n^2)$ (a strictly decreasing array scans $n, n-1, \ldots, 1$).
+The pop condition must use strict inequality (`temperatures[i] > temperatures[stack.top]`). Using `>=` would erroneously resolve equal-temperature days as warmer. Furthermore, the stack must store *indices* rather than raw temperatures so that the elapsed wait distance `i - idx` can be computed upon popping.
 
-## Approach 2 — Monotonic stack (the repo's version, optimal)
+</div>
+
+Tracing `temperatures = [73, 74, 75, 71, 69, 72, 76, 73]` shows the stack invariant and deferred resolution at every index:
+
+| Day `i` | `T[i]` | Popped Indices & Resolved Waits | Stack After Push (`idx(temp)`) |
+|---|---|---|---|
+| 0 | 73 | None | `[0(73)]` |
+| 1 | 74 | Pop `0`: `res[0] = 1 - 0 = 1` | `[1(74)]` |
+| 2 | 75 | Pop `1`: `res[1] = 2 - 1 = 1` | `[2(75)]` |
+| 3 | 71 | None (`71 <= 75`) | `[2(75), 3(71)]` |
+| 4 | 69 | None (`69 <= 71`) | `[2(75), 3(71), 4(69)]` |
+| 5 | 72 | Pop `4` (`res[4]=1`), Pop `3` (`res[3]=2`) | `[2(75), 5(72)]` |
+| 6 | 76 | Pop `5` (`res[5]=1`), Pop `2` (`res[2]=4`) | `[6(76)]` |
+| 7 | 73 | None (`73 <= 76`) | `[6(76), 7(73)]` (remain `0`) |
+
+<figure>
+<img src="../figures/ch08_daily_temperatures_trace.svg" alt="Daily Temperatures Decreasing Index Stack Progression"/>
+</figure>
+
+Retaining indices provides both the position and, by array lookup, the temperature value (`temperatures[top]`), mirroring the index-storage convention used in [8.5](largest-rectangle-in-histogram.md). Any indices remaining on the stack after the sweep terminates have no warmer future day and therefore retain their default value of `0`.
+
+## Approach 1: Brute-Force Forward Scan
+
+For each day `i`, scanning forward until the first index `j > i` with `temperatures[j] > temperatures[i]` produces the correct answer in $O(1)$ auxiliary space. However, on a strictly decreasing temperature sequence, the scan inspects $n - 1, n - 2, \ldots, 1$ elements, resulting in $O(n^2)$ time complexity, which exceeds the time budget for $n = 10^5$.
+
+## Approach 2: Monotonic Stack (Optimal Reference Implementation)
+
+The reference implementation initializes the output array to zeros and performs a single left-to-right pass with a monotonic decreasing stack of day indices. Each warmer observation pops and resolves all strictly colder waiting days in LIFO order before pushing the current index.
 
 ```kotlin
 class DailyTemperatures {
@@ -176,17 +206,17 @@ end: stack leftovers {6,7} keep result 0.
 result = [1,1,4,2,1,1,0,0] ✓
 ```
 
-The pivotal moment is i=5: one day (`72`) resolves *two* unresolved colder days at once (69 at distance 1, 71 at distance 2). That's the monotonic-stack efficiency — each element resolved exactly once, by exactly one later day.
+The pivotal step occurs at `i = 5`: a single observation (`72`) resolves two waiting days in succession (`69` at distance `1` and `71` at distance `2`) while stopping before `75`. This cascade demonstrates the amortized efficiency of the monotonic stack, in which each element is resolved at most once by its unique nearest warmer successor.
 
 ## Complexity
 
-**Time.** Each index pushed once, popped once:
+**Time.** Each day index is pushed onto the stack once and popped at most once, bounding the total loop iterations across the entire execution:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The stack of unresolved indices:
+**Space.** In the worst case (a monotonically non-increasing sequence), all $n$ indices reside on the stack simultaneously:
 
 $$
 S(n) = O(n)
@@ -194,7 +224,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Next Greater Element I / II** ([8.4](next-greater-element-ii.md)) — same engine, values instead of distances; the circular version doubles the array conceptually.
-- **Online Stock Span** (`src/main/kotlin/stack/OnlineStockSpan.kt`) — the "next greater to the left" mirror: the span is the distance to the *previous* larger element.
-- **Sum Of Subarray Minimums** (`src/main/kotlin/stack/SumOfSubArrayMinimum.kt`) — the deepest descendant: every subarray's minimum is found by this same monotonic stack, then summed by a counting argument.
-- **Interview follow-up:** "Why does the stack stay decreasing?" A day only stays unresolved if every later day so far is colder — so unresolved indices form a decreasing temperature sequence. The `while` pop preserves that invariant, which is what makes "the first warmer day" computable in one sweep.
+Several classic problems share this exact monotonic-stack engine. **Next Greater Element I and II** ([8.4](next-greater-element-ii.md)) compute next-greater values rather than index distances, with the circular variant traversing the array twice modulo $n$. **Online Stock Span** ([`src/main/kotlin/stack/OnlineStockSpan.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/OnlineStockSpan.kt)) applies the symmetric left-facing query, computing the distance to the previous strictly greater price. **Sum Of Subarray Minimums** ([`src/main/kotlin/stack/SumOfSubArrayMinimum.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/SumOfSubArrayMinimum.kt)) extends the pattern by finding both the previous and next smaller boundaries for each element and aggregating each element's contribution via combinatorics.
+
+A frequent interview follow-up asks why the stack invariant guarantees a non-increasing temperature order. An index stays on the stack only while every subsequent day encountered so far has a temperature less than or equal to its own; whenever a warmer day arrives, the inner `while` loop pops all strictly colder entries before pushing the new index. Maintaining this invariant ensures that the first warmer day for every index is identified in a single pass.

@@ -5,23 +5,61 @@
 
 ## The Problem
 
-Given a string `s`, rearrange it so **no two adjacent characters are equal** (return `""` if impossible). The playlist framing: shuffle songs so the same artist never plays twice in a row.
+Given a string `s`, rearrange its characters so that **no two adjacent characters are equal**, returning `""` if no valid arrangement exists. In the equivalent playlist framing, reorder songs so that the same artist never appears in consecutive positions.
 
-- Constraints: $1 \le n \le 500$; lowercase letters.
+- Constraints: $1 \le n \le 500$; lowercase English letters.
 
 ## Examples
 
 ```
 Input:  s = "aab"   -> Output: "aba"
-Input:  s = "aaab"  -> Output: ""   (three a's can't be separated by one b)
+Input:  s = "aaab"  -> Output: ""   (three 'a's cannot be separated by a single 'b')
 ```
 
-## Intuition — always schedule the *most frequent remaining* character, with a one-step cooldown
+<figure>
+<img src="../figures/ch11_reorganize_string.svg" alt="Reorganize String diagram"/>
+</figure>
 
-This is the [11.6](task-scheduler.md) simulation engine, tuned for adjacency instead of `n`-apart:
+## Intuition: Schedule the Most Frequent Remaining Character with a One-Step Cooldown
 
-1. **Max-heap of (character, remaining count)** — the next character is always the most frequent remaining one (scheduling it last minimizes the "cluster at the end" failure the notes warn about).
-2. **A cooldown window** of size `k` (here 1 — just "not the immediately previous character"): after scheduling a character, it can't be scheduled again until it leaves the window.
+Backtracking over character permutations explores an exponential search space, while sorting the string and interleaving halves fails when frequencies are skewed unless placements are explicitly stratified by frequency. Instead, this problem uses the same greedy simulation architecture as [11.6](task-scheduler.md), specialized to an adjacency constraint (`k = 1`) rather than an arbitrary cooldown `n`.
+
+Two structural invariants govern correctness:
+
+1. **Pigeonhole feasibility bound:** Suppose the most frequent character appears $c$ times in a string of length $n$. Separating all $c$ copies requires at least $c - 1$ distinct separator slots drawn from the remaining $n - c$ characters:
+   $$
+   c - 1 \le n - c \iff c \le \left\lfloor \frac{n + 1}{2} \right\rfloor.
+   $$
+   If any character exceeds $\lfloor (n + 1) / 2 \rfloor$, no valid arrangement exists.
+2. **Greedy frequency-balance invariant:** Always emitting the available character with the highest remaining count (via a max-heap) and deferring it in a FIFO cooldown queue of size `k = 1` prevents any character from accumulating an unbeatable majority in the unplaced suffix. Whenever the pigeonhole bound holds initially, each greedy step preserves the bound on the remaining characters (with the cooled character excluded for one step), ensuring that the max-heap never runs dry before all $n$ characters are emitted.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+A valid rearrangement exists if and only if $\max_c \text{count}[c] \le \lfloor (n + 1) / 2 \rfloor$. Pairing a max-heap of remaining counts with a FIFO cooldown window of size `k = 1` greedily reduces the dominant frequency at every step and constructs a valid string without backtracking.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+The feasibility ceiling must be computed as `(n + 1) / 2` (using integer division), *not* `n / 2`: for odd-length inputs such as `"aba"` ($n = 3$), a character appearing twice is valid because it occupies both endpoints (`2 <= (3 + 1) / 2`). In addition, a character released from the cooldown queue must be pushed back into the heap *only* when its remaining count is strictly positive; otherwise zero-count entries would loop indefinitely.
+
+</div>
+
+### State Progression
+
+Tracing `s = "aaabbcc"` ($n = 7$, pigeonhole limit `(7 + 1) / 2 = 4`, initial counts `{a: 3, b: 2, c: 2}`):
+
+| Step | Max-Heap before | Popped | `result` | Cooldown Queue `wait` | Released to Heap |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `1` | `[(3,a), (2,b), (2,c)]` | `(3,a)` | `"a"` | `[(2,a)]` | none (`size <= 1`) |
+| `2` | `[(2,b), (2,c)]` | `(2,b)` | `"ab"` | `[(1,b)]` | `(2,a)` re-enters heap |
+| `3` | `[(2,a), (2,c)]` | `(2,a)` | `"aba"` | `[(1,a)]` | `(1,b)` re-enters heap |
+| `4` | `[(2,c), (1,b)]` | `(2,c)` | `"abac"` | `[(1,c)]` | `(1,a)` re-enters heap |
+| `5` | `[(1,a), (1,b)]` | `(1,a)` | `"abaca"` | `[(0,a)]` | `(1,c)` re-enters heap |
+| `6` | `[(1,b), (1,c)]` | `(1,b)` | `"abacab"` | `[(0,b)]` | `(0,a)` discarded |
+| `7` | `[(1,c)]` | `(1,c)` | `"abacabc"` | `[(0,c)]` | `(0,b)` discarded |
 
 ```
 heap: all (char, count), max by count
@@ -36,17 +74,11 @@ while heap not empty:
 return result if its length == s.length else ""
 ```
 
-**Why the max-heap?** Scheduling the most frequent character first is the [11.0](pattern-primer.md) "defend the local choice" move — the exchange argument: if a valid arrangement exists, one with the most-frequent character first also exists (swap it into the front). The heap is what makes the greedy pick O(log n) per step.
+## Approach 1: Sort-and-Weave or Backtracking
 
-**Why the cooldown queue?** The *previous* character must not be re-picked immediately — the queue defers a character for one round, exactly like [11.6](task-scheduler.md)'s cooldown of `n`. With `k = 1`, the rule "no two adjacent equal" is enforced structurally: the released character can't come back until the next pick.
+Interleaving sorted halves fails on uneven frequency distributions unless carefully indexed by frequency, and backtracking explores an exponential search space.
 
-**The impossibility check:** if a character's count exceeds `(n + 1) / 2`, no rearrangement exists (pigeonhole: you need a separator between every pair). The heap version detects it by running out — the result is shorter than `s`.
-
-## Approach 1 — Sort-and-weave / backtracking
-
-Interleave sorted halves: fails on many distributions; backtracking is exponential.
-
-## Approach 2 — Max-heap + cooldown window (the repo's version, optimal)
+## Approach 2: Max-Heap with Cooldown Window (Optimal)
 
 ```kotlin
 import java.util.*
@@ -100,12 +132,13 @@ public class ReorganizeString {
      * @param s input string
      * @return  rearrangement with no equal adjacent characters, or ""
      */
-        int maxCount = 0;
-        for (int c : count) maxCount = Math.max(maxCount, c);
-        if (maxCount > (s.length() + 1) / 2) return "";    // pigeonhole: impossible
     public String reorganizeString(String s) {
         int[] count = new int[26];
         for (char c : s.toCharArray()) count[c - 'a']++;
+
+        int maxCount = 0;
+        for (int c : count) maxCount = Math.max(maxCount, c);
+        if (maxCount > (s.length() + 1) / 2) return "";    // pigeonhole: impossible
 
         PriorityQueue<Character> heap = new PriorityQueue<>(
             (a, b) -> count[b - 'a'] != count[a - 'a']
@@ -126,7 +159,7 @@ public class ReorganizeString {
                 if (count[released - 'a'] > 0) heap.offer(released);
             }
         }
-        return result.length() == s.length() ? result.toString() : "";   // impossible check
+        return result.length() == s.length() ? result.toString() : "";
     }
 }
 ```
@@ -135,6 +168,7 @@ public class ReorganizeString {
 #include <algorithm>
 #include <queue>
 #include <string>
+#include <vector>
 
 class ReorganizeString {
 public:
@@ -144,9 +178,10 @@ public:
      */
     std::string reorganizeString(std::string s) {
         std::vector<int> count(26, 0);
+        for (char c : s) count[c - 'a']++;
+
         int maxCount = *std::max_element(count.begin(), count.end());
         if (maxCount > (int)(s.size() + 1) / 2) return "";   // pigeonhole: impossible
-        for (char c : s) count[c - 'a']++;
 
         auto cmp = [&](char a, char b) { return count[a - 'a'] < count[b - 'a']; };
         std::priority_queue<char, std::vector<char>, decltype(cmp)> heap(cmp);
@@ -166,7 +201,7 @@ public:
                 if (count[released - 'a'] > 0) heap.push(released);
             }
         }
-        return result.size() == s.size() ? result : "";  // impossible check
+        return result.size() == s.size() ? result : "";
     }
 };
 ```
@@ -201,7 +236,7 @@ def reorganize_string(s: str) -> str:
             if released[0] < 0:
                 heapq.heappush(heap, released)
 
-    return "".join(result) if len(result) == len(s) else ""   # safety net
+    return "".join(result) if len(result) == len(s) else ""
 ```
 
 ```rust
@@ -213,33 +248,42 @@ impl Solution {
     /// @return  rearrangement with no equal adjacent characters, or ""
     pub fn reorganize_string(s: String) -> String {
         let mut count: HashMap<char, i32> = HashMap::new();
-        for c in s.chars() { *count.entry(c).or_insert(0) += 1; }
-
-        if *count.values().max().unwrap() > (s.len() as i32 + 1) / 2 {
-            return String::new();                            // pigeonhole: impossible
+        for c in s.chars() {
+            *count.entry(c).or_insert(0) += 1;
         }
 
-        let mut heap: BinaryHeap<(i32, Reverse<char>)> = count.into_iter()
-            .map(|(c, n)| (n, Reverse(c))).collect();        // max by count
+        let max_count = count.values().max().map_or(0, |&v| v);
+        if max_count > (s.len() as i32 + 1) / 2 {
+            return String::new();
+        }
+
+        let mut heap: BinaryHeap<(i32, Reverse<char>)> = count
+            .into_iter()
+            .map(|(c, n)| (n, Reverse(c)))
+            .collect();
         let mut wait: VecDeque<(i32, Reverse<char>)> = VecDeque::new();
-        let mut result = String::new();
+        let mut result = String::with_capacity(s.len());
 
         while let Some((n, Reverse(c))) = heap.pop() {
-            result.push(c);                                  // most frequent remaining
+            result.push(c);
             wait.push_back((n - 1, Reverse(c)));
-            if wait.len() > 1 {                              // cooldown of 1 expired
-                let released = wait.pop_front().unwrap();
-                if released.0 > 0 { heap.push(released); }
+
+            if wait.len() > 1 {
+                if let Some(released) = wait.pop_front() {
+                    if released.0 > 0 {
+                        heap.push(released);
+                    }
+                }
             }
         }
-        if result.len() == s.len() { result } else { String::new() }   // safety net
+        if result.len() == s.len() { result } else { String::new() }
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `s = "aab"` (the playlist: artist A twice, artist B once).
+**Input:** `s = "aab"` (in playlist terms: artist A twice, artist B once).
 
 ```
 counts: {a:2, b:1}.  pigeonhole: 2 > (3+1)/2 = 2? no -> proceed.
@@ -248,27 +292,27 @@ heap: [(2,a),(1,b)] (max by count).  wait = []
 pop (2,a) -> result="a".  wait=[a(1)].  size 1, not > 1.
 pop (1,b) -> result="ab". wait=[a(1),b(0)].  size 2 > 1 -> release 'a' (1 left) -> heap.
 pop (1,a) -> result="aba". wait=[b(0),a(0)].  size 2 > 1 -> release 'b' (0 left) -> gone.
-heap empty.  result "aba" == len 3 -> Output: "aba" ✓
+heap empty.  result "aba" == len 3 -> Output: "aba"
 ```
 
-Now `s = "aaab"`: counts `{a:3, b:1}`; the pigeonhole check `3 > (4+1)/2 = 2` fires **before any scheduling** → return `""` ✓. Without that check, the cooldown greedy would emit `"abaa"` — adjacent `a`s at the tail — and the length check alone would *not* catch it (4 == 4). The upfront count bound is the correctness, not a nicety.
+Now consider `s = "aaab"`: the frequencies are `{a: 3, b: 1}`. The pigeonhole check `3 > (4 + 1) / 2 = 2` triggers before scheduling begins and returns `""`. Without that upfront bound, a queue check on `wait.len() > 1` would terminate early with `"aba"` (length 3 < 4), and checking the bound first makes the impossibility condition explicit in $O(n)$ time.
 
 ## Complexity
 
-**Time.** Each character scheduled once; heap ops O(log n):
+**Time.** Each character is inserted and extracted once, with heap operations taking $O(\log n)$ in general (or $O(\log |\Sigma|) = O(1)$ for a fixed alphabet):
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** The heap + cooldown queue:
+**Space.** Frequency table, priority queue, and cooldown queue:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Task Scheduler** ([11.6](task-scheduler.md)) — the same max-heap + cooldown machine with a *count* of idles instead of a rearrangement; this page's `k = 1` is the minimal cooldown.
-- **Rearrange String K Distance Apart** — `k > 1`: the cooldown window widens; the same engine.
-- **Interview follow-up:** "Why does the pigeonhole bound `(n+1)/2` decide impossibility?" The most frequent character needs a non-identical neighbor on both sides — with `c` copies, you need `c - 1` separators and `c - 1` must fit among the `n - c` other characters: `c - 1 <= n - c` ⟺ `c <= (n+1)/2`. Exceeding that is provably impossible, regardless of the greedy.
+- **Task Scheduler** ([11.6](task-scheduler.md)): uses the same max-heap and cooldown mechanism to count total intervals including idles; here `k = 1` is the minimal cooldown.
+- **Rearrange String K Distance Apart:** generalizes the cooldown window to an arbitrary gap `k > 1` using the same engine.
+- **Interview follow-up:** "Why does the pigeonhole bound $\lfloor (n + 1) / 2 \rfloor$ decide impossibility?" A character occurring $c$ times requires at least $c - 1$ non-identical separators between consecutive copies. Those separators must come from the remaining $n - c$ characters, giving $c - 1 \le n - c \iff c \le (n + 1) / 2$. Exceeding this bound makes any valid arrangement impossible regardless of scheduling strategy.

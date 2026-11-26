@@ -5,26 +5,61 @@
 
 ## The Problem
 
-Full-match `s` against pattern `p` where `.` matches any char and `*` repeats the **preceding** char zero or more times.
+Given an input string `s` and a pattern `p`, determine whether `p` matches the entire string `s` (full-string matching rather than substring matching). The pattern supports two metacharacters:
 
-- Constraints: lengths ≤ 20 (the classic hard).
+- `.` matches any single character.
+- `*` matches zero or more occurrences of the immediately preceding element.
+
+- Constraints: $1 \le |s| \le 20$ and $1 \le |p| \le 20$. Every `*` in `p` is guaranteed to follow a valid preceding character.
 
 ## Examples
 
 ```
-Input:  s = "aa", p = "a"    -> Output: false
-Input:  s = "aa", p = "a*"   -> Output: true
-Input:  s = "ab", p = ".*"   -> Output: true
+Input:  s = "aa", p = "a"      -> Output: false
+Input:  s = "aa", p = "a*"     -> Output: true
+Input:  s = "ab", p = ".*"     -> Output: true
 Input:  s = "aab", p = "c*a*b" -> Output: true
 ```
 
-## Intuition — the `*` makes it a two-choice decision
+<figure>
+<img src="../figures/ch02_regular_expression_matching.svg" alt="Regular Expression Matching diagram"/>
+</figure>
 
-At `(i, j)` the current chars either match (`.` or equal), and the *next* pattern char decides:
+## Intuition: Two-Choice Branching on the Kleene Star
 
-- `p[j+1] == '*'` → **two ways**: skip the `X*` group entirely (`dfs(i, j+2)`) or consume one char if it matches (`dfs(i+1, j)` — stay on the `*`);
-- otherwise a plain match → `dfs(i+1, j+1)`;
-- mismatch → false.
+A greedy single-pass matcher that consumes as many matching characters as possible for each quantified token `X*` fails because it cannot foresee later literal requirements in the pattern. On `s = "aaa"` and `p = "a*a"`, greedily consuming all three `'a'` characters with `a*` leaves no character for the trailing literal `'a'`, falsely returning `false` even though matching two `'a'` characters with `a*` and one with `'a'` succeeds. Conversely, exhaustive recursive backtracking explores every zero-versus-consume split, causing exponential blowup on repeated quantifiers: for $s = \text{"a"}^m$ and $p = \text{"a*"}^k\text{"b"}$, the number of ways to distribute $m$ characters across $k$ quantifiers grows as $\binom{m + k}{k}$, reaching $\Omega(2^{\min(m, n)})$ recursive calls.
+
+Memoization collapses this exponential tree into a polynomial directed acyclic graph because the match predicate satisfies optimal substructure over suffix pairs `(i, j)`. Let `dfs(i, j)` denote whether the suffix `s[i..]` matches the pattern suffix `p[j..]`. At state `(i, j)`, define the boolean predicate `match = (i < s.length) && (s[i] == p[j] || p[j] == '.')`, which indicates whether the current characters align. The recurrence branches according to whether the pattern character immediately following `p[j]` is `*`:
+
+- If `j + 1 < p.length` and `p[j + 1] == '*'`, the quantified token `X*` offers two transitions: match zero occurrences by skipping both pattern characters via `dfs(i, j + 2)`, or (provided `match` holds) consume one character of `s` while remaining on the same quantified token via `dfs(i + 1, j)`.
+- Otherwise, `p[j]` must match `s[i]` directly, advancing both indices via `dfs(i + 1, j + 1)` when `match` is true, and returning `false` otherwise.
+
+Because the recursive call `dfs(i + 1, j)` retains the pattern index `j`, repeated invocations model matching one, two, or arbitrarily many copies of `X` without an explicit inner loop. The table below traces the reachable `(i, j)` states and memoized decisions on `s = "aab"`, `p = "c*a*b"`:
+
+| State `(i, j)` | Remaining `s[i..]` | Active Token `p[j..]` | `match` | Branches Evaluated | Memoized Value |
+| :---: | :---: | :---: | :---: | :--- | :---: |
+| `(0, 0)` | `"aab"` | `c*` (`c*a*b`) | `false` | skip -> `dfs(0, 2)` | **`true`** |
+| `(0, 2)` | `"aab"` | `a*` (`a*b`) | `true` | skip `dfs(0, 4)` (`false`) \|\| consume `dfs(1, 2)` (`true`) | `true` |
+| `(0, 4)` | `"aab"` | `b` (`b`) | `false` | literal mismatch | `false` |
+| `(1, 2)` | `"ab"` | `a*` (`a*b`) | `true` | skip `dfs(1, 4)` (`false`) \|\| consume `dfs(2, 2)` (`true`) | `true` |
+| `(1, 4)` | `"ab"` | `b` (`b`) | `false` | literal mismatch | `false` |
+| `(2, 2)` | `"b"` | `a*` (`a*b`) | `false` | skip -> `dfs(2, 4)` | `true` |
+| `(2, 4)` | `"b"` | `b` (`b`) | `true` | literal match -> `dfs(3, 5)` | `true` |
+| `(3, 5)` | `""` | `""` | n/a | both exhausted | `true` |
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Keeping <code>j</code> stationary on the consume transition <code>dfs(i + 1, j)</code> encodes arbitrary repetition counts using only $O(1)$ branching per state. Because future matching depends exclusively on the unconsumed suffixes <code>(i, j)</code>, caching at most $(|s| + 1)(|p| + 1)$ boolean states collapses exponential backtracking into $O(|s| \cdot |p|)$ time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Termination is asymmetric between <code>s</code> and <code>p</code>. When <code>j &gt;= p.length</code> and <code>i &lt; s.length</code>, no pattern remains to match the leftover text, so the call must return <code>false</code>. By contrast, when <code>i &gt;= s.length</code> and <code>j &lt; p.length</code>, the call must <em>not</em> return <code>false</code> immediately: remaining quantified pairs such as <code>a*b*</code> can still match the empty string via <code>dfs(i, j + 2)</code>. Guarding <code>i &lt; s.length</code> inside <code>match</code> prevents out-of-bounds indexing in this empty-suffix regime.
+
+</div>
 
 ```kotlin
 fun dfs(s: String, p: String, i: Int, j: Int): Boolean {
@@ -40,15 +75,15 @@ fun dfs(s: String, p: String, i: Int, j: Int): Boolean {
 }
 ```
 
-**Why `dfs(i, j+2)` OR `dfs(i+1, j)`?** The `X*` group can match *zero* (skip both chars) or *one-or-more* (consume one `s` char, stay on the `*` — the loop is the recursion). Either path succeeding means the whole match succeeds — the [2.0](pattern-primer.md) "OR over choices" DP signature.
+**Disjunctive Transition Semantics.** Under `p[j + 1] == '*'`, the entire match succeeds if and only if either the zero-occurrence branch `dfs(i, j + 2)` or the consume-one branch `match && dfs(i + 1, j)` succeeds. This logical disjunction over choices follows the decision-DP structure introduced in [2.0](pattern-primer.md).
 
-**Why the state is `(i, j)`?** The pattern position and string position fully determine the remainder; the same `(i, j)` recurs via different `*`-consumption paths. The repo's `"$i.$j"` string key memos it — the [2.22](interleaving-string.md) two-pointer state idiom.
+**Overlapping Subproblems on `(i, j)`.** Once indices `i` and `j` are fixed, whether `s[i..]` matches `p[j..]` depends exclusively on the remaining suffixes and is independent of how earlier characters were matched. Patterns with adjacent quantifiers such as `a*a*a*` reach identical `(i, j)` pairs along exponentially many consumption splits. Caching each `(i, j)` result collapses the search DAG to at most $(|s| + 1)(|p| + 1)$ distinct states, mirroring the two-index suffix state space of [Interleaving String](interleaving-string.md).
 
-## Approach 1 — Brute force backtracking (exponential)
+## Approach 1: Unmemoized Backtracking (Exponential)
 
-Try all `*`-consumptions: correct, blows up on `a*a*a*...` patterns.
+Exploring all zero-versus-consume splits without memoization evaluates overlapping `(i, j)` suffixes repeatedly. On adversarial inputs such as $s = \text{"aaa...a"}$ and $p = \text{"a*a*...b"}$, the recursion tree grows exponentially in $|s| + |p|$.
 
-## Approach 2 — Memoized (i, j) DFS (the repo's version, optimal)
+## Approach 2: Memoized Top-Down Dynamic Programming (Optimal)
 
 ```kotlin
 class RegularExpressionMatching {
@@ -222,41 +257,45 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "aab"`, `p = "c*a*b"`.
 
 ```
-dfs(0,0): p[0]='c', p[1]='*' -> skip: dfs(0,2) OR match('a'=='c'? no)
-  dfs(0,2): p[2]='a', p[3]='*' -> skip: dfs(0,4) OR (match 'a'=='a' && dfs(1,2))
-    dfs(0,4): p[4]='b', no '*'.  match 'a'=='b'? no -> false
-    dfs(1,2): p[2]='a', p[3]='*' -> skip: dfs(1,4) OR (match && dfs(2,2))
-      dfs(1,4): 'a'=='b'? no -> false
-      dfs(2,2): match 'a'=='a' && dfs(3,2):
-        dfs(3,2): i>=len(3), p='a*...' j=2: match? i>=len -> no.  skip: dfs(3,4): 'b'=='b' && dfs(4,4): both done -> true!
-  (true propagates up) -> dfs(2,2) true -> dfs(1,2) true -> dfs(0,2) true
+dfs(0, 0): p[0..1] = "c*", match('a', 'c') = false
+  skip -> dfs(0, 2): p[2..3] = "a*", match('a', 'a') = true
+    skip -> dfs(0, 4): p[4] = 'b', match('a', 'b') = false -> false
+    consume -> dfs(1, 2): p[2..3] = "a*", match('a', 'a') = true
+      skip -> dfs(1, 4): p[4] = 'b', match('a', 'b') = false -> false
+      consume -> dfs(2, 2): p[2..3] = "a*", match('b', 'a') = false
+        skip -> dfs(2, 4): p[4] = 'b', match('b', 'b') = true
+          -> dfs(3, 5): i >= 3 and j >= 5 -> true
+        dfs(2, 2) = true
+      dfs(1, 2) = true
+    dfs(0, 2) = true
+  dfs(0, 0) = true
 
-Output: true ✓
+Output: true
 ```
 
-The `*`-decision tree: `c*` matches zero c's, `a*` matches two a's, `b` matches b. The `dfs(i, j+2)` (skip) and `dfs(i+1, j)` (consume) branches explore exactly the "how many times does the star repeat?" question — the memo collapses the repeated states (`(2,2)` reached via different consumption counts).
+In this trace, `c*` matches zero characters via `dfs(0, 2)`, `a*` consumes both `'a'` characters via `dfs(1, 2)` and `dfs(2, 2)` before skipping to `dfs(2, 4)`, and the trailing `'b'` aligns with `s[2] = 'b'` to reach the base case `(3, 5)`.
 
 ## Complexity
 
-**Time.** States (i, j):
+**Time.** There are at most $(m + 1)(n + 1)$ reachable `(i, j)` states, where $m = |s|$ and $n = |p|$, and each state executes $O(1)$ work upon first evaluation:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** The memo:
+**Space.** The memoization table and recursion stack require at most $O(m \cdot n)$ space (or $O(n)$ auxiliary space with a bottom-up rolling-row formulation):
 
 $$
 S(m, n) = O(m \cdot n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Wildcard Matching** (`string/dynamic_programming/WildCardMatching.kt`) — `*` matches *any* run: a different recurrence.
-- **Interleaving String** ([2.22](interleaving-string.md)) — the same (i, j) two-pointer memo family.
-- **Interview follow-up:** "Why is `dfs(i, j+2)` before `dfs(i+1, j)`?" The skip branch (zero matches) must be tried even when `match` is false — `c*` with no c's. The OR short-circuits: if zero works, don't explore consumption. The order also keeps the base cases (empty s, empty p) reachable first.
+- **Wildcard Matching (`string/dynamic_programming/WildCardMatching.kt`):** Treats `*` as a standalone wildcard matching any arbitrary sequence of characters rather than repeating the preceding element, altering the state transition to `dfs(i, j + 1) || dfs(i + 1, j)`.
+- **Interleaving String ([2.22](interleaving-string.md)):** Belongs to the same two-index boolean memoization family over string suffixes.
+- **Branch Ordering and Empty-String Termination:** Evaluating the zero-occurrence skip branch `dfs(i, j + 2)` unconditionally is necessary even when `match` is false or `i == s.length`, because a trailing pattern such as `c*` or `a*b*` can still match an empty suffix of `s`. Placing `dfs(i, j + 2)` first also permits short-circuit evaluation whenever zero repetitions suffice.

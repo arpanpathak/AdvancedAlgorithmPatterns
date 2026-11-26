@@ -1,24 +1,30 @@
 # 4.18 Delete Middle Node Of A Linked List
 
-> **Source**: [`src/main/kotlin/linkedlist/DeleteMiddleNodeOfLinkedList.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/DeleteMiddleNodeOfLinkedList.kt)
-> **Pattern**: two-pass or fast/slow middle delete · **Core page**
+> **Source:** [`src/main/kotlin/linkedlist/DeleteMiddleNodeOfLinkedList.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/DeleteMiddleNodeOfLinkedList.kt)
+> **Pattern:** Fast and slow pointers with predecessor tracking · **Core page**
 
 ## The Problem
 
-Delete the middle node of a list (the `⌊n/2⌋`-th; with two middles, delete the first? the problem deletes the second middle... LeetCode 2095: n even → delete the SECOND middle).
+Given the head of a singly linked list of length $n$, delete the middle node at 0-based index $\lfloor n / 2 \rfloor$ and return the head of the modified list. When $n$ is even, $\lfloor n / 2 \rfloor$ selects the second of the two central nodes.
 
-- Constraints: n ≥ 2.
+- **Constraints:** $n \ge 1$ (if $n = 1$, deleting the middle node returns `null`).
 
 ## Examples
 
 ```
-Input:  head = [1,3,4,7,1,2,6]   -> Output: [1,3,4,1,2,6]  (delete 7)
-Input:  head = [1,2,3,4]         -> Output: [1,2,4]        (delete 3, the second middle)
+Input:  head = [1,3,4,7,1,2,6]   -> Output: [1,3,4,1,2,6]  (delete 7 at index 3)
+Input:  head = [1,2,3,4]         -> Output: [1,2,4]        (delete 3 at index 2)
 ```
 
-## Intuition — find the middle via fast/slow, deleting needs the predecessor
+<figure>
+<img src="../figures/ch04_delete_middle_node_of_linked_list.svg" alt="Delete Middle Node Of A Linked List diagram"/>
+</figure>
 
-The [4.8](middle-of-the-linked-list.md) fast/slow finds the middle; a `prev` pointer (or a slow-start offset) lets us unlink it:
+## Intuition: Fast/Slow Traversal with Predecessor Tracking
+
+A two-pass baseline first traverses the entire list to count its length $n$, then walks $\lfloor n / 2 \rfloor - 1$ steps from `head` to reach the predecessor of the middle node and unlink it. While asymptotically $O(n)$ in time and $O(1)$ in space, it traverses the first half twice.
+
+The fast-and-slow traversal from [4.8](middle-of-the-linked-list.md) locates the node at index $\lfloor n / 2 \rfloor$ in a single pass. Because deleting a node from a singly linked list requires mutating its predecessor's `next` link, maintaining a trailing `prev` pointer exactly one step behind `slow` enables $O(1)$ unlinking immediately upon loop termination:
 
 ```kotlin
 var slow = head
@@ -35,13 +41,37 @@ prev?.next = slow?.next      // unlink the middle
 return head
 ```
 
-**Why track `prev`?** Deleting a node needs its predecessor — the fast/slow walk keeps `prev` one step behind `slow`, so the unlink is O(1) at the end. The [4.8](middle-of-the-linked-list.md) middle, with surgery.
+**Loop invariant:** After $k \ge 1$ iterations, `fast` is at index $2k$, `slow` is at index $k$, and `prev` is at index $k - 1$ with `prev.next == slow`. When `fast == null || fast.next == null` terminates the loop, `slow` sits at index $\lfloor n / 2 \rfloor$ (the second middle for even $n$) and `prev` sits at $\lfloor n / 2 \rfloor - 1$, ready for `prev.next = slow.next`.
 
-## Approach 1 — Two-pass (count, then walk to n/2 − 1)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-The repo's version: count nodes, walk to the predecessor, unlink.
+Shadowing `slow` with a trailing `prev` pointer preserves the invariant `prev.next == slow` throughout the fast-and-slow scan. When `fast` exits the list, `prev` rests directly before index $\lfloor n / 2 \rfloor$, deleting the middle node in one pass and $O(1)$ space.
 
-## Approach 2 — Fast/slow with prev (optimal, one pass)
+</div>
+
+<div class="callout warn">
+<span class="label">Single-Node List Boundary (`n == 1`)</span>
+
+When the list contains only one node (`head.next == null`), the `while` loop executes zero iterations and `prev` remains `null`. Guarding `if (prev == null) return null` (or `if (head == null || head.next == null) return null` upfront) returns an empty list rather than dereferencing `prev` or returning the undeleted head.
+
+</div>
+
+### State Progression
+
+Tracing `head = [1, 2, 3, 4]` ($n = 4$, target middle index $\lfloor 4 / 2 \rfloor = 2$, value `3`):
+
+| Iteration | `prev` (idx) | `slow` (idx) | `fast` (idx) | Loop Guard `fast != null && fast.next != null` |
+| :--- | :--- | :--- | :--- | :--- |
+| Init | `null` | `1` (0) | `1` (0) | `true` (`fast.next = 2`) |
+| 1 | `1` (0) | `2` (1) | `3` (2) | `true` (`fast.next = 4`) |
+| 2 | `2` (1) | `3` (2) | `null` (4) | `false` -> exit, `2.next = 4`, return `[1, 2, 4]` |
+
+## Approach 1: Two-Pass Count and Delete
+
+Count the total number of nodes $n$ in a first pass, then advance to index $\lfloor n / 2 \rfloor - 1$ in a second pass and unlink its successor. This requires $O(n)$ time and $O(1)$ space across two traversals.
+
+## Approach 2: Single-Pass Fast and Slow Pointers (Optimal)
 
 ```kotlin
 class DeleteMiddleNodeOfLinkedList {
@@ -75,7 +105,7 @@ public class DeleteMiddleNodeOfALinkedList {
      * @return     list without the middle node
      */
     public ListNode deleteMiddle(ListNode head) {
-        if (head.next == null) return null;
+        if (head == null || head.next == null) return null;
 
         ListNode slow = head, fast = head, prev = null;
 
@@ -99,7 +129,7 @@ public:
      * @return     list without the middle node
      */
     ListNode* deleteMiddle(ListNode* head) {
-        if (!head->next) return nullptr;
+        if (!head || !head->next) return nullptr;
 
         ListNode* slow = head;
         ListNode* fast = head;
@@ -123,7 +153,7 @@ def delete_middle(head: Optional["ListNode"]) -> Optional["ListNode"]:
     @param head: list head
     @return:     list without the middle node
     """
-    if not head.next:
+    if not head or not head.next:
         return None
 
     slow = fast = head
@@ -139,57 +169,102 @@ def delete_middle(head: Optional["ListNode"]) -> Optional["ListNode"]:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    next: Option<NodeIndex>,
+}
+
+struct ListArena {
+    nodes: Vec<Node>,
+}
+
+impl ListArena {
+    fn delete_middle(&mut self, head: Option<NodeIndex>) -> Option<NodeIndex> {
+        let head_idx = head?;
+        if self.nodes[head_idx].next.is_none() {
+            return None;
+        }
+
+        let mut prev: Option<NodeIndex> = None;
+        let mut slow = Some(head_idx);
+        let mut fast = Some(head_idx);
+
+        while let Some(f) = fast {
+            let Some(f_next) = self.nodes[f].next else { break };
+            prev = slow;
+            slow = slow.and_then(|s| self.nodes[s].next);
+            fast = self.nodes[f_next].next;
+        }
+
+        if let (Some(p), Some(s)) = (prev, slow) {
+            self.nodes[p].next = self.nodes[s].next;
+        }
+        Some(head_idx)
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 impl Solution {
     /// @param head list head
     /// @return     list without the middle node
     pub fn delete_middle(mut head: Option<Box<ListNode>>) -> Option<Box<ListNode>> {
-        if head.as_ref().unwrap().next.is_none() { return None; }
-
-        let mut fast = head.clone();
-        let mut slow = &mut head;
-
-        while fast.is_some() && fast.as_ref().unwrap().next.is_some() {
-            fast = fast.unwrap().next.unwrap().next;
-            slow = &mut slow.as_mut().unwrap().next;
+        if head.as_ref().and_then(|n| n.next.as_ref()).is_none() {
+            return None;
         }
 
-        // slow now points at the middle node: drop it
-        let mid = slow.as_mut().unwrap().next.take();
-        *slow = mid;
+        let mut len = 0;
+        let mut cur = head.as_deref();
+        while let Some(node) = cur {
+            len += 1;
+            cur = node.next.as_deref();
+        }
+
+        let mut prev = head.as_deref_mut()?;
+        for _ in 0..(len / 2 - 1) {
+            prev = prev.next.as_deref_mut()?;
+        }
+        let next = prev.next.as_mut().and_then(|mid| mid.next.take());
+        prev.next = next;
         head
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `head = [1,3,4,7,1,2,6]` (n=7).
+**Input:** `head = [1,3,4,7,1,2,6]` ($n = 7$, indices $0$ through $6$; target middle index is $\lfloor 7 / 2 \rfloor = 3$, value $7$).
 
 ```
-slow=1, fast=1.  step: prev=1, slow=3, fast=4.  prev=3, slow=4, fast=7.
-prev=4, slow=7, fast=2.  prev=7, slow=1, fast=6.  prev=1, slow=2, fast=null.
-prev(1).next = slow(2).next = 6.  List: [1,3,4,7,1,6]?  wait — the middle of 7 nodes is index 3 (4th node, value 7).
-Let me re-trace: nodes 1,3,4,7,1,2,6 (indices 0-6).  Middle = index 3 = 7.
-slow/fast: s=1,f=1 -> s=3,f=4 -> s=4,f=7 -> s=7,f=2 -> s=1,f=6 -> s=2,f=null.
-The middle (index 3, value 7) is visited when slow=7 with prev=4 → prev(4).next = 7.next = 1.
-Output: [1,3,4,1,2,6] ✓
+Start:  prev = null, slow = 1 (idx 0), fast = 1 (idx 0)
+Step 1: prev = 1,    slow = 3 (idx 1), fast = 4 (idx 2)
+Step 2: prev = 3,    slow = 4 (idx 2), fast = 1 (idx 4)
+Step 3: prev = 4,    slow = 7 (idx 3), fast = 6 (idx 6)
+fast.next is null -> loop terminates.
+
+Unlink: prev(4).next = slow(7).next = 1
+Output: [1,3,4,1,2,6]
 ```
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One traversal of the list:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Pointers:
+**Space.** Constant pointer storage:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Middle Of The Linked List** ([4.8](middle-of-the-linked-list.md)) — the finder this page repurposes.
-- **Interview follow-up:** "Why the `prev` and not deleting via value-copy?" The middle's `val` copy trick works only for non-tail nodes; the predecessor unlink handles the general case and matches the problem's structural intent.
+- **Middle Of The Linked List ([4.8](middle-of-the-linked-list.md)):** Uses the same fast-and-slow traversal to return the middle node without modifying the list.
+- **Predecessor unlinking vs. value copying:** Copying `slow.next.val` into `slow` fails when the target node is the tail (for example, $n = 2$), whereas predecessor unlinking handles all list lengths uniformly and preserves node identity.

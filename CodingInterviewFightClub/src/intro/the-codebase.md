@@ -1,59 +1,35 @@
-# The 5-Language Codebase
+# The Multi-Language Codebase
 
-The engine of this book is the Kotlin repository at `src/main/kotlin/`. Understanding how it is organized makes every page of this book more useful.
+The algorithmic solutions in this monograph correspond directly to the reference Kotlin repository under `src/main/kotlin/`, expanded with verified implementations in Java, C++20, typed Python, and Rust.
 
-## Repository layout
+## Repository Directory Map
 
-```
+```text
 src/main/kotlin/
-├── array/            # arrays, two pointers, combinatorics, grid-adjacent array tricks
-├── backtracking/     # permutations, combinations, subsets, constraint search
-├── binarysearch/     # classic + exotic binary search (this book's Chapter 1)
-├── bitset/           # bit manipulation
-├── cache/            # LRU, LFU, thread-safe caches
-├── disjointset/      # union-find / DSU
-├── dynamic_programming/
-├── graph/            # BFS, DFS, topological sort, SCC, flow, TSP, MST...
-├── greedy/
-├── grid/             # matrices, islands, A*
-├── heap/
-├── linkedlist/
-├── math/
-├── probability/      # reservoir sampling, randomized structures
-├── quicksort/        # quickselect, top-k
-├── sliding_window/
-├── stack/
-├── string/           # pattern matching, palindrome, trie-adjacent string tricks
-├── tree/             # BST, segment tree, Fenwick tree, interval tree, N-ary
-├── trie/
-└── ...
+├── array/               # arrays, two pointers, intervals, matrices
+├── backtracking/        # subsets, permutations, constraint satisfaction
+├── binarysearch/        # monotone predicates, rotated arrays, medians
+├── bitset/              # bitwise operations and masks
+├── cache/               # LRU, LFU, and concurrent cache designs
+├── disjointset/         # union-find with path compression and rank
+├── dynamic_programming/ # 1D, 2D, interval, state-machine, and tree DP
+├── graph/               # BFS, DFS, topological sort, shortest paths, MST, flow
+├── greedy/              # interval scheduling, exchange-argument algorithms
+├── grid/                # matrix traversals, islands, shortest-path search
+├── heap/                # binary heaps, dual-heap medians, k-way merge
+├── linkedlist/          # reversal, cycle detection, merging, cloning
+├── math/                # number theory, combinatorics, arithmetic
+├── quicksort/           # quickselect, partitioning, order statistics
+├── sliding_window/      # fixed/variable windows, monotonic deques
+├── stack/               # monotonic stacks, expression evaluation
+├── string/              # KMP, Z-algorithm, rolling hashes, palindromes
+├── tree/                # BST, segment trees, Fenwick trees, traversals
+└── trie/                # prefix trees and word search automata
 ```
 
-## Chapter mapping
+## Multi-Language Alignment
 
-Every book chapter cites its source files at the top. For example, Chapter 1 cites `src/main/kotlin/binarysearch/KokoEatingBanana.kt` for the Koko section. This lets you:
-
-- open the exact file the book is explaining,
-- run it with your own test harness,
-- diff your own solution against the repo's.
-
-## How the multi-language code was produced
-
-1. **Kotlin** — copied from the repository, verbatim (minor cosmetic cleanup only, e.g. removing the `package` line so each listing is self-contained).
-2. **Java / C++ / Python / Rust** — fresh translations written for this book with the same algorithm, same complexity, same `@param`/`@return` contract, idiomatic to each language.
-
-Where the repository file contains a second, alternative solution (e.g. `FindKClosestElements` ships both a binary-search and a heap solution), the book presents **both**, since interviews love follow-ups of exactly this shape.
-
-## Typed Python
-
-"Typed Python" means annotations are always present:
-
-```python
-def minEatingSpeed(piles: list[int], h: int) -> int:
-```
-
-This is what the book shows everywhere. It costs nothing at runtime and it documents the contract the same way the Kotlin/Java/C++/Rust signatures do.
-
-## A note on the Kotlin sources
-
-The repository is a living training log, not a release artifact — some files contain scratch notes, TODOs, or experiments. The book's Kotlin listings present the *essence* of each file (the solution + its comments), and the *Dry Run* sections always describe the exact code shown, not a hypothetical version.
+1. **Kotlin:** Derived from the repository's reference implementations with self-contained signatures and explicit parameter documentation.
+2. **Java and C++20:** Structurally faithful translations preserving identical asymptotic bounds, overflow guards, and edge-case semantics.
+3. **Typed Python:** Annotated with PEP 484 type hints (`list[int]`, `dict[int, int]`, `Optional[ListNode]`) to keep contracts explicit without runtime overhead.
+4. **Rust (Idiomatic and LeetCode):** Every problem includes concise, idiomatic Rust. For pointer-linked structures (linked lists, trees, tries, and doubly-linked caches), the code tabs provide both a contiguous index-based arena implementation (`Vec<Node>` + `Option<usize>`) and the standard LeetCode `Option<Box<ListNode>>` / `Option<Rc<RefCell<TreeNode>>>` signature.

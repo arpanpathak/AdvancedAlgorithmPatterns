@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given `numJobs` jobs, `numWorkers` workers, and an adjacency list of *compatible* (job, worker) pairs, find the **maximum matching**: assign as many jobs as possible, each worker taking at most one job.
+Given `numJobs` jobs, `numWorkers` workers, and an adjacency list of compatible `(job, worker)` pairs, determine the **maximum cardinality matching**: assign as many jobs as possible such that each worker is assigned at most one job and each job is assigned to at most one compatible worker.
 
 - Constraints: small-to-medium bipartite graphs.
 
@@ -17,24 +17,53 @@ edges: (0,0), (0,1), (1,0), (2,1)
 Max matching = 2   (e.g., job 0 -> worker 0, job 2 -> worker 1; job 1 unmatched)
 ```
 
-## Intuition — "can this job be matched?" = "can we shuffle the existing matches?"
+<figure>
+<img src="../figures/ch17_maximum_bipartite_matching.svg" alt="Maximum Bipartite Matching diagram"/>
+</figure>
 
-For each job, try to find a worker. The core recursion `canMatch`:
+## Intuition: Augmenting Paths via Recursive Reassignment
 
-- if worker is **free** → take it;
-- if worker is **taken by another job** → try to *reassign that job elsewhere* (recursively); if that succeeds, the worker is freed and this job takes it.
+### Why the Baseline Fails
 
-This is the **augmenting path** of the [17.0](pattern-primer.md) engine, in matching clothing: each recursion is "follow the current match and see if the displaced job can find a new home." The `visited` array per job prevents infinite loops (a job never re-probes the same worker twice in one attempt).
+A greedy assignment that pairs each job with its first free compatible worker can get trapped in a suboptimal maximal matching. For edges `(0,0), (0,1), (1,0)`, assigning job `0` to worker `0` leaves job `1` with no free worker, yielding cardinality `1` even though reassigning job `0` to worker `1` unlocks cardinality `2`. Conversely, constructing a full unit-capacity residual matrix for Edmonds-Karp ([17.1](max-flow-edmonds-karp.md)) introduces $\Theta(V^2)$ space overhead unnecessary for unweighted bipartite graphs.
 
-**Why does trying every job once (in any order) suffice?** When `canMatch(job)` succeeds, the matching grew by one; when it fails, no augmenting path exists *from that job* — and since the matching only grows, retrying earlier jobs isn't needed. This is Kuhn's algorithm: $O(V \cdot E)$ worst case (V attempts × E edges each).
+### The Structural Invariant
 
-**The `match` array is the state:** `match[worker] = job` (or -1). The recursion *commits* a reassignment only when the whole chain succeeds (`match[worker] = job` inside the success branch) — no undo bookkeeping needed, because a failed attempt leaves the match array untouched.
+**Kuhn's algorithm** implements the augmenting-path principle from [17.0](pattern-primer.md) directly on the bipartite adjacency list via recursive DFS (`canMatch`). When attempting to match `job`:
 
-## Approach 1 — Max flow reduction
+1. If a compatible `worker` is free (`match[worker] < 0`), assign `match[worker] = job` and return `true`.
+2. If `worker` is currently assigned to an incumbent job `incumbent = match[worker]`, recursively test whether `canMatch(incumbent)` can relocate `incumbent` to an alternate worker along an alternating path of unmatched and matched edges. If relocation succeeds, reassign `match[worker] = job`.
 
-Model jobs/workers as a flow network (source -> jobs -> workers -> sink, capacity 1) and run [17.1](max-flow-edmonds-karp.md): correct, heavier machinery than needed.
+By **Berge's Lemma**, a matching is maximum if and only if no augmenting path exists. Because every successful call increases the matching size by 1 without ever unmatching a previously matched vertex, iterating over each job once in any order is guaranteed to reach the global maximum in $O(V \cdot E)$ time.
 
-## Approach 2 — Kuhn's augmenting path (the repo's version, optimal for bipartite)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Assigning `match[worker] = job` only *after* `canMatch(match[worker])` returns `true` ensures that any failed augmenting-path search leaves the `match` array completely untouched, eliminating explicit rollback logic.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Allocate a fresh `visited` array for each outer-loop `job` iteration, and mark `visited[worker] = true` *before* recursing into `canMatch(match[worker])`. Reusing `visited` across jobs skips valid augmenting paths, whereas omitting `visited` causes infinite recursion on alternating cycles.
+
+</div>
+
+### Intermediate State Progression (`edges = (0,0), (0,1), (1,0), (2,1)`)
+
+| Outer `job` | Search Path (`canMatch`) | Outcome | `match` (`[w0, w1, w2]`) | `result` |
+|-------------|--------------------------|---------|--------------------------|----------|
+| Init | - | - | `[-1, -1, -1]` | `0` |
+| `job = 0` | `w0` is free -> assign `0 -> w0` | matched | `[0, -1, -1]` | `1` |
+| `job = 1` | `w0` held by `0` -> recurse `canMatch(0)` -> `w1` free -> move `0 -> w1`, assign `1 -> w0` | augmented | `[1, 0, -1]` | `2` |
+| `job = 2` | `w1` held by `0` -> `canMatch(0)` tries `w0` -> `canMatch(1)` has only visited `w0` -> fail | unmatched | `[1, 0, -1]` | `2` |
+
+## Approach 1: Reduction to Maximum Flow
+
+The bipartite graph can be transformed into a unit-capacity flow network by introducing a supersource connected to all jobs and a supersink connected from all workers, then invoking Edmonds-Karp ([17.1](max-flow-edmonds-karp.md)). While exact, this reduction introduces unnecessary residual-matrix overhead for unweighted matching.
+
+## Approach 2: Kuhn's Augmenting-Path Algorithm (Optimal for Bipartite Graphs)
 
 ```kotlin
 class BipartiteMatching(private val numJobs: Int, private val numWorkers: Int) {
@@ -204,13 +233,13 @@ impl Solution {
     /// @param workers number of workers
     /// @return        maximum number of jobs that can be matched
     pub fn max_matching(adj: Vec<Vec<usize>>, workers: usize) -> i32 {
-        fn can_match(job: usize, adj: &Vec<Vec<usize>>, visited: &mut Vec<bool>, match: &mut Vec<i32>) -> bool {
+        fn can_match(job: usize, adj: &[Vec<usize>], visited: &mut [bool], matched: &mut [i32]) -> bool {
             for &worker in &adj[job] {
                 if !visited[worker] {
                     visited[worker] = true;
                     // free worker, or the incumbent job can be reassigned
-                    if match[worker] == -1 || can_match(match[worker] as usize, adj, visited, match) {
-                        match[worker] = job as i32;
+                    if matched[worker] == -1 || can_match(matched[worker] as usize, adj, visited, matched) {
+                        matched[worker] = job as i32;
                         return true;
                     }
                 }
@@ -218,11 +247,11 @@ impl Solution {
             false
         }
 
-        let mut match = vec![-1i32; workers];
+        let mut matched = vec![-1i32; workers];
         let mut result = 0;
         for job in 0..adj.len() {
             let mut visited = vec![false; workers];
-            if can_match(job, &adj, &mut visited, &mut match) {
+            if can_match(job, &adj, &mut visited, &mut matched) {
                 result += 1;
             }
         }
@@ -248,17 +277,17 @@ job 2: try worker 1 (taken by job 0) -> visited[1]=true; recurse canMatch(job 0)
 matching = 2 ✓
 ```
 
-The chain reaction at job 2 is the algorithm's heart: worker 1 is occupied, so the search tries to *move* the incumbent (job 0) — which needs job 1's worker, which has no alternative — and the whole chain fails, so no reassignment is committed. A failed `canMatch` leaves `match` untouched; only a fully successful chain writes.
+The chain of recursive calls during the attempt for job 2 demonstrates the core mechanism of the algorithm: because worker 1 is occupied by job 0, the search attempts to relocate job 0 to worker 0, which in turn requires relocating job 1. Since job 1 has no unvisited compatible workers, the entire alternating path fails and unwinds without modifying `match`. Assignments are committed only along paths that terminate at a genuinely free worker.
 
 ## Complexity
 
-**Time.** V job attempts × E edges each:
+**Time.** Each of the $V$ job attempts explores at most $E$ edges:
 
 $$
 T(V, E) = O(VE)
 $$
 
-**Space.** The match array + recursion:
+**Space.** Storing the `match` array, the `visited` array, and the recursion stack requires linear space in the number of vertices:
 
 $$
 S = O(V)
@@ -266,6 +295,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Max Flow formulation** — add source/sink with unit capacities and run [17.1](max-flow-edmonds-karp.md): the same answer, heavier machinery (useful when *weights* enter, i.e., max-weight matching).
-- **Course Schedule-style conflicts** — bipartite matching is the "assign without conflicts" engine behind scheduling, seating, and pairing problems.
-- **Interview follow-up:** "Why does one attempt per job suffice?" If `canMatch(job)` fails, no augmenting path starts at `job` — and since later matches only *reassign*, never un-match, a failed job can never become matchable later. Hence a single pass over jobs (with fresh `visited` per attempt) finds the maximum.
+- **Maximum Flow formulation:** Adding a source and sink with unit capacities and running Edmonds-Karp ([17.1](max-flow-edmonds-karp.md)) produces the same cardinality matching and generalizes naturally when edge weights or capacities are introduced (such as minimum-cost maximum-weight matching).
+- **Conflict-free assignment problems:** Bipartite matching serves as the underlying model for scheduling, resource allocation, seating constraints, and task-pairing problems where elements from two disjoint sets must be paired without conflict.
+- **Interview follow-up:** When asked why a single pass over all jobs suffices, explain that if `canMatch(job)` fails, no augmenting path starts at that job. Because subsequent iterations only reassign existing matched vertices and never reduce the set of matched vertices, a failed job can never become matchable later. Therefore, a single pass with a fresh `visited` array per job is guaranteed to compute a maximum matching.

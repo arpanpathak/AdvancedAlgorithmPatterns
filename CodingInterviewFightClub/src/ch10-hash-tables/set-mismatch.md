@@ -5,9 +5,9 @@
 
 ## The Problem
 
-An array 1..n with one duplicated (replacing one missing). Return `[duplicate, missing]`.
+Given an integer array `nums` of length $n$ that originally contained every integer from $1$ to $n$ exactly once, one value was duplicated and replaced another value that is now missing. Return `[duplicate, missing]`.
 
-- Constraints: n ≤ 10⁴.
+- Constraints: $2 \le n \le 10^4$.
 
 ## Examples
 
@@ -15,9 +15,41 @@ An array 1..n with one duplicated (replacing one missing). Return `[duplicate, m
 Input:  nums = [1,2,2,4]   -> Output: [2,3]
 ```
 
-## Intuition — find the duplicate by set; the missing falls out of sums
+<figure>
+<img src="../figures/ch10_set_mismatch.svg" alt="Set Mismatch diagram"/>
+</figure>
 
-`expectedSum = n(n+1)/2`; `actualSum` includes the duplicate in place of the missing:
+## Intuition: Finding the Duplicate by Set and the Missing Value by Arithmetic
+
+Comparing every pair of elements to locate the duplicate and scanning the range $1 \dots n$ for the absent integer takes $O(n^2)$ time. Sorting the array reduces this cost to $O(n \log n)$ time but mutates input order and still exceeds the linear lower bound. Building a frequency array over $1 \dots n$ achieves $O(n)$ time, yet requires a second linear pass to locate the entries with counts $2$ and $0$.
+
+Let $d$ denote the duplicated integer and $m$ denote the missing integer in an array of length $n$ whose uncorrupted multiset is $\{1, 2, \dots, n\}$. The sum of the complete range is $S_{\text{expected}} = \frac{n(n + 1)}{2}$, whereas the observed array sum satisfies $S_{\text{actual}} = S_{\text{expected}} + d - m$. Rearranging yields the exact identity $m = S_{\text{expected}} - (S_{\text{actual}} - d)$. Identifying $d$ with a hash set while accumulating $S_{\text{actual}}$ in a single pass therefore determines $m$ algebraically without a second traversal.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+The observed sum satisfies $S_{\text{actual}} = \frac{n(n + 1)}{2} + d - m$. Once a single hash-set pass identifies the duplicate $d$ and computes $S_{\text{actual}}$, subtracting $d$ recovers the sum of distinct present values, and $m = S_{\text{expected}} - (S_{\text{actual}} - d)$ yields the missing integer in $O(1)$ arithmetic.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Overflow boundary</span>
+
+For $n \le 10^4$, the Gaussian sum $\frac{n(n + 1)}{2} \le 5.0005 \times 10^7$ fits safely within a 32-bit signed integer. When $n$ exceeds $65\,535$, the product $n(n + 1)$ overflows 32-bit signed arithmetic and requires 64-bit accumulators (`long` in Java, `long long` in C++, `i64` in Rust).
+
+</div>
+
+Tracing `nums = [1, 2, 2, 4]` ($n = 4$, `expectedSum = 10`) illustrates how both quantities emerge in one sweep:
+
+| Step | `num` | `seen.add(num)` | `seen` | `duplicate` | `actualSum` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Init | `-` | `-` | `{}` | `-1` | `0` |
+| 1 | `1` | `true` | `{1}` | `-1` | `1` |
+| 2 | `2` | `true` | `{1, 2}` | `-1` | `3` |
+| 3 | `2` | `false` | `{1, 2}` | `2` | `5` |
+| 4 | `4` | `true` | `{1, 2, 4}` | `2` | `9` |
+
+After the loop terminates, `missing = 10 - (9 - 2) = 3`, producing `[2, 3]`:
 
 ```kotlin
 val seen = mutableSetOf<Int>()
@@ -35,13 +67,13 @@ val missing = expectedSum - (actualSum - duplicate)
 return intArrayOf(duplicate, missing)
 ```
 
-**Why the arithmetic?** `actualSum - duplicate` = the sum of the *distinct* elements = `expectedSum - missing`. One subtraction recovers the missing value — the [3.18](../ch03-arrays/remove-duplicates-from-sorted-array.md) set + the [10.8](subarray-sum-equals-k.md) sum identity.
+**Why the arithmetic holds.** Subtracting `duplicate` from `actualSum` yields the sum of the *distinct* elements present in `nums`, which equals `expectedSum - missing`. A single subtraction therefore recovers `missing`, combining the duplicate-tracking set from [3.18](../ch03-arrays/remove-duplicates-from-sorted-array.md) with the sum identity used in [10.8](subarray-sum-equals-k.md).
 
-## Approach 1 — Count array (O(n) space)
+## Approach 1: Count Array ($O(n)$ Space)
 
-Frequency table, scan for 2 and 0: the straightforward version.
+Build a frequency table over $1 \dots n$, then scan it to locate the value with count $2$ (the duplicate) and the value with count $0$ (the missing integer). This method is straightforward and runs in linear time, but requires a second pass over the frequency array.
 
-## Approach 2 — Set + sum arithmetic (the repo's version, optimal)
+## Approach 2: Set and Sum Arithmetic (Optimal)
 
 ```kotlin
 class SetMismatch {
@@ -152,12 +184,14 @@ impl Solution {
     /// @return     [duplicate, missing]
     pub fn find_error_nums(nums: Vec<i32>) -> Vec<i32> {
         let n = nums.len() as i64;
-        let mut seen: HashSet<i32> = HashSet::new();
+        let mut seen = HashSet::with_capacity(nums.len());
         let mut duplicate = -1;
-        let mut actual_sum: i64 = 0;
+        let mut actual_sum = 0_i64;
 
         for &num in &nums {
-            if !seen.insert(num) { duplicate = num; }
+            if !seen.insert(num) {
+                duplicate = num;
+            }
             actual_sum += num as i64;
         }
 
@@ -168,7 +202,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1,2,2,4]`.
 
@@ -180,20 +214,20 @@ Output: [2,3] ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One pass over the input array:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The set:
+**Space.** The hash set (or boolean lookup table) of seen elements:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Find The Duplicate Number** ([4.5](../ch04-linked-lists/find-the-duplicate-number.md)) — the cycle version.
-- **First Missing Positive** ([10.10](first-missing-positive.md)) — the index-marking family.
-- **Interview follow-up:** "Why does `expected - (actual - duplicate)` recover the missing?" The actual sum contains the duplicate once too many and the missing zero times — subtracting the duplicate restores the *distinct* sum, whose deficit from expected is exactly the missing value.
+- **Find The Duplicate Number** ([4.5](../ch04-linked-lists/find-the-duplicate-number.md)): detects the duplicate in $O(1)$ space via cycle detection.
+- **First Missing Positive** ([10.10](first-missing-positive.md)): belongs to the in-place index-marking family.
+- **Interview follow-up:** "Why does `expected - (actual - duplicate)` recover the missing value?" The actual sum contains the duplicate twice and the missing value zero times. Subtracting the duplicate restores the sum of distinct elements present in the array, whose deficit relative to `expected` is equal to the missing integer.

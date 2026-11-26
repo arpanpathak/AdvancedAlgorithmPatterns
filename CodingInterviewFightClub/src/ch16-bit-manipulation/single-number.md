@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Every element appears **twice** except one. Find that single element.
+Given a non-empty array of integers `nums` where every element appears **twice** except for one element that appears once, return that single element.
 
-- Constraints: $1 \le n \le 3 \times 10^4$; linear time and **constant extra space** required.
+- Constraints: $1 \le n \le 3 \times 10^4$; linear time and **constant auxiliary space** required.
 
 ## Examples
 
@@ -16,15 +16,25 @@ Input:  nums = [2,2,1]         -> Output: 1
 Input:  nums = [4,1,2,1,2]     -> Output: 4
 ```
 
-## Intuition — XOR everything; pairs vanish, the singleton survives
+<figure>
+<img src="../figures/ch16_single_number.svg" alt="Single Number diagram"/>
+</figure>
 
-The identity from the [primer](pattern-primer.md):
+## Intuition: Algebraic Pair Cancellation with XOR
+
+### Why the Baseline Fails
+
+A hash map or hash set counts element frequencies in $O(n)$ time, but it stores up to $\lceil n / 2 \rceil$ distinct keys in memory, violating the $O(1)$ auxiliary space requirement. Sorting the array in place groups duplicates adjacently in $O(1)$ extra space (for heapsort), but it requires $O(n \log n)$ time and mutates the input array.
+
+### The Mathematical Invariant
+
+Bitwise XOR ($\oplus$) forms an abelian group over fixed-width integers with identity element $0$ and every element acting as its own inverse:
 
 $$
-x \oplus x = 0, \qquad x \oplus 0 = x
+x \oplus x = 0, \qquad x \oplus 0 = x, \qquad x \oplus y = y \oplus x, \qquad (x \oplus y) \oplus z = x \oplus (y \oplus z)
 $$
 
-XOR is commutative and associative, so XORing the whole array cancels every pair and leaves exactly the element that appears once:
+Because XOR is both commutative and associative, folding XOR across the entire array allows every matching pair to be conceptually regrouped adjacent to itself regardless of how elements are interleaved in memory. Every pair cancels to $0$, leaving the sole unpaired element intact:
 
 ```
 xorSum = 0
@@ -32,15 +42,31 @@ for num in nums: xorSum = xorSum xor num
 return xorSum
 ```
 
-**Why is this the "constant space" answer the problem demands?** A hash-map approach needs $O(n)$ space; sorting needs $O(n \log n)$ time (and mutates). XOR is $O(n)$ time, $O(1)$ space, no mutation — it *is* the constraint-aware answer. The "pair cancellation" phrasing is the one to say out loud.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why does it work with interleaved pairs?** `[4,1,2,1,2]`: `4⊕1⊕2⊕1⊕2` — associativity lets us regroup as `4 ⊕ (1⊕1) ⊕ (2⊕2) = 4 ⊕ 0 ⊕ 0 = 4`. The order never matters.
+XOR accumulates the modulo-2 parity of every bit position simultaneously across all 32 bits in a single register. Any integer occurring an even number of times contributes 0 to every bit's parity, so the accumulator converges to the unique odd-multiplicity element in $O(n)$ time and $O(1)$ space.
 
-## Approach 1 — Hash map / set (O(n) space)
+</div>
 
-Count or collect-and-remove: correct, but violates the constant-space requirement.
+### Intermediate State Progression (`nums = [4, 1, 2, 1, 2]`)
 
-## Approach 2 — XOR everything (the repo's version, optimal)
+| Step | Element (`num`) | Binary (`num`) | Accumulator (`xorSum`) | Binary (`xorSum`) | Active Unpaired Set |
+|------|-----------------|----------------|------------------------|-------------------|---------------------|
+| Init | - | - | `0` | `000` | $\emptyset$ |
+| 1 | `4` | `100` | `0 ^ 4 = 4` | `100` | $\{4\}$ |
+| 2 | `1` | `001` | `4 ^ 1 = 5` | `101` | $\{4, 1\}$ |
+| 3 | `2` | `010` | `5 ^ 2 = 7` | `111` | $\{4, 1, 2\}$ |
+| 4 | `1` | `001` | `7 ^ 1 = 6` | `110` | $\{4, 2\}$ (pair `1` cancelled) |
+| 5 | `2` | `010` | `6 ^ 2 = 4` | `100` | $\{4\}$ (pair `2` cancelled) |
+
+Although intermediate values (`5`, `7`, `6`) do not equal any input element, the accumulator always encodes the exact XOR of the currently unpaired elements.
+
+## Approach 1: Hash Map or Set ($O(n)$ Space)
+
+Tracking frequencies or inserting and removing elements in a hash set finds the unique element in $O(n)$ time, but violates the $O(1)$ auxiliary space constraint.
+
+## Approach 2: XOR Accumulation (Optimal)
 
 ```kotlin
 class SingleNumber {
@@ -104,12 +130,12 @@ impl Solution {
     /// @param nums every element appears twice except one
     /// @return     the element that appears once
     pub fn single_number(nums: Vec<i32>) -> i32 {
-        nums.iter().fold(0, |acc, x| acc ^ x)   // pairs cancel, singleton survives
+        nums.into_iter().fold(0, |acc, x| acc ^ x) // pairs cancel, singleton survives
     }
 }
 ```
 
-## Reading the code — what's actually happening
+## Step-by-Step Analysis
 
 ```kotlin
 var xorSum = 0
@@ -117,16 +143,14 @@ nums.forEach { xorSum = xorSum xor it }
 return xorSum
 ```
 
-Follow the single variable through the array:
+- **Identity initialization (`xorSum = 0`):** Zero is the additive identity for XOR ($0 \oplus x = x$), so the first element is stored unaltered.
+- **Pair cancellation (`xorSum = xorSum xor it`):** Because $x \oplus x = 0$, every value appearing twice cancels its own bit contributions without explicit tracking or removal structures.
+- **Order independence:** Commutativity and associativity guarantee that $4 \oplus 1 \oplus 2 \oplus 1 \oplus 2 = 4 \oplus (1 \oplus 1) \oplus (2 \oplus 2) = 4$. Any value with even multiplicity cancels to 0, while the sole value with odd multiplicity remains.
+- **Constant state:** A single integer accumulator captures the entire parity state across all bit positions simultaneously, converging to the unique element regardless of how pairs are distributed.
 
-- **`xorSum` starts at 0.** Zero is the perfect neutral element: XORing it with anything leaves that thing unchanged (`0 ⊕ x = x`), so the first element just lands in the accumulator untouched.
-- **Each element gets XORed in.** The magic is what XOR does to *pairs*: `x ⊕ x = 0`. So the moment a number meets its twin, both vanish from the accumulator — not by being "removed" (there's no removal, no bookkeeping), but by algebraically cancelling out.
-- **Order is irrelevant.** XOR is commutative and associative, so `4 ⊕ 1 ⊕ 2 ⊕ 1 ⊕ 2` is the same as `4 ⊕ (1 ⊕ 1) ⊕ (2 ⊕ 2) = 4 ⊕ 0 ⊕ 0 = 4`. The singletons that appear an odd number of times are exactly the ones that survive; everything else self-destructs.
-- **One variable holds the entire answer.** That's the deep point behind the "constant space" requirement — the accumulator *is* the state, and it converges to the singleton the same way no matter how the pairs are scattered.
+Because XOR performs bitwise addition modulo 2 without carries, identical values cancel each other in place until only the unpaired element remains.
 
-If it helps, think of XOR as "addition without carrying": adding 1 + 1 normally gives 2, but XOR gives 0 — two identical copies wipe each other out. The loop is just letting every pair cancel in place until only the unpaired element is left standing.
-
-## Dry run
+## Dry Run
 
 **Input:** `nums = [4,1,2,1,2]`.
 
@@ -141,25 +165,25 @@ xor = 0
 Output: 4 ✓
 ```
 
-The intermediate values look like noise, but associativity is the proof: regrouping as `4 ⊕ (1⊕1) ⊕ (2⊕2) = 4 ⊕ 0 ⊕ 0 = 4` shows exactly why the answer emerges. XOR as "addition without carries" is why the pairs vanish regardless of interleaving.
+Although intermediate values fluctuate, associativity guarantees that the paired terms cancel ($4 \oplus (1 \oplus 1) \oplus (2 \oplus 2) = 4$) regardless of interleaving.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** A single linear pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** One variable:
+**Space.** One scalar accumulator:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Single Number II** — every element appears *three* times except one: the bit-level counting version (count each bit mod 3) — the "XOR generalizes to modular counting" insight.
-- **Single Number III** ([16.4](single-number-iii.md)) — two singletons: XOR + lowbit split.
-- **Missing Number** — XOR the array with all indices: the missing value emerges from the same cancellation.
-- **Interview follow-up:** "Why does this satisfy the constant-space requirement when a hash map doesn't?" The XOR accumulates the answer *in place* — one integer holds the entire state, because pair cancellation needs no bookkeeping about which elements were seen. The problem's space constraint is the giveaway that a bit-level identity (not a data structure) is the intended solution.
+- **Single Number II:** Every element appears three times except one, solved by accumulating per-bit counts modulo 3.
+- **Single Number III** ([16.4](single-number-iii.md)): Two unique elements, solved by XOR followed by a lowbit partition.
+- **Missing Number:** Computing the XOR of all array elements together with all indices $0 \dots n$ cancels present values and isolates the missing integer.
+- **Interview follow-up:** "Why does XOR satisfy the constant-space requirement when a hash map does not?" A hash map must store every unseen element until its duplicate arrives, requiring $O(n)$ memory. XOR encodes the bitwise parity of all elements seen so far inside a single integer register, cancelling duplicates algebraically with $O(1)$ space.

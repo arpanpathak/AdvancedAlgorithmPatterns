@@ -1,11 +1,11 @@
 # 2.5 Unbounded Knapsack
 
 > **Source:** [`src/main/kotlin/dynamic_programming/UnboundedKnapsack.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/dynamic_programming/UnboundedKnapsack.kt)
-> **Pattern:** capacity-state DP (forward pass) · **Variant page — the one-line difference**
+> **Pattern:** capacity-state DP (forward pass) · **Variant page: loop-direction contrast**
 
 ## The Problem
 
-Same knapsack as [2.4](zero-one-knapsack.md), except each item can be taken **any number of times**. Maximize total value with total weight ≤ `capacity`.
+This problem matches the 0/1 Knapsack formulation ([2.4](zero-one-knapsack.md)), except each item may be selected **any number of times**. Maximize the total value of selected items subject to total weight at most `capacity`.
 
 ## Examples
 
@@ -19,9 +19,27 @@ Output: 100
 Explanation: 100 × item 1 = 100 value beats 2 × item 2 = 60.
 ```
 
-## Intuition — forwards instead of backwards
+<figure>
+<img src="../figures/ch02_unbounded_knapsack.svg" alt="Unbounded Knapsack diagram"/>
+</figure>
 
-Compare the two recurrences side by side:
+## Intuition: ascending instead of descending capacity iteration
+
+### Why Exhaustive Search and Greedy Selection Fail
+
+Because each item $i$ of weight $w_i$ can be selected any integer number of times from $0$ up to $\lfloor W / w_i \rfloor$, enumerating all valid multiplicity vectors $(k_1, \dots, k_n)$ requires $\prod_{i=1}^n (\lfloor W / w_i \rfloor + 1)$ combinations in the worst case, which grows exponentially in $n$.
+
+Greedy selection by maximum value-to-weight density $v_i / w_i$ also fails under integer weights because indivisible items can leave unused slack. Consider `items = [(w=6, v=30), (w=5, v=24)]` with `capacity = 10`. Item 1 has density $5.0$, which exceeds item 2's density of $4.8$. Greedy selection picks one copy of item 1 for value $30$, leaving $4$ units of capacity that cannot fit either item. Taking two copies of item 2 fills the capacity completely and achieves value $48$.
+
+### Optimal Substructure and the Forward-Scan Invariant
+
+In the full 2-D formulation, let $dp[i][c]$ denote the maximum value achievable using unlimited copies of the first $i$ items within capacity $c$. At item $i$, skipping it reads row $i - 1$, whereas taking one copy of it leaves item $i$ still available for further selection, so the take branch reads **row $i$ itself** at capacity $c - w_i$:
+
+$$
+dp[i][c] = \max\!\big(\underbrace{dp[i-1][c]}_{\text{skip } i}, \underbrace{dp[i][c - w_i] + v_i}_{\text{take } i \text{ (reusable)}}\big)
+$$
+
+Compare the 1-D compressed recurrences for 0/1 and unbounded knapsack side by side:
 
 $$
 \text{0/1: } dp[c] = \max(dp[c],\; dp[c - w] + v) \quad \text{with } c \text{ descending}
@@ -31,16 +49,35 @@ $$
 \text{unbounded: } dp[c] = \max(dp[c],\; dp[c - w] + v) \quad \text{with } c \text{ ascending}
 $$
 
-Same formula — **only the loop direction changes**. Here's the reasoning in one sentence:
+The update equation is identical; *only* the loop direction changes:
 
-- **Descending** means `dp[c - w]` was computed *before* the current item touched it → it reflects "previous items only" → the current item can appear **at most once** in any combination (0/1).
-- **Ascending** means `dp[c - w]` may already include the *current* item (since `c - w < c` was visited earlier in this same loop) → the current item can appear **multiple times** (unbounded).
+- **Descending iteration** ensures `dp[c - w]` has not yet been updated by the current item, so it reflects row $i - 1$ (previous items only). The current item can appear **at most once** in any selection (0/1 semantics).
+- **Ascending iteration** allows `dp[c - w]` to already reflect row $i$ (one or more copies of the current item) because `c - w < c` was updated earlier in the same loop. The current item can appear **multiple times** (unbounded semantics).
 
-In the unbounded loop, when we compute `dp[15]` for an item of weight 5, the `dp[10]` it reads may itself have been built from two copies of this item — so `dp[15]` can represent three copies. The forward pass literally lets items "stack on themselves," which is exactly the unbounded semantics.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+Reversing the 1-D capacity sweep from descending to ascending transforms the transition dependency from <code>dp[i - 1][c - w]</code> to <code>dp[i][c - w]</code>. A single forward pass encodes arbitrary item multiplicity in <code>O(nW)</code> time, avoiding an explicit inner loop over copy counts <code>k = 1, 2, ..., floor(c / w)</code> that would degrade time complexity to <code>O(nW^2)</code>.
+</div>
 
-**Why this is the right formulation (not "loop items inside capacities"):** a naive unbounded DP might try "for each item, for each count k, ..." — that's $O(nW \cdot W/k)$ and wrong-headed. The forward capacity loop is the *same* $O(nW)$ as 0/1. The only cost is mental: you must remember which direction means which.
+In the unbounded loop, when computing `dp[15]` for an item of weight $5$, the value `dp[10]` read during the transition may already incorporate two copies of that item, so `dp[15]` can incorporate three copies. The forward pass propagates repeated reuse of each item across the entire capacity axis in one linear sweep.
 
-## Approach — forward-pass capacity DP (optimal)
+### State Progression Table
+
+For `items = [(w=5, v=10), (w=10, v=30), (w=15, v=20)]` and `capacity = 30`, the rolling array evolves across multiples of 5 as follows:
+
+| Pass | Item `(w, v)` | `dp[0]` | `dp[5]` | `dp[10]` | `dp[15]` | `dp[20]` | `dp[25]` | `dp[30]` | Multiplicity Effect |
+|---|---|---|---|---|---|---|---|---|---|
+| Init | none | 0 | 0 | 0 | 0 | 0 | 0 | 0 | Base state |
+| Pass 1 | `(5, 10)` | 0 | **10** | **20** | **30** | **40** | **50** | **60** | Stacks 1 to 6 copies of item 1 |
+| Pass 2 | `(10, 30)` | 0 | 10 | **30** | **40** | **60** | **70** | **90** | `dp[30]` reads updated `dp[20]=60` (3 copies) |
+| Pass 3 | `(15, 20)` | 0 | 10 | 30 | 40 | 60 | 70 | 90 | `dp[c-15]+20` never beats existing values |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+Every item weight must be strictly positive (<code>w &gt;= 1</code>); a zero-weight item with positive value would yield an unbounded (infinite) maximum and cause an infinite loop or repeated self-accumulation if not filtered. Starting the ascending loop at <code>c = w</code> prevents out-of-bounds reads at <code>dp[c - w]</code> and automatically ignores any item heavier than <code>capacity</code>.
+</div>
+
+## Approach: forward-pass capacity DP (optimal)
 
 ```kotlin
 /**
@@ -130,11 +167,11 @@ impl Solution {
     pub fn unbounded_knapsack(weights: Vec<i32>, values: Vec<i32>, capacity: i32) -> i32 {
         let cap = capacity as usize;
         let mut dp = vec![0i32; cap + 1];
-        for (w, v) in weights.iter().zip(values.iter()) {
-            let mut c = *w as usize;
-            while c <= cap {                     // ascending = unbounded semantics
-                dp[c] = dp[c].max(dp[c - *w as usize] + v);
-                c += 1;
+
+        for (&w, &v) in weights.iter().zip(&values) {
+            let w = w as usize;
+            for c in w..=cap { // ascending = unbounded semantics
+                dp[c] = dp[c].max(dp[c - w] + v);
             }
         }
         dp[cap]
@@ -142,28 +179,28 @@ impl Solution {
 }
 ```
 
-## Dry run — watch an item stack on itself
+## Dry run: tracing repeated item reuse
 
 **Input:** `weights = [5, 10, 15]`, `values = [10, 30, 20]`, `capacity = 30`.
 
-Trace just item 2 (`w=10, v=30`) in ascending order:
+Trace item 2 (`w = 10, v = 30`) in ascending capacity order:
 
 ```
 dp before item2: capacity 0..30  ->  all from item1 (w=5,v=10): dp = [0,0,0,0,0,10,10,10,10,10,20,20,...]
 c=10: dp[10] = max(20, dp[0]+30 = 30)                 = 30
 c=15: dp[15] = max(10, dp[5]+30 = 10+30 = 40)         = 40
-c=20: dp[20] = max(20, dp[10]+30 = 30+30 = 60)        = 60   <- TWO copies of item2!
-c=25: dp[25] = max(10, dp[15]+30 = 40+30 = 70)        = 70   <- item2 + item2-ish mix
-c=30: dp[30] = max(20, dp[20]+30 = 60+30 = 90)        = 90   <- THREE copies: 30+30+30
+c=20: dp[20] = max(20, dp[10]+30 = 30+30 = 60)        = 60   <- two copies of item2
+c=25: dp[25] = max(10, dp[15]+30 = 40+30 = 70)        = 70   <- two copies of item2 + one copy of item1
+c=30: dp[30] = max(20, dp[20]+30 = 60+30 = 90)        = 90   <- three copies: 30+30+30
 ```
 
-The `dp[20]` read at `c=30` already contains two copies of item 2 (it was computed earlier in *this same loop* at `c=20`). That's the stacking. In the 0/1 descending version, `dp[20]` would still be the item-1 value, and `dp[30]` would cap at `max(20, 30+20)=50`-ish — no stacking.
+The entry `dp[20]` read at `c = 30` already contains two copies of item 2 because it was updated earlier in the same loop at `c = 20`. In the 0/1 descending variant, `dp[20]` would still hold the value from item 1 only, preventing reuse of item 2.
 
-Full table after all items: `dp[30] = 90` (three copies of item 2). With `capacity = 100`: `dp[100] = 300` (ten copies), matching the example.
+After processing all items, `dp[30] = 90` (three copies of item 2). For `capacity = 100`, `dp[100] = 300` (ten copies), matching the example.
 
 ## Complexity
 
-**Time.** Same shape as 0/1:
+**Time.** One pass over capacity per item, identical to 0/1 Knapsack:
 
 $$
 T(n, W) = O(nW)
@@ -171,9 +208,9 @@ $$
 
 **Space.** $O(W)$.
 
-## Variants & follow-ups
+## Variants and follow-ups
 
-- **[2.4](zero-one-knapsack.md)** — the twin; the loop-direction contrast is the single most asked "do you actually understand it?" question in knapsack interviews.
-- **Coin Change** (`src/main/kotlin/array/dp/CoinChange.kt`) — unbounded knapsack with value = 1 per coin and "minimize coins to hit exact sum" instead of maximize.
-- **Coin Change II** (`src/main/kotlin/array/dp/CoinChange_II.kt`) — the *counting* version: `dp[c] += dp[c - coin]`, same forward loop.
-- **Interview follow-up:** "What if we also cap copies of item i at K_i?" That's *bounded* knapsack — binary-split the copies into $\log K_i$ pseudo-items, each with 0/1 semantics, giving $O(nW \log K)$. A great "where would you even start" question.
+- **0/1 Knapsack** ([2.4](zero-one-knapsack.md)): the single-use counterpart; the contrast in capacity loop direction is the defining structural difference between the two formulations.
+- **Coin Change** ([`src/main/kotlin/array/dp/CoinChange.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/dp/CoinChange.kt)): unbounded knapsack minimizing coin count to reach an exact target sum.
+- **Coin Change II** ([`src/main/kotlin/array/dp/CoinChange_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/dp/CoinChange_II.kt)): the counting variant (`dp[c] += dp[c - coin]`) using the same ascending loop.
+- **Follow-up question:** "How is the problem solved when each item $i$ has an upper bound of $K_i$ copies?" This is the *bounded* knapsack problem. Binary-splitting $K_i$ into $O(\log K_i)$ power-of-two bundles reduces it to 0/1 Knapsack in $O(nW \log K)$ time.

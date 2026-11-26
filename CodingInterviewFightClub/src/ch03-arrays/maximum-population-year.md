@@ -1,13 +1,13 @@
 # 3.51 Maximum Population Year
 
-> **Source**: [`src/main/kotlin/array/sweepline/MaximumPopulationYear.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/sweepline/MaximumPopulationYear.kt)
-> **Pattern**: difference map sweep · **Core page**
+> **Source:** [`src/main/kotlin/array/sweepline/MaximumPopulationYear.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/sweepline/MaximumPopulationYear.kt)
+> **Pattern:** difference map sweep · **Core page**
 
 ## The Problem
 
-The **earliest** year with the max alive population (birth year ≤ year < death).
+Given a two-dimensional integer array `logs` where `logs[i] = [birth_i, death_i]` records the birth and death years of person $i$, return the **earliest** year with the maximum alive population. A person is counted as alive in year $y$ if and only if $\text{birth}_i \le y < \text{death}_i$.
 
-- Constraints: years in [1950, 2050].
+- Constraints: all years lie within $[1950, 2050]$.
 
 ## Examples
 
@@ -15,7 +15,15 @@ The **earliest** year with the max alive population (birth year ≤ year < death
 Input:  logs = [[1993,1999],[2000,2010]]   -> Output: 1993
 ```
 
-## Intuition — the [11.21](../ch11-greedy/car-pooling.md) difference sweep over years
+<figure>
+<img src="../figures/ch03_maximum_population_year.svg" alt="Maximum Population Year diagram"/>
+</figure>
+
+## Intuition: Sweep-Line Difference Accumulation
+
+A direct counting baseline iterates over every year $y \in [1950, 2050]$ and scans all $n$ lifespan records to count how many satisfy $\text{birth}_i \le y < \text{death}_i$, requiring $O(n \cdot Y)$ time where $Y$ is the width of the year domain. Updating every individual year inside each person's lifespan interval incurs the same $O(n \cdot Y)$ cost, which degrades rapidly if the year span expands.
+
+Applying the difference-sweep technique from [11.21](../ch11-greedy/car-pooling.md) reduces each lifespan interval $[\text{birth}_i, \text{death}_i)$ to two constant-time endpoint events: a $+1$ entry delta at $\text{birth}_i$ and a $-1$ exit delta at $\text{death}_i$. Because a person's contribution to the population is $+1$ for every year from $\text{birth}_i$ through $\text{death}_i - 1$ and $0$ thereafter, the prefix sum of all deltas up to year $y$, namely $\sum_{t \le y} \text{deltas}[t]$, equals the exact alive population in year $y$. Sweeping chronologically from `minYear` to `maxYear` reconstructs every year's population in a single pass, and updating `resultYear` only when `population > maxPopulation` guarantees that ties retain the earliest peak year.
 
 ```kotlin
 val deltas = mutableMapOf<Int, Int>()
@@ -40,7 +48,34 @@ for (year in minYear..maxYear) {
 return resultYear
 ```
 
-## Approach 1 — Difference map (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Representing each half-open interval $[\text{birth}_i, \text{death}_i)$ by two endpoint deltas ($+1$ at <code>birth</code>, $-1$ at <code>death</code>) converts $n$ range increments into $2n$ point updates. A single chronological prefix-sum sweep then recovers the exact population at every year in $O(n + Y)$ time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Because a person is alive in year $y$ if and only if $\text{birth}_i \le y &lt; \text{death}_i$, the interval is half-open on the right and the decrement must occur at <code>death</code> rather than <code>death + 1</code>. When one person dies and another is born in the same year $y$, their $-1$ and $+1$ deltas combine into the exact net change at year $y$ before the peak comparison runs. Finally, the comparison must be strict (<code>population &gt; maxPopulation</code>) so that later years matching the same maximum do not overwrite the earliest peak year.
+
+</div>
+
+### State Progression Trace
+
+Consider `logs = [[1993, 1999], [2000, 2010]]`, which produces endpoint deltas `{1993: +1, 1999: -1, 2000: +1, 2010: -1}`:
+
+| Year | `deltas[year]` | Running `population` | `maxPopulation` | `resultYear` | Update Reason |
+| :---: | :---: | :---: | :---: | :---: | :--- |
+| `1993` | `+1` | `1` | `1` | `1993` | `1 > 0`: new maximum |
+| `1994..1998` | `0` | `1` | `1` | `1993` | Tie; retain earliest year |
+| `1999` | `-1` | `0` | `1` | `1993` | First person exits at death year |
+| `2000` | `+1` | `1` | `1` | `1993` | `1 > 1` is false; retain `1993` |
+| `2001..2009` | `0` | `1` | `1` | `1993` | Tie; retain earliest year |
+| `2010` | `-1` | `0` | `1` | `1993` | Second person exits at death year |
+
+## Approach 1: Difference Map Sweep (Reference Implementation, Optimal)
 
 ```kotlin
 class MaximumPopulationYear {
@@ -177,31 +212,34 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `logs = [[1993,1999],[2000,2010]]`.
 
 ```
-deltas: 1993:+1, 1999:-1, 2000:+1, 2010:-1.
-sweep: 1993: 1 (best).  1994-1998: 1.  1999: 0.  2000: 1.
-Output: 1993 ✓ (first year reaching the peak)
+deltas: 1993:+1, 1999:-1, 2000:+1, 2010:-1
+sweep:  1993 -> pop=1 (new max, resultYear=1993)
+        1994..1998 -> pop=1
+        1999 -> pop=0
+        2000 -> pop=1 (tie, not > 1, resultYear remains 1993)
+Output: 1993
 ```
 
 ## Complexity
 
-**Time.** Years range:
+**Time.** Processing $n$ log entries and sweeping across the bounded $101$-year domain $[1950, 2050]$ runs in $O(n + 101)$ time; for a fixed input count over the bounded year span, the sweep itself is constant:
 
 $$
 T = O(101) = O(1)
 $$
 
-**Space.** The delta array:
+**Space.** The difference map or fixed-size delta array stores at most one entry per year in the bounded domain:
 
 $$
 S = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Car Pooling** ([11.21](../ch11-greedy/car-pooling.md)) — the identical difference sweep.
-- **Interview follow-up:** "Why `< death` (not ≤)?" A person alive in year y must satisfy `birth ≤ y < death` — the death year decrements *at* death, excluding it from the population.
+- **Car Pooling** ([11.21](../ch11-greedy/car-pooling.md)): applies the identical endpoint-delta difference sweep to track passenger occupancy along a linear route.
+- **Interview follow-up:** "Why is the population decremented at `death` rather than `death + 1`?" Because the problem defines a person as alive in year $y$ if and only if $\text{birth} \le y < \text{death}$, the interval is half-open on the right. Decrementing at `death` removes the person from the running total in the exact year of death, excluding that year from the alive count.

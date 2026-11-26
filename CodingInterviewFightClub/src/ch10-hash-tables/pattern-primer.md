@@ -1,39 +1,45 @@
-# 10.0 Pattern Primer — O(1) Lookup, Three Moves
+# 10.0 Pattern Primer: Amortized $O(1)$ Lookup and Three Core Techniques
 
-A hash table (or hash set) stores keys with **amortized $O(1)$** insert, lookup, and delete — by hashing the key to a bucket. The cost: **no ordering**. Sorted order is gone; iteration order is (effectively) arbitrary. The recurring interview trade-off is exactly this: *"I could keep things sorted ($O(\log n)$ per op), or I could keep them hashable ($O(1)$ per op) — which does the question need?"*
+A hash table (or hash set) supports insertion, lookup, and deletion in **amortized $O(1)$** time by mapping each key through a hash function to a bucket index. This performance comes with a fundamental trade-off: **no ordering is preserved**. Sorted order is absent, and iteration order is arbitrary. A recurring algorithmic design decision follows directly from this trade-off: whether a problem requires maintaining sorted order at $O(\log n)$ time per operation, or whether unordered $O(1)$ key access is sufficient.
 
-The three moves:
+<figure>
+<img src="../figures/ch10_pattern_primer.svg" alt="Pattern Primer diagram"/>
+</figure>
 
-## Move 1 — Complement lookup ("who completes me?")
+<div class="callout keyidea"><span class="label">Key idea</span> A hash table converts repeated linear scans over prior elements into constant-time membership or state queries. When an algorithm needs information about previously observed values, storing that information keyed by value or canonical signature eliminates the inner search loop.</div>
 
-Two Sum ([10.1](two-sum.md)) is the template: instead of searching for a *partner* for each element (nested loops, $O(n^2)$), store what you've *already seen* keyed by value, and for each element ask *"is my complement here?"* in $O(1)$. The map turns a search problem into a membership problem. Any "find a pair/triple with a given sum/property" question starts here.
+Three recurring techniques account for most hash-table algorithms.
 
-## Move 2 — Value-to-state maps ("what do I remember about this value?")
+## Technique 1: Complement Lookup
 
-Sometimes the map's *value* is the point, not just its existence:
+Two Sum ([10.1](two-sum.md)) is the canonical example. Rather than scanning all remaining elements for a matching partner in $O(n^2)$ time, the algorithm records previously visited elements in a map keyed by value. For each new element $x$, it queries whether the required complement (such as $\text{target} - x$) is already present in $O(1)$ time. This transformation converts a search problem into a membership problem, and it generalizes to pair, triple, and prefix-sum target queries.
 
-- **Last seen position** — Contains Duplicate II ([10.2](contains-duplicate-ii.md)) stores `value -> index`, the state needed to answer "how far apart?"
-- **Frequency** — First Unique Character ([10.5](first-unique-character.md)) stores `char -> count`, then scans for the first `count == 1`.
-- **Counter for grouping** — the [Chapter 9](../ch09-strings/index.md) anagram pages are this move on characters.
+## Technique 2: Value-to-State Mapping
 
-The design reflex: *if you need to answer a question about a value "later", precompute the answer as the map's value now.*
+In many problems, the associated value stored in the map carries the essential algorithmic state rather than mere key presence:
 
-## Move 3 — Membership + canonicalization ("what's the set, and what's the same?")
+- **Most recent position:** Contains Duplicate II ([10.2](contains-duplicate-ii.md)) maps `value -> index`, retaining the latest position needed to test whether two equal elements lie within distance $k$.
+- **Frequency count:** First Unique Character ([10.5](first-unique-character.md)) maps `char -> count`, allowing a second linear pass to identify the earliest character with count $1$.
+- **Grouping counter:** The anagram algorithms in [Chapter 9](../ch09-strings/index.md) apply frequency mapping over character alphabets.
 
-A **set** (a map with only keys) answers "have I seen this?" in $O(1)$:
+The governing design rule is straightforward: whenever a query about a value must be answered during a later iteration, precompute and store the relevant summary state as the value associated with that key.
 
-- Longest Consecutive Sequence ([10.3](longest-consecutive-sequence.md)) — membership probing: "is `num - 1` present?" decides whether a run starts here.
-- Valid Sudoku ([10.4](valid-sudoku.md)) — three sets per cell, one `add` that fails on duplicates.
-- Grouping problems — sets and maps as *canonical-form buckets* (the [9.2](../ch09-strings/group-anagrams.md) frequency-vector key).
+## Technique 3: Membership Testing and Canonicalization
 
-## The design questions
+A **hash set** (a hash table storing keys without associated values) answers membership queries in $O(1)$ expected time:
 
-The Design HashMap page ([10.6](design-hash-map.md)) drills what "hash table" actually means under the hood:
+- **Run-start detection:** Longest Consecutive Sequence ([10.3](longest-consecutive-sequence.md)) checks whether `num - 1` is absent from the set to identify the exact start of each maximal consecutive run.
+- **Constraint uniqueness:** Valid Sudoku ([10.4](valid-sudoku.md)) maintains row, column, and sub-box sets so that any duplicate insertion immediately detects a rule violation.
+- **Canonical-form bucketing:** Equivalence-class grouping problems (such as the frequency-vector key in [9.2](../ch09-strings/group-anagrams.md) or gap-sequence keys in [10.17](group-shifted-strings.md)) map structurally equivalent inputs to an identical hash key.
 
-- **Hash function** — `key % capacity` for integer keys; the table size is usually prime to spread buckets.
-- **Collision handling** — *open addressing* (probe forward to the next empty slot — the repo's version) vs *chaining* (each bucket holds a linked list).
-- **Load factor** — when the table fills, lookups degrade; resize (double + rehash) keeps amortized $O(1)$.
+## Internal Hash Table Design
 
-## Complexity intuition
+The Design HashMap analyses ([10.6](design-hash-map.md) and [10.16](design-hashmap.md)) examine the internal mechanics of a hash table implementation:
 
-$O(1)$ amortized for single ops — but the constant is real (hashing cost), the worst case is $O(n)$ (all keys colliding), and the *space* is $O(n)$ regardless. When the interviewer says "no hash maps", they usually mean "the problem has a structure hash tables can't see" — the sign you should be looking for a different pattern (two pointers, monotonic stacks, sorting).
+- **Hash function:** For integer keys, `key % capacity` maps keys into table indices; choosing a prime capacity reduces clustering across patterned inputs.
+- **Collision resolution:** *Open addressing* resolves collisions by probing subsequent slots in the backing array, whereas *separate chaining* stores a linked list or bucket array at each slot.
+- **Load factor and resizing:** As the ratio of stored entries to capacity increases, probe lengths grow and lookup latency degrades. Doubling the table capacity and rehashing existing entries preserves amortized $O(1)$ operation cost.
+
+## Complexity Characteristics
+
+Single-key hash table operations run in $O(1)$ amortized expected time, subject to three practical considerations: the constant factor of computing the hash function is non-trivial, the adversarial worst-case time complexity is $O(n)$ when all keys collide into a single bucket or probe chain, and auxiliary space complexity is $O(n)$. When a problem explicitly prohibits auxiliary hash tables or requires $O(1)$ extra space, the input usually possesses structural properties better exploited by two pointers, monotonic stacks, bit manipulation, or in-place sorting.

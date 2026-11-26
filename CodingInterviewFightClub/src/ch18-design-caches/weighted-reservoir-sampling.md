@@ -16,27 +16,53 @@ stream: Scroll(1), Scroll(1), CLICK(100), Scroll(1), CLICK(100), Scroll(1), Purc
 Result: the two high-weight events dominate the reservoir (CLICK_E, Purchase_G in the notes' run)
 ```
 
-## Intuition — replace "uniform coin flips" with *weighted keys*, and keep the k largest
+<figure>
+<img src="../figures/ch18_weighted_reservoir_sampling.svg" alt="Weighted Reservoir Sampling (A-Res) diagram"/>
+</figure>
 
-Unweighted reservoir sampling keeps the k largest random keys. **A-Res (Algorithm A-Res)** does the same, but the key is **weight-inflated**:
+## Intuition: Weight-Inflated Random Keys and a Size-$k$ Min-Heap
+
+Offline weighted sampling computes cumulative prefix weights over all $N$ items and draws binary-search probes in $O(N)$ space, which fails on unbounded streams where total weight $\sum w_i$ is unknown in advance. Unweighted reservoir sampling (Algorithm R) runs in $O(k)$ space, but its uniform replacement rule $k / i$ ignores item weights.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+**Algorithm A-Res** (Efraimidis and Spirakis) reduces online weighted sampling without replacement to a streaming top-$k$ problem. Assigning each item $i$ an independent key $K_i = U_i^{1 / w_i}$ with $U_i \sim \text{Uniform}(0, 1)$ gives cumulative distribution $P(K_i \le x) = x^{w_i}$. Retaining the $k$ items with the largest keys in a size-$k$ min-heap guarantees exact weight-proportional selection in $O(k)$ space and $O(\log k)$ time per event.
+
+</div>
 
 $$
 K_i = U_i^{1 / w_i}, \qquad U_i \in (0, 1)
 $$
 
-Raising a uniform number to the power `1/w` pushes it **toward 1 as w grows** — a weight-100 event's key is almost always ~1 (near-certainly in the top-k), while a weight-1 event's key is uniform (rarely in the top-k). The selection probability ends up exactly proportional to weight.
+Raising a uniform value $U_i \in (0, 1)$ to the fractional exponent $1 / w_i$ concentrates its distribution **near $1$ as $w_i$ increases**. An event with weight $100$ produces a key very close to $1$ with high probability and is therefore likely to enter the top-$k$ reservoir, whereas an event with weight $1$ retains a uniform key over $(0, 1)$.
 
-**The min-heap of size k:** fill it with the first k events; for each later event, if its key exceeds the heap's *minimum* key, **replace** that minimum. The heap is "the k best keys so far" — its min is the admission threshold. (Compare [7.1](../ch07-heaps/top-k-frequent-elements.md)'s keep-top-k-by-heap shape; the "key" here is random.)
+The representative trace below shows a size-$2$ min-heap processing a weighted event stream:
 
-**Why `u.pow(1.0 / weight)`?** The math: `P(K_i > x) = x^{w_i}`; the probability that event i has the *largest* key among a set ends up `w_i / Σw` — exactly weight-proportional. The [16.0](../ch16-bit-manipulation/pattern-primer.md) "exponent as a scale" intuition: `1/w` is the weight's inverse stretch.
+| Stream Event | Weight $w_i$ | Sampled $U_i$ | Key $K_i = U_i^{1/w_i}$ | Heap Root Threshold | Reservoir Action |
+|---|---|---|---|---|---|
+| `Scroll_A` | `1` | `0.42` | `0.4200` | none | Fill: `[Scroll_A(0.4200)]` |
+| `Scroll_B` | `1` | `0.15` | `0.1500` | `0.1500` | Fill: `[Scroll_B(0.1500), Scroll_A(0.4200)]` |
+| `CLICK_C` | `100` | `0.30` | `0.9880` | `0.1500` | Evict `Scroll_B`, admit `CLICK_C` |
+| `Scroll_D` | `1` | `0.71` | `0.7100` | `0.4200` | Evict `Scroll_A`, admit `Scroll_D` |
+| `Purchase_G` | `500` | `0.25` | `0.9972` | `0.7100` | Evict `Scroll_D`, admit `Purchase_G` |
 
-**The unweighted case** (`probability/ReservoirSampling.kt`) is the `w = 1` special case: a uniform random index replaces with probability `1/count` — the classic Algorithm R.
+<div class="callout warn">
+<span class="label">Numerical stability trap</span>
 
-## Approach 1 — Collect the whole stream, sample by weight (O(N) space)
+For very large weights ($w_i \ge 10^9$), $U_i^{1 / w_i}$ rounds to `1.0` in IEEE-754 double precision, causing spurious ties. Production pipelines avoid precision loss by comparing the strictly monotonic log-key $\ln(K_i) = \ln(U_i) / w_i \in (-\infty, 0)$, which preserves exact ordering without underflow toward `1.0`.
 
-Weighted `randomChoice` at the end: exact, but violates "unbounded stream, O(k) space".
+</div>
 
-## Approach 2 — A-Res: keys + min-heap of k (the notes' version, optimal)
+**Mathematical justification for $K_i = U_i^{1 / w_i}$:** For any threshold $x \in (0, 1)$, the cumulative distribution function satisfies $P(K_i \le x) = P(U_i^{1 / w_i} \le x) = P(U_i \le x^{w_i}) = x^{w_i}$, with density $f_i(x) = w_i x^{w_i - 1}$. Consequently, the probability that item $i$ attains the strictly largest key among a set of independent items equals $w_i / \sum_j w_j$, matching exact weighted sampling without replacement.
+
+**Relation to unweighted reservoir sampling:** Setting $w_i = 1$ for all items recovers uniform reservoir sampling (`probability/ReservoirSampling.kt`), which is classically implemented via Algorithm R by replacing a random slot in the reservoir with probability $k / \text{count}$.
+
+## Approach 1: Full-Stream Buffering and Offline Weighted Selection
+
+Collecting all $N$ stream elements in memory and executing weighted random selection once the stream terminates produces an exact sample, but requires $O(N)$ space and cannot operate on unbounded streams.
+
+## Approach 2: Algorithm A-Res with a Size-$k$ Min-Heap (Optimal)
 
 ```kotlin
 import java.util.*
@@ -215,7 +241,7 @@ impl Solution {
 
 ## Dry run
 
-**Input:** the notes' stream — `Scroll_A(1), Scroll_B(1), CLICK_C(100), Scroll_D(1), CLICK_E(100), Scroll_F(1), Purchase_G(500)`, `k = 2`. (Keys are random; the trace shows the *shape* of one representative run.)
+**Input:** the stream `Scroll_A(1), Scroll_B(1), CLICK_C(100), Scroll_D(1), CLICK_E(100), Scroll_F(1), Purchase_G(500)` with `k = 2`. (Because keys are stochastic, the trace illustrates the behavior of one representative execution.)
 
 ```
 reservoir (min-heap of the 2 largest keys):
@@ -230,17 +256,17 @@ Purchase_G (w=500): key = U^0.002 ≈ 1.0 -> beats min -> admitted (evicts the w
 Result: the high-weight events dominate; Scrolls almost never survive the threshold ✓
 ```
 
-The weight-inflation in action: a weight-100 key is `U^0.01`, which is ≥ 0.99 with probability 0.63 — it *almost always* clears any threshold a weight-1 event set. That's the "probability proportional to weight" guarantee made structural: the keys rank the events, and the heap keeps the top-k keys.
+The weight-inflation effect is immediately visible: a weight-100 event generates $K = U^{0.01}$, which satisfies $P(K \ge 0.99) = 1 - 0.99^{100} \approx 0.634$, clearing almost any threshold established by a weight-1 event. By mapping weights into order statistics of $K_i$ and retaining the $k$ largest keys in a min-heap, the algorithm enforces exact weighted sampling in a single streaming pass.
 
 ## Complexity
 
-**Time.** O(log k) heap ops per event:
+**Time.** Each stream element computes one key and performs at most one heap eviction and insertion of cost $O(\log k)$:
 
 $$
 T(N) = O(N \log k)
 $$
 
-**Space.** The reservoir only:
+**Space.** Only the $k$ events currently residing in the reservoir heap are stored:
 
 $$
 S = O(k)
@@ -248,6 +274,6 @@ $$
 
 ## Variants & follow-ups
 
-- **ReservoirSampling (unweighted)** (`probability/ReservoirSampling.kt`) — Algorithm R: replace with probability `1/count`; the `w = 1` special case.
-- **Random Pick With Weight** ([1.14](../ch01-binary-search/random-pick-with-weight.md)) — offline weighted choice via prefix sums + binary search; the "you can see the whole array" version.
-- **Interview follow-up:** "Why does `K = U^(1/w)` give weight-proportional probability?" `P(K_i > K_j)` for two events works out to `w_i / (w_i + w_j)` — the weight ratio. The min-heap keeps exactly the events with the k largest keys, and by that probability law, each event's chance of being in the final k is its weight share of the stream.
+- **Unweighted Reservoir Sampling (`probability/ReservoirSampling.kt`):** Algorithm R, which replaces an existing slot with probability $k / \text{count}$ and represents the uniform $w_i = 1$ special case.
+- **Random Pick With Weight ([1.14](../ch01-binary-search/random-pick-with-weight.md)):** Offline weighted sampling using prefix sums and binary search when the entire array of weights is known upfront.
+- **Interview follow-up:** When asked why $K_i = U_i^{1 / w_i}$ yields weight-proportional selection probabilities, evaluating the pairwise comparison between two independent items $i$ and $j$ gives $P(K_i > K_j) = \int_0^1 P(K_j < x) f_i(x)\,dx = \int_0^1 x^{w_j} \cdot w_i x^{w_i - 1}\,dx = w_i / (w_i + w_j)$. Extending this integration across the full stream confirms that retaining the $k$ largest keys implements exact weighted random sampling without replacement. (For numerical stability with very large weights, implementations often work in log-space using $\ln(K_i) = \ln(U_i) / w_i$, which is strictly monotonic and avoids floating-point underflow toward $1.0$.)

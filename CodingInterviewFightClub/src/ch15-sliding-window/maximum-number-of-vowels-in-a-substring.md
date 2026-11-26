@@ -1,13 +1,13 @@
 # 15.12 Maximum Number Of Vowels In A Substring Of Given Length
 
-> **Source**: [`src/main/kotlin/string/sliding_window/MaximumNumberofVowelsinSubstringofGivenLength.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/sliding_window/MaximumNumberofVowelsinSubstringofGivenLength.kt)
-> **Pattern**: fixed-window vowel count · **Core page**
+> **Source:** [`src/main/kotlin/string/sliding_window/MaximumNumberofVowelsinSubstringofGivenLength.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/sliding_window/MaximumNumberofVowelsinSubstringofGivenLength.kt)
+> **Pattern:** fixed-window vowel count · **Core page**
 
 ## The Problem
 
-Max vowels in any length-k substring.
+Given a lowercase English string `s` and an integer `k`, return the maximum number of vowel letters (`a`, `e`, `i`, `o`, `u`) present in any substring of `s` of length exactly `k`.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $1 \le k \le n \le 10^5$; lowercase English letters.
 
 ## Examples
 
@@ -16,9 +16,19 @@ Input:  s = "abciiidef", k = 3   -> Output: 3   ("iii")
 Input:  s = "aeiou", k = 2       -> Output: 2
 ```
 
-## Intuition — the fixed window from [15.8](permutation-in-string.md), counting vowels
+<figure>
+<img src="../figures/ch15_maximum_number_of_vowels_in_a_substring.svg" alt="Maximum Number Of Vowels In A Substring Of Given Length diagram"/>
+</figure>
 
-Slide a k-window; add the entering char's vowel-ness, subtract the leaving one's:
+## Intuition: Fixed-Size Vowel Counter
+
+### Why the Baseline Fails
+
+Counting vowels from scratch across every length-$k$ substring scans $k$ characters at each of the $n - k + 1$ starting indices, costing $\Theta(nk)$ time. Because consecutive substrings overlap on $k - 1$ characters, all interior vowel indicators remain unchanged between adjacent positions.
+
+### The Structural Invariant
+
+Define the binary indicator $v(c) = 1$ if $c \in \{\text{a}, \text{e}, \text{i}, \text{o}, \text{u}\}$ and $0$ otherwise. The vowel count of the window `[i - k + 1, i]` is the fixed-size running sum of this indicator array, obeying the same $O(1)$ recurrence as [15.4](maximum-average-subarray.md): add $v(s[i])$ on entry, score the window once `i >= k - 1`, and subtract $v(s[i - k + 1])$ before advancing:
 
 ```kotlin
 for (i in 0 until s.length) {
@@ -31,13 +41,34 @@ for (i in 0 until s.length) {
 }
 ```
 
-**Why the eviction at `i - k + 1`?** The window is `[i-k+1, i]`; when it slides, the char leaving is `s[i-k+1]` — its vowel-ness is subtracted after recording. The [15.0](pattern-primer.md) add-then-evict rhythm, vowel-ness as the 0/1 payload.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Count each window (O(nk))
+Mapping each character to its binary vowel indicator $v(s[i]) \in \{0, 1\}$ transforms the string query into a fixed-size numeric running sum. Recording `maxCount` before evicting `s[i - k + 1]` evaluates the complete $k$-character window `[i - k + 1, i]` and leaves `k - 1` characters ready for iteration `i + 1`.
 
-Extract and count: correct, slow.
+</div>
 
-## Approach 2 — Sliding vowel counter (the repo's version, optimal)
+### Intermediate State Progression (`s = "abciiidef"`, `k = 3`)
+
+| `i` | Entering `s[i]` | `vowelWindowCount` | Full (`i >= 2`)? | Window `[i - 2..i]` | `maxCount` | Evicted `s[i - 2]` | Count After Evict |
+|-----|-----------------|--------------------|------------------|---------------------|------------|--------------------|-------------------|
+| 0 | `'a'` (+1) | 1 | no | - | 0 | - | 1 |
+| 1 | `'b'` (+0) | 1 | no | - | 0 | - | 1 |
+| 2 | `'c'` (+0) | 1 | yes | `"abc"` | 1 | `'a'` (-1) | 0 |
+| 3 | `'i'` (+1) | 1 | yes | `"bci"` | 1 | `'b'` (-0) | 1 |
+| 4 | `'i'` (+1) | 2 | yes | `"cii"` | 2 | `'c'` (-0) | 2 |
+| 5 | `'i'` (+1) | 3 | yes | `"iii"` | 3 | `'i'` (-1) | 2 |
+| 6 | `'d'` (+0) | 2 | yes | `"iid"` | 3 | `'i'` (-1) | 1 |
+| 7 | `'e'` (+1) | 2 | yes | `"ide"` | 3 | `'i'` (-1) | 1 |
+| 8 | `'f'` (+0) | 1 | yes | `"def"` | 3 | `'d'` (-0) | 1 |
+
+**Early-exit observation:** Because no substring of length `k` can contain more than `k` vowels, the loop could terminate early as soon as `maxCount == k`. Even without early exit, each character is inspected at most twice, guaranteeing $O(n)$ time and $O(1)$ space.
+
+## Approach 1: Counting Vowels in Every Window ($O(nk)$)
+
+Scanning all `k` characters of every substring from scratch yields a correct solution in $O(nk)$ time.
+
+## Approach 2: Fixed-Size Sliding Vowel Counter (Optimal)
 
 ```kotlin
 class MaximumNumberofVowelsinSubstringofGivenLength {
@@ -144,18 +175,20 @@ impl Solution {
     /// @param k window length
     /// @return  max vowels in any k-substring
     pub fn max_vowels(s: String, k: i32) -> i32 {
-        let is_vowel = |c: char| matches!(c, 'a' | 'e' | 'i' | 'o' | 'u');
-        let bytes: Vec<char> = s.chars().collect();
+        let is_vowel = |b: u8| matches!(b, b'a' | b'e' | b'i' | b'o' | b'u');
+        let bytes = s.as_bytes();
         let k = k as usize;
+        let (mut count, mut best) = (0, 0);
 
-        let mut count = 0;
-        let mut best = 0;
-        for i in 0..bytes.len() {
-            if is_vowel(bytes[i]) { count += 1; }
-
+        for (i, &b) in bytes.iter().enumerate() {
+            if is_vowel(b) {
+                count += 1;
+            }
             if i + 1 >= k {
                 best = best.max(count);
-                if is_vowel(bytes[i + 1 - k]) { count -= 1; }
+                if is_vowel(bytes[i + 1 - k]) {
+                    count -= 1;
+                }
             }
         }
         best
@@ -163,12 +196,12 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "abciiidef", k = 3`.
 
 ```
-i=0 'a': count=1.  i=1 'b': 1.  i=2 'i': 2.  window [0,3] "abi": best=2.  evict 'a' -> 1.
+i=0 'a': count=1.  i=1 'b': 1.  i=2 'i': 2.  window [0,2] "abi": best=2.  evict 'a' -> 1.
 i=3 'i': 2.  window "bii": best=2.  evict 'b' -> 2.
 i=4 'i': 3.  window "iii": best=3.  evict 'i' -> 2.
 i=5 'd': 2.  best=3.  evict 'i' -> 1.  i=6 'e': 2.  evict 'i' -> 1.  i=7 'f': 1.
@@ -178,19 +211,20 @@ Output: 3 ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One pass over the string with $O(1)$ work per character:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Constant scalar state:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Max Consecutive Ones III** ([15.7](max-consecutive-ones-iii.md)) — the same fixed-window counting family.
-- **Interview follow-up:** "Why evict after recording, not before?" The window is full when `i >= k-1` — recording first captures the just-completed window; evicting then prepares the next. The order is the [15.0](pattern-primer.md) contract.
+- **Maximum Average Subarray I** ([15.4](maximum-average-subarray.md)): applies the same fixed-size add-record-evict contract to numeric sums.
+- **Max Consecutive Ones III** ([15.7](max-consecutive-ones-iii.md)): generalizes binary indicator counting to variable-size windows with a budget.
+- **Update ordering:** Recording `best` before evicting `s[i - k + 1]` ensures that the count reflects all `k` elements of `[i - k + 1, i]`, after which the eviction leaves `k - 1` elements ready for the next entering character.

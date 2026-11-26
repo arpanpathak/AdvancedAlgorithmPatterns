@@ -1,13 +1,13 @@
 # 11.7 Minimum Number Of Refueling Stops
 
 > **Source:** [`src/main/kotlin/greedy/MinimumNumberOfRefuelingStops.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/greedy/MinimumNumberOfRefuelingStops.kt)
-> **Pattern:** max-heap "time travel" · **Core page**
+> **Pattern:** max-heap deferred choice · **Core page**
 
 ## The Problem
 
-A car starts at position 0 with `startFuel` liters, and wants to reach `target`. There are `stations[i] = [position, fuel]` along the way. Each unit of distance consumes one liter. Return the **minimum number of refueling stops**, or `-1` if unreachable. (You may refuel at most once per station.)
+A vehicle starts at position `0` with `startFuel` liters of fuel and must reach `target`. Along the route are stations `stations[i] = [position, fuel]` ordered by increasing position. Traveling one unit of distance consumes one liter of fuel, and each station may be used at most once. Return the **minimum number of refueling stops** needed to reach `target`, or `-1` if the destination is unreachable.
 
-- Constraints: $1 \le n \le 500$; `0 < startFuel, target <= 10^9`.
+- Constraints: $1 \le n \le 500$; $0 < \text{startFuel}, \text{target} \le 10^9$.
 
 ## Examples
 
@@ -19,27 +19,47 @@ Input:  target = 100, startFuel = 1, stations = [[10,100]]
 Output: -1   (can't even reach the first station)
 ```
 
-## Intuition — don't choose *when you pass*, choose *when you're stuck*
+<figure>
+<img src="../figures/ch11_minimum_number_of_refueling_stops.svg" alt="Minimum Number Of Refueling Stops diagram"/>
+</figure>
 
-The tempting greedy — "always stop at the station with the most fuel" — is wrong: you might burn fuel to reach a distant giant tank while a nearby station would have sufficed. The right move is the **deferred decision** from the [primer](pattern-primer.md):
+## Intuition: Deferred Selection with a Max-Heap
 
-> **Never stop anywhere — but *remember* every station you pass.** When you run out of fuel, "time-travel" back to the most generous station you've passed and retroactively stop there.
+Deciding eagerly whether to refuel as each station is passed fails because a nearby station with small fuel capacity may be unnecessary if a larger station lies within current reach. Conversely, dynamic programming over the number of stops (`dp[k]` = maximum distance reachable with $k$ stops) is correct but updates up to $O(n)$ states per station, running in $O(n^2)$ time.
 
-Data structure: a **max-heap of fuel** from every station you've passed. The loop:
+A monotone reachability invariant unlocks an $O(n \log n)$ greedy algorithm. Because every unit of fuel adds one unit of distance regardless of when it is added, any station with `stations[i][0] <= currentFuel` remains reachable under every future fuel addition. Following the deferred-decision principle from the [pattern primer](pattern-primer.md), the algorithm records every passed station in a max-heap and postpones every refueling decision until `currentFuel` falls short of `target`.
 
-1. Drive as far as `currentFuel` allows, pouring every reachable station's fuel into the heap (you *could* have stopped there).
-2. If the car runs out before the target: if the heap is empty, no station can save you → `-1`. Otherwise pop the *largest* fuel — retroactively refuel at that station — `stops++`, keep driving.
-3. Repeat until `currentFuel >= target`.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why is "largest fuel when stuck" optimal?** Whenever the car stalls, it must have stopped at *some* previously-passed station; choosing the one with the most fuel maximizes the distance gained per stop — and since all passed stations are equally "reachable" (they were within the fuel we had), the choice among them is pure fuel size. This is a staying-ahead argument: greedy's fuel after `k` stops is ≥ any other strategy's fuel after `k` stops, so greedy minimizes stops.
+Maintain `currentFuel` (the maximum distance reachable with all committed stops) and a max-heap of fuel capacities from every station with `position <= currentFuel`. Whenever `currentFuel < target`, extract the maximum fuel value from the heap, add it to `currentFuel`, and increment `stops`. By a staying-ahead induction, after $k$ extractions this greedy reach is at least as large as the reach of any $k$-stop strategy, so it reaches `target` in the minimum number of stops.
 
-**Why does the heap "time travel" work?** Deferring the decision doesn't change feasibility: any station you pass *with the fuel you eventually have* is a station you could have stopped at — the heap records exactly the set of stations reachable by *some* prefix of stops, and popping in fuel order is the optimal ordering of those stops. The repo's comments call it "time travel" — the decision is made at the moment of *need*, not the moment of *passing*.
+</div>
 
-## Approach 1 — DP over stations (O(n^2))
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-`dp[i] = max fuel after stopping at station i` with `dp[j] + fuel` transitions: correct, quadratic, and it computes way more than "just the count" needs.
+Push *all* newly reachable stations (`stations[i][0] <= currentFuel`) into the max-heap before checking `maxHeap.isEmpty()`, so a station located at the exact boundary `position == currentFuel` is never missed. Terminating the loop as soon as `currentFuel >= target` prevents superfluous extractions and keeps `currentFuel` below $2 \times 10^9 < 2^{31} - 1$ under the problem bounds (`target <= 10^9`, station fuel `<= 10^9`); under larger bounds, accumulate `currentFuel` in a 64-bit integer.
 
-## Approach 2 — Max-heap deferred decisions (the repo's version, optimal)
+</div>
+
+Tracing `target = 100`, `startFuel = 10`, `stations = [[10, 60], [20, 30], [30, 30], [60, 40]]` shows how deferred selection skips the smaller stations at 20 and 30 in favor of the station at 60:
+
+| Iteration | `currentFuel` | Newly Unlocked Stations (`pos <= currentFuel`) | Max-Heap Before Pop | Retroactive Pop | Updated `currentFuel` | `stops` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 10 (< 100) | `[10, 60]` | `{60}` | 60 | `10 + 60 = 70` | 1 |
+| 2 | 70 (< 100) | `[20, 30]`, `[30, 30]`, `[60, 40]` | `{40, 30, 30}` | 40 | `70 + 40 = 110` | 2 |
+| Done | 110 ($\ge 100$) | - | `{30, 30}` | - | 110 | **2** |
+
+**Why selecting the largest available fuel is optimal.** Whenever `currentFuel < target`, the vehicle must have made at least one additional stop among the stations already passed. Because every station in the heap was reachable before the stall, choosing the station with the largest fuel capacity maximizes the cumulative distance achievable after $k$ stops. By a staying-ahead induction, after any number $k$ of stops the greedy reach is at least as large as the reach of any other $k$-stop strategy, so the greedy algorithm reaches `target` in the minimum number of stops.
+
+**Why retroactive refueling is feasible.** Deferring the decision preserves feasibility because reachability is monotone: any station passed with cumulative fuel $F$ remains reachable under any larger cumulative fuel $F' \ge F$. The heap therefore holds the exact set of stations eligible for the next stop, and extracting the maximum corresponds to choosing the optimal station in hindsight without altering the physical order of travel.
+
+## Approach 1: Dynamic Programming over Stops ($O(n^2)$)
+
+Defining `dp[k]` as the maximum reachable distance after `k` stops and updating `dp[j + 1] = max(dp[j + 1], dp[j] + fuel)` for each reachable station is correct, but its $O(n^2)$ running time is asymptotically slower than the heap-based greedy algorithm.
+
+## Approach 2: Max-Heap Deferred Decisions (Optimal)
 
 ```kotlin
 import java.util.*
@@ -169,7 +189,6 @@ def min_refuel_stops(target: int, start_fuel: int, stations: list[list[int]]) ->
 ```
 
 ```rust
-use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
 impl Solution {
@@ -178,19 +197,18 @@ impl Solution {
     /// @param stations    stations[i] = [position, fuel]
     /// @return            minimum refueling stops, or -1 if unreachable
     pub fn min_refuel_stops(target: i32, start_fuel: i32, stations: Vec<Vec<i32>>) -> i32 {
-        // BinaryHeap is a max-heap; Reverse flips it to a min-heap on (position, -fuel)
-        let mut heap: BinaryHeap<Reverse<(i32, i32)>> = BinaryHeap::new();
-        let mut fuel = start_fuel;
-        let mut stops = 0;
-        let mut i = 0;
+        let mut max_heap = BinaryHeap::new();
+        let (mut fuel, mut stops, mut i) = (start_fuel, 0, 0);
 
         while fuel < target {
             while i < stations.len() && stations[i][0] <= fuel {
-                heap.push(Reverse((stations[i][1], stations[i][0])));   // key on fuel
+                max_heap.push(stations[i][1]);
                 i += 1;
             }
-            let Some(Reverse((best_fuel, _))) = heap.pop() else { return -1; };
-            fuel += best_fuel;           // retroactively take the best station
+            let Some(best_fuel) = max_heap.pop() else {
+                return -1;
+            };
+            fuel += best_fuel;
             stops += 1;
         }
         stops
@@ -198,7 +216,11 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
+
+<figure>
+<img src="../figures/ch11_minimum_number_of_refueling_stops_trace.svg" alt="Minimum Number Of Refueling Stops deferred max-heap trace"/>
+</figure>
 
 **Input:** `target = 100`, `startFuel = 10`, `stations = [[10,60],[20,30],[30,30],[60,40]]`.
 
@@ -214,25 +236,25 @@ fuel=70 < 100:
 fuel=110 >= 100 -> return 2 ✓
 ```
 
-The "time travel" is visible at the second stall: the car *passed* stations 20, 30, and 60 without stopping, and the moment it runs low it retroactively picks the *best* of them (40). A naive "stop at the first reachable station" greedy would have stopped at 20 (30 fuel) and needed a third stop.
+At the second stall, the vehicle has passed stations at positions 20, 30, and 60, and retroactively selects the station with capacity 40. Stopping eagerly at the first reachable station after 10 (position 20, capacity 30) would reach only 100 after a third stop.
 
 ## Complexity
 
-**Time.** Each station pushed and popped at most once:
+**Time.** Each station is pushed onto and popped from the max-heap at most once:
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** The heap:
+**Space.** The max-heap holds at most $n$ station fuel values:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Jump Game II** ([11.2](jump-game-ii.md)) — the same "how far with k resources" skeleton, where every jump's reach is *known up front* (no choice) — so the frontier is plain greedy. This page is its "choose where to spend" upgrade.
-- **Maximum Number Of Refueling Stops / gas-station circuits** — the circular variant; the "deferred choice" heap is replaced by a running deficit argument.
-- **IPO** ([7.5](../ch07-heaps/ipo.md)) — the exact same "affordable = reachable, best = heap" shape with capital instead of fuel: the gate is affordability, the ranking is profit. Seeing the two pages side by side is the fastest way to internalize the pattern.
-- **Interview follow-up:** "Why is deferring the decision safe?" Because "I passed station X" is *monotone* — once reachable, it stays reachable with any future fuel. The heap's membership never shrinks, so choosing later can only add options, never remove them. That monotonicity is what turns the decision into a pure "pick the best when forced" loop.
+- **Jump Game II** ([Section 11.2](jump-game-ii.md)): follows the same maximum-reach-per-step structure, but without a priority queue because every position's reach is fixed in advance.
+- **Gas Station** (circular route variant): replaces the deferred-choice max-heap with a single-pass running-deficit invariant.
+- **IPO** ([Section 7.5](../ch07-heaps/ipo.md)): applies the exact same monotone-gating max-heap pattern with capital replacing fuel and project profit replacing station capacity.
+- **Interview follow-up:** "Why is deferring the refueling decision valid?" Reachability is monotone: once a station lies within the vehicle's cumulative fuel reach, it remains reachable under every subsequent fuel addition. Because the eligible set only grows, selecting the maximum-fuel station when forced is always feasible and optimal.

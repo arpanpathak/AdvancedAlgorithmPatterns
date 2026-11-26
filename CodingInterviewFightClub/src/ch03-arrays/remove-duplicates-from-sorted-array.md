@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Remove duplicates **in place** from a sorted array; return the new length (the prefix holds unique values).
+Given an integer array `nums` sorted in non-decreasing order, remove duplicate elements in place so that each distinct value appears once in the prefix while preserving relative order, and return the count of unique elements.
 
-- Constraints: $1 \le n \le 3 \times 10^4$; sorted.
+- Constraints: $1 \le n \le 3 \times 10^4$; `nums` is sorted in non-decreasing order.
 
 ## Examples
 
@@ -15,9 +15,17 @@ Remove duplicates **in place** from a sorted array; return the new length (the p
 Input:  nums = [0,0,1,1,1,2,2,3,3,4]   -> Output: 5, nums = [0,1,2,3,4,...]
 ```
 
-## Intuition — a write pointer that only advances on change
+<figure>
+<img src="../figures/ch03_remove_duplicates_from_sorted_array.svg" alt="Remove Duplicates From Sorted Array diagram"/>
+</figure>
 
-One read scan, one write pointer: `write` marks where the next *unique* value lands. A value is unique iff it differs from the last written one:
+## Intuition: Advancing a Write Pointer on Value Change
+
+A naive in-place deletion removes each duplicate by shifting every subsequent element one position to the left. On an array of length $n$ containing many duplicates, each shift moves $O(n)$ elements, degrading total runtime to $O(n^2)$. Alternatively, allocating a second array or hash set to collect distinct values achieves $O(n)$ time, but consumes $O(n)$ auxiliary memory and violates the in-place contract.
+
+The sorted precondition eliminates both costs. Because `nums` is arranged in non-decreasing order, all occurrences of any distinct value occupy a single contiguous run. Consequently, determining whether `nums[i]` has been observed before does not require a hash table or a backward scan over the entire prefix; it suffices to compare `nums[i]` against the single most recently retained element.
+
+To exploit this adjacency property in place, partition the array using two indices: a fast read pointer `i` that scans every element from left to right, and a slow write pointer `index` that marks the last valid entry of the deduplicated prefix. Initially, `index = 0` because the first element `nums[0]` is guaranteed to be unique in a non-empty array. At each step `i` from `1` to `n - 1`, `nums[i]` is compared against `nums[index]`. If `nums[i] == nums[index]`, the element belongs to the current duplicate run and is bypassed while `index` remains stationary. If `nums[i] != nums[index]`, sorted order guarantees that `nums[i] > nums[index]`, meaning `nums[i]` is a new distinct value; pre-incrementing `++index` advances the frontier to the next available slot and copies `nums[i]` into it:
 
 ```kotlin
 var index = 0
@@ -29,15 +37,44 @@ for (i in 1..nums.lastIndex) {
 return index + 1
 ```
 
-**Why compare with `nums[index]`?** `index` always points at the last written unique value — the "frontier". `nums[i]` is new iff it differs from that frontier; equal values are skipped silently. The [3.1](two-sum-ii.md) two-pointer discipline with one pointer doing double duty.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why `++index`?** The new value goes *after* the last written one; pre-increment advances the frontier and writes in one expression. The returned length is `index + 1` (the frontier is 0-based).
+Before every iteration <code>i</code>, the prefix <code>nums[0..index]</code> contains all distinct values from <code>nums[0..i-1]</code> in strictly increasing order, and the inequality <code>index &lt; i</code> holds. Because <code>index</code> never overtakes <code>i</code>, writing to <code>nums[++index]</code> targets only positions that the read pointer has already inspected.
 
-## Approach 1 — Copy to a new array (O(n) space)
+</div>
 
-Collect uniques: correct, violates in-place.
+**Pre-increment and returned length.** Pre-incrementing `++index` advances the frontier to the next available slot and writes `nums[i]` in a single step. Because `index` is zero-based and points to the final unique element rather than the first free slot beyond it, the number of unique elements is `index + 1`. This applies the two-pointer discipline of [3.1](two-sum-ii.md) with one pointer acting as both write cursor and last-value anchor.
 
-## Approach 2 — Write-pointer dedupe (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+When <code>nums</code> contains a single element ($n = 1$), the loop range <code>1..nums.lastIndex</code> is empty, <code>index</code> remains <code>0</code>, and the function returns <code>1</code> without accessing out-of-bounds indices. When all elements are distinct, <code>++index</code> equals <code>i</code> on every iteration, performing a harmless self-copy while preserving the invariant.
+
+</div>
+
+Tracing the pointer evolution on `nums = [0, 0, 1, 1, 1, 2, 2, 3, 3, 4]` illustrates how the write frontier advances only at run boundaries:
+
+| Step (`i`) | `nums[i]` | `nums[index]` | Action | `index` after | Compacted prefix `nums[0..index]` |
+| :---: | :---: | :---: | :--- | :---: | :--- |
+| init | `0` | `0` | anchor first element | `0` | `[0]` |
+| `1` | `0` | `0` | equal; skip duplicate | `0` | `[0]` |
+| `2` | `1` | `0` | new value; write `nums[1] = 1` | `1` | `[0, 1]` |
+| `3` | `1` | `1` | equal; skip duplicate | `1` | `[0, 1]` |
+| `4` | `1` | `1` | equal; skip duplicate | `1` | `[0, 1]` |
+| `5` | `2` | `1` | new value; write `nums[2] = 2` | `2` | `[0, 1, 2]` |
+| `6` | `2` | `2` | equal; skip duplicate | `2` | `[0, 1, 2]` |
+| `7` | `3` | `2` | new value; write `nums[3] = 3` | `3` | `[0, 1, 2, 3]` |
+| `8` | `3` | `3` | equal; skip duplicate | `3` | `[0, 1, 2, 3]` |
+| `9` | `4` | `3` | new value; write `nums[4] = 4` | `4` | `[0, 1, 2, 3, 4]` |
+
+At termination, `index = 4`, so `index + 1 = 5` distinct elements occupy `nums[0..4]`.
+
+## Approach 1: Auxiliary Array Copy ($O(n)$ Space)
+
+Collecting unique elements into a newly allocated array and copying them back runs in $O(n)$ time but uses $O(n)$ auxiliary memory, violating the in-place requirement.
+
+## Approach 2: Write-Pointer Deduplication (Reference Implementation, Optimal)
 
 ```kotlin
 class RemoveDuplicateElementsFromSortedArray {
@@ -133,7 +170,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [0,0,1,1,1,2,2,3,3,4]`.
 
@@ -151,24 +188,24 @@ i=9 (4): 3 != 4 -> nums[4]=4.  write=4.
 return write+1 = 5.  prefix = [0,1,2,3,4] ✓
 ```
 
-The frontier comparison is the whole trick: every new value is detected by `nums[write] != nums[i]`, and the skipped duplicates never disturb the written prefix. The array's tail holds stale values — the contract only guarantees the first `write+1` entries.
+Comparing `nums[i]` against `nums[write]` detects every transition to a new value while leaving the compacted prefix undisturbed during duplicate runs. Entries beyond index `write` retain stale values, which is permitted because the contract specifies only the first `write + 1` positions.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** The read pointer inspects each element once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** In place:
+**Space.** Compaction occurs in place using constant auxiliary state:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Remove Duplicates From Sorted Array II** (`array/twopointer/RemoveDuplicateElementsFromSortedArray_II.kt`) — allow two: the frontier becomes a `count` check.
-- **Move Zeroes** — the write-pointer family's zero-collecting member.
-- **Interview follow-up:** "Why `nums[write]` and not a separate `last` variable?" The write pointer *is* the last written value's home — no extra state. The pre-increment `++write` writes the new value and advances in one step, and the sorted input is what makes the frontier comparison sufficient.
+- **Remove Duplicates From Sorted Array II** (`array/twopointer/RemoveDuplicateElementsFromSortedArray_II.kt`): permits up to two occurrences of each value by comparing against `nums[write - 2]` or tracking a run count.
+- **Move Zeroes**: applies the same write-pointer compaction pattern to filter out zero entries.
+- **Interview follow-up:** "Why compare against `nums[write]` rather than maintaining a separate `last` variable?" The slot `nums[write]` already stores the most recently written unique value, eliminating redundant state. Combined with sorted order, comparing against `nums[write]` is both necessary and sufficient to detect new values, and pre-incrementing `++write` advances the frontier and writes the new element atomically.

@@ -5,17 +5,66 @@
 
 ## The Problem
 
-Min sum along right/down paths (0,0)→(m-1,n-1).
+Given an $m \times n$ grid filled with non-negative integers, find a path from the top-left cell $(0, 0)$ to the bottom-right cell $(m - 1, n - 1)$ that minimizes the sum of all numbers along the path. Movement at any step is restricted exclusively to one cell down or one cell to the right.
 
-- Constraints: m, n ≤ 200.
+- Constraints: $1 \le m, n \le 200$ and $0 \le \text{grid}[i][j] \le 200$.
 
 ## Examples
 
 ```
-Input:  grid = [[1,3,1],[1,5,1],[4,2,1]]   -> Output: 7
+Input:  grid = [[1,3,1],[1,5,1],[4,2,1]]   -> Output: 7   (path: 1 -> 3 -> 1 -> 1 -> 1)
 ```
 
-## Intuition — each cell's best = its value + the cheaper predecessor
+<figure>
+<img src="../figures/ch02_minimum_path_sum.svg" alt="Minimum Path Sum diagram"/>
+</figure>
+
+## Intuition: Optimal Substructure on a Grid DAG
+
+An exhaustive search over all rightward and downward paths evaluates $\binom{m + n - 2}{m - 1}$ distinct routes, which grows exponentially with $m + n$ and becomes intractable well before the $200 \times 200$ constraint limit. A local greedy strategy, stepping to whichever of the right or bottom neighbor holds the smaller weight, also fails to guarantee global optimality. Consider the $3 \times 3$ counterexample:
+
+```
+[[1,   2, 100],
+ [3, 100,   1],
+ [1,   1,   1]]
+```
+
+Starting at `(0, 0)`, a greedy step selects `2` (right) over `3` (down). From `(0, 1)`, every remaining exit passes through a cell of weight `100`, forcing a total cost of at least `105`. By contrast, taking the locally more expensive downward step to `3` unlocks the bottom corridor `1 -> 3 -> 1 -> 1 -> 1`, achieving a global minimum of `7`.
+
+Because movement is restricted to rightward and downward transitions, the grid forms a directed acyclic graph (DAG) in which every interior cell `(i, j)` has in-degree at most $2$, with incoming edges exclusively from `(i - 1, j)` and `(i, j - 1)`. Any optimal path from `(0, 0)` to `(i, j)` must arrive via an optimal prefix path to one of those two predecessors; otherwise, replacing the suboptimal prefix would strictly reduce the total sum to `(i, j)`. Letting $\text{dp}[i][j]$ denote the minimum path sum from `(0, 0)` to `(i, j)`, this optimal substructure yields the recurrence:
+
+$$
+\text{dp}[i][j] = \text{grid}[i][j] + \begin{cases}
+0 & \text{if } i = 0 \text{ and } j = 0, \\
+\text{dp}[0][j - 1] & \text{if } i = 0 \text{ and } j > 0, \\
+\text{dp}[i - 1][0] & \text{if } i > 0 \text{ and } j = 0, \\
+\min(\text{dp}[i - 1][j],\, \text{dp}[i][j - 1]) & \text{if } i > 0 \text{ and } j > 0.
+\end{cases}
+$$
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+The optimal path sum to `(i, j)` depends strictly on the optimal sums at `(i - 1, j)` and `(i, j - 1)`, independent of the exact route taken to reach either predecessor. Collapsing all prefix paths to a single minimum scalar per cell eliminates exponential branching while preserving global optimality.
+
+</div>
+
+Processing cells in row-major order respects the topological ordering of the grid DAG. For the example `grid = [[1, 3, 1], [1, 5, 1], [4, 2, 1]]`, the DP table and rolling row evolve as follows:
+
+| Row `i` | Grid Row | `dp[i][0]` | `dp[i][1]` | `dp[i][2]` | Predecessor Selection |
+| :---: | :---: | :---: | :---: | :---: | :--- |
+| `i = 0` | `[1, 3, 1]` | `1` | `1 + 3 = 4` | `4 + 1 = 5` | Top edge: left predecessor only |
+| `i = 1` | `[1, 5, 1]` | `1 + 1 = 2` | `min(4, 2) + 5 = 7` | `min(5, 7) + 1 = 6` | `(1, 1)` from left; `(1, 2)` from above |
+| `i = 2` | `[4, 2, 1]` | `2 + 4 = 6` | `min(7, 6) + 2 = 8` | `min(6, 8) + 1 = 7` | `(2, 1)` from left; `(2, 2)` from above |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Cells on row `0` have no top predecessor and cells on column `0` have no left predecessor; taking `min(dp[i - 1][j], dp[i][j - 1])` with zero-initialized out-of-bounds defaults would erroneously select `0` instead of the sole valid boundary predecessor. Either handle `i == 0` and `j == 0` explicitly (as shown below) or pad the table with $+\infty$ sentinels. In the 1-D rolling-row optimization, inner-loop iteration must proceed left to right (`j = 0..n - 1`) so that `dp[j]` still holds the previous row's value while `dp[j - 1]` holds the current row's updated value.
+
+</div>
+
+Traversing the grid in row-major order guarantees that both predecessor states are evaluated before `(i, j)` is computed:
 
 ```kotlin
 val dp = Array(grid.size) { IntArray(grid[0].size) }
@@ -34,7 +83,9 @@ for (i in grid.indices) {
 return dp[grid.size - 1][grid[0].size - 1]
 ```
 
-## Approach 1 — Grid DP (the repo's version, optimal)
+## Approach 1: Bottom-Up Grid Dynamic Programming (Optimal)
+
+The full two-dimensional table directly mirrors the recurrence in $O(m \cdot n)$ space, as shown in the Kotlin implementation below. Because computing row $i$ references only row $i - 1$ (specifically the value directly above at column $j$) and the already-updated prefix of row $i$ (specifically the value directly to the left at column $j - 1$), the table can be compressed into a single rolling array of length $n$, reducing auxiliary space to $O(n)$ as demonstrated in the Java, C++, Python, and Rust implementations.
 
 ```kotlin
 class MinimumPathSum {
@@ -157,32 +208,50 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example.
+**Input:** `grid = [[1, 3, 1], [1, 5, 1], [4, 2, 1]]`.
 
 ```
-dp row 0: [1,4,5].  row 1: [2, min(4+5=9? dp[1]=2? ...] — trace: (1,0): dp[0]+grid=2.
-  (1,1): min(dp[1]=4, dp[0]=2) + 5 = 7.  (1,2): min(5,7)+1 = 6.  -> [2,7,6].
-row 2: (2,0): 2+4=6.  (2,1): min(7,6)+2 = 8.  (2,2): min(6,8)+1 = 7.
-Output: 7 ✓
+Row 0:
+  (0, 0): 1
+  (0, 1): 1 + 3 = 4
+  (0, 2): 4 + 1 = 5
+  dp = [1, 4, 5]
+
+Row 1:
+  (1, 0): dp[0] + 1 = 1 + 1 = 2
+  (1, 1): min(dp[1]=4, dp[0]=2) + 5 = 7
+  (1, 2): min(dp[2]=5, dp[1]=7) + 1 = 6
+  dp = [2, 7, 6]
+
+Row 2:
+  (2, 0): dp[0] + 4 = 2 + 4 = 6
+  (2, 1): min(dp[1]=7, dp[0]=6) + 2 = 8
+  (2, 2): min(dp[2]=6, dp[1]=8) + 1 = 7
+  dp = [6, 8, 7]
+
+Output: dp[2] = 7
 ```
+
+At cell $(2, 2)$, the minimum path sum $7$ corresponds to the unique optimal route $(0, 0) \to (0, 1) \to (0, 2) \to (1, 2) \to (2, 2)$ with weights $1 + 3 + 1 + 1 + 1 = 7$.
 
 ## Complexity
 
-**Time.** Cells:
+**Time.** Each of the $m \cdot n$ grid cells is evaluated once in $O(1)$ time:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** One row:
+**Space.** The two-dimensional table uses $O(m \cdot n)$ space, while the single-row rolling array reduces auxiliary memory to one row (or $O(\min(m, n))$ if iterating along the shorter dimension):
 
 $$
 S(m, n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Unique Paths** ([2.31](unique-paths.md)) — the counting twin.
-- **Interview follow-up:** "Why is the one-row DP safe?" `dp[j]` (old = above) and `dp[j-1]` (new = left) are the only dependencies — the recurrence needs exactly one row of history.
+- **Unique Paths ([2.31](unique-paths.md)):** Evaluates the counting counterpart over the same DAG by replacing the $\min$ operator with addition.
+- **Safety of Single-Row Space Compression:** During the inner loop from $j = 0$ to $n - 1$, `dp[j]` still holds $\text{dp}[i - 1][j]$ (the cell immediately above) prior to assignment, while `dp[j - 1]` has already been overwritten with $\text{dp}[i][j - 1]$ (the cell immediately to the left). Because no earlier column or row is referenced, in-place row compression is exact.
+- **Path Reconstruction:** To output the actual sequence of coordinates achieving the minimum sum, retain the full $O(m \cdot n)$ table (or a boolean parent matrix) and trace backward from $(m - 1, n - 1)$ by stepping toward the smaller of $\text{dp}[i - 1][j]$ and $\text{dp}[i][j - 1]$.

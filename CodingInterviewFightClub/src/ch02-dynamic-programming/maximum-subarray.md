@@ -1,13 +1,13 @@
 # 2.18 Maximum Subarray (Kadane's Algorithm)
 
-> **Source:** [`src/main/kotlin/array/dp/KadensAlgorithm.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/dp/KadensAlgorithm.kt) (+ `array/dp/MaximumSumSubArray.kt`)
-> **Pattern:** running best-ending-here · **Core page**
+> **Source:** [`src/main/kotlin/array/dp/KadensAlgorithm.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/dp/KadensAlgorithm.kt) (with `array/dp/MaximumSumSubArray.kt`)
+> **Pattern:** Linear dynamic programming with rolling state
 
 ## The Problem
 
-Given `nums` (may be negative), find the **maximum sum** of any contiguous subarray.
+Given an integer array `nums` containing positive, zero, or negative values, find the contiguous non-empty subarray with the largest sum and return that sum.
 
-- Constraints: $1 \le n \le 10^5$; values fit in `Int`.
+- Constraints: $1 \le n \le 10^5$; all intermediate and final sums fit in 32-bit signed integers.
 
 ## Examples
 
@@ -16,30 +16,62 @@ Input:  nums = [-2,1,-3,4,-1,2,1,-5,4]   -> Output: 6   (the subarray [4,-1,2,1]
 Input:  nums = [1]                       -> Output: 1
 ```
 
-## Intuition — at each index, the best subarray *ending here* is either "this element alone" or "this element + the best ending before"
+<figure>
+<img src="../figures/ch02_maximum_subarray.svg" alt="Maximum Subarray diagram"/>
+</figure>
 
-The recurrence that makes Kadane famous:
+## Intuition: Optimal Substructure on Subarray Endings
+
+**Why exhaustive and local greedy baselines fail.** Enumerating all contiguous windows $[l, r]$ with $0 \le l \le r < n$ inspects $n(n + 1) / 2 = \Theta(n^2)$ subarrays; for $n = 10^5$, this requires roughly $5 \times 10^9$ additions and exceeds standard time limits. A local greedy heuristic that terminates the current subarray whenever a negative element appears also fails: on `nums = [4, -1, 2, 1]`, splitting at `-1` yields `[4]` (sum `4`) and `[2, 1]` (sum `3`), missing the full subarray `[4, -1, 2, 1]` with sum `6`. A negative element is worth absorbing whenever the accumulated prefix sum remains positive.
+
+**Optimal substructure and carry-or-restart recurrence.** Kadane's algorithm formulates the problem around a local state: let $\text{bestEnding}[i]$ denote the maximum sum of any non-empty contiguous subarray that terminates *exactly* at index $i$. Every such subarray either consists solely of `nums[i]` or extends the optimal subarray ending at index $i - 1$:
 
 $$
 \text{bestEnding}[i] = \max(nums[i],\; \text{bestEnding}[i-1] + nums[i])
 $$
 
-**Why `max(nums[i], ...)`?** If the running sum went *negative* (or any sum below the bare element), restarting at `nums[i]` beats extending — negative prefixes are always discarded. This is the "carry or restart" decision, and the repo's `dp[0]`/`dp[1]` two-slot array is just `bestEnding` and the global `best`:
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Addition preserves inequality ordering ($a \le b \implies a + x \le b + x$), so a suboptimal subarray ending at $i - 1$ can never overtake the optimal one after appending <code>nums[i]</code>. Furthermore, carrying the preceding prefix improves upon restarting at <code>nums[i]</code> if and only if $\text{bestEnding}[i - 1] > 0$; discarding any negative prefix is therefore provably optimal.
+
+</div>
+
+The comparison between `nums[i]` and `bestEnding[i - 1] + nums[i]` encodes a carry-or-restart decision. Whenever $\text{bestEnding}[i - 1] < 0$, carrying that prefix strictly decreases the sum relative to starting a fresh subarray at index $i$; discarding negative prefixes is therefore always optimal. In the repository's two-element array representation, `dp[0]` maintains the local state $\text{bestEnding}[i]$ while `dp[1]` maintains the global maximum observed across all indices processed so far:
 
 ```
-dp[0] = max(nums[i], dp[0] + nums[i])   # best subarray ENDING at i
-dp[1] = max(dp[1], dp[0])               # best subarray ANYWHERE up to i
+dp[0] = max(nums[i], dp[0] + nums[i])   # best subarray ending at i
+dp[1] = max(dp[1], dp[0])               # best subarray anywhere in 0..i
 ```
 
-**Why is this DP (not greedy)?** It has the optimal-substructure flavor: the global answer is the max over all `bestEnding[i]` — the [2.1](longest-common-substring.md) "local definition, global max" idiom in its purest 1-D form. The O(1) space is the [2.17](house-robber.md) rolling-variable compression.
+**Step-by-step state progression.** On `nums = [-2, 1, -3, 4, -1, 2, 1, -5, 4]`, both `dp[0]` and `dp[1]` initialize to `nums[0] = -2`. At each subsequent index, `dp[0]` either extends the prior local sum or restarts at `nums[i]`, and `dp[1]` records the running global peak:
 
-**All-negative arrays** are handled by the `max(nums[i], ...)` restart: the answer is the *least negative* element — the algorithm never returns 0 for `[-5,-2]` (it returns -2).
+| Index $i$ | `nums[i]` | `dp[0] + nums[i]` | Updated `dp[0]` (`bestEnding`) | Decision | Updated `dp[1]` (`best`) |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| `0` | `-2` | `-` | `-2` | init | `-2` |
+| `1` | `1` | `-2 + 1 = -1` | `1` | restart at `1` | `1` |
+| `2` | `-3` | `1 + (-3) = -2` | `-2` | carry | `1` |
+| `3` | `4` | `-2 + 4 = 2` | `4` | restart at `4` | `4` |
+| `4` | `-1` | `4 + (-1) = 3` | `3` | carry | `4` |
+| `5` | `2` | `3 + 2 = 5` | `5` | carry | `5` |
+| `6` | `1` | `5 + 1 = 6` | `6` | carry | `6` |
+| `7` | `-5` | `6 + (-5) = 1` | `1` | carry | `6` |
+| `8` | `4` | `1 + 4 = 5` | `5` | carry | `6` |
 
-## Approach 1 — All subarrays (O(n^2))
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
 
-Double loop over every window: correct, quadratic — the baseline Kadane kills.
+Initializing <code>dp[0]</code> and <code>dp[1]</code> to <code>0</code> instead of <code>nums[0]</code> is a classic error on all-negative arrays such as <code>[-5, -2]</code>: a zero-initialized global maximum returns <code>0</code> (the empty subarray), violating the non-empty subarray requirement whose true answer is <code>-2</code>. Initializing both variables to <code>nums[0]</code> and iterating from <code>i = 1</code> also handles single-element inputs without entering the loop.
 
-## Approach 2 — Kadane's one pass (the repo's version, optimal)
+</div>
+
+This formulation exhibits the same local-state, global-maximum dynamic programming structure observed in [2.1](longest-common-substring.md), reduced to one dimension. Because $\text{bestEnding}[i]$ depends exclusively on $\text{bestEnding}[i - 1]$, the full $O(n)$ table collapses into two scalar variables, matching the rolling-state compression in [2.17](house-robber.md). Furthermore, initializing both variables to `nums[0]` and applying `max(nums[i], ...)` handles all-negative inputs cleanly: on `[-5, -2]`, the recurrence restarts at every negative carry and returns `-2` (the least negative element) rather than erroneously returning `0`.
+
+## Approach 1: Quadratic Window Enumeration
+
+Iterating over all $\binom{n + 1}{2}$ index pairs $(l, r)$ with $0 \le l \le r < n$ while maintaining a running sum computes the exact answer in $O(n^2)$ time and $O(1)$ space. For $n = 10^5$, quadratic enumeration performs roughly $5 \times 10^9$ additions and exceeds standard time limits.
+
+## Approach 2: Kadane's One-Pass Algorithm (Optimal)
 
 ```kotlin
 class KadensAlgorithm {
@@ -136,7 +168,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Code Analysis: Local State and Global Maximum
 
 ```kotlin
 val dp = IntArray(2)
@@ -149,15 +181,15 @@ for (i in 1 until nums.size) {
 return dp[1]
 ```
 
-The two-slot array holds two very different things, and keeping them straight is the whole trick:
+The two-element array `dp` separates two distinct invariants whose distinction guarantees correctness:
 
-- **`dp[0]` = best subarray sum *ending exactly at the current index*.** This is the "carry or restart" decision: either extend the previous best-ending subarray (`dp[0] + nums[i]`) or abandon it and start fresh at `nums[i]` alone. The `max` picks whichever is larger. Why is restart ever right? If the carried sum is negative, adding it to `nums[i]` only drags the total down — a negative prefix can never help a later subarray, so it's discarded. (That's also why all-negative arrays work: every step restarts, and the answer is the least-negative element, never 0.)
-- **`dp[1]` = best subarray sum *anywhere up to the current index*.** This is the global champion: the max of every `dp[0]` seen so far. It only ever increases — it's a running maximum over the local answers.
-- **Why one pass is enough:** any maximum subarray must *end* somewhere; its value was, at that moment, a `dp[0]` candidate. So scanning all endings and keeping the max over them captures every possible subarray — no window enumeration needed. That's the optimal-substructure property: the global answer is the max of the local definitions.
+- **Local optimum (`dp[0]`):** Holds the maximum sum of any contiguous subarray ending *exactly* at the current index $i$. At each iteration, the transition chooses between extending the previous best-ending subarray (`dp[0] + nums[i]`) and discarding it to start a new subarray at `nums[i]`. Whenever the carried sum is negative, adding it to `nums[i]` yields a strictly smaller value than `nums[i]` alone; discarding a negative prefix can never forfeit an optimal extension later. On all-negative inputs, every iteration restarts and `dp[0]` tracks each individual element.
+- **Global optimum (`dp[1]`):** Holds the maximum subarray sum found anywhere within the prefix `nums[0..i]`. Because `dp[1]` is updated via `maxOf(dp[1], dp[0])`, it is monotonically non-decreasing across the scan.
+- **Completeness of a single pass:** Every contiguous subarray has a unique rightmost index $k$. At iteration $i = k$, that subarray's sum is bounded above by `dp[0]`, and `dp[1]` incorporates `dp[0]` before advancing. Therefore, scanning all endpoints once and taking the maximum over all local optima evaluates the entire space of contiguous subarrays without explicit window enumeration.
 
-Trace `[-2,1,-3,4,-1,2,1,-5,4]`: endings go -2, 1, -2, 4, 3, 5, 6, 1, 5 — the global best climbs 1 → 4 → 5 → 6 and stays 6 through the trailing `-5,4`. Answer 6 ✓ (the subarray `[4,-1,2,1]`).
+On `[-2, 1, -3, 4, -1, 2, 1, -5, 4]`, the sequence of local optima `dp[0]` is `-2, 1, -2, 4, 3, 5, 6, 1, 5`, while the global maximum `dp[1]` climbs from `-2` to `1`, `4`, `5`, and `6`, remaining at `6` through the trailing elements `-5` and `4` (corresponding to the subarray `[4, -1, 2, 1]`).
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [-2,1,-3,4,-1,2,1,-5,4]`.
 
@@ -172,27 +204,27 @@ i=6 (1):  bestEnding = max(1, 5+1) = 6.    best = 6
 i=7 (-5): bestEnding = max(-5, 6-5) = 1.   best = 6
 i=8 (4):  bestEnding = max(4, 1+4) = 5.    best = 6
 
-Output: 6 ✓   (the subarray [4,-1,2,1])
+Output: 6   (the subarray [4,-1,2,1])
 ```
 
-The "carry or restart" moments: at i=2 the carry goes negative (`-2`) — the i=3 restart at 4 discards it, exactly as Kadane intends. The global `best` only ever increases; the trailing `-5,4` can't beat 6.
+At $i = 2$, the carried sum drops to `-2`. At $i = 3$, the restart branch `nums[3] = 4` exceeds `-2 + 4 = 2`, discarding the negative prefix. The global maximum `best` reaches `6` at $i = 6$ and remains unchanged through the trailing elements `-5` and `4`.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** The algorithm performs a single linear pass over the array:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two variables:
+**Space.** Only two scalar state variables are maintained:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Maximum Product Subarray** ([2.7](maximum-product-subarray.md)) — the sign-flip cousin: track max *and* min because negatives invert.
-- **Split Array Largest Sum** (`array/dp/SplitArrayLargestSum.kt`) — "minimize the largest subarray sum": binary search + greedy feasibility, the [1.2](../ch01-binary-search/capacity-to-ship-packages.md) shape.
-- **Interview follow-up:** "Can you return the subarray itself?" Track `start` reset on restart and `bestStart/bestEnd` when `best` updates — the same two-variable DP with two more indices.
+- **Maximum Product Subarray ([2.7](maximum-product-subarray.md)):** Multiplication by a negative value inverts ordering, so the recurrence tracks both the maximum and minimum products ending at each index.
+- **Split Array Largest Sum (`array/dp/SplitArrayLargestSum.kt`):** Partitioning an array into $k$ contiguous subarrays to minimize the largest subarray sum replaces linear dynamic programming with binary search on the answer paired with a greedy feasibility check, following the structure in [1.2](../ch01-binary-search/capacity-to-ship-packages.md).
+- **Subarray index reconstruction:** To return the optimal subarray boundaries alongside its sum, maintain a candidate `start` index that resets to `i` whenever `nums[i] > bestEnding + nums[i]`, and record `(bestStart, bestEnd) = (start, i)` whenever `bestEnding > best`. Both time and space complexities remain $O(n)$ and $O(1)$, respectively.

@@ -1,11 +1,11 @@
 # 1.20 Split Array Largest Sum
 
 > **Source:** [`src/main/kotlin/array/dp/SplitArrayLargestSum.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/dp/SplitArrayLargestSum.kt)
-> **Pattern:** minimize the max — binary search the answer · **Core page**
+> **Pattern:** minimize the maximum (binary search on the answer) · **Core page**
 
 ## The Problem
 
-Split `nums` into `k` contiguous subarrays minimizing the **largest sum** among them.
+Partition an integer array `nums` into `k` non-empty contiguous subarrays so that the **largest subarray sum** among the `k` subarrays is minimized.
 
 - Constraints: $1 \le k \le n \le 1000$.
 
@@ -16,13 +16,19 @@ Input:  nums = [7,2,5,10,8], k = 2   -> Output: 18   ([7,2,5] and [10,8])
 Input:  nums = [1,2,3,4,5], k = 2    -> Output: 9    ([1,2,3] and [4,5])
 ```
 
-## Intuition — "minimize the max" is binary-searchable
+<figure>
+<img src="../figures/ch01_split_array_largest_sum.svg" alt="Split Array Largest Sum diagram"/>
+</figure>
 
-If a cap `C` can split the array into ≤ k parts each ≤ C, then any larger cap also works — **monotone**. Binary search the smallest feasible cap in `[max(nums), sum(nums)]`:
+## Intuition: Binary Search on the Feasibility Boundary
+
+A dynamic programming formulation over `(index, remainingParts)` minimizes the largest subarray sum by testing every split boundary, requiring $O(n^2 k)$ time (up to $10^9$ transitions when $n = 1000$). Because every element in `nums` is non-negative, inverting the optimization into a feasibility test over a candidate cap $C$ replaces quadratic state transitions with a single linear scan.
+
+If an upper bound `C` permits partitioning `nums` into at most `k` contiguous subarrays whose sums each do not exceed `C`, then any larger bound `C' > C` also permits a valid partition. This feasibility predicate is **monotone**, allowing Template A binary search ([1.0](../ch01-binary-search/pattern-primer.md)) for the smallest feasible cap in the interval `[max(nums), sum(nums)]`:
 
 ```
 canSplit(C): greedy-pack: walk nums, start a new part whenever the running sum would exceed C.
-             feasible iff parts ≤ k.
+             feasible iff parts <= k.
 
 binary search: lo = max(nums), hi = sum(nums)
   mid = (lo + hi) / 2
@@ -30,15 +36,36 @@ binary search: lo = max(nums), hi = sum(nums)
 return lo
 ```
 
-**Why `max(nums)` as the floor?** No part can hold less than the biggest element — `C < max(nums)` is infeasible by construction. The [1.x](../ch01-binary-search/pattern-primer.md) "answer must lie in [lo, hi]" tightening.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why greedy packing for feasibility?** To test a cap, greedily extend the current part as far as possible — any feasible split can be rearranged into the greedy one (exchange argument), so the greedy part count is the *minimum* possible. The repo's memoized DP ([2.x](../ch02-dynamic-programming/pattern-primer.md) `dfs(i, splitsLeft)` over prefix sums) is the exact alternative; the binary search is the canonical LeetCode answer.
+Greedy left-to-right packing computes the <em>minimum</em> number of contiguous subarrays required for any candidate ceiling <code>C</code>. By an exchange argument, packing each prefix as full as possible without exceeding <code>C</code> leaves at least as much remaining suffix coverage as any alternative valid partition, so <code>greedyParts(C) &lt;= k</code> is both necessary and sufficient for feasibility.
 
-## Approach 1 — DP over (index, parts) (the repo's version)
+</div>
 
-`dfs(i, k)` = min largest sum splitting `nums[i:]` into k parts (prefix-sum lookups, prune when `currentSum > best`): O(n²k).
+**Why `max(nums)` is the lower bound.** Every element must belong to some subarray, so no partition can achieve a maximum subarray sum smaller than the largest single element. Any candidate `C < max(nums)` is infeasible by construction, tightening the lower bound of the search interval to `max(nums)` and the upper bound (corresponding to $k = 1$) to `sum(nums)`.
 
-## Approach 2 — Binary search the answer (optimal)
+The table below traces the binary search and greedy packing on `nums = [7, 2, 5, 10, 8]`, `k = 2` (`lo = 10`, `hi = 32`):
+
+| Step | `lo` | `hi` | `mid` (`C`) | Greedy partition under cap `C` | `parts` | `parts <= 2` | Next `[lo, hi]` |
+|---|---|---|---|---|---|---|---|
+| 1 | `10` | `32` | `21` | `[7, 2, 5] (14)`, `[10, 8] (18)` | `2` | `true` | `[10, 21]` |
+| 2 | `10` | `21` | `15` | `[7, 2, 5] (14)`, `[10] (10)`, `[8] (8)` | `3` | `false` | `[16, 21]` |
+| 3 | `16` | `21` | `18` | `[7, 2, 5] (14)`, `[10, 8] (18)` | `2` | `true` | `[16, 18]` |
+| 4 | `16` | `18` | `17` | `[7, 2, 5] (14)`, `[10] (10)`, `[8] (8)` | `3` | `false` | `[18, 18]` -> return `18` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+When <code>nums</code> contains large values (up to <code>10^6</code> across <code>10^3</code> elements), the total sum <code>hi</code> and the running sum inside <code>canSplit</code> can exceed 32-bit signed integers; store <code>lo</code>, <code>hi</code>, and <code>running</code> in 64-bit integers. Note also that greedy packing requires non-negative elements; if negative numbers were permitted, adding an element could decrease a subarray sum, breaking monotonicity and requiring dynamic programming instead.
+
+</div>
+
+## Approach 1: Dynamic Programming over (Index, Parts)
+
+Define `dfs(i, k)` as the minimum possible largest subarray sum when splitting `nums[i:]` into `k` contiguous subarrays, using prefix sums for $O(1)$ range-sum queries and pruning when `currentSum > best`. This runs in $O(n^2 k)$ time.
+
+## Approach 2: Binary Search on the Answer (Optimal)
 
 ```kotlin
 class SplitArrayLargestSum {
@@ -171,25 +198,33 @@ impl Solution {
             let mut parts = 1i64;
             let mut running = 0i64;
             for &num in &nums {
-                if running + num as i64 > cap { parts += 1; running = 0; }
-                running += num as i64;
+                let value = num as i64;
+                if running + value > cap {
+                    parts += 1;
+                    running = 0;
+                }
+                running += value;
             }
             parts <= k as i64
         };
 
-        let mut lo = *nums.iter().max().unwrap() as i64;
+        let mut lo = nums.iter().max().map_or(0, |&v| v as i64);
         let mut hi: i64 = nums.iter().map(|&v| v as i64).sum();
 
         while lo < hi {
             let mid = lo + (hi - lo) / 2;
-            if can_split(mid) { hi = mid; } else { lo = mid + 1; }
+            if can_split(mid) {
+                hi = mid;
+            } else {
+                lo = mid + 1;
+            }
         }
         lo as i32
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [7,2,5,10,8]`, `k = 2`.
 
@@ -202,24 +237,24 @@ mid = 17: 14, +10>17 -> [14][10], 8 -> 3 parts ✗ -> lo=18
 lo == hi == 18.  Output: 18 ✓
 ```
 
-The monotone predicate is the crux: cap 18 works (2 parts), cap 17 doesn't (3 parts) — the boundary is exactly the answer. The greedy pack computes the *minimum* part count for each cap, and the search zooms to the smallest feasible cap.
+The monotone boundary separates feasible caps from infeasible ones: a cap of 18 succeeds with 2 subarrays, whereas a cap of 17 requires 3 subarrays. Greedy packing computes the minimum subarray count for each candidate cap, and binary search converges to the exact threshold.
 
 ## Complexity
 
-**Time.** O(n) feasibility × O(log Σ) iterations:
+**Time.** Each feasibility check runs in $O(n)$ time across $O(\log \Sigma)$ binary search iterations, where $\Sigma = \sum \text{nums}$:
 
 $$
 T(n) = O(n \log \Sigma)
 $$
 
-**Space.** Scalars:
+**Space.** Constant scalar state:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Capacity To Ship Packages** ([1.2](capacity-to-ship-packages.md)) — the same "minimize the max with a feasible-cap binary search", with days instead of parts.
-- **Koko Eating Bananas** ([1.3](koko-eating-bananas.md)) — the same shape, eating speed instead of cap.
-- **Interview follow-up:** "Why is the greedy part count the minimum?" If a cap is feasible with some split, the greedy (extend each part maximally) uses *at most* as many parts — any split's parts can be merged into greedier ones without exceeding the cap. So `greedyParts ≤ any split's parts`; testing `greedyParts ≤ k` decides feasibility exactly.
+- **Capacity To Ship Packages** ([1.2](capacity-to-ship-packages.md)): identical minimize-the-maximum formulation using shipping days in place of subarray count.
+- **Koko Eating Bananas** ([1.3](koko-eating-bananas.md)): same binary search on a monotone answer space, optimizing eating rate rather than subarray sum.
+- **Follow-up question:** "Why does greedy packing produce the minimum number of subarrays?" If any valid partition exists under cap `C`, each prefix of the greedy partition covers at least as many elements as the corresponding prefix of the arbitrary partition. By induction on the subarray index, the greedy partition uses at most as many subarrays as any valid partition, so `greedyParts <= k` is both necessary and sufficient for feasibility.

@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" width="800" height="420" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Subarray Sums Divisible By K: Canonical Remainders and Congruence Classes">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="418" rx="12" />
+  <text class="title" x="28" y="34">Subarray Sums Divisible By K: Canonical Remainders and Congruence Classes</text>
+  <text class="sub" x="28" y="54">Normalizing negative remainders into [0, k - 1] and counting matching prefix classes for k = 5</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="92">1. Negative-Safe Modular Normalization: rem = ((sum % k) + k) % k  (k = 5)</text>
+  <rect class="c-red" x="28" y="106" width="356" height="62" rx="8" />
+  <text class="monob t-red" x="44" y="130">Raw Signed Remainder (Bug in Java/C++/Kotlin)</text>
+  <text class="mono" x="44" y="152">-2 % 5 = -2   !=   3 % 5 = 3  (splits class!)</text>
+  <rect class="c-green" x="416" y="106" width="356" height="62" rx="8" />
+  <text class="monob t-green" x="432" y="130">Canonical Remainder in [0, k - 1]</text>
+  <text class="mono" x="432" y="152">((-2 % 5) + 5) % 5 = 3  ==  3 % 5 = 3</text>
+  <text class="monob t-purple" x="28" y="200">2. Trace on nums = [4, 5, 0, -2, -3, 1], k = 5 (remFreq starts with {0: 1})</text>
+  <rect class="c-gray" x="28" y="212" width="744" height="25" rx="5" />
+  <text class="monob" x="40" y="229">i = 0 (4)</text>
+  <text class="mono" x="150" y="229">sum = 4</text>
+  <text class="monob t-purple" x="252" y="229">rem = 4</text>
+  <text class="monob t-blue" x="356" y="229">+0 -&gt; ans = 0</text>
+  <text class="mono muted" x="516" y="229">{0:1, 4:1}</text>
+  <rect class="c-green" x="28" y="240" width="744" height="25" rx="5" />
+  <text class="monob" x="40" y="257">i = 1 (5)</text>
+  <text class="mono" x="150" y="257">sum = 9</text>
+  <text class="monob t-purple" x="252" y="257">rem = 4</text>
+  <text class="monob t-blue" x="356" y="257">+1 -&gt; ans = 1</text>
+  <text class="mono muted" x="516" y="257">{0:1, 4:2}</text>
+  <rect class="c-green" x="28" y="268" width="744" height="25" rx="5" />
+  <text class="monob" x="40" y="285">i = 2 (0)</text>
+  <text class="mono" x="150" y="285">sum = 9</text>
+  <text class="monob t-purple" x="252" y="285">rem = 4</text>
+  <text class="monob t-blue" x="356" y="285">+2 -&gt; ans = 3</text>
+  <text class="mono muted" x="516" y="285">{0:1, 4:3}</text>
+  <rect class="c-gray" x="28" y="296" width="744" height="25" rx="5" />
+  <text class="monob" x="40" y="313">i = 3 (-2)</text>
+  <text class="mono" x="150" y="313">sum = 7</text>
+  <text class="monob t-purple" x="252" y="313">rem = 2</text>
+  <text class="monob t-blue" x="356" y="313">+0 -&gt; ans = 3</text>
+  <text class="mono muted" x="516" y="313">{0:1, 4:3, 2:1}</text>
+  <rect class="c-teal" x="28" y="324" width="744" height="25" rx="5" />
+  <text class="monob" x="40" y="341">i = 4 (-3)</text>
+  <text class="mono" x="150" y="341">sum = 4</text>
+  <text class="monob t-purple" x="252" y="341">rem = 4</text>
+  <text class="monob t-blue" x="356" y="341">+3 -&gt; ans = 6</text>
+  <text class="mono muted" x="516" y="341">{0:1, 4:4, 2:1}</text>
+  <rect class="c-blue" x="28" y="352" width="744" height="25" rx="5" />
+  <text class="monob" x="40" y="369">i = 5 (1)</text>
+  <text class="mono" x="150" y="369">sum = 5</text>
+  <text class="monob t-purple" x="252" y="369">rem = 0</text>
+  <text class="monob t-blue" x="356" y="369">+1 -&gt; ans = 7</text>
+  <text class="mono muted" x="516" y="369">{0:2, 4:4, 2:1}</text>
+  <rect class="c-gray" x="28" y="382" width="744" height="28" rx="6" />
+  <text class="mono muted" x="44" y="401" font-size="11.5">Congruence invariant: (P[j] - P[i]) mod k == 0  &lt;=&gt;  P[j] mod k == P[i] mod k; total = C(4,2) + C(2,2) = 7.</text>
+</svg>

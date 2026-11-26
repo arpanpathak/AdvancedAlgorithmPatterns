@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The next node after `p` in inorder (or null).
+Given the root of a binary search tree (BST) and a node `p` in the tree, return the **inorder successor** of `p`, defined as the node with the smallest key strictly greater than `p.val`. Return `null` if no such node exists.
 
-- Constraints: n ≤ 10⁴; p exists.
+- Constraints: $1 \le n \le 10^4$; node `p` exists in the tree.
 
 ## Examples
 
@@ -16,9 +16,40 @@ Input:  root = [2,1,3], p = 1   -> Output: 2
 Input:  root = [5,3,6,2,4,null,null,1], p = 6 -> Output: null
 ```
 
-## Intuition — descend; every left turn remembers the node
+<figure>
+<img src="../figures/ch05_inorder_successor.svg" alt="Inorder Successor In BST diagram"/>
+</figure>
 
-The successor of `p` is the smallest node > p. Walk from the root: go left when `p < current` (current is a *candidate* successor — remember it); go right otherwise:
+## Intuition: Descend and Record Every Left Turn
+
+Performing a full inorder traversal of the tree yields all keys in sorted order, after which the element immediately following `p` can be returned. That baseline visits $\Theta(n)$ nodes and requires $\Theta(n)$ auxiliary memory (or $\Theta(h)$ stack space with early termination), discarding the BST ordering property that prunes an entire subtree at every comparison.
+
+By definition, the inorder successor of `p` is the unique node attaining $\min \{u.\text{val} \mid u \in V,\, u.\text{val} > p.\text{val}\}$. During a root-to-leaf descent maintaining a candidate pointer `successor`, the following loop invariant holds before every iteration: `successor` holds the node with the smallest key strictly greater than `p.val` among all ancestors already visited, and any strictly tighter candidate must reside in the subtree rooted at `current`.
+
+- If `p.val < current.val`, `current` is a strictly tighter upper bound than any prior left-turn ancestor; record `successor = current` and descend left to search for a smaller candidate.
+- Otherwise (`p.val >= current.val`), neither `current` nor any node in `current.left` has a key strictly greater than `p.val`; prune both and descend right.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Recording `successor = current` on every left branch unifies both structural cases of BST successor lookup (the leftmost node of `p.right` when `p.right != null`, and the lowest ancestor containing `p` in its left subtree when `p.right == null`) into a single $O(h)$-time, $O(1)$-space iterative descent with no parent pointers.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Using `<=` instead of strict `<` in the left-branch condition causes `p` itself to overwrite `successor` upon reaching `current == p`, returning `p` rather than its successor. Under strict `<`, reaching `current == p` takes the right branch into `p.right`: if `p.right` exists, the walk descends its left spine to its minimum; if `p.right` is `null`, the loop terminates immediately and preserves the last recorded left-turn ancestor (or `null` when `p` holds the maximum key in the tree).
+
+</div>
+
+The table below traces `root = [2,1,3]` with `p = 1`:
+
+| Step | `current` | Comparison (`p.val < current.val`) | `successor` After Step | Next `current` |
+| --- | --- | --- | --- | --- |
+| 1 | `2` | `1 < 2` (true) | `2` | `2.left` (`1`) |
+| 2 | `1` | `1 < 1` (false) | `2` | `1.right` (`null`) |
+| 3 | `null` | Loop terminates | `2` | *(return `2`)* |
 
 ```kotlin
 var successor: TreeNode? = null
@@ -35,13 +66,13 @@ while (current != null) {
 return successor
 ```
 
-**Why does a left turn remember?** Every node we turn left at is > p (we're going to its left subtree) — the *last* such node is the smallest > p, i.e. the successor. The [5.3](lowest-common-ancestor.md) BST walk with a memory.
+**Why the last left turn yields the successor.** Every node at which the walk turns left has a value strictly greater than `p.val`, and descending left narrows the search to strictly smaller values. Consequently, the final left-turn node encountered before the walk terminates is the tightest upper bound on `p.val`, which is the exact inorder successor. This applies the BST descent pattern from [5.3](lowest-common-ancestor.md) with a single candidate pointer.
 
-## Approach 1 — Inorder traversal list (O(n) space)
+## Approach 1: Inorder Traversal List ($O(n)$ Space)
 
-Collect inorder, find p's next: correct, wasteful.
+Collecting the full inorder traversal into a list and returning the element after `p` is correct, but it requires $O(n)$ time and $O(n)$ auxiliary space without exploiting the BST ordering invariant.
 
-## Approach 2 — Successor-memory walk (the repo's version, optimal)
+## Approach 2: Successor-Memory Walk (Optimal)
 
 ```kotlin
 class InorderSuccessor {
@@ -134,24 +165,65 @@ def inorder_successor(root: Optional["TreeNode"], p: Optional["TreeNode"]) -> Op
 ```
 
 ```rust
-use std::rc::Rc;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+pub struct Node {
+    pub val: i32,
+    pub left: Option<NodeIndex>,
+    pub right: Option<NodeIndex>,
+}
+
+pub fn inorder_successor(
+    nodes: &[Node],
+    root: Option<NodeIndex>,
+    target: NodeIndex,
+) -> Option<NodeIndex> {
+    let target_val = nodes[target].val;
+    let mut current = root;
+    let mut successor = None;
+
+    while let Some(idx) = current {
+        if target_val < nodes[idx].val {
+            successor = Some(idx);
+            current = nodes[idx].left;
+        } else {
+            current = nodes[idx].right;
+        }
+    }
+    successor
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
+use std::rc::Rc;
 
 impl Solution {
     /// @param root BST root
     /// @param p    target node
     /// @return     inorder successor of p
-    pub fn inorder_successor(root: Option<Rc<RefCell<TreeNode>>>, p: Option<Rc<RefCell<TreeNode>>>) -> Option<Rc<RefCell<TreeNode>>> {
-        let p_val = p.unwrap().borrow().val;
-        let mut cur = root;
-        let mut successor: Option<Rc<RefCell<TreeNode>>> = None;
+    pub fn inorder_successor(
+        root: Option<Rc<RefCell<TreeNode>>>,
+        p: Option<Rc<RefCell<TreeNode>>>,
+    ) -> Option<Rc<RefCell<TreeNode>>> {
+        let target = p?;
+        let p_val = target.borrow().val;
+        let mut current = root;
+        let mut successor = None;
 
-        while let Some(node) = cur.clone() {
-            if p_val < node.borrow().val {
-                successor = Some(node.clone());
-                cur = node.borrow().left.clone();
+        while let Some(node) = current {
+            let (val, left, right) = {
+                let borrowed = node.borrow();
+                (borrowed.val, borrowed.left.clone(), borrowed.right.clone())
+            };
+
+            if p_val < val {
+                successor = Some(node);
+                current = left;
             } else {
-                cur = node.borrow().right.clone();
+                current = right;
             }
         }
         successor
@@ -159,7 +231,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `root = [2,1,3], p = 1`.
 
@@ -174,19 +246,19 @@ Output: 3 ✓
 
 ## Complexity
 
-**Time.** Height walk:
+**Time.** The descent follows a single path from the root to a leaf, bounded by the tree height $h$:
 
 $$
 T(n) = O(h)
 $$
 
-**Space.** Constants:
+**Space.** Only constant pointer variables are maintained:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **BST Iterator** ([18.12](../ch18-design-caches/bst-iterator.md)) — the streaming version.
-- **Interview follow-up:** "Why is the last left-turn the successor?" The successor is the smallest node > p. Every left turn's node is > p and *descends* toward p — the last one before reaching p's subtree is the tightest upper bound, exactly the successor. No parent pointers needed.
+- **BST Iterator** ([18.12](../ch18-design-caches/bst-iterator.md)): the streaming version that yields successive inorder nodes on demand.
+- **Interview follow-up:** "Why does the last left turn always identify the successor, even when `p` has a right subtree?" If `p` has a right subtree, the walk moves right at `p` and then turns left repeatedly down the left spine of `p.right`, making the leftmost node of `p.right` the final left turn. If `p` has no right subtree, the walk exits through `p.right == null`, preserving the lowest ancestor whose left subtree contains `p`. In both cases, no parent pointers are needed.

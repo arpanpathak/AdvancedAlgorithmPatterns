@@ -1,13 +1,13 @@
 # 4.8 Middle Of The Linked List
 
 > **Source:** [`src/main/kotlin/linkedlist/MiddleNode.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/MiddleNode.kt)
-> **Pattern:** slow-fast pointers · **Core page**
+> **Pattern:** Slow and fast pointers · **Core page**
 
 ## The Problem
 
-Return the **middle node** of a linked list (the second middle when even-length).
+Given the head of a non-empty singly linked list, return its middle node. If the list contains an even number of nodes and therefore has two middle nodes, return the second middle node.
 
-- Constraints: $1 \le n \le 100$.
+- **Constraints:** $1 \le n \le 100$.
 
 ## Examples
 
@@ -16,9 +16,15 @@ Input:  head = [1,2,3,4,5]   -> Output: node 3
 Input:  head = [1,2,3,4,5,6] -> Output: node 4   (second of the two middles)
 ```
 
-## Intuition — the fast pointer doubles the slow one
+<figure>
+<img src="../figures/ch04_middle_of_the_linked_list.svg" alt="Middle of the Linked List diagram"/>
+</figure>
 
-Two pointers from the head: `slow` advances one step, `fast` two. When `fast` reaches the end, `slow` is exactly at the middle — because `slow` has traveled half of `fast`'s distance:
+## Intuition: Two-Speed Pointer Traversal
+
+A baseline that copies all node references into an auxiliary array returns `arr[arr.size / 2]` in $O(n)$ time at the cost of $O(n)$ extra space. A two-pass counting baseline eliminates the auxiliary array by measuring the length $n$ in pass 1 and walking $\lfloor n / 2 \rfloor$ hops in pass 2, but traverses the first half twice.
+
+The slow-and-fast pointer invariant locates index $\lfloor n / 2 \rfloor$ in a single pass and $O(1)$ space. Both `slow` and `fast` start at `head` (index $0$); each iteration advances `slow` by $1$ node and `fast` by $2$ nodes. After $k$ iterations, the invariant $\text{index}(\text{fast}) = 2 \cdot \text{index}(\text{slow}) = 2k$ holds identically:
 
 ```kotlin
 var slow = head
@@ -30,15 +36,43 @@ while (fast?.next != null) {
 return slow
 ```
 
-**Why does the loop condition `fast?.next != null` give the *second* middle?** With even length, `fast` lands on `null` after the last node — `slow` stops one past the true middle, i.e. the second middle. The [4.2](linked-list-cycle.md) Floyd template with a different stop rule.
+**Parity analysis of the loop guard.** The condition `fast != null && fast.next != null` (written `fast?.next != null` in Kotlin) determines which middle node is returned for even lengths:
 
-**Why not count then walk?** Counting is two passes; slow-fast is one pass and O(1) space — the [4.2](linked-list-cycle.md)/[4.6](find-the-duplicate-number.md) pointer-choreography family, here in its simplest form.
+- **Odd length $n = 2m + 1$:** After $m$ iterations, `fast` reaches the final node at index $2m$ (where `fast.next == null`) and the loop exits with `slow` at index $m = \lfloor n / 2 \rfloor$.
+- **Even length $n = 2m$:** After $m$ iterations, `fast` steps from index $2m - 2$ past the tail to `null` (virtual index $2m$) and the loop exits with `slow` at index $m = n / 2$, which is the **second** of the two central nodes.
 
-## Approach 1 — Count then walk (two passes)
+This single-pass template forms the structural foundation for cycle detection ([4.2](linked-list-cycle.md)), palindrome verification ([4.9](palindrome-linked-list.md)), and middle deletion ([4.18](delete-middle-node-of-linked-list.md)).
 
-First pass counts nodes, second pass walks `n/2`: correct, two passes.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Slow-fast pointers (the repo's version, optimal)
+Maintaining $\text{index}(\text{fast}) = 2 \cdot \text{index}(\text{slow})$ guarantees that when `fast` reaches the end of the list, `slow` has traversed exactly $\lfloor n / 2 \rfloor$ edges, locating the middle node in a single pass with $O(1)$ auxiliary space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">First Middle vs. Second Middle Guard</span>
+
+Guarding the loop with `fast != null && fast.next != null` returns the **second** middle node on even-length lists (required here). Problems that split a list into equal halves before reversing the second half, such as [4.9](palindrome-linked-list.md), instead guard with `fast.next != null && fast.next.next != null` so `slow` stops on the **first** middle node.
+
+</div>
+
+### State Progression
+
+Tracing the even-length input `head = [1, 2, 3, 4, 5, 6]` ($n = 6$, target index $3$, value `4`):
+
+| Iteration $k$ | `slow` (index) | `fast` (index) | Guard `fast != null && fast.next != null` |
+| :--- | :--- | :--- | :--- |
+| 0 (Init) | `1` (0) | `1` (0) | `true` (`fast.next = 2`) |
+| 1 | `2` (1) | `3` (2) | `true` (`fast.next = 4`) |
+| 2 | `3` (2) | `5` (4) | `true` (`fast.next = 6`) |
+| 3 | `4` (3) | `null` (6) | `false` (`fast == null`) -> return `4` |
+
+## Approach 1: Two-Pass Counting and Indexing
+
+A first traversal counts the total number of nodes $n$, and a second traversal advances $\lfloor n / 2 \rfloor$ steps from `head` to reach the target node. Although asymptotically $O(n)$ in time and $O(1)$ in space, this method requires two sequential passes over the list.
+
+## Approach 2: Slow and Fast Pointers (Optimal)
 
 ```kotlin
 class MiddleNode {
@@ -114,23 +148,65 @@ def middle_node(head: Optional["ListNode"]) -> Optional["ListNode"]:
 ```
 
 ```rust
-impl Solution {
-    /// @param head list head
-    /// @return     the middle node
-    pub fn middle_node(head: Option<Box<ListNode>>) -> Option<Box<ListNode>> {
-        let mut slow = &head;
-        let mut fast = &head;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
 
-        while fast.as_ref().is_some_and(|f| f.next.is_some()) {
-            slow = &slow.as_ref().unwrap().next;
-            fast = &fast.as_ref().unwrap().next.as_ref().unwrap().next;
+struct Node {
+    val: i32,
+    next: Option<NodeIndex>,
+}
+
+struct ListArena {
+    nodes: Vec<Node>,
+}
+
+impl ListArena {
+    fn new() -> Self {
+        Self { nodes: Vec::new() }
+    }
+
+    fn alloc(&mut self, val: i32) -> NodeIndex {
+        let idx = self.nodes.len();
+        self.nodes.push(Node { val, next: None });
+        idx
+    }
+
+    fn middle_node(&self, head: Option<NodeIndex>) -> Option<NodeIndex> {
+        let mut slow = head;
+        let mut fast = head;
+
+        while let Some(f) = fast {
+            let Some(f1) = self.nodes[f].next else { break };
+            slow = slow.and_then(|s| self.nodes[s].next);
+            fast = self.nodes[f1].next;
         }
-        slow.clone()
+        slow
     }
 }
 ```
 
-## Reading the code — what's actually happening
+```rust
+// LeetCode Rust Signature
+impl Solution {
+    /// @param head list head
+    /// @return     the middle node
+    pub fn middle_node(mut head: Option<Box<ListNode>>) -> Option<Box<ListNode>> {
+        let mut len = 0;
+        let mut curr = head.as_ref();
+        while let Some(node) = curr {
+            len += 1;
+            curr = node.next.as_ref();
+        }
+
+        for _ in 0..(len / 2) {
+            head = head.unwrap().next;
+        }
+        head
+    }
+}
+```
+
+## Step-by-Step Analysis of the Traversal
 
 ```kotlin
 var slow = head
@@ -142,16 +218,13 @@ while (fast?.next != null) {
 return slow
 ```
 
-Imagine two runners on a track: `slow` jogs one node per lap, `fast` sprints two. They start together at the head. By the time `fast` crosses the finish line (end of the list), `slow` has covered exactly half the distance — so `slow` is parked on the middle node. No counting, no second pass.
+The traversal maintains the invariant $\text{dist}(\text{head}, \text{fast}) = 2 \cdot \text{dist}(\text{head}, \text{slow})$ at the start of every iteration. Each update `slow = slow?.next` increments the slow pointer's offset by one, while `fast = fast.next?.next` advances the fast pointer by two nodes. Because `fast` moves at twice the rate of `slow`, the existence of a valid two-step jump certifies that `slow` has not yet passed the midpoint.
 
-- **`slow = slow?.next` advances one node** — the "distance halved" half of the pair.
-- **`fast = fast.next?.next` advances two nodes** — the "measuring stick" half. Because `fast` moves twice as fast, every step it takes is proof that `slow` is still in the first half.
-- **The loop condition `fast?.next != null` decides *which* middle for even lengths.** When the list has an even number of nodes, `fast` eventually stands on the *last* node and its `.next` is null — the loop runs once more, pushing `slow` one extra step to the second middle (the problem's required answer). The Kotlin safe-call `fast?.next` also handles a null `fast` from a two-node list gracefully.
-- **Why not count-then-walk?** That's two full traversals. The two-pointer version is one pass, O(1) extra space, and it doubles as the skeleton for cycle detection ([4.2](linked-list-cycle.md)) — same pointers, different stop rule.
+The loop condition `fast?.next != null` also governs boundary behavior on short and even-length lists. In Kotlin, the safe-call operator `fast?.next` evaluates to `null` whenever `fast` itself becomes `null`, preventing a null-pointer dereference after the final jump on an even-length list (including a two-node list). In languages without null-safe chaining, the explicit conjunction `fast != null && fast.next != null` provides the same guard.
 
-Trace `[1,2,3,4,5]`: `fast` goes 1→3→5, `slow` goes 1→2→3; `fast.next` is null → stop → return 3 ✓. Trace `[1,2,3,4,5,6]`: `fast` goes 1→3→5→null, `slow` goes 1→2→3→4 → return 4 ✓ (the second middle).
+On `[1,2,3,4,5]`, `fast` visits nodes `1`, `3`, and `5` while `slow` visits `1`, `2`, and `3`; because `fast.next` is `null` at node `5`, the loop terminates and returns node `3`. On `[1,2,3,4,5,6]`, `fast` visits `1`, `3`, `5`, and `null` while `slow` visits `1`, `2`, `3`, and `4`, returning node `4` as the second middle.
 
-## Dry run
+## Dry Run
 
 **Input:** `head = [1,2,3,4,5]` (odd).
 
@@ -165,24 +238,24 @@ Input: head = [1,2,3,4,5,6] (even):
 slow=1, fast=1 -> slow=2, fast=3 -> slow=3, fast=5 -> slow=4, fast=null.  return 4 ✓
 ```
 
-The doubling is exact: `fast` covers 2 steps per `slow` step, so when `fast` exhausts, `slow` has covered half. The even case stops with `fast == null` (not `fast.next == null`) — leaving `slow` at the **second** middle, which is what the problem wants.
+Because `fast` covers two links per iteration, the odd-length case terminates with `fast` on the last node (`fast.next == null`) and `slow` at the unique center, whereas the even-length case terminates with `fast == null` and `slow` positioned at the second middle node as specified.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** The fast pointer traverses at most $n$ links in a single pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two pointers:
+**Space.** Two pointer references require constant auxiliary storage:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Linked List Cycle** ([4.2](linked-list-cycle.md)) — the same slow/fast pair, detecting cycles instead of halves.
-- **Palindrome Linked List** ([4.9](palindrome-linked-list.md)) — uses this page's middle-finding as step 1.
-- **Interview follow-up:** "What if you want the *first* middle for even lengths?" Stop one step earlier: iterate while `fast.next?.next != null`. The two-pointer speed is unchanged — only the stop condition picks which middle.
+- **Linked List Cycle ([4.2](linked-list-cycle.md)):** Uses the same slow-and-fast pointer pair, testing for pointer collision to detect cycles rather than waiting for list termination.
+- **Palindrome Linked List ([4.9](palindrome-linked-list.md)):** Invokes middle-finding as its first phase before reversing the second half for symmetric comparison.
+- **Selecting the first middle on even-length lists:** Changing the loop condition to `fast.next != null && fast.next.next != null` stops the traversal one iteration earlier on even-length lists, leaving `slow` at index $(n / 2) - 1$ (the first middle) while preserving the exact same $2:1$ pointer velocity.

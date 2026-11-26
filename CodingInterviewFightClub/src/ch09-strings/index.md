@@ -1,12 +1,14 @@
-# Chapter 9 — Strings
+# Chapter 9: Strings
+
+<img class="plate" src="../art/ch09-plate.svg" alt="Chapter 09 cover plate">
 
 > **Source:** `src/main/kotlin/string/` (plus its `dynamic_programming/`, `sliding_window/`, `backtracking/`, `pattern_matching/` subfolders)
 >
-> **Master idea:** a string is an *immutable array of characters*, and most string problems are really one of three lenses: **counts** (anagrams — what matters is multiset equality), **patterns** (isomorphism — what matters is the shape of the mapping), or **structure** (prefixes, palindromes, word boundaries — what matters is position).
+> **Core principle:** A string is an *immutable sequence of characters*. Most string problems reduce to one of three analytical lenses: **counts** (anagrams, where multiset equality determines the answer), **patterns** (isomorphism, where the structure of the character mapping governs equivalence), or **structure** (prefixes, palindromes, and word boundaries, where character positions dictate the algorithm).
 >
-> **Prerequisites:** hash maps from [Chapter 6](../ch06-graphs/index.md), two pointers from [Chapter 3](../ch03-arrays/index.md), and the DP lens from [Chapter 2](../ch02-dynamic-programming/index.md) for the harder variants.
+> **Prerequisites:** Hash tables from [Chapter 6](../ch06-graphs/index.md), two-pointer traversals from [Chapter 3](../ch03-arrays/index.md), and dynamic programming from [Chapter 2](../ch02-dynamic-programming/index.md) for advanced variants.
 
-## Problems at a glance (this chapter's core set)
+## Core Problems
 
 | # | Problem | Pattern | Complexity | Page |
 |---|---------|---------|------------|------|
@@ -17,7 +19,6 @@
 | 9.5 | Longest Common Prefix | vertical scan | $O(n \cdot L)$ | [→](longest-common-prefix.md) |
 | 9.6 | Reverse Words In A String | split + two pointers | $O(n)$ | [→](reverse-words-in-a-string.md) |
 | 9.7 | Validate IP Address | segment validation | $O(n)$ | [→](validate-ip-address.md) |
-
 | 9.8 | Find The Index Of The First Occurrence | Rabin-Karp rolling hash | $O(n+m)$ | [→](find-the-index-of-the-first-occurrence.md) |
 | 9.9 | Number Of Matching Subsequences | 26 buckets of word-states | $O(n + W)$ | [→](number-of-matching-subsequences.md) |
 | 9.10 | Find The Index Of The First Occurrence (KMP) | LPS array | $O(n+m)$ | [→](find-the-index-of-the-first-occurrence-kmp.md) |
@@ -49,8 +50,9 @@
 | 9.36 | Maximum Value After Insertion | position scan | $O(n)$ | [→](maximum-value-after-insertion.md) |
 | 9.37 | Nested List Weighted Sum | depth DFS | $O(n)$ | [→](nested-list-weighted-sum.md) |
 | 9.38 | Unique Substring With Equal Digit Frequency | prefix-frequency | $O(n^3)$ | [→](unique-substring-with-equal-digit-frequency.md) |
-## The rest of the string/ directory
 
-`src/main/kotlin/string/` is huge: more counting/pattern problems (Detect Capital, Isomorphic variants, IsSubsequence, Count Words With A Given Prefix), parsing & validation (Valid Number, Validate IP Address (better implementation), Excel Sheet To Column Number, Count And Say, Goat Latin, String Compression), DP-heavy classics in `dynamic_programming/` (Edit Distance, Regular Expression Matching, Interleaving String, Palindrome Partitioning II, Longest Palindromic Subsequence), `sliding_window/` (Longest Substring Without Repeating Characters and friends), `pattern_matching/`, and `backtracking/` (Generate Parentheses, Word Break II, Word Square).
+## Additional Topics in the `string/` Directory
 
-New pages are appended to the table above as they're written.
+The [`src/main/kotlin/string/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/string/) directory contains further implementations across several categories: counting and pattern problems (Detect Capital, Isomorphic variants, IsSubsequence, Count Words With A Given Prefix), parsing and validation (Valid Number, Validate IP Address, Excel Sheet To Column Number, Count And Say, Goat Latin, String Compression), dynamic programming problems in `dynamic_programming/` (Edit Distance, Regular Expression Matching, Interleaving String, Palindrome Partitioning II, Longest Palindromic Subsequence), sliding-window problems in `sliding_window/` (including Longest Substring Without Repeating Characters), exact matching in `pattern_matching/`, and backtracking problems in `backtracking/` (Generate Parentheses, Word Break II, Word Square).
+
+Additional problem pages are appended to the table above as they are completed.

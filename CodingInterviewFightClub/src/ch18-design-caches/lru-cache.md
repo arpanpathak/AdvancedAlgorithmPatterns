@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Design a cache with `get(key)` and `put(key, value)` — both **O(1)** — evicting the **least recently used** key when the capacity is exceeded.
+Design a cache supporting `get(key)` and `put(key, value)` in $O(1)$ time each. When the number of stored entries exceeds the cache capacity, evict the **least recently used** key before inserting the new entry.
 
-- Constraints: capacity up to $3 \times 10^3$; $3 \times 10^5$ operations.
+- Constraints: capacity up to $3 \times 10^3$; up to $3 \times 10^5$ operations.
 
 ## Examples
 
@@ -15,24 +15,56 @@ Design a cache with `get(key)` and `put(key, value)` — both **O(1)** — evict
 LRUCache(2);  put(1,1); put(2,2); get(1) -> 1;  put(3,3) evicts 2;  get(2) -> -1
 ```
 
-## Intuition — a hash map for O(1) lookup, a *recency order* for eviction
+<figure>
+<img src="../figures/ch18_lru_cache.svg" alt="LRU Cache diagram"/>
+</figure>
 
-The contract "get/put in O(1)" forces a hash map. The contract "evict least-recently-used" forces an *order* over the entries. The `LinkedHashMap` provides both: it's a hash map whose entries are also a doubly-linked list — and with **access-order** enabled (`LinkedHashMap(accessOrder = true)` in Java), every `get` re-links the entry to the *tail* (most recent). The head is always the LRU entry.
+## Intuition: Hash Map for Lookup, Recency List for Eviction
 
-The repo's version manages the order manually:
+A single primitive structure fails the simultaneous $O(1)$ contract. A plain hash map storing `(value, timestamp)` pairs answers `get` in $O(1)$ time, but eviction requires scanning all $C$ entries to locate the minimum timestamp in $O(C)$ time. Conversely, a doubly-linked list maintains recency order and supports $O(1)$ head insertion and tail eviction, but locating an arbitrary key requires an $O(C)$ linear traversal.
 
-- `get(key)`: if present, **re-insert it** (remove + put) — which moves it to the map's tail;
-- `put(key, value)`: if present, remove it first (so the re-insert lands at the tail); if at capacity, remove `cache.keys.first()` — the oldest — then insert.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why does "move-to-end on access" implement LRU?** "Least recently used" = the entry whose access was longest ago. Every access (get or put) refreshes recency by moving the entry to the most-recent end; the least-recent end holds the entry that hasn't been touched the longest. Evicting that end is exactly the policy.
+Coupling a hash map (`key -> Node`) with a doubly-linked list resolves both bottlenecks. The coupling invariant requires that the map keys and the active list nodes form a strict bijection, with `head.next` holding the most recently used entry and `tail.prev` holding the least recently used entry. Every access detaches the target node in $O(1)$ via its stored map pointer and re-attaches it at the most-recent boundary.
 
-**The hand-rolled version** (hash map key → list node + doubly linked list) is the same structure without the library: the map gives O(1) node access, the list gives O(1) move-to-end/evict-head. The repo's `LRUCacheLinkedList.kt` is that version — the LinkedHashMap page is its compact form.
+</div>
 
-## Approach 1 — HashMap + timestamps (O(log n) or worse)
+A `LinkedHashMap` embeds this exact composition in the standard library by threading hash table entries into a doubly-linked list. With **access-order** enabled (`LinkedHashMap(capacity, 0.75f, true)` in Java), every `get` relocates the accessed entry to the *tail* (most recent), leaving the *head* as the least recently used entry. The repository's Kotlin implementation manages recency order explicitly:
 
-Scan for the min timestamp on eviction: correct but breaks the O(1) contract.
+- `get(key)`: if present, re-insert the entry (remove followed by put), moving it to the tail of the map.
+- `put(key, value)`: if present, remove the existing entry so the re-insertion places it at the tail; if at capacity, evict `cache.keys.first()` (the oldest entry) before inserting.
 
-## Approach 2 — LinkedHashMap in access order (the repo's version, optimal)
+<figure>
+<img src="../figures/ch18_lru_cache_trace.svg" alt="LRU Cache sentinel doubly-linked list pointer evolution diagram"/>
+</figure>
+
+Before inspecting the implementation, trace the sentinel doubly-linked list and hash map through `LRUCache(2)`:
+
+| Operation | List State (`HEAD` $\leftrightarrow$ `TAIL`) | Map Keys | Evicted | Return |
+|---|---|---|---|---|
+| `put(1, 1)` | `HEAD <-> (1:1) <-> TAIL` | `{1}` | none | void |
+| `put(2, 2)` | `HEAD <-> (2:2) <-> (1:1) <-> TAIL` | `{1, 2}` | none | void |
+| `get(1)` | `HEAD <-> (1:1) <-> (2:2) <-> TAIL` | `{1, 2}` | none | `1` |
+| `put(3, 3)` | `HEAD <-> (3:3) <-> (1:1) <-> TAIL` | `{1, 3}` | `2` | void |
+| `get(2)` | `HEAD <-> (3:3) <-> (1:1) <-> TAIL` | `{1, 3}` | none | `-1` |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+Two implementation defects occur frequently in manual doubly-linked lists: forgetting to store `key` inside each `Node` (which prevents $O(1)$ removal of the evicted entry from the hash map during `removeTail()`), and omitting sentinel `head`/`tail` nodes (which introduces four null-pointer edge cases when inserting into an empty list or evicting the sole element).
+
+</div>
+
+**Why move-to-end on access implements LRU:** The least recently used key is the entry whose most recent access occurred furthest in the past. Every `get` or `put` refreshes recency by moving the entry to the most-recent end; consequently, the opposite end always holds the key that has remained untouched longest.
+
+**The manual doubly-linked list implementation:** Pairing a `HashMap<Key, Node>` with a hand-written doubly-linked list implements the exact same semantics without relying on library ordering guarantees. The map provides $O(1)$ node lookup, while the list provides $O(1)$ detachment, front insertion, and tail eviction.
+
+## Approach 1: HashMap with Timestamps ($O(n)$ Eviction)
+
+Storing a monotonic timestamp with each entry in a plain hash map makes `get` $O(1)$, but eviction requires scanning all entries to find the minimum timestamp in $O(\text{capacity})$ time, violating the $O(1)$ contract.
+
+## Approach 2: LinkedHashMap and Doubly-Linked Arena (Optimal)
 
 ```kotlin
 class LRUCache(private val capacity: Int) {
@@ -76,7 +108,12 @@ public class LRUCache {
     /** @param capacity max entries before eviction */
     public LRUCache(int capacity) {
         // accessOrder = true: every get moves the entry to the tail (most recent)
-        cache = new LinkedHashMap<>(capacity, 0.75f, true);
+        cache = new LinkedHashMap<>(capacity, 0.75f, true) {
+            @Override
+            protected boolean removeEldestEntry(Map.Entry<Integer, Integer> eldest) {
+                return size() > capacity; // auto-evict the LRU entry on overflow
+            }
+        };
     }
 
     /**
@@ -84,7 +121,7 @@ public class LRUCache {
      * @return    value, or -1 if absent (and marks the key recently used)
      */
     public int get(int key) {
-        return cache.getOrDefault(key, -1);   // accessOrder=true refreshes recency for us
+        return cache.getOrDefault(key, -1);   // accessOrder=true refreshes recency automatically
     }
 
     /**
@@ -93,11 +130,6 @@ public class LRUCache {
      */
     public void put(int key, int value) {
         cache.put(key, value);                // put on an existing key also refreshes recency
-    }
-
-    @Override
-    protected boolean removeEldestEntry(Map.Entry<Integer, Integer> eldest) {
-        return cache.size() > capacity;       // auto-evict the LRU entry on overflow
     }
 }
 ```
@@ -141,7 +173,7 @@ public:
             touch(it);
             return;
         }
-        if (map.size() == cap) {                            // evict the LRU (head)
+        if (static_cast<int>(map.size()) == cap) {          // evict the LRU (head)
             map.erase(order.front().first);
             order.pop_front();
         }
@@ -178,59 +210,201 @@ class LRUCache:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
 use std::collections::HashMap;
+use std::hash::Hash;
 
-struct LRUCache {
-    cap: usize,
-    map: HashMap<i32, (i32, u64)>,   // key -> (value, recency stamp)
-    clock: u64,                      // monotonic recency counter
+type NodeIndex = usize;
+
+struct Node<Key, Value> {
+    key: Key,
+    value: Value,
+    prev: Option<NodeIndex>,
+    next: Option<NodeIndex>,
 }
 
-impl LRUCache {
-    /// @param capacity max entries before eviction
-    fn new(capacity: i32) -> Self {
-        LRUCache { cap: capacity as usize, map: HashMap::new(), clock: 0 }
-    }
+struct LruCache<Key, Value> {
+    map: HashMap<Key, NodeIndex>,
+    nodes: Vec<Node<Key, Value>>,
+    head: Option<NodeIndex>,
+    tail: Option<NodeIndex>,
+    capacity: usize,
+}
 
-    /// @param key lookup key
-    /// @return    value, or -1 if absent (and marks the key recently used)
-    fn get(&mut self, key: i32) -> i32 {
-        match self.map.get_mut(&key) {
-            Some((v, stamp)) => { *stamp = self.clock; self.clock += 1; *v }
-            None => -1,
+impl<Key, Value> LruCache<Key, Value>
+where
+    Key: Hash + Clone + Eq,
+{
+    fn with_capacity(capacity: usize) -> Self {
+        assert!(capacity > 0, "Capacity must be greater than zero");
+        Self {
+            map: HashMap::with_capacity(capacity),
+            nodes: Vec::with_capacity(capacity),
+            head: None,
+            tail: None,
+            capacity,
         }
     }
 
-    /// @param key   key to store
-    /// @param value value to store (also marks the key recently used)
-    fn put(&mut self, key: i32, value: i32) {
-        if let Some((v, stamp)) = self.map.get_mut(&key) {
-            *v = value;
-            *stamp = self.clock;
-            self.clock += 1;
+    fn get(&mut self, key: &Key) -> Option<&Value> {
+        let index = *self.map.get(key)?;
+        self.detach(index);
+        self.push_front(index);
+        Some(&self.nodes[index].value)
+    }
+
+    fn put(&mut self, key: Key, value: Value) {
+        if let Some(&index) = self.map.get(&key) {
+            self.nodes[index].value = value;
+            self.detach(index);
+            self.push_front(index);
             return;
         }
-        if self.map.len() == self.cap {            // evict the least recently used
-            let lru = self.map.iter()
-                .min_by_key(|(_, &(_, s))| s)
-                .map(|(&k, _)| k)
-                .unwrap();
-            self.map.remove(&lru);
+
+        let node = Node { key: key.clone(), value, prev: None, next: None };
+
+        if self.nodes.len() < self.capacity {
+            let index = self.nodes.len();
+            self.nodes.push(node);
+            self.map.insert(key, index);
+            self.push_front(index);
+            return;
         }
-        self.map.insert(key, (value, self.clock));
-        self.clock += 1;
+
+        let Some(index) = self.evict() else { return };
+        self.nodes[index] = node;
+        self.map.insert(key, index);
+        self.push_front(index);
+    }
+
+    fn evict(&mut self) -> Option<NodeIndex> {
+        let tail = self.tail?;
+        self.detach(tail);
+        self.map.remove(&self.nodes[tail].key);
+        Some(tail)
+    }
+
+    fn detach(&mut self, index: NodeIndex) {
+        let Node { prev, next, .. } = self.nodes[index];
+        match prev {
+            Some(p) => self.nodes[p].next = next,
+            None => self.head = next,
+        }
+        match next {
+            Some(n) => self.nodes[n].prev = prev,
+            None => self.tail = prev,
+        }
+    }
+
+    fn push_front(&mut self, index: NodeIndex) {
+        self.nodes[index].prev = None;
+        self.nodes[index].next = self.head;
+
+        if let Some(old_head) = self.head {
+            self.nodes[old_head].prev = Some(index);
+        }
+
+        self.head = Some(index);
+        self.tail.get_or_insert(index);
     }
 }
 ```
 
+```rust
+// LeetCode Rust Signature
+use std::collections::HashMap;
+
+type NodeIndex = usize;
+
+struct Node {
+    key: i32,
+    value: i32,
+    prev: Option<NodeIndex>,
+    next: Option<NodeIndex>,
+}
+
+struct LRUCache {
+    map: HashMap<i32, NodeIndex>,
+    nodes: Vec<Node>,
+    head: Option<NodeIndex>,
+    tail: Option<NodeIndex>,
+    capacity: usize,
+}
+
+impl LRUCache {
+    fn new(capacity: i32) -> Self {
+        let cap = capacity as usize;
+        Self {
+            map: HashMap::with_capacity(cap),
+            nodes: Vec::with_capacity(cap),
+            head: None,
+            tail: None,
+            capacity: cap,
+        }
+    }
+
+    fn get(&mut self, key: i32) -> i32 {
+        let Some(&index) = self.map.get(&key) else { return -1 };
+        self.detach(index);
+        self.push_front(index);
+        self.nodes[index].value
+    }
+
+    fn put(&mut self, key: i32, value: i32) {
+        if let Some(&index) = self.map.get(&key) {
+            self.nodes[index].value = value;
+            self.detach(index);
+            self.push_front(index);
+            return;
+        }
+
+        let node = Node { key, value, prev: None, next: None };
+        let index = if self.nodes.len() < self.capacity {
+            self.nodes.push(node);
+            self.nodes.len() - 1
+        } else {
+            let Some(tail) = self.tail else { return };
+            self.detach(tail);
+            self.map.remove(&self.nodes[tail].key);
+            self.nodes[tail] = node;
+            tail
+        };
+
+        self.map.insert(key, index);
+        self.push_front(index);
+    }
+
+    fn detach(&mut self, index: NodeIndex) {
+        let Node { prev, next, .. } = self.nodes[index];
+        match prev {
+            Some(p) => self.nodes[p].next = next,
+            None => self.head = next,
+        }
+        match next {
+            Some(n) => self.nodes[n].prev = prev,
+            None => self.tail = prev,
+        }
+    }
+
+    fn push_front(&mut self, index: NodeIndex) {
+        self.nodes[index].prev = None;
+        self.nodes[index].next = self.head;
+        if let Some(old_head) = self.head {
+            self.nodes[old_head].prev = Some(index);
+        }
+        self.head = Some(index);
+        self.tail.get_or_insert(index);
+    }
+}
+```
+
+## Hand-Rolled Doubly-Linked List Implementation
+
 > **Sources:** [`src/main/kotlin/cache/LRUCacheLinkedList.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/cache/LRUCacheLinkedList.kt) · `LruCacheBruceLee.kt` · `LRUCacheBetter.kt` · `LRUCleanAf.kt` · `LruCacheFuckYeah.kt`
-> **Pattern:** variant gallery — the interview-standard implementation [18.1](../ch18-design-caches/lru-cache.md) only summarizes
 
-### The gap this page fills
+Section [18.9](lru-cache-variants.md) summarizes the five hand-written list implementations in the repository. Because implementing an LRU cache with a custom doubly-linked list is a standard systems interview requirement, the complete implementation from `LRUCacheLinkedList.kt` is shown below.
 
-[18.9](../ch18-design-caches/lru-cache-variants.md) named the five hand-rolled files but showed only a skeleton. This page **captures the real code** — because "implement LRU with a doubly-linked list you wrote yourself" is *the* most common LRU follow-up, and the repo's `LRUCacheLinkedList.kt` is the cleanest spelling of it.
-
-### The star: `LRUCacheLinkedList.kt` (complete)
+### Canonical Sentinel-Node Implementation (`LRUCacheLinkedList.kt`)
 
 ```kotlin
 class LRUCacheLinkedList(private val capacity: Int) {
@@ -296,20 +470,18 @@ class LRUCacheLinkedList(private val capacity: Int) {
 }
 ```
 
-**What makes it the canonical spelling:**
+**Design properties of the sentinel-node implementation:**
 
-- **Dummy `head`/`tail` nodes** — `addToHead` and `removeTail` never touch null: `head.next` always exists, `tail.prev` always exists. The classic null-pointer-free linked-list discipline.
-- **`get` = lookup + `moveToHead`** — the whole "recency" semantics in two lines; the HashMap gives the O(1) find, the list gives the O(1) touch.
-- **`put` = the three cases** — update-in-place, insert-new, evict-when-full. The `cache.size > capacity` check (instead of `==`) is belt-and-suspenders safe.
-- **`removeTail` returns the node** — so `cache.remove(tailNode.key)` has the key at hand; the dummy-tail design makes "find the LRU" a single field read.
+- **Sentinel `head` and `tail` nodes:** `addToHead` and `removeTail` avoid null-boundary branching because `head.next` and `tail.prev` always refer to valid nodes.
+- **Two-step `get`:** A hash lookup followed by `moveToHead` implements recency refresh in $O(1)$ time.
+- **Three-case `put`:** Updates an existing entry in place, inserts a new entry at the front, and evicts the tail entry when `cache.size > capacity`.
+- **Key-bearing `removeTail`:** Returning the evicted node exposes `tailNode.key` directly so the hash map entry can be removed in $O(1)$ time.
 
-### The siblings
+### Sibling Implementations in the Repository
 
-**`LruCacheBruceLee.kt`** — generic `<K, V>` with *nullable* key/value on the dummy nodes; same shape, `moveToHead`/`removeTail` methods, plus a `require(capacity > 0)` guard. The differences are cosmetic — this is the same list machine.
-
-**`LRUCacheBetter.kt`** — `LRUCacheLL<K, V>`: the same dummy-head/tail list with a `size` counter instead of `cache.size` checks.
-
-**`LRUCleanAf.kt`** — the *no-dummy* variant: nullable `head`/`tail` fields. `addFirst` must handle the empty-list case explicitly:
+- **`LruCacheBruceLee.kt`:** Generic `<K, V>` implementation with nullable sentinel fields, `moveToHead`/`removeTail` helpers, and a `require(capacity > 0)` precondition.
+- **`LRUCacheBetter.kt`:** Generic `LRUCacheLL<K, V>` using sentinel nodes and an explicit `size` counter instead of querying `cache.size`.
+- **`LRUCleanAf.kt`:** Sentinel-free variant using nullable `head` and `tail` pointers, where `addFirst` handles the empty-list case explicitly:
 
 ```kotlin
 private fun addFirst(node: CacheNode<Key, Val>) {
@@ -321,22 +493,22 @@ private fun addFirst(node: CacheNode<Key, Val>) {
 }
 ```
 
-This is the *contrast* implementation: it shows why the dummies exist. Every null check in `LRUCleanAf` is a case the dummy design eliminates. If an interviewer asks "how would you handle the empty list?" — this file is the answer.
+Every null check in `LRUCleanAf.kt` corresponds to a boundary branch eliminated by sentinel nodes.
 
-**`LruCacheFuckYeah.kt`** — `LRUCacheFuckYeah<K, V>`: dummy nodes with `null as K` casts, `get = cache[key]?.also { moveToHead(it) }?.value` (the elvis-chain style), same list ops. The "fuck yeah" files in this repo are the "I've done this before, watch me" versions — same algorithm, maximal Kotlin idiom.
+- **`LruCacheFuckYeah.kt`:** Generic sentinel implementation expressing `get` as an idiomatic Kotlin chain (`cache[key]?.also { moveToHead(it) }?.value`).
 
-### The five files, one decision tree
+### Selection Summary
 
 ```
-"Which LRU would you ship?"
-├─ LinkedHashMap available (JVM/Python)  -> LRUCache.kt / LruCacheNobodyDoesItBetter.kt  [18.1/18.9]
-└─ Must hand-roll the list:
-   ├─ Generic, any K/V                   -> LRUCacheBetter.kt / LruCacheFuckYeah.kt
-   ├─ Dummy head/tail (recommended)      -> LRUCacheLinkedList.kt / LruCacheBruceLee.kt
-   └─ No dummies (edge-case drill)       -> LRUCleanAf.kt
+Selection criteria for LRU implementations:
+├─ LinkedHashMap / OrderedDict available -> LRUCache.kt / LruCacheNobodyDoesItBetter.kt [18.1, 18.9]
+└─ Manual doubly-linked list required:
+   ├─ Generic <K, V>                     -> LRUCacheBetter.kt / LruCacheFuckYeah.kt
+   ├─ Sentinel head/tail (recommended)   -> LRUCacheLinkedList.kt / LruCacheBruceLee.kt
+   └─ Sentinel-free (explicit null cases)-> LRUCleanAf.kt
 ```
 
-### Dry run
+### Dry Run (Doubly-Linked List)
 
 **Input:** `capacity = 2`; `put(1,1), put(2,2), get(1), put(3,3), get(2)`.
 
@@ -345,13 +517,12 @@ put(1,1): newNode 1.  list: head->1->tail.  cache={1}
 put(2,2): newNode 2.  list: head->2->1->tail.  cache={1,2}
 get(1):   cache[1] found.  moveToHead(1): remove 1, add 1 -> list: head->1->2->tail.  return 1
 put(3,3): new.  list: head->3->1->2->tail.  size 3 > 2 -> removeTail() = 2.  cache={1,3}.  list: head->3->1->tail
-get(2):   cache[2] == null -> -1 ✓
+get(2):   cache[2] == null -> -1
 ```
 
-The `removeTail` after `put(3,3)` evicts 2 — it was the LRU because `get(1)` moved 1 to the front. The dummies keep every list op null-safe; the HashMap keeps every op O(1).
+After `put(3,3)`, `removeTail` evicts key `2` because `get(1)` previously promoted key `1` to the front. Sentinel nodes keep every pointer update branch-free, while the hash map preserves $O(1)$ access.
 
-
-## Dry run
+## Dry Run (LinkedHashMap)
 
 **Input:** `LRUCache(2)`.
 
@@ -360,29 +531,29 @@ put(1,1): cache = {1:1}.                        size 1
 put(2,2): cache = {1:1, 2:2}.                   size 2
 get(1):   re-insert 1 -> order {2:2, 1:1}.  return 1
 put(3,3): at capacity -> evict cache.keys.first() = 2.  cache = {1:1, 3:3}
-get(2):   -1 ✓   (2 was evicted as the least recently used)
+get(2):   -1   (2 was evicted as the least recently used)
 get(3):   re-insert -> order {1:1, 3:3}.  return 3
 ```
 
-The eviction at `put(3,3)` is the policy in action: `1` was accessed most recently (get(1)), `2` hasn't been touched since its insert — so `2` is the LRU and dies. Access-order re-insertion is the only mechanism; everything else follows from it.
+At `put(3,3)`, key `1` was accessed most recently via `get(1)`, while key `2` remained untouched since insertion; key `2` is therefore evicted from the head of the map.
 
 ## Complexity
 
-**Time.** All ops are hash-map + list operations:
+**Time.** Every operation performs a constant number of hash-map and linked-list updates:
 
 $$
 T(n) = O(1) \text{ per operation}
 $$
 
-**Space.** The cache entries:
+**Space.** The hash map and list store at most `capacity` entries:
 
 $$
 S = O(\text{capacity})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **LFU Cache** ([18.2](lfu-cache.md)) — the frequency dimension; eviction by count, then recency.
-- **LRUCacheLinkedList** (`src/main/kotlin/cache/LRUCacheLinkedList.kt`) — the hand-rolled map + doubly-linked list, for interviews where LinkedHashMap isn't available.
-- **Thread-safe LRU** ([18.3](thread-safe-lru-cache.md)) — the sharded + locked version for concurrent access.
-- **Interview follow-up:** "Why does re-inserting implement recency?" The map's iteration order is insertion order; removing and re-inserting a key drops it from its old position and appends it — so the tail is always "most recently touched" and the head is "least recently touched". The LRU eviction is literally `first key`, O(1).
+- **LFU Cache** ([18.2](lfu-cache.md)): Adds a frequency dimension, evicting by lowest access count and breaking ties by recency.
+- **LRUCacheLinkedList** ([`src/main/kotlin/cache/LRUCacheLinkedList.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/cache/LRUCacheLinkedList.kt)): Manual hash map and doubly-linked list for environments lacking an ordered map.
+- **Thread-Safe Sharded LRU** ([18.3](thread-safe-lru-cache.md)): Partitions the cache into independently locked shards for concurrent access.
+- **Interview follow-up:** *Why does re-insertion preserve recency in `LinkedHashMap`?* Because iteration order follows insertion order, removing and re-inserting a key moves it from its prior position to the tail. Consequently, the tail always holds the most recently accessed key and `keys.first()` returns the least recently used key in $O(1)$ time.

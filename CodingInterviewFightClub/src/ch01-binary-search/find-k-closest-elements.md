@@ -5,11 +5,11 @@
 
 ## The Problem
 
-Given a **sorted** array `arr`, an integer `k`, and an integer `x`, return the `k` elements of `arr` that are **closest** to `x` (by absolute difference), in **sorted order**.
+Given a **sorted** array `arr`, an integer `k`, and a target integer `x`, return the `k` elements of `arr` that are **closest** to `x` by absolute difference, arranged in **ascending sorted order**.
 
-Ties are broken toward the **smaller** value: if two candidates are equally close, prefer `arr[i]` over `arr[i + k]` (the left one).
+Ties are resolved in favor of the **smaller** value: if two elements satisfy $|a - x| = |b - x|$ with $a < b$, then $a$ is strictly preferred over $b$.
 
-- Constraints: $1 \le k \le n \le 10^4$, sorted ascending.
+- Constraints: $1 \le k \le n \le 10^4$, with `arr` sorted in non-decreasing order.
 
 ## Examples
 
@@ -27,17 +27,24 @@ Output: [10]
 Explanation: |1−9| = 8 vs |10−9| = 1 → the single 10 is closest.
 ```
 
-## Intuition — why binary search can find a *window start*
+<figure>
+<img src="../figures/ch01_find_k_closest_elements.svg" alt="Find K Closest Elements diagram"/>
+</figure>
 
-Most people reach for a heap or a sort. Both are correct and worth knowing (Approach 2 below), but there is a sharper structure hiding here: **the answer is always a contiguous window of `k` elements in the sorted array.**
+## Intuition: Binary Search Over the Window Start Index
 
-Why? Suppose the answer contained `arr[i]` but not `arr[j]` with `i < j` while `j` lies strictly between `i` and the window's other members. Swapping would only move the window *toward* the cluster — formally, for any three sorted values $a \le b \le c$ we have $|b - x| \le \max(|a - x|, |c - x|)$, so an interior element can never be farther than an exterior one. Hence the optimal set is a contiguous block.
+Although a bounded max-heap or custom sort solves the problem cleanly (Approach 2 below), the sorted input induces a stronger structural property: **the optimal set of `k` elements always forms a contiguous subarray of length `k`.**
 
-So the problem reduces to: **find the leftmost index `s` of the optimal window** `arr[s .. s+k)`. That's a search over `n - k + 1` possible starts — and the score of a window is **monotone enough** to binary search:
+To establish this contiguity property, consider any three sorted values $a \le b \le c$ and any target $x$. Because distance $|v - x|$ is a convex function of $v$, it follows that $|b - x| \le \max(|a - x|, |c - x|)$. If a candidate $k$-element subset contained an outer element while omitting an interior element $b$, replacing the farther outer element with $b$ would either reduce the distance or break a tie in favor of the smaller value. Consequently, the optimal subset contains no gaps.
 
-Let $W_s = \text{arr}[s..s+k)$. Moving the window right by one drops `arr[s]` and adds `arr[s+k]`. If `arr[s+k]` is *closer* to `x` than `arr[s]`, the window improves by shifting right; otherwise it doesn't. So the predicate "window starting at `s` is not worse than any window starting to its right" is monotone in `s`, and the standard halving finds the best start in $O(\log(n-k))$ window comparisons — each comparison $O(1)$. Total: **$O(\log(n-k))$**, beating the heap's $O(n \log k)$ and the sort's $O(n \log n)$.
+The task therefore reduces to locating the leftmost starting index `s` in $[0, n - k]$ of the optimal contiguous window $W_s = \text{arr}[s \dots s + k - 1]$. Shifting a window right by one position removes `arr[s]` and introduces `arr[s + k]`. Because `arr` is sorted, comparing the signed quantities $x - \text{arr}[s]$ and $\text{arr}[s + k] - x$ determines whether shifting right improves the window:
 
-## Approach 1 — Binary search on the window start (optimal)
+- If $x - \text{arr}[s] > \text{arr}[s + k] - x$, then `arr[s + k]` is strictly closer to `x` than `arr[s]` (or both lie on the same side of `x` with `arr[s + k]` closer), so the optimal start must lie strictly to the right of `s` (`left = mid + 1`).
+- Otherwise, `arr[s]` is at least as close to `x` as `arr[s + k]` (with equality favoring the smaller left element `arr[s]`), so the optimal start lies at `s` or to its left (`right = mid`).
+
+This predicate is monotone in `s`, allowing standard binary search to converge on the optimal start index in $O(\log(n - k))$ constant-time comparisons, improving substantially over the $O(n \log k)$ heap and $O(n \log n)$ sorting approaches.
+
+## Approach 1: Binary Search on the Window Start (Optimal)
 
 ```kotlin
 /**
@@ -158,9 +165,9 @@ impl Solution {
 }
 ```
 
-## Approach 2 — Max-heap of size k (the classic follow-up)
+## Approach 2: Max-Heap of Size k (Unsorted-Input Alternative)
 
-Works on **unsorted** arrays too. Keep a heap of the *k best so far*; when it exceeds k, evict the worst. "Worst" = largest distance, ties broken toward the larger value (so that the smaller value survives ties — exactly the tie rule).
+This alternative applies even when `arr` is **unsorted**. Maintain a max-heap of size at most `k` holding the `k` closest elements observed so far; whenever the heap size exceeds `k`, evict the root. Ordering the max-heap by `(distance, value)` places the largest distance (and, on a tie, the largest value) at the root, ensuring that smaller values are retained whenever distances are equal.
 
 ```kotlin
 /**
@@ -260,7 +267,6 @@ def find_closest_elements_heap(arr: list[int], k: int, x: int) -> list[int]:
 
 ```rust
 use std::collections::BinaryHeap;
-use std::cmp::Ordering;
 
 impl Solution {
     /// @param arr the array (sorted or not) to search in
@@ -268,35 +274,25 @@ impl Solution {
     /// @param x   the target value to be close to
     /// @return    the k closest elements, in sorted order
     pub fn find_closest_elements_heap(arr: Vec<i32>, k: i32, x: i32) -> Vec<i32> {
-        // Reverse wrapper: BinaryHeap pops the LARGEST (distance, value), which is the worst.
-        #[derive(Eq, PartialEq)]
-        struct Elem(i32, i32);
-        impl Ord for Elem {
-            fn cmp(&self, other: &Self) -> Ordering {
-                (self.0, self.1).cmp(&(other.0, other.1))
-            }
-        }
-        impl PartialOrd for Elem { fn partial_cmp(&self, other: &Self) -> Option<Ordering> { Some(self.cmp(other)) } }
-
         let mut heap = BinaryHeap::new();
-        for &element in &arr {
-            heap.push(Elem((element - x).abs(), element));
+        for element in arr {
+            heap.push(((element - x).abs(), element));
             if heap.len() > k as usize {
                 heap.pop();
             }
         }
-        let mut result: Vec<i32> = heap.into_iter().map(|e| e.1).collect();
+        let mut result: Vec<i32> = heap.into_iter().map(|(_, val)| val).collect();
         result.sort_unstable();
         result
     }
 }
 ```
 
-**Heap complexity:** $O(n \log k)$ time ($n$ pushes, at most $n$ pops), $O(k)$ space. **Binary search complexity:** $O(\log(n-k))$ time, $O(1)$ extra space (plus the $O(k)$ output). When `arr` is sorted — as the problem guarantees — the binary search is strictly better; when `arr` isn't sorted, the heap is the weapon.
+**Complexity comparison:** The max-heap requires $O(n \log k)$ time ($n$ insertions and at most $n - k$ evictions, plus $O(k \log k)$ to sort the final output) and $O(k)$ auxiliary space. The binary search approach requires $O(\log(n - k))$ search time and $O(1)$ extra space beyond the $O(k)$ output slice. When `arr` is sorted, binary search is strictly superior; when `arr` is unsorted, the bounded max-heap avoids sorting the entire array.
 
-## Dry run (binary search approach)
+## Dry Run (Binary Search Approach)
 
-**Input:** `arr = [1, 2, 3, 4, 5]`, `k = 4`, `x = 3`. Start window index space: $[0, 1]$ (only 2 possible starts):
+**Input:** `arr = [1, 2, 3, 4, 5]`, `k = 4`, `x = 3`. The candidate start-index interval is $[0, 1]$:
 
 ```
 left=0  right=1  mid=0
@@ -306,9 +302,9 @@ left=0  right=1  mid=0
 left=0  right=0  -> return arr[0..4] = [1, 2, 3, 4] ✓
 ```
 
-Tie rule in action: window `[1,2,3,4]` (distances 2,1,0,1) ties window `[2,3,4,5]` (distances 1,0,1,2) on total distance; the tie-break prefers the smaller left edge, which is exactly what the `>` (strict) comparison in the code does.
+This trace demonstrates the tie-breaking rule: window `[1, 2, 3, 4]` (distances `2, 1, 0, 1`) and window `[2, 3, 4, 5]` (distances `1, 0, 1, 2`) have identical boundary distances, and the strict `>` inequality retains the leftward window with the smaller values.
 
-**Input:** `arr = [1, 2, 3, 4, 5]`, `k = 4`, `x = -1`. Window start space $[0, 1]$:
+**Input:** `arr = [1, 2, 3, 4, 5]`, `k = 4`, `x = -1`. The candidate start-index interval is $[0, 1]$:
 
 ```
 left=0  right=1  mid=0
@@ -318,7 +314,7 @@ left=0  right=1  mid=0
 return [1, 2, 3, 4] ✓   (leftmost window wins)
 ```
 
-**Input:** `arr = [1,1,1,10,10,10]`, `k = 1`, `x = 9`. Window start space $[0, 5]$:
+**Input:** `arr = [1, 1, 1, 10, 10, 10]`, `k = 1`, `x = 9`. The candidate start-index interval is $[0, 5]$:
 
 ```
 left=0  right=5  mid=2
@@ -338,20 +334,20 @@ return arr[3..4] = [10] ✓
 
 ## Complexity
 
-**Binary search approach.** The window-start space has $n - k + 1$ candidates; halving needs $\lceil \log_2(n-k+1) \rceil$ comparisons, each $O(1)$:
+**Binary search approach.** The start-index space contains $n - k + 1$ candidates; halving requires $\lceil \log_2(n - k + 1) \rceil$ comparisons of $O(1)$ cost each, followed by copying the $k$-element slice:
 
 $$
-T(n) = O(\log(n - k)), \qquad S(n) = O(k) \text{ (the output)}
+T(n) = O(\log(n - k) + k), \qquad S(n) = O(k) \text{ (the output)}
 $$
 
-**Heap approach.** Each of the $n$ elements is pushed once ($O(\log k)$) and popped at most once ($O(\log k)$):
+**Heap approach.** Each of the $n$ elements is inserted once ($O(\log k)$) and evicted at most once ($O(\log k)$), followed by sorting the $k$ surviving elements:
 
 $$
 T(n) = O(n \log k), \qquad S(n) = O(k)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **K Closest Points to Origin** (`src/main/kotlin/heap/`) — same heap pattern, Euclidean distance instead of absolute difference; "sorted" doesn't apply, so the heap (or quickselect) is the answer.
-- **Interview follow-up:** "Prove the answer is a contiguous window." Use the ordering lemma: for sorted $a \le b \le c$ and any $x$, $|b - x| \le \max(|a - x|, |c - x|)$ — an interior element can't be the farthest. Therefore the optimal $k$-set has no "holes".
-- **Interview follow-up:** "Why `>` and not `>=`?" The strict comparison sends equal-distance cases to `right = mid`, biasing the search left — exactly the required smaller-value tie-break.
+- **K Closest Points to Origin** ([`src/main/kotlin/heap/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/heap/)): Uses the same bounded max-heap pattern with Euclidean distance in $\mathbb{R}^2$. Because points in two dimensions lack a single total order compatible with distance to the origin, the binary-search window reduction does not apply, making a heap or quickselect the standard solution.
+- **Contiguity proof:** For any sorted triple $a \le b \le c$ and any target $x$, convexity of $|\cdot - x|$ implies $|b - x| \le \max(|a - x|, |c - x|)$. Hence an interior element can never be strictly farther from $x$ than both surrounding elements, guaranteeing that the optimal $k$-subset forms a contiguous subarray.
+- **Strict versus non-strict comparison:** Using `>` rather than `>=` directs equal-distance comparisons into the `right = mid` branch, biasing convergence toward the smaller starting index and satisfying the problem's tie-breaking specification. Using signed differences `x - arr[mid] > arr[mid + k] - x` instead of `abs` also handles duplicate elements correctly when `arr[mid] == arr[mid + k]`.

@@ -5,21 +5,51 @@
 
 ## The Problem
 
-Design a hit counter: `hit(timestamp)` records a hit; `getHits(timestamp)` returns hits in the last 300 seconds (inclusive of the boundary).
+Design a hit counter that supports two operations: `hit(timestamp)` records an event at the given timestamp (in seconds), and `getHits(timestamp)` returns the number of hits recorded within the preceding 300 seconds, inclusive of the current timestamp and exclusive of `timestamp - 300`.
 
-- Constraints: timestamps are monotonically non-decreasing; ≤ 300 ops/s.
+- Constraints: timestamps are monotonically non-decreasing; at most 300 operations occur per second.
 
 ## Examples
 
 ```
 hit(1); hit(2); hit(3); getHits(4) -> 3
-getHits(300) -> 4   (all four hits are within [0, 300])
-hit(301); getHits(301) -> 3   (hit(1) expired)
+getHits(300) -> 3   (hits 1, 2, 3 are all within (0, 300])
+hit(301); getHits(301) -> 3   (hit(1) expired; hits 2, 3, 301 remain)
 ```
 
-## Intuition — a FIFO queue where the *front* ages out
+<figure>
+<img src="../figures/ch07_design_hit_counter.svg" alt="Design Hit Counter diagram"/>
+</figure>
 
-Hits arrive in time order, so the window is a **queue**: each new hit enqueues; `getHits` pops the front while it's older than 300 seconds. The answer is the queue's size:
+## Intuition: a FIFO queue with front expiry
+
+Storing all historical hits in an unbounded list and scanning backward on every `getHits(timestamp)` call degrades to $O(N)$ per query as total hits $N$ grow, while using a binary heap to order timestamps by arrival time pays an unnecessary $O(\log N)$ factor per operation.
+
+Because the problem guarantees that timestamps arrive in **monotonically non-decreasing order**, the collection is already sorted by construction. Consequently, the oldest active hit always sits at the head of a **first-in, first-out (FIFO) queue**, and any hit that has expired for `timestamp` will remain expired for every future query.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+**Monotone-window amortization invariant:** Maintain a FIFO queue containing only timestamps within the active half-open interval `(timestamp - 300, timestamp]`. Each `hit(t)` appends to the tail in $O(1)$ time, and each `getHits(t)` pops from the front while `peekFirst() <= t - 300`. Because every timestamp enters the queue once and is evicted at most once, the amortized cost per operation is strictly $O(1)$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+The window specification is inclusive of `timestamp` and exclusive of `timestamp - 300`, spanning exactly 300 integer seconds (`timestamp - 299` through `timestamp`). Using strict inequality `<` instead of `<=` in `peekFirst() <= timestamp - 300` retains a 301st second (`timestamp - 300`) and overcounts hits at boundary queries such as `getHits(301)` after `hit(1)`.
+
+</div>
+
+Tracing `hit(1), hit(2), hit(3), getHits(4), getHits(300), hit(301), getHits(301)` demonstrates how the front-expiry predicate enforces the exact `(timestamp - 300, timestamp]` boundary:
+
+| Step | Operation | Cutoff `t - 300` | Evicted from Front | Queue After | Return Value |
+| :---: | :--- | :---: | :--- | :--- | :---: |
+| 1 | `hit(1), hit(2), hit(3)` | N/A | None | `[1, 2, 3]` | None |
+| 2 | `getHits(4)` | `-296` | None (`1 > -296`) | `[1, 2, 3]` | `3` |
+| 3 | `getHits(300)` | `0` | None (`1 > 0`) | `[1, 2, 3]` | `3` |
+| 4 | `hit(301)` | N/A | None | `[1, 2, 3, 301]` | None |
+| 5 | `getHits(301)` | `1` | `1` (`1 <= 1`) | `[2, 3, 301]` | `3` |
 
 ```kotlin
 class HitCounter {
@@ -36,15 +66,13 @@ class HitCounter {
 }
 ```
 
-**Why is the queue monotone?** Timestamps only increase, so the queue is sorted by construction — the front is always the oldest, and `peekFirst() <= timestamp - 300` is the exact expiry test. No sorting, no binary search needed.
+**Amortized $O(1)$ complexity.** Each timestamp is enqueued once and dequeued at most once; therefore, the total number of removals across any sequence of calls cannot exceed the total number of hits. This is the amortized cleanup principle discussed in [Chapter 18](../ch18-design-caches/pattern-primer.md).
 
-**Why is it O(1) amortized?** Each timestamp is enqueued once and dequeued at most once — total pops across all calls ≤ total hits. The [18.x](../ch18-design-caches/pattern-primer.md) "amortized cleanup" idea in its purest form.
+## Approach 1: Fixed-size ring buffer ($O(300)$ per query, $O(1)$ space)
 
-## Approach 1 — Count per second (O(300) per query, O(1) memory)
+A circular array of 300 buckets storing `(timestamp, count)` pairs achieves $O(1)$ memory and $O(1)$ per `hit`. Each `getHits` query sums all buckets whose timestamp falls within the 300-second window, costing $O(300) = O(1)$ worst-case time per query.
 
-Ring buffer of 300 buckets summing the window: also O(1) per op, constant memory — the alternative interview answer.
-
-## Approach 2 — FIFO queue with expiry pop (the repo's version, optimal)
+## Approach 2: FIFO queue with expiry eviction (optimal amortized)
 
 ```kotlin
 import java.util.*
@@ -147,6 +175,10 @@ struct HitCounter {
 }
 
 impl HitCounter {
+    fn new() -> Self {
+        Self { hits: VecDeque::new() }
+    }
+
     /// @param timestamp record a hit at this time
     fn hit(&mut self, timestamp: i32) {
         self.hits.push_back(timestamp);
@@ -155,9 +187,8 @@ impl HitCounter {
     /// @param timestamp query time
     /// @return         hits in the last 300 seconds
     fn get_hits(&mut self, timestamp: i32) -> i32 {
-        while let Some(&front) = self.hits.front() {
-            if front > timestamp - 300 { break; }
-            self.hits.pop_front();           // expired
+        while self.hits.front().is_some_and(|&front| front <= timestamp - 300) {
+            self.hits.pop_front();
         }
         self.hits.len() as i32
     }
@@ -169,31 +200,31 @@ impl HitCounter {
 **Input:** `hit(1); hit(2); hit(3); getHits(4); getHits(300); hit(301); getHits(301)`.
 
 ```
-hit(1), hit(2), hit(3): queue = [1,2,3]
-getHits(4):   front 1 <= 4-300 = -296? no -> size 3 ✓
-getHits(300): front 1 <= 0? no -> size 3.   (1, 2, 3 all within (0, 300])
-hit(301): queue = [1,2,3,301]
-getHits(301): front 1 <= 1? YES -> pop 1.   front 2 <= 1? no -> stop.  size 3 ✓
+hit(1), hit(2), hit(3): queue = [1, 2, 3]
+getHits(4):   front 1 <= 4 - 300 = -296? no -> size 3
+getHits(300): front 1 <= 0? no -> size 3   (1, 2, 3 all within (0, 300])
+hit(301):     queue = [1, 2, 3, 301]
+getHits(301): front 1 <= 1? yes -> pop 1; front 2 <= 1? no -> stop; size 3
 ```
 
-The expiry pop is the only "logic": `getHits(301)` pops `1` (age 300 ≥ 300) but keeps `2` (age 299 < 300). The `<= timestamp - 300` inclusive boundary is the exact "last 300 seconds" definition — `1` at timestamp 301 is exactly 300 seconds old, so it's out.
+The expiration loop enforces the exact half-open interval `(timestamp - 300, timestamp]`: `getHits(301)` evicts `1` (age $300 \ge 300$) while retaining `2` (age $299 < 300$).
 
 ## Complexity
 
-**Time.** O(1) amortized per op (each hit popped once):
+**Time.** Each timestamp is pushed once and popped at most once, giving amortized constant time per operation:
 
 $$
 T = O(1) \text{ amortized}
 $$
 
-**Space.** The queue of in-window hits:
+**Space.** Under the bounded-rate assumption, the queue holds at most the hits from the last 300 seconds (or $O(H)$ where $H$ is the peak hit volume within a 300-second window):
 
 $$
 S = O(300) \text{ worst} = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and follow-ups
 
-- **Number Of Recent Calls** (`queueu/dequeue/NumberOfRecentCalls.kt`) — the same window-queue, 3000 ms and returning the count.
-- **Product Of Last K Numbers** (`queueu/dequeue/ProductOfLastKNumbers.kt`) — the prefix-product window sibling.
-- **Interview follow-up:** "Why not a ring buffer of 300 buckets?" The bucket version is O(1) memory and O(1) per query with no amortization story — but it must *sum* 300 buckets per query. The queue trades worst-case memory for O(1)-amortized cleanup. Both are valid; the queue is the one-liner, the bucket is the constant-memory upgrade.
+- **Number Of Recent Calls** (`queueu/dequeue/NumberOfRecentCalls.kt`): applies the same monotone window queue over a 3000-millisecond interval.
+- **Product Of Last K Numbers** (`queueu/dequeue/ProductOfLastKNumbers.kt`): maintains a sliding prefix-product window.
+- **Design trade-off (queue versus 300-bucket ring buffer):** A 300-bucket ring buffer guarantees strict $O(1)$ space even under arbitrarily high hit rates per second, at the cost of scanning all 300 buckets on every `getHits` query. The FIFO queue avoids per-query scanning and offers amortized $O(1)$ cleanup, while storing one entry per individual hit in the active window.

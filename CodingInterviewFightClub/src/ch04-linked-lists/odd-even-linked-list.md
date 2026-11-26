@@ -1,13 +1,13 @@
 # 4.15 Odd Even Linked List
 
-> **Source**: [`src/main/kotlin/linkedlist/OddEvenLinkedList.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/OddEvenLinkedList.kt)
-> **Pattern**: dual-thread relinking · **Core page**
+> **Source:** [`src/main/kotlin/linkedlist/OddEvenLinkedList.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/OddEvenLinkedList.kt)
+> **Pattern:** Dual-thread pointer relinking · **Core page**
 
 ## The Problem
 
-Group nodes by **position**: all odd-indexed first, then even-indexed.
+Given the head of a singly linked list, group all nodes located at $1$-indexed odd positions together followed by all nodes located at $1$-indexed even positions, preserving the relative order within both groups. The reordering must execute in $O(n)$ time and $O(1)$ auxiliary space.
 
-- Constraints: n ≤ 10⁴.
+- **Constraints:** $0 \le n \le 10^4$.
 
 ## Examples
 
@@ -16,9 +16,15 @@ Input:  head = [1,2,3,4,5]   -> Output: [1,3,5,2,4]
 Input:  head = [2,1,3,5,6,4,7]  -> Output: [2,3,6,7,1,5,4]
 ```
 
-## Intuition — two threads: odd.next = odd.next.next; even likewise
+<figure>
+<img src="../figures/ch04_odd_even_linked_list.svg" alt="Odd Even Linked List diagram"/>
+</figure>
 
-`odd` and `even` walkers each skip one node; the even head is saved to stitch at the end:
+## Intuition: Interleaved Odd and Even Pointer Chains
+
+A baseline that copies odd-indexed and even-indexed nodes into two auxiliary arrays or freshly allocated lists runs in $O(n)$ time, but it allocates $O(n)$ extra memory and violates the strict $O(1)$-space constraint. Partitioning by position parity in place exploits the fact that consecutive odd nodes are separated by exactly one even node, and consecutive even nodes are separated by exactly one odd node.
+
+The algorithm maintains two active tail pointers: `odd` initialized to `head` (position $1$) and `even` initialized to `head.next` (position $2$). Because rewiring `odd.next` immediately detaches position $1$ from position $2$, `evenHead = even` is saved before the loop so the entire even chain can be spliced onto the tail of the odd chain once the scan finishes:
 
 ```kotlin
 var odd = head
@@ -37,13 +43,38 @@ odd?.next = evenHead
 return head
 ```
 
-**Why the two-skip?** Nodes at odd positions link to the next odd (skip the even between) — same for evens. The `while (even?.next != null)` guard handles both parities of list length.
+**Loop invariant and parity termination.** Before every iteration, `odd` is the tail of the odd-positioned chain collected so far, `even` is the tail of the even-positioned chain collected so far, and `even` immediately follows `odd` in the original list (`odd.next == even`). Inside the loop, `odd.next = odd.next.next` advances the odd chain to the next odd node (which is guaranteed non-null because `even.next != null`), and `even.next = even.next.next` advances the even chain. When the loop exits (`even == null || even.next == null`), `odd` is guaranteed to be non-null and positioned at the final odd node, while `even` (if non-null) has `even.next == null`, so `odd.next = evenHead` connects both chains without introducing a cycle.
 
-## Approach 1 — Collect into lists, rebuild (O(n) space)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Gather odds/evens, rewire: correct, wasteful.
+Unzipping the list into two interleaved pointer threads (`odd` and `even`) via two-hop rewiring preserves relative order in both groups using $O(1)$ space. Saving `evenHead` before rewiring allows an $O(1)$ splice `odd.next = evenHead` upon termination.
 
-## Approach 2 — Dual-thread relink (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Why Guard on `even` Rather Than `odd`</span>
+
+Because `even` always leads `odd` by one position, guarding on `even != null && even.next != null` guarantees that `odd` never advances to `null` (which would cause `odd.next = evenHead` to dereference `null` on even-length lists) and that `even.next` is properly terminated with `null` on odd-length lists, preventing a trailing cycle.
+
+</div>
+
+### State Progression
+
+Tracing `head = [1, 2, 3, 4, 5]` (`evenHead = 2`):
+
+| Iteration | `odd` | `even` | Odd Chain (`head`) | Even Chain (`evenHead`) |
+| :--- | :--- | :--- | :--- | :--- |
+| Init | `1` | `2` | `1` | `2` |
+| 1 | `3` | `4` | `1 -> 3` | `2 -> 4` |
+| 2 | `5` | `null` | `1 -> 3 -> 5` | `2 -> 4 -> null` |
+| Splice | `5` | `null` | `1 -> 3 -> 5 -> 2 -> 4 -> null` | Attached via `5.next = 2` |
+
+## Approach 1: Auxiliary Partition Lists ($O(n)$ Space)
+
+Collecting odd-positioned and even-positioned nodes into two separate auxiliary buffers and rebuilding the linked list produces the correct ordering in $O(n)$ time, but violates the $O(1)$ auxiliary space requirement by allocating $O(n)$ extra storage.
+
+## Approach 2: In-Place Dual-Thread Relinking (Optimal)
 
 ```kotlin
 class OddEvenLinkedList {
@@ -147,34 +178,81 @@ def odd_even_list(head: Optional["ListNode"]) -> Optional["ListNode"]:
 ```
 
 ```rust
-impl Solution {
-    /// @param head list head
-    /// @return     odd-then-even grouped list
-    pub fn odd_even_list(mut head: Option<Box<ListNode>>) -> Option<Box<ListNode>> {
-        let mut odd = head.as_mut();
-        let mut even = odd.as_mut().and_then(|o| o.next.as_mut());
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
 
-        while even.as_ref().is_some_and(|e| e.next.is_some()) {
-            // odd.next = odd.next.next
-            let odd_next = odd.as_mut().unwrap().next.as_mut().unwrap().next.take();
-            odd.as_mut().unwrap().next = odd_next;
-            odd = odd.as_mut().unwrap().next.as_mut();
+struct Node {
+    val: i32,
+    next: Option<NodeIndex>,
+}
 
-            // even.next = even.next.next
-            let even_next = even.as_mut().unwrap().next.as_mut().unwrap().next.take();
-            even.as_mut().unwrap().next = even_next;
-            even = even.as_mut().unwrap().next.as_mut();
+struct ListArena {
+    nodes: Vec<Node>,
+}
+
+impl ListArena {
+    fn new() -> Self {
+        Self { nodes: Vec::new() }
+    }
+
+    fn alloc(&mut self, val: i32) -> NodeIndex {
+        let idx = self.nodes.len();
+        self.nodes.push(Node { val, next: None });
+        idx
+    }
+
+    fn odd_even_list(&mut self, head: Option<NodeIndex>) -> Option<NodeIndex> {
+        let Some(mut odd) = head else { return None };
+        let even_head = self.nodes[odd].next;
+        let mut even = even_head;
+
+        while let Some(e) = even {
+            let Some(next_odd) = self.nodes[e].next else { break };
+            self.nodes[odd].next = Some(next_odd);
+            odd = next_odd;
+
+            let next_even = self.nodes[odd].next;
+            self.nodes[e].next = next_even;
+            even = next_even;
         }
 
-        // odd.next = evenHead (the original head.next, saved before mutation)
-        let even_head = head.as_ref().and_then(|h| h.next.clone());
-        odd.as_mut().unwrap().next = even_head;
+        self.nodes[odd].next = even_head;
         head
     }
 }
 ```
 
-## Dry run
+```rust
+// LeetCode Rust Signature
+impl Solution {
+    /// @param head list head
+    /// @return     odd-then-even grouped list
+    pub fn odd_even_list(mut head: Option<Box<ListNode>>) -> Option<Box<ListNode>> {
+        let mut odd_dummy = Box::new(ListNode::new(0));
+        let mut even_dummy = Box::new(ListNode::new(0));
+        let mut odd_tail = &mut odd_dummy;
+        let mut even_tail = &mut even_dummy;
+        let mut is_odd = true;
+
+        while let Some(mut node) = head {
+            head = node.next.take();
+            if is_odd {
+                odd_tail.next = Some(node);
+                odd_tail = odd_tail.next.as_mut().unwrap();
+            } else {
+                even_tail.next = Some(node);
+                even_tail = even_tail.next.as_mut().unwrap();
+            }
+            is_odd = !is_odd;
+        }
+
+        odd_tail.next = even_dummy.next;
+        odd_dummy.next
+    }
+}
+```
+
+## Dry Run
 
 **Input:** `head = [1,2,3,4,5]`.
 
@@ -186,21 +264,24 @@ odd.next = evenHead: 5->2.
 Output: 1->3->5->2->4 ✓
 ```
 
+After two iterations, the odd chain `1 -> 3 -> 5` and the even chain `2 -> 4 -> null` are completely separated. Because `even` becomes `null`, the loop exits with `odd` pointing to `5`, and assigning `odd.next = evenHead` splices `2 -> 4` directly onto the end of the odd chain.
+
 ## Complexity
 
-**Time.** One pass:
+**Time.** Each node is visited and relinked once in a single linear pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Pointers:
+**Space.** Pointer manipulation reuses the existing nodes in place with constant auxiliary storage:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Reorder List** — the same two-thread relinking with a reverse.
-- **Interview follow-up:** "Why save `evenHead`?" The even thread's head is orphaned when the loop starts (odd's next is rewired) — saving it before the mutations and stitching `odd.next = evenHead` at the end completes the regrouping.
+- **Reorder List:** Applies a related dual-chain relinking pass after splitting the list at its midpoint and reversing the second half.
+- **Preserving `evenHead` before mutation:** Because the first update rewrites `odd.next` from the second node to the third node, the head of the even chain becomes unreachable from `head`. Saving `evenHead = head.next` prior to the loop ensures that `odd.next = evenHead` can concatenate both partitions once traversal completes.
+- **Partition List:** Generalizes positional grouping to predicate-based partitioning (for example, grouping nodes with `val < x` before nodes with `val >= x`) using two sentinel tails, mirroring the ownership-based Rust implementation shown above.

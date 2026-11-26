@@ -1,13 +1,13 @@
 # 8.5 Largest Rectangle In Histogram
 
 > **Source:** [`src/main/kotlin/stack/LargestRectangleInHistogram.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/LargestRectangleInHistogram.kt)
-> **Pattern:** monotonic stack + sentinel · **Core page**
+> **Pattern:** Monotonic increasing stack with a trailing sentinel · **Core page**
 
 ## The Problem
 
-Given an array `heights` of bar heights, return the area of the **largest rectangle** that can be formed entirely within the histogram (a rectangle's width is a contiguous run of bars, its height is the *shortest* bar in that run).
+Given an array `heights` of non-negative bar heights (each of width 1), return the area of the **largest rectangle** contained entirely within the histogram. A rectangle spans a contiguous range of bars, and its height is bounded by the shortest bar in that range.
 
-- Constraints: $1 \le n \le 10^5$; $0 \le heights[i] \le 10^4$.
+- Constraints: $1 \le n \le 10^5$; $0 \le \text{heights}[i] \le 10^4$.
 
 ## Examples
 
@@ -19,25 +19,59 @@ Input:  heights = [2,4]
 Output: 4    (bar 4 alone, width 1 — or the 2-high rectangle over both)
 ```
 
-## Intuition — every rectangle is "some bar, stretched as far as it can go"
+<figure>
+<img src="../figures/ch08_largest_rectangle_in_histogram.svg" alt="Largest Rectangle In Histogram diagram"/>
+</figure>
 
-For any rectangle in the histogram, its height is the height of its *shortest* bar. So every maximal rectangle is anchored by some bar `h` and extends left and right **until a bar shorter than `h`** — beyond that, the rectangle's height would drop. If we knew, for each bar, its *previous smaller* and *next smaller* neighbor, the best rectangle anchored at that bar is:
+## Intuition: Every Maximal Rectangle Is Anchored by Its Shortest Bar
+
+Enumerating all pairs of endpoints $(l, r)$ and tracking the minimum bar height between them requires $\Theta(n^2)$ time, which exceeds time limits when $n = 10^5$. Similarly, expanding outward from each bar $i$ until hitting a shorter bar degrades to $\Theta(n^2)$ on flat or strictly increasing histograms.
+
+For any maximal rectangle within the histogram, its height equals the height of its shortest bar. Consequently, every maximal rectangle is anchored at some bar $i$ of height $h_i$ and extends left and right until encountering a bar strictly shorter than $h_i$. Given the indices of the *previous smaller* and *next smaller* bars for each index $i$, the maximal area anchored at bar $i$ is:
 
 $$
 \text{area}(i) = h_i \cdot (\text{nextSmaller}(i) - \text{prevSmaller}(i) - 1)
 $$
 
-Finding both smaller neighbors naively is $O(n^2)$ with nested loops. The **monotonic stack** finds both in one sweep, and here's the beautiful part: **when a bar is popped, both boundaries are already known** — the current index is its *next smaller* (that's why it's being popped), and the new stack top is its *previous smaller*. Width is `i - stack.top - 1` (or `i` if the stack emptied).
+A **monotonic increasing stack** of indices resolves both boundaries in a single linear sweep. When an incoming bar at index `i` is strictly shorter than the bar at the stack top, the top bar is popped and both of its boundaries are immediately known: `i` is its *next smaller* bar (the trigger for the pop), and the new stack top remaining underneath after popping is its *previous smaller* bar. Therefore, the width of the rectangle anchored at the popped bar is `i - stack.top - 1` (or `i` if the stack becomes empty, meaning no shorter bar exists to its left).
 
-**Why the stack holds indices, not heights:** the area needs the *distance* between boundaries. Indices give both the height (`heights[top]`) and the position — the same lesson as [8.3](daily-temperatures.md), but here the width is the answer itself, so indices are non-negotiable.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**The sentinel trick:** when the sweep ends, bars still on the stack have no next-smaller bar — but they *do* form rectangles reaching the array's end. Appending a **dummy `0` bar** to the array makes the final loop pop every remaining bar with `i = n` as the next-smaller boundary. One line (`heightsList.add(0)`) removes an entire post-loop. This is the "sentinel" device that shows up again and again in stack problems.
+Popping index `p` when `heights[i] < heights[p]` simultaneously reveals both boundaries of the maximal rectangle of height `heights[p]`: the right boundary is `i`, and the left boundary is the newly exposed stack top (or `-1` if the stack is empty).
 
-## Approach 1 — For each bar, expand outward (too slow)
+</div>
 
-For each bar, walk left and right until a shorter bar: $O(n^2)$ — fails at $n = 10^5$.
+<div class="callout warn">
+<span class="label">Warning</span>
 
-## Approach 2 — Monotonic stack with a sentinel (the repo's version, optimal)
+Bars that never encounter a shorter bar to their right remain on the stack after index `n - 1` is processed. Appending a trailing sentinel bar of height `0` at index `n` forces the main loop to pop every remaining bar with right boundary `n`, eliminating a separate post-loop cleanup pass and preventing missed right-aligned maximal rectangles.
+
+</div>
+
+Tracing `heights = [2, 1, 5, 6, 2, 3]` with trailing sentinel `0` at index `6`:
+
+| Index `i` | `h[i]` | Popped Bar `(idx, h)` | Left Bound | Width | Area | Stack After Push |
+|---|---|---|---|---|---|---|
+| 0 | 2 | None | `-` | `-` | `-` | `[0]` |
+| 1 | 1 | `(0, 2)` | `-1` | `1` | `2` | `[1]` |
+| 2 | 5 | None | `-` | `-` | `-` | `[1, 2]` |
+| 3 | 6 | None | `-` | `-` | `-` | `[1, 2, 3]` |
+| 4 | 2 | `(3, 6)`, then `(2, 5)` | `2`, then `1` | `1`, then `2` | `6`, then `10` | `[1, 4]` |
+| 5 | 3 | None | `-` | `-` | `-` | `[1, 4, 5]` |
+| 6 | 0 | `(5, 3)`, `(4, 2)`, `(1, 1)` | `4`, `1`, `-1` | `1`, `4`, `6` | `3`, `8`, `6` | `[6]` |
+
+<figure>
+<img src="../figures/ch08_largest_rectangle_in_histogram_trace.svg" alt="Largest Rectangle in Histogram Pop-Time Boundary Resolution"/>
+</figure>
+
+Storing indices provides both horizontal position and bar height (`heights[top]`), extending the index-stack technique introduced in [8.3](daily-temperatures.md). Every bar enters and leaves the stack once, giving $O(n)$ total time.
+
+## Approach 1: Outward Expansion per Bar (Quadratic)
+
+For each bar, scanning left and right until encountering a shorter bar takes $O(n^2)$ time, which exceeds time limits for $n = 10^5$.
+
+## Approach 2: Monotonic Stack with a Sentinel (Optimal)
 
 ```kotlin
 class LargestRectangleInHistogram {
@@ -144,30 +178,27 @@ def largest_rectangle_area(heights: list[int]) -> int:
 impl Solution {
     /// @param heights bar heights
     /// @return        area of the largest rectangle in the histogram
-    pub fn largest_rectangle_area(heights: Vec<i32>) -> i32 {
-        let mut h = heights;
-        h.push(0);                                       // sentinel: pops every bar at the end
-        let mut stack: Vec<usize> = Vec::new();          // indices, increasing heights
+    pub fn largest_rectangle_area(mut heights: Vec<i32>) -> i32 {
+        heights.push(0); // sentinel: flushes all remaining bars
+        let mut stack: Vec<usize> = Vec::new();
         let mut max_area = 0;
 
-        for i in 0..h.len() {
-            while let Some(&top) = stack.last() {
-                if h[top] <= h[i] { break; }
-                let height = h[top];
-                stack.pop();
-                let width = if stack.is_empty() { i } else { i - stack.last().unwrap() - 1 };
-                max_area = max_area.max(height as usize * width);
+        for (i, &curr) in heights.iter().enumerate() {
+            while stack.last().is_some_and(|&top| heights[top] > curr) {
+                let Some(top) = stack.pop() else { break };
+                let width = stack.last().map_or(i, |&prev| i - prev - 1);
+                max_area = max_area.max(heights[top] * width as i32);
             }
             stack.push(i);
         }
-        max_area as i32
+        max_area
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `heights = [2,1,5,6,2,3]` (sentinel appended -> `[2,1,5,6,2,3,0]`).
+**Input:** `heights = [2,1,5,6,2,3]` (with sentinel appended: `[2,1,5,6,2,3,0]`).
 
 ```
 i=0 (2): stack empty -> push 0.                          stack=[0]
@@ -186,25 +217,25 @@ i=6 (0): 3 > 0 -> pop 5: h=3, w=6-4-1=1 -> 3.            stack=[1,4]
 maxArea = 10 ✓   (the 5-high rectangle over bars 5,6 — width 2)
 ```
 
-The sentinel's work is visible at i=6: three leftover bars get popped by the dummy `0`, each computing its "stretch to the end" rectangle (the last one, h=1, spans the whole width 6). Without the sentinel, those three would need a separate post-loop.
+At `i = 6`, the sentinel `0` flushes all three remaining bars from the stack, evaluating each rectangle that extends to the right boundary of the histogram (including the bar of height 1 spanning the full width of 6).
 
 ## Complexity
 
-**Time.** Each bar pushed once, popped once (sentinel included):
+**Time.** Each bar index (including the sentinel) is pushed once and popped at most once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The stack:
+**Space.** The monotonic stack holds at most $n + 1$ indices:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Maximal Rectangle** (a binary matrix) — for each row, treat the running column heights as a histogram and run *this* page: the classic "reduce 2-D to 1-D" move.
-- **Trapping Rain Water** — the same "nearest taller boundary" geometry with the boundaries summed instead of rectangles multiplied.
-- **Sum Of Subarray Ranges / Minimums** (`src/main/kotlin/stack/SumOfSubArrayRanges.kt`) — the same prev-smaller/next-smaller bookkeeping, multiplied by counting contributions instead of one max.
-- **Interview follow-up:** "Why is the width `i - stack.top - 1` and not `i - prevIndex`?" The popped bar's rectangle can't use any bar still *on* the stack — those are shorter (or equal), so they bound it. The new stack top is the previous smaller bar; `i` is the next smaller; the width between them is exactly `i - stack.top - 1`. This "boundaries are whatever is still on the stack" reasoning is the entire hard part of this problem.
+- **Maximal Rectangle** ([8.21](maximal-rectangle.md)): reduces a 2-D binary matrix to $m$ independent 1-D histograms by accumulating consecutive column heights row by row and invoking this algorithm on each row.
+- **Trapping Rain Water:** applies the same nearest-boundary geometry to sum bounded water volumes rather than maximizing rectangular area.
+- **Sum Of Subarray Ranges / Minimums** ([`src/main/kotlin/stack/SumOfSubArrayRanges.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/SumOfSubArrayRanges.kt)): uses the same previous-smaller and next-smaller boundaries to count each element's contribution across all subarrays.
+- **Interview follow-up:** *Why is the width `i - stack.top - 1` rather than `i - poppedIndex`?* Because the popped bar can extend leftward across any taller bars that were already popped before it. The bar remaining at the top of the stack is the nearest bar to the left that is strictly shorter (or equal), and `i` is the nearest shorter bar to the right; the open interval `(stack.top, i)` contains exactly `i - stack.top - 1` bars.

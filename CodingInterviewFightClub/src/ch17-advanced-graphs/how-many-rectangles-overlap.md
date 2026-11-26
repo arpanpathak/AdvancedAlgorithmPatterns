@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `n` axis-aligned rectangles (each `[bottomX, bottomY, topX, topY]`), count the number of **pairs that overlap with positive area** (touching edges don't count).
+Given `n` axis-aligned rectangles, each specified by `[bottomX, bottomY, topX, topY]`, count the number of **pairs that overlap with positive area** (shared boundaries or corners do not count).
 
-- Constraints: integer coordinates; `n` up to $10^5$ — the quadratic pair check is the thing to kill.
+- Constraints: integer coordinates; $n \le 10^5$, making an $O(n^2)$ all-pairs check infeasible.
 
 ## Examples
 
@@ -22,23 +22,53 @@ Overlapping pairs: A∩B (yes), B∩C (yes), A∩C (no — A ends at x=5, C star
 Output: 2
 ```
 
-## Intuition — the vertical sweep line turns "rectangles" into "interval overlaps"
+<figure>
+<img src="../figures/ch17_how_many_rectangles_overlap.svg" alt="How Many Rectangles Overlap diagram"/>
+</figure>
 
-The O(n²) brute force compares every pair. The sweep-line insight borrowed from [7.8](../ch07-heaps/the-skyline-problem.md):
+## Intuition: Reducing 2D Overlap to 1D Sweep-Line Intervals
 
-> Imagine a vertical line moving left to right. A rectangle is **active** while the line is between its left and right edges. Two rectangles overlap **iff** there is a moment when both are active **and** their vertical intervals intersect.
+### Why the Baseline Fails
 
-So instead of checking pairs directly, we process **events** — left edges (rectangle enters) and right edges (rectangle exits) — sorted by x. At any left-edge event, the rectangle's vertical interval `[bottomY, topY]` is compared against the *currently active* rectangles' intervals. Every active rectangle whose y-interval intersects the new one is one overlapping pair.
+Checking all $\binom{n}{2}$ pairs via the 2D axis-separation test from [Section 3.31](../ch03-arrays/rectangle-overlap.md) requires $\Theta(n^2)$ comparisons. At $n = 10^5$, this reaches $5 \times 10^9$ checks even when most rectangles are horizontally disjoint.
 
-**Why is comparing against active rectangles enough?** If two rectangles overlap, their x-intervals overlap too — so when the second one's left edge arrives, the first one is still active (its right edge hasn't been processed yet). The pair is caught exactly once, at the later rectangle's START event. Counting pairs at START events, never at END events, avoids double-counting.
+### The Structural Invariant
 
-**Making the y-comparison fast:** the active set is kept sorted by `bottomY` in a balanced BST (`TreeSet` in Kotlin/Java). For a new rectangle `R`, every potentially-overlapping active rectangle must have `bottomY < R.topY` (if an active rectangle's bottom is at or above R's top, their y-intervals can't intersect). A BST *range query* (`headSet` — "everything with bottomY below this") retrieves those candidates without scanning the whole active set.
+Applying the vertical sweep-line technique from [Section 7.8](../ch07-heaps/the-skyline-problem.md) eliminates the $x$-dimension by sorting events along the $x$-axis. Each rectangle contributes a `START` event at `bottomX` and an `END` event at `topX`. A rectangle is **active** while the sweep line lies strictly between its left and right edges. Two rectangles overlap with positive area **if and only if** at the moment the later rectangle enters (`START`), the earlier rectangle is active and their vertical $y$-intervals intersect (`r1.bottomY < r2.topY && r2.bottomY < r1.topY`).
 
-## Approach 1 — Brute force: check every pair (O(n²))
+Maintaining the active set in a balanced binary search tree (`TreeSet` sorted by `bottomY`) allows `headSet` to skip every active rectangle whose `bottomY >= R.topY`, reducing runtime to $O(n \log n + k)$ where $k$ is the number of reported overlaps.
 
-For each pair, test the axis-separation condition from [3.31](../ch03-arrays/rectangle-overlap.md): `aX1 < bX2 && bX1 < aX2 && aY1 < bY2 && bY1 < aY2`. Correct, but $n = 10^5$ makes it $10^{10}$ comparisons — hopeless.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Sweep line with a BST active set (the repo's version, optimal)
+Counting intersections exclusively upon `START` events guarantees that every overlapping pair is counted once: the earlier-starting rectangle is already in the active set when the later-starting rectangle arrives, and neither rectangle is paired again upon departure.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Pay close attention to boundary tie-breaking when one rectangle ends at the exact $x$-coordinate where another starts (`topX == bottomX`). Because touching edges have zero area, `END` events at coordinate `x` must be evicted before `START` events at `x` are counted (or `isYOverlap` must be paired with strict $x$-interval separation). Also ensure the `TreeSet` comparator breaks ties on `bottomY` using unique coordinates or object identity so distinct rectangles sharing the same `bottomY` do not overwrite each other.
+
+</div>
+
+### Intermediate State Progression (`A=[0,5,5,10]`, `B=[3,3,7,7]`, `C=[6,2,10,6]`, `D=[15,10,20,15]`)
+
+| Sweep `x` | Event | Active Set Before | Y-Overlap Checks | Pairs Added | Active Set After |
+|-----------|-------|-------------------|------------------|-------------|------------------|
+| `0` | `START(A)` | `{}` | none | `0` | `{A[5..10]}` |
+| `3` | `START(B)` | `{A[5..10]}` | `A[5..10]` vs `B[3..7]` -> overlap | `+1` (`A∩B`) | `{B[3..7], A[5..10]}` |
+| `5` | `END(A)` | `{B, A}` | remove `A` | `0` | `{B[3..7]}` |
+| `6` | `START(C)` | `{B[3..7]}` | `B[3..7]` vs `C[2..6]` -> overlap | `+1` (`B∩C`) | `{C[2..6], B[3..7]}` |
+| `7` | `END(B)` | `{C, B}` | remove `B` | `0` | `{C[2..6]}` |
+| `10` | `END(C)` | `{C}` | remove `C` | `0` | `{}` |
+| `15` | `START(D)` | `{}` | none | `0` | `{D[10..15]}` |
+
+## Approach 1: All-Pairs Axis-Separation Check ($O(n^2)$)
+
+Testing every pair using the axis-separation condition from [Section 3.31](../ch03-arrays/rectangle-overlap.md) (`aX1 < bX2 && bX1 < aX2 && aY1 < bY2 && bY1 < aY2`) requires $\binom{n}{2}$ comparisons, which reaches $5 \times 10^9$ operations at $n = 10^5$.
+
+## Approach 2: Sweep Line with a BST Active Set (Optimal)
 
 ```kotlin
 data class Rectangle(
@@ -191,19 +221,19 @@ class CountOverlappingPairs {
 }
 ```
 
-## Reading the code — what's actually happening
+## Implementation Walkthrough
 
-1. **Event generation.** Each rectangle becomes two events: `START` at `bottomX` (its left edge) and `END` at `topX` (its right edge). The comparator sorts by x first — and at *equal x*, START sorts before END (`other.type.value.compareTo(this.type.value)` with START=1, END=-1 means START comes first). Why? Two rectangles sharing a left edge both become active together, and a rectangle ending exactly where another begins shouldn't count as overlapping — the ordering makes that boundary exact.
-2. **The START branch is where counting happens.** `activeRects.headSet(dummy)` returns every active rectangle whose `bottomY < currentRect.topY` — the BST's `headSet` is a *range query*, O(log n + k) instead of scanning all actives. Then the `count` filters the candidates: `activeRect.topY > currentRect.bottomY` (the mirror condition — only rectangles whose top is above our bottom can intersect) plus the explicit `isYOverlap` check. Every hit is one overlapping pair.
-3. **`activeRects.add(currentRect)`** makes the new rectangle active for all future events to its right.
-4. **The END branch just removes the rectangle.** No counting here — pairs were already counted at the later rectangle's START. This is what prevents double-counting.
-5. **The dummy `Rectangle(0, currentRect.topY, 0, 0)`** exists only because `headSet` compares whole objects by `bottomY`; the dummy carries the threshold value `currentRect.topY` and nothing else matters.
+1. **Event generation and ordering:** Each rectangle emits a `START` event at `bottomX` and an `END` event at `topX`. Events are sorted primarily by `x`. At equal `x`, `START` precedes `END` (`other.type.value.compareTo(this.type.value)` with `START = 1` and `END = -1`); note that for strict positive-area overlap, ordering `END` before `START` at equal `x` also avoids comparing touching rectangles, while `isYOverlap` and strict bounds ensure touching vertical edges are excluded.
+2. **Counting at `START`:** `activeRects.headSet(dummy)` performs a BST range query in $O(\log n + k)$ time, returning all active rectangles with `bottomY < currentRect.topY`. Filtering by `activeRect.topY > currentRect.bottomY` and `isYOverlap` identifies every positive-area intersection.
+3. **Activation:** `activeRects.add(currentRect)` inserts the entering rectangle into the active set for subsequent events.
+4. **Deactivation at `END`:** Removing `event.rect` from `activeRects` performs no counting, preserving the single-counting invariant.
+5. **Sentinel object:** `Rectangle(0, currentRect.topY, 0, 0)` supplies the threshold key required by `headSet`, which compares objects strictly by `bottomY`.
 
-**Why the y-range query prunes correctly:** an active rectangle with `bottomY >= currentRect.topY` sits entirely *above* the new rectangle — their y-intervals can't intersect (touch doesn't count, matching `isYOverlap`'s strict inequalities). Every candidate below that line is at least *potentially* overlapping, and the final `topY > bottomY` + `isYOverlap` filter confirms it. The interval-tree and TreeSet variants in the repo are the same idea with different range-query machinery.
+**Correctness of vertical pruning:** Any active rectangle with `bottomY >= currentRect.topY` lies entirely above the entering rectangle and cannot overlap it with positive area. Every rectangle below that threshold is inspected and confirmed via `topY > bottomY` and `isYOverlap`. The repository's interval-tree and `TreeSet` variants implement the same sweep-line architecture with alternative range-query structures.
 
-## Dry run
+## Dry Run
 
-**Input:** rectangles A=[0,5,5,10], B=[3,3,7,7], C=[6,2,10,6], D=[15,10,20,15].
+**Input:** rectangles `A = [0,5,5,10]`, `B = [3,3,7,7]`, `C = [6,2,10,6]`, `D = [15,10,20,15]`.
 
 ```
 Events sorted by x (START before END at equal x):
@@ -224,26 +254,26 @@ x=7  END B / x=10 END C / x=15 START D: D's headSet is empty (active empty).
 Output: 2 ✓
 ```
 
-Notice A and C never meet: when C starts at x=6, A already ended at x=5 — the sweep's ordering guarantees they were never simultaneously active.
+Rectangles `A` and `C` are never simultaneously active: `A` exits at `x = 5` before `C` enters at `x = 6`, so the sweep avoids unnecessary comparison.
 
 ## Complexity
 
-**Time.** Each of the 2n events does O(log n) BST work plus O(k) candidate checks, where k is the (small) candidate set:
+**Time.** Sorting $2n$ events takes $O(n \log n)$ time; each event performs $O(\log n)$ BST work plus candidate verification over the $k$ returned vertical candidates:
 
 $$
 T(n) = O(n \log n + \text{pairs})
 $$
 
-**Space.** The event list and active set:
+**Space.** The event list and active BST:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Rectangle Area II** ([3.33](../ch03-arrays/rectangle-area-ii.md)) — the same sweep line, but *measuring* union area instead of counting pairs; the active set tracks y-intervals with a segment tree.
-- **The Skyline Problem** ([7.8](../ch07-heaps/the-skyline-problem.md)) — the sweep-line ancestor this page's events are modeled on.
-- **Count overlaps of intervals (1-D)** — the same sweep over a single axis: sort starts/ends, keep a running active count; the 1-D warm-up for this page.
-- **The repo's alternative implementations** — `HowManyRectangleOverlapsIntervalTree.kt` (an interval tree answering y-range queries directly) and `RectangeOverlapCountTreeSet.kt` (a hand-rolled ordered set with the same range-query idea). Same algorithm, different range-query organs — worth reading side by side.
-- **Interview follow-up:** "Why don't we double-count?" Every overlapping pair {X, Y} is counted exactly once: at the START event of whichever rectangle starts *later* (their x-intervals overlap, so the earlier one is still active). END events never count. The invariant "count only at START" is the whole anti-double-count argument.
+- **Rectangle Area II** ([3.33](../ch03-arrays/rectangle-area-ii.md)): Uses the same vertical sweep line to compute union area by tracking active $y$-intervals with a segment tree.
+- **The Skyline Problem** ([7.8](../ch07-heaps/the-skyline-problem.md)): Applies the same event-sorting sweep-line framework to building heights.
+- **1D Interval Overlap Counting:** Applies the sweep to a single axis by sorting interval endpoints and maintaining an active counter.
+- **Alternative range-query structures:** `HowManyRectangleOverlapsIntervalTree.kt` (interval tree) and `RectangeOverlapCountTreeSet.kt` (ordered set) implement the same sweep-line logic using different vertical query structures.
+- **Follow-up question:** *Why does the algorithm avoid double-counting overlapping pairs?* Every overlapping pair $\{X, Y\}$ has intersecting $x$-intervals, so the earlier rectangle remains active when the later rectangle's `START` event arrives. Counting strictly at `START` events and never at `END` events guarantees each pair is counted exactly once.

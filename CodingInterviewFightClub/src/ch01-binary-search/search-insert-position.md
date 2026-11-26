@@ -1,11 +1,11 @@
 # 1.18 Search Insert Position
 
 > **Source:** [`src/main/kotlin/binarysearch/SearchInsertionPosition.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/binarysearch/SearchInsertionPosition.kt)
-> **Pattern:** lower bound · **Core page** (this is the "hello world" of binary search)
+> **Pattern:** lower bound · **Core page** (foundational binary search problem)
 
 ## The Problem
 
-Given a **sorted** array of **distinct** integers and a `target`, return the index where `target` is found, **or** the index where it *would be inserted* to keep the array sorted.
+Given a **sorted** array of **distinct** integers and a `target`, return the index where `target` is found, or the index where it would be inserted to maintain sorted order.
 
 - Constraints: $1 \le n \le 10^4$.
 
@@ -18,22 +18,50 @@ Input:  nums = [1, 3, 5, 6], target = 7  -> Output: 4   (would be appended)
 Input:  nums = [1, 3, 5, 6], target = 0  -> Output: 0   (would be prepended)
 ```
 
+<figure>
+<img src="../figures/ch01_search_insert_position.svg" alt="Search Insert Position diagram"/>
+</figure>
+
 ## Intuition
 
-The required answer is exactly **the first index where `nums[i] >= target`** — the *lower bound* of `target`:
+A linear scan walks from index `0` to `n - 1` and stops at the first element satisfying `nums[i] >= target`, taking $O(n)$ time. Because `nums` is sorted in strictly increasing order, the predicate $P(i) \equiv (\text{nums}[i] \ge \text{target})$ is **monotone** across the index range: every index before the insertion point evaluates to `false`, and every index from the insertion point onward evaluates to `true`.
 
-- if `target` exists, that index is where it is (found),
-- if not, that index is the insertion point (the first element bigger than it).
+The required answer is therefore the **lower bound** of `target`, defined as the smallest index $i \in [0, n]$ where `nums[i] >= target`:
 
-This is **Template A** ([1.0](pattern-primer.md)) with predicate $P(i) = nums[i] \ge target$ over the *inclusive* range $[0, n]$, where index `n` represents "beyond the end" (always true — an imaginary sentinel). The loop converges to the first true, and returning it answers both cases with one mechanism.
+- If `target` is present in `nums`, the first index satisfying `nums[i] >= target` is its exact position.
+- If `target` is absent from `nums`, that same index is the position of the first element strictly larger than `target`, which is the exact slot where inserting `target` preserves sorted order.
 
-The subtle bit: the search space must include `n` (append case). That's why `right` starts at `nums.size`, not `nums.size - 1`.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Linear scan
+Extending the search domain from <code>[0, n - 1]</code> to the half-open interval <code>[0, n)</code> with a conceptual sentinel <code>nums[n] = +infinity</code> unifies lookup, prepend, interior insertion, and append into a single Template A lower-bound invariant.
 
-Walk the array until `nums[i] >= target`. $O(n)$. Fine for $n \le 10^4$, but this problem is the canonical *building block* (it's the insertion step of binary insertion sort, and the find step of many range structures), so the $O(\log n)$ version is the one that matters.
+</div>
 
-## Approach 2 — Lower-bound binary search (optimal)
+At every iteration, the invariant guarantees that all indices strictly less than `start` satisfy `nums[i] < target`, while `end` satisfies `nums[end] >= target` (under the sentinel convention `nums[n] = +infinity`). When `start == end`, both boundaries converge to the exact lower bound.
+
+The table below traces how the half-open interval `[start, end)` resolves both an interior insertion (`target = 2`) and an append past the last element (`target = 7`) on `nums = [1, 3, 5, 6]`:
+
+| Case | Step | `start` | `end` | `mid` | `nums[mid]` | Update | Next `[start, end)` |
+|---|---|---|---|---|---|---|---|
+| `target = 2` | 1 | `0` | `4` | `2` | `5 > 2` | `end = 2` | `[0, 2)` |
+| `target = 2` | 2 | `0` | `2` | `1` | `3 > 2` | `end = 1` | `[0, 1)` |
+| `target = 2` | 3 | `0` | `1` | `0` | `1 < 2` | `start = 1` | `[1, 1)` -> return `1` |
+| `target = 7` | 1 | `0` | `4` | `2` | `5 < 7` | `start = 3` | `[3, 4)` |
+| `target = 7` | 2 | `3` | `4` | `3` | `6 < 7` | `start = 4` | `[4, 4)` -> return `4` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Initializing <code>end = nums.size</code> (rather than <code>nums.size - 1</code>) is mandatory so that the append index <code>n</code> belongs to the reachable convergence set. Because the loop executes only while <code>start &lt; end</code>, floor division guarantees <code>mid &lt; end &lt;= n</code>, so <code>nums[mid]</code> is always in bounds and the sentinel index <code>n</code> is never dereferenced.
+
+</div>
+
+## Approach 1: Linear Scan
+
+A linear scan traverses the array from index `0` until `nums[i] >= target`, running in $O(n)$ time. Although acceptable for $n \le 10^4$, lower-bound lookup is a fundamental primitive used in binary insertion sort and ordered range structures, making the $O(\log n)$ solution the standard formulation.
+
+## Approach 2: Lower-Bound Binary Search (Optimal)
 
 ```kotlin
 /**
@@ -120,21 +148,20 @@ def search_insert(nums: list[int], target: int) -> int:
 ```
 
 ```rust
+use std::cmp::Ordering;
+
 impl Solution {
     /// @param nums   the sorted array of distinct integers
     /// @param target the value to find or insert
     /// @return       the index of target if present, else the index where it would be inserted
     pub fn search_insert(nums: Vec<i32>, target: i32) -> i32 {
-        let (mut start, mut end) = (0usize, nums.len());   // end is exclusive
+        let (mut start, mut end) = (0usize, nums.len()); // end is exclusive
         while start < end {
             let mid = start + (end - start) / 2;
-            if nums[mid] == target {
-                return mid as i32;
-            }
-            if nums[mid] > target {
-                end = mid;
-            } else {
-                start = mid + 1;
+            match nums[mid].cmp(&target) {
+                Ordering::Equal => return mid as i32,
+                Ordering::Greater => end = mid,
+                Ordering::Less => start = mid + 1,
             }
         }
         start as i32
@@ -142,7 +169,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1, 3, 5, 6]`, `target = 2`
 
@@ -170,7 +197,7 @@ start=0  end=1  mid=0  nums[0]=1 > 0 -> end=0
 start=0  end=0  -> return 0 ✓   (prepend)
 ```
 
-Notice the loop *never reads* `nums[end]` — that's what makes the exclusive bound safe: the append case (`target=7`) terminates with `start == end == 4` before any out-of-bounds access.
+The loop never dereferences `nums[end]`. Because `mid` is strictly less than `end` whenever `start < end`, the exclusive upper bound prevents out-of-bounds reads: in the append case (`target = 7`), the loop terminates with `start == end == 4` without accessing index `4`.
 
 ## Complexity
 
@@ -182,9 +209,9 @@ $$
 
 **Space.** $O(1)$.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Find First And Last Position** ([1.3](find-first-and-last-position.md)) — two lower-bound searches (one for `>= target`, one for `> target`), same machinery.
-- **Kth Missing Positive Number** ([1.11](kth-missing-positive-number.md)) — a lower bound on a *derived* array (`arr[i] - i - 1` = missing count).
-- **Interview follow-up:** "Change the code to find the *last* index where `nums[i] <= target`." Swap the branches (`start = mid` when true, with care for the infinite-loop trap) — the mirror-image of this page. Knowing both directions = owning the pattern.
-- **Interview follow-up:** "Why doesn't `end` ever go below `start`?" The exclusive bound + `start = mid + 1` guarantee strict progress; the only way to loop forever would be `start = mid` with `end = start + 1`, which this template never does.
+- **Find First And Last Position** ([1.3](find-first-and-last-position.md)): applies two lower-bound searches (one for `>= target` and one for `> target`) using the same mechanism.
+- **Kth Missing Positive Number** ([1.11](kth-missing-positive-number.md)): computes a lower bound on a derived monotone function (`arr[i] - i - 1`, representing the count of missing integers).
+- **Follow-up question:** "How would the implementation change to find the *last* index where `nums[i] <= target`?" Invert the branch updates (`start = mid` when the predicate holds, biasing `mid` upward to avoid an infinite loop when `end == start + 1`). This yields the symmetric upper-bound formulation.
+- **Follow-up question:** "Why does `end` never become strictly less than `start`?" Because `start < end` implies `start <= mid < end`. Setting `end = mid` preserves `start <= end`, and setting `start = mid + 1` preserves `start <= end` while guaranteeing strict progress on every iteration.

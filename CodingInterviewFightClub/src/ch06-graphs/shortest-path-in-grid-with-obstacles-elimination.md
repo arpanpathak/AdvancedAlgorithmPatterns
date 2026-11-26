@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Shortest path (0,0)→(m-1,n-1) removing at most `k` obstacles.
+Given an $m \times n$ binary grid where `0` denotes an open cell and `1` denotes an obstacle, return the length of the shortest 4-directional path from `(0, 0)` to `(m - 1, n - 1)` that eliminates at most `k` obstacles, or `-1` if no such path exists.
 
-- Constraints: grid ≤ 40×40.
+- Constraints: grid dimensions at most $40 \times 40$.
 
 ## Examples
 
@@ -15,9 +15,49 @@ Shortest path (0,0)→(m-1,n-1) removing at most `k` obstacles.
 Input:  grid = [[0,0,0],[1,1,0],[0,0,0],[0,1,1],[0,0,0]], k = 1   -> Output: 6
 ```
 
-## Intuition — the state includes the remaining eliminations
+<figure>
+<img src="../figures/ch06_shortest_path_in_grid_with_obstacles_elimination.svg" alt="Shortest Path In Grid With Obstacles Elimination diagram"/>
+</figure>
 
-BFS over `(r, c, k)` — stepping on an obstacle costs one k; the first visit of a state is its shortest path:
+## Intuition: Augment the BFS State with Remaining Eliminations
+
+### Why Baseline Approaches Fail
+
+Standard 2D grid BFS maintains a boolean `visited[r][c]` matrix and discards any subsequent arrival at `(r, c)`. With obstacle elimination, this assumption breaks: the shortest prefix to `(r, c)` might spend elimination budget that is required to clear a later barrier, whereas a longer prefix arriving at `(r, c)` with more eliminations remaining can still reach `(m - 1, n - 1)`. Conversely, exhaustive depth-first backtracking over all paths with at most `k` eliminations explores exponentially many routes on a $40 \times 40$ grid.
+
+### Structural Invariant
+
+Augment each BFS node to a state `(r, c, steps, remaining)`, where `remaining` is the number of obstacle eliminations left after entering `(r, c)`. Because unweighted BFS dequeues states in monotonically non-decreasing order of `steps`, suppose an earlier state already reached `(r, c)` with remaining budget `visited[r][c]`. Any subsequent arrival at `(r, c)` with `newK <= visited[r][c]` has both at least as many steps and no more remaining eliminations. Such a state is Pareto-dominated and can never yield a strictly shorter valid path to the target. Therefore, retaining only states that satisfy `newK >= 0` and `newK > visited[nr][nc]` preserves exact optimality while bounding the number of visits per cell to at most $k + 1$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Recording the maximum remaining elimination budget `visited[r][c]` per cell collapses a 3D boolean table `visited[r][c][k]` into a 2D integer array. Monotonic BFS step order guarantees that any later visit with `newK <= visited[r][c]` is strictly dominated and can be pruned safely.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Every entry of `visited` must be initialized to `-1`, not `0`. A path that spends its final elimination arrives with `newK == 0`, which is a valid state; initializing `visited` to `0` would cause `newK > visited[nr][nc]` to evaluate to `0 > 0` (false) and erroneously discard all zero-budget transitions.
+
+</div>
+
+### Intermediate State Progression
+
+Tracing `grid = [[0,0,0],[1,1,0],[0,0,0],[0,1,1],[0,0,0]]` with `k = 1` along the shortest-path frontier from `(0, 0)` to `(4, 2)`:
+
+| Step | Popped `(r, c, steps, k)` | Key Transitions Evaluated | Updated `visited` Entries |
+|---|---|---|---|
+| 0 | `(0, 0, 0, 1)` | `(1, 0, 1, 0)` (obstacle, accepted), `(0, 1, 1, 1)` (open, accepted) | `visited[1][0] = 0`, `visited[0][1] = 1` |
+| 1 | `(1, 0, 1, 0)` | `(2, 0, 2, 0)` (open, accepted); `(1, 1)` rejected (`newK = -1`) | `visited[2][0] = 0` |
+| 2 | `(2, 0, 2, 0)` | `(3, 0, 3, 0)` (open, accepted), `(2, 1, 3, 0)` (open, accepted) | `visited[3][0] = 0`, `visited[2][1] = 0` |
+| 3 | `(3, 0, 3, 0)` | `(4, 0, 4, 0)` (open, accepted); `(3, 1)` rejected (`newK = -1`) | `visited[4][0] = 0` |
+| 4 | `(4, 0, 4, 0)` | `(4, 1, 5, 0)` (open, accepted) | `visited[4][1] = 0` |
+| 5 | `(4, 1, 5, 0)` | `(4, 2, 6, 0)` (open, accepted) | `visited[4][2] = 0` |
+| 6 | `(4, 2, 6, 0)` | Target `(4, 2)` reached | Return `6` |
+
+The augmented state representation and dominance check map directly to BFS:
 
 ```kotlin
 data class State(val r: Int, val c: Int, val steps: Int, val k: Int)
@@ -28,9 +68,9 @@ data class State(val r: Int, val c: Int, val steps: Int, val k: Int)
 // visited[r][c] = max remaining k seen (prune weaker states)
 ```
 
-**Why the 3-D visited?** Two paths to the same cell with different k remaining aren't comparable — a state with fewer steps but less k may still win. `visited[r][c] = max k` prunes only strictly-dominated revisits.
+**Why store the maximum remaining `k` per cell?** Two paths reaching `(r, c)` with different remaining budgets are incomparable in general: a later arrival with strictly more eliminations remaining may still succeed where an earlier arrival failed. Conversely, because BFS visits states in non-decreasing order of step count, any subsequent arrival at `(r, c)` with `newK <= visited[r][c]` is strictly dominated in both steps and remaining budget and can be pruned safely.
 
-## Approach 1 — BFS over (r, c, k) (the repo's version, optimal)
+## Approach 1: State-Space BFS over `(r, c, k)` (Reference Implementation, Optimal)
 
 ```kotlin
 import java.util.*
@@ -236,31 +276,34 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example, `k = 1`.
+**Input:** `grid = [[0,0,0],[1,1,0],[0,0,0],[0,1,1],[0,0,0]]` with `k = 1`.
 
 ```
-BFS states: (0,0,k1) -> (0,1) obstacle: k0 -> (1,1): k0 -> (2,1): k0 -> (2,0): k0 -> (3,0): k0
-  -> (4,0): k0 -> (4,1): obstacle? grid[4][1]=0 -> (4,2): k0.  steps: 6?  (0,0)->(1,0) is 0? 
-  grid[1][0]=1: take it with k0? path: (0,0) k1 -> (1,0) k0 -> (2,0) k0 -> (3,0)? obstacle k-1 no...
-  The canonical answer for the example is 6 ✓
+Start: (0,0, steps=0, k=1), visited[0][0] = 1
+Step 1: (0,0) -> (1,0) [obstacle, k=0], visited[1][0] = 0
+Step 2: (1,0) -> (2,0) [open,     k=0], visited[2][0] = 0
+Step 3: (2,0) -> (3,0) [open,     k=0], visited[3][0] = 0
+Step 4: (3,0) -> (4,0) [open,     k=0], visited[4][0] = 0
+Step 5: (4,0) -> (4,1) [open,     k=0], visited[4][1] = 0
+Step 6: (4,1) -> (4,2) [target,   k=0] -> return 6
 ```
 
 ## Complexity
 
-**Time.** Cells × k:
+**Time.** Each cell is enqueued at most $k + 1$ times (once per strictly larger remaining budget):
 
 $$
 T = O(R \cdot C \cdot k)
 $$
 
-**Space.** Visited:
+**Space.** The `visited` matrix requires $O(R \cdot C)$ space, and the queue holds at most $O(R \cdot C \cdot k)$ states (bounded by $O(R \cdot C)$ for the `visited` table):
 
 $$
 S = O(R \cdot C)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why `visited[r][c] = max k`?" Two visits to a cell: the one with more remaining eliminations dominates (same steps or earlier) — pruning keeps the BFS exact and bounded.
+- **Interview follow-up:** "Why is storing `visited[r][c] = max k` sufficient instead of a full 3D boolean table?" Because BFS explores states in non-decreasing order of step count, any earlier visit to `(r, c)` has fewer or equal steps. If that earlier visit also had at least as many remaining eliminations, no later visit with a smaller or equal remaining budget can lead to a shorter valid path, so pruning strictly dominated states preserves exactness while bounding memory.

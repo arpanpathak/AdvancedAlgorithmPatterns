@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a binary matrix of `'0'`/`'1'`, return the **area of the largest square** made of `'1'`s.
+Given an $m \times n$ binary matrix containing `'0'` and `'1'` characters, return the **area of the largest square** consisting exclusively of `'1'` entries.
 
-- Constraints: $m, n \le 300$; characters `'0'` or `'1'`.
+- Constraints: $1 \le m, n \le 300$; each entry is `'0'` or `'1'`.
 
 ## Examples
 
@@ -21,25 +21,58 @@ Output: 4   (the 2x2 block of 1s)
 Input:  matrix = [["0","1"],["1","0"]]   -> Output: 1
 ```
 
-## Intuition — `dp[i][j]` = the largest square *ending* at (i,j)
+<figure>
+<img src="../figures/ch02_maximal_square.svg" alt="Maximal Square diagram"/>
+</figure>
 
-Define `dp[i][j]` = side length of the largest all-1 square whose **bottom-right corner is (i, j)**. The recurrence is the [2.7](maximum-product-subarray.md)-style local-state idea:
+## Intuition: Anchoring Squares at Their Bottom-Right Corner
+
+A brute-force baseline treats every `'1'` cell as the top-left corner of a candidate square and expands the side length $s = 1, 2, \dots$ while checking the newly added bottom row and right column for `'0'` entries. On an all-`'1'` matrix of size $m \times n$, each cell expands up to $\min(m, n)$ steps, performing $O(\min(m, n)^2)$ checks per cell and $O(m \cdot n \cdot \min(m, n)^2)$ (worst-case $O(m^2 n^2)$) total work. For $m = n = 300$, that reaches roughly $8.1 \times 10^9$ operations. Repeatedly re-verifying the same interior `'1'` cells is redundant because adjacent squares overlap almost completely.
+
+To eliminate redundant verification, anchor each square at its **bottom-right corner** and define `dp[i][j]` as the **side length** of the largest all-`'1'` square whose bottom-right corner lies at `(i, j)`. When `matrix[i][j] == '0'`, no valid square can end at `(i, j)`, so `dp[i][j] = 0`. When `matrix[i][j] == '1'` and both `i > 0` and `j > 0`, the side length obeys the local recurrence (similar in spirit to the ending-at-index anchoring in [2.7](maximum-product-subarray.md)):
 
 $$
-dp[i][j] = 1 + \min(dp[i-1][j],\; dp[i][j-1],\; dp[i-1][j-1])
+dp[i][j] = 1 + \min\big(dp[i-1][j],\; dp[i][j-1],\; dp[i-1][j-1]\big)
 $$
 
-**Why the min-of-three?** A square ending at (i,j) of side `s` requires squares of side `s-1` ending at the *left*, *above*, and *diagonally-above-left* cells — all three must hold `'1'`-blocks of that size. The min is the limiting factor: the largest square you can extend is one more than the smallest of the three neighbors. If any is 0, `dp[i][j] = 1` (just the cell itself).
+<figure>
+<img src="../figures/ch02_maximal_square_bottleneck.svg" alt="Maximal Square: Three-Neighbor Geometric Bottleneck"/>
+</figure>
 
-**Why bottom-right anchoring?** The three neighbors `(i-1,j), (i,j-1), (i-1,j-1)` are all "earlier" in row-major order — so a single pass computes the whole table, and the answer is the max over all `dp` values. This is the same "local definition, global max" shape as [2.1](longest-common-substring.md).
+The minimum of the three adjacent entries follows from a geometric necessity-and-sufficiency argument. An all-`'1'` square of side $s$ anchored at `(i, j)` covers three overlapping $(s - 1) \times (s - 1)$ sub-squares anchored at `(i - 1, j)` (directly above), `(i, j - 1)` (directly left), and `(i - 1, j - 1)` (diagonally above-left). Conversely, if all three neighbors anchor all-`'1'` squares of side at least $s - 1$, their union together with `matrix[i][j] == '1'` completely tiles the $s \times s$ square anchored at `(i, j)`. The smallest of the three neighbor values is therefore the exact bottleneck constraining `dp[i][j]`. If any of the three neighbors equals `0`, `dp[i][j]` evaluates to `1`, representing the unit square formed by `(i, j)` alone.
 
-**Area vs side:** the repo tracks `maxSize` (side) and returns `maxSize * maxSize` — the problem asks for area. The 1x1 base case (`i == 0 || j == 0` → `dp = 1`) is the boundary seeding.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Brute force per cell (O(m^2 n^2))
+Storing the maximal square side length anchored at each bottom-right corner `(i, j)` captures all geometric information required to extend the square in constant time. The three immediate neighbors `(i - 1, j)`, `(i, j - 1)`, and `(i - 1, j - 1)` jointly tile the upper-left $(s - 1) \times (s - 1)$ region, so their minimum strictly determines the maximum feasible extension.
 
-For each `(i,j)`, try growing a square outward: correct, quartic on the worst case.
+</div>
 
-## Approach 2 — Min-of-three DP (the repo's version, optimal)
+Anchoring at the bottom-right corner ensures that all three dependencies `(i - 1, j)`, `(i, j - 1)`, and `(i - 1, j - 1)` are already computed before `(i, j)` is visited in standard row-major order. Boundary cells with `i == 0` or `j == 0` cannot extend beyond side length `1`, so `dp[i][j] = 1` whenever `matrix[i][j] == '1'`. Because the globally largest square may terminate at any cell, the algorithm tracks `maxSize = max(dp[i][j])` across the entire grid (mirroring the local-state, global-maximum structure of [2.1](longest-common-substring.md)) and returns `maxSize * maxSize` to report area rather than side length.
+
+Tracing the $4 \times 5$ example matrix from the problem statement shows how `dp[i][j]` builds row by row:
+
+| Row `i` | `j = 0` | `j = 1` | `j = 2` | `j = 3` | `j = 4` | Running `maxSize` |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| `i = 0` | `1` | `0` | `1` | `0` | `0` | `1` |
+| `i = 1` | `1` | `0` | `1` | `1` | `1` | `1` |
+| `i = 2` | `1` | `1` | `1` | `2` | `2` | `2` |
+| `i = 3` | `1` | `0` | `0` | `1` | `0` | `2` |
+
+At `(2, 3)`, the three neighbors `(1, 3) = 1`, `(2, 2) = 1`, and `(1, 2) = 1` yield `1 + min(1, 1, 1) = 2`. At `(2, 4)`, the three neighbors `(1, 4) = 1`, `(2, 3) = 2`, and `(1, 3) = 1` are bottlenecked by `1`, also yielding `2`. The final returned area is `maxSize * maxSize = 2 * 2 = 4`.
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Watch four common pitfalls: (1) the input stores character literals `'0'` and `'1'`, not integer digits; (2) the recurrence computes side length, so forgetting to square `maxSize` returns the wrong metric; (3) an all-`'0'` matrix must return `0`, which requires initializing `maxSize = 0` rather than `1`; and (4) when compressing space to a 1-D rolling array, overwriting `dp[j]` destroys `dp[i - 1][j]` before it is needed as the diagonal neighbor of `(i, j + 1)`, so a separate scalar variable `prevDiag` must preserve the unedited value before each update.
+
+</div>
+
+## Approach 1: Brute-Force Expansion per Cell ($O(m^2 n^2)$)
+
+Attempting to expand a candidate square outward from each `'1'` cell by verifying each newly added perimeter row and column is correct, but requires $O(m \cdot n)$ work per cell in an all-`'1'` matrix, resulting in $O(m^2 n^2)$ worst-case time.
+
+## Approach 2: Min-of-Three Dynamic Programming (Repository Implementation, Optimal)
 
 ```kotlin
 class MaximalSquare {
@@ -168,9 +201,9 @@ impl Solution {
 }
 ```
 
-### 2. `MaximalRectangle.kt` — the histogram-stack upgrade
+### 2. `MaximalRectangle.kt`: Generalizing via Per-Row Histograms
 
-The classic "largest rectangle in a binary matrix" via **per-row histograms + the [8.5](../ch08-stacks/largest-rectangle-in-histogram.md) stack**:
+Generalizing from squares to arbitrary rectangles in a binary matrix combines per-row column-height histograms with the monotonic-stack algorithm from [8.5](../ch08-stacks/largest-rectangle-in-histogram.md):
 
 ```kotlin
 class MaximalRectangle {
@@ -196,40 +229,39 @@ class MaximalRectangle {
 }
 ```
 
-**What's cool:** the `i == heights.size ? 0` sentinel flushes the stack without a post-loop; the `when` is the monotonic-stack three-way decision ([8.5](../ch08-stacks/largest-rectangle-in-histogram.md) compressed); and the row-major histogram update turns the matrix problem into repeated 1-D problems.
+In this formulation, the sentinel `currentHeight = 0` when `i == heights.size` flushes all remaining bars from the monotonic stack without requiring a separate cleanup loop. The `when` block captures the monotonic-stack push-or-pop decision from [8.5](../ch08-stacks/largest-rectangle-in-histogram.md), and updating `heights[j]` row by row reduces the two-dimensional matrix problem into $m$ independent one-dimensional histogram problems.
 
+## Dry Run
 
-## Dry run
-
-**Input:** `matrix = [["1","1"],["1","1"]]`.
+**Input:** `matrix = [["1", "1"], ["1", "1"]]`.
 
 ```
-i=0, j=0: '1', boundary -> dp[0][0]=1.  maxSize=1
-i=0, j=1: '1', boundary -> dp[0][1]=1.  maxSize=1
-i=1, j=0: '1', boundary -> dp[1][0]=1.  maxSize=1
-i=1, j=1: '1' -> dp[1][1] = min(1,1,1) + 1 = 2.  maxSize=2
+i=0, j=0: '1', boundary -> dp[0][0] = 1, maxSize = 1
+i=0, j=1: '1', boundary -> dp[0][1] = 1, maxSize = 1
+i=1, j=0: '1', boundary -> dp[1][0] = 1, maxSize = 1
+i=1, j=1: '1' -> dp[1][1] = min(1, 1, 1) + 1 = 2, maxSize = 2
 
-Output: 2*2 = 4 ✓
+Output: 2 * 2 = 4
 ```
 
-The min-of-three at `(1,1)`: all three neighbors report side-1 squares, so the cell extends them to side 2. If any neighbor were 0 (say `dp[0][1] = 0`), the min would be 0 and the cell could only start a fresh side-1 square — that's the "all three must support it" rule in one expression.
+At `(1, 1)`, all three preceding neighbors report side-1 squares, enabling the cell to complete a side-2 square. Had any neighbor been 0 (for instance, `dp[0][1] = 0`), the minimum would drop to 0, restricting `(1, 1)` to a fresh side-1 square.
 
 ## Complexity
 
-**Time.** One pass over the grid:
+**Time.** Each cell in the $m \times n$ matrix is visited once with constant work per cell:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** The dp table (two rows suffice — the rolling-row variant):
+**Space.** Storing the full dynamic programming table requires $O(m \cdot n)$ space, which can be reduced to $O(n)$ by maintaining a rolling row alongside a single scalar holding the prior diagonal value `dp[i - 1][j - 1]`:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Maximal Rectangle** (`grid/histogram/MaximalRectangle.kt`) — the rectangle version: per-row histogram + [8.5](../ch08-stacks/largest-rectangle-in-histogram.md)'s monotonic stack.
-- **Largest Square Area In Matrix** (`google/LargestSquareAreaInMatrix.kt`) — the same DP under another name.
-- **Interview follow-up:** "Why `min` of the three neighbors and not `max`?" A side-s square at (i,j) needs side-(s-1) squares at *all three* neighbors. The weakest neighbor is the constraint — `min` selects it. Using `max` would count squares that don't fully tile the cell's neighborhood.
+- **Maximal Rectangle (`grid/histogram/MaximalRectangle.kt`):** Relaxes the equal-side constraint to arbitrary rectangles by maintaining per-row column heights and invoking the monotonic stack from [8.5](../ch08-stacks/largest-rectangle-in-histogram.md).
+- **Largest Square Area In Matrix (`google/LargestSquareAreaInMatrix.kt`):** Uses the identical min-of-three dynamic programming recurrence under an alternative problem title.
+- **Why the recurrence takes `min` rather than `max`:** A square of side $s$ anchored at `(i, j)` requires side-$(s - 1)$ squares at *all three* neighbors `(i - 1, j)`, `(i, j - 1)`, and `(i - 1, j - 1)`. The smallest neighbor determines the tightest geometric constraint; taking `max` would erroneously count incomplete regions containing `'0'` entries.

@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `products` (a product-name catalog) and a `searchWord`, return for **each prefix** of the search word (from length 1 up) the **three lexicographically smallest** products matching that prefix.
+Given an array `products` (a catalog of product names) and a string `searchWord`, return for **each prefix** of `searchWord` (from length 1 through `searchWord.length`) up to **three lexicographically smallest** products sharing that prefix.
 
-- Constraints: $1 \le n \le 1000$; product lengths ≤ 30; searchWord length ≤ 1000.
+- Constraints: $1 \le n \le 1000$; product lengths $\le 30$; `searchWord` length $\le 1000$.
 
 ## Examples
 
@@ -22,21 +22,49 @@ Output: [
 ]
 ```
 
-## Intuition — walk to the prefix, then *collect* its subtree
+<figure>
+<img src="../figures/ch13_search_suggestion_system.svg" alt="Search Suggestion System diagram"/>
+</figure>
 
-The trie gives prefix matching for free: for prefix `P`, walk `P` to its node, then **DFS the node's subtree collecting every word** (the `isWord` paths). Sort the collected words, take 3. And since the search word's prefixes are *nested* (`"m"`, `"mo"`, `"mou"`...), each query reuses the same walk prefix — but the repo's version re-walks per prefix, which is fine at this scale.
+## Intuition: Walk to the Prefix Node and Collect Its Subtree
 
-**The collection walk** (`collectWords`): from the prefix node, DFS down; whenever `isWord`, emit the accumulated path string; continue into every child (the repo's `TreeMap` children give *sorted* traversal, which is why the results come out lexicographically ordered even before the `.sorted()` — using a `TreeMap` is a quiet detail that makes the sort nearly free).
+Filtering the entire `products` array on every typed character of `searchWord` and sorting the matches costs $O(L \cdot n \cdot \log n \cdot M)$ time, where $L = |\text{searchWord}|$ and $M$ is the maximum product length. Repeatedly scanning non-matching products discards the fact that successive prefixes (`"m"`, `"mo"`, `"mou"`, ...) form a strictly nested chain of subsets.
 
-**Why `take(3)` after collecting everything?** The subtree may hold hundreds of products. Collecting *all* then taking 3 is simple and correct; a production version would stop the DFS after 3 hits — but the "collect all, sort, slice" version is the interview-appropriate shape at $n \le 1000$.
+A trie indexed by sorted child edges (`TreeMap<Char, TrieNode>` or a fixed 26-slot array traversed from `'a'` to `'z'`) solves both prefix localization and lexicographic ordering simultaneously. For any prefix `P`, walking to the unique node representing `P` isolates the exact subtree of matching products; a depth-first preorder traversal of that subtree visits terminal nodes (`isWord == true`) in **exact lexicographic order** with zero post-sorting.
 
-**The repeat work:** `searchWord` has $L$ prefixes, each query re-walking from the root costs $O(L)$ — total $O(L^2)$ for the walks plus collection. Acceptable; the "walk once, descend incrementally" optimization is the follow-up.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Sort once, filter per prefix (also O(nL log n))
+Ordered child iteration (`TreeMap` or ascending `'a'..'z'` array indices) makes preorder depth-first search over the prefix subtree emit completions in sorted lexicographic order automatically. Retaining only the first three matches (or halting the traversal as soon as `results.size == 3`) bounds collection work independently of total catalog size.
 
-Sort `products` once, then for each prefix binary-search the first match and scan the next 3: elegant, no trie. The trie version below is the "structured" answer — and it generalizes to [13.6](word-squares.md)/[13.7](design-autocomplete-system.md).
+</div>
 
-## Approach 2 — Trie walk + collect + slice (the repo's version, optimal)
+For `products = ["mobile", "mouse", "moneypot", "monitor", "mousepad"]` and `searchWord = "mouse"`, the table below traces each typed character and the resulting subtree slice:
+
+| Step | Typed Char | Active Prefix | Prefix Node Reached | Sorted Subtree Words | Top-3 Returned |
+|------|------------|---------------|---------------------|----------------------|----------------|
+| `1` | `'m'` | `"m"` | `m` | `mobile, moneypot, monitor, mouse, mousepad` | `["mobile", "moneypot", "monitor"]` |
+| `2` | `'o'` | `"mo"` | `m -> o` | `mobile, moneypot, monitor, mouse, mousepad` | `["mobile", "moneypot", "monitor"]` |
+| `3` | `'u'` | `"mou"` | `m -> o -> u` | `mouse, mousepad` | `["mouse", "mousepad"]` |
+| `4` | `'s'` | `"mous"` | `m -> o -> u -> s` | `mouse, mousepad` | `["mouse", "mousepad"]` |
+| `5` | `'e'` | `"mouse"` | `m -> o -> u -> s -> e` | `mouse, mousepad` | `["mouse", "mousepad"]` |
+
+<div class="callout warn">
+<span class="label">Cursor-reset trap</span>
+
+When advancing an incremental cursor node across characters of `searchWord`, once a transition is missing (`current == null`), every longer prefix is also absent and must emit an empty list `[]`. Re-initializing `current` back to `root` after a miss would erroneously match suffixes of `searchWord` instead of prefixes.
+
+</div>
+
+**Truncating to three results:** Collecting all matches in the subtree and slicing the first three (`take(3)`) is concise and tractable for $n \le 1000$. In production systems with large catalogs, the depth-first search should terminate early as soon as `results.size == 3`, as demonstrated in the Rust implementations below.
+
+**Per-prefix walk cost:** Because `searchWord` has $L$ prefixes, restarting each lookup at the root incurs $O(L^2)$ total walk steps plus collection overhead. Maintaining a cursor node that advances by one character per step reduces the walk total to $O(L)$.
+
+## Approach 1: Sort Once and Binary-Search per Prefix ($O(nL \log n)$)
+
+Sorting `products` once and locating the first matching index per prefix via binary search, then inspecting at most the next three entries, avoids constructing a trie altogether. The trie architecture below provides a reusable index that generalizes directly to [13.6](word-squares.md) and [13.7](design-autocomplete-system.md).
+
+## Approach 2: Trie Walk with Ordered Subtree Collection (Repository Version, Optimal)
 
 ```kotlin
 import java.lang.StringBuilder
@@ -237,9 +265,8 @@ def suggested_products(products: list[str], search_word: str) -> list[list[str]]
         words = []
         if "#" in node:
             words.append(prefix)             # this path is a word
-        for c, child in node.items():
-            if c != "#":
-                words.extend(collect(child, prefix + c))
+        for c in sorted(k for k in node if k != "#"):
+            words.extend(collect(node[c], prefix + c))
         return words
 
     result = []
@@ -253,80 +280,154 @@ def suggested_products(products: list[str], search_word: str) -> list[list[str]]
 ```
 
 ```rust
-use std::collections::BTreeMap;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
 
-impl Solution {
-    /// @param products   product catalog
-    /// @param search_word typed character by character
-    /// @return           top-3 lexicographic matches for each prefix of search_word
-    pub fn suggested_products(products: Vec<String>, search_word: String) -> Vec<Vec<String>> {
-        let mut trie = Trie::new();
-        for p in &products { trie.insert(p); }
+#[derive(Default)]
+struct Node {
+    children: [Option<NodeIndex>; 26],
+    is_word: bool,
+}
 
-        let mut result = Vec::new();
-        let mut node_id = 0usize;
-        let mut prefix = String::new();
+struct SuggestionTrie {
+    nodes: Vec<Node>,
+}
 
-        for c in search_word.chars() {
-            prefix.push(c);
-            match trie.step(node_id, c) {
-                Some(next) => {
-                    node_id = next;
-                    let mut all = Vec::new();
-                    trie.collect(node_id, &prefix, &mut all);
-                    all.truncate(3);                     // top 3
-                    result.push(all);
-                }
+impl SuggestionTrie {
+    fn new() -> Self {
+        Self { nodes: vec![Node::default()] }
+    }
+
+    fn insert(&mut self, word: &str) {
+        let mut current: NodeIndex = 0;
+        for b in word.bytes() {
+            let slot = (b - b'a') as usize;
+            current = match self.nodes[current].children[slot] {
+                Some(next) => next,
                 None => {
-                    node_id = usize::MAX;                // prefix dead: no matches from here on
-                    result.push(Vec::new());
+                    let next = self.nodes.len();
+                    self.nodes.push(Node::default());
+                    self.nodes[current].children[slot] = Some(next);
+                    next
+                }
+            };
+        }
+        self.nodes[current].is_word = true;
+    }
+
+    fn step(&self, node: NodeIndex, b: u8) -> Option<NodeIndex> {
+        self.nodes[node].children[(b - b'a') as usize]
+    }
+
+    fn collect_top(&self, node: NodeIndex, buf: &mut String, limit: usize, out: &mut Vec<String>) {
+        if out.len() == limit {
+            return;
+        }
+        if self.nodes[node].is_word {
+            out.push(buf.clone());
+        }
+        for (slot, &child) in self.nodes[node].children.iter().enumerate() {
+            let Some(next) = child else { continue };
+            buf.push((b'a' + slot as u8) as char);
+            self.collect_top(next, buf, limit, out);
+            buf.pop();
+            if out.len() == limit {
+                return;
+            }
+        }
+    }
+}
+
+pub fn suggested_products(products: &[&str], search_word: &str) -> Vec<Vec<String>> {
+    let mut trie = SuggestionTrie::new();
+    for product in products {
+        trie.insert(product);
+    }
+
+    let mut result = Vec::with_capacity(search_word.len());
+    let mut current: Option<NodeIndex> = Some(0);
+    let mut prefix = String::new();
+
+    for b in search_word.bytes() {
+        prefix.push(b as char);
+        current = current.and_then(|node| trie.step(node, b));
+
+        let Some(node) = current else {
+            result.push(Vec::new());
+            continue;
+        };
+
+        let mut matches = Vec::with_capacity(3);
+        trie.collect_top(node, &mut prefix, 3, &mut matches);
+        result.push(matches);
+    }
+    result
+}
+```
+
+```rust
+// LeetCode Rust Signature
+impl Solution {
+    pub fn suggested_products(products: Vec<String>, search_word: String) -> Vec<Vec<String>> {
+        let mut nodes = vec![([None::<usize>; 26], false)];
+        for product in &products {
+            let mut curr = 0;
+            for b in product.bytes() {
+                let slot = (b - b'a') as usize;
+                if let Some(next) = nodes[curr].0[slot] {
+                    curr = next;
+                } else {
+                    let next = nodes.len();
+                    nodes.push(([None; 26], false));
+                    nodes[curr].0[slot] = Some(next);
+                    curr = next;
                 }
             }
+            nodes[curr].1 = true;
+        }
+
+        fn collect(
+            node: usize,
+            buf: &mut String,
+            nodes: &[([Option<usize>; 26], bool)],
+            out: &mut Vec<String>,
+        ) {
+            if out.len() == 3 {
+                return;
+            }
+            if nodes[node].1 {
+                out.push(buf.clone());
+            }
+            for (slot, &child) in nodes[node].0.iter().enumerate() {
+                let Some(next) = child else { continue };
+                buf.push((b'a' + slot as u8) as char);
+                collect(next, buf, nodes, out);
+                buf.pop();
+                if out.len() == 3 {
+                    return;
+                }
+            }
+        }
+
+        let mut result = Vec::with_capacity(search_word.len());
+        let mut curr: Option<usize> = Some(0);
+        let mut prefix = String::new();
+
+        for b in search_word.bytes() {
+            prefix.push(b as char);
+            curr = curr.and_then(|n| nodes[n].0[(b - b'a') as usize]);
+            let mut matches = Vec::new();
+            if let Some(node) = curr {
+                collect(node, &mut prefix, &nodes, &mut matches);
+            }
+            result.push(matches);
         }
         result
     }
 }
-
-struct Trie {
-    // node id -> (char -> child id), with a sorted map for lexicographic order
-    nodes: Vec<BTreeMap<char, usize>>,
-    word_end: Vec<bool>,
-}
-
-impl Trie {
-    fn new() -> Self {
-        Trie { nodes: vec![BTreeMap::new()], word_end: vec![false] }
-    }
-
-    fn insert(&mut self, word: &str) {
-        let mut id = 0;
-        for c in word.chars() {
-            if !self.nodes[id].contains_key(&c) {
-                self.nodes[id].insert(c, self.nodes.len());
-                self.nodes.push(BTreeMap::new());
-                self.word_end.push(false);
-            }
-            id = self.nodes[id][&c];
-        }
-        self.word_end[id] = true;
-    }
-
-    fn step(&self, id: usize, c: char) -> Option<usize> {
-        self.nodes.get(id)?.get(&c).copied()
-    }
-
-    fn collect(&self, id: usize, prefix: &str, out: &mut Vec<String>) {
-        if self.word_end[id] { out.push(prefix.to_string()); }   // this path is a word
-        for (c, &child) in &self.nodes[id] {
-            let mut next = prefix.to_string();
-            next.push(*c);
-            self.collect(child, &next, out);
-        }
-    }
-}
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `products = ["mobile","mouse","moneypot","monitor","mousepad"]`, `searchWord = "mouse"`.
 
@@ -341,25 +442,25 @@ prefix "mous": -> [mouse, mousepad] ✓
 prefix "mouse": -> [mouse, mousepad] ✓
 ```
 
-The TreeMap detail is doing visible work: at the `"m"` node, the children `o` (only child) lead down to a subtree containing `mobile`/`moneypot`/`monitor` — and the sorted traversal emits them in lexicographic order without an explicit sort. If `products` had `"ma..."` and `"mo..."`, the `m`-node's sorted children would order them automatically.
+Because `TreeMap` iterates keys in sorted order, traversing the subtree under `"m"` emits `"mobile"`, `"moneypot"`, and `"monitor"` in lexicographic order without an explicit sorting pass.
 
 ## Complexity
 
-**Time.** Per prefix: walk $O(L)$ + subtree collect $O(\text{matching words})$:
+**Time.** For each prefix, walking from the root takes $O(L)$ and collecting matching completions takes $O(k)$ (where $k$ is the size of the traversed subtree):
 
 $$
 T(L, k) = O(L^2 + L \cdot k) \text{ over all prefixes}
 $$
 
-**Space.** The trie:
+**Space.** Memory proportional to the total number of stored characters across all products:
 
 $$
 S = O(\text{total characters})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Count Words With A Given Prefix** ([13.4](count-words-with-a-given-prefix.md)) — counts instead of collections: the same walk, a number instead of a subtree DFS.
-- **Design Autocomplete** ([13.7](design-autocomplete-system.md)) — the collection is ranked by *hotness* instead of lexicographic order; scores live at the word nodes.
-- **Word Squares** ([13.6](word-squares.md)) — the "which words start with this prefix?" query gets asked inside a backtracking loop — the collection becomes an *index* (`wordIndices`) for instant candidate lists.
-- **Interview follow-up:** "Why use a TreeMap for children?" The lexicographic requirement means we need *sorted* traversal. A `TreeMap` gives sorted iteration for free, so the collected results are already ordered — the `.take(3)` slices a sorted list instead of sorting it. With a `HashMap` the collect would need an explicit `.sorted()`.
+- **Count Words With A Given Prefix** ([13.4](count-words-with-a-given-prefix.md)): Maintains an integer count per node instead of collecting full words from the subtree.
+- **Design Autocomplete System** ([13.7](design-autocomplete-system.md)): Ranks collected sentences by a per-node hotness score rather than pure lexicographic order.
+- **Word Squares** ([13.6](word-squares.md)): Precomputes candidate word indices at every prefix node to serve backtracking queries without subtree traversal.
+- **Follow-up question:** *Why store children in a `TreeMap` instead of a `HashMap`?* The specification requires lexicographically smallest suggestions. A `TreeMap` (or a fixed 26-element array) yields sorted edge iteration automatically, allowing `.take(3)` (or early termination at 3 matches) without sorting the collected list afterward.

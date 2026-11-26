@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Return the points on the **convex hull** (all fence posts enclosing every tree).
+Given a set of 2D coordinates `trees`, return all points lying on the perimeter of the smallest convex polygon enclosing every point, including collinear boundary points.
 
-- Constraints: $1 \le n \le 3000$; points may be collinear (hull includes them).
+- Constraints: $1 \le n \le 3000$; points may be collinear and must be retained when they lie on the hull boundary.
 
 ## Examples
 
@@ -16,9 +16,27 @@ Input:  points = [[1,1],[2,2],[2,0],[2,4],[3,3],[4,2]]
 Output: [[1,1],[2,0],[3,3],[2,4],[4,2]]   (the enclosing fence)
 ```
 
-## Intuition — sort, build the lower hull left→right, the upper hull right→left
+<figure>
+<img src="../figures/ch03_convex_hull.svg" alt="Convex Hull diagram"/>
+</figure>
 
-Andrew's monotone chain: sort by `(x, y)`, then sweep once building the lower hull (keep points that turn **counter-clockwise**; pop on clockwise turns), sweep reversed for the upper hull, union both:
+## Intuition: Andrew's Monotone Chain
+
+Gift-wrapping algorithms such as Jarvis March locate hull vertices one edge at a time by scanning all $n$ points to find the next extreme polar angle. When all $n$ points lie on the perimeter of a circle or polygon, the output size $h$ equals $n$ and the running time degrades to $O(n^2)$. Graham Scan avoids this quadratic blowup by sorting points by polar angle around a pivot, yet polar-angle sorting requires careful tie-breaking for collinear rays and trigonometric or squared-distance comparisons.
+
+Andrew's monotone chain algorithm replaces polar-angle sorting with a deterministic lexicographical sort by `(x, y)` and constructs the convex hull as the union of two monotone polygonal chains: a **lower hull** swept left to right and an **upper hull** swept right to left. Both sweeps reuse the exact same stack transition rule governed by the 2D signed cross product:
+
+$$\text{cross}(a, b, c) = (b_x - a_x)(c_y - a_y) - (b_y - a_y)(c_x - a_x)$$
+
+Geometrically, $\text{cross}(a, b, c)$ equals twice the signed area of triangle $\triangle abc$. It is positive when the directed path $a \to b \to c$ makes a counter-clockwise (left) turn, zero when $a, b, c$ are collinear, and negative when $a \to b \to c$ makes a clockwise (right) turn. Tracing a convex polygon in counter-clockwise order allows only non-negative turns. Whenever appending a new candidate vertex `point` creates a strict clockwise turn (`cross < 0`) with the top two vertices on the stack, the previous top vertex lies strictly inside the triangle formed by its predecessor, the new candidate, and the opposite hull chain, so it is popped permanently.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span> Sorting points lexicographically by <code>(x, y)</code> lets two identical stack-based linear sweeps build the lower and upper convex chains. Each point enters each half-hull stack once and is popped at most once, guaranteeing $O(n)$ sweep time after the $O(n \log n)$ sort.
+</div>
+
+<figure>
+<img src="../figures/ch03_convex_hull_chains.svg" alt="Convex Hull lower and upper monotone chain construction diagram"/>
+</figure>
 
 ```kotlin
 fun cross(a: Point, b: Point, c: Point): Int =
@@ -36,15 +54,30 @@ fun buildHalfHull(points: List<Point>): List<Point> {
 }
 ```
 
-**Why the cross product?** `cross(a, b, c) > 0` means the turn `a → b → c` is counter-clockwise. A hull must turn CCW only — any CW turn means `b` is *inside* the hull and gets popped. The sign of one integer decides inclusion: the [3.x](../ch03-arrays/pattern-primer.md) geometry primitive.
+This single integer sign check serves as the core geometry primitive of [3.x](../ch03-arrays/pattern-primer.md). Taking the set union `(lower + upper).toSet()` merges the two half-hulls while deduplicating the shared leftmost and rightmost endpoints as well as all intermediate points when the entire input is collinear.
 
-**Why two passes?** One direction builds the bottom chain, the reversed sweep the top chain; the union is the full hull. The repo's `(lower + upper).toSet()` dedupes the shared endpoints — with collinear points allowed (the `<= 3` early return), the hull is exactly the fence posts.
+<div class="callout warn">
+<span class="label">Boundary Condition</span> Two boundary details are essential for correctness. First, the eviction predicate must be strict (<code>cross &lt; 0</code> rather than <code>cross &lt;= 0</code>) so that collinear vertices lying on the outer perimeter are preserved on the stack. Second, inputs with $n \le 3$ points return immediately without running the sweeps, and deduplication via a set is mandatory because both chains share the extreme endpoints (and coincide completely when all points lie on a single line).
+</div>
 
-## Approach 1 — Jarvis march (gift wrapping, O(n·h))
+Tracing the lower-hull sweep on the sorted points `[(1,1), (2,0), (2,2), (2,4), (3,3), (4,2)]` shows how clockwise turns evict interior points while collinear points remain until proven interior:
 
-Repeatedly pick the next point with the leftmost turn: correct, O(nh) worst case.
+| Incoming `point` | Top Pair Tested `(a, b)` | `cross(a, b, point)` | Turn | Stack Action | Lower Hull Stack After Step |
+|---|---|---|---|---|---|
+| `(1, 1)` | none | | | push `(1, 1)` | `[(1,1)]` |
+| `(2, 0)` | none | | | push `(2, 0)` | `[(1,1), (2,0)]` |
+| `(2, 2)` | `(1,1), (2,0)` | `+2` | CCW | push `(2, 2)` | `[(1,1), (2,0), (2,2)]` |
+| `(2, 4)` | `(2,0), (2,2)` | `0` | Collinear | push `(2, 4)` | `[(1,1), (2,0), (2,2), (2,4)]` |
+| `(3, 3)` | `(2,2), (2,4)` then `(2,0), (2,2)` then `(1,1), (2,0)` | `-2`, `-2`, `+4` | CW, CW, CCW | pop `(2,4)`, pop `(2,2)`, push `(3,3)` | `[(1,1), (2,0), (3,3)]` |
+| `(4, 2)` | `(2,0), (3,3)` then `(1,1), (2,0)` | `-4`, `+4` | CW, CCW | pop `(3,3)`, push `(4,2)` | `[(1,1), (2,0), (4,2)]` |
 
-## Approach 2 — Andrew's monotone chain (the repo's version, optimal)
+The reverse sweep over `[(4,2), (3,3), (2,4), (2,2), (2,0), (1,1)]` yields the upper chain `[(4,2), (3,3), (2,4), (1,1)]`, and the set union produces the exact five perimeter posts `{(1,1), (2,0), (4,2), (3,3), (2,4)}`.
+
+## Approach 1: Jarvis March (Gift Wrapping, $O(n \cdot h)$)
+
+Repeatedly selecting the next point with the most counter-clockwise polar angle relative to the current vertex yields an output-sensitive $O(n \cdot h)$ algorithm, where $h$ is the number of hull vertices, which degrades to $O(n^2)$ when all points lie on the boundary.
+
+## Approach 2: Andrew's Monotone Chain (Reference Implementation, Optimal)
 
 ```kotlin
 import kotlin.collections.ArrayDeque
@@ -213,21 +246,26 @@ def outer_trees(trees: list[list[int]]) -> list[list[int]]:
 ```
 
 ```rust
+use std::collections::HashSet;
+
 impl Solution {
     /// @param trees point coordinates
     /// @return      the convex hull (fence posts)
     pub fn outer_trees(mut trees: Vec<Vec<i32>>) -> Vec<Vec<i32>> {
-        if trees.len() <= 3 { return trees; }
+        if trees.len() <= 3 {
+            return trees;
+        }
+        trees.sort_unstable();
 
-        trees.sort();
-        let cross = |a: &Vec<i32>, b: &Vec<i32>, c: &Vec<i32>| {
+        let cross = |a: &[i32], b: &[i32], c: &[i32]| {
             (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
         };
 
-        let half = |points: &Vec<Vec<i32>>| -> Vec<Vec<i32>> {
+        let build_half = |iter: Box<dyn Iterator<Item = &Vec<i32>>>| -> Vec<Vec<i32>> {
             let mut hull: Vec<Vec<i32>> = Vec::new();
-            for p in points {
-                while hull.len() >= 2 && cross(&hull[hull.len() - 2], &hull[hull.len() - 1], p) < 0 {
+            for p in iter {
+                while hull.len() >= 2 && cross(&hull[hull.len() - 2], &hull[hull.len() - 1], p) < 0
+                {
                     hull.pop();
                 }
                 hull.push(p.clone());
@@ -235,27 +273,28 @@ impl Solution {
             hull
         };
 
-        let lower = half(&trees);
-        let mut rev = trees.clone();
-        rev.reverse();
-        let upper = half(&rev);
+        let lower = build_half(Box::new(trees.iter()));
+        let upper = build_half(Box::new(trees.iter().rev()));
 
-        let mut seen = std::collections::HashSet::new();
-        for p in lower.iter().chain(upper.iter()) { seen.insert(p.clone()); }
-        seen.into_iter().collect()
+        lower
+            .into_iter()
+            .chain(upper)
+            .collect::<HashSet<_>>()
+            .into_iter()
+            .collect()
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `trees = [[1,1],[2,2],[2,0],[2,4],[3,3],[4,2]]`.
 
 ```
 sorted: (1,1), (2,0), (2,2), (2,4), (3,3), (4,2)
 
-LOWER (left→right):
-(1,1),(2,0) push.  (2,2): cross((1,1),(2,0),(2,2)) = (1)(2)-(0)(1) = 2 > 0 CCW -> push.  [(1,1),(2,0),(2,2)]
+LOWER (left->right):
+(1,1),(2,0) push.  (2,2): cross((1,1),(2,0),(2,2)) = (1)(1)-(-1)(1) = 2 > 0 CCW -> push.  [(1,1),(2,0),(2,2)]
 (2,4): cross((2,0),(2,2),(2,4)) = (0)(4)-(2)(0) = 0 -> not < 0 -> push.  [(1,1),(2,0),(2,2),(2,4)]
 (3,3): cross((2,2),(2,4),(3,3)) = (0)(1)-(2)(1) = -2 < 0 CW -> pop (2,4).
        cross((2,0),(2,2),(3,3)) = (0)(3)-(2)(1) = -2 < 0 -> pop (2,2).  [(1,1),(2,0)]
@@ -265,27 +304,27 @@ LOWER (left→right):
 
 lower = [(1,1),(2,0),(4,2)].   upper (reversed sweep) = [(4,2),(3,3),(2,4),(1,1)].
 
-union = {(1,1),(2,0),(4,2),(3,3),(2,4)} = the 5 fence posts ✓
+union = {(1,1),(2,0),(4,2),(3,3),(2,4)} = the 5 fence posts
 ```
 
-The CW pops are the whole algorithm: `(2,2)` and `(2,4)` are *inside* the hull (the fence cuts across), so the cross-product's negative sign evicts them. Collinear points (cross = 0) survive because the pop is `< 0`, not `<= 0` — the repo keeps fence posts on the boundary.
+The clockwise pops remove interior candidates: `(2,2)` and `(2,4)` lie strictly above the lower boundary segment from `(2,0)` to `(4,2)`, so negative cross products evict them during the lower sweep. Collinear boundary points (`cross == 0`) are retained because the eviction condition is `< 0` rather than `<= 0`.
 
 ## Complexity
 
-**Time.** Sort + two sweeps:
+**Time.** Sorting dominates; each point is pushed and popped at most once per half-hull sweep:
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** The hull lists:
+**Space.** Storage for the sorted points, hull stacks, and deduplication set:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Max Points On A Line** ([10.15](../ch10-hash-tables/max-points-on-a-line.md)) — the collinearity primitive (`cross == 0`) in a counting role.
-- **Rectangle Overlap / Rectangle Area** (`math/geometry/`) — the geometry family's axis-aligned members.
-- **Interview follow-up:** "Why keep collinear points (pop on `< 0` not `<= 0`)?" The problem asks for *all* fence posts — boundary points are on the hull. With `<= 0` they'd be dropped (the classic "convex hull of all points" variant wants them kept). The strict inequality is the problem statement in one character.
+- **Max Points On A Line** ([10.15](../ch10-hash-tables/max-points-on-a-line.md)): applies the collinearity condition (`cross == 0`) to count collinear point sets.
+- **Rectangle Overlap / Rectangle Area** (`math/geometry/`): axis-aligned computational geometry problems in the same package.
+- **Interview follow-up:** "Why use `< 0` instead of `<= 0` when popping?" The specification requires all fence posts lying on the boundary, including collinear points. Using `<= 0` would discard collinear interior boundary vertices and leave only extreme corners.

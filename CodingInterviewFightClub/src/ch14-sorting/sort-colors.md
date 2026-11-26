@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Sort an array containing only `0, 1, 2` (colors) **in one pass**, in place, without counting.
+Given an array `nums` whose elements belong exclusively to `{0, 1, 2}` (representing three colors), sort the array **in place in a single pass** using constant auxiliary space, without relying on a two-pass counting sort.
 
-- Constraints: $1 \le n \le 300$; values are 0, 1, or 2.
+- Constraints: $1 \le n \le 300$; each element is $0$, $1$, or $2$.
 
 ## Examples
 
@@ -15,30 +15,60 @@ Sort an array containing only `0, 1, 2` (colors) **in one pass**, in place, with
 Input:  nums = [2,0,2,1,1,0]   -> Output: [0,0,1,1,2,2]
 ```
 
-## Intuition — three regions via three pointers; the middle pointer walks
+<figure>
+<img src="../figures/ch14_sort_colors.svg" alt="Sort Colors diagram"/>
+</figure>
 
-The array is partitioned into `[0s] [1s] [unknown] [2s]` maintained by three pointers:
+## Intuition: Three-Way Partitioning with Three Pointers
 
-- `low` — the boundary after the 0s;
-- `high` — the boundary before the 2s;
-- `i` — the scanning pointer through the unknown region.
+A general comparison sort requires $O(n \log n)$ time, ignoring the fact that the value domain has cardinality $3$. A two-pass counting sort runs in $O(n)$ time and $O(1)$ space, but reads and rewrites the array in two separate passes rather than sorting in place in a single pass.
 
-```
-while (i <= high):
-    nums[i] == 0 -> swap(i, low); i++; low++     # move a 0 into the left region
-    nums[i] == 1 -> i++                          # already home: just advance
-    nums[i] == 2 -> swap(i, high); high--        # move a 2 into the right region (i stays)
-```
+Edsger Dijkstra's **Dutch National Flag** algorithm achieves a single-pass, in-place partition by maintaining a four-region loop invariant across `nums` with three indices `low`, `i`, and `high`:
 
-**Why does `i` stay put on a 2-swap?** The element swapped *in* from `high` is unexamined — it could be a 0 (needing another swap) or a 2. Only `low`-swaps (which bring a 1 or... wait, a `low`-swap brings the old `nums[low]`, which was a 1 or 0 — actually it brings whatever was at `low`, which by invariant is a 1) — so `i` can advance. The 2-swap is the only one that doesn't advance `i`.
+- `[0..low - 1]`: settled `0`s,
+- `[low..i - 1]`: settled `1`s,
+- `[i..high]`: unexamined elements,
+- `[high + 1..n - 1]`: settled `2`s.
 
-**Why is this "one pass"?** Every element is examined once; the swaps are O(1). The [14.0](pattern-primer.md) theme inverted: instead of sorting-then-scanning, a structure (three regions) makes a single pass sort.
+At each iteration while `i <= high`, inspecting `nums[i]` shrinks the unexamined interval `[i..high]` by exactly one element:
+- `nums[i] == 0`: swap `nums[i]` with `nums[low]`, then increment both `low` and `i`.
+- `nums[i] == 1`: already inside the middle region; increment `i`.
+- `nums[i] == 2`: swap `nums[i]` with `nums[high]`, then decrement `high` while holding `i` stationary.
 
-## Approach 1 — Count then rewrite (two passes)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Count 0s/1s/2s, then overwrite: O(n) and simple — but the problem forbids counting ("one pass without counting" in spirit).
+Every iteration strictly shrinks the unexamined window `[i..high]` by $1$ (either `i` increases by $1$ or `high` decreases by $1$) while preserving all three settled boundary regions. The loop therefore terminates in at most $n$ steps with $O(1)$ auxiliary memory.
 
-## Approach 2 — Dutch National Flag (the repo's version, optimal)
+</div>
+
+<figure>
+<img src="../figures/ch14_sort_colors_trace.svg" alt="Sort Colors Dutch National Flag Four-Region Invariant"/>
+</figure>
+
+For `nums = [2, 0, 2, 1, 1, 0]`, the three pointers converge as the unexamined region collapses:
+
+| Step | `low` | `i` | `high` | `nums[i]` | Operation | Array State |
+|------|-------|-----|--------|-----------|-----------|-------------|
+| `1` | `0` | `0` | `5` | `2` | `swap(0, 5)`, `high = 4` (`i` stays) | `[0, 0, 2, 1, 1, 2]` |
+| `2` | `0` | `0` | `4` | `0` | `swap(0, 0)`, `low = 1`, `i = 1` | `[0, 0, 2, 1, 1, 2]` |
+| `3` | `1` | `1` | `4` | `0` | `swap(1, 1)`, `low = 2`, `i = 2` | `[0, 0, 2, 1, 1, 2]` |
+| `4` | `2` | `2` | `4` | `2` | `swap(2, 4)`, `high = 3` (`i` stays) | `[0, 0, 1, 1, 2, 2]` |
+| `5` | `2` | `2` | `3` | `1` | `i = 3` | `[0, 0, 1, 1, 2, 2]` |
+| `6` | `2` | `3` | `3` | `1` | `i = 4 > high` -> stop | `[0, 0, 1, 1, 2, 2]` |
+
+<div class="callout warn">
+<span class="label">Asymmetric pointer movement and unsigned underflow</span>
+
+Advancing `i` after swapping a `2` with `nums[high]` is a classic bug: the element moved from `high` came from the unexamined region and could be `0` or `2`, so skipping it would corrupt the `1` region. By contrast, `nums[low]` is guaranteed by the invariant to be `1` (when `low < i`) or `0` (when `low == i`), so both `low` and `i` advance safely on a `0`-swap. In unsigned languages such as Rust, guard `if high == 0 { break; }` before `high -= 1` so single-element inputs like `[2]` do not underflow `usize`.
+
+</div>
+
+## Approach 1: Counting Sort (Two Passes, $O(n)$)
+
+Counting the frequencies of `0`, `1`, and `2` in a first pass and overwriting the array in a second pass runs in $O(n)$ time and $O(1)$ space, but it performs two passes over the array rather than the single-pass in-place partition requested by the problem.
+
+## Approach 2: Dutch National Flag Three-Way Partition (Repository Version, Optimal)
 
 ```kotlin
 class SortColors {
@@ -142,14 +172,18 @@ impl Solution {
             match nums[i] {
                 0 => { nums.swap(i, low); i += 1; low += 1; }    // 0 into the left region
                 1 => { i += 1; }                                 // already home
-                _ => { nums.swap(i, high); high -= 1; }          // 2 right; i stays
+                _ => {
+                    nums.swap(i, high);
+                    if high == 0 { break; }
+                    high -= 1;
+                }                                                // 2 right; i stays
             }
         }
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [2,0,2,1,1,0]`.
 
@@ -165,24 +199,24 @@ i=3 (1): i=4.  i(4) > high(3) -> stop.
 Output: [0,0,1,1,2,2] ✓
 ```
 
-The 2-swap at `i=2` is the one that *doesn't* advance `i`: the incoming element (a `1` from `high`) is unexamined and must be processed. The `0`-swaps always advance because they bring a `1` (by the region invariant). Three regions stay contiguous the whole time.
+At `i = 2`, swapping with `high = 4` leaves `i` stationary because the incoming value (`1`) has not yet been inspected. Conversely, every `0`-swap advances both `low` and `i` because the value swapped out of `low` is guaranteed by the region invariant to be `1` (or `0` when `low == i`). All three settled partitions remain contiguous throughout execution.
 
 ## Complexity
 
-**Time.** Each element examined once:
+**Time.** Each element is examined at most once as `i` and `high` converge:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Three pointers:
+**Space.** Three scalar index pointers:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Partition family** — the Dutch National Flag is "three-way partition": the [14.2](kth-largest-element.md) partition generalized to two boundaries.
-- **Move Zeroes** ([3.3](../ch03-arrays/move-zeroes.md)) — the two-region special case (0s vs non-0s): one boundary instead of two.
-- **Interview follow-up:** "Why can't the 2-swap advance `i`?" The element swapped in from `high` has never been examined — it might be a 0 (needing a left swap) or another 2. Advancing `i` would skip it, breaking the invariant. The 0-swap *can* advance because `nums[low]` is always a 1 by the region invariant — the swapped-in element is already in its final region.
+- **Three-way quicksort partition:** The Dutch National Flag partition generalizes the two-way partition in [14.2](kth-largest-element.md) to handle duplicate keys efficiently in quicksort.
+- **Move Zeroes** ([3.3](../ch03-arrays/move-zeroes.md)): The two-region special case separating zeros from non-zeros using a single write boundary instead of two.
+- **Follow-up question:** *Why must `i` remain unchanged after swapping a `2` with `nums[high]`?* The element moved from `high` to `i` belongs to the unexamined region and could be a `0` or another `2`. Incrementing `i` would leave that element misplaced inside the `1` region, violating the invariant. By contrast, `nums[low]` is already known to be a `1` (when `low < i`), so swapping a `0` into `low` places both swapped elements into valid regions immediately.

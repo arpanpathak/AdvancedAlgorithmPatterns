@@ -1,24 +1,30 @@
 # 4.17 Intersection Of Two Linked Lists
 
-> **Source**: [`src/main/kotlin/linkedlist/IntersectionOfTwoLinkedList.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/IntersectionOfTwoLinkedList.kt)
-> **Pattern**: two-pointer length equalization · **Core page**
+> **Source:** [`src/main/kotlin/linkedlist/IntersectionOfTwoLinkedList.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/IntersectionOfTwoLinkedList.kt)
+> **Pattern:** Two-pointer length equalization · **Core page**
 
 ## The Problem
 
-The node where two singly linked lists **intersect** (by reference), or null.
+Given the heads of two acyclic singly linked lists `headA` and `headB`, return the node at which the two lists intersect by reference identity, or `null` if they share no common node.
 
-- Constraints: n, m ≤ 3×10⁴; no cycles.
+- **Constraints:** $0 \le n, m \le 3 \times 10^4$; neither list contains a cycle.
 
 ## Examples
 
 ```
 Input:  listA = [4,1,8,4,5], listB = [5,6,1,8,4,5]
-Output: the node 8 (intersection)
+Output: node with value 8 (shared suffix [8,4,5])
 ```
 
-## Intuition — the pointers walk both lists; the switch equalizes the tail
+<figure>
+<img src="../figures/ch04_intersection_of_two_linked_lists.svg" alt="Intersection Of Two Linked Lists diagram"/>
+</figure>
 
-`pA` walks A then B; `pB` walks B then A — both traverse the same total length, so they **meet at the intersection** (or both null):
+## Intuition: Path Concatenation Equalizes Prefix Lengths
+
+A hash-set baseline records every node reference from list A and scans list B for the first membership hit, running in $O(n + m)$ time but consuming $O(n)$ auxiliary memory. A brute-force nested scan achieves $O(1)$ space at the cost of $O(n \cdot m)$ time. The obstacle preventing a single $O(1)$-space synchronized walk is that the two lists may have different unique prefix lengths $a \ne b$ before their shared suffix of length $c$.
+
+Concatenating the two paths virtually eliminates the length difference without explicitly counting lengths. Let $a$ denote the unique prefix length of list A, $b$ the unique prefix length of list B, and $c$ the length of their shared suffix ($c = 0$ if disjoint). Pointer `pA` traverses list A and, upon reaching `null`, jumps to `headB`; pointer `pB` traverses list B and, upon reaching `null`, jumps to `headA`:
 
 ```kotlin
 var pA = headA
@@ -31,13 +37,46 @@ while (pA != pB) {
 return pA
 ```
 
-**Why the switch?** After the switch both pointers have walked `len(A) + len(B)`-ish total steps — the difference in head-to-intersection lengths is absorbed, so they synchronize exactly at the intersection. The [5.29](../ch05-trees/lowest-common-ancestor-iii.md) two-pointer meet, on lists.
+**Algebraic synchronization invariant:**
 
-## Approach 1 — Hash set of A's nodes (O(n) space)
+- **Intersecting lists ($c > 0$):** Pointer `pA` reaches the intersection node after $(a + c) + b$ steps; pointer `pB` reaches the same intersection node after $(b + c) + a$ steps. Because $(a + c) + b = (b + c) + a = a + b + c$, both pointers arrive at the first shared node on the exact same iteration.
+- **Disjoint lists ($c = 0$):** After $a + b$ steps (counting the `null` transition step), both `pA` and `pB` simultaneously become `null`, satisfying `pA == pB` and terminating the loop with `null`.
 
-Store A's nodes, walk B for the first hit: correct, heavier.
+This is the identical equalization principle used in Lowest Common Ancestor III ([5.29](../ch05-trees/lowest-common-ancestor-iii.md)).
 
-## Approach 2 — Two-pointer switch (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Redirecting each pointer to the opposite list's head upon reaching `null` forces both pointers to traverse the exact same total distance $a + b$ before entering the shared suffix (or reaching `null` together when disjoint), achieving $O(n + m)$ time and $O(1)$ space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Switch on `p == null`, Not `p.next == null`</span>
+
+If a pointer switches heads when `p.next == null` instead of when `p == null`, two disjoint lists of different lengths will never share a `null` state simultaneously and will loop forever. Passing through `null` guarantees that disjoint lists always synchronize at `pA == pB == null` after at most $n + m + 1$ steps.
+
+</div>
+
+### State Progression
+
+Tracing `listA = [4, 1, 8, 4, 5]` ($a = 2, c = 3$) and `listB = [5, 6, 1, 8, 4, 5]` ($b = 3, c = 3$):
+
+| Step | `pA` | `pB` | Event |
+| :--- | :--- | :--- | :--- |
+| 0 | `4` | `5` | Start at `headA`, `headB` |
+| 1..4 | `1 -> 8 -> 4 -> 5` | `6 -> 1 -> 8 -> 4` | Walk initial lists |
+| 5 | `null` | `5` | `pA` hits end of A |
+| 6 | `5` (`headB`) | `null` | `pA` switches to `headB`; `pB` hits end of B |
+| 7 | `6` | `4` (`headA`) | `pB` switches to `headA` |
+| 8 | `1` | `1` (list A) | Distinct nodes (reference inequality) |
+| 9 | `8` | `8` | `pA == pB` (shared node `8`) -> return `8` |
+
+## Approach 1: Hash Set ($O(n)$ Space)
+
+Insert every node reference from list A into a hash set, then traverse list B and return the first node present in the set. This runs in $O(n + m)$ time but requires $O(n)$ auxiliary space.
+
+## Approach 2: Two-Pointer Path Switch (Optimal)
 
 ```kotlin
 class IntersectionOfTwoLinkedList {
@@ -123,23 +162,81 @@ def get_intersection_node(headA: Optional["ListNode"], headB: Optional["ListNode
 ```
 
 ```rust
-impl Solution {
-    /// @param head_a first list
-    /// @param head_b second list
-    /// @return       intersection node or null
-    pub fn get_intersection_node(head_a: Option<Box<ListNode>>, head_b: Option<Box<ListNode>>) -> Option<Box<ListNode>> {
-        let (mut a, mut b) = (head_a.clone(), head_b.clone());
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
 
-        while a.as_ref().map(|n| Rc::as_ptr(n)) != b.as_ref().map(|n| Rc::as_ptr(n)) {
-            a = match a { Some(_) => a.unwrap().next, None => head_b.clone() };
-            b = match b { Some(_) => b.unwrap().next, None => head_a.clone() };
+struct Node {
+    val: i32,
+    next: Option<NodeIndex>,
+}
+
+struct ListArena {
+    nodes: Vec<Node>,
+}
+
+impl ListArena {
+    fn get_intersection_node(
+        &self,
+        head_a: Option<NodeIndex>,
+        head_b: Option<NodeIndex>,
+    ) -> Option<NodeIndex> {
+        let (mut a, mut b) = (head_a, head_b);
+
+        while a != b {
+            a = match a {
+                Some(idx) => self.nodes[idx].next,
+                None => head_b,
+            };
+            b = match b {
+                Some(idx) => self.nodes[idx].next,
+                None => head_a,
+            };
         }
+
         a
     }
 }
 ```
 
-## Reading the code — what's actually happening
+```rust
+// LeetCode Rust Signature
+use std::cell::RefCell;
+use std::rc::Rc;
+
+impl Solution {
+    /// @param head_a first list
+    /// @param head_b second list
+    /// @return       intersection node or None
+    pub fn get_intersection_node(
+        head_a: Option<Rc<RefCell<ListNode>>>,
+        head_b: Option<Rc<RefCell<ListNode>>>,
+    ) -> Option<Rc<RefCell<ListNode>>> {
+        let same_node = |x: &Option<Rc<RefCell<ListNode>>>, y: &Option<Rc<RefCell<ListNode>>>| {
+            match (x, y) {
+                (Some(a), Some(b)) => Rc::ptr_eq(a, b),
+                (None, None) => true,
+                _ => false,
+            }
+        };
+
+        let (mut a, mut b) = (head_a.clone(), head_b.clone());
+        while !same_node(&a, &b) {
+            a = match a {
+                Some(node) => node.borrow().next.clone(),
+                None => head_b.clone(),
+            };
+            b = match b {
+                Some(node) => node.borrow().next.clone(),
+                None => head_a.clone(),
+            };
+        }
+
+        a
+    }
+}
+```
+
+## Detailed Analysis
 
 ```kotlin
 var pA = headA
@@ -151,41 +248,35 @@ while (pA != pB) {
 return pA
 ```
 
-The problem: the two lists have different lengths *before* the shared tail, so starting both at their heads means they'd never arrive at the intersection together. The fix is beautifully simple — **make each pointer walk the entire other list**.
+- **Prefix-length absorption:** When `pA` reaches the end of list A (`null`), it redirects to `headB`; when `pB` reaches the end of list B, it redirects to `headA`. After both switches, their remaining distances to the shared suffix are equal.
+- **Disjoint lists:** If the lists do not intersect ($c = 0$), both pointers reach `null` simultaneously after $a + b$ steps. The loop condition `pA != pB` becomes false with `pA == pB == null`, returning `null` without a separate termination branch.
+- **Guard clause:** Checking `headA == null || headB == null` returns immediately on degenerate empty inputs.
 
-- **`pA` walks A, then B; `pB` walks B, then A.** When `pA` falls off the end of A (null), it teleports to B's head; when `pB` falls off B, it teleports to A's head. After the switch, both pointers have walked `len(A) + len(B)`-worth of nodes in total — but crucially, their *remaining* distance to the intersection is now identical.
-- **Why do they synchronize?** Let `c` be the shared tail length, `a` = A's unique prefix, `b` = B's unique prefix. Pointer A reaches the intersection after `a + c` steps on its first lap; if it misses (it does when `a ≠ b`), it needs `b + c` more on the second lap — total `a + b + 2c` steps... actually the elegant way to see it: after `a + c + b` steps, A is at the intersection (it walked A's full `a + c`, then B's prefix `b`). Similarly B is at the intersection after `b + c + a` steps — the same number. Both pointers arrive at the first common node **simultaneously**.
-- **If there's no intersection, they both reach null together** — after `len(A) + len(B)` steps both pointers are null, the loop exits with `pA == pB == null`, and we return null. One code path handles both cases.
-- **The null-guards at the start** (`headA == null || headB == null`) short-circuit the degenerate inputs, though the loop would also terminate correctly on them.
+## Dry Run
 
-Trace `A = [4,1,8,4,5], B = [5,6,1,8,4,5]`: A walks `4,1,8…` while B walks `5,6,1,8…` — A's pointer hits `8` after 7 steps (its 4,1 then B's 5,6,1), B hits `8` after 7 steps (5,6,1 then A's 4,1) — they meet at node `8` ✓.
-
-## Dry run
-
-**Input:** A = [4,1,8,4,5], B = [5,6,1,8,4,5]; intersection at 8.
+**Input:** `listA = [4,1,8,4,5]` ($a = 2, c = 3$), `listB = [5,6,1,8,4,5]` ($b = 3, c = 3$); intersection at node `8`.
 
 ```
-a walks: 4,1,8...  b walks: 5,6,1,8...
-a: 4-1-8-4-5-null->B:5-6-1-8   (7 steps to the 8)
-b: 5-6-1-8-4-5-null->A:4-1-8   (7 steps to the 8)
-They arrive at the 8-node simultaneously → return it ✓
+pA path: 4 -> 1 -> 8 -> 4 -> 5 -> null -> 5 -> 6 -> 1 -> 8   (8 transitions to node 8)
+pB path: 5 -> 6 -> 1 -> 8 -> 4 -> 5 -> null -> 4 -> 1 -> 8   (8 transitions to node 8)
+Both pointers reference node 8 simultaneously -> return node 8
 ```
 
 ## Complexity
 
-**Time.** O(n + m):
+**Time.** Each pointer traverses at most $n + m$ nodes:
 
 $$
 T(n, m) = O(n + m)
 $$
 
-**Space.** Pointers:
+**Space.** Two pointer references:
 
 $$
 S(n, m) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Lowest Common Ancestor III** ([5.29](../ch05-trees/lowest-common-ancestor-iii.md)) — the identical walk-and-switch on parent pointers.
-- **Interview follow-up:** "Why do the pointers necessarily meet?" Each pointer's total walk is `len(A) + len(B)` steps — after that both are null (no intersection) or they coincide earlier at the shared tail. The switch equalizes the differing head distances.
+- **Lowest Common Ancestor III ([5.29](../ch05-trees/lowest-common-ancestor-iii.md)):** Applies the identical path-switching traversal along tree parent pointers.
+- **Termination proof:** Because both lists are acyclic, every pointer visits at most $n + m + 1$ states (`n` nodes in A, `m` nodes in B, plus `null`). Thus the loop always terminates either at the first shared node or at `null`.

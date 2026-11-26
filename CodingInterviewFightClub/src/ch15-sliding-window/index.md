@@ -1,12 +1,14 @@
-# Chapter 15 — Sliding Window
+# Chapter 15: Sliding Window
+
+<img class="plate" src="../art/ch15-plate.svg" alt="Chapter 15 cover plate">
 
 > **Source:** `src/main/kotlin/sliding_window/`
 >
-> **Master idea:** a sliding window is a *contiguous subarray/substring view* that moves one step at a time — instead of recomputing the answer for every subarray ($O(n^2)$), the window's state is *updated incrementally* as its two ends advance ($O(n)$). Two flavors: **fixed-size** (the window is always k long) and **variable-size** (the window grows/shrinks to satisfy a condition).
+> **Core principle:** A sliding window defines a *contiguous subarray or substring view* that advances one position at a time. Rather than recomputing the objective over every subarray in $O(n^2)$ time, the algorithm updates the window state *incrementally* as its two endpoints advance, achieving $O(n)$ time. Two primary forms arise: **fixed-size** windows (where the length remains constant at $k$) and **variable-size** windows (where the boundaries expand and contract to maintain a validity invariant).
 >
-> **Prerequisites:** two pointers from [Chapter 3](../ch03-arrays/index.md), hash maps from [Chapter 10](../ch10-hash-tables/index.md) (the window's character counts), and the deque from [Chapter 8](../ch08-stacks/index.md) for the maximum-window variant.
+> **Prerequisites:** Two-pointer traversal from [Chapter 3](../ch03-arrays/index.md), hash tables from [Chapter 10](../ch10-hash-tables/index.md) for maintaining character frequencies, and the double-ended queue (deque) from [Chapter 8](../ch08-stacks/index.md) for the sliding-window maximum variant.
 
-## Problems at a glance (this chapter's core set)
+## Core Problem Set
 
 | # | Problem | Pattern | Complexity | Page |
 |---|---------|---------|------------|------|
@@ -17,15 +19,15 @@
 | 15.5 | Minimum Size Subarray Sum | shrink-until-valid | $O(n)$ | [→](minimum-size-subarray-sum.md) |
 | 15.6 | Sliding Window Maximum | monotonic deque | $O(n)$ | [→](sliding-window-maximum.md) |
 | 15.7 | Max Consecutive Ones III | flip-budget window | $O(n)$ | [→](max-consecutive-ones-iii.md) |
-
 | 15.8 | Permutation In String | fixed-size anagram window | $O(n)$ | [→](permutation-in-string.md) |
 | 15.9 | Maximum Erasure Value | all-unique window + sum | $O(n)$ | [→](maximum-erasure-value.md) |
 | 15.10 | Longest Subarray Of 1s After Deleting One | zero-count window | $O(n)$ | [→](longest-subarray-of-ones-after-deleting-one.md) |
 | 15.11 | Find All Anagrams | fixed-window frequency | $O(n)$ | [→](find-all-anagrams.md) |
 | 15.12 | Max Vowels In Substring | fixed-window counter | $O(n)$ | [→](maximum-number-of-vowels-in-a-substring.md) |
 | 15.13 | Minimum Window Subsequence | forward-backward sweep | $O(nm)$ | [→](minimum-window-subsequence.md) |
-## The rest of the sliding_window/ directory
 
-`src/main/kotlin/sliding_window/` also holds: Maximum Erasure Value, Maximum Sum Of Distinct Subarrays With Length K, Longest Continuous Subarray With Absolute Difference ≤ Limit, Longest Subarrays Of Ones After Deleting One Element, Minimum Swaps To Group All Ones Together, Partition Labels, and Programmer String. The repo's `string/sliding_window/` subfolder carries the string-flavored variants.
+## Additional Implementations in `sliding_window/`
 
-New pages are appended to the table above as they're written.
+The directory [`src/main/kotlin/sliding_window/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/sliding_window/) also contains implementations for Maximum Erasure Value, Maximum Sum Of Distinct Subarrays With Length K, Longest Continuous Subarray With Absolute Difference ≤ Limit, Longest Subarrays Of Ones After Deleting One Element, Minimum Swaps To Group All Ones Together, Partition Labels, and Programmer String. The companion `string/sliding_window/` subdirectory holds the string-focused variants.
+
+Additional problem pages are appended to the summary table above as they are completed.

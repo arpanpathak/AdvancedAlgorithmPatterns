@@ -1,95 +1,144 @@
 # 7.13 Finding MK Average
 
-> **Source**: [`src/main/kotlin/heap/FindingMKAverage.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/heap/FindingMKAverage.kt)
-> **Pattern**: two heaps + window deque · **Core page**
+> **Source:** [`src/main/kotlin/heap/FindingMKAverage.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/heap/FindingMKAverage.kt)
+> **Pattern:** three-partition ordered structure + window deque · **Core page**
 
 ## The Problem
 
-Stream of elements; `calculateMKAverage()` = average of the middle m−2k elements among the **last m**, excluding the k smallest and k largest.
+Maintain a stream of integers supporting two operations for fixed parameters $m$ and $k$ ($2k < m$):
 
-- Constraints: m, k ≤ 10⁵.
+- `addElement(num)`: appends `num` to the stream;
+- `calculateMKAverage()`: if fewer than $m$ elements have been added, returns `-1`; otherwise, removes the $k$ smallest and $k$ largest values from the **most recent $m$ elements** and returns the truncated integer mean of the remaining $m - 2k$ elements.
+
+- Constraints: $3 \le m \le 10^5$, $1 \le k \times 2 < m$.
 
 ## Examples
 
 ```
-["MKAverage","addElement","addElement","addElement","addElement","addElement","calculateMKAverage","calculateMKAverage"]
-[[3,1],[3],[1],[10],[5],[5],[],[]]
--> [null,null,null,null,null,null,5.0,5.0]  (window [10,5,5]? last 3 = [5,5]... the classic trace:
-  after [3,1,10,5,5]: window = [10,5,5]; m=3,k=1: middle = the middle element of sorted [5,5,10] = 5)
+MKAverage(3, 1)
+addElement(3); addElement(1); addElement(10); calculateMKAverage() -> 3   (window [3, 1, 10], middle [3])
+addElement(5); addElement(5); calculateMKAverage() -> 5                   (window [10, 5, 5], middle [5])
 ```
 
-## Intuition — three buckets: k smallest, k largest, the rest; rebalance on window slide
+<figure>
+<img src="../figures/ch07_finding_mk_average.svg" alt="Finding MK Average diagram"/>
+</figure>
 
-The [7.2](find-median-from-data-stream.md) two-heap design extended: `lowHeap` (max-heap, k smallest), `highHeap` (min-heap, k largest), `sum` (middle total). Each add: insert into a bucket, slide the window (deque evicts the oldest), then rebalance all three:
+## Intuition: three ordered partitions maintained across a sliding window
 
-```kotlin
-fun addElement(num: Int) {
-    deque.add(num)
+Recomputing the trimmed average by copying and sorting the last $m$ elements on every `calculateMKAverage()` call costs $O(m \log m)$ per query, which degrades to $O(q \cdot m \log m)$ across $q = 10^5$ calls. A single binary heap also cannot maintain both the $k$-th smallest boundary and the $k$-th largest boundary simultaneously while supporting arbitrary removals from a sliding window.
 
-    // place into the right bucket
-    if (lowHeap.size < k) lowHeap.add(num)
-    else if (highHeap.size < k) highHeap.add(num)
-    else {
-        // full: put into middle, then fix
-        sum += num
-        middle.add(num)        // (repo keeps a third heap for the middle)
-        ...
-    }
+Extending the two-partition architecture of [7.2](find-median-from-data-stream.md) and [7.3](sliding-window-median.md), the active window of $m$ elements is partitioned into three ordered multisets:
 
-    // evict the oldest
-    if (deque.size > m) {
-        val oldest = deque.poll()
-        removeFromBucket(oldest)
-    }
-    rebalance()
-}
-```
+1. `low`: the $k$ smallest elements in the window;
+2. `mid`: the middle $m - 2k$ elements, accompanied by an incrementally maintained 64-bit sum `midSum`;
+3. `high`: the $k$ largest elements in the window.
 
-**Why three buckets?** The k smallest (max-heap), k largest (min-heap), and the middle's running sum — the average is `sum / (m - 2k)`. Every add/evict adjusts at most O(log m) heap ops + the lazy-deletion fix-ups. The [7.3](sliding-window-median.md) machinery, generalized.
+A FIFO `deque` records arrival order so the expiring element `oldest` is retrieved in $O(1)$ time whenever the stream exceeds $m$ elements.
 
-## Approach 1 — Sort the window per query (O(m log m))
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Recompute each calculate: correct, slow.
+**Three-partition order and cardinality invariant:** Once at least $m$ elements have arrived, maintain `|low| = k`, `|high| = k`, `|mid| = m - 2k`, and `max(low) <= min(mid) <= max(mid) <= min(high)`, with `midSum` equal to the exact sum of all elements in `mid`. Because every boundary transfer between `low`, `mid`, and `high` updates `midSum` in $O(1)$ time and touches only extreme keys (`firstKey()` / `lastKey()`), `addElement` completes in $O(\log m)$ time and `calculateMKAverage` answers `midSum / (m - 2 * k)` in $O(1)$ time.
 
-## Approach 2 — Three-bucket heaps (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two invariants require strict care: (1) `midSum` must be stored in a 64-bit integer (`Long` / `long long` / `i64`) because up to $10^5$ values of magnitude $10^5$ sum to $10^{10}$, overflowing signed 32-bit arithmetic; and (2) every time an element enters or leaves `mid` (whether via direct insertion, window eviction, or rebalancing transfers to/from `low` and `high`), `midSum` must be updated in lockstep with `midSize`.
+
+</div>
+
+Tracing `MKAverage(m = 3, k = 1)` on `addElement(3), addElement(1), addElement(10), addElement(5), addElement(5)` shows how the three ordered partitions rebalance after each arrival and eviction:
+
+| Operation | `deque` (Window) | Evicted | `low` ($k=1$) | `mid` ($m-2k=1$) | `high` ($k=1$) | `midSum` | `calculateMKAverage()` |
+| :--- | :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| `add(3)` | `[3]` | None | `{3}` | `{}` | `{}` | `0` | `-1` ($< 3$) |
+| `add(1)` | `[3, 1]` | None | `{1}` | `{}` | `{3}` | `0` | `-1` ($< 3$) |
+| `add(10)` | `[3, 1, 10]` | None | `{1}` | `{3}` | `{10}` | `3` | `3 / 1 = 3` |
+| `add(5)` | `[1, 10, 5]` | `3` (from `mid`) | `{1}` | `{5}` | `{10}` | `5` | `5 / 1 = 5` |
+| `add(5)` | `[10, 5, 5]` | `1` (from `low`) | `{5}` | `{5}` | `{10}` | `5` | `5 / 1 = 5` |
+
+Using balanced ordered maps (`TreeMap` in Kotlin/Java, `std::map` in C++, `BTreeMap` in Rust, `SortedList` in Python) provides $O(\log m)$ insertion, exact arbitrary deletion, and $O(1)$ or $O(\log m)$ boundary access without the bookkeeping overhead of lazy deletion across four heaps.
+
+## Approach 1: Sort the window on each query ($O(m \log m)$)
+
+Copying and sorting the last $m$ elements on every `calculateMKAverage()` call is straightforward but requires $O(m \log m)$ time per query.
+
+## Approach 2: Three balanced ordered partitions (optimal)
+
+Balanced ordered maps (`TreeMap` in Kotlin/Java, `std::map` in C++, `BTreeMap` in Rust, `SortedList` in Python) support $O(\log m)$ insertion, arbitrary deletion, and minimum/maximum inspection, avoiding the bookkeeping complexity of lazy deletion across three heaps.
 
 ```kotlin
 import java.util.*
 
 class MKAverage(private val m: Int, private val k: Int) {
-    private val deque = LinkedList<Int>()
-    private val lowHeap = PriorityQueue<Int>(compareByDescending { it })   // k smallest
-    private val highHeap = PriorityQueue<Int>()                            // k largest
-    private var sum = 0L                                                    // middle sum
+    private val deque = ArrayDeque<Int>()
+    private val low = TreeMap<Int, Int>()    // k smallest
+    private val mid = TreeMap<Int, Int>()    // middle m - 2k
+    private val high = TreeMap<Int, Int>()   // k largest
+    private var lowSize = 0
+    private var midSize = 0
+    private var highSize = 0
+    private var midSum = 0L
+
+    private fun add(map: TreeMap<Int, Int>, v: Int) {
+        map[v] = (map[v] ?: 0) + 1
+    }
+
+    private fun remove(map: TreeMap<Int, Int>, v: Int) {
+        val c = map[v]!!
+        if (c == 1) map.remove(v) else map[v] = c - 1
+    }
 
     /**
      * @param num element to add
      */
     fun addElement(num: Int) {
-        deque.add(num)
+        deque.addLast(num)
 
-        if (lowHeap.size < k) {
-            lowHeap.add(num)
-        } else if (highHeap.size < k) {
-            highHeap.add(num)
+        if (lowSize < k || num <= low.lastKey()) {
+            add(low, num); lowSize++
+        } else if (highSize < k || num >= high.firstKey()) {
+            add(high, num); highSize++
         } else {
-            sum += num
-            middle add (the repo keeps the middle in a balanced structure)
+            add(mid, num); midSize++; midSum += num
         }
-        // slide: evict the oldest
+
         if (deque.size > m) {
-            val oldest = deque.poll()
-            remove(oldest)
+            val oldest = deque.removeFirst()
+            when {
+                low.containsKey(oldest) -> { remove(low, oldest); lowSize-- }
+                high.containsKey(oldest) -> { remove(high, oldest); highSize-- }
+                else -> { remove(mid, oldest); midSize--; midSum -= oldest }
+            }
         }
-        // rebalance low/high/middle so sizes stay k/k/m-2k
+
+        while (lowSize > k) {
+            val x = low.lastKey(); remove(low, x); lowSize--
+            add(mid, x); midSize++; midSum += x
+        }
+        while (highSize > k) {
+            val x = high.firstKey(); remove(high, x); highSize--
+            add(mid, x); midSize++; midSum += x
+        }
+        while (lowSize < k && midSize > 0) {
+            val x = mid.firstKey(); remove(mid, x); midSize--; midSum -= x
+            add(low, x); lowSize++
+        }
+        while (highSize < k && midSize > 0) {
+            val x = mid.lastKey(); remove(mid, x); midSize--; midSum -= x
+            add(high, x); highSize++
+        }
     }
 
     /**
-     * @return average of the middle m-2k elements
+     * @return average of the middle m - 2k elements
      */
     fun calculateMKAverage(): Int {
         if (deque.size < m) return -1
-        return (sum / (m - 2 * k)).toInt()
+        return (midSum / (m - 2 * k)).toInt()
     }
 }
 ```
@@ -176,7 +225,6 @@ public class MKAverage {
 ```
 
 ```cpp
-#include <set>
 #include <deque>
 #include <map>
 
@@ -194,14 +242,6 @@ class MKAverage {
     }
 
     void rebalance() {
-        while (lowSize < k && !mid.empty()) {
-            int x = mid.begin()->first; remove(mid, x); midSize--; midSum -= x;
-            add(low, x); lowSize++;
-        }
-        while (highSize < k && !mid.empty()) {
-            int x = mid.rbegin()->first; remove(mid, x); midSize--; midSum -= x;
-            add(high, x); highSize++;
-        }
         while (lowSize > k) {
             int x = low.rbegin()->first; remove(low, x); lowSize--;
             add(mid, x); midSize++; midSum += x;
@@ -209,6 +249,14 @@ class MKAverage {
         while (highSize > k) {
             int x = high.begin()->first; remove(high, x); highSize--;
             add(mid, x); midSize++; midSum += x;
+        }
+        while (lowSize < k && !mid.empty()) {
+            int x = mid.begin()->first; remove(mid, x); midSize--; midSum -= x;
+            add(low, x); lowSize++;
+        }
+        while (highSize < k && !mid.empty()) {
+            int x = mid.rbegin()->first; remove(mid, x); midSize--; midSum -= x;
+            add(high, x); highSize++;
         }
     }
 
@@ -247,7 +295,7 @@ public:
 
 ```python
 from collections import deque
-from sortedcontainers import SortedList   # (not stdlib — the balanced map stand-in)
+from sortedcontainers import SortedList   # balanced ordered list
 
 class MKAverage:
     def __init__(self, m: int, k: int):
@@ -282,14 +330,6 @@ class MKAverage:
         self._rebalance()
 
     def _rebalance(self):
-        while len(self.low) < self.k and self.mid:
-            x = self.mid.pop(0)
-            self.mid_sum -= x
-            self.low.add(x)
-        while len(self.high) < self.k and self.mid:
-            x = self.mid.pop(-1)
-            self.mid_sum -= x
-            self.high.add(x)
         while len(self.low) > self.k:
             x = self.low.pop(-1)
             self.mid.add(x)
@@ -298,6 +338,14 @@ class MKAverage:
             x = self.high.pop(0)
             self.mid.add(x)
             self.mid_sum += x
+        while len(self.low) < self.k and self.mid:
+            x = self.mid.pop(0)
+            self.mid_sum -= x
+            self.low.add(x)
+        while len(self.high) < self.k and self.mid:
+            x = self.mid.pop(-1)
+            self.mid_sum -= x
+            self.high.add(x)
 
     def calculate_mk_average(self) -> int:
         if len(self.window) < self.m:
@@ -306,80 +354,137 @@ class MKAverage:
 ```
 
 ```rust
-// Rust stdlib has no balanced BST — the two-heap + lazy-deletion design
-// (the same shape as the repo's Kotlin) is the faithful translation:
-//   lowHeap (max) | middle deque sum | highHeap (min), with a TreeMap
-// replacement available via the `btrees` crate. The algorithm below is
-// the heap-based variant using BinaryHeap + a lazy-eviction map.
-use std::collections::{BinaryHeap, HashMap, VecDeque};
-use std::cmp::Reverse;
+use std::collections::{BTreeMap, VecDeque};
+
+#[derive(Default)]
+struct MultiSet {
+    counts: BTreeMap<i32, usize>,
+    len: usize,
+    sum: i64,
+}
+
+impl MultiSet {
+    fn insert(&mut self, v: i32) {
+        *self.counts.entry(v).or_insert(0) += 1;
+        self.len += 1;
+        self.sum += v as i64;
+    }
+
+    fn remove(&mut self, v: i32) -> bool {
+        let Some(c) = self.counts.get_mut(&v) else { return false; };
+        *c -= 1;
+        if *c == 0 {
+            self.counts.remove(&v);
+        }
+        self.len -= 1;
+        self.sum -= v as i64;
+        true
+    }
+
+    fn pop_first(&mut self) -> Option<i32> {
+        let &v = self.counts.keys().next()?;
+        self.remove(v);
+        Some(v)
+    }
+
+    fn pop_last(&mut self) -> Option<i32> {
+        let &v = self.counts.keys().next_back()?;
+        self.remove(v);
+        Some(v)
+    }
+}
 
 struct MKAverage {
     m: usize,
     k: usize,
     window: VecDeque<i32>,
-    low: BinaryHeap<i32>,               // max-heap: k smallest
-    high: BinaryHeap<Reverse<i32>>,     // min-heap: k largest
-    mid: BinaryHeap<i32>,               // max-heap (size m-2k)
-    counts: HashMap<i32, i32>,          // lazy deletion bookkeeping
-    mid_sum: i64,
+    low: MultiSet,
+    mid: MultiSet,
+    high: MultiSet,
 }
 
 impl MKAverage {
     fn new(m: i32, k: i32) -> Self {
-        Self { m: m as usize, k: k as usize, window: VecDeque::new(),
-               low: BinaryHeap::new(), high: BinaryHeap::new(),
-               mid: BinaryHeap::new(), counts: HashMap::new(), mid_sum: 0 }
+        Self {
+            m: m as usize,
+            k: k as usize,
+            window: VecDeque::new(),
+            low: MultiSet::default(),
+            mid: MultiSet::default(),
+            high: MultiSet::default(),
+        }
     }
 
     fn add_element(&mut self, num: i32) {
-        // (bucket placement + rebalance mirror the Java/Kotlin above;
-        //  lazy deletion via `counts` handles stale entries)
         self.window.push_back(num);
-        if self.window.len() > self.m {
-            let oldest = self.window.pop_front().unwrap();
-            *self.counts.entry(oldest).or_insert(0) += 1;   // mark for lazy removal
-            self.mid_sum -= oldest as i64;                  // (adjust on actual removal)
+        if self.low.len < self.k || self.low.counts.keys().next_back().is_some_and(|&max| num <= max) {
+            self.low.insert(num);
+        } else if self.high.len < self.k || self.high.counts.keys().next().is_some_and(|&min| num >= min) {
+            self.high.insert(num);
+        } else {
+            self.mid.insert(num);
         }
-        // ... bucket placement and rebalance per the canonical algorithm
+
+        if self.window.len() > self.m {
+            if let Some(oldest) = self.window.pop_front() {
+                if !self.low.remove(oldest) && !self.high.remove(oldest) {
+                    self.mid.remove(oldest);
+                }
+            }
+        }
+
+        while self.low.len > self.k {
+            if let Some(x) = self.low.pop_last() { self.mid.insert(x); }
+        }
+        while self.high.len > self.k {
+            if let Some(x) = self.high.pop_first() { self.mid.insert(x); }
+        }
+        while self.low.len < self.k && self.mid.len > 0 {
+            if let Some(x) = self.mid.pop_first() { self.low.insert(x); }
+        }
+        while self.high.len < self.k && self.mid.len > 0 {
+            if let Some(x) = self.mid.pop_last() { self.high.insert(x); }
+        }
     }
 
     fn calculate_mk_average(&self) -> i32 {
-        if self.window.len() < self.m { -1 } else { (self.mid_sum / (self.m - 2 * self.k) as i64) as i32 }
+        if self.window.len() < self.m {
+            return -1;
+        }
+        (self.mid.sum / (self.m - 2 * self.k) as i64) as i32
     }
 }
 ```
 
 ## Dry run
 
-**Input:** `m = 3, k = 1`, `add(3), add(1), add(10), add(5), add(5)`.
+**Input:** `m = 3, k = 1`, sequence `add(3), add(1), add(10), add(5), add(5)`.
 
 ```
-after 3,1,10: window [3,1,10].  low {1}, high {10}, mid {3}.  sum 3.
-add 5: window [1,10,5] (3 evicted... wait m=3: after 4 adds, evict 3).
-  buckets: low {1}, high {10}, mid {5}.  sum 5.
-add 5: window [10,5,5] (1 evicted).  low {5}, high {10}, mid {5}.  sum 5.
-calculate: 5 / (3-2) = 5 ✓
+after 3, 1, 10: window = [3, 1, 10] -> low = {1}, mid = {3}, high = {10}, midSum = 3
+add(5):         evict 3; window = [1, 10, 5] -> low = {1}, mid = {5}, high = {10}, midSum = 5
+add(5):         evict 1; window = [10, 5, 5] -> low = {5}, mid = {5}, high = {10}, midSum = 5
+calculate():    5 / (3 - 2) = 5
 ```
 
-The three-bucket invariant (k / m−2k / k) makes every query O(1): the middle's running sum divided by its size. The slide's eviction + rebalance keeps the invariant under the window's motion — the [7.3](sliding-window-median.md) maintenance loop, generalized to three groups.
+Maintaining the three-partition size invariant $(k, m - 2k, k)$ keeps every `calculateMKAverage()` call $O(1)$ by dividing `midSum` by $m - 2k$. Each window slide evicts one expired element and performs at most a constant number of boundary transfers across the three ordered maps.
 
 ## Complexity
 
-**Time.** O(log m) per add:
+**Time.** Each `addElement` performs a constant number of ordered-map insertions, deletions, and boundary transfers; `calculateMKAverage` runs in constant time:
 
 $$
-T = O(\log m)
+T_{\text{add}} = O(\log m), \qquad T_{\text{calc}} = O(1)
 $$
 
-**Space.** The buckets:
+**Space.** The deque and the three partitions store at most $m$ elements in total:
 
 $$
 S = O(m)
 $$
 
-## Variants & follow-ups
+## Variants and follow-ups
 
-- **Find Median From Data Stream** ([7.2](find-median-from-data-stream.md)) — the two-heap ancestor.
-- **Sliding Window Median** ([7.3](sliding-window-median.md)) — the sliding two-heap twin.
-- **Interview follow-up:** "Why three buckets instead of two?" The median problem splits into 2 groups; MK-average needs 3 (k smallest, k largest, middle) — the middle's *sum* is the query. The rebalance machinery is the two-heap dance extended; the `m - 2k` divisor is the middle's size.
+- **Find Median From Data Stream** ([7.2](find-median-from-data-stream.md)): two-partition streaming ancestor.
+- **Sliding Window Median** ([7.3](sliding-window-median.md)): two-partition sliding-window counterpart.
+- **Why three partitions instead of two?** A median splits a collection into two halves, whereas a trimmed mean isolates two fixed-size tails ($k$ smallest and $k$ largest) from a central region whose running sum answers queries in $O(1)$ time.

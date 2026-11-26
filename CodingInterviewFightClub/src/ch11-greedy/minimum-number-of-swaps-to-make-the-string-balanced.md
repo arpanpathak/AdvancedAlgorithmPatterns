@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Min swaps (any two chars) to balance `[`/`]` (n/2 of each).
+Given a string `s` of even length $n$ containing exactly $n / 2$ opening brackets `'['` and $n / 2$ closing brackets `']'`, return the minimum number of swaps between any two indices required to make `s` a balanced bracket sequence.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $2 \le n \le 10^5$, $n$ is even.
 
 ## Examples
 
@@ -16,9 +16,44 @@ Input:  s = "][]["   -> Output: 1
 Input:  s = "]]][[[" -> Output: 2
 ```
 
-## Intuition — track the max imbalance; each swap fixes two brackets
+<figure>
+<img src="../figures/ch11_minimum_number_of_swaps_to_make_the_string_balanced.svg" alt="Minimum Number Of Swaps To Make The String Balanced diagram"/>
+</figure>
 
-Scan; the running `]`-excess peaks at the max imbalance; each swap removes 2 of it:
+## Intuition: Peak Imbalance and Pairwise Correction
+
+Searching over pairwise swaps via breadth-first search or backtracking explores a state space of size $\binom{n}{n/2}$, which grows exponentially in $n$. Even simulating greedy swaps explicitly with two pointers requires $O(n)$ auxiliary memory for a mutable character buffer, although the minimum swap count depends only on a single scalar invariant.
+
+Scanning `s` from left to right, define `imbalance` at index $i$ as the running excess of closing brackets `']'` over opening brackets `'['`, incrementing on `']'` and decrementing on `'['`. Because `s` contains equal numbers of `'['` and `']'`, the string is balanced if and only if `imbalance <= 0` at every prefix. Let $M = \text{maxImbalance}$ be the maximum prefix excess reached during the scan. Swapping a closing bracket `']'` at index $p$ with an opening bracket `'['` at index $q > p$ changes the prefix contribution at $p$ from $+1$ to $-1$, lowering `imbalance` by exactly $2$ across every prefix $i \in [p, q - 1]$ and leaving all other prefixes unchanged. Because no swap can reduce $M$ by more than $2$, at least $\lceil M / 2 \rceil$ swaps are necessary. Conversely, repeatedly exchanging the leftmost unmatched `']'` with the rightmost unmatched `'['` reduces $M$ by $2$ (or to $0$ when $M = 1$) per swap, achieving the exact bound $\lceil M / 2 \rceil = (M + 1) / 2$.
+
+Tracing `s = "]]][[["`:
+
+| Index `i` | `s[i]` | Delta | `imbalance` | `maxImbalance` |
+| --- | --- | --- | --- | --- |
+| `0` | `']'` | `+1` | `1` | `1` |
+| `1` | `']'` | `+1` | `2` | `2` |
+| `2` | `']'` | `+1` | `3` | `3` |
+| `3` | `'['` | `-1` | `2` | `3` |
+| `4` | `'['` | `-1` | `1` | `3` |
+| `5` | `'['` | `-1` | `0` | `3` |
+
+With peak excess $M = 3$, the minimum number of swaps is $(3 + 1) / 2 = 2$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+A single swap between an unmatched leading `']'` and an unmatched trailing `'['` decreases the prefix excess by $2$ across the intervening span. Consequently, the peak closing-bracket excess $M = \max_i \text{imbalance}(i)$ determines both the lower bound and the constructive upper bound: exactly $\lceil M / 2 \rceil = (M + 1) / 2$ swaps suffice to balance `s`.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Truncating integer division `maxImbalance / 2` undercounts by one swap whenever `maxImbalance` is odd (such as `maxImbalance = 1` for `"][]["` or `maxImbalance = 3` for `"]]][[["`). Computing `(maxImbalance + 1) / 2` evaluates $\lceil \text{maxImbalance} / 2 \rceil$ accurately for all non-negative integers, including `0` (already balanced).
+
+</div>
+
+Tracking `imbalance` and `maxImbalance` takes one linear scan with two scalar variables:
 
 ```kotlin
 var imbalance = 0
@@ -33,7 +68,7 @@ for (char in s) {
 return (maxImbalance + 1) / 2
 ```
 
-## Approach 1 — Imbalance counting (the repo's version, optimal)
+## Approach 1: Imbalance Counting (Optimal)
 
 ```kotlin
 class MinimumNumberofSwapstoMaketheStringBalanced {
@@ -118,12 +153,12 @@ def min_swaps(s: str) -> int:
 ```rust
 impl Solution {
     /// @param s bracket string
-    /// @return   min swaps
+    /// @return  min swaps
     pub fn min_swaps(s: String) -> i32 {
         let (mut imbalance, mut max_imbalance) = (0, 0);
 
-        for c in s.chars() {
-            imbalance += if c == ']' { 1 } else { -1 };
+        for b in s.bytes() {
+            imbalance += if b == b']' { 1 } else { -1 };
             max_imbalance = max_imbalance.max(imbalance);
         }
         (max_imbalance + 1) / 2
@@ -131,7 +166,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "]]][[["`.
 
@@ -142,18 +177,18 @@ impl Solution {
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** A single linear pass over the string:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Two scalar counters:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why does one swap fix two excesses?" Swapping a stray `]` with a trailing `[` corrects both — halving the peak imbalance gives the exact count.
+- **Interview follow-up:** "Why does a single swap reduce the peak imbalance by two?" Exchanging an unmatched leading `']'` with an unmatched trailing `'['` changes the prefix contribution at the earlier position from $+1$ to $-1$, lowering the prefix imbalance by $2$ across the entire span between the two indices.

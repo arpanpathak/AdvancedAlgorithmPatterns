@@ -1,13 +1,13 @@
 # 4.11 Swap Nodes In Pairs
 
 > **Source:** [`src/main/kotlin/linkedlist/SwapNodesInPairs.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/SwapNodesInPairs.kt)
-> **Pattern:** dummy-head rewire · **Core page**
+> **Pattern:** Sentinel-head local pointer rewiring · **Core page**
 
 ## The Problem
 
-Swap every **adjacent pair** of nodes in a linked list (swap nodes, not values).
+Given a singly linked list, swap every two adjacent nodes and return the new head. The transformation must modify the node links themselves rather than exchanging values inside existing nodes.
 
-- Constraints: n ≤ 100.
+- **Constraints:** $0 \le n \le 100$.
 
 ## Examples
 
@@ -17,9 +17,21 @@ Input:  head = []          -> Output: []
 Input:  head = [1]         -> Output: [1]
 ```
 
-## Intuition — a dummy head and a `prev` that re-links each pair
+<figure>
+<img src="../figures/ch04_swap_nodes_in_pairs.svg" alt="Swap Nodes In Pairs diagram"/>
+</figure>
 
-Each swap rewires four pointers: `prev.next = node2`, `node1.next = node2.next`, `node2.next = node1`, then `prev = node1`:
+## Intuition: Sentinel Predecessor and Local Three-Edge Rewiring
+
+Swapping node values violates the problem contract, and a recursive formulation consumes $O(n)$ call-stack frames proportional to the number of pairs. Performing the swap iteratively in $O(1)$ space requires recognizing that reversing an adjacent pair `(node1, node2)` affects **three** outgoing edges, including the incoming edge from the node immediately preceding `node1`.
+
+Starting from the local chain `prev -> node1 -> node2 -> rest`, three pointer assignments transform the segment into `prev -> node2 -> node1 -> rest` without losing reachability of `rest`:
+
+1. `prev.next = node2` attaches the predecessor to the new first node of the pair.
+2. `node1.next = node2.next` links `node1` forward to `rest` before `node2.next` is overwritten.
+3. `node2.next = node1` completes the local swap.
+
+Advancing `prev = node1` then places `prev` immediately before `rest`, restoring the exact loop invariant for the next pair:
 
 ```kotlin
 val dummy = ListNode(0).apply { next = head }
@@ -37,15 +49,38 @@ while (prev?.next != null && prev.next?.next != null) {
 return dummy.next
 ```
 
-**Why the dummy?** The head changes (node 2 becomes first) — the dummy gives a stable `prev` for the first swap and a fixed `dummy.next` to return. The [4.1](reverse-linked-list.md) sentinel-head discipline.
+**Role of the sentinel node:** Because swapping the first pair promotes the second node to become the new head of the list, prepending a sentinel `dummy` node supplies a uniform predecessor `prev` for the initial pair and a fixed return anchor `dummy.next`, following the sentinel discipline introduced in [4.0](pattern-primer.md).
 
-**Why check `prev.next?.next`?** A pair needs two nodes; the loop stops when fewer remain — the odd tail is left in place.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Recursive (swap first pair, recurse)
+Prepending a sentinel `dummy` node and maintaining `prev` immediately before each candidate pair `(node1, node2)` reduces pairwise swapping to three deterministic edge updates (`prev.next`, `node1.next`, `node2.next`) followed by `prev = node1`, achieving $O(n)$ time and $O(1)$ space.
 
-`newHead = head.next; head.next.next = head; head.next = swapPairs(...)`: the elegant one-liner, recursion depth O(n).
+</div>
 
-## Approach 2 — Iterative with dummy (the repo's version)
+<div class="callout warn">
+<span class="label">Edge-Update Order and Odd-Length Tail</span>
+
+Assign `node1.next = node2.next` **before** `node2.next = node1`; reversing those two statements creates a self-cycle between `node1` and `node2` and leaks the rest of the list. Guarding the loop with `prev.next != null && prev.next.next != null` leaves any trailing unpaired node untouched on odd-length inputs.
+
+</div>
+
+### State Progression
+
+Tracing `head = [1, 2, 3, 4]`:
+
+| Iteration | `prev` | `(node1, node2)` | Resulting List from `dummy.next` | Next `prev` |
+| :--- | :--- | :--- | :--- | :--- |
+| Init | `dummy` | `(1, 2)` | `1 -> 2 -> 3 -> 4` | `dummy` |
+| 1 | `dummy` | `(1, 2)` | `2 -> 1 -> 3 -> 4` | `1` |
+| 2 | `1` | `(3, 4)` | `2 -> 1 -> 4 -> 3` | `3` |
+| Exit | `3` | `prev.next == null` | `2 -> 1 -> 4 -> 3` (return `dummy.next`) | `-` |
+
+## Approach 1: Recursive Pair Swapping
+
+A recursive implementation captures `newHead = head.next`, assigns `head.next = swapPairs(newHead.next)`, and sets `newHead.next = head`. While compact, it consumes $O(n)$ call-stack space proportional to the number of pairs.
+
+## Approach 2: Iterative Sentinel Rewiring (Optimal, $O(1)$ Space)
 
 ```kotlin
 class SwapNodesInPairs {
@@ -147,61 +182,101 @@ def swap_pairs(head: Optional["ListNode"]) -> Optional["ListNode"]:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    next: Option<NodeIndex>,
+}
+
+struct ListArena {
+    nodes: Vec<Node>,
+}
+
+impl ListArena {
+    fn alloc(&mut self, val: i32, next: Option<NodeIndex>) -> NodeIndex {
+        let idx = self.nodes.len();
+        self.nodes.push(Node { val, next });
+        idx
+    }
+
+    fn swap_pairs(&mut self, head: Option<NodeIndex>) -> Option<NodeIndex> {
+        let dummy = self.alloc(0, head);
+        let mut prev = dummy;
+
+        while let Some(n1) = self.nodes[prev].next {
+            let Some(n2) = self.nodes[n1].next else {
+                break;
+            };
+            self.nodes[prev].next = Some(n2);
+            self.nodes[n1].next = self.nodes[n2].next;
+            self.nodes[n2].next = Some(n1);
+            prev = n1;
+        }
+        self.nodes[dummy].next
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 impl Solution {
     /// @param head list head
     /// @return     head with adjacent pairs swapped
     pub fn swap_pairs(head: Option<Box<ListNode>>) -> Option<Box<ListNode>> {
-        let mut dummy = Box::new(ListNode::new(0));
-        dummy.next = head;
+        let mut dummy = Box::new(ListNode { val: 0, next: head });
         let mut prev = &mut dummy;
 
-        while prev.next.is_some() && prev.next.as_ref().unwrap().next.is_some() {
-            let mut n2 = prev.next.as_mut().unwrap().next.take().unwrap();
-            let n1 = prev.next.take().unwrap();
-
-            prev.next = Some(n2);
-            n2.next = Some(n1);
-            // n1 already points to the tail of the remaining list
-
-            prev = &mut n2.next.as_mut().unwrap().next;  // advance past the pair
-            // (the Rust borrow gymnastics mirror the 4 pointer rewires)
+        while let Some(mut n1) = prev.next.take() {
+            if let Some(mut n2) = n1.next.take() {
+                n1.next = n2.next.take();
+                n2.next = Some(n1);
+                prev.next = Some(n2);
+                prev = prev.next.as_mut().unwrap().next.as_mut().unwrap();
+            } else {
+                prev.next = Some(n1);
+                break;
+            }
         }
         dummy.next
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `head = 1 → 2 → 3 → 4`.
+**Input:** `head = 1 -> 2 -> 3 -> 4 -> null`.
 
 ```
-dummy -> 1 -> 2 -> 3 -> 4.  prev = dummy
-pair (1,2): prev.next = 2.  1.next = 3.  2.next = 1.  list: dummy -> 2 -> 1 -> 3 -> 4.  prev = 1
-pair (3,4): prev.next = 4.  3.next = null.  4.next = 3.  list: dummy -> 2 -> 1 -> 4 -> 3.  prev = 3
-prev.next == null -> stop.
+Initial:   dummy -> 1 -> 2 -> 3 -> 4 -> null,  prev = dummy
+Pair (1,2): prev.next = 2, 1.next = 3, 2.next = 1
+            list: dummy -> 2 -> 1 -> 3 -> 4 -> null,  prev = 1
+Pair (3,4): prev.next = 4, 3.next = null, 4.next = 3
+            list: dummy -> 2 -> 1 -> 4 -> 3 -> null,  prev = 3
+Stop:       prev.next == null
 
-Output: 2 -> 1 -> 4 -> 3 ✓
+Output:    2 -> 1 -> 4 -> 3 -> null
 ```
 
-The four rewires per pair are the entire algorithm: `prev.next` adopts the second node, `node1.next` skips to the next pair's start, `node2.next` closes the swap. `prev` advancing to `node1` positions it *before* the next pair. Odd length `[1,2,3]`: the `(1,2)` swap leaves 3 dangling correctly → `[2,1,3]`.
+Each iteration performs the exact same pointer updates: `prev.next` adopts `node2`, `node1.next` links to the start of the remaining suffix, `node2.next` points back to `node1`, and `prev` advances to `node1` to sit directly before the next pair. On an odd-length list such as `[1,2,3]`, swapping `(1,2)` leaves `prev = 1` with `prev.next = 3` and `prev.next.next = null`, terminating the loop cleanly with `[2,1,3]`.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** Each node is visited once in a single linear traversal:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Dummy + pointers:
+**Space.** Only the sentinel node and a constant number of local pointers are allocated:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Reverse Nodes In K Groups** ([4.12](reverse-nodes-in-k-groups.md)) — the generalization: reverse every k-block.
-- **Reverse Linked List** ([4.1](reverse-linked-list.md)) — the reversal engine each pair performs.
-- **Interview follow-up:** "Why is `node1.next = node2.next` before `node2.next = node1`?" The order matters: once `node2.next = node1` executes, the pointer to the next pair is *lost* (node2 no longer points at it). The save (`node1.next = node2.next`) must happen first — the [4.1](reverse-linked-list.md) next-save discipline.
+- **Reverse Nodes in $k$-Groups ([4.12](reverse-nodes-in-k-groups.md)):** Generalizes adjacent pair swapping to arbitrary block sizes $k \ge 2$.
+- **Reverse Linked List ([4.1](reverse-linked-list.md)):** Supplies the core pointer-reversal operation executed on each two-node block.
+- **Ordering of pointer assignments:** Assigning `node1.next = node2.next` before `node2.next = node1` is mandatory because overwriting `node2.next` first would discard the only reference to the remaining suffix of the list. Preserving the successor link prior to reversing an edge is the same invariant established in [4.1](reverse-linked-list.md).

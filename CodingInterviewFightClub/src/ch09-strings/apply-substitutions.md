@@ -5,9 +5,9 @@
 
 ## The Problem
 
-You have `replacements = [[key, value], ...]` where each `value` may contain placeholders of the form `%X%` referring to *other* keys. The final `text` may also contain placeholders. Substitute every placeholder with its key's value, **recursively resolving dependencies** — a value may itself contain placeholders that must be expanded first.
+Given a list of replacement rules `replacements = [[key, value], ...]` and a target string `text`, where each `value` and `text` may contain placeholders of the form `%X%` referring to keys in `replacements`, substitute every placeholder with its fully resolved value. Because a key's value may reference other keys, dependencies must be resolved transitively before producing the final output.
 
-- Constraints: replacement count and string lengths up to $10^5$; placeholders are single characters `%A%`, `%B%`, ...
+- Constraints: Replacement count and string lengths up to $10^5$; placeholders consist of single characters enclosed by percent signs (`%A%`, `%B%`, and so on).
 
 ## Examples
 
@@ -15,27 +15,51 @@ You have `replacements = [[key, value], ...]` where each `value` may contain pla
 replacements = [["A", "abc%B%"], ["B", "xy"]], text = "%A%"
 -> "abcxy"   (A expands to "abc%B%", then %B% expands to "xy")
 
-replacements = [["X", "%Y%z"], ["Y", "w%X%"]], text = "%X%"   (cycle!)
--> dependency cycle: X needs Y, Y needs X — no valid full expansion.
+replacements = [["X", "%Y%z"], ["Y", "w%X%"]], text = "%X%"   (cycle)
+-> dependency cycle: X needs Y, Y needs X (no valid full expansion).
 ```
 
-## Intuition — this is a dependency graph; resolve it in topological order
+<figure>
+<img src="../figures/ch09_apply_substitutions.svg" alt="Apply Substitutions diagram"/>
+</figure>
 
-The naive fix is to keep substituting until nothing changes — but a *cycle* of dependencies (A needs B, B needs A) makes that loop forever. The right frame:
+## Intuition: Dependency Graph Resolution in Topological Order
 
-> Each key is a **node**; a placeholder `%D%` inside key `K`'s value is an **edge** `D → K` ("D must be resolved before K"). Resolving every key correctly = processing keys in **topological order** — and a cycle shows up as keys that never reach in-degree 0 (see Kahn's algorithm, [6.3](../ch06-graphs/course-schedule-ii.md)).
+A direct iterative strategy repeatedly scans `text` and substitutes `%X%` with `map[X]` until a full pass produces no changes. This baseline suffers from two fundamental defects. First, on a linear dependency chain of depth $d$ (`A -> B -> ... -> Z`), each pass resolves only one layer, requiring $O(d \cdot L)$ work where $L$ is the expanded text length. Second, if any cyclic dependency exists (such as `X` referencing `%Y%` and `Y` referencing `%X%`), the convergence loop never terminates.
 
-Once every key's value is fully resolved (all its `%D%`s replaced with *already-resolved* expansions), the final `text` is a simple one-pass substitution — no recursion needed, because the values are already "flat".
+Modeling the replacement rules as a directed dependency graph $G = (V, E)$ resolves both ordering and cycle detection simultaneously. Each replacement key is a vertex, and every placeholder `%D%` inside key `K`'s template adds a directed edge `D -> K` ("`D` must be fully expanded before `K`"). Processing vertices in **topological order** via Kahn's algorithm ([Course Schedule II](../ch06-graphs/course-schedule-ii.md)) guarantees that whenever key `K` is dequeued (`inDegree[K] == 0`), every dependency `%D%` inside `K`'s template already holds its final, placeholder-free expansion. Flattening `K` therefore takes one linear scan, and once all acyclic keys are flattened, resolving `text` requires a single non-recursive pass.
 
-**Why is topological order the correct resolution order?** A placeholder inside a value must be replaced by that key's *final* value — which is only known after its own placeholders are gone. So "resolve the dependencies first, then the dependents" is exactly Kahn's algorithm: repeatedly process keys with no unresolved dependencies left, then decrement the in-degrees of the keys that depend on them.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Cycle detection falls out for free.** Keys trapped in a cycle never reach in-degree 0, so they're never processed — their values stay unresolved, and the final text keeps their placeholders verbatim (or you can flag it). One algorithm, two answers.
+Constructing edges `D -> K` for each placeholder `%D%` in `K`'s value and running Kahn's topological sort guarantees that every key is flattened exactly once after all its dependencies are resolved, reducing final `text` substitution to a single linear pass while isolating cyclic keys with non-zero residual in-degree.
 
-## Approach 1 — Iterate-until-stable substitution (too slow, loops forever on cycles)
+</div>
 
-Keep scanning `text` and replacing `%X%` with `map[X]` until a pass changes nothing. Works on acyclic inputs but is O(n · depth) and diverges on cycles — no detection.
+<div class="callout warn">
+<span class="label">Warning</span>
 
-## Approach 2 — Dependency graph + Kahn's topological sort (the repo's version, optimal)
+If a key's value references the same dependency `%D%` multiple times (for example, `A = "%B%-%B%"`), each occurrence increments `inDegree[A]` and adds an edge `B -> A`. Decrementing `inDegree[A]` once per edge in `adjList[B]` preserves exact accounting; deduplicating edges without deduplicating in-degree increments (or vice versa) causes `inDegree[A]` to remain positive and stalls resolution.
+
+</div>
+
+Tracing `replacements = [["A", "abc%B%"], ["B", "%C%y"], ["C", "x"]]` with `text = "%A%_%B%"` shows the in-degree countdown and bottom-up flattening before the final pass:
+
+| Phase / Step | Dequeued Key | Template Before | Resolved Value Stored in `map` | Updated `inDegree` | Queue After Step |
+|---|---|---|---|---|---|
+| Graph Build | None | `A:"abc%B%"`, `B:"%C%y"`, `C:"x"` | Edges `C->B`, `B->A` | `A:1, B:1, C:0` | `[C]` |
+| Pop 1 | `C` | `"x"` | `map[C] = "x"` | `A:1, B:0, C:0` | `[B]` |
+| Pop 2 | `B` | `"%C%y"` | `map[B] = "xy"` | `A:0, B:0, C:0` | `[A]` |
+| Pop 3 | `A` | `"abc%B%"` | `map[A] = "abcxy"` | `A:0, B:0, C:0` | `[]` |
+| Final Pass | `text` | `"%A%_%B%"` | `"abcxy_xy"` | None | Done |
+
+Any key participating in or reachable from a dependency cycle never drops to in-degree `0` and is never dequeued, so cyclic placeholders cannot trigger infinite expansion.
+
+## Approach 1: Repeated Substitution Until Convergence
+
+Scanning `text` and replacing `%X%` with `map[X]` until a full pass makes no changes works for shallow acyclic graphs, but it incurs $O(n \cdot d)$ time where $d$ is the maximum dependency depth and fails to terminate when cycles are present.
+
+## Approach 2: Dependency Graph and Kahn's Topological Sort (Reference Implementation, Optimal)
 
 ```kotlin
 import java.util.*
@@ -225,19 +249,19 @@ class ApplySubstitutions {
 }
 ```
 
-## Reading the code — what's actually happening
+## Implementation Walkthrough
 
-The code is three phases; keep them separate in your head:
+The algorithm separates cleanly into three sequential phases:
 
-1. **Graph construction.** The first `while` loop scans every replacement value for `%D%` patterns. Each hit records `adjList[D] += key` (a *reverse* edge: "key depends on D") and bumps `inDegree[key]`. Keys with no dependencies get in-degree 0. This is exactly the `prereq -> course` edge convention from [6.3](../ch06-graphs/course-schedule-ii.md), mirrored.
-2. **Kahn's resolution.** The queue starts with all in-degree-0 keys. When a key `node` is dequeued, **all of its dependencies are already resolved** (that's the topological invariant!), so we can flatten its value with a placeholder scan — every `%D%` becomes `map[D]`, which is final. After flattening, we decrement the in-degree of every key that *depends on* `node`; the moment one reaches 0, it's unblocked and joins the queue.
-3. **Final text pass.** After the queue drains, every *acyclic* key holds a flat string. The last function scans `text` once, replacing placeholders from the now-final map. Keys stuck in a cycle never entered the queue, so `map[key]` still holds `%D%`-laden text — the fallback `map[depKey] ?: "%$depKey%"` handles unknown/cyclic references without crashing.
+1. **Graph construction.** The first loop scans every replacement value for `%D%` patterns. Each match records a directed edge `adjList[D] += key` (indicating that `key` depends on `D`) and increments `inDegree[key]`. Keys with no placeholders start with in-degree 0, following the same prerequisite-to-dependent convention as [Course Schedule II](../ch06-graphs/course-schedule-ii.md).
+2. **Kahn's resolution pass.** The queue is initialized with all keys of in-degree 0. When a key `node` is dequeued, all of its dependencies have already been resolved by the topological invariant. Scanning `map[node]` replaces every `%D%` with the finalized string `map[D]`. Afterward, the algorithm decrements `inDegree[dependent]` for every neighbor in `adjList[node]` and enqueues any key whose in-degree reaches 0.
+3. **Final text substitution.** Once the queue empties, every acyclic key maps to a flat string containing no placeholders. A single linear pass over `text` substitutes each `%K%` from `map`, falling back to the literal placeholder `%K%` for undefined or cyclic keys.
 
-**Why the `string/ApplySubstitutions.kt` variant exists:** it's the *recursive* version — `resolve` keeps calling itself while the result changes. That's correct for acyclic inputs and much shorter, but it can't detect cycles and can recurse deeply. The topological version is the "interview-grade" answer: linear time, explicit cycle handling, and it demonstrates that you recognize a dependency graph when you see one.
+**Comparison with the recursive variant (`string/ApplySubstitutions.kt`).** The recursive implementation repeatedly expands placeholders until the string stabilizes. While concise for acyclic inputs, it can recurse deeply and lacks cycle detection. Topological resolution guarantees deterministic execution order and exposes dependency cycles directly.
 
-## Dry run
+## Dry Run
 
-**Input:** `replacements = [["A", "abc%B%"], ["B", "xy"]], text = "%A%"`.
+**Input:** `replacements = [["A", "abc%B%"], ["B", "xy"]]`, `text = "%A%"`.
 
 ```
 Graph build:
@@ -254,25 +278,25 @@ Final text "%A%": one placeholder -> map[A] = "abcxy"
 Output: "abcxy" ✓
 ```
 
-A cycle case: `[["X","%Y%z"],["Y","w%X%"]]`. Both get in-degree 1, the queue is empty, nothing is processed, and `text = "%X%"` resolves to `"%X%"` (unchanged) — the cycle is visible as "keys never processed".
+For a cyclic input such as `[["X", "%Y%z"], ["Y", "w%X%"]]`, both `X` and `Y` receive in-degree 1. The queue starts empty, no vertex is processed, and `text = "%X%"` remains unresolved, revealing the cycle through the non-zero residual in-degrees.
 
 ## Complexity
 
-**Time.** Each placeholder is scanned a constant number of times total: O(total length of all values + length of text).
+**Time.** Each placeholder and character in the unexpanded rules and target text is scanned a constant number of times (assuming total expanded size does not blow up exponentially):
 
 $$
 T(n) = O\left(\sum |value_i| + |text|\right)
 $$
 
-**Space.** The graph and maps:
+**Space.** Storing the adjacency list, in-degree table, and resolved value map:
 
 $$
 S(n) = O\left(\sum |value_i|\right)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Course Schedule / Course Schedule II** ([6.3](../ch06-graphs/course-schedule-ii.md)) — the identical engine: Kahn's algorithm over a dependency graph. This page is that problem with string "courses" and a flattening step on top.
-- **Iterate-until-stable substitution** — the recursive sibling in `string/ApplySubstitutions.kt`: simpler, no cycle detection. Mention both in an interview and say *why* you'd pick the topological version at scale.
-- **Expression DAGs / build systems** — "make"-style tools resolve targets from sources in dependency order; the same Kahn's pass is what `tsc --build`-style tools use to order compilations.
-- **Interview follow-up:** "What if a cycle exists?" Kahn's leaves cycle keys at in-degree > 0 — count the unprocessed keys or check the queue drained fully. That single check turns this into cycle detection, exactly like Course Schedule.
+- **Course Schedule / Course Schedule II** ([6.3](../ch06-graphs/course-schedule-ii.md)): Uses the same Kahn's topological sort engine without the string-flattening step.
+- **Iterate-until-stable substitution** (`string/ApplySubstitutions.kt`): A shorter recursive alternative suitable only when the input is guaranteed to be acyclic and shallow.
+- **Build systems and expression DAGs**: Dependency managers and compilers such as `make` and `tsc --build` use topological sorting to schedule target compilation in dependency order.
+- **Interview follow-up:** "How should cycles be reported explicitly?" Track the number of vertices dequeued during Kahn's pass. If that count is strictly less than the number of distinct keys, at least one cycle exists and the algorithm can return an error or throw an exception.

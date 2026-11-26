@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Like [6.1](word-ladder.md), but return **ALL shortest transformation sequences** from `beginWord` to `endWord` (one letter changed per step, intermediates in `wordList`).
+As in [6.1](word-ladder.md), given `beginWord`, `endWord`, and a dictionary `wordList`, return all shortest transformation sequences from `beginWord` to `endWord` such that adjacent words differ by exactly one character and every transformed word belongs to `wordList`. Return an empty list if no valid transformation sequence exists.
 
-- Constraints: $1 \le$ wordList ≤ 500; words same length.
+- Constraints: $1 \le \lvert \text{wordList} \rvert \le 500$; all words share the same length $L$.
 
 ## Examples
 
@@ -18,22 +18,52 @@ Output: [["hit","hot","dot","dog","cog"],
          ["hit","hot","lot","log","cog"]]
 ```
 
-## Intuition — BFS gives the *distances*, DFS over the distance-decreasing edges gives the *paths*
+<figure>
+<img src="../figures/ch06_word_ladder_ii.svg" alt="Word Ladder II diagram"/>
+</figure>
 
-Two problems hide in one: (1) how long is the shortest path? (2) what are all the paths of that length? The clean separation:
+## Intuition: Shortest-Path DAG Construction via BFS Followed by DFS Enumeration
 
-1. **BFS from `endWord`** (or begin) computes `distMap[word]` = shortest distance from the end — while also **pruning the graph** to only the edges that can appear on a shortest path (the repo's `buildPrunedGraph`).
-2. **DFS from `beginWord`**, moving only to neighbors with `dist = currentDist - 1` (strictly *closer to the end*), appending each word to the path. Every path that reaches `endWord` is shortest by construction — the distance monotonicity guarantees it.
+Extending single-path BFS by storing full partial transformation sequences `List<String>` directly inside the BFS queue fails on branching dictionaries. When a shortest-path graph contains $k$ layers with two valid successors per word, $2^k$ overlapping shortest paths share the same intermediate vertices; cloning a path list at every frontier expansion causes exponential memory growth inside the queue and forces repeated neighbor generation for shared words.
 
-**Why DFS on the pruned graph and not BFS-backtracking?** BFS would revisit whole layers; the distance-decreasing DFS walks *each valid path once*. The repo's `getNeighbors` generates the 26-letter mutations and keeps only those in the word set — the same [6.1](word-ladder.md) neighbor machinery, reused for both phases.
+Every shortest transformation sequence of length $D$ from `beginWord` to `endWord` traverses exclusively edges $(u, v)$ whose endpoints satisfy strict distance monotonicity: $\text{dist}(v) = \text{dist}(u) + 1$ in forward BFS from `beginWord`, or $\text{dist}(u) = \text{dist}(v) + 1$ in backward BFS from `endWord`. Restricting the implicit word graph of [6.1](word-ladder.md) to these strictly distance-monotone edges induces a compact shortest-path directed acyclic graph (DAG) $G_{\text{SP}}$ with at most $O(n)$ vertices. Every directed path from `beginWord` to `endWord` in $G_{\text{SP}}$ has exact length $D$, and every optimal transformation sequence in the dictionary is represented in $G_{\text{SP}}$.
 
-**Why is `foundEnd` tracked?** If BFS never reaches `endWord`, the DFS would walk forever — the pruned graph's `foundEnd` flag short-circuits to `[]` before any path search.
+Separating BFS from DFS exploits this invariant in two phases:
 
-## Approach 1 — BFS storing full paths (memory explosion)
+1. **Phase 1 (BFS Shortest-Path DAG Construction):** Expand level by level using $O(26 \cdot L)$ implicit single-character mutations against a hash set, recording shortest distances and retaining only edges that move strictly closer to the target.
+2. **Phase 2 (DFS Backtracking Enumeration):** Traverse the pruned DAG from source to target, collecting every completed path. Because every edge reduces remaining distance by $1$, no non-optimal branch is ever explored.
 
-Queue of *paths* instead of words: every path is copied at every step — exponential memory on dense graphs.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — BFS distances + DFS reconstruction (the repo's clean version, optimal)
+Decoupling BFS (to compute shortest distances and build a distance-monotone DAG) from DFS (to enumerate paths over that DAG) eliminates exponential path cloning in the BFS queue while guaranteeing that every completed DFS path has minimum length.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Standard first-visit-only BFS marking discards tied shortest paths. Whenever two distinct words at depth $d$ transition to the same word `next` at depth $d + 1$, the second discovery must still record the DAG edge without re-enqueueing `next` (the same-level admission condition `distance[next] == currDist + 1` in the forward-BFS variant). In addition, `beginWord` is not required to appear in `wordList`, so backward-BFS implementations must ensure `beginWord` is recognized as a valid neighbor when expanding from `endWord`.
+
+</div>
+
+Tracing `beginWord = "hit"`, `endWord = "cog"`, `wordList = ["hot","dot","dog","lot","log","cog"]` under forward BFS with same-level predecessor admission shows how both tied branches are preserved in the DAG:
+
+| BFS Level | Frontier Words | Admitted Predecessor Edges (`next -> curr`) | Distance Map Additions |
+|---|---|---|---|
+| `0` | `hit` | None | `hit: 0` |
+| `1` | `hot` | `hot -> [hit]` | `hot: 1` |
+| `2` | `dot`, `lot` | `dot -> [hot]`, `lot -> [hot]` | `dot: 2, lot: 2` |
+| `3` | `dog`, `log` | `dog -> [dot]`, `log -> [lot]` | `dog: 3, log: 3` |
+| `4` | `cog` | `cog -> [dog, log]` (both admitted at `dist = 4`) | `cog: 4`, `found = true` |
+
+Backtracking from `cog` to `hit` over the resulting predecessor DAG enumerates both shortest sequences (`["hit","hot","dot","dog","cog"]` and `["hit","hot","lot","log","cog"]`) without visiting any dead-end or non-optimal vertex. Tracking a `foundEnd` flag during BFS allows immediate termination with an empty list whenever the target is unreachable.
+
+## Approach 1: Full-Path BFS Queue (Memory-Intensive Baseline)
+
+Storing entire partial paths `List<String>` directly inside the BFS queue produces every shortest path in one pass, but cloning a path list at every edge expansion causes exponential memory growth on graphs with many overlapping shortest paths.
+
+## Approach 2: BFS Shortest-Path DAG with DFS Reconstruction (Optimal)
 
 ```kotlin
 class WordLadder_II_clean {
@@ -246,20 +276,20 @@ impl Solution {
 }
 ```
 
-> **Sources:** [`src/main/kotlin/graph/WordLadder_II_FinalCutPro.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/graph/WordLadder_II_FinalCutPro.kt) · `WordLadder_II.kt` · `WordLadder_II_clean.kt` (the [6.13](../ch06-graphs/word-ladder-ii.md) page documents the clean one)
-> **Pattern:** variant gallery — forward vs backward BFS
+> **Sources:** [`src/main/kotlin/graph/WordLadder_II_FinalCutPro.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/graph/WordLadder_II_FinalCutPro.kt) · `WordLadder_II.kt` · `WordLadder_II_clean.kt`
+> **Pattern:** Variant comparison (forward versus backward BFS)
 
-### The family map
+### Comparison of Implementation Variants
 
-| File | BFS direction | Path reconstruction |
+| File | BFS Direction | Path Reconstruction |
 |---|---|---|
-| `WordLadder_II_clean.kt` | **from the end** (distances from `endWord`) | DFS over edges built toward the end |
-| `WordLadder_II_FinalCutPro.kt` | **from the begin** (distances from `beginWord`) | DFS over edges built toward... also built during BFS |
-| `WordLadder_II.kt` | forward, full-path BFS | paths stored in the queue (memory-heavy) |
+| `WordLadder_II_clean.kt` | Backward from `endWord` (distances to `endWord`) | Forward DFS over edges directed toward `endWord` |
+| `WordLadder_II_FinalCutPro.kt` | Forward from `beginWord` (distances from `beginWord`) | Backward DFS over predecessor edges built during BFS |
+| `WordLadder_II.kt` | Forward full-path BFS | Partial paths cloned and stored directly in the queue |
 
-### The star: `WordLadder_II_FinalCutPro.kt`
+### Forward BFS with Same-Level Predecessor Admission (`WordLadder_II_FinalCutPro.kt`)
 
-The forward version with a subtle adjacency rule — it adds edge `next → curr` *even when `next` was already visited at the same distance*, which is what keeps *all* shortest paths (not just one):
+The forward-BFS variant constructs a predecessor DAG during level-order traversal from `beginWord`. Its key relaxation rule records the predecessor edge `next -> curr` whenever `next` is unvisited or was previously discovered at the exact same depth `currDist + 1`, preserving all tied shortest paths rather than a single arbitrary branch:
 
 ```kotlin
 class WordLadder_II_FinalCutPro {
@@ -326,16 +356,16 @@ class WordLadder_II_FinalCutPro {
 }
 ```
 
-**What makes it cool — and correct:**
+Four structural invariants ensure correctness in this forward-BFS implementation:
 
-- **`distance[next] == null || distance[next] == currDist + 1`** — the second disjunct is the whole point. It admits a word into the adjacency even if *another* BFS branch already reached it at the same distance. That's what produces *both* `hit→hot→dot→dog→cog` and `hit→hot→lot→log→cog` — a plain "only first visit" BFS would drop the second branch.
-- **The edge direction is `next → curr`** (the predecessor) — so the DFS runs *backward from `endWord`* and the final `path.reversed()` restores the forward order. Same post-order discipline as [6.13](../ch06-graphs/word-ladder-ii.md)'s backward-BFS, mirrored.
-- **`found` gates the DFS** — no reconstruction when the target is unreachable.
-- **The `repeat(queue.size)` fence** — each BFS level is one distance; the `!found` loop guard stops the moment `endWord` is discovered at its shortest depth.
+- **Same-Level Admission (`distance[next] == null || distance[next] == currDist + 1`):** The second disjunct permits recording a predecessor edge even when another BFS branch has already discovered `next` at the same depth. This preserves both `hit -> hot -> dot -> dog -> cog` and `hit -> hot -> lot -> log -> cog`, whereas a strict first-visit-only check would discard the second branch.
+- **Predecessor Edge Orientation (`next -> curr`):** Recording edges from each word back to its shortest-path predecessors allows DFS to begin at `endWord` and walk strictly backward to `beginWord`, avoiding dead-end branches that never reach `endWord`. Reversing each completed path restores the forward transformation order.
+- **Reachability Guard (`found`):** Backtracking executes only when `endWord` was reached during BFS, avoiding unnecessary traversal on disconnected inputs.
+- **Level-Boundary Termination (`repeat(queue.size)` with `!found`):** Processing one complete BFS frontier per iteration guarantees that all predecessors at the shortest depth of `endWord` are collected before the outer loop halts.
 
-### The contrast: `WordLadder_II.kt` (paths in the queue)
+### Contrast with Queue-of-Paths BFS (`WordLadder_II.kt`)
 
-The naive (and memory-explosive) version stores *paths* in the BFS queue — every level multiplies the copies:
+The baseline variant stores complete partial paths inside the BFS queue, duplicating path lists at every branching step:
 
 ```kotlin
 // sketch of the memory-heavy shape (WordLadder_II.kt)
@@ -344,9 +374,9 @@ The naive (and memory-explosive) version stores *paths* in the BFS queue — eve
 // per level, which is why the adjacency versions above exist.
 ```
 
-The three files together are the classic interview progression: naive-path-BFS → correct-but-heavy → adjacency + reconstruction. If an interviewer asks "your BFS stores too much — how do we fix it?", the answer is the `FinalCutPro` refactor: BFS builds the *graph*, DFS walks it.
+Together, the three implementations illustrate a standard algorithmic refinement: replacing path-cloning BFS with a two-phase architecture in which BFS constructs the shortest-path DAG and DFS enumerates paths over that compact representation.
 
-### Dry run
+### Dry Run (Forward BFS Variant)
 
 **Input:** `beginWord = "hit"`, `endWord = "cog"`, `wordList = [hot,dot,dog,lot,log,cog]`.
 
@@ -364,10 +394,9 @@ DFS from cog: cog -> dog -> dot -> hot -> hit  = [hit,hot,dot,dog,cog] ✓
              cog -> log -> lot -> hot -> hit  = [hit,hot,lot,log,cog] ✓
 ```
 
-The `== currDist + 1` admission at `cog` is the crux: `dog` reaches it first (creating `adj[cog]+=dog`), and `log` reaches it *at the same distance* (creating `adj[cog]+=log`) — without that clause, the second shortest path would silently vanish.
+The same-level admission condition `distance[next] == currDist + 1` is decisive at `cog`: `dog` reaches `cog` first and adds `dog` to `adj[cog]`, and `log` subsequently reaches `cog` at the identical distance `4` and adds `log` to `adj[cog]`. Without that second clause, the second shortest path would be omitted.
 
-
-## Dry run
+## Dry Run (Backward BFS Variant)
 
 **Input:** `beginWord = "hit"`, `endWord = "cog"`, `wordList = ["hot","dot","dog","lot","log","cog"]`.
 
@@ -387,24 +416,24 @@ DFS from "hit":
 Output: both shortest sequences (length 5) ✓
 ```
 
-The distance monotonicity is the guarantee: every DFS edge moves from distance `d` to `d - 1` toward `cog`, so any path that lands on `cog` has length exactly 4 — shortest by construction. The same word is reachable via `dot` and `lot` (both dist 2 from `hot`), which is what forks the two answers.
+Strict distance monotonicity guarantees optimality: every edge in the pruned DAG transitions from distance `d` to `d - 1` toward `cog`, ensuring that every completed DFS path has exact edge length 4. Because `hot` has shortest-path edges to both `dot` and `lot` (each at distance 2 from `cog`), the DFS branches cleanly into both optimal sequences.
 
 ## Complexity
 
-**Time.** BFS over neighbors + DFS over paths:
+**Time Complexity.** Let $n$ be the number of words, $L$ the word length, and $P$ the number of shortest paths returned. BFS expands each word once in $O(26 \cdot L)$ time per word, and DFS visits each output path of length at most $n$:
 
 $$
-T(n, L) = O(26 \cdot L \cdot n + \text{paths})
+T(n, L) = O(26 \cdot L \cdot n + \text{paths} \cdot L)
 $$
 
-**Space.** dist, graph, and the recursion:
+**Space Complexity.** Storing the distance map, pruned adjacency structure, recursion stack, and output paths requires:
 
 $$
-S = O(n \cdot L + \text{paths} \cdot L)
+S(n, L) = O(n \cdot L + \text{paths} \cdot L)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Word Ladder** ([6.1](word-ladder.md)) — the distance-only version: same BFS, no reconstruction.
-- **Minimum Genetic Mutations** (`graph/MinimumGeneticMutations.kt`) — the same one-char-diff BFS over 4-letter genes.
-- **Interview follow-up:** "Why BFS from the *end*?" Either direction works for distances; building `graph` as "edges toward the end" makes the DFS's distance check implicit — each node's stored neighbors are *already* the closer ones. That's the pruned-graph trick that keeps path search linear in the output size.
+- **Word Ladder ([6.1](word-ladder.md)):** Computes only the length of the shortest transformation sequence using a single BFS pass without constructing a predecessor DAG or running DFS reconstruction.
+- **Minimum Genetic Mutations (`graph/MinimumGeneticMutations.kt`):** Applies the identical single-character-mutation BFS over a 4-character alphabet (`A`, `C`, `G`, `T`).
+- **Direction of BFS:** Running BFS backward from `endWord` builds directed edges pointing toward `endWord`, allowing forward DFS from `beginWord` without reversing completed paths. Running BFS forward from `beginWord` builds predecessor edges pointing back toward `beginWord`, allowing backward DFS from `endWord` that never explores dead-end branches unreachable from the target. In either direction, admitting same-distance edges during BFS is required to capture all tied shortest paths.

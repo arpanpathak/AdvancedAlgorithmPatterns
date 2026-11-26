@@ -1,13 +1,13 @@
 # 13.1 Implement Trie (Prefix Tree)
 
-> **Source:** [`src/main/kotlin/trie/AbstractTrie.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/trie/AbstractTrie.kt) (the repo's minimal version; the full `Trie` class lives in `SearchSuggestionSystem.kt`)
+> **Source:** [`src/main/kotlin/trie/AbstractTrie.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/trie/AbstractTrie.kt) (the minimal repository version; the full `Trie` class appears in `SearchSuggestionSystem.kt`)
 > **Pattern:** insert / search / startsWith · **Core page**
 
 ## The Problem
 
-Implement a trie with three operations: `insert(word)`, `search(word)` (exact), and `startsWith(prefix)` (any word with that prefix).
+Implement a trie supporting three operations: `insert(word)`, `search(word)` (exact membership), and `startsWith(prefix)` (prefix membership for any stored word).
 
-- Constraints: up to $3 \times 10^4$ operations; lowercase letters; word length ≤ 10.
+- Constraints: up to $3 \times 10^4$ operations; lowercase English letters; word length $\le 10$.
 
 ## Examples
 
@@ -21,24 +21,54 @@ trie.insert("app");
 trie.search("app");      -> true
 ```
 
-## Intuition — a tree whose edges are characters
+<figure>
+<img src="../figures/ch13_implement_trie.svg" alt="Implement Trie (Prefix Tree) diagram"/>
+</figure>
 
-Each node holds a `children` map and an `isWord` flag. A word is a path: insert walks (creating as needed) and marks the final node; search walks and returns the final node's `isWord`; `startsWith` walks and returns "did the walk survive?" — **without** the `isWord` check.
+## Intuition: A Tree Whose Edges Are Characters
 
-The one-line distinctions to internalize:
+A hash set evaluates exact membership in $O(L)$ expected time by hashing the full string, yet it cannot answer prefix queries (`startsWith`) without scanning all $n$ stored words in $O(n \cdot L)$ time. Materializing a second hash set containing every prefix of every inserted word restores $O(L)$ prefix lookup, but inflates insertion cost to $O(L^2)$ time and $O(n \cdot L^2)$ space because each word of length $L$ generates $L$ distinct prefix strings.
 
-- **search vs startsWith**: search ends with `?.isWord ?: false`; startsWith ends with `node != null`. The flag is literally the only difference.
-- **The "`app` after inserting `apple`" case**: `search("app")` must be `false` — the node exists (it's a prefix of `apple`) but `isWord` is false. This is *the* test case for the flag.
+A **trie** (prefix tree) eliminates both bottlenecks by factoring common prefixes into a single rooted tree. Each directed edge carries one character from the alphabet, and each node represents the exact prefix spelled along the unique path from the root to that node. Every node stores two fields: a `children` transition table and a boolean `isWord` terminator flag.
 
-**Why use a `Map` for children?** The repo stores `children = mutableMapOf<Char, TrieNode>()` — sparse-friendly. (An array of 26 slots is the denser alternative; see the [primer](pattern-primer.md).)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**The fold style:** the repo's `insert` uses `word.fold(root) { curr, char -> curr.children.getOrPut(char) { TrieNode() } }.isWord = true` — walking and creating in one expression, returning the final node. Elegant; the explicit-loop version below is the same thing spelled out.
+Every root-to-node path encodes a prefix once regardless of how many stored words share it. Exact lookup (`search`) and prefix lookup (`startsWith`) execute the identical $O(L)$ edge traversal; the boolean flag `isWord` at the terminal node is the sole distinction between exact word membership (`node != null && node.isWord`) and prefix membership (`node != null`).
 
-## Approach 1 — Hash set of words + set of prefixes
+</div>
 
-Insert every word *and* every prefix into two sets: `startsWith` is O(1), but insert becomes $O(L^2)$ and space explodes. The trie does the same job with shared prefixes stored once.
+<figure>
+<img src="../figures/ch13_implement_trie_trace.svg" alt="Implement Trie Prefix Sharing and Terminator Invariant"/>
+</figure>
 
-## Approach 2 — The trie (the repo's version, optimal)
+The state progression below traces the example sequence, showing how node allocation and the `isWord` flag evolve step by step:
+
+| Step | Operation | Path Traversed | Nodes Allocated | Terminal `isWord` | Return Value |
+|------|-----------|----------------|-----------------|-------------------|--------------|
+| `1` | `insert("apple")` | `root -> a -> p -> p -> l -> e` | `5` (`a, p, p, l, e`) | `e.isWord = true` | `void` |
+| `2` | `search("apple")` | `root -> a -> p -> p -> l -> e` | `0` | `true` | `true` |
+| `3` | `search("app")` | `root -> a -> p -> p` | `0` | `false` | `false` |
+| `4` | `startsWith("app")` | `root -> a -> p -> p` | `0` | (not checked) | `true` |
+| `5` | `insert("app")` | `root -> a -> p -> p` | `0` (path reused) | `p.isWord = true` | `void` |
+| `6` | `search("app")` | `root -> a -> p -> p` | `0` | `true` | `true` |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+Conflating node existence with word membership causes `search("app")` to return `true` immediately after `insert("apple")`. Similarly, inserting `"app"` after `"apple"` must preserve the existing outgoing `'l'` edge on the second `'p'` node; overwriting the node instead of setting `isWord = true` in place severs `"apple"` from the trie.
+
+</div>
+
+**Why use a `Map` for children?** The repository defines `children = mutableMapOf<Char, TrieNode>()` (or `TreeMap` when sorted iteration is needed), which avoids allocating unused slots for sparse alphabets. A fixed 26-element array is the denser alternative for lowercase English strings (see the [pattern primer](pattern-primer.md)).
+
+**The fold formulation:** In `AbstractTrie`, `insert` is written as `word.fold(root) { curr, char -> curr.children.getOrPut(char) { TrieNode() } }.isWord = true`, which traverses and allocates nodes in a single expression and returns the final node. The explicit loop below implements the identical traversal.
+
+## Approach 1: Hash Set of Words and Hash Set of Prefixes
+
+Inserting every word into a word set and every prefix of every word into a prefix set yields $O(1)$ `startsWith` queries, but raises insertion time to $O(L^2)$ and substantially increases memory consumption. A trie achieves $O(L)$ insertion and lookup while storing shared prefixes once.
+
+## Approach 2: Prefix Tree (Repository Version, Optimal)
 
 ```kotlin
 class Trie {
@@ -112,7 +142,7 @@ public class Trie {
      */
     public boolean search(String word) {
         TrieNode node = walk(word);
-        return node != null && node.isWord;                  // exists as a WORD
+        return node != null && node.isWord;                  // exists as a word
     }
 
     /**
@@ -173,7 +203,7 @@ public:
      */
     bool search(std::string word) {
         Node* node = walk(word);
-        return node && node->isWord;                         // exists as a WORD
+        return node && node->isWord;                         // exists as a word
     }
 
     /**
@@ -208,7 +238,7 @@ class Trie:
 
     def search(self, word: str) -> bool:
         node = self._walk(word)
-        return node is not None and node.is_word    # exists as a WORD
+        return node is not None and node.is_word    # exists as a word
 
     def starts_with(self, prefix: str) -> bool:
         return self._walk(prefix) is not None       # path exists; no is_word needed
@@ -223,58 +253,108 @@ class Trie:
 ```
 
 ```rust
-use std::collections::HashMap;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
 
-struct Trie {
-    root: TrieNode,
-}
-
-struct TrieNode {
-    children: HashMap<char, TrieNode>,
+#[derive(Default)]
+struct Node {
+    children: [Option<NodeIndex>; 26],
     is_word: bool,
 }
 
-impl TrieNode {
-    fn new() -> Self { TrieNode { children: HashMap::new(), is_word: false } }
+pub struct Trie {
+    nodes: Vec<Node>,
 }
 
 impl Trie {
-    fn new() -> Self { Trie { root: TrieNode::new() } }
+    pub fn new() -> Self {
+        Self { nodes: vec![Node::default()] }
+    }
 
-    /// @param word word to insert
-    fn insert(&mut self, word: String) {
-        let mut node = &mut self.root;
-        for c in word.chars() {
-            node = node.children.entry(c).or_insert_with(TrieNode::new);
+    pub fn insert(&mut self, word: &str) {
+        let mut current: NodeIndex = 0;
+        for b in word.bytes() {
+            let slot = (b - b'a') as usize;
+            current = match self.nodes[current].children[slot] {
+                Some(next) => next,
+                None => {
+                    let next = self.nodes.len();
+                    self.nodes.push(Node::default());
+                    self.nodes[current].children[slot] = Some(next);
+                    next
+                }
+            };
         }
-        node.is_word = true;                         // mark the path as a word
+        self.nodes[current].is_word = true;
     }
 
-    /// @param word word to look up
-    /// @return     true iff word was inserted exactly
-    fn search(&self, word: String) -> bool {
-        self.walk(&word).map_or(false, |n| n.is_word)    // exists as a WORD
+    pub fn search(&self, word: &str) -> bool {
+        self.walk(word).is_some_and(|index| self.nodes[index].is_word)
     }
 
-    /// @param prefix prefix to test
-    /// @return      true iff some inserted word starts with prefix
-    fn starts_with(&self, prefix: String) -> bool {
-        self.walk(&prefix).is_some()                     // path exists; no is_word needed
+    pub fn starts_with(&self, prefix: &str) -> bool {
+        self.walk(prefix).is_some()
     }
 
-    fn walk(&self, s: &str) -> Option<&TrieNode> {
-        let mut node = &self.root;
-        for c in s.chars() {
-            node = node.children.get(&c)?;
+    fn walk(&self, s: &str) -> Option<NodeIndex> {
+        let mut current: NodeIndex = 0;
+        for b in s.bytes() {
+            let slot = (b - b'a') as usize;
+            current = self.nodes[current].children[slot]?;
         }
-        Some(node)
+        Some(current)
     }
 }
 ```
 
-## Dry run
+```rust
+// LeetCode Rust Signature
+struct Trie {
+    nodes: Vec<([Option<usize>; 26], bool)>,
+}
 
-**Input:** the example sequence.
+impl Trie {
+    fn new() -> Self {
+        Self { nodes: vec![([None; 26], false)] }
+    }
+
+    fn insert(&mut self, word: String) {
+        let mut curr = 0;
+        for b in word.bytes() {
+            let i = (b - b'a') as usize;
+            if let Some(next) = self.nodes[curr].0[i] {
+                curr = next;
+            } else {
+                let next = self.nodes.len();
+                self.nodes.push(([None; 26], false));
+                self.nodes[curr].0[i] = Some(next);
+                curr = next;
+            }
+        }
+        self.nodes[curr].1 = true;
+    }
+
+    fn search(&self, word: String) -> bool {
+        self.walk(&word).is_some_and(|i| self.nodes[i].1)
+    }
+
+    fn starts_with(&self, prefix: String) -> bool {
+        self.walk(&prefix).is_some()
+    }
+
+    fn walk(&self, s: &str) -> Option<usize> {
+        let mut curr = 0;
+        for b in s.bytes() {
+            curr = self.nodes[curr].0[(b - b'a') as usize]?;
+        }
+        Some(curr)
+    }
+}
+```
+
+## Dry Run
+
+**Input:** The example operation sequence.
 
 ```
 insert("apple"): create a-p-p-l-e path, mark 'e' node isWord.
@@ -287,25 +367,25 @@ insert("app"):    walk a-p-p (already exists), mark 'p' node isWord=true.
 search("app"):    walk a-p-p -> isWord=true now -> true ✓
 ```
 
-The `search("app")` line is the whole lesson: *before* `insert("app")` the node exists but is not a word; *after* it is. The `isWord` flag — not node existence — is what answers "is this a stored word?".
+The `search("app")` trace illustrates the core invariant: before `insert("app")`, the node exists as a prefix without `isWord` set; after `insert("app")`, the flag becomes `true`. Thus `isWord`, rather than node existence, determines exact word membership.
 
 ## Complexity
 
-**Time.** Each operation walks the word:
+**Time.** Each operation traverses at most $L$ edges along the word or prefix:
 
 $$
 T_{\text{insert/search/startsWith}}(L) = O(L)
 $$
 
-**Space.** One node per character in the stored words (prefixes shared):
+**Space.** One node per distinct prefix character across all stored words (shared prefixes are stored once):
 
 $$
 S = O(\text{total characters})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Design Add And Search Words** ([13.3](design-add-and-search-words.md)) — the same trie with a `.` wildcard: `search` becomes a branching DFS.
-- **Count Words With A Given Prefix** ([13.4](count-words-with-a-given-prefix.md)) — insert gains a per-node counter so prefix queries return counts in $O(L)$.
-- **Word Break** ([13.2](word-break.md)) — the trie as a *dictionary index*: "does this prefix match a word?" asked repeatedly by a DP.
-- **Interview follow-up:** "Why is search O(L) regardless of how many words are stored?" The trie path for a word is *its own* characters — the walk touches exactly one node per character, never any other word's nodes. That's the property a hash set can't give prefix queries (it has no paths to walk).
+- **Design Add And Search Words** ([13.3](design-add-and-search-words.md)): Extends this trie with a `.` wildcard so that `search` becomes a branching depth-first search.
+- **Count Words With A Given Prefix** ([13.4](count-words-with-a-given-prefix.md)): Augments insertion with a per-node counter so prefix-count queries run in $O(L)$ time.
+- **Word Break** ([13.2](word-break.md)): Uses the trie as a dictionary index queried repeatedly inside a dynamic programming formulation.
+- **Follow-up question:** *Why does `search` execute in $O(L)$ time regardless of how many words are stored?* A trie traversal follows only the edges matching the query's characters, touching at most one node per character and never inspecting unrelated branches. A hash set cannot support prefix queries with the same bound because it stores whole-word digests rather than character-by-character paths.

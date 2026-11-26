@@ -5,9 +5,9 @@
 
 ## The Problem
 
-`next(val)` returns the average of the **last size** values.
+Design a streaming estimator initialized with a window capacity `size` such that each call to `next(val)` ingests a new integer from the stream and returns the arithmetic mean of the **most recent `size` values** (or of all values seen so far when fewer than `size` have arrived).
 
-- Constraints: size ≤ 10³; calls ≤ 10⁴.
+- Constraints: `size` $\le 10^3$; at most $10^4$ calls to `next(val)`.
 
 ## Examples
 
@@ -17,7 +17,36 @@
 -> [null,1.0,5.5,4.66667,6.0]
 ```
 
-## Intuition — a queue + running sum; evict when full
+<figure>
+<img src="../figures/ch18_moving_average.svg" alt="Moving Average From Data Stream diagram"/>
+</figure>
+
+## Intuition: Bounded FIFO Queue with Incremental Running Sum
+
+Appending every stream element to an unbounded list and re-summing the trailing `size` entries on each `next(val)` call costs $O(\text{size})$ time per query and $O(n)$ unbounded memory over $n$ arrivals. Because consecutive windows of length `size` overlap in `size - 1` elements, re-adding those shared terms is redundant.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Pair a bounded FIFO queue of capacity `size` with a running scalar `sum`. Each arrival adds `val` to `sum` and appends `val` to the tail; if the queue exceeds `size`, the oldest element is popped from the front and subtracted from `sum`. The invariant `sum == sum(window)` holds after every step in $O(1)$ time and $O(\text{size})$ space.
+
+</div>
+
+The state table below traces `MovingAverage(3)` across four arrivals:
+
+| Call | Queue Before | Evicted | Queue After | `sum` | Returned Mean (`sum / window.size`) |
+|---|---|---|---|---|---|
+| `next(1)` | `[]` | none | `[1]` | `1` | `1.0 / 1 = 1.0` |
+| `next(10)` | `[1]` | none | `[1, 10]` | `11` | `11.0 / 2 = 5.5` |
+| `next(3)` | `[1, 10]` | none | `[1, 10, 3]` | `14` | `14.0 / 3 = 4.66667` |
+| `next(5)` | `[1, 10, 3]` | `1` | `[10, 3, 5]` | `18` | `18.0 / 3 = 6.0` |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+Always divide by `window.size` rather than the constant `size` so the warmup phase (when fewer than `size` elements have arrived) returns the exact mean of seen elements. Furthermore, convert `sum` to floating-point (`sum.toDouble()`) *before* division to prevent integer truncation, and use a 64-bit accumulator (`Long` or `Double`) if `size * maxVal` can exceed 32-bit signed integer limits.
+
+</div>
 
 ```kotlin
 fun next(`val`: Int): Double {
@@ -31,13 +60,13 @@ fun next(`val`: Int): Double {
 }
 ```
 
-The running sum makes each step O(1) — the [7.9](../ch07-heaps/design-hit-counter.md) windowed-queue family with a sum payload.
+Maintaining the running sum avoids re-scanning the window on every query, reducing each step to $O(1)$ time while keeping memory bounded by $O(\text{size})$. This pattern belongs to the same windowed-queue family as the timestamped hit counter in Section [7.9](../ch07-heaps/design-hit-counter.md), carrying an incremental numeric sum as its aggregate payload.
 
-## Approach 1 — Store all values, compute on demand (O(n) per call)
+## Approach 1: Unbounded History with On-Demand Summation ($O(\text{size})$ per Call)
 
-Keep a list, sum the last k: correct, slow.
+Appending every incoming value to an unbounded list and summing the trailing `min(size, len)` elements on each call is straightforward, but it incurs $O(\text{size})$ time per query and $O(n)$ unbounded memory over $n$ calls.
 
-## Approach 2 — Queue + running sum (the repo's version, optimal)
+## Approach 2: Bounded Queue with Running Sum (Optimal)
 
 ```kotlin
 class MovingAverage(private val size: Int) {
@@ -170,22 +199,24 @@ next(3):  [1,10,3].  sum 14.  avg 4.666...
 next(5):  add 5 -> sum 19.  size 4 > 3 -> evict 1 -> sum 18.  window [10,3,5].  avg 6.0 ✓
 ```
 
+During the first three calls, the queue grows up to capacity `3` and divides by `window.size`. On the fourth call, `5` enters and the oldest element `1` is evicted, updating `sum` from `14` to `14 + 5 - 1 = 18` in constant time.
+
 ## Complexity
 
-**Time.** O(1) per call:
+**Time.** Each call performs one enqueue, at most one dequeue, and constant-time arithmetic:
 
 $$
 T = O(1)
 $$
 
-**Space.** The window:
+**Space.** The queue retains at most `size` active elements at any point:
 
 $$
-S = O(size)
+S = O(\text{size})
 $$
 
 ## Variants & follow-ups
 
-- **Number Of Recent Calls** ([18.14](number-of-recent-calls.md)) — the same queue-window, counting instead of averaging.
-- **Design Hit Counter** ([7.9](../ch07-heaps/design-hit-counter.md)) — the timestamp-window sibling.
-- **Interview follow-up:** "Why a running sum instead of summing per query?" The sum makes each step O(1) — one add, one conditional subtract. Re-summing the window each call would be O(size); the running sum is the [15.x](../ch15-sliding-window/pattern-primer.md) window-sum trick in design form.
+- **Number Of Recent Calls** ([18.14](number-of-recent-calls.md)): applies the same FIFO sliding-window queue, maintaining a count over a time horizon instead of an arithmetic mean.
+- **Design Hit Counter** ([7.9](../ch07-heaps/design-hit-counter.md)): a timestamp-bucketed sibling in the bounded-window streaming family.
+- **Interview follow-up (why a running sum beats per-query summation):** Maintaining an incremental sum reduces each query to one addition, one conditional subtraction, and one division ($O(1)$ time), whereas summing the window from scratch requires $O(\text{size})$ work per call. This is the stateful data-structure counterpart of the fixed-size sliding-window sum technique introduced in Section [15.x](../ch15-sliding-window/pattern-primer.md). When `size` is fixed, the `ArrayDeque` can also be replaced by a fixed-length circular array to eliminate dynamic allocations.

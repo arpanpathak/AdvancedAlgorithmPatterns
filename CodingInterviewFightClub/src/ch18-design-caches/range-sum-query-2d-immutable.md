@@ -5,9 +5,9 @@
 
 ## The Problem
 
-`sumRegion(r1, c1, r2, c2)` — the rectangle sum, O(1) per query.
+Given an immutable 2D integer matrix, design a data structure supporting `sumRegion(r1, c1, r2, c2)`, which returns the sum of all elements inside the inclusive submatrix defined by upper-left corner `(r1, c1)` and lower-right corner `(r2, c2)` in $O(1)$ time per query.
 
-- Constraints: grid ≤ 200×200; queries ≤ 10⁴.
+- Constraints: grid dimensions at most $200 \times 200$; at most $10^4$ calls to `sumRegion`.
 
 ## Examples
 
@@ -17,9 +17,37 @@
 -> [null,8,11,12]
 ```
 
-## Intuition — prefix sums with one extra row/col, then inclusion-exclusion
+<figure>
+<img src="../figures/ch18_range_sum_query_2d_immutable.svg" alt="Range Sum Query 2D - Immutable diagram"/>
+</figure>
 
-`prefix[i][j]` = sum of the rectangle `[0,i)×[0,j)`. A sub-rectangle is four prefix lookups:
+## Intuition: Padded 2D Prefix Sums and Inclusion-Exclusion
+
+Summing all cells in `[r1..r2] × [c1..c2]` directly on every `sumRegion` call costs $O(mn)$ time per query, which degrades to $O(qmn)$ over $q$ queries. Even storing 1D row-wise prefix sums still requires $O(m)$ time per query to sum across `r2 - r1 + 1` rows.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Precompute a 1-based padded 2D integral table `prefix[i][j]` storing the sum of the rectangle $[0, i) \times [0, j)$. By the principle of inclusion-exclusion, every entry builds in $O(1)$ from three neighbors, and every rectangular query `sumRegion(r1, c1, r2, c2)` evaluates in $O(1)$ via four table lookups: total rectangle minus top strip minus left strip plus double-subtracted top-left corner.
+
+</div>
+
+The concrete $2 \times 2$ sub-example below illustrates how the padded `(rows + 1) × (cols + 1)` table eliminates boundary conditionals on `matrix = [[3, 0], [5, 6]]`:
+
+| Table Coordinate | Formula | Value | Represented Region |
+|---|---|---|---|
+| `prefix[1][1]` | `0 + 0 - 0 + 3` | `3` | `[0..0] × [0..0]` |
+| `prefix[1][2]` | `0 + 3 - 0 + 0` | `3` | `[0..0] × [0..1]` |
+| `prefix[2][1]` | `3 + 0 - 0 + 5` | `8` | `[0..1] × [0..0]` |
+| `prefix[2][2]` | `3 + 8 - 3 + 6` | `14` | `[0..1] × [0..1]` |
+| `sumRegion(1, 1, 1, 1)` | `prefix[2][2] - prefix[1][2] - prefix[2][1] + prefix[1][1]` | `14 - 3 - 8 + 3 = 6` | single cell `(1, 1)` |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+Because `prefix` is 1-indexed while `sumRegion(r1, c1, r2, c2)` takes 0-indexed inclusive bounds, the bottom-right corner maps to `(r2 + 1, c2 + 1)` whereas the excluded top and left boundaries map to `r1` and `c1` (not `r1 - 1` or `c1 - 1`). Mixing 0-based and 1-based offsets is the most common off-by-one error in 2D prefix sums.
+
+</div>
 
 ```kotlin
 init {
@@ -36,15 +64,13 @@ fun sumRegion(row1: Int, col1: Int, row2: Int, col2: Int): Int =
     prefix[row2 + 1][col2 + 1] - prefix[row1][col2 + 1] - prefix[row2 + 1][col1] + prefix[row1][col1]
 ```
 
-**Why the `+1` padding?** It eliminates boundary branches — `prefix[i-1]` at i=1 reads row 0 (zeros), no special casing. The [3.x](../ch03-arrays/pattern-primer.md) prefix-sum padding, in 2-D.
+**Why pad the prefix table with an extra row and column?** Allocating dimensions `(rows + 1) × (cols + 1)` initialized to zero eliminates all boundary conditionals. When `i == 1` or `j == 1`, expressions such as `prefix[i - 1][j]` and `prefix[i][j - 1]` safely read zeros from row `0` or column `0`, generalizing the 1D prefix-sum padding convention from [3.x](../ch03-arrays/pattern-primer.md) into two dimensions.
 
-**Why the four-term formula?** The big rectangle minus the top strip minus the left strip plus the (double-subtracted) corner — the 2-D inclusion-exclusion. The `+1` in the query indices converts 0-based input to 1-based prefix coordinates.
+## Approach 1: Direct Submatrix Summation
 
-## Approach 1 — Sum per query (O(mn) per query)
+Iterating over every cell in `[r1..r2] × [c1..c2]` on each `sumRegion` call requires $O(1)$ extra space and no preprocessing, but consumes $O(mn)$ time per query, which degrades under heavy query workloads.
 
-Loop the rectangle: correct, slow.
-
-## Approach 2 — 2-D prefix (the repo's version, optimal)
+## Approach 2: 2D Prefix Sum Table (Optimal)
 
 ```kotlin
 class NumMatrix(matrix: Array<IntArray>) {
@@ -201,13 +227,13 @@ sumRegion(2,1,4,3) =
 
 ## Complexity
 
-**Time.** Build O(mn); query O(1):
+**Time.** Construction populates every cell of the prefix table in $O(mn)$ time, and each `sumRegion` query performs four array lookups and three arithmetic operations in $O(1)$ time:
 
 $$
 T = O(mn) \text{ build}, \quad O(1) \text{ query}
 $$
 
-**Space.** The prefix table:
+**Space.** The padded prefix table stores $(m + 1)(n + 1)$ entries:
 
 $$
 S = O(mn)
@@ -215,5 +241,5 @@ $$
 
 ## Variants & follow-ups
 
-- **Range Sum Query Mutable** ([14.8](../ch14-sorting/segment-tree-and-fenwick.md)) — the Fenwick version when updates exist.
-- **Interview follow-up:** "Why the `+1` padding?" 1-based indexing makes every `prefix[i-1]` legal at the boundaries — the build loop reads zeros instead of branching. The query's `+1`s are the same convention applied to the input's 0-based coordinates.
+- **Range Sum Query - Mutable ([14.8](../ch14-sorting/segment-tree-and-fenwick.md)):** Extends this problem to support point updates by replacing the static prefix table with a 2D Fenwick tree (Binary Indexed Tree) or 2D segment tree, achieving $O(\log m \log n)$ update and query times.
+- **Interview follow-up:** When asked why `+1` padding is preferred over an unpadded $m \times n$ prefix array, 1-based indexing guarantees that every `prefix[i - 1]` and `prefix[j - 1]` reference remains in bounds at the top and left edges. Both the construction recurrence and the query formula become branch-free, reducing edge-case errors and improving instruction-level predictability.

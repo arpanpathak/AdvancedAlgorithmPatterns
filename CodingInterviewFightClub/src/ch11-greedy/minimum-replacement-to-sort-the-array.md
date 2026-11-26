@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Min operations splitting elements into positives so the array becomes non-decreasing.
+Given a 0-indexed array of positive integers `nums`, one operation replaces any element `nums[i]` with two positive integers whose sum equals `nums[i]`. Return the minimum number of operations required to make `nums` non-decreasing.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $1 \le n \le 10^5$.
 
 ## Examples
 
@@ -16,9 +16,41 @@ Input:  nums = [3,9,3]   -> Output: 2
 Input:  nums = [2,10,20,19,1] -> Output: 47
 ```
 
-## Intuition — walk right-to-left; split each element to fit under the next
+<figure>
+<img src="../figures/ch11_minimum_replacement_to_sort_the_array.svg" alt="Minimum Replacement To Sort The Array diagram"/>
+</figure>
 
-The rightmost stays; each earlier element must become pieces ≤ the current bound — minimal pieces via `ceil(nums[i] / bound)`, minimal bound via `nums[i] / pieces`:
+## Intuition: Right-to-Left Greedy Splitting
+
+A left-to-right greedy pass fails because splitting an earlier element cannot repair a smaller element discovered later in the array, while searching over all integer partitions of each element grows exponentially in the element values.
+
+Because splitting replaces a positive integer with strictly smaller positive integers, splitting the rightmost element `nums[n - 1]` only tightens the upper bound imposed on all earlier elements without benefiting any suffix. Therefore, `nums[n - 1]` must remain unsplit, and the array should be processed from right to left. Whenever `nums[i] > bound` (where `bound = nums[i + 1]` is the maximum allowed value for the rightmost piece of `nums[i]`), two coupled optimality requirements govern the split:
+
+1. **Minimum split count (ceiling division):** Every resulting piece must be at most `bound`, so at least `pieces = ceil(nums[i] / bound) = (nums[i] + bound - 1) / bound` pieces are required, costing `pieces - 1` split operations.
+2. **Maximum leftmost piece (floor division):** To give `nums[i - 1]` the loosest possible upper bound, the smallest (leftmost) piece among those `pieces` parts must be as large as possible. By the pigeonhole principle, the minimum of `pieces` positive integers summing to `nums[i]` cannot exceed `floor(nums[i] / pieces)`. Distributing the remainder `nums[i] % pieces` across the rightmost parts achieves that exact bound while keeping every part at most `bound`.
+
+Tracing `nums = [5, 7, 3]` illustrates how non-divisible splits apply both ceiling division and floor division:
+
+| Index `i` | Original `nums[i]` | `bound` (`nums[i + 1]`) | `nums[i] > bound`? | `pieces = ceil(nums[i] / bound)` | Added ops (`pieces - 1`) | Implicit split | New `nums[i]` (`floor(nums[i] / pieces)`) | Running `answer` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `1` | `7` | `3` | Yes | `(7 + 3 - 1) / 3 = 3` | `2` | `[2, 2, 3]` | `7 / 3 = 2` | `2` |
+| `0` | `5` | `2` | Yes | `(5 + 2 - 1) / 2 = 3` | `2` | `[1, 2, 2]` | `5 / 2 = 1` | `4` |
+
+The array `[5, 7, 3]` becomes `[1, 2, 2, 2, 2, 3]` in $4$ operations.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Scanning right to left preserves the largest possible upper bound at every index. Whenever `nums[i] > bound`, splitting `nums[i]` evenly into $k = \lceil \text{nums}[i] / \text{bound} \rceil$ pieces simultaneously minimizes the local operation count ($k - 1$) and maximizes the new upper bound $\lfloor \text{nums}[i] / k \rfloor$ handed to index `i - 1`.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+The total operation count `answer` can exceed the 32-bit signed integer range (for example, $10^5$ elements near $10^9$ followed by `1` require roughly $10^{14}$ operations) and must be accumulated in a 64-bit integer (`Long` / `i64`). Furthermore, in languages with 32-bit signed arithmetic, computing `(nums[i] + bound - 1)` can overflow if `nums[i] + bound` exceeds $2^{31} - 1$; widening `nums[i]` and `bound` to 64-bit integers (as in the Rust listing) or writing `(nums[i] - 1) / bound + 1` eliminates that risk.
+
+</div>
 
 ```kotlin
 var answer = 0L
@@ -34,7 +66,7 @@ for (i in n - 2 downTo 0) {
 return answer
 ```
 
-## Approach 1 — Right-to-left split (the repo's version, optimal)
+## Approach 1: Right-to-Left Split (Optimal)
 
 ```kotlin
 class MinimumReplacementToSortTheArray {
@@ -128,22 +160,28 @@ def minimum_replacement(nums: list[int]) -> int:
 impl Solution {
     /// @param nums input array (mutated)
     /// @return     min splitting operations
-    pub fn minimum_replacement(nums: &mut Vec<i32>) -> i64 {
+    pub fn minimum_replacement(mut nums: Vec<i32>) -> i64 {
         let mut answer = 0i64;
+        if nums.len() < 2 {
+            return 0;
+        }
 
         for i in (0..nums.len() - 1).rev() {
-            if nums[i] <= nums[i + 1] { continue; }
-
-            let pieces = (nums[i] as i64 + nums[i + 1] as i64 - 1) / nums[i + 1] as i64;
+            if nums[i] <= nums[i + 1] {
+                continue;
+            }
+            let curr = nums[i] as i64;
+            let bound = nums[i + 1] as i64;
+            let pieces = (curr + bound - 1) / bound;
             answer += pieces - 1;
-            nums[i] = (nums[i] as i64 / pieces) as i32;
+            nums[i] = (curr / pieces) as i32;
         }
         answer
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [3,9,3]`.
 
@@ -155,18 +193,18 @@ Output: 2 ✓  ([3,3,3,3] via splitting 9 into three 3s)
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** A single right-to-left linear pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** In place:
+**Space.** In-place update using constant auxiliary space:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why ceil for pieces and floor for the bound?" pieces must fit nums[i] under nums[i+1] — the minimal piece count is the ceil division; then the largest possible piece (for future) is the floor split.
+- **Interview follow-up:** "Why use ceiling division for the piece count and floor division for the updated bound?" To keep every resulting part at most `nums[i + 1]`, at least $\lceil \text{nums}[i] / \text{nums}[i + 1] \rceil$ parts are required; partitioning `nums[i]` as evenly as possible across that minimum number of parts maximizes the leftmost part at $\lfloor \text{nums}[i] / \text{pieces} \rfloor$, giving the loosest possible bound for earlier elements.

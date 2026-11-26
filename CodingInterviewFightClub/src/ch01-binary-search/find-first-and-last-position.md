@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a **sorted** array `nums` (may contain duplicates) and a target value, return the index of the **first** occurrence and the index of the **last** occurrence. If the target does not appear, return `[-1, -1]`.
+Given a **sorted** array `nums` (which may contain duplicate entries) and a `target` value, return the index of the **first** occurrence and the index of the **last** occurrence of `target`. If `target` does not appear in `nums`, return `[-1, -1]`.
 
-- Constraints: $0 \le n \le 10^5$, values and target fit in `Int`.
+- Constraints: $0 \le n \le 10^5$, and all array elements and `target` fit within a 32-bit signed integer.
 
 ## Examples
 
@@ -22,26 +22,49 @@ Input:  nums = [], target = 0
 Output: [-1, -1]
 ```
 
+<figure>
+<img src="../figures/ch01_find_first_and_last_position.svg" alt="Find First And Last Position Of Target diagram"/>
+</figure>
+
 ## Intuition
 
-A naive linear scan finds the first occurrence in $O(n)$ — fine once, but this is the *primitive* out of which heavier machinery is built (count of a value = last − first + 1; range queries in sorted data; binary-search-based data structures). The sorted structure gives us a much sharper tool.
+A linear scan locates both endpoints in $O(n)$ time, while finding one occurrence via binary search and expanding outward with two linear scans still degrades to $O(n)$ whenever all elements equal `target`. Exploiting the sorted order for *both* boundaries keeps the worst-case time strictly $O(\log n)$.
 
-The key insight: **the boundary trick works on both sides of the target.**
+The central observation is that **monotone boundary search applies symmetrically to both ends of the matching interval**:
 
-- **First occurrence = "first true" for the predicate $P_1(x) = nums[x] \ge target$.** Before the first `8`, all elements are `< 8` (false); from the first `8` onward, all elements are `>= 8` (true). The boundary is exactly the first 8.
-- **Last occurrence = "last true" for the predicate $P_2(x) = nums[x] \le target$**, i.e. the first index where the *opposite* predicate $nums[x] > target$ becomes true, minus 1.
+- **First occurrence (lower bound):** The leftmost index of `target` is the first index satisfying the monotone predicate $P_1(x) = (nums[x] \ge target)$, provided that the element at that index equals `target`. Every index preceding the first `8` satisfies $nums[x] < 8$ (false), whereas every index from the first `8` onward satisfies $nums[x] \ge 8$ (true).
+- **Last occurrence (upper bound):** The rightmost index of `target` is the last index satisfying $P_2(x) = (nums[x] \le target)$, equivalently one position before the first index where $nums[x] > target$ becomes true.
 
-Both boundaries are found by the same machinery from [1.0](pattern-primer.md) — Template B with a twist: when we hit `target`, we **don't stop**; we keep shrinking the window toward the side we care about. That's the whole trick:
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-- to find the *first* occurrence: on a hit, `right = mid - 1` (keep looking left),
-- to find the *last* occurrence: on a hit, `left = mid + 1` (keep looking right),
-- and we remember the last hit in `result` — when the window empties, `result` holds the boundary.
+A single parameterized Template B search locates either endpoint without linear expansion: upon hitting <code>nums[mid] == target</code>, record <code>result = mid</code> and keep narrowing the closed interval toward the desired boundary (<code>right = mid - 1</code> to hunt leftward for the first index; <code>left = mid + 1</code> to hunt rightward for the last index).
 
-## Approach 1 — Linear scan
+</div>
 
-Scan left to right for the first match, then right to left for the last. $O(n)$ time, $O(1)$ space. Correct but ignores the sorted structure entirely; if the interviewer then asks "what if `nums` has a billion entries", you want Approach 2.
+The table below contrasts both passes on `nums = [5, 7, 7, 8, 8, 10]`, `target = 8`:
 
-## Approach 2 — Two binary searches (optimal)
+| Pass | Step | `left` | `right` | `mid` | `nums[mid]` | `result` | Update |
+|---|---|---|---|---|---|---|---|
+| `findFirst = true` | 1 | `0` | `5` | `2` | `7 < 8` | `-1` | `left = 3` |
+| `findFirst = true` | 2 | `3` | `5` | `4` | `8 == 8` | `4` | `right = 3` (keep hunting left) |
+| `findFirst = true` | 3 | `3` | `3` | `3` | `8 == 8` | `3` | `right = 2` -> exit, return `3` |
+| `findFirst = false` | 1 | `0` | `5` | `2` | `7 < 8` | `-1` | `left = 3` |
+| `findFirst = false` | 2 | `3` | `5` | `4` | `8 == 8` | `4` | `left = 5` (keep hunting right) |
+| `findFirst = false` | 3 | `5` | `5` | `5` | `10 > 8` | `4` | `right = 4` -> exit, return `4` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Short-circuit immediately when the first pass returns <code>-1</code>: if <code>target</code> has no first occurrence, it cannot have a last occurrence, avoiding a wasted second logarithmic pass and handling empty arrays cleanly. In unsigned-index languages such as Rust, guard <code>right = mid - 1</code> against <code>mid == 0</code> so that finding <code>target</code> at index <code>0</code> does not underflow <code>usize</code>.
+
+</div>
+
+## Approach 1: Linear Scan
+
+Scanning left to right for the first occurrence of `target` and right to left for the last occurrence runs in $O(n)$ time and $O(1)$ auxiliary space. Although correct, this approach ignores the sorted invariant and scales poorly when `nums` contains millions or billions of entries.
+
+## Approach 2: Two Binary Searches (Optimal)
 
 ```kotlin
 /**
@@ -256,11 +279,11 @@ impl Solution {
 }
 ```
 
-> **Note on the Rust version:** `usize` can't go negative, so when `mid == 0` and we need to move `right` below it, we break out — the search window is exhausted and `result` already holds the best boundary found. This is the one place where Rust's type system forces a slightly different (but equivalent) control flow than the other four languages.
+> **Note on the Rust implementation:** Because `usize` is unsigned and cannot represent `-1`, decrementing `right` when `mid == 0` would underflow. Breaking out of the loop at `mid == 0` preserves exact equivalence, since no valid indices remain to the left of `0` and `result` already holds the best boundary discovered.
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [5, 7, 7, 8, 8, 10]`, `target = 8`. First, the "find first" pass:
+**Input:** `nums = [5, 7, 7, 8, 8, 10]`, `target = 8`. First, the leftmost-occurrence pass executes:
 
 ```
 left=0  right=5  mid=2  nums[2]=7 < 8  -> left=3
@@ -269,7 +292,7 @@ left=3  right=3  mid=3  nums[3]=8 == 8 -> result=3, findFirst -> right=2
 left=3  right=2  -> loop ends. return 3    (first occurrence) ✓
 ```
 
-Then the "find last" pass:
+Next, the rightmost-occurrence pass executes:
 
 ```
 left=0  right=5  mid=2  nums[2]=7 < 8  -> left=3
@@ -278,23 +301,23 @@ left=5  right=5  mid=5  nums[5]=10 > 8 -> right=4
 left=5  right=4  -> loop ends. return 4    (last occurrence) ✓
 ```
 
-Both passes examine $\lceil \log_2 6 \rceil = 3$ elements each — six probes total versus six for a linear scan on this tiny input, and the gap widens exponentially as `n` grows.
+Each pass inspects $\lceil \log_2 6 \rceil = 3$ elements, totaling six probes on this six-element input; as `n` grows, the logarithmic bound separates rapidly from linear scanning.
 
-**Edge cases:** `nums = []` → `right = -1`, loop never runs, `result = -1` → `[-1, -1]`. Target smaller than everything → both passes return -1. Target larger than everything → same.
+**Boundary and degenerate cases:** When `nums` is empty, `right = -1`, the loop terminates immediately, and `[-1, -1]` is returned. When `target` is strictly smaller than `nums[0]` or strictly greater than `nums[n - 1]`, the first pass returns `-1` and the second pass is skipped by the early return.
 
 ## Complexity
 
-**Time.** Each of the two passes halves the window, so each costs $O(\log n)$; total:
+**Time.** Each of the two passes halves the active search interval per iteration, requiring $O(\log n)$ comparisons each:
 
 $$
 T(n) = 2 \cdot \lceil \log_2(n+1) \rceil = O(\log n)
 $$
 
-**Space.** A handful of scalars: $O(1)$ auxiliary.
+**Space.** $O(1)$ auxiliary space for a fixed set of index variables.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **First Bad Version** ([1.8](first-bad-version.md)) is the same "find the boundary" search with an *oracle* predicate instead of an array.
-- **Count of occurrences** of `target` in a sorted array = `last - first + 1` — one extra subtraction on top of this page.
-- **Kth Missing Positive Number** ([1.11](kth-missing-positive-number.md)) reuses the "first true" boundary idea on a counting predicate.
-- **Interview follow-up:** "How would you find the index where the array stops being ≤ target?" — that's literally the `findLast` pass; the boundary style of thinking transfers to *any* monotone predicate, which is the theme of [1.0](pattern-primer.md).
+- **First Bad Version** ([1.8](first-bad-version.md)): Applies the same boundary-finding binary search against an external Boolean oracle rather than direct array comparisons.
+- **Frequency counting in sorted arrays:** The number of occurrences of `target` equals `last - first + 1` (or `0` when absent), requiring only one subtraction beyond the two boundary searches.
+- **Kth Missing Positive Number** ([1.11](kth-missing-positive-number.md)): Reuses the first-true boundary formulation over a monotone counting predicate.
+- **Monotone threshold queries:** Locating the largest index satisfying `nums[i] <= target` corresponds directly to the rightmost boundary pass, illustrating how boundary search generalizes to arbitrary monotone predicates as detailed in [1.0](pattern-primer.md).

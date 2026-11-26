@@ -5,7 +5,7 @@
 
 ## The Problem
 
-There are `n` cities connected by `flights[i] = [from, to, price]`. Find the cheapest price from `src` to `dst` with **at most `k` stops** (i.e., at most `k + 1` flight legs). Return `-1` if no such route exists.
+Given `n` cities connected by directed flights `flights[i] = [from, to, price]`, determine the minimum cost to travel from `src` to `dst` with **at most `k` intermediate stops** (equivalently, at most `k + 1` flight legs). Return `-1` if no such route exists.
 
 - Constraints: $1 \le n \le 100$; $0 \le k \le n - 1$; prices up to $10^4$.
 
@@ -17,27 +17,56 @@ Input:  n = 4, flights = [[0,1,100],[1,2,100],[2,0,100],[1,3,600],[2,3,200]],
 Output: 700   (0 -> 1 -> 3 costs 100+600=700; the cheaper 0->1->2->3 at 400 needs 2 stops)
 
 Input:  same flights, k = 0
-Output: -1    (0 -> 1 -> 3 would be one stop; only a direct 0 -> 3 flight is allowed — none exists)
+Output: -1    (0 -> 1 -> 3 would be one stop; only a direct 0 -> 3 flight is allowed -- none exists)
 ```
 
-## Intuition — Dijkstra, but the budget changes the rules
+<figure>
+<img src="../figures/ch06_cheapest_flights_with_k_stops.svg" alt="Cheapest Flights With K Stops diagram"/>
+</figure>
 
-Without the stop limit, this is plain Dijkstra: explore cheapest-first, prune anything that reaches a city more expensively than a known path. With the `k` limit, **a more expensive path can be the only valid one** — a cheap route might blow the stop budget, while a pricier direct route fits within it. So the pure "cheapest wins" prune would throw away the answer.
+## Intuition: Shortest Path with a Hop Budget
 
-The fix has two parts:
+Two natural baselines fail for opposite reasons. Exhaustive depth-first search over all routes of at most $k + 1$ flight legs explores $O(V^k)$ paths in dense flight networks, degrading to exponential time. Conversely, standard Dijkstra's algorithm settles each city permanently upon its first minimum-cost extraction; when a hop limit applies, the cheapest path to an intermediate city may consume too many legs to reach `dst`, causing standard cost-only settling to discard a slightly costlier path with fewer legs that is the sole feasible continuation.
 
-1. **State = `(city, cost, stops)`** — the stops counter rides along in the queue (the [state-tuple upgrade](pattern-primer.md) from the primer). Every leg increments it.
-2. **Prune on the budget first** — a state with `stops > k + 1` is dead on arrival: drop it, regardless of cost. Only then apply the cost-based prune for efficiency.
+Formulating the search over augmented states `(city, cost, stops)` restores the greedy optimality invariant at the destination. Because all flight prices are non-negative and the min-heap orders states by accumulated `cost`, the **first time `dst` is popped** with `stops <= k + 1` is guaranteed to represent the minimum-cost valid itinerary.
 
-Because the priority queue still orders by cost, the **first time `dst` is popped** is the cheapest among all states that survived the budget filter — that's the answer. (Every candidate pushed for `dst` has `stops <= k + 1` by the prune, and the queue yields them in cost order.)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why `k + 1` and not `k`?** The problem counts *stops* (intermediate cities); each stop requires a flight leg *after* it. A direct flight is 0 stops but 1 leg. The state's counter counts legs, so the budget is `k + 1` legs. Off-by-one here is the most common bug in this problem — say it out loud before coding.
+Carrying the leg counter `stops` inside each priority-queue tuple `(city, cost, stops)` and filtering out any popped state with `stops > k + 1` preserves Dijkstra's greedy cost ordering while enforcing the hop budget. Because `k` counts intermediate stops, the maximum permitted leg count is `k + 1`.
 
-## Approach 1 — Bellman-Ford, k+1 layered relaxations
+</div>
 
-Relax all edges `k + 1` times, tracking the best cost per stop-count: $O(k \cdot E)$, guaranteed correct (each round adds one leg). The classic alternative — same spirit, no heap. The repo's version below is the heap flavor.
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-## Approach 2 — Budget-aware Dijkstra (the repo's version, optimal)
+Two subtle traps arise in hop-constrained shortest paths. First, conflating intermediate stops with flight legs causes an off-by-one error: a direct flight uses `0` stops and `1` leg, so `k` stops allow at most `k + 1` legs. Second, pruning on `currentCost > minCost[node]` can, on adversarial graphs, discard a more expensive prefix with fewer stops that is required to reach `dst` within budget; tracking `minStops[node]` (accepting arrivals with strictly fewer legs) or running $k + 1$ layered Bellman-Ford relaxations avoids that pruning hazard completely.
+
+</div>
+
+The modified search enforces the hop constraint through two mechanisms:
+
+1. **Augmented state `(city, cost, stops)`:** The leg counter travels inside the priority queue state tuple (as introduced in the [pattern primer](pattern-primer.md)), incrementing by one on each flight leg.
+2. **Budget filtering:** Any popped state with `stops > k + 1` exceeds the allowed leg count and is discarded immediately regardless of cost.
+
+Tracing the first example (`n = 4`, `src = 0`, `dst = 3`, `k = 1`, leg budget `k + 1 = 2`) illustrates how the cheaper 3-leg route is filtered out while the valid 2-leg route succeeds:
+
+| Step | Popped `(cost, city, stops)` | Budget Check (`stops <= 2`) | Action / Pushed States | Min-Heap After Step |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `(0, 0, 0)` | Pass (`0 <= 2`) | Relax `0 -> 1` (+100); push `(100, 1, 1)` | `[(100, 1, 1)]` |
+| 2 | `(100, 1, 1)` | Pass (`1 <= 2`) | Relax `1 -> 2` (+100), `1 -> 3` (+600) | `[(200, 2, 2), (700, 3, 2)]` |
+| 3 | `(200, 2, 2)` | Pass (`2 <= 2`) | Relax `2 -> 0` (+100), `2 -> 3` (+200) | `[(300, 0, 3), (400, 3, 3), (700, 3, 2)]` |
+| 4 | `(300, 0, 3)` | Fail (`3 > 2`) | Discard (over leg budget) | `[(400, 3, 3), (700, 3, 2)]` |
+| 5 | `(400, 3, 3)` | Fail (`3 > 2`) | Discard (cheaper route `0->1->2->3` exceeds budget) | `[(700, 3, 2)]` |
+| 6 | `(700, 3, 2)` | Pass (`2 <= 2`) | `city == dst`; return `700` | `[]` |
+
+**Why compare against `k + 1` instead of `k`?** The parameter `k` counts *intermediate stops*, whereas each transition in the graph corresponds to a flight leg. A direct flight involves 0 intermediate stops and 1 leg; in general, `k` intermediate stops correspond to `k + 1` legs. Explicitly distinguishing stops from legs prevents an off-by-one error.
+
+## Approach 1: Layered Bellman-Ford Relaxation
+
+Relaxing all edges `k + 1` times while copying the distance array between iterations computes the exact shortest path using at most `k + 1` edges in $O(k \cdot E)$ time without a priority queue.
+
+## Approach 2: Budget-Aware Dijkstra (Optimal)
 
 ```kotlin
 import java.util.*
@@ -270,27 +299,27 @@ pop (400,3,3): stops=3 > k+1=2 -> continue (over budget — the cheap 0->1->2->3
 pop (700,3,2): stops=2 <= 2, node==dst -> return 700 ✓
 ```
 
-The dry run shows the entire point in one line: `(400,3,3)` — *cheaper* but *over budget* — is dropped, while `(700,3,2)` — *pricier* but *within budget* — is the answer. A plain Dijkstra would have returned 400.
+The trace illustrates the core trade-off: `(400, 3, 3)` has lower cost but exceeds the leg budget and is discarded, whereas `(700, 3, 2)` satisfies the budget constraint and is returned. Standard Dijkstra without hop tracking would have returned `400`.
 
 ## Complexity
 
-**Time.** Each pushed state costs $O(\log)$ heap time; a city can be re-pushed with different stop counts (the cost prune is not strict here), worst case:
+**Time.** Each heap operation takes logarithmic time; because a city may be pushed with multiple stop counts, the worst-case time complexity is:
 
 $$
 T(V, E, k) = O(E \cdot k \cdot \log(E \cdot k))
 $$
 
-**Space.** The heap plus the graph:
+**Space.** Storing the adjacency list and the priority queue requires:
 
 $$
 S(V, E) = O(V + E)
 $$
 
-In practice (small `k`) this behaves like $O(E \log E)$.
+For small values of `k`, runtime behaves close to $O(E \log E)$.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Theoretical honesty corner:** the cost prune (`cost > minCost[node]`) can, in adversarial cases, discard a *pricier-but-fewer-stops* prefix that was the only way to reach `dst` within budget. The bulletproof alternatives: (a) prune on `minStops` (fewest legs seen) instead of cost; (b) the $k+1$-layered Bellman-Ford, which never prunes on cost at all. Interviewers rarely push this deep — but naming it shows you know why the constraint breaks vanilla Dijkstra.
-- **Single-Threaded CPU** (`src/main/kotlin/heap/SingleThreadedCPU.kt`) — the same "state carries extra budget" idea applied to task scheduling.
-- **Network Delay Time / Dijkstra plain** — this page with `k = n-1` (budget never binds) degenerates to textbook Dijkstra.
-- **Interview follow-up:** "Why can't we just use `minCost` as a hard visited set?" Because the same city can be the right *intermediate* at different stop counts — a city reached once with 1 stop and once with 3 stops are different states with different futures. The stop counter is part of the identity, which is why it lives in the state tuple.
+- **Pruning caveat:** Pruning solely on `cost > minCost[node]` can, in adversarial graphs, discard a more expensive prefix with fewer stops that is the only feasible way to reach `dst` within `k + 1` legs. Two fully general alternatives are: (a) pruning on `minStops[node]` (retaining any arrival with strictly fewer legs than previously seen at `node`), or (b) running $k + 1$ layered Bellman-Ford relaxations, which avoid cost-based pruning altogether.
+- **Single-Threaded CPU** ([`src/main/kotlin/heap/SingleThreadedCPU.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/heap/SingleThreadedCPU.kt)): applies an analogous augmented-state priority queue to task scheduling.
+- **Network Delay Time:** setting `k = n - 1` removes the binding stop constraint, reducing this problem to standard single-source Dijkstra.
+- **Design question:** *Why cannot `minCost` serve as a hard visited set?* A city reached via 1 stop and the same city reached via 3 stops have distinct remaining hop budgets and therefore lead to different feasible continuations. Because the stop count affects future reachability, it must be part of the search state.

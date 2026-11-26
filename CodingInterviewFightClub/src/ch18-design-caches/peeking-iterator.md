@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Design an iterator that wraps a plain iterator and adds **`peek()`** — return the next element **without advancing**.
+Design an iterator wrapper that augments a standard single-pass iterator with a **`peek()`** operation, returning the next element in the sequence **without advancing** the logical cursor.
 
-- Constraints: standard iterator semantics; `peek` must be O(1).
+- Constraints: standard iterator semantics (`next` and `hasNext`); `peek`, `next`, and `hasNext` must each execute in $O(1)$ time.
 
 ## Examples
 
@@ -16,9 +16,31 @@ Iterator = [1,2,3];  PeekingIterator it:
 it.next() -> 1;  it.peek() -> 2;  it.next() -> 2;  it.next() -> 3;  it.hasNext() -> false
 ```
 
-## Intuition — "peek" needs the *next value already fetched*
+<figure>
+<img src="../figures/ch18_peeking_iterator.svg" alt="Peeking Iterator diagram"/>
+</figure>
 
-A plain iterator computes the next value lazily — asking "what's next?" without consuming it isn't possible. The wrapper's trick: **always keep the next value in a buffer**, fetched *ahead* of the consumer's position.
+## Intuition: One-Element Lookahead Buffering
+
+A standard single-pass iterator exposes only destructive consumption (`next()`), so inspecting the next element without advancing is impossible through the base interface alone. Materializing the entire iterator into a list solves `peek()`, but consumes $O(n)$ memory upfront and breaks completely on unbounded or infinite streams.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Maintain a single-element lookahead buffer `nextValue` that always sits one step ahead of the consumer's logical cursor. Priming the buffer in the constructor and refilling it during every `next()` call reduces `peek()` to a pure field read and `hasNext()` to a non-null check, keeping all three operations $O(1)$ time and $O(1)$ space.
+
+</div>
+
+The state table below traces `PeekingIterator([1, 2, 3])` across interleaved `peek`, `next`, and `hasNext` calls:
+
+| Operation | `nextValue` Before | Inner Stream Remaining | Return | `nextValue` After |
+|---|---|---|---|---|
+| `init([1, 2, 3])` | `null` | `[2, 3]` | void | `1` |
+| `next()` | `1` | `[3]` | `1` | `2` |
+| `peek()` | `2` | `[3]` | `2` | `2` (unchanged) |
+| `next()` | `2` | `[]` | `2` | `3` |
+| `next()` | `3` | `[]` | `3` | `null` |
+| `hasNext()` | `null` | `[]` | `false` | `null` |
 
 ```
 init:  if inner.hasNext(): nextValue = inner.next()     // prime the buffer
@@ -27,17 +49,20 @@ next(): val = nextValue; refill the buffer from inner; return val
 hasNext(): nextValue != null                            // the buffer IS the answer
 ```
 
-**Why does the buffer make `peek` O(1)?** The value is fetched once when the *previous* `next()` advanced; `peek` is a single field read. The inner iterator advances at most once per `next()` call — so the wrapper is amortized O(1) and never reads ahead more than one element.
+<div class="callout warn">
+<span class="label">Boundary trap</span>
 
-**The null sentinel:** `nextValue = null` means "exhausted". The `init` block primes it; `next()` refills it or nulls it at the end. The classic pitfall — `hasNext()` consulting the *inner* iterator instead of the buffer — would report false before the buffered value was consumed.
+Delegating `hasNext()` directly to `innerIterator.hasNext()` is an off-by-one bug: once the final element is pulled into `nextValue`, `innerIterator.hasNext()` becomes `false` even though the buffered final element has not yet been returned to the caller. When `null` is itself a valid stream element, pair `nextValue` with an explicit boolean `hasPeeked` flag (or `Option<T>`).
 
-**Why wrap instead of building a new iterator?** The pattern generalizes: any "lookahead" iterator (a `SkipIterator`, a `WindowIterator`) is a buffer + refill rule. The `peek` problem is the minimal instance of the *buffered iterator* family.
+</div>
 
-## Approach 1 — Materialize the whole sequence
+**Why wrap rather than materialize?** This wrapper design generalizes cleanly across the entire family of buffered iterators, including `SkipIterator` and fixed-size `WindowIterator`, each of which pairs a bounded lookahead buffer with a refill invariant.
 
-Copy all elements into a list with an index: trivial, but breaks laziness (infinite iterators, O(n) memory).
+## Approach 1: Eager Materialization
 
-## Approach 2 — One-element lookahead buffer (the repo's version, optimal)
+Copying all elements from the wrapped iterator into an array or list paired with an integer cursor is straightforward, but it sacrifices laziness, requires $O(n)$ memory, and fails entirely on unbounded or infinite streams.
+
+## Approach 2: One-Element Lookahead Buffer (Optimal)
 
 ```kotlin
 class PeekingIterator(iterator: Iterator<Int>) : Iterator<Int> {
@@ -216,17 +241,17 @@ it.next() -> current = 3; refill -> nextValue = null (inner exhausted).  return 
 it.hasNext() -> nextValue != null? NO -> false ✓
 ```
 
-The rhythm: `next()` always leaves the *following* value buffered, so `peek()` between any two `next()` calls is a free read. The null sentinel at the end is what makes `hasNext()` truthful — the inner iterator is already exhausted, but the buffered value was still consumable.
+The invariant holds at every step: each `next()` call leaves the subsequent element staged in `nextValue`, so any number of `peek()` calls between consecutive `next()` calls perform a constant-time read without disturbing the inner iterator. When the final element (`3`) is buffered, the inner iterator is already exhausted, yet `hasNext()` accurately reports `true` until that buffered element is consumed and `nextValue` transitions to `null`.
 
 ## Complexity
 
-**Time.** O(1) per operation, O(1) amortized (the inner advances once per `next`):
+**Time.** Every operation (`peek`, `next`, and `hasNext`) performs a constant number of pointer reads and at most one underlying iterator step:
 
 $$
 T(n) = O(1) \text{ per operation}
 $$
 
-**Space.** One buffered element:
+**Space.** The wrapper stores only a single lookahead slot:
 
 $$
 S = O(1)
@@ -234,6 +259,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Flatten Nested List Iterator** ([18.5](flatten-nested-list-iterator.md)) — the same "lazy state" idea with a stack of pending lists instead of a one-element buffer.
-- **Skip Iterator / lookahead family** — any "peek ahead by k" iterator is this buffer generalized to a queue of k.
-- **Interview follow-up:** "Why buffer instead of tracking the inner iterator and advancing on peek?" Advancing the inner on `peek` would *consume* the element — exactly what peek must not do. The buffer holds the consumed element so the wrapper can return it twice (once from peek, once from next) while the inner advances only once.
+- **Flatten Nested List Iterator ([18.5](flatten-nested-list-iterator.md)):** Applies the same lazy-advancement principle, replacing the single-element buffer with an explicit stack of pending nested iterators.
+- **Skip Iterator and $k$-Element Lookahead Family:** Generalizing `peek()` to inspect up to $k$ elements ahead replaces the single lookahead field with a bounded ring buffer or deque of capacity $k$.
+- **Interview follow-up:** When asked why buffering is necessary rather than advancing the inner iterator on `peek()`, the answer lies in the destructive nature of a forward-only iterator. Calling `inner.next()` during `peek()` consumes the element from the underlying source, making it unavailable to the subsequent `next()` call unless retained. Storing that consumed element in a buffer allows the wrapper to expose the same value repeatedly to `peek()` and once to `next()` while advancing the inner iterator exactly once per logical element.

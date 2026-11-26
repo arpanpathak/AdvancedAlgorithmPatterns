@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Design a cache with `get(key)` and `put(key, value)` — both **O(1)** — evicting the **least frequently used** key when at capacity (ties broken by *least recently used* within the frequency).
+Design a cache supporting `get(key)` and `put(key, value)` in $O(1)$ time each. When the cache reaches capacity, evict the **least frequently used** key. If multiple keys share the minimum frequency, evict the *least recently used* key among them.
 
-- Constraints: capacity up to $10^4$; $10^5$ operations.
+- Constraints: capacity up to $10^4$; up to $10^5$ operations.
 
 ## Examples
 
@@ -15,30 +15,61 @@ Design a cache with `get(key)` and `put(key, value)` — both **O(1)** — evict
 LFUCache(2);  put(1,1); put(2,2); get(1) -> 1 (1 now freq 2);  put(3,3) evicts 2 (freq 1); get(2) -> -1
 ```
 
-## Intuition — three maps make each operation a single-step bucket move
+<figure>
+<img src="../figures/ch18_lfu_cache.svg" alt="LFU Cache diagram"/>
+</figure>
 
-LRU needed two structures; LFU adds the *frequency* dimension. The repo's composition:
+## Intuition: Three Maps for Single-Step Bucket Promotion
 
-1. `vals: key → value` — O(1) lookup;
-2. `freq: key → count` — the access count;
-3. `lists: count → LinkedHashSet<key>` — for each frequency, the keys at that frequency, in LRU order (the LinkedHashSet gives insertion order = recency within the bucket).
+Maintaining a single doubly-linked list ordered by `(frequency, recency)` fails because promoting a key's frequency by $+1$ can skip over an unbounded number of entries in the same frequency tier, degrading `get` to $O(C)$. A binary min-heap keyed by `(frequency, timestamp)` reduces promotion and eviction to $O(\log C)$ but still violates the strict $O(1)$ contract.
 
-Plus one stateful counter: `min` — the *current minimum frequency*, which is what eviction pops from.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**The operations:**
+Stratifying keys into per-frequency ordered buckets collapses both frequency promotion and recency tie-breaking to $O(1)$ time. Because every access increments a key's frequency by exactly $1$, the scalar `min` can increase only by $+1$ (when bucket `min` becomes empty during a promotion) and resets to $1$ on any fresh insertion. No scan over frequency tiers is ever needed.
 
-- `get(key)`: bump `freq[key]`; remove the key from its old bucket; if that emptied the `min` bucket, `min++`; add the key to the `count+1` bucket.
-- `put(key, value)`: if present, update the value and bump (via `get`); if at capacity, **evict `lists[min].first()`** — the LRU entry of the least-frequent bucket; then insert with frequency 1 and set `min = 1`.
+</div>
 
-**Why is `min` the right eviction target?** The least-frequently-used entry is in the *minimum* frequency bucket; within that bucket, the LinkedHashSet's first element is the least recently used — the tie-break the problem demands. `min` only ever increases on a get (a bucket emptied below) or resets to 1 on insert — so it's maintained in O(1) per operation.
+The canonical design composes three maps plus the scalar `min`:
 
-**Why LinkedHashSet for the buckets?** A frequency bucket needs "remove a specific key" (when it's bumped) and "remove the first key" (when evicting) — both O(1) with a hash set that preserves insertion order.
+1. `vals: key -> value` for $O(1)$ value lookup.
+2. `freq: key -> count` for tracking each key's access count.
+3. `lists: count -> LinkedHashSet<key>` mapping each frequency tier to its member keys in insertion (recency) order.
 
-## Approach 1 — LFU via min-heap of (freq, time, key)
+**Operations:**
 
-A heap keyed by (freq, recency): correct, but get/put need O(log n) heap operations.
+- `get(key)`: increment `freq[key]`; remove `key` from bucket `count`; if `count == min` and bucket `count` becomes empty, increment `min`; insert `key` into bucket `count + 1`.
+- `put(key, value)`: if `key` exists, update `vals[key]` and promote it via `get(key)`. Otherwise, if the cache is at capacity, evict `lists[min].first()` (the oldest key in the lowest-frequency bucket), then insert the new key with frequency `1` and set `min = 1`.
 
-## Approach 2 — Three maps + min-counter (the repo's version, optimal)
+<figure>
+<img src="../figures/ch18_lfu_cache_trace.svg" alt="LFU Cache frequency-bucket promotion and minFreq transition trace"/>
+</figure>
+
+The state table below tracks `LFUCache(2)` across promotions, eviction, and tie-breaking:
+
+| Operation | `lists[1]` (LRU $\to$ MRU) | `lists[2]` (LRU $\to$ MRU) | `min` | Evicted / Return |
+|---|---|---|---|---|
+| `put(1, 1)` | `[1]` | `[]` | `1` | void |
+| `put(2, 2)` | `[1, 2]` | `[]` | `1` | void |
+| `get(1)` | `[2]` | `[1]` | `1` | returns `1` |
+| `put(3, 3)` | `[3]` | `[1]` | `1` | evicts `2` |
+| `get(3)` | `[]` | `[1, 3]` | `2` | returns `3` (`lists[1]` emptied) |
+| `put(4, 4)` | `[4]` | `[3]` | `1` | evicts `1` (oldest in `lists[2]`) |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+Always guard `put` with `if (capacity <= 0) return` before attempting eviction, because a zero-capacity cache has no valid victim in `lists[min]`. In addition, updating an existing key via `put(key, newValue)` must both overwrite the stored value and promote the key's frequency; forgetting the promotion leaves `freq` stale.
+
+</div>
+
+**Why `LinkedHashSet` for each bucket:** A frequency bucket must support both $O(1)$ arbitrary-key removal (during promotion) and $O(1)$ oldest-key removal (during eviction). An ordered hash set satisfies both requirements.
+
+## Approach 1: Min-Heap of `(freq, timestamp, key)` ($O(\log n)$)
+
+Maintaining entries in a binary min-heap ordered by `(freq, timestamp)` identifies the eviction victim correctly, but updating frequency or evicting requires $O(\log n)$ heap operations.
+
+## Approach 2: Three Maps with Minimum-Frequency Tracking (Optimal)
 
 ```kotlin
 class LFUCache(capacity: Int) {
@@ -199,7 +230,7 @@ public:
     void put(int key, int value) {
         if (cap <= 0) return;
         if (vals.count(key)) { vals[key] = value; bump(key); return; }
-        if ((int)vals.size() >= cap) {                          // evict: LRU of the min bucket
+        if (static_cast<int>(vals.size()) >= cap) {             // evict: LRU of the min bucket
             int evict = buckets[minFreq].front();
             buckets[minFreq].pop_front();
             vals.erase(evict); freq.erase(evict); iters.erase(evict);
@@ -258,29 +289,247 @@ class LFUCache:
 ```
 
 ```rust
-use std::collections::{HashMap, HashSet};
+// Idiomatic Rust (Arena / Simplified)
+use std::collections::HashMap;
 use std::hash::Hash;
 
-impl Solution {
-    // Illustrative structure (std lacks LinkedHashSet): freq -> key set + per-key counts.
-    // The canonical triple-map design is shown in the Kotlin/Java/C++ blocks.
+type NodeIndex = usize;
+
+struct Node<Key, Value> {
+    key: Key,
+    value: Value,
+    freq: usize,
+    prev: Option<NodeIndex>,
+    next: Option<NodeIndex>,
+}
+
+#[derive(Default, Clone, Copy)]
+struct Bucket {
+    head: Option<NodeIndex>, // most recently used in this frequency tier
+    tail: Option<NodeIndex>, // least recently used in this frequency tier
+}
+
+struct LfuCache<Key, Value> {
+    map: HashMap<Key, NodeIndex>,
+    buckets: HashMap<usize, Bucket>,
+    nodes: Vec<Node<Key, Value>>,
+    min_freq: usize,
+    capacity: usize,
+}
+
+impl<Key, Value> LfuCache<Key, Value>
+where
+    Key: Hash + Clone + Eq,
+{
+    fn with_capacity(capacity: usize) -> Self {
+        Self {
+            map: HashMap::with_capacity(capacity),
+            buckets: HashMap::new(),
+            nodes: Vec::with_capacity(capacity),
+            min_freq: 0,
+            capacity,
+        }
+    }
+
+    fn get(&mut self, key: &Key) -> Option<&Value> {
+        let index = *self.map.get(key)?;
+        self.promote(index);
+        Some(&self.nodes[index].value)
+    }
+
+    fn put(&mut self, key: Key, value: Value) {
+        if self.capacity == 0 {
+            return;
+        }
+
+        if let Some(&index) = self.map.get(&key) {
+            self.nodes[index].value = value;
+            self.promote(index);
+            return;
+        }
+
+        let node = Node { key: key.clone(), value, freq: 1, prev: None, next: None };
+        let index = if self.nodes.len() < self.capacity {
+            self.nodes.push(node);
+            self.nodes.len() - 1
+        } else {
+            let Some(victim) = self.evict() else { return };
+            self.nodes[victim] = node;
+            victim
+        };
+
+        self.map.insert(key, index);
+        self.min_freq = 1;
+        self.push_front(1, index);
+    }
+
+    fn promote(&mut self, index: NodeIndex) {
+        let old_freq = self.nodes[index].freq;
+        self.detach(old_freq, index);
+        if old_freq == self.min_freq && self.buckets.get(&old_freq).and_then(|b| b.head).is_none() {
+            self.min_freq += 1;
+        }
+        self.nodes[index].freq = old_freq + 1;
+        self.push_front(old_freq + 1, index);
+    }
+
+    fn evict(&mut self) -> Option<NodeIndex> {
+        let victim = self.buckets.get(&self.min_freq)?.tail?;
+        self.detach(self.min_freq, victim);
+        self.map.remove(&self.nodes[victim].key);
+        Some(victim)
+    }
+
+    fn detach(&mut self, freq: usize, index: NodeIndex) {
+        let Node { prev, next, .. } = self.nodes[index];
+        let bucket = self.buckets.entry(freq).or_default();
+        match prev {
+            Some(p) => self.nodes[p].next = next,
+            None => bucket.head = next,
+        }
+        match next {
+            Some(n) => self.nodes[n].prev = prev,
+            None => bucket.tail = prev,
+        }
+    }
+
+    fn push_front(&mut self, freq: usize, index: NodeIndex) {
+        let bucket = self.buckets.entry(freq).or_default();
+        let old_head = bucket.head;
+        self.nodes[index].prev = None;
+        self.nodes[index].next = old_head;
+        if let Some(h) = old_head {
+            self.nodes[h].prev = Some(index);
+        }
+        bucket.head = Some(index);
+        bucket.tail.get_or_insert(index);
+    }
 }
 ```
 
-> **Sources:** [`src/main/kotlin/cache/LFUCache.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/cache/LFUCache.kt) · `LFUCacheGigaCHAD.kt` · `LfuCacheNobodyDoesItBetter.kt`
-> **Pattern:** variant gallery — frequency buckets vs counting maps ([18.2](../ch18-design-caches/lfu-cache.md) documents the canonical bucket version)
+```rust
+// LeetCode Rust Signature
+use std::collections::HashMap;
 
-### The family map
+type NodeIndex = usize;
+
+struct Node {
+    key: i32,
+    value: i32,
+    freq: usize,
+    prev: Option<NodeIndex>,
+    next: Option<NodeIndex>,
+}
+
+#[derive(Default, Clone, Copy)]
+struct Bucket {
+    head: Option<NodeIndex>,
+    tail: Option<NodeIndex>,
+}
+
+struct LFUCache {
+    map: HashMap<i32, NodeIndex>,
+    buckets: HashMap<usize, Bucket>,
+    nodes: Vec<Node>,
+    min_freq: usize,
+    capacity: usize,
+}
+
+impl LFUCache {
+    fn new(capacity: i32) -> Self {
+        let cap = capacity.max(0) as usize;
+        Self {
+            map: HashMap::with_capacity(cap),
+            buckets: HashMap::new(),
+            nodes: Vec::with_capacity(cap),
+            min_freq: 0,
+            capacity: cap,
+        }
+    }
+
+    fn get(&mut self, key: i32) -> i32 {
+        let Some(&index) = self.map.get(&key) else { return -1 };
+        self.promote(index);
+        self.nodes[index].value
+    }
+
+    fn put(&mut self, key: i32, value: i32) {
+        if self.capacity == 0 {
+            return;
+        }
+        if let Some(&index) = self.map.get(&key) {
+            self.nodes[index].value = value;
+            self.promote(index);
+            return;
+        }
+
+        let node = Node { key, value, freq: 1, prev: None, next: None };
+        let index = if self.nodes.len() < self.capacity {
+            self.nodes.push(node);
+            self.nodes.len() - 1
+        } else {
+            let Some(victim) = self.buckets.get(&self.min_freq).and_then(|b| b.tail) else { return };
+            self.detach(self.min_freq, victim);
+            self.map.remove(&self.nodes[victim].key);
+            self.nodes[victim] = node;
+            victim
+        };
+
+        self.map.insert(key, index);
+        self.min_freq = 1;
+        self.push_front(1, index);
+    }
+
+    fn promote(&mut self, index: NodeIndex) {
+        let f = self.nodes[index].freq;
+        self.detach(f, index);
+        if f == self.min_freq && self.buckets.get(&f).and_then(|b| b.head).is_none() {
+            self.min_freq += 1;
+        }
+        self.nodes[index].freq = f + 1;
+        self.push_front(f + 1, index);
+    }
+
+    fn detach(&mut self, freq: usize, index: NodeIndex) {
+        let Node { prev, next, .. } = self.nodes[index];
+        let bucket = self.buckets.entry(freq).or_default();
+        match prev {
+            Some(p) => self.nodes[p].next = next,
+            None => bucket.head = next,
+        }
+        match next {
+            Some(n) => self.nodes[n].prev = prev,
+            None => bucket.tail = prev,
+        }
+    }
+
+    fn push_front(&mut self, freq: usize, index: NodeIndex) {
+        let bucket = self.buckets.entry(freq).or_default();
+        let old_head = bucket.head;
+        self.nodes[index].prev = None;
+        self.nodes[index].next = old_head;
+        if let Some(h) = old_head {
+            self.nodes[h].prev = Some(index);
+        }
+        bucket.head = Some(index);
+        bucket.tail.get_or_insert(index);
+    }
+}
+```
+
+## Repository Variant Comparison
+
+> **Sources:** [`src/main/kotlin/cache/LFUCache.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/cache/LFUCache.kt) · `LFUCacheGigaCHAD.kt` · `LfuCacheNobodyDoesItBetter.kt`
+
+### Comparison Table
 
 | File | Core structure | Eviction |
 |---|---|---|
-| `LFUCache.kt` | `freq` map + `lists` of buckets + `vals` map | min-frequency bucket's LRU node |
-| `LfuCacheNobodyDoesItBetter.kt` | counting maps + frequency counter | `minFreq` lookup + per-freq queue |
-| `LFUCacheGigaCHAD.kt` | the same idea, named aggressively | — |
+| `LFUCache.kt` | `vals` map + `freq` map + `lists` of frequency buckets | Min-frequency bucket's LRU key |
+| `LfuCacheNobodyDoesItBetter.kt` | Combined value/frequency entries + frequency buckets | `minFreq` lookup + per-frequency ordered set |
+| `LFUCacheGigaCHAD.kt` | Three-map design written with concise Kotlin standard-library combinators | Min-frequency bucket's LRU key |
 
-### The canonical: `LFUCache.kt` (what [18.2](../ch18-design-caches/lfu-cache.md) documents)
-
-The three-map design: `vals[key]` for values, `freq[key]` for frequencies, `lists[f]` for the LRU-ordered members of each frequency:
+### Canonical Three-Map Layout (`LFUCache.kt`)
 
 ```kotlin
 // sketch of the canonical three-map LFU (LFUCache.kt)
@@ -293,11 +542,7 @@ The three-map design: `vals[key]` for values, `freq[key]` for frequencies, `list
 // put: if key present -> update value + frequency; if full -> evict lists[minFreq].first()
 ```
 
-The `LinkedHashSet` per frequency is the "LRU within LFU" tiebreak: the set's insertion order is recency, so eviction = `first()` of the min bucket. [18.2](../ch18-design-caches/lfu-cache.md) walks this in full.
-
-### The leaner: `LfuCacheNobodyDoesItBetter.kt`
-
-Same semantics with a `Counter`-style map and a `minFreq` that's recomputed lazily — fewer structures, more map arithmetic:
+### Compact Layout (`LfuCacheNobodyDoesItBetter.kt`)
 
 ```kotlin
 // sketch of the leaner shape (LfuCacheNobodyDoesItBetter.kt)
@@ -307,19 +552,17 @@ Same semantics with a `Counter`-style map and a `minFreq` that's recomputed lazi
 // eviction: freqToKeys[minFreq]!!.first() — the least-recently-used key at the lowest frequency
 ```
 
-**What's cool:** it drops the `vals` map (the value rides in a `Pair` or a node) and keeps only the frequency bookkeeping — the minimal structure that still satisfies "evict the least frequent, tie-break by recency."
+This variant folds the stored value into a paired entry or node, reducing the number of independent maps while preserving identical asymptotic bounds.
 
-### The bravado: `LFUCacheGigaCHAD.kt`
+### Idiomatic Kotlin Layout (`LFUCacheGigaCHAD.kt`)
 
-Same three-map skeleton, maximal idiom — `getOrPut`, `withDefault`, chained elvis. The "GigaCHAD" files in this repo are the "I've internalized this" versions: same algorithm, zero ceremony. Reading `LFUCache.kt` (teaching) → `LfuCacheNobodyDoesItBetter.kt` (lean) → `LFUCacheGigaCHAD.kt` (idiom) is the three-stage mastery progression.
+This file implements the same three-map structure using Kotlin combinators (`getOrPut`, `withDefault`, and safe-call chains) to minimize boilerplate.
 
-### The one invariant all three share
+### Shared Correctness Invariant
 
-> **`minFreq` is only meaningful if every bucket's recency is maintained** — the eviction picks `freqToKeys[minFreq].first()`, so the *first* key inserted into a frequency bucket must be the one to evict. The `LinkedHashSet` (or a queue) is what guarantees that; a plain `HashSet` would make eviction arbitrary and break the LFU contract.
+> **`minFreq` yields the correct victim only when every bucket preserves insertion order:** Eviction removes `freqToKeys[minFreq].first()`, so the oldest key in each frequency tier must occupy the head of its bucket. A `LinkedHashSet` (or doubly-linked list) guarantees this property; an unordered `HashSet` would violate the LRU tie-breaking specification.
 
-That invariant is the page's whole correctness story: frequency decides the *bucket*, insertion order decides the *victim*.
-
-### Dry run
+### Extended Dry Run
 
 **Input:** `capacity = 2`; `put(1,1), put(2,2), get(1), put(3,3), get(2), get(3), put(4,4)`.
 
@@ -328,15 +571,14 @@ put(1,1): freq 1 bucket: [1].  minFreq=1.
 put(2,2): freq 1 bucket: [1,2].  minFreq=1.
 get(1):   1 -> freq 2 bucket: [1].  freq 1 bucket: [2].  return 1.
 put(3,3): full -> evict freq 1 first = 2.  insert 3 at freq 1: [3].  minFreq=1.
-get(2):   -1 ✓  (2 was the least-frequent AND least-recently-used)
-get(3):   3 -> freq 2: [3].  freq 1 bucket empty -> minFreq=2.
-put(4,4): full -> evict freq 2 first = 1 (1 is at freq 2, 3 is at freq 2 [3]... eviction = 1).  insert 4.
+get(2):   -1  (2 was least frequent and least recently used)
+get(3):   3 -> freq 2: [1, 3].  freq 1 bucket empty -> minFreq=2.
+put(4,4): full -> evict freq 2 first = 1 (older than 3 in bucket 2).  insert 4 at freq 1: [4], minFreq=1.
 ```
 
-The eviction ladder: `2` goes first (freq 1, least recent), then `1` (freq 2, but *older* in its bucket than 3). The `minFreq` re-baselines when a bucket empties — the subtle bookkeeping all three files implement, just with different amounts of sugar.
+Key `2` is evicted first because it has frequency 1. Later, when keys `1` and `3` both have frequency 2, key `1` is evicted because it entered bucket 2 earlier than key `3`.
 
-
-## Dry run
+## Dry Run (Three-Map State)
 
 **Input:** `LFUCache(2)`.
 
@@ -346,27 +588,27 @@ put(2,2): vals={1:1,2:2}, freq={1:1,2:1}, lists={1:{1,2}}, min=1.
 get(1):   freq[1]=2.  lists={1:{2}, 2:{1}}.  return 1.
 put(3,3): at capacity -> evict lists[min=1].first() = 2 (freq 1, oldest in bucket).
           vals={1:1,3:3}, freq={1:2,3:1}, lists={1:{3}, 2:{1}}, min=1.
-get(2):   -1 ✓   (2 was evicted: lowest frequency, and least recently used within it)
+get(2):   -1   (2 was evicted: lowest frequency)
 ```
 
-The eviction shows the two-tier policy: key `1` has frequency 2, key `2` has frequency 1 — so `2` is evicted even though it was used *more recently* than... hmm, actually `1` was used most recently too. The frequency tier decides first: `1` (freq 2) beats `2` (freq 1) regardless of recency. Only *within* the same frequency does the LinkedHashSet order (recency) matter.
+The frequency tier takes precedence over recency: key `1` (frequency 2) outranks key `2` (frequency 1). Recency breaks ties exclusively within the same frequency bucket.
 
 ## Complexity
 
-**Time.** All ops are single bucket moves:
+**Time.** Every operation performs a constant number of hash-map and bucket operations:
 
 $$
 T(n) = O(1) \text{ per operation}
 $$
 
-**Space.** Three maps:
+**Space.** The maps and buckets hold at most `capacity` entries:
 
 $$
 S = O(\text{capacity})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **LRU Cache** ([18.1](lru-cache.md)) — the single-dimension version; LFU = LRU + frequency tiers.
-- **LFUCache variants** (`src/main/kotlin/cache/LFUCacheGigaCHAD.kt`, `LfuCacheNobodyDoesItBetter.kt`) — the same design, different bookkeeping flavors.
-- **Interview follow-up:** "Why is `min` maintained incrementally rather than recomputed?" `min` changes only in two ways: a `get` emptying the min bucket raises it by exactly one, and a fresh insert resets it to 1. Both are O(1) local updates — no scan over frequencies, which is what keeps `get`/`put` at O(1).
+- **LRU Cache** ([18.1](lru-cache.md)): The single-dimension recency policy without frequency tiers.
+- **LFU variants** ([`src/main/kotlin/cache/LFUCacheGigaCHAD.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/cache/LFUCacheGigaCHAD.kt), `LfuCacheNobodyDoesItBetter.kt`): Equivalent three-map designs with different syntactic conventions.
+- **Interview follow-up:** *Why is `min` maintained incrementally rather than recomputed?* Because `min` changes in only two ways: a `get` that empties the `min` bucket raises `min` by exactly 1, and a new `put` resets `min` to 1. Both are $O(1)$ local updates, avoiding any linear scan over frequency buckets.

@@ -1,11 +1,11 @@
 # 8.7 Remove K Digits
 
 > **Source:** [`src/main/kotlin/stack/RemoveKDigits.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/RemoveKDigits.kt)
-> **Pattern:** monotonic stack + greedy · **Core page**
+> **Pattern:** Monotonic stack with greedy deletion · **Core page**
 
 ## The Problem
 
-Given a string `num` (no leading zeros) and an integer `k`, remove `k` digits so that the remaining number is the **smallest possible**. Return it as a string (no leading zeros; `"0"` if empty).
+Given a non-negative integer represented as a string `num` (without leading zeros) and an integer `k`, remove `k` digits from `num` so that the remaining number is the **smallest possible**. Return the result as a string without leading zeros (or `"0"` if no digits remain).
 
 - Constraints: $1 \le n \le 10^5$; $0 \le k \le n$.
 
@@ -13,34 +13,60 @@ Given a string `num` (no leading zeros) and an integer `k`, remove `k` digits so
 
 ```
 Input:  num = "1432219", k = 3
-Output: "1219"     (remove 4, 3, 2 — the three "peaks")
+Output: "1219"     (remove 4, 3, and 2)
 
 Input:  num = "10200", k = 1
-Output: "200"      (removing the 1 — the leading digit — beats removing anything else)
+Output: "200"      (removing the leading 1 leaves "0200", which simplifies to "200")
 
 Input:  num = "10", k = 2
 Output: "0"
 ```
 
-## Intuition — "big digits on the left are the enemy"
+<figure>
+<img src="../figures/ch08_remove_k_digits.svg" alt="Remove K Digits diagram"/>
+</figure>
 
-A number's magnitude is decided by its *leftmost* digits. Removing a digit from the left reduces the value far more than removing one from the right — so the greedy rule is:
+## Intuition: Eliminating High-Order Peaks
 
-> **Scan left to right. Whenever the current digit is smaller than the previous kept digit, deleting the previous one shrinks the number more than any other single deletion — do it, if deletions remain.**
+Enumerating all $\binom{n}{k}$ ways to delete $k$ digits is exponential in $n$, and greedily deleting the $k$ globally largest digits fails whenever a larger digit sits in a lower-order place: on `num = "1432219"` with `k = 1`, removing the global maximum `'9'` yields `"143221"`, whereas removing the earlier peak `'4'` yields `"132219" < "143221"`.
 
-That's a **monotonic-stack** invariant: keep the stack of kept digits *increasing* (smallest first), and each new digit pops every larger digit above it — up to `k` pops total. The popped digits are exactly the "peaks" that made the number big. This is the same while-pop engine as [8.3](daily-temperatures.md) and [8.5](largest-rectangle-in-histogram.md), but the stack holds *digits*, not indices, and the invariant is *increasing*.
+In positional notation, leftmost digits carry exponentially greater weight: reducing an earlier digit decreases the numerical value strictly more than any change to later digits. This yields the greedy exchange invariant: scanning left to right, whenever the incoming digit is strictly smaller than the preceding kept digit and deletions remain, removing the preceding kept digit strictly improves the prefix. Enforcing this rule maintains a **monotonic non-decreasing stack** of kept digits, where each incoming digit pops all strictly larger digits above it up to the budget of `k` total deletions.
 
-Three post-pass details (each one is a classic bug):
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-1. **Not enough pops** — a strictly increasing number like `"12345"` never triggers a pop; remove from the *end* (`dropLast(remaining)`).
-2. **Leading zeros** — `"10200"` with the 1 removed leaves `"0200"` → strip leading zeros.
-3. **Empty result** — everything removed → return `"0"`.
+Minimizing the numeric value of an $(n - k)$-digit subsequence is equivalent to minimizing its lexicographical prefix from left to right. A monotonic non-decreasing stack greedily eliminates every local peak `stack.top > digit` as early as possible in $O(n)$ amortized time.
 
-## Approach 1 — Try all combinations (too slow)
+</div>
 
-Choose which k of n digits to remove: $O(\binom{n}{k})$ — hopeless at $n = 10^5$.
+<div class="callout warn">
+<span class="label">Warning</span>
 
-## Approach 2 — Monotonic stack (the repo's version, optimal)
+Three post-processing invariants are required after the linear scan: (1) if the input ends in a non-decreasing run (such as `"12345"`), `remaining > 0` deletions remain unused and must be trimmed from the right end; (2) leading `'0'` characters created by deleting high-order digits (such as `"10200"` becoming `"0200"`) must be stripped; and (3) if stripping leaves an empty string, `"0"` must be returned.
+
+</div>
+
+Tracing `num = "1432219"` with `k = 3` shows how the three deletions eliminate the leftmost peaks `4`, `3`, and `2`:
+
+| Index | Digit | Pops (`top > digit` and `rem > 0`) | `remaining` | Stack After Push |
+|---|---|---|---|---|
+| 0 | `'1'` | None | `3` | `['1']` |
+| 1 | `'4'` | None | `3` | `['1', '4']` |
+| 2 | `'3'` | Pop `'4'` | `2` | `['1', '3']` |
+| 3 | `'2'` | Pop `'3'` | `1` | `['1', '2']` |
+| 4 | `'2'` | None (`'2'` is not `> '2'`) | `1` | `['1', '2', '2']` |
+| 5 | `'1'` | Pop `'2'` | `0` | `['1', '2', '1']` |
+| 6 | `'9'` | None (`remaining == 0`) | `0` | `['1', '2', '1', '9']` |
+
+Joining the stack produces `"1219"`, which requires no tail trimming or leading-zero stripping. The loop structure mirrors [8.3](daily-temperatures.md) and [8.5](largest-rectangle-in-histogram.md), storing digits rather than indices under a budgeted increasing invariant.
+
+## Approach 1: Exhaustive Combination Search ($O(\binom{n}{k})$)
+
+Enumerating all $\binom{n}{k}$ subsets of digits to remove and comparing the resulting strings is exponential in $n$ and intractable for $n = 10^5$.
+
+## Approach 2: Monotonic Stack (Optimal)
+
+Maintain a stack of kept digits in non-decreasing order, popping while `remaining > 0` and the top digit exceeds the current digit, then apply the three post-processing steps.
 
 ```kotlin
 class RemoveKDigits {
@@ -172,74 +198,73 @@ impl Solution {
     /// @param k   how many digits to remove
     /// @return    smallest number obtainable after removing k digits
     pub fn remove_kdigits(num: String, k: i32) -> String {
-        if k as usize >= num.len() { return "0".to_string(); }
+        let mut remaining = k as usize;
+        if remaining >= num.len() {
+            return "0".to_string();
+        }
 
-        let mut stack: Vec<char> = Vec::new();      // kept digits; increasing invariant
-        let mut remaining = k;
-
+        let mut stack: Vec<char> = Vec::with_capacity(num.len());
         for c in num.chars() {
-            while remaining > 0 && !stack.is_empty() && *stack.last().unwrap() > c {
-                remaining -= 1;                     // pop larger kept digits
+            while remaining > 0 && stack.last().is_some_and(|&top| top > c) {
                 stack.pop();
+                remaining -= 1;
             }
             stack.push(c);
         }
 
-        stack.truncate(stack.len() - remaining as usize);   // trim increasing tail
+        stack.truncate(stack.len().saturating_sub(remaining));
 
-        let s: String = stack.into_iter().skip_while(|&c| c == '0').collect(); // strip zeros
-        if s.is_empty() { "0".to_string() } else { s }
+        let result: String = stack.into_iter().skip_while(|&c| c == '0').collect();
+        if result.is_empty() { "0".to_string() } else { result }
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `num = "1432219"`, `k = 3`.
 
 ```
 stack = [], remaining = 3
-'1' -> push.                          stack=[1]
-'4' -> 4 > 1? no pop (invariant ok).  stack=[1,4]
-'3' -> 4 > 3 -> pop 4 (rem=2). 3 > 1? no. push 3.   stack=[1,3]
-'2' -> 3 > 2 -> pop 3 (rem=1). 2 > 1? no. push 2.   stack=[1,2]
-'2' -> 2 > 2? no (equal kept).  push 2.             stack=[1,2,2]
-'1' -> 2 > 1 -> pop 2 (rem=0). 2 > 1 -> pop 2.      stack=[1]
-       rem=0 stops further pops. push 1.            stack=[1,1]
-'9' -> push 9.                                       stack=[1,1,9]
+'1' -> push.                                        stack=[1]
+'4' -> 4 > 1 (invariant holds). push 4.             stack=[1,4]
+'3' -> 4 > 3 -> pop 4 (rem=2). 1 <= 3. push 3.      stack=[1,3]
+'2' -> 3 > 2 -> pop 3 (rem=1). 1 <= 2. push 2.      stack=[1,2]
+'2' -> 2 == 2 (equal kept). push 2.                 stack=[1,2,2]
+'1' -> 2 > 1 -> pop 2 (rem=0). rem=0 stops pops.    stack=[1,2]
+       push 1.                                      stack=[1,2,1]
+'9' -> push 9.                                      stack=[1,2,1,9]
 
-result: "1219" ✓   (the three popped digits 4,3,2 were exactly the "peaks")
+Output: "1219"  (popped digits: 4, 3, 2)
 ```
 
-Now the leading-zero case: `num = "10200"`, `k = 1`.
+**Leading-zero case:** `num = "10200"`, `k = 1`.
 
 ```
-'1' -> push.                     stack=[1]
-'0' -> 1 > 0 -> pop 1 (rem=0). push 0.   stack=[0]
-'2','0','0' -> rem=0, no pops. push all. stack=[0,2,0,0]
-trim: none.  strip leading zeros: "200" ✓  (had we not popped the 1, we'd get "0200" -> "200" anyway,
-but for "10", k=1, NOT popping the 1 gives "0" vs popping gives "0" — the greedy pop is what
-guarantees the *smallest* in general)
+'1' -> push.                                stack=[1]
+'0' -> 1 > 0 -> pop 1 (rem=0). push 0.      stack=[0]
+'2','0','0' -> rem=0, push all.             stack=[0,2,0,0]
+trim: none. strip leading zeros -> "200"
 ```
 
-The greedy proof in one line: at every pop, the current digit replaces a *larger* digit in a *more significant* position — so that single swap shrinks the number no matter what happens later. Doing it greedily, left to right, up to k times, is optimal by exchange argument.
+**Correctness by exchange argument.** At every pop, a smaller digit replaces a strictly larger digit in a more significant position. Because all resulting numbers have the same length $n - k$, reducing the leftmost possible position strictly decreases the numeric value regardless of subsequent digits. Applying this greedy step left to right up to $k$ times produces the global minimum.
 
 ## Complexity
 
-**Time.** Each digit pushed once, popped at most once:
+**Time.** Each digit is pushed once and popped at most once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The stack:
+**Space.** The stack holds at most $n$ digits:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Remove Duplicate Letters / Smallest Subsequence Of Distinct Characters** (`src/main/kotlin/stack/RemoveDuplicateLetters.kt`) — the same "monotonic increasing stack" greedy, with a *must-keep-once* constraint (each letter must appear; the pop guard uses remaining counts).
-- **Sum Of Subarray Minimums** (`src/main/kotlin/stack/SumOfSubArrayMinimum.kt`) — the increasing-stack invariant counting contributions instead of minimizing one number.
-- **Interview follow-up:** "Why is the invariant *increasing*, not decreasing?" Decreasing keeps big digits at the front — the opposite of what we want. Increasing means every kept digit is no larger than the one after it, so deleting from the *end* (when pops are unused) also removes the largest remaining digits. The invariant encodes the goal directly.
+- **Remove Duplicate Letters / Smallest Subsequence of Distinct Characters** ([`src/main/kotlin/stack/RemoveDuplicateLetters.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/RemoveDuplicateLetters.kt)): Applies the same monotonic increasing stack greedy strategy with an additional uniqueness constraint guarded by last-occurrence indices.
+- **Sum of Subarray Minimums** ([`src/main/kotlin/stack/SumOfSubArrayMinimum.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/SumOfSubArrayMinimum.kt)): Uses the increasing-stack invariant to count subarray contributions rather than minimizing a single string.
+- **Interview follow-up:** *Why must the stack invariant be increasing rather than decreasing?* A decreasing stack retains larger digits in the most significant positions, maximizing rather than minimizing the value. An increasing invariant guarantees that every kept digit is no larger than the digit following it, so trimming unused deletions from the right end also removes the largest remaining digits.

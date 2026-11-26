@@ -1,13 +1,13 @@
 # 9.15 Text Justification
 
 > **Source:** [`src/main/kotlin/simulation/TextJustification.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/simulation/TextJustification.kt)
-> **Pattern:** greedy line-packing + space distribution · **Core page**
+> **Pattern:** Greedy line-packing and space distribution · **Core page**
 
 ## The Problem
 
-Format words into full-width lines: justify all but the last line (evenly spaced); the last is left-justified.
+Given an array of words and a line width `maxWidth`, format the words into full-width lines of exact length `maxWidth`. Pack as many words as possible onto each line in order. Distribute extra spaces evenly between words on every line except the last; left-justify the final line and any line containing a single word, padding trailing positions with spaces.
 
-- Constraints: $1 \le$ words; maxWidth ≤ 100.
+- Constraints: $1 \le \text{words.length}$; $\text{maxWidth} \le 100$.
 
 ## Examples
 
@@ -18,9 +18,43 @@ Output: ["This    is    an",
          "justification.  "]
 ```
 
-## Intuition — pack greedily, then two spacing rules
+<figure>
+<img src="../figures/ch09_text_justification.svg" alt="Text Justification diagram"/>
+</figure>
 
-Two passes per line: **pack** words until the next won't fit, then **distribute** the spare spaces — evenly between words for full lines, trailing for the last line:
+## Intuition: Greedy Packing With Two Spacing Rules
+
+Unlike Knuth-Plass dynamic-programming typesetting (which minimizes global raggedness across an entire paragraph), full text justification specifies a deterministic **greedy packing** rule: each line must contain as many consecutive words as fit within `maxWidth`. Attempting to construct the justified string incrementally while adding words fails because the total number of spaces per gap depends on the final word count of the line, which is unknown until the next word overflows `maxWidth`.
+
+Separating line construction into two decoupled phases resolves this dependency cleanly. First, a **greedy packing loop** accumulates words into `currentLine` while tracking `currentLength` (the sum of word lengths excluding spaces). When `k` words are already buffered, adding a `(k + 1)`-th word requires `k` separating spaces (`currentLine.size` gaps), so the exact overflow test is `currentLength + word.length + currentLine.size > maxWidth`. Second, once a line closes, a **space-distribution helper** partitions `spaces = maxWidth - currentLength` across `gaps = words.size - 1` inter-word slots via Euclidean division: every gap receives `base = spaces / gaps` spaces, and the leftmost `extra = spaces % gaps` gaps each receive one additional space.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Buffering each line's word list before formatting decouples line-break detection from space allocation. Integer division (`base = spaces / gaps`) and remainder (`extra = spaces % gaps`) deterministically assign exact gap widths in $O(\text{maxWidth})$ time per line, guaranteeing that every full line sums to `currentLength + gaps * base + extra == maxWidth`.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two boundary cases break the division formula `spaces / gaps`: a **single-word line** (`gaps == 0`, which triggers division by zero) and the **final line** (which must be left-justified with single inter-word spaces rather than stretched). Both cases must be handled explicitly by joining with single spaces and right-padding the remainder to `maxWidth`.
+
+</div>
+
+Tracing `words = ["This","is","an","example","of","text","justification."]`, `maxWidth = 16` illustrates the overflow trigger and space distribution on each emitted line:
+
+| Word Scanned | `currentLength + word.len + size` | Fits (`<= 16`)? | Emitted Line Calculation | Output String (Length 16) |
+|---|---|---|---|---|
+| `"This"`, `"is"`, `"an"` | `4`, `7`, `10` | Yes | Buffered `["This","is","an"]`, `len = 8` | Pending |
+| `"example"` | `8 + 7 + 3 = 18` | No (Flush) | `spaces = 8`, `gaps = 2` -> `base = 4, extra = 0` | `"This    is    an"` |
+| `"example"`, `"of"`, `"text"` | `7`, `10`, `15` | Yes | Buffered `["example","of","text"]`, `len = 13` | Pending |
+| `"justification."` | `13 + 14 + 3 = 30` | No (Flush) | `spaces = 3`, `gaps = 2` -> `base = 1, extra = 1` | `"example  of text"` |
+| End of input | Final flush | Last line | Left-justified: `"justification."` + 2 spaces | `"justification.  "` |
+
+<figure>
+<img src="../figures/ch09_text_justification_trace.svg" alt="Text Justification Packing and Space Distribution Trace"/>
+</figure>
 
 ```
 pack:  currentLine = []; currentLength = 0
@@ -31,19 +65,15 @@ pack:  currentLine = []; currentLength = 0
 justifyLine(words, currentLength, maxWidth):
     spaces = maxWidth - currentLength           # to distribute
     gaps = words.size - 1
-    if gaps == 0: pad the single word's right
+    if gaps == 0: pad the single word on the right
     base = spaces / gaps; extra = spaces % gaps
-    join words with base spaces, first `extra` gaps get +1
+    join words with base spaces; the first `extra` gaps receive +1
 
 justifyLastLine(words, maxWidth):
     words joined with single spaces, right-padded to maxWidth
 ```
 
-**Why `currentLine.size` in the fit check?** The gap count is words−1 — adding one space per *existing* word approximates the gaps; the exact test is `length + word.length + (currentLine.size)` (the existing gaps). The off-by-one is what the pack condition encodes.
-
-**Why `spaces / gaps` + `%`?** Even distribution puts `base` spaces per gap; the remainder goes to the *leftmost* gaps (the standard left-weighted justification).
-
-## Approach 1 — Greedy pack + two justify functions (the repo's version, optimal)
+## Approach 1: Greedy Line-Packing With Two Justification Helpers (Optimal)
 
 ```kotlin
 class TextJustification {
@@ -240,82 +270,82 @@ def full_justify(words: list[str], max_width: int) -> list[str]:
 
 ```rust
 impl Solution {
-    /// @param words    words to format
+    /// @param words     words to format
     /// @param max_width line width
-    /// @return         justified lines
+    /// @return          justified lines
     pub fn full_justify(words: Vec<String>, max_width: i32) -> Vec<String> {
+        let max_w = max_width as usize;
         let mut result = Vec::new();
-        let mut line: Vec<String> = Vec::new();
-        let mut length = 0i32;
+        let mut line: Vec<&str> = Vec::new();
+        let mut length = 0;
 
         for word in &words {
-            if length + word.len() as i32 + line.len() as i32 > max_width {
-                result.push(Self::justify(&line, length, max_width, false));
+            if length + word.len() + line.len() > max_w {
+                result.push(Self::justify(&line, length, max_w, false));
                 line.clear();
                 length = 0;
             }
-            line.push(word.clone());
-            length += word.len() as i32;
+            line.push(word);
+            length += word.len();
         }
-        result.push(Self::justify(&line, length, max_width, true));
+        result.push(Self::justify(&line, length, max_w, true));
         result
     }
 
-    fn justify(words: &[String], len: i32, max: i32, last: bool) -> String {
-        let spaces = max - len;
-        let gaps = words.len() as i32 - 1;
-
+    fn justify(words: &[&str], len: usize, max_w: usize, last: bool) -> String {
+        let gaps = words.len() - 1;
         if last || gaps == 0 {
-            let joined = words.join(" ");
-            return format!("{:<width$}", joined, width = max as usize);
+            return format!("{:<width$}", words.join(" "), width = max_w);
         }
 
+        let spaces = max_w - len;
         let (base, extra) = (spaces / gaps, spaces % gaps);
-        let mut s = String::new();
+        let mut out = String::with_capacity(max_w);
         for (i, w) in words.iter().enumerate() {
-            s.push_str(w);
-            if (i as i32) < gaps {
-                s.push_str(&" ".repeat((base + if (i as i32) < extra { 1 } else { 0 }) as usize));
+            out.push_str(w);
+            if i < gaps {
+                let pad = base + usize::from(i < extra);
+                out.extend(std::iter::repeat(' ').take(pad));
             }
         }
-        s
+        out
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `words = ["This","is","an","example","of","text","justification."]`, `maxWidth = 16`.
 
 ```
 pack: "This" (4) -> "is" (4+2+1=7) -> "an" (7+2+2=11) -> "example": 11+7+3=21 > 16 -> emit [This,is,an]
       justify: length=7, spaces=9, gaps=2.  base=4, extra=1.
-      "This" + 5 spaces + "is" + 4 spaces + "an" = "This    is    an" ✓
+      "This" + 5 spaces + "is" + 4 spaces + "an" = "This    is    an"
 
 pack: "example"(7) -> "of" (7+2+1=10) -> "text" (10+4+2=16) -> "justification.": 16+14+3 > 16 -> emit
       justify: length=11, spaces=5, gaps=2.  base=2, extra=1.
-      "example  of text" ✓
+      "example  of text"
 
-last: "justification." + pad to 16 = "justification.  " ✓
+last: "justification." + pad to 16 = "justification.  "
 ```
 
-The pack condition's `+ currentLine.size` is the gap-space accounting: it rejects "example" because adding it (7 chars) plus the 2 existing gap-spaces exceeds 16. The `divmod` distribution (`base` + extra to the left gaps) is the even-justification rule; the last line drops to single spaces + trailing pad.
+The `+ currentLine.size` term in the packing condition accounts for inter-word spaces: it rejects `"example"` on the first line because adding its 7 characters plus the 3 mandatory gaps exceeds 16. The quotient-and-remainder distribution assigns `base` spaces to each gap and distributes the `extra` spaces to the leftmost gaps, while the final line uses single spaces followed by trailing padding.
 
 ## Complexity
 
-**Time.** Each word touched once per phase:
+**Time.** Each word is inspected once during packing and copied once during line formatting:
 
 $$
 T(n, w) = O(n \cdot w)
 $$
 
-**Space.** The output:
+**Space.** The output buffer stores all formatted lines:
 
 $$
 S(n, w) = O(n \cdot w)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Longest Substring / word-wrap family** — the greedy line-packing with a different cost.
-- **Interview follow-up:** "Why is the last line left-justified?" The spec: no word can be split, and the final line has no *following* line to align with — so single spaces + right pad. The `justifyLine`/`justifyLastLine` split is the two rules made explicit; merging them into one function with a `last` flag is the cleaner refactor.
+- **Word-wrap and line-breaking family:** Replaces greedy line-packing with dynamic programming to minimize a global raggedness cost (such as the Knuth-Plass algorithm).
+- **Design rationale:** The final line is left-justified because no subsequent line follows it to require right-edge alignment, so words are separated by single spaces and padded on the right. Separating `justifyLine` and `justifyLastLine` makes the two formatting rules explicit; merging them under a boolean `last` parameter reduces duplication.

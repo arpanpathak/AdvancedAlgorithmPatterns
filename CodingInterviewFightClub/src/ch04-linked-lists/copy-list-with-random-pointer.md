@@ -1,24 +1,30 @@
 # 4.10 Copy List With Random Pointer
 
 > **Source:** [`src/main/kotlin/linkedlist/CopyLinkedListWithRandomPointer.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/CopyLinkedListWithRandomPointer.kt)
-> **Pattern:** node-map deep copy · **Core page**
+> **Pattern:** Node-map deep copy · **Core page**
 
 ## The Problem
 
-Deep-copy a linked list whose nodes also have a `random` pointer (to any node or null).
+Construct a deep copy of a linked list in which each node contains both a `next` pointer and a `random` pointer that may reference any node in the list or `null`.
 
-- Constraints: n ≤ 1000.
+- **Constraints:** $0 \le n \le 1000$.
 
 ## Examples
 
 ```
 Input:  head = [[7,null],[13,0],[11,4],[10,2],[1,0]]   (val, random-index)
-Output: the same structure with brand-new nodes
+Output: an isomorphic list composed entirely of newly allocated nodes
 ```
 
-## Intuition — map old node → new node, then wire both pointers in one pass
+<figure>
+<img src="../figures/ch04_copy_list_with_random_pointer.svg" alt="Copy List With Random Pointer diagram"/>
+</figure>
 
-The `random` pointer can point *forward* — you can't know the target's clone until it exists. So first create all clones, recording `old → new` in a map; then a second pass wires `next` and `random` via the map:
+## Intuition: Two-Phase Clone and Wire
+
+A direct single-pass copy that walks `head` left to right and allocates each node's `next` and `random` targets on demand breaks down for two reasons: first, a `random` pointer may point **forward** to a node whose clone has not yet been allocated; second, multiple nodes may share the same `random` target (or self-loop), so allocating a fresh node upon each `random` reference would break graph isomorphism and duplicate nodes.
+
+Separating **node allocation** from **edge wiring** resolves both obstacles. Pass 1 allocates one fresh clone per original node and records the exact bijection `original -> clone` in a hash map (`nodeMap`, [10.x](../ch10-hash-tables/pattern-primer.md)). Pass 2 traverses the original list a second time and translates both `curr.next` and `curr.random` through `nodeMap` in $O(1)$ expected time:
 
 ```kotlin
 val nodeMap = mutableMapOf<Node, Node>()
@@ -41,15 +47,42 @@ while (curr != null) {
 return nodeMap[head]
 ```
 
-**Why two passes?** The clone of a `random` target may not exist yet when cloning in one pass — the map defers the wiring until every clone exists. The [6.2](../ch06-graphs/clone-graph.md) clone-graph pattern: memo-before-recurse, here memo-before-wire.
+<figure>
+<img src="../figures/ch04_copy_list_with_random_pointer_phases.svg" alt="Copy List With Random Pointer explicit map vs interleaved bijection diagram"/>
+</figure>
 
-**Why the map and not a per-node field?** The `old → new` map is the [10.x](../ch10-hash-tables/pattern-primer.md) look-up contract — O(1) per pointer. (The O(1)-space variant interleaves clones `old.next = new, new.next = old.next` and unweaves after — the map version is the readable answer.)
+**Bijection invariant:** After Pass 1 completes, every reachable node $u$ in the original list has a unique image $f(u) = \text{nodeMap}[u]$. Pass 2 then enforces $f(u).\text{next} = f(u.\text{next})$ and $f(u).\text{random} = f(u.\text{random})$ (with $f(\text{null}) = \text{null}$), guaranteeing structural isomorphism across forward pointers, backward pointers, and self-loops. This is the exact memoize-before-wire discipline used in Clone Graph ([6.2](../ch06-graphs/clone-graph.md)).
 
-## Approach 1 — Interleaved cloning (O(1) space)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Insert each clone after its original, wire, then unweave: the space-optimal upgrade.
+Establishing a complete `original -> clone` bijection before wiring edges guarantees that every forward, backward, or cyclic `random` target resolves in $O(1)$ time to its unique cloned instance without duplicating nodes or mutating the input list.
 
-## Approach 2 — Node map (the repo's version)
+</div>
+
+<div class="callout warn">
+<span class="label">Reference Identity vs. Value Keying</span>
+
+The map must be keyed by **node identity** (object reference or memory address, such as `Rc::as_ptr(&node) as usize` in Rust), never by `node.val`, because distinct nodes frequently hold identical integer values. Also guard `head == null` before dereferencing and map `null` targets to `null`.
+
+</div>
+
+### State Progression
+
+Tracing `7 -> 13 -> 11` with `random`: `7 -> null`, `13 -> 7`, `11 -> 11` (self-loop):
+
+| Phase | Current `curr` | Action on `nodeMap` / Clone Fields | Invariant Preserved |
+| :--- | :--- | :--- | :--- |
+| Pass 1 | `7`, `13`, `11` | Allocate `7'`, `13'`, `11'`; populate `{7: 7', 13: 13', 11: 11'}` | Every target exists in `nodeMap` |
+| Pass 2, Step 1 | `7` | `7'.next = map[13] = 13'`, `7'.random = null` | Null `random` preserved |
+| Pass 2, Step 2 | `13` | `13'.next = map[11] = 11'`, `13'.random = map[7] = 7'` | Backward `random` resolved |
+| Pass 2, Step 3 | `11` | `11'.next = null`, `11'.random = map[11] = 11'` | Self-loop preserved on clone |
+
+## Approach 1: Interleaved Cloning ($O(1)$ Auxiliary Space)
+
+Insert each cloned node immediately after its original (`old.next = clone; clone.next = oldNext`), set `clone.random = old.random.next`, and then separate the interleaved list into original and cloned chains. This eliminates the hash map at the cost of temporarily mutating the input list.
+
+## Approach 2: Node Map (Optimal Clarity)
 
 ```kotlin
 class CopyLinkedListWithRandomPointer {
@@ -174,73 +207,129 @@ def copy_random_list(head: "Optional[Node]") -> "Optional[Node]":
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+use std::collections::HashMap;
+
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    next: Option<NodeIndex>,
+    random: Option<NodeIndex>,
+}
+
+struct RandomListArena {
+    nodes: Vec<Node>,
+}
+
+impl RandomListArena {
+    fn alloc(&mut self, val: i32) -> NodeIndex {
+        let idx = self.nodes.len();
+        self.nodes.push(Node { val, next: None, random: None });
+        idx
+    }
+
+    fn copy_random_list(&mut self, head: Option<NodeIndex>) -> Option<NodeIndex> {
+        let head_idx = head?;
+        let mut map: HashMap<NodeIndex, NodeIndex> = HashMap::new();
+
+        // Pass 1: allocate a clone for every reachable node
+        let mut cur = Some(head_idx);
+        while let Some(idx) = cur {
+            let val = self.nodes[idx].val;
+            let clone_idx = self.alloc(val);
+            map.insert(idx, clone_idx);
+            cur = self.nodes[idx].next;
+        }
+
+        // Pass 2: wire next and random indices through the map
+        cur = Some(head_idx);
+        while let Some(idx) = cur {
+            let clone_idx = map[&idx];
+            let next_clone = self.nodes[idx].next.and_then(|n| map.get(&n).map(|&v| v));
+            let rand_clone = self.nodes[idx].random.and_then(|r| map.get(&r).map(|&v| v));
+
+            self.nodes[clone_idx].next = next_clone;
+            self.nodes[clone_idx].random = rand_clone;
+            cur = self.nodes[idx].next;
+        }
+
+        map.get(&head_idx).map(|&v| v)
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
+use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
-use std::cell::RefCell;
 
 impl Solution {
     /// @param head list head
     /// @return     deep copy with all pointers mirrored
     pub fn copy_random_list(head: Option<Rc<RefCell<Node>>>) -> Option<Rc<RefCell<Node>>> {
-        let mut map: HashMap<i32, Rc<RefCell<Node>>> = HashMap::new();
+        let mut map: HashMap<usize, Rc<RefCell<Node>>> = HashMap::new();
+
         let mut cur = head.clone();
-        while let Some(n) = cur.clone() {
-            let id = n.borrow().val;
-            map.insert(id, Rc::new(RefCell::new(Node::new(id))));
-            cur = n.borrow().next.clone();
+        while let Some(node) = cur {
+            let key = Rc::as_ptr(&node) as usize;
+            let val = node.borrow().val;
+            map.insert(key, Rc::new(RefCell::new(Node::new(val))));
+            cur = node.borrow().next.clone();
         }
 
-        cur = head;
-        while let Some(n) = cur.clone() {
-            let id = n.borrow().val;
-            let clone = map.get(&id).unwrap();
-            if let Some(nx) = n.borrow().next.clone() {
-                clone.borrow_mut().next = map.get(&nx.borrow().val).cloned();
-            }
-            if let Some(r) = n.borrow().random.clone() {
-                clone.borrow_mut().random = map.get(&r.borrow().val).cloned();
-            }
-            cur = n.borrow().next.clone();
+        cur = head.clone();
+        while let Some(node) = cur {
+            let key = Rc::as_ptr(&node) as usize;
+            let clone = Rc::clone(&map[&key]);
+            let next = node.borrow().next.as_ref().map(|n| Rc::clone(&map[&(Rc::as_ptr(n) as usize)]));
+            let random = node.borrow().random.as_ref().map(|r| Rc::clone(&map[&(Rc::as_ptr(r) as usize)]));
+
+            clone.borrow_mut().next = next;
+            clone.borrow_mut().random = random;
+            cur = node.borrow().next.clone();
         }
-        head.clone().map(|h| map.get(&h.borrow().val).unwrap().clone())
+
+        head.map(|h| Rc::clone(&map[&(Rc::as_ptr(&h) as usize)]))
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `head = 7 → 13 → 11 → 10 → 1` with `random: 13→0, 11→4, 10→2, 1→0, 7→null`.
+**Input:** `head = 7 -> 13 -> 11 -> 10 -> 1` with `random`: `7 -> null`, `13 -> 7`, `11 -> 1`, `10 -> 11`, `1 -> 7`.
 
 ```
-pass 1: map = {7:new7, 13:new13, 11:new11, 10:new10, 1:new1}   (val-only clones)
+Pass 1: map = {7: new7, 13: new13, 11: new11, 10: new10, 1: new1}
 
-pass 2 (wiring through the map):
-  7:  next = map[13] = new13.  random = null.
-  13: next = map[11] = new11.  random = map[7] = new7.
-  11: next = map[10].          random = map[1] = new1.
-  10: next = map[1].           random = map[11] = new11.
-  1:  next = null.             random = map[7] = new7.
+Pass 2 (wiring through the map):
+  7:  next = map[13] = new13,  random = null
+  13: next = map[11] = new11,  random = map[7]  = new7
+  11: next = map[10] = new10,  random = map[1]  = new1
+  10: next = map[1]  = new1,   random = map[11] = new11
+  1:  next = null,             random = map[7]  = new7
 
-Output: a parallel structure where every new pointer hits a new node ✓
+Output: parallel list where every next and random pointer references a cloned node
 ```
 
-The map's role is the deferral: `11.random` points to node `1`, which sits *after* it — impossible to wire in a single forward pass. The two-phase (clone-all, then wire) makes forward pointers legal; the map gives O(1) resolution. `map.get(cur.next)` handles nulls naturally.
+Node `11` points forward to node `1` via `random`. Because Pass 1 allocates `new1` before Pass 2 begins, `map[1]` is already present when wiring `new11.random`. Missing targets (`null`) map directly to `null`.
 
 ## Complexity
 
-**Time.** Two passes:
+**Time.** Two linear passes over the list:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The node map:
+**Space.** The `original -> clone` hash map stores $n$ entries:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Clone Graph** ([6.2](../ch06-graphs/clone-graph.md)) — the same memo-before-wire idea on graphs.
-- **Interview follow-up:** "How would you make it O(1) space?" Interleave: for each old node insert `new` right after it (`old.next = new; new.next = old.next`), wire `new.random = old.random.next`, then unweave into two lists. The map version is 3× clearer; the interleave is the space-constrained upgrade — name both.
+- **Clone Graph ([6.2](../ch06-graphs/clone-graph.md)):** Applies the identical allocate-and-memoize strategy to arbitrary directed or undirected graphs.
+- **Space-constrained follow-up:** Achieving $O(1)$ auxiliary space uses the interleaved-node technique: insert each clone immediately after its original, assign `clone.random = old.random.next`, and unweave the two chains. The hash-map formulation is easier to verify and leaves the input unmodified; the interleaving formulation is preferable when auxiliary memory is strictly bounded.

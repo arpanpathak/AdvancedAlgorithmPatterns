@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `s` and a `wordDict`, return **all sentences** formed by segmenting `s` into dictionary words.
+Given a string `s` and a dictionary `wordDict`, return **all possible sentences** formed by segmenting `s` into a sequence of space-separated dictionary words.
 
-- Constraints: $1 \le |s| \le 20$; dictionary words non-empty.
+- Constraints: $1 \le |s| \le 20$; all dictionary words are non-empty.
 
 ## Examples
 
@@ -16,9 +16,34 @@ Input:  s = "catsanddog", wordDict = ["cat","cats","and","sand","dog"]
 Output: ["cats and dog", "cat sand dog"]
 ```
 
-## Intuition — the [13.2](word-break.md) DP with *paths* instead of a boolean
+<figure>
+<img src="../figures/ch13_word_break_ii.svg" alt="Word Break II diagram"/>
+</figure>
 
-Word Break I asks "can it be segmented?" — a boolean DP. Word Break II asks *how* — the same prefix idea, but **backtracking records every split**. At each index, try every dictionary prefix; on a hit, recurse from the prefix's end and carry the accumulated sentence:
+## Intuition: Extending Word Break from Reachability to Path Enumeration
+
+Word Break ([13.2](word-break.md)) answers a boolean reachability query ("does at least one valid segmentation exist?"), so memoizing a single boolean per index collapses overlapping subproblems into $O(n^2)$ time. Word Break II asks for **every valid sentence**, meaning overlapping suffix paths cannot be merged into one boolean: if index `7` is reachable through two distinct prefixes (`"cat sand"` and `"cats and"`), both prefixes must be paired with every valid segmentation of `s[7..]`.
+
+Generating all $2^{|s| - 1}$ possible space placements and filtering afterward wastes exponential work on prefixes that do not even exist in `wordDict`. Prefix backtracking prunes invalid prefixes immediately: at index `i`, test each substring `s[i..j]` against the dictionary `HashSet` (or walk a trie), and recurse to `j + 1` **only when `s[i..j]` is a valid dictionary word**:
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Prefix backtracking maintains a single mutable path buffer (`StringBuilder` or token list) across the recursion tree. Recording `originalLength` before appending `prefix + " "` and restoring `current.setLength(originalLength)` after the recursive call returns enforces an exact undo invariant without allocating intermediate sentence copies at internal nodes.
+
+</div>
+
+For `s = "catsanddog"` and `wordDict = ["cat", "cats", "and", "sand", "dog"]`, the table below tracks the mutable buffer state across every matched split and rollback:
+
+| Step | Call `i` | Matched `s[i..j]` | `current` Buffer After Append | Action / Outcome |
+|------|----------|-------------------|-------------------------------|------------------|
+| `1` | `0` | `"cat"` (`0..2`) | `"cat "` | Recurse `i = 3` |
+| `2` | `3` | `"sand"` (`3..6`) | `"cat sand "` | Recurse `i = 7` |
+| `3` | `7` | `"dog"` (`7..9`) | `"cat sand dog "` | `i == 10` -> emit `"cat sand dog"` |
+| `4` | `3` | undo `"sand "` | `"cat "` | No more matches at `i = 3` |
+| `5` | `0` | undo `"cat "`, match `"cats"` (`0..3`) | `"cats "` | Recurse `i = 4` |
+| `6` | `4` | `"and"` (`4..6`) | `"cats and "` | Recurse `i = 7` |
+| `7` | `7` | `"dog"` (`7..9`) | `"cats and dog "` | `i == 10` -> emit `"cats and dog"` |
 
 ```kotlin
 fun permute(i: Int, current: StringBuilder) {
@@ -36,15 +61,20 @@ fun permute(i: Int, current: StringBuilder) {
 }
 ```
 
-**Why backtracking and not DP-with-reconstruction?** The [13.2](word-break.md) `dp[i]` table can be extended with parent-pointers, but at |s| ≤ 20 the plain prefix-recursion is simpler and enumerates exactly the valid segmentations. The `setLength(originalLength)` restore is the [12.0](../ch12-backtracking/pattern-primer.md) undo contract on a `StringBuilder`.
+<div class="callout warn">
+<span class="label">Dead-suffix trap</span>
 
-**Why the `.trim()` at the end?** Every append adds a trailing space; the accumulated sentence is trimmed once when complete. (The repo's `current` builder is the path; the trim is the finalization.)
+When `|s|` is larger than 20 and `s` ends in an unsegmentable character (for example, `"aaaa...aaab"` with dictionary `["a", "aa", "aaa"]`), plain backtracking explores $O(2^{|s|})$ prefixes before failing at the final character. Under the constraint $|s| \le 20$ direct backtracking is fast; for larger inputs, either memoize `memo[i]: List<String>` or precompute the boolean reachability table from [13.2](word-break.md) to skip dead suffixes in $O(1)$ time.
 
-## Approach 1 — DP reachability + reconstruction (the [13.2](word-break.md) upgrade)
+</div>
 
-`dp[i]` boolean plus lists of prefixes per index, then DFS over the back-edges: also correct, more machinery at this size.
+**Trailing-space finalization:** Appending a trailing space after every matched word keeps the recursive step uniform without branching on whether the current word is the first or last token. When `i == s.length`, invoking `.trim()` removes the single trailing space to produce the finalized sentence.
 
-## Approach 2 — Prefix backtracking (the repo's version, optimal)
+## Approach 1: Dynamic Programming Reachability with Reconstruction
+
+Computing the boolean `dp[i]` reachability table from [13.2](word-break.md) alongside lists of valid predecessor indices per position, followed by a depth-first traversal over those back-edges, also solves the problem and prunes dead suffixes early, at the cost of additional bookkeeping at small string lengths.
+
+## Approach 2: Prefix Backtracking (Repository Version, Optimal)
 
 ```kotlin
 class WordBreak_II {
@@ -212,7 +242,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "catsanddog"`, `wordDict = ["cat","cats","and","sand","dog"]`.
 
@@ -228,24 +258,24 @@ undo "cat ".  "cats" ✓ -> append "cats ".  backtrack(4, "cats ").
 Output: ["cats and dog", "cat sand dog"] ✓
 ```
 
-The two valid segmentations diverge at index 3 (`cat` vs `cats`) and reconverge at 7 (`dog`). The `setLength(originalLength)`/`pop()` undo is what lets the recursion explore both branches from the same prefix state — the [12.0](../ch12-backtracking/pattern-primer.md) contract on a mutable path.
+The two valid segmentations diverge at index $3$ (`"cat"` versus `"cats"`) and reconverge at index $7$ (`"dog"`). Restoring the buffer via `setLength(originalLength)` (or `pop()` in token-list implementations) allows the recursion to explore both branches from the same shared prefix state, adhering to the backtracking contract in [12.0](../ch12-backtracking/pattern-primer.md).
 
 ## Complexity
 
-**Time.** Exponential in the number of splits (bounded by valid segmentations):
+**Time.** Exponential in the worst case, proportional to the number of valid segmentations multiplied by the string length:
 
 $$
 T = O(\text{number of valid sentences} \times |s|)
 $$
 
-**Space.** The path + result:
+**Space.** Recursion stack and mutable path buffer plus the output list:
 
 $$
 S = O(|s| + \text{output})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Word Break** ([13.2](word-break.md)) — the boolean DP this page turns into enumeration.
-- **Palindrome Partitioning** ([12.5](../ch12-backtracking/palindrome-partitioning.md)) — the same prefix-backtracking shape, with palindrome checks instead of dictionary lookups.
-- **Interview follow-up:** "When would DP beat backtracking here?" At |s| > 30 with dense dictionaries, the same segmentations recur via different splits — a memo `map[i] = sentences for s[i..]` collapses them. The repo's plain backtracking is the right call at |s| ≤ 20; name the memo as the scale-up.
+- **Word Break** ([13.2](word-break.md)): The boolean dynamic programming formulation that this problem extends into full path enumeration.
+- **Palindrome Partitioning** ([12.5](../ch12-backtracking/palindrome-partitioning.md)): Shares the same prefix-backtracking recursion structure, replacing dictionary membership tests with palindrome checks.
+- **Follow-up question:** *When does memoized dynamic programming outperform plain backtracking?* For longer strings ($|s| > 30$) with dense dictionaries, overlapping suffixes are recomputed across distinct prefix splits. Caching `memo[i]` as the list of valid sentences for `s[i..]` collapses repeated suffix work, whereas unmemoized backtracking remains clean and sufficient under the $|s| \le 20$ constraint.

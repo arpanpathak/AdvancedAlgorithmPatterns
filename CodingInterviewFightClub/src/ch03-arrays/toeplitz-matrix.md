@@ -1,13 +1,13 @@
 # 3.27 Toeplitz Matrix
 
-> **Source**: [`src/main/kotlin/array/ToeplitzMatrix.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/ToeplitzMatrix.kt)
-> **Pattern**: diagonal-consistency check · **Core page**
+> **Source:** [`src/main/kotlin/array/ToeplitzMatrix.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/ToeplitzMatrix.kt)
+> **Pattern:** diagonal consistency check · **Core page**
 
 ## The Problem
 
-Every top-left→bottom-right diagonal has equal values.
+Given an $m \times n$ matrix, return `true` if every diagonal from top-left to bottom-right contains equal values, and `false` otherwise.
 
-- Constraints: m, n ≤ 20.
+- Constraints: $1 \le m, n \le 20$.
 
 ## Examples
 
@@ -16,9 +16,31 @@ Input:  [[1,2,3,4],[5,1,2,3],[9,5,1,2]]   -> Output: true
 Input:  [[1,2],[2,2]]                     -> Output: false
 ```
 
-## Intuition — each cell must equal its top-left neighbor
+<figure>
+<img src="../figures/ch03_toeplitz_matrix.svg" alt="Toeplitz Matrix diagram"/>
+</figure>
 
-A cell belongs to a diagonal; consistency means `matrix[r][c] == matrix[r-1][c-1]` for all interior cells — checking neighbors is O(1) per cell:
+## Intuition: Each Interior Cell Must Match Its Top-Left Neighbor
+
+A direct implementation enumerates all $m + n - 1$ diagonals explicitly by starting from every cell along the top row `(0, c)` and every cell along the left column `(r, 0)`, then stepping down-right via `(r + 1, c + 1)` while comparing each entry against the diagonal's first value. Although that traversal also runs in $O(mn)$ time, it requires two separate driver loops, explicit bounds checks on every step, and strided memory accesses that jump across rows on every comparison.
+
+A sharper algebraic characterization eliminates diagonal bookkeeping altogether. Every top-left to bottom-right diagonal consists of cells sharing a constant coordinate difference $r - c = d$. Along any fixed diagonal $d$, the cells form a linear chain $(r_0, c_0), (r_0 + 1, c_0 + 1), \dots, (r_k, c_k)$. Because equality is a transitive relation, all entries on diagonal $d$ are identical if and only if every adjacent link in the chain satisfies `matrix[r][c] == matrix[r - 1][c - 1]`.
+
+Consequently, a matrix is Toeplitz if and only if `matrix[r][c] == matrix[r - 1][c - 1]` holds for every interior cell `(r, c)` with `r >= 1` and `c >= 1`. Checking this single local predecessor in standard row-major order takes $O(1)$ time per cell, preserves sequential cache locality, and generalizes naturally to streaming inputs where only two consecutive rows fit in main memory at once.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Transitivity of equality along diagonals reduces global diagonal uniformity to a single local invariant: every interior cell <code>(r, c)</code> with <code>r &gt;= 1</code> and <code>c &gt;= 1</code> must equal its immediate top-left neighbor <code>(r - 1, c - 1)</code>.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Both loops must start at index <code>1</code> rather than <code>0</code> because cells in row <code>0</code> and column <code>0</code> have no top-left predecessor; indexing <code>r - 1</code> or <code>c - 1</code> at <code>0</code> causes an out-of-bounds access. When <code>m == 1</code> or <code>n == 1</code>, the nested loops execute zero iterations and return <code>true</code>, which is exact because every diagonal has length one and is vacuously uniform.
+
+</div>
 
 ```kotlin
 for (r in 1 until m) {
@@ -29,13 +51,28 @@ for (r in 1 until m) {
 return true
 ```
 
-**Why neighbor comparison suffices?** Equality is transitive along the diagonal — if every cell matches its predecessor, the whole diagonal is uniform.
+**Why neighbor comparison suffices:** Equality is transitive along each diagonal. If every cell matches its immediate top-left predecessor, then by induction all cells on the diagonal share the same value.
 
-## Approach 1 — Check each diagonal explicitly (the repo's style)
+### State Progression
 
-Walk each diagonal start: correct, more code.
+Tracing the $3 \times 4$ matrix `[[1, 2, 3, 4], [5, 1, 2, 3], [9, 5, 1, 2]]` verifies all six interior cells in row-major order:
 
-## Approach 2 — Neighbor check (optimal)
+| Step | Cell `(r, c)` | Diagonal `r - c` | `matrix[r][c]` | Predecessor `(r - 1, c - 1)` | `matrix[r - 1][c - 1]` | Match? |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `(1, 1)` | `0` | `1` | `(0, 0)` | `1` | Yes |
+| 2 | `(1, 2)` | `-1` | `2` | `(0, 1)` | `2` | Yes |
+| 3 | `(1, 3)` | `-2` | `3` | `(0, 2)` | `3` | Yes |
+| 4 | `(2, 1)` | `1` | `5` | `(1, 0)` | `5` | Yes |
+| 5 | `(2, 2)` | `0` | `1` | `(1, 1)` | `1` | Yes |
+| 6 | `(2, 3)` | `-1` | `2` | `(1, 2)` | `2` | Yes |
+
+Every adjacent diagonal link matches, so the loop completes and returns `true`.
+
+## Approach 1: Explicit Diagonal Traversal (Repository Style)
+
+Start from each cell along the top row and left column and walk down-right across each of the $m + n - 1$ diagonals. This achieves the same $O(mn)$ time complexity with additional index bookkeeping.
+
+## Approach 2: Neighbor Comparison (Optimal)
 
 ```kotlin
 class ToeplitzMatrix {
@@ -108,17 +145,14 @@ impl Solution {
     /// @param matrix input matrix
     /// @return       true iff every diagonal is uniform
     pub fn is_toeplitz_matrix(matrix: Vec<Vec<i32>>) -> bool {
-        for r in 1..matrix.len() {
-            for c in 1..matrix[0].len() {
-                if matrix[r][c] != matrix[r - 1][c - 1] { return false; }
-            }
-        }
-        true
+        (1..matrix.len()).all(|r| {
+            (1..matrix[0].len()).all(|c| matrix[r][c] == matrix[r - 1][c - 1])
+        })
     }
 }
 ```
 
-## Reading the code — what's actually happening
+## Step-by-Step Analysis
 
 ```kotlin
 for (r in 1 until m) {
@@ -129,15 +163,15 @@ for (r in 1 until m) {
 return true
 ```
 
-A Toeplitz matrix is one where every top-left → bottom-right diagonal is a single constant. Instead of walking each diagonal separately (there are `m + n - 1` of them, each with its own bookkeeping), notice what a diagonal *is*: a chain of cells where each step moves down-right by one.
+A Toeplitz matrix has a constant value along every top-left to bottom-right diagonal. Rather than walking each of the $m + n - 1$ diagonals separately, the loop verifies the local chain invariant across all interior cells:
 
-- **Loops start at row 1 and column 1, not 0.** The first row and first column have no top-left neighbor, so there's nothing to check there — every other cell `(r, c)` does have a predecessor `(r-1, c-1)` up and to the left.
-- **The comparison `matrix[r][c] != matrix[r-1][c-1]` checks one link of the chain.** It asks "did this cell stay the same as the one before it on its diagonal?" If a single link is broken, the diagonal is inconsistent → the matrix fails immediately.
-- **Why is one link per cell enough?** Equality is transitive: if cell A equals its predecessor B, and B equals its predecessor C, then A equals C — and by induction every cell on the diagonal equals its origin. The diagonal's uniformity is entirely determined by its adjacent-pair checks, so covering all interior cells covers all diagonals.
+- **Loops start at row 1 and column 1, not 0.** Cells in the first row and first column have no top-left neighbor; every remaining cell `(r, c)` has a valid predecessor `(r - 1, c - 1)`.
+- **The comparison `matrix[r][c] != matrix[r - 1][c - 1]` verifies one link of the diagonal chain.** If any single link mismatches, the diagonal is non-uniform and the function returns `false` immediately.
+- **Transitivity guarantees completeness.** If cell $A$ equals its predecessor $B$ and $B$ equals its predecessor $C$, then $A$ equals $C$. By induction, verifying every adjacent pair across all interior cells verifies the uniformity of every diagonal.
 
-Trace the example matrix: `(1,1)=1 == (0,0)=1` ✓, `(1,2)=2 == (0,1)=2` ✓, `(1,3)=3 == (0,2)=3` ✓, `(2,1)=5 == (1,0)=5` ✓, `(2,2)=1 == (1,1)=1` ✓, `(2,3)=2 == (1,2)=2` ✓ — every diagonal holds → `true` ✓.
+Tracing the example matrix confirms all six interior links: `(1,1)=1 == (0,0)=1`, `(1,2)=2 == (0,1)=2`, `(1,3)=3 == (0,2)=3`, `(2,1)=5 == (1,0)=5`, `(2,2)=1 == (1,1)=1`, and `(2,3)=2 == (1,2)=2`, returning `true`.
 
-## Dry run
+## Dry Run
 
 **Input:** `[[1,2,3,4],[5,1,2,3],[9,5,1,2]]`.
 
@@ -149,19 +183,19 @@ Output: true ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One pass over all interior cells:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** Constants:
+**Space.** Constant auxiliary state:
 
 $$
 S(m, n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Transpose Matrix** ([3.28](transpose-matrix.md)) — the matrix-operation sibling.
-- **Interview follow-up:** "Why is checking one neighbor enough?" Diagonal equality is transitive — `a == b` and `b == c` imply `a == c`. Each adjacent pair check extends the guarantee along the whole diagonal.
+- **Transpose Matrix** ([3.28](transpose-matrix.md)): related index-based matrix transformation.
+- **Interview follow-up:** "Why is checking one neighbor per cell sufficient?" Equality along a diagonal is transitive: $a = b$ and $b = c$ imply $a = c$. Verifying every adjacent diagonal pair therefore guarantees uniformity along the entire diagonal.

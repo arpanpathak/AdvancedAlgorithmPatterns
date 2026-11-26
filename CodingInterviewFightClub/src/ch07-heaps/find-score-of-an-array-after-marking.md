@@ -5,24 +5,54 @@
 
 ## The Problem
 
-Repeatedly take the **smallest unmarked** element, add it to the score, then mark it and its neighbors.
+Given an integer array `nums` of length $n$, repeatedly select the **smallest unmarked** element (breaking ties by smallest index), add its value to the running score, and mark the selected element together with its immediate neighbors (`i - 1` and `i + 1`, when in bounds). Continue until all elements are marked and return the total score.
 
-- Constraints: n ≤ 10⁵; score fits in `Long`.
+- Constraints: $n \le 10^5$; the resulting score fits in a 64-bit signed integer (`Long`).
 
 ## Examples
 
 ```
-Input:  nums = [2,1,3,4,5,2]   -> Output: 7   (take 1, then 3, then 5... = 1+3+... let me verify: 
-take 1 (idx 1): mark 1, 0(idx), 2(idx).  remaining 3,4,5,2? indices 3,4,5: take 2 (idx 5, the
-smallest unmarked: values 3(idx3),4(idx4),2(idx5) -> take 2): mark 5, 4.  remaining 3 (idx3).
-take 3: score = 1 + 2 + 3 = 6?  The known answer for [2,1,3,4,5,2] is 7: take 1, then 3, then 5: 
-1 (idx1) marks 1,0,2.  smallest unmarked: 3 (idx2)? idx2 marked!  idx3=4, idx4=5, idx5=2: take 2
-(idx5), marks 5,4.  remaining idx3=4.  score = 1+2+4 = 7 ✓ (my earlier 3 was marked).
+Input:  nums = [2, 1, 3, 4, 5, 2]
+Step 1: select 1 (idx 1), score = 1, mark indices {0, 1, 2}
+Step 2: select 2 (idx 5), score = 3, mark indices {4, 5}
+Step 3: select 4 (idx 3), score = 7, mark index {3}
+Output: 7
 ```
 
-## Intuition — a heap of (value, index); skip already-marked on pop
+<figure>
+<img src="../figures/ch07_find_score_of_an_array_after_marking.svg" alt="Find Score Of An Array After Marking All Elements diagram"/>
+</figure>
 
-The smallest unmarked element is the heap top — but marking neighbors can invalidate entries. Pop, **skip if marked**, else score it and mark `i-1, i, i+1`:
+## Intuition: a min-heap of `(value, index)` with lazy skipping
+
+A direct simulation scans the entire `nums` array in every round to locate the smallest unmarked element and its smallest index. Because each round marks at most three elements, up to $\lceil n / 2 \rceil$ rounds occur in the worst case, degrading to $\Theta(n^2)$ time ($10^{10}$ operations for $n = 10^5$).
+
+Because array values never change after initialization, the global priority order over all $n$ elements is fixed upfront as `(nums[i], i)`. Placing all `(value, index)` pairs into a **min-heap** exposes the globally smallest remaining candidate in $O(\log n)$ time. Marking neighbors `index - 1` and `index + 1` invalidates other queued entries sitting inside the heap; instead of removing them eagerly in $O(n)$ time, the algorithm marks a boolean array `marked[index]` in $O(1)$ time and skips invalidated entries lazily when they reach the heap root.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+**Static-priority lazy-skip invariant:** Ordering the min-heap by `(value, index)` guarantees that the first unmarked entry popped at every step is the exact global minimum among all remaining unmarked elements. Every index is inserted once and popped once, while `marked[index]` filters out neighbor-consumed entries in $O(1)$ time upon extraction, reducing total time from $\Theta(n^2)$ to $O(n \log n)$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two boundary and overflow traps must be guarded: (1) accumulating `score` in a 32-bit `Int` overflows when $n = 10^5$ and elements approach $10^6$ (maximum sum $\approx 5 \times 10^{10}$), so `score` must be 64-bit (`Long` / `long` / `i64`); and (2) neighbor marking must guard `index > 0` and `index < n - 1` to avoid out-of-bounds array writes at the array ends.
+
+</div>
+
+Tracing `nums = [2, 1, 3, 4, 5, 2]` with the min-heap ordered by `(value, index)` demonstrates lazy skipping in action:
+
+| Step | Popped `(val, idx)` | `marked[idx]`? | Action | Newly Marked Indices | Running `score` |
+| :---: | :---: | :---: | :--- | :---: | :---: |
+| 1 | `(1, 1)` | No | Add `1`, mark `{0, 1, 2}` | `0, 1, 2` | `1` |
+| 2 | `(2, 0)` | Yes | Skip (marked by `idx = 1`) | None | `1` |
+| 3 | `(2, 5)` | No | Add `2`, mark `{4, 5}` | `4, 5` | `3` |
+| 4 | `(3, 2)` | Yes | Skip (marked by `idx = 1`) | None | `3` |
+| 5 | `(4, 3)` | No | Add `4`, mark `{2, 3, 4}` | `3` | `7` |
+| 6 | `(5, 4)` | Yes | Skip (marked by `idx = 5`) | None | `7` |
 
 ```kotlin
 val minHeap = PriorityQueue<Pair<Int, Int>> { a, b ->
@@ -43,15 +73,13 @@ while (minHeap.isNotEmpty()) {
 return score
 ```
 
-**Why the tie-break comparator?** Equal values need an index tie-break so the heap is deterministic (any order is correct; the tie-break makes it stable). The [7.1](top-k-frequent-elements.md) heap-with-comparator pattern.
+**Tie-breaking comparator.** When two indices hold equal values, the problem specifies selecting the smaller index. Comparing `a.second - b.second` on equal values enforces this requirement deterministically, following the comparator-driven min-heap pattern from [7.1](top-k-frequent-elements.md) and the lazy-deletion discipline from [7.3](sliding-window-median.md).
 
-**Why skip-on-pop?** A neighbor's marking can make a queued element ineligible — the heap doesn't know. The `if (marked[index]) continue` is the [7.3](../ch07-heaps/sliding-window-median.md) lazy-deletion discipline: validate at pop time, not push time.
+## Approach 1: Linear scan per round ($O(n^2)$)
 
-## Approach 1 — Scan for the min each round (O(n²))
+Scanning the entire array in each round to locate the smallest unmarked element is correct but requires $\Theta(n^2)$ time in the worst case.
 
-Linear scan per step: correct, slow.
-
-## Approach 2 — Min-heap with lazy skip (the repo's version, optimal)
+## Approach 2: Min-heap with lazy skipping (optimal)
 
 ```kotlin
 import java.util.*
@@ -195,20 +223,25 @@ impl Solution {
     pub fn find_score(nums: Vec<i32>) -> i64 {
         let n = nums.len();
         let mut marked = vec![false; n];
-
-        let mut heap: BinaryHeap<(Reverse<i32>, Reverse<usize>)> = nums
-            .iter().enumerate()
-            .map(|(i, &v)| (Reverse(v), Reverse(i)))
+        let mut heap: BinaryHeap<Reverse<(i32, usize)>> = nums
+            .iter()
+            .enumerate()
+            .map(|(i, &v)| Reverse((v, i)))
             .collect();
 
         let mut score = 0i64;
-        while let Some((Reverse(value), Reverse(idx))) = heap.pop() {
-            if marked[idx] { continue; }
-
+        while let Some(Reverse((value, idx))) = heap.pop() {
+            if marked[idx] {
+                continue;
+            }
             score += value as i64;
             marked[idx] = true;
-            if idx > 0 { marked[idx - 1] = true; }
-            if idx < n - 1 { marked[idx + 1] = true; }
+            if idx > 0 {
+                marked[idx - 1] = true;
+            }
+            if idx + 1 < n {
+                marked[idx + 1] = true;
+            }
         }
         score
     }
@@ -217,38 +250,38 @@ impl Solution {
 
 ## Dry run
 
-**Input:** `nums = [2,1,3,4,5,2]`.
+**Input:** `nums = [2, 1, 3, 4, 5, 2]`.
 
 ```
 heap: (1,1), (2,0), (2,5), (3,2), (4,3), (5,4)
-pop (1,1): unmarked.  score=1.  mark 1, 0, 2.
-pop (2,0): marked -> skip.
-pop (2,5): unmarked.  score=3.  mark 5, 4.
-pop (3,2): marked -> skip.
-pop (4,3): unmarked.  score=7.  mark 3.
-pop (5,4): marked -> skip.
+pop (1,1): unmarked -> score = 1; mark 1, 0, 2
+pop (2,0): marked -> skip
+pop (2,5): unmarked -> score = 3; mark 5, 4
+pop (3,2): marked -> skip
+pop (4,3): unmarked -> score = 7; mark 3
+pop (5,4): marked -> skip
 
-Output: 7 ✓
+Output: 7
 ```
 
-The lazy skip is essential: (2,0) and (3,2) are in the heap when popped, but their indices were marked by the (1,1) take — the `continue` discards them. The heap's sorted order guarantees each take is the globally smallest unmarked element.
+Both `(2, 0)` and `(3, 2)` remain in the heap after `(1, 1)` is processed, and the `if (marked[index]) continue` guard discards them upon extraction. Because the heap emits pairs in ascending `(value, index)` order, every accepted entry is guaranteed to be the globally smallest unmarked element.
 
 ## Complexity
 
-**Time.** Each element pushed/popped once:
+**Time.** Each of the $n$ elements is inserted once and extracted once:
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** Heap + marks:
+**Space.** The heap and the `marked` boolean array each require linear space:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and follow-ups
 
-- **Top K Frequent Elements** ([7.1](top-k-frequent-elements.md)) — the min-heap-with-comparator engine.
-- **Sliding Window Median** ([7.3](sliding-window-median.md)) — the lazy-deletion validation family.
-- **Interview follow-up:** "Why not delete from the heap when marking?" Heaps don't support arbitrary deletes cheaply — the marked-skip at pop is O(1) per stale entry, total O(n) extra. The [7.3](../ch07-heaps/sliding-window-median.md) "validate at pop" is the standard heap answer.
+- **Top K Frequent Elements** ([7.1](top-k-frequent-elements.md)): uses the same custom-comparator min-heap pattern.
+- **Sliding Window Median** ([7.3](sliding-window-median.md)): applies lazy deletion to invalidate stale heap entries.
+- **Why defer deletion instead of removing neighbors eagerly?** Standard binary heaps do not support $O(\log n)$ deletion by arbitrary index without maintaining an auxiliary index table. Checking a boolean array upon extraction costs $O(1)$ per stale entry and at most $O(n)$ total extra work across the entire run.

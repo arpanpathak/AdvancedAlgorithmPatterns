@@ -1,23 +1,63 @@
-# 2.39 Number Of Zero-Filled Subarrays
+# 2.39 Number of Zero-Filled Subarrays
 
 > **Source**: [`src/main/kotlin/array/prefixsum/NumberOfZeroFilledSubArrays.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/prefixsum/NumberOfZeroFilledSubArrays.kt)
 > **Pattern**: run counting · **Core page**
 
 ## The Problem
 
-Count subarrays consisting only of zeros.
+Given an integer array `nums`, return the number of contiguous subarrays filled exclusively with `0`.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $1 \le n \le 10^5$.
 
 ## Examples
 
 ```
-Input:  nums = [1,3,0,0,2,0,0,0]   -> Output: 6
+Input:  nums = [1, 3, 0, 0, 2, 0, 0, 0]   -> Output: 9
+Input:  nums = [0, 0, 0]                  -> Output: 6
 ```
 
-## Intuition — a zero-run of length L contributes L(L+1)/2 subarrays
+<figure>
+<img src="../figures/ch02_number_of_zero_filled_subarrays.svg" alt="Number of Zero-Filled Subarrays diagram"/>
+</figure>
 
-Count the running zero-run; each new zero adds `runLength` subarrays (every suffix ending here):
+## Intuition: A Zero-Run of Length $L$ Contributes $L(L + 1) / 2$ Subarrays
+
+**Why exhaustive enumeration fails.** Scanning all index pairs $(l, r)$ with $0 \le l \le r < n$ and checking whether every element in `nums[l..r]` equals `0` inspects $\Theta(n^2)$ windows (or $\Theta(n^3)$ if each window is rescanned from scratch). For $n = 10^5$, quadratic enumeration performs up to $5 \times 10^9$ checks and exceeds standard time budgets.
+
+**Linear DP on subarray endings and minimal state.** Define $dp[i]$ as the number of zero-filled contiguous subarrays terminating *exactly* at index $i$. Because every valid subarray has a unique right endpoint, the answer is the sum $\sum_{i=0}^{n-1} dp[i]$, governed by a two-branch recurrence:
+
+$$
+dp[i] = \begin{cases} dp[i - 1] + 1 & \text{if } \text{nums}[i] = 0 \\ 0 & \text{if } \text{nums}[i] \ne 0 \end{cases}
+$$
+
+Track the length of the current contiguous run of zeros. Each consecutive zero extends all previous zero-only suffixes ending at the prior index and forms a new length-1 subarray of its own. Thus, when the run length reaches `currentZeroCount`, exactly `currentZeroCount` new valid subarrays end at that position. Because $dp[i]$ depends exclusively on $dp[i - 1]$, a single scalar `currentZeroCount` replaces the full $O(n)$ array.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Incrementing <code>currentZeroCount</code> and adding it to <code>count</code> at each zero computes the closed-form triangular sum $1 + 2 + \dots + L = L(L + 1) / 2$ incrementally for every maximal zero-run of length $L$, without tracking run boundaries or requiring a post-loop flush.
+
+</div>
+
+**Step-by-step state progression.** On `nums = [1, 3, 0, 0, 2, 0, 0, 0]`, `currentZeroCount` increments across each contiguous zero block and resets to `0` on any non-zero element, while `count` accumulates the newly formed subarrays at every index:
+
+| Index $i$ | `nums[i]` | `currentZeroCount` ($dp[i]$) | New subarrays ending at $i$ | Cumulative `count` |
+| :---: | :---: | :---: | :---: | :---: |
+| `0` | `1` | `0` | none | `0` |
+| `1` | `3` | `0` | none | `0` |
+| `2` | `0` | `1` | `[0]` | `1` |
+| `3` | `0` | `2` | `[0]`, `[0, 0]` | `3` |
+| `4` | `2` | `0` | none (run reset) | `3` |
+| `5` | `0` | `1` | `[0]` | `4` |
+| `6` | `0` | `2` | `[0]`, `[0, 0]` | `6` |
+| `7` | `0` | `3` | `[0]`, `[0, 0]`, `[0, 0, 0]` | `9` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+An all-zero array of length $n = 10^5$ contains $n(n + 1) / 2 = 5{,}000{,}050{,}000$ zero-filled subarrays, which overflows a 32-bit signed integer ($2^{31} - 1 \approx 2.14 \times 10^9$). The running total <code>count</code> must therefore be stored in a 64-bit integer (<code>Long</code>, <code>long</code>, <code>long long</code>, or <code>i64</code>). Accumulating inside the loop also handles arrays ending in a zero-run without any special post-loop settlement, and arrays without zeros return <code>0</code>.
+
+</div>
 
 ```kotlin
 var count = 0L
@@ -34,7 +74,7 @@ for (num in nums) {
 return count
 ```
 
-## Approach 1 — Run accumulation (the repo's version, optimal)
+## Approach 1: Run Accumulation (Optimal)
 
 ```kotlin
 class NumberOfZeroFilledSubArrays {
@@ -143,7 +183,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Reading the Code: Mechanics of Run Accumulation
 
 ```kotlin
 var count = 0L
@@ -159,39 +199,39 @@ for (num in nums) {
 return count
 ```
 
-Think of `currentZeroCount` as **the length of the current zero-run**, and notice what happens when a run grows from `L` to `L + 1` zeros: the *new* subarrays that end at this newest zero are exactly `L + 1` — the new zero by itself, plus the `L` suffixes that extend the previous run. So adding the run length to `count` at every step telescopes into the formula `L(L+1)/2` per run without ever computing it directly.
+The variable `currentZeroCount` maintains the length of the active zero-run. When a run grows from $L$ to $L + 1$ zeros, the new subarrays ending at the current index number exactly $L + 1$: the single-element subarray `[0]`, together with the $L$ suffixes that extend the preceding run. Adding the run length to `count` at each zero telescopes into the closed-form sum $L(L + 1) / 2$ for every maximal zero-run without evaluating the formula explicitly.
 
-- **`currentZeroCount++` grows the run.** Each consecutive zero extends the current run of zeros.
-- **`count += currentZeroCount` banks the new subarrays.** When the run length is `L`, the subarrays ending *here* are: `[0]`, `[0,0]`, …, the whole run — exactly `L` of them. Adding `L` per step accumulates `1 + 2 + … + L = L(L+1)/2` for the completed run. That's why a run of 3 contributes 6 subarrays.
-- **`currentZeroCount = 0` resets at the first non-zero.** A non-zero breaks the run — subarrays can't cross it, so the counter restarts from scratch for the next zero block.
-- **Why `count` is `Long`:** a run of length $10^5$ contributes ~$5 \times 10^9$ subarrays, which overflows `Int` — the widening is mandatory, not defensive.
+- **`currentZeroCount++` extends the active run.** Each consecutive zero increments the length of the current contiguous block.
+- **`count += currentZeroCount` accumulates new subarrays.** At run length $L$, the subarrays ending at the current position are `[0]`, `[0, 0]`, through the full run of length $L$ (exactly $L$ subarrays). Summing $1 + 2 + \dots + L = L(L + 1) / 2$ yields 6 subarrays for a run of length 3.
+- **`currentZeroCount = 0` resets on a non-zero element.** No valid subarray can span a non-zero value, so the counter restarts at zero for any subsequent block.
+- **64-bit accumulator (`Long`):** A single run of length $10^5$ contributes approximately $5 \times 10^9$ subarrays, which exceeds the 32-bit signed integer range. Using a 64-bit integer is required to prevent overflow.
 
-Trace `[1,3,0,0,2,0,0,0]`: run of 2 at indices 2–3 → adds 1 then 2 → 3 subarrays; run of 3 at indices 5–7 → adds 1, 2, 3 → 6 subarrays. Total **9**, not 6 — the two runs are independent because the `2` in between resets the counter.
+For `nums = [1, 3, 0, 0, 2, 0, 0, 0]`, the run of length 2 at indices 2 to 3 adds $1 + 2 = 3$ subarrays, and the run of length 3 at indices 5 to 7 adds $1 + 2 + 3 = 6$ subarrays. Because the intervening `2` resets the counter, the two runs are independent and sum to 9.
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [1,3,0,0,2,0,0,0]`.
+**Input:** `nums = [1, 3, 0, 0, 2, 0, 0, 0]`.
 
 ```
-run of 2 zeros -> 1 + 2 = 3 subarrays ([0]x2 positions, [0,0])
-run of 3 zeros -> 1 + 2 + 3 = 6 subarrays
-Total = 3 + 6 = 9 ✓   (for [0,0,0] alone the answer is 6)
+run of 2 zeros (indices 2..3) -> 1 + 2 = 3 subarrays ([0] at 2, [0] at 3, [0,0] at 2..3)
+run of 3 zeros (indices 5..7) -> 1 + 2 + 3 = 6 subarrays
+Total = 3 + 6 = 9   (for [0,0,0] alone, the result is 6)
 ```
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** Single linear pass over the array:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Constant auxiliary state:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why does each zero add `run`?" Each new zero extends all `run-1` previous suffixes plus itself — `run` new subarrays per step, telescoping to L(L+1)/2 per run.
+- **Follow-up question:** Why does each zero add `run` to the total? Each new zero extends all `run - 1` preceding zero-only suffixes and forms a length-1 subarray of its own, contributing `run` new subarrays per step and telescoping to $L(L + 1) / 2$ per maximal run.

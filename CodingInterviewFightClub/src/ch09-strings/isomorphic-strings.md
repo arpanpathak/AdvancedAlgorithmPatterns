@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given two strings `s` and `t`, return `true` if they are **isomorphic** — the characters in `s` can be replaced to get `t`, with every occurrence of a character mapping to the same character, and *no two characters mapping to the same target* (a one-to-one mapping).
+Given two strings `s` and `t` of equal length, return `true` if they are **isomorphic**: there exists a bijective (one-to-one) character substitution that transforms `s` into `t`, such that every occurrence of a character maps to the same target character and no two distinct characters map to the same target.
 
 - Constraints: $1 \le n \le 5 \times 10^4$; printable ASCII characters.
 
@@ -18,21 +18,49 @@ Input:  s = "paper", t = "title"    -> Output: true
 Input:  s = "ab",   t = "aa"        -> Output: false   (two different chars -> same target)
 ```
 
-## Intuition — isomorphism is equality of *patterns*, not content
+<figure>
+<img src="../figures/ch09_isomorphic_strings.svg" alt="Isomorphic Strings diagram"/>
+</figure>
 
-"Can `s` be transformed into `t` by a consistent substitution?" is a question about the **shape** of each string: which positions share a character. The trick that turns it into string equality: **encode each string by the first-occurrence position of each character**.
+## Intuition: Canonical First-Occurrence Encoding
 
-`s = "egg"` encodes to `0 1 1` (e first seen at 0, g at 1, g at 1). `t = "add"` encodes to `0 1 1` — same pattern, isomorphic. `s = "foo"` encodes to `0 1 1`; `t = "bar"` encodes to `0 1 2` — different patterns, not isomorphic. The mapping question became a *string equality* question: the [encode-then-equate](pattern-primer.md) move from the primer.
+A naive single-direction baseline records `mapST[s[i]] = t[i]` and verifies that repeated characters in `s` always map to the same character in `t`. This check fails on pairs such as `s = "ab"` and `t = "aa"`, where both `'a' -> 'a'` and `'b' -> 'a'` satisfy single-valuedness yet violate injectivity because two distinct source characters collide on `'a'`. Conversely, verifying every pair of indices $(i, j)$ directly for $s[i] = s[j] \iff t[i] = t[j]$ costs $O(n^2)$ time, which reaches $2.5 \times 10^9$ comparisons for $n = 5 \times 10^4$.
 
-**Why does encoding catch the "two-to-one" case?** `s = "ab"` → `0 1`; `t = "aa"` → `0 0`. Different encodings. The one-to-one requirement (bijection) is exactly what "both strings encode identically" enforces: if `a -> x` and `b -> x` were allowed, `s`'s encoding would differ from `t`'s at that position.
+The structural invariant that resolves both issues in linear time is that two equal-length strings `s` and `t` are isomorphic if and only if they induce the exact same equivalence partition of index positions $\{0, \dots, n - 1\}$: for every pair $(i, j)$, $s[i] = s[j] \iff t[i] = t[j]$. Replacing each character with the sequential integer ID assigned upon its first appearance maps every string to the canonical representative of its index-partition class.
 
-The alternative (and equally common) approach is a **two-way mapping**: `mapST[c]` and `mapTS[c]`, checking both directions during one pass. The encoding version needs only *one* map per string — the repo's style.
+For example, `s = "egg"` encodes to `0 1 1` (`'e'` receives `0`, `'g'` receives `1`), and `t = "add"` also encodes to `0 1 1`, confirming isomorphism. By contrast, `s = "foo"` encodes to `0 1 1`, whereas `t = "bar"` encodes to `0 1 2`; the encodings differ, so the strings are not isomorphic. For `s = "ab"` and `t = "aa"`, `s` encodes to `0 1` while `t` encodes to `0 0`, so injectivity is enforced structurally. This applies the [encode-then-equate](pattern-primer.md) pattern.
 
-## Approach 1 — Two synchronized maps (one pass, direct)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-`mapS[t[i]]` and `mapT[s[i]]` checked/assigned simultaneously: correct and $O(n)$, but two maps and two consistency checks per character. The encoding below is the same idea packaged as "build canonical forms, compare".
+Assigning each distinct character the sequential ID of its first occurrence maps a string to the canonical form of its repetition partition. Two strings admit a bijective character substitution if and only if their canonical first-occurrence encodings are identical.
 
-## Approach 2 — First-occurrence encoding (the repo's version, optimal)
+</div>
+
+An alternative single-pass method maintains two synchronized maps (`mapST` and `mapTS`) to verify consistency in both directions. The encoding method instead builds one canonical representation per string using a single map per call.
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+When serializing integer codes into a string, a delimiter between codes is mandatory. Without a separator, code `1` followed by code `2` and the single code `12` both produce `"12"`, causing false positives whenever a string contains more than 10 distinct ASCII characters. Append a space delimiter (`"0 1 1 "`) or compare integer sequences directly.
+
+</div>
+
+The following table traces the first-occurrence encoding of `s = "paper"` and `t = "title"` side by side:
+
+| Index `i` | `s[i]` | `encode(s)` ID | `t[i]` | `encode(t)` ID | Encoded prefixes equal |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 0 | `'p'` (new) | `0` | `'t'` (new) | `0` | `"0"` == `"0"` |
+| 1 | `'a'` (new) | `1` | `'i'` (new) | `1` | `"0 1"` == `"0 1"` |
+| 2 | `'p'` (seen) | `0` | `'t'` (seen) | `0` | `"0 1 0"` == `"0 1 0"` |
+| 3 | `'e'` (new) | `2` | `'l'` (new) | `2` | `"0 1 0 2"` == `"0 1 0 2"` |
+| 4 | `'r'` (new) | `3` | `'e'` (new) | `3` | `"0 1 0 2 3"` == `"0 1 0 2 3"` |
+
+## Approach 1: Two Synchronized Maps (Single Pass)
+
+Checking and updating `mapS[s[i]] = t[i]` alongside `mapT[t[i]] = s[i]` runs in $O(n)$ time and verifies both directions of the bijection simultaneously. Canonical encoding captures the same equivalence relation by transforming each string independently before comparing.
+
+## Approach 2: First-Occurrence Encoding (Optimal)
 
 ```kotlin
 class IsomorphicString {
@@ -149,21 +177,21 @@ impl Solution {
     /// @param t second string
     /// @return  true iff the strings have identical substitution patterns
     pub fn is_isomorphic(s: String, t: String) -> bool {
-        fn encode(x: &str) -> String {
-            let mut first: HashMap<char, usize> = HashMap::new();
-            let mut out = Vec::new();
-            for c in x.chars() {
-                let code = *first.entry(c).or_insert_with(|| first.len());  // fresh code on first sighting
-                out.push(code.to_string());
-            }
-            out.join(" ")
+        fn encode(x: &str) -> Vec<usize> {
+            let mut first = HashMap::new();
+            x.chars()
+                .map(|c| {
+                    let next = first.len();
+                    *first.entry(c).or_insert(next)
+                })
+                .collect()
         }
         encode(&s) == encode(&t)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "paper"`, `t = "title"`.
 
@@ -187,25 +215,25 @@ encode("title"):
 Encodings equal -> true ✓   (the pattern "a b a c d" matches "a b a c d")
 ```
 
-The failure case `s = "ab"`, `t = "aa"`: encodings are `"0 1"` vs `"0 0"` — different. The position-based codes make the *bijection* requirement structural: two distinct characters in `s` must have produced two distinct codes, and `t`'s same-position codes must match.
+For the negative example `s = "ab"` and `t = "aa"`, the encodings `"0 1"` and `"0 0"` differ. Because distinct characters in `s` receive distinct first-occurrence codes, equality of the encoded sequences enforces the bijection structurally.
 
 ## Complexity
 
-**Time.** One pass per string, $O(1)$ map operations:
+**Time.** One linear pass over each string with $O(1)$ average-case map lookups:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two maps of distinct characters, plus the encoded strings:
+**Space.** Hash maps storing up to $\Sigma$ distinct characters together with the encoded sequences of length $n$:
 
 $$
 S(n) = O(\Sigma) \subseteq O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Word Pattern** — the same isomorphism check with *words* as the units: `"abba"` vs `["dog","cat","cat","dog"]`; encode both sides (pattern → codes, words → codes) and compare.
-- **Valid Anagram** ([9.1](valid-anagram.md)) — anagram ignores order, isomorphism preserves it positionally — a good pair to state side by side in an interview.
-- **Find And Replace Pattern / Word Square** (`src/main/kotlin/string/backtracking/WordSquare.kt`) — grouping words by their canonical pattern is this encoding as a hash key, exactly like [9.2](group-anagrams.md) does for counts.
-- **Interview follow-up:** "Why is one map per string enough?" A single map per string encodes *that* string's repetition structure. Two strings are isomorphic iff their repetition structures are identical — so comparing the two encodings checks the bijection without ever materializing the `s -> t` map itself.
+- **Word Pattern:** applies the same isomorphism check with words as tokens (for example, `"abba"` versus `["dog", "cat", "cat", "dog"]`) by encoding both sequences and comparing them.
+- **Valid Anagram** ([9.1](valid-anagram.md)): anagrams ignore character order while preserving character counts, whereas isomorphism preserves positional repetition structure while allowing bijective relabeling.
+- **Find And Replace Pattern and Word Square** ([`src/main/kotlin/string/backtracking/WordSquare.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/backtracking/WordSquare.kt)): groups words by their canonical pattern encoding as a hash key, mirroring the frequency-vector grouping in [9.2](group-anagrams.md).
+- **Analysis question:** *Why is one map per string sufficient?* A single map per string captures that string's internal repetition structure. Two strings are isomorphic if and only if their repetition structures are identical, so comparing the two canonical encodings verifies the existence of a bijection without explicitly materializing the mapping between `s` and `t`.

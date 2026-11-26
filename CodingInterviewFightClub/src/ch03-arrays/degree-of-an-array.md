@@ -1,13 +1,13 @@
 # 3.43 Degree Of An Array
 
-> **Source**: [`src/main/kotlin/array/hashtable/DegreeOfAnArray.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/hashtable/DegreeOfAnArray.kt)
-> **Pattern**: first-last-frequency maps · **Core page**
+> **Source:** [`src/main/kotlin/array/hashtable/DegreeOfAnArray.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/hashtable/DegreeOfAnArray.kt)
+> **Pattern:** first-occurrence and frequency maps · **Core page**
 
 ## The Problem
 
-The smallest subarray whose degree (max frequency) equals the whole array's degree.
+The *degree* of a non-empty integer array `nums` is the maximum frequency of any of its elements. Return the smallest possible length of a contiguous subarray of `nums` that has the same degree as `nums`.
 
-- Constraints: n ≤ 5×10⁴.
+- Constraints: $n \le 5 \times 10^4$.
 
 ## Examples
 
@@ -16,9 +16,21 @@ Input:  nums = [1,2,2,3,1]     -> Output: 2  ([2,2])
 Input:  nums = [1,2,2,3,1,4,2] -> Output: 6
 ```
 
-## Intuition — the max-frequency value's span is the candidate
+<figure>
+<img src="../figures/ch03_degree_of_an_array.svg" alt="Degree Of An Array diagram"/>
+</figure>
 
-Track each value's first index, frequency, and last index; the degree is the max frequency; the answer is the min `last - first + 1` among degree-valued numbers:
+## Intuition: Minimal Span of a Maximum-Frequency Value
+
+A direct baseline enumerates every contiguous subarray `nums[l..r]`, computes its maximum element frequency, and keeps the shortest subarray whose degree matches the global degree $d$ of `nums`. Evaluating all $O(n^2)$ subarrays requires $O(n^2)$ or $O(n^3)$ time, which is infeasible when $n = 5 \times 10^4$.
+
+The structural observation that collapses the search space to linear time is that a subarray achieves degree $d$ if and only if it contains all $d$ occurrences of at least one value $x$ whose global frequency equals $d$. Any shorter subarray omits at least one occurrence of every degree-$d$ value, reducing its maximum frequency below $d$. Conversely, for a fixed value $x$ with first occurrence `first[x]` and last occurrence `last[x]`, the minimal contiguous subarray containing all occurrences of $x$ is the exact closed interval `[first[x], last[x]]`, whose length is `last[x] - first[x] + 1`.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span> The shortest subarray matching the global degree $d$ equals $\min_{x : \text{count}[x] = d} (\text{last}[x] - \text{first}[x] + 1)$. Maintaining <code>first</code>, <code>count</code>, <code>maxFreq</code>, and <code>minLength</code> online updates both the degree and the optimal span in a single left-to-right pass.
+</div>
+
+During the single-pass scan at index `index` with value `num`, `first.putIfAbsent(num, index)` records the earliest index where `num` appeared without overwriting it on later visits. Incrementing `count[num]` yields the current frequency `freq`, and `index - first[num] + 1` gives the exact span from the first occurrence of `num` through the current index. Whenever `freq` strictly exceeds `maxFreq`, a new global degree has been discovered, so `minLength` resets unconditionally to this span. Whenever `freq == maxFreq`, `num` ties the current global degree, so `minLength` takes the minimum of its existing value and the new span.
 
 ```kotlin
 val first = HashMap<Int, Int>()
@@ -41,7 +53,23 @@ for ((index, num) in nums.withIndex()) {
 return minLength
 ```
 
-## Approach 1 — First/count/last maps (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Boundary Condition</span> When <code>freq &gt; maxFreq</code>, <code>minLength</code> must be overwritten rather than compared with <code>minOf</code>, because the previous <code>minLength</code> belonged to a smaller degree and may be shorter than any valid span for the new higher degree. For example, in <code>[1, 2, 2, 3, 1, 4, 2]</code>, when <code>2</code> reaches frequency <code>3</code> at index <code>6</code>, the valid span expands from <code>2</code> (for degree <code>2</code>) to <code>6</code> (for degree <code>3</code>). For a single-element array, <code>maxFreq</code> becomes <code>1</code> and <code>minLength</code> becomes <code>0 - 0 + 1 = 1</code>.
+</div>
+
+Tracing `nums = [1, 2, 2, 3, 1, 4, 2]` shows how ties and strict degree increases update `maxFreq` and `minLength`:
+
+| `index` | `num` | `first[num]` | `freq` | Current Span `index - first[num] + 1` | Branch Taken | `maxFreq` | `minLength` |
+|---|---|---|---|---|---|---|---|
+| `0` | `1` | `0` | `1` | `1` | `freq > maxFreq` | `1` | `1` |
+| `1` | `2` | `1` | `1` | `1` | `freq == maxFreq` | `1` | `1` |
+| `2` | `2` | `1` | `2` | `2` | `freq > maxFreq` | `2` | `2` |
+| `3` | `3` | `3` | `1` | `1` | ignored | `2` | `2` |
+| `4` | `1` | `0` | `2` | `5` | `freq == maxFreq` | `2` | `min(2, 5) = 2` |
+| `5` | `4` | `5` | `1` | `1` | ignored | `2` | `2` |
+| `6` | `2` | `1` | `3` | `6` | `freq > maxFreq` | `3` | `6` |
+
+## Approach 1: Single-Pass First-Index and Frequency Maps (Reference Implementation, Optimal)
 
 ```kotlin
 class DegreeOfAnArray {
@@ -164,20 +192,20 @@ impl Solution {
     /// @param nums input array
     /// @return     smallest subarray with the array's degree
     pub fn find_shortest_sub_array(nums: Vec<i32>) -> i32 {
-        let mut first: HashMap<i32, usize> = HashMap::new();
-        let mut count: HashMap<i32, i32> = HashMap::new();
+        let mut first = HashMap::new();
+        let mut count = HashMap::new();
         let (mut degree, mut length) = (0, 0);
 
         for (i, &num) in nums.iter().enumerate() {
-            first.entry(num).or_insert(i);
-            let freq = *count.entry(num).or_insert(0) + 1;
-            count.insert(num, freq);
+            let start = *first.entry(num).or_insert(i);
+            let freq = *count.entry(num).and_modify(|c| *c += 1).or_insert(1);
+            let span = i - start + 1;
 
             if freq > degree {
                 degree = freq;
-                length = i - first[&num] + 1;
+                length = span;
             } else if freq == degree {
-                length = length.min(i - first[&num] + 1);
+                length = length.min(span);
             }
         }
         length as i32
@@ -185,33 +213,33 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1,2,2,3,1]`.
 
 ```
 i=0 (1): first 0, freq 1.  degree=1, len=1.
-i=1 (2): first 1, freq 1.  no.
+i=1 (2): first 1, freq 1.  len=min(1, 1)=1.
 i=2 (2): freq 2 > 1 -> degree=2, len = 2-1+1 = 2.
 i=3 (3): freq 1.
 i=4 (1): freq 2 == degree -> len = min(2, 4-0+1=5) = 2.
-Output: 2 ✓
+Output: 2
 ```
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One linear pass with $O(1)$ expected hash table operations per element:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Three maps:
+**Space.** Two hash maps storing at most $n$ distinct keys:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why does the degree tie need the min length?" Multiple values can share the degree — the answer is the shortest span among them; the `freq == degree` branch keeps the running min.
+- **Interview follow-up:** "Why must the `freq == degree` branch take the minimum span?" Multiple distinct values can tie for the maximum frequency; the optimal subarray corresponds to the tied value with the smallest distance between its first and last occurrences.

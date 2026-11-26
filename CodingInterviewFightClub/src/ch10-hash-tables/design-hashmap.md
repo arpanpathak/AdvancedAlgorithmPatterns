@@ -1,13 +1,13 @@
 # 10.16 Design HashMap
 
 > **Source:** [`src/main/kotlin/hashtable/DesignHashMap.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/hashtable/DesignHashMap.kt)
-> **Pattern:** open addressing with probing · **Core page**
+> **Pattern:** direct-indexed table and open addressing · **Core page**
 
 ## The Problem
 
-Implement `put`, `get`, `remove` with no built-in hash map.
+Implement a hash map supporting `put(key, value)`, `get(key)`, and `remove(key)` without relying on built-in hash-map containers.
 
-- Constraints: ≤ 10⁴ calls; keys in `[0, 10⁶]`.
+- Constraints: at most $10^4$ calls; keys lie in $[0, 10^6]$.
 
 ## Examples
 
@@ -17,9 +17,41 @@ Implement `put`, `get`, `remove` with no built-in hash map.
 -> [null,null,null,1,-1,null,null,null,-1]
 ```
 
-## Intuition — an array of slots, index by key, probe on collision
+<figure>
+<img src="../figures/ch10_design_hashmap.svg" alt="Design HashMap diagram"/>
+</figure>
 
-The simplest valid design: a fixed array; `index = key % size`; on collision, **probe forward** for an empty slot (open addressing). Store `(key, value)` pairs so `get`/`remove` can verify identity:
+## Intuition: Fixed Array Indexed by Key
+
+Storing key-value pairs in an unsorted list forces `put`, `get`, and `remove` to execute a linear scan of $\Theta(n)$ time per call, while a balanced binary search tree incurs $O(\log n)$ time per operation and pointer-chasing overhead. Neither matches the $O(1)$ target when the key domain is small and contiguous.
+
+When every key is guaranteed to be a non-negative integer in $[0, U]$ with $U = 10^6$, the identity function $h(k) = k$ is a **perfect hash function** with zero collisions. Direct-address indexing into a fixed array of length $U + 1$ maps each key to a dedicated slot, delivering strict $O(1)$ worst-case latency for `put`, `get`, and `remove`. When the array size $M$ is smaller than $U + 1$ (or when using modular indexing `key % map.size`), distinct keys can alias to the same slot; storing `(key, value)` pairs and checking `slot.first == key` enforces key identity on lookup and deletion.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Over a bounded integer key universe $[0, 10^6]$, direct addressing uses the identity mapping `index = key` to eliminate hash collisions entirely, achieving $O(1)$ worst-case time per operation at the cost of $\Theta(U)$ static space. For arbitrary or unbounded keys, general hashing with separate chaining or open addressing (as in [Section 10.0](pattern-primer.md)) replaces direct addressing.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Off-by-one universe bound and sentinel values</span>
+
+The constraint $[0, 10^6]$ is inclusive of both endpoints and therefore contains $1\,000\,001$ distinct keys. Allocating `1_000_000` slots with `key % map.size` causes key `1_000_000` to wrap around to slot `0` and collide with key `0`; allocating `1_000_001` slots (as in the Java, C++, Python, and Rust implementations) avoids this wraparound. In addition, if values themselves could be `-1`, a separate presence flag or `Option`/`null` wrapper is required rather than using `-1` as the empty sentinel.
+
+</div>
+
+**State progression on `put(1, 1)`, `put(2, 2)`, `get(1)`, `get(3)`, `put(2, 1)`, `remove(2)`, `get(2)`:**
+
+| Operation | Slot `index` | Pre-state at `table[index]` | Post-state at `table[index]` | Return value |
+| :--- | :---: | :--- | :--- | :---: |
+| `put(1, 1)` | `1` | `null` | `(1, 1)` | N/A |
+| `put(2, 2)` | `2` | `null` | `(2, 2)` | N/A |
+| `get(1)` | `1` | `(1, 1)` (`key == 1`) | `(1, 1)` | `1` |
+| `get(3)` | `3` | `null` | `null` | `-1` |
+| `put(2, 1)` | `2` | `(2, 2)` | `(2, 1)` | N/A |
+| `remove(2)` | `2` | `(2, 1)` (`key == 2`) | `null` | N/A |
+| `get(2)` | `2` | `null` | `null` | `-1` |
 
 ```kotlin
 class MyHashMap() {
@@ -39,15 +71,11 @@ class MyHashMap() {
 }
 ```
 
-**Why the `Pair` and identity check?** `key % size` collides different keys — the slot must store *which* key it holds, and `get` must verify `first == key` before trusting the value. Without the key, a collision returns the wrong value.
+## Approach 1: Bucket Chaining (General Purpose)
 
-**Why open addressing and not chaining?** At ≤ 10⁴ calls with a 10⁶-sized array, collisions are rare and probing finds slots fast — the minimal honest design. The [10.0](pattern-primer.md) chaining variant (buckets of linked lists) is the production answer; this file's huge-array approach is the "keys are bounded" shortcut.
+Maintain an `Array<MutableList<Pair<Int, Int>>>` indexed by `hash(key) % capacity` with dynamic resizing when the load factor exceeds a threshold. This handles arbitrary key universes robustly.
 
-## Approach 1 — Bucket chaining (production style)
-
-`Array<MutableList<Pair<Int, Int>>>` with hash + modulo: the interview-standard robust design.
-
-## Approach 2 — Open addressing (the repo's version)
+## Approach 2: Fixed-Size Direct Table (Bounded Key Range)
 
 ```kotlin
 class MyHashMap() {
@@ -184,7 +212,9 @@ struct MyHashMap {
 }
 
 impl MyHashMap {
-    fn new() -> Self { Self { table: vec![-1; 1_000_001] } }
+    fn new() -> Self {
+        Self { table: vec![-1; 1_000_001] }
+    }
 
     /// @param key   hash key
     /// @param value value to store
@@ -205,7 +235,7 @@ impl MyHashMap {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `put(1,1); put(2,2); get(1); get(3); put(2,1); get(2); remove(2); get(2)`.
 
@@ -220,24 +250,24 @@ remove(2): table[2].first == 2 -> table[2] = null.
 get(2):   null -> -1 ✓
 ```
 
-The identity check is the whole correctness story: `get(2)` after `put(2,1)` must return 1 — the `first == key` guard ensures the slot's key matches before the value is trusted. Without the key stored, a collided slot would answer with the wrong key's value. The `% size` indexing plus the Pair makes collisions detectable; the Java/C++ `keys` sentinel array is the same idea with parallel arrays.
+Key-identity verification governs correctness: `get(2)` after `put(2, 1)` checks `first == key` before returning `1`, ensuring that a collided slot cannot return the wrong key's value. In the direct-indexed Java, C++, Python, and Rust implementations, allocating `1_000_001` slots eliminates collisions across the constrained key domain.
 
 ## Complexity
 
-**Time.** O(1) per op (no probing in practice at this scale):
+**Time.** Constant time per operation:
 
 $$
 T = O(1)
 $$
 
-**Space.** The fixed table:
+**Space.** Fixed table proportional to the key universe upper bound:
 
 $$
 S = O(1\,000\,000) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Insert Delete GetRandom** ([18.8](../ch18-design-caches/insert-delete-getrandom.md)) — the map + array design with O(1) random.
-- **Design A Stack With Increment Operations** ([18.7](../ch18-design-caches/design-a-stack-with-increment-operations.md)) — the design-family sibling.
-- **Interview follow-up:** "Why open addressing here and chaining in production?" Keys are bounded to 10⁶ — a direct-index array is O(1) with zero collision handling. Production maps need arbitrary keys, so hashing + chaining (or probing with load-factor resizing) replaces the direct index. The design choice follows the key universe: bounded → direct, unbounded → hash.
+- **Insert Delete GetRandom O(1)** ([18.8](../ch18-design-caches/insert-delete-getrandom.md)): Pairs a hash map with a dense array to support $O(1)$ uniform random sampling.
+- **Design a Stack with Increment Operation** ([18.7](../ch18-design-caches/design-a-stack-with-increment-operations.md)): A related data-structure design problem using lazy propagation.
+- **Direct indexing versus general hashing:** When keys lie in a small bounded integer range such as $[0, 10^6]$, a direct-indexed table achieves $O(1)$ worst-case time without collision resolution. When keys are arbitrary integers or strings, hashing with separate chaining or open addressing and load-factor resizing is necessary.

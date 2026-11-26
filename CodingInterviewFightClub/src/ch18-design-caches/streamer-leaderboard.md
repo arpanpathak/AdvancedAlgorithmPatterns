@@ -5,11 +5,11 @@
 
 ## The Problem
 
-Design a real-time leaderboard for a streaming platform with millions of users. Scores (viewer counts) update frequently — thousands per second.
+Design a real-time leaderboard for a streaming platform supporting millions of concurrent users whose scores (viewer counts) update thousands of times per second. The data structure must support three core operations:
 
-- `updateScore(id, score)` — set a streamer's score (adding them if new).
-- `getStreamerAtRank(k)` — the streamer at rank `k` (1 = highest score; ties within a score are broken by insertion order).
-- `getRank(id)` — the current rank of a streamer.
+- `updateScore(id, score)`: sets the score of streamer `id` (inserting the streamer if absent).
+- `getStreamerAtRank(k)`: returns the streamer at 1-based rank `k`, where rank `1` corresponds to the highest score and ties within a score are broken by insertion order.
+- `getRank(id)`: returns the current 1-based rank of streamer `id`.
 
 ## Examples
 
@@ -23,21 +23,46 @@ updateScore("bob", 900)            // bob jumps to the top
 getStreamerAtRank(1) -> "bob"
 ```
 
-## Intuition — two maps: score lookup + score→IDs, ordered
+<figure>
+<img src="../figures/ch18_streamer_leaderboard.svg" alt="Streamer Leaderboard (Ordered Scores) diagram"/>
+</figure>
 
-A naive `Map<id, score>` answers `getRank(id)` only by *scanning all scores* — O(n) per query, hopeless at millions of users. The fix is a second structure:
+## Intuition: Dual Indexing via Score Lookup and Descending Score Buckets
 
-> Keep `scores: Map<id, score>` for O(1) score lookup, **plus** `tree: TreeMap<score, Set<id>>` ordered by score descending. The TreeMap's keys are the *score buckets*; walking it from the top gives ranks in O(number of distinct scores) — and with a small tweak (an order-statistic tree) even the rank walk is O(log n).
+A single hash map `Map<id, score>` answers score lookups in $O(1)$ time, but answering `getRank(id)` or `getStreamerAtRank(k)` requires scanning or sorting all $n$ entries in $O(n \log n)$ time per query, which collapses under high update rates. Conversely, storing entries only in a score-ordered `TreeMap` prevents $O(1)$ removal of a streamer's previous score during `updateScore(id, newScore)` because the old score is unknown without a reverse index.
 
-The key design tension: **scores repeat** (many streamers share 500), so the TreeMap must map each score to a *set* of IDs, not a single ID. Ties inside a bucket are broken by the set's iteration order.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why TreeMap and not a heap?** A max-heap gives O(1) access to the *top* element but can't answer "who is 7th" or "what rank is alice" — and updating a score means lazy deletion bookkeeping. A balanced BST (TreeMap) keeps *all* scores ordered, supports range queries, and stays O(log n) per update. That's the design answer an interviewer wants: "scores are dynamic, ranks are arbitrary — I need a sorted structure, not a stack."
+Couple a hash map `scores: id -> score` with a descending `TreeMap<score, Set<id>>`. On `updateScore(id, newScore)`, `scores[id]` locates the old score bucket in $O(1)$ so `id` can be detached and re-inserted into `tree[newScore]` in $O(\log S)$ time (where $S$ is the number of distinct scores). Mapping each score to a *set* of identifiers handles score ties natively without overwriting co-ranked streamers.
 
-## Approach 1 — Scan-and-sort per query (too slow)
+</div>
 
-On every `getRank`/`getStreamerAtRank`, sort all (score, id) pairs. Correct but O(n log n) per query — melts at millions of users × thousands of updates/sec.
+The state progression below traces score updates and rank queries across three streamers:
 
-## Approach 2 — Score-keyed TreeMap of ID sets (the repo's version)
+| Operation | `scores` Map | `tree` (Descending Buckets) | Query Result |
+|---|---|---|---|
+| `updateScore("alice", 500)` | `{alice: 500}` | `{500: {alice}}` | void |
+| `updateScore("bob", 300)` | `{alice: 500, bob: 300}` | `{500: {alice}, 300: {bob}}` | void |
+| `updateScore("carol", 500)` | `{alice: 500, bob: 300, carol: 500}` | `{500: {alice, carol}, 300: {bob}}` | void |
+| `getStreamerAtRank(3)` | unchanged | bucket `500` has 2; bucket `300` holds rank 3 | `"bob"` |
+| `updateScore("bob", 900)` | `{alice: 500, bob: 900, carol: 500}` | `{900: {bob}, 500: {alice, carol}}` | bucket `300` pruned |
+| `getStreamerAtRank(1)` | unchanged | bucket `900` holds rank 1 | `"bob"` |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+Always delete empty score buckets (`if (streamers.isEmpty()) tree.remove(oldScore)`) when moving a streamer to a new score. Leaving empty sets in `tree` leaks memory proportional to the number of historical distinct scores and degrades rank traversal over stale keys.
+
+</div>
+
+**Why a balanced BST (`TreeMap`) rather than a heap?** A binary max-heap provides $O(1)$ access only to the maximum element; it cannot efficiently answer arbitrary rank queries (such as retrieving the 7th-ranked streamer or computing a specific streamer's rank), and modifying an existing streamer's score requires either linear search or lazy-deletion bookkeeping. A balanced binary search tree keeps all distinct scores ordered at all times, supports range traversals, and processes score updates in $O(\log S)$ time. Augmenting each BST node with subtree counts (an order-statistic tree) further reduces `getStreamerAtRank(k)` and `getRank(id)` to $O(\log n)$.
+
+## Approach 1: Scan and Sort Per Query
+
+Storing only `(id, score)` entries in a hash map and sorting all pairs on every `getRank` or `getStreamerAtRank` call is functionally correct, but incurs $O(n \log n)$ time per query, which collapses under high update and query throughput.
+
+## Approach 2: Score-Keyed TreeMap of ID Sets
 
 ```kotlin
 import java.util.TreeMap
@@ -153,24 +178,24 @@ class Leaderboard {
 }
 ```
 
-## Reading the code — what's actually happening
+## Implementation Mechanics
 
-1. **`scores[id]?.let { oldScore -> ... }` is the "move out of the old bucket" dance.** On an update, the streamer may already have a score. We look up the old bucket, remove the ID from it, and — the subtle part — **delete the bucket if it just became empty**. Otherwise dead empty-score buckets would accumulate forever and the rank walk would count them as phantom ranks.
-2. **`tree.getOrPut(newScore) { mutableSetOf() }.add(id)`** inserts into the new bucket, creating it on demand. The TreeMap's descending comparator (`compareByDescending { it }`) makes iteration start at the highest score — the rank-1 end.
-3. **`getStreamerAtRank` is a running-sum walk.** `countSoFar` accumulates the size of each bucket from the top. When the k-th slot falls inside the current bucket (`countSoFar + streamers.size >= k`), the winner is at `elementAt(k - countSoFar - 1)` — the k's 1-based-ness converted to a 0-based index within the bucket.
-4. **Ties resolve by bucket iteration order** — the `Set`'s order (insertion order for `LinkedHashSet`, arbitrary for `HashSet`). If ties need a deterministic rule (e.g. lexicographic ID), swap the set for a sorted one — the structure stays the same.
+1. **Evicting from the previous score bucket:** In `scores[id]?.let { oldScore -> ... }`, an update for an existing streamer first locates the old score bucket, removes `id`, and deletes the bucket key from the `TreeMap` if the set becomes empty. Pruning empty buckets prevents stale score keys from accumulating indefinitely and preserves accurate tree size and traversal bounds.
+2. **Inserting into the target score bucket:** Calling `tree.getOrPut(newScore) { mutableSetOf() }.add(id)` creates the new score bucket on demand and inserts `id`. Because the `TreeMap` uses a descending comparator (`compareByDescending { it }`), forward iteration begins at the highest score (rank `1`).
+3. **Accumulating bucket sizes during rank lookup:** `getStreamerAtRank(k)` maintains a running total `countSoFar` of streamers in higher-scoring buckets. Once `countSoFar + streamers.size >= k`, the target rank lies inside the current bucket, and `elementAt(k - countSoFar - 1)` converts the 1-based global rank into a 0-based offset within that bucket.
+4. **Tie-breaking semantics:** Ties within a score bucket follow the iteration order of the underlying `Set` implementation (insertion order for Kotlin's `LinkedHashSet` created by `mutableSetOf()`, or arbitrary order for Java's `HashSet`). Substituting a `TreeSet` enforces deterministic lexicographical tie-breaking by streamer ID without altering the outer architecture.
 
-**What's the O(log n) upgrade?** The walk in `getStreamerAtRank` is O(distinct scores) — fine for a demo, but at scale you'd want an **order-statistic tree** (a BST where every node tracks its subtree size) to answer "k-th by score" in O(log n), plus a `Map<id, node>` to find a streamer's node for `getRank(id)`. The repo's `OrderedStatisticsTree.kt` is exactly that structure — the "production" answer to this page's simplified design.
+**Scaling rank queries to $O(\log n)$:** The linear bucket traversal in `getStreamerAtRank` takes $O(S)$ time in the number of distinct scores, which is clean for moderate cardinalities. At production scale with millions of distinct scores, replacing the `TreeMap` with an **order-statistic tree** (a balanced BST where each node maintains the total count of elements in its subtree) answers both $k$-th rank selection and `getRank(id)` in $O(\log n)$ time when paired with a `Map<id, node>` reference table, as implemented in `tree/bst/OrderedStatisticsTree.kt`.
 
 ## Complexity
 
-**Time.** `updateScore`: O(log S) for the TreeMap ops (S = distinct scores). `getStreamerAtRank`: O(S) with the walk, O(log n) with an order-statistic tree.
+**Time.** `updateScore` performs at most two `TreeMap` lookups/modifications in $O(\log S)$ time, where $S$ denotes the number of distinct scores. `getStreamerAtRank` runs in $O(S)$ time using bucket traversal, or $O(\log n)$ time with an order-statistic tree:
 
 $$
 T_{\text{update}} = O(\log S), \qquad T_{\text{rank}} = O(S) \text{ (or } O(\log n) \text{ with OST)}
 $$
 
-**Space.** One entry per streamer plus one per distinct score:
+**Space.** The hash map stores one entry per streamer, and the tree stores one bucket per distinct score with each streamer identifier appearing in exactly one bucket:
 
 $$
 S(n) = O(n)
@@ -178,7 +203,7 @@ $$
 
 ## Variants & follow-ups
 
-- **Design A Number Container System** ([10.31](../ch10-hash-tables/design-number-container-system.md)) — the same score-bucket pattern, but the query is "smallest index at a given value" instead of "k-th rank".
-- **Find Median From Data Stream** ([7.2](../ch07-heaps/find-median-from-data-stream.md)) — two heaps for a *single* rank query; the TreeMap answer is the "many ranks" generalization.
-- **Ordered Statistics Tree** (`tree/bst/OrderedStatisticsTree.kt`) — the order-statistic upgrade that turns the walk into O(log n); the natural "scale this design" follow-up.
-- **Interview follow-up:** "Ties?" The bucket design handles them structurally — multiple IDs share a score bucket, and the tie-break rule is decided by the bucket's collection type. Say "I'd use insertion order or lexicographic ID order, configurable" — that's the design answer.
+- **Design A Number Container System ([10.31](../ch10-hash-tables/design-number-container-system.md)):** Uses the same dual-map pattern (entity-to-value plus value-to-ordered-set), querying the smallest index at a given value instead of the $k$-th rank.
+- **Find Median From Data Stream ([7.2](../ch07-heaps/find-median-from-data-stream.md)):** Maintains two heaps to answer a single fixed rank query (the median), whereas the ordered-map or order-statistic tree architecture generalizes to arbitrary rank queries.
+- **Ordered Statistics Tree (`tree/bst/OrderedStatisticsTree.kt`):** The subtree-size augmentation that eliminates the $O(S)$ rank walk and achieves $O(\log n)$ time for both `getStreamerAtRank` and `getRank`.
+- **Interview follow-up:** When asked about tie handling, the bucketed design addresses ties structurally: multiple identifiers share a single score key, and the tie-breaking policy is isolated to the bucket's collection type (for example, `LinkedHashSet` for insertion order or `TreeSet` for lexicographical ID order).

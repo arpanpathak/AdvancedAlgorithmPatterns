@@ -16,32 +16,59 @@ Input:  nums = [1,2,3]
 Output: [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]   (all 6, any order)
 ```
 
-## Intuition — fix a position, recurse on the rest
+<figure>
+<img src="../figures/ch12_permutations.svg" alt="Permutations diagram"/>
+</figure>
 
-Subsets ([12.1](subsets.md)) builds by *appending*; permutations need *orderings*, and the classic trick builds them in place:
+## Intuition: Fixing One Position at a Time via In-Place Swaps
 
-> At recursion depth `start`, decide **who occupies position `start`**: swap each candidate into that slot, recurse on `start + 1`, swap back.
+A direct baseline generates all $n^n$ length-$n$ tuples over `nums` and filters out tuples with repeated elements; even at $n = 6$, that baseline inspects $6^6 = 46{,}656$ tuples to retain only $6! = 720$ valid permutations. A second baseline maintains a separate `path` list and a `used: BooleanArray`, scanning all $n$ elements at every depth to locate unused candidates.
+
+The structural invariant that eliminates auxiliary membership tracking is **in-place prefix/suffix partitioning**. At recursion depth `start`, the input array `nums` is partitioned into two disjoint contiguous regions:
+- `nums[0..start - 1]` holds the elements already fixed in the current prefix.
+- `nums[start..n - 1]` holds the exact multiset of elements still available.
+
+Swapping `nums[start]` with each candidate `nums[i]` for `i in start..n - 1` moves `nums[i]` into the fixed prefix, shrinks the available suffix by one, and encodes the used-element set directly in the array indices.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+In swap-based permutation backtracking, the index `start` serves as the boundary between fixed prefix elements and remaining candidates. Swapping `nums[start]` with `nums[i]` before recursing and swapping them back upon return is an exact, reversible choice operator that requires $O(1)$ extra state beyond the recursion stack.
+
+</div>
 
 ```
 permute(start):
-    if start == last index: record the whole array (one permutation!) and return
+    if start == last index: record the whole array (one permutation) and return
     for i in start..last:
-        swap(nums[start], nums[i])     # nums[i] gets the start position
-        permute(start + 1)             # fix the rest
+        swap(nums[start], nums[i])     # nums[i] occupies position start
+        permute(start + 1)             # fix the remaining suffix
         swap(nums[start], nums[i])     # undo (the backtrack)
 ```
 
-**Why is a swap the right "choose"?** Position `start` must hold each remaining element exactly once. Swapping `nums[i]` into `nums[start]` *is* "choosing nums[i] for this position"; the recursion fixes the rest; the second swap restores the array so the next candidate starts from the same base state.
+Tracing `nums = [1, 2, 3]` through the first branch (`start = 0, i = 0`) and the transition to the second top-level branch (`start = 0, i = 1`) illustrates how the prefix/suffix boundary evolves:
 
-**Why no `visited` set?** The swap bookkeeping implicitly partitions the array: everything *before* `start` is fixed, everything from `start` on is still available. No element is ever chosen twice because the available set shrinks by one at every depth.
+| Depth `start` | Fixed Prefix | Available Suffix | Loop `i` | Swap Applied | Array After Swap | Action |
+|---------------|--------------|------------------|----------|--------------|------------------|--------|
+| `0` | `[]` | `[1, 2, 3]` | `0` | `swap(0, 0)` | `[1, 2, 3]` | recurse `start = 1` |
+| `1` | `[1]` | `[2, 3]` | `1` | `swap(1, 1)` | `[1, 2, 3]` | recurse `start = 2` -> record `[1, 2, 3]` |
+| `1` | `[1]` | `[2, 3]` | `2` | `swap(1, 2)` | `[1, 3, 2]` | recurse `start = 2` -> record `[1, 3, 2]`, then undo |
+| `0` | `[]` | `[1, 2, 3]` | `1` | `swap(0, 1)` | `[2, 1, 3]` | recurse `start = 1` |
+| `1` | `[2]` | `[1, 3]` | `1` | `swap(1, 1)` | `[2, 1, 3]` | recurse `start = 2` -> record `[2, 1, 3]` |
+| `1` | `[2]` | `[1, 3]` | `2` | `swap(1, 2)` | `[2, 3, 1]` | recurse `start = 2` -> record `[2, 3, 1]`, then undo |
 
-**The copy at the leaf:** only at `start == lastIndex` is the array a complete permutation — so the leaf copies it (`nums.copyOf().toList()`). Copying at the leaf (not the node) is the mirror of Subsets recording at every node: permutations have a fixed length.
+<div class="callout warn">
+<span class="label">Boundary trap</span>
 
-## Approach 1 — Path building with a used-set (also correct)
+Recording must occur only at the leaves (`start == lastIndex`) using a snapshot copy (`nums.copyOf().toList()`). Appending a reference to `nums` without copying would cause all $n!$ entries in `result` to point to the same array, which returns to its original state after the final undo swap.
 
-Maintain `path` + a `used: BooleanArray`; at each position try every unused element: same $O(n!)$, easier to read, but it needs the extra set and copies at the leaves. The swap version is the "in-place" flavor interviews like for its elegance.
+</div>
 
-## Approach 2 — Swap-based backtracking (the repo's version, optimal)
+## Approach 1: Path Building with a Used-Element Array
+
+An alternative formulation maintains a separate `path` list alongside a `used: BooleanArray`, attempting every unused element at each position. This method achieves the same $O(n \cdot n!)$ time complexity and is straightforward to read, though it requires auxiliary membership tracking in addition to the output copies. The in-place swap formulation avoids that extra state.
+
+## Approach 2: Swap-Based Backtracking (Optimal)
 
 ```kotlin
 class Permutations {
@@ -208,25 +235,24 @@ permute(0):
 result: [1,2,3], [1,3,2], [2,1,3], [2,3,1], [3,2,1], [3,1,2] ✓  (all 6)
 ```
 
-Every `swap back` restores the array to exactly the state the caller expects — that's the undo contract. Break any single swap-back and the next iteration starts from a corrupted array, silently dropping or duplicating permutations.
+Every reverse swap restores the array to the exact state expected by its caller, enforcing the backtracking undo invariant. Omitting any single reverse swap causes subsequent iterations to operate on a corrupted array state, leading to omitted or duplicated permutations.
 
 ## Complexity
 
-**Time.** $n!$ permutations, each copied at the leaf:
+**Time.** There are $n!$ permutations, and each leaf copies an array of length $n$:
 
 $$
 T(n) = O(n \cdot n!)
 $$
 
-**Space.** The result plus recursion depth:
+**Space.** Accounting for the recursion stack ($O(n)$) and the stored output ($O(n \cdot n!)$):
 
 $$
 S(n) = O(n \cdot n!)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Permutations II** (`src/main/kotlin/array/Combinatorics/Permutation_II_Backtracking.kt`) — with duplicates: sort first, skip a swap target when `nums[i] == nums[i-1]` and `i` wasn't used — the dedupe pruning for swap-based backtracking.
-- **Next Permutation / Narayana-Pandita** (`src/main/kotlin/array/Combinatorics/NextPermutation.kt`) — the *iteration* version: one specific next ordering per call, no recursion. The "lexicographic successor" that turns enumeration into a walk.
-- **Permutation Sequence (k-th)** — count-by-factorials instead of enumerating: the "we don't need all of them" optimization that comes up when the output is too big.
-- **Interview follow-up:** "Why does the swap version need no `visited` set?" The array is partitioned by `start`: indices `< start` are fixed, `>= start` are available. Swapping a candidate *out* of the available region and swapping it back is exactly "mark used / unmark" — the partition *is* the used-set, stored for free in the array.
+Several canonical combinatorics problems extend or complement this template. **Permutations II** ([12.11](permutations-ii.md), [`src/main/kotlin/array/Combinatorics/Permutation_II_Backtracking.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/Combinatorics/Permutation_II_Backtracking.kt)) handles duplicate input elements by guarding each frame against swapping the same value into a given slot more than once. **Next Permutation** ([12.10](next-permutation.md), [`src/main/kotlin/array/Combinatorics/NextPermutation.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/Combinatorics/NextPermutation.kt)) provides the iterative Narayana-Pandita lexicographic successor, advancing one ordering per call without recursion. **Permutation Sequence** computes the $k$-th lexicographic permutation directly via factorial counting, avoiding full enumeration when only a single target ordering is required.
+
+A standard conceptual question asks why the swap-based algorithm requires no explicit `visited` structure. The index `start` partitions `nums` into two disjoint regions: indices strictly less than `start` hold fixed prefix elements, and indices greater than or equal to `start` hold available candidates. Swapping a candidate into position `start` removes it from the available region, and swapping it back restores it, encoding the used-element set implicitly within the array itself.

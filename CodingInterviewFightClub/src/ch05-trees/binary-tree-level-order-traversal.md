@@ -1,11 +1,11 @@
 # 5.2 Binary Tree Level Order Traversal
 
 > **Source:** [`src/main/kotlin/tree/BinaryTreeLevelOrderTraversal.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/BinaryTreeLevelOrderTraversal.kt)
-> **Pattern:** BFS with level fencing · **Core page**
+> **Pattern:** Breadth-first search with level fencing · **Core page**
 
 ## The Problem
 
-Given a binary tree's root, return its nodes' values in **level order** — top to bottom, left to right, grouped by level.
+Given the root of a binary tree, return its node values in **level order**: top to bottom, left to right, grouped by level.
 
 - Constraints: $0 \le n \le 2000$.
 
@@ -20,17 +20,43 @@ Input:      3
 Output: [[3], [9, 20], [15, 7]]
 ```
 
-## Intuition — the queue holds "frontier", the fence holds "level"
+<figure>
+<img src="../figures/ch05_binary_tree_level_order_traversal.svg" alt="Binary Tree Level Order Traversal diagram"/>
+</figure>
 
-BFS keeps a queue of nodes to visit. The key detail for *grouped* output: **snapshot the queue's size at the start of each level** — that's exactly how many nodes belong to this level (all their children will form the next). Process exactly that many, collecting values; everything enqueued during that processing belongs to the *next* level.
+## Intuition: The Queue Holds the Frontier, and the Fence Delimits Each Level
 
-Why snapshot and not `while (!queue.isEmpty())`? Without the fence, BFS still visits in level order — but you can't tell *where* one level ends and the next begins. The `size = queue.size` snapshot IS the level boundary. This "level fencing" is the single most reused BFS idiom in tree problems (Right Side View, Averages Per Level, Largest Per Row — the whole `tree/bfs/` folder is this page wearing different costumes).
+A naive depth-by-depth recursive scan that collects all nodes at depth $0$, then depth $1$, up to depth $H - 1$ revisits upper-level ancestors on every pass, requiring $O(n \cdot H) = O(n^2)$ time on skewed trees. Even with a FIFO queue, an unfenced breadth-first search (BFS) loop (`while (queue.isNotEmpty())`) visits nodes in level order but flattens the tree into a single stream, losing the boundary between consecutive depths unless every queue entry carries an explicit depth integer or null sentinel markers are interleaved into the queue.
 
-## Approach 1 — DFS with depth indexing
+Level-fenced BFS restores depth grouping with zero per-node metadata by enforcing a queue-purity invariant: at the start of outer iteration $d$, the queue contains every node at depth $d$ in left-to-right order and contains no node from any other depth. Snapshotting `size = queue.size` freezes the exact cardinality $|L_d|$ of depth $d$. Processing precisely `size` nodes extracts $L_d$ in left-to-right order while appending their non-null children (`left` then `right`) to the rear of the queue; by induction, when the inner loop terminates, the queue holds precisely $L_{d+1}$ in left-to-right order. This level-fencing idiom recurs across tree BFS problems, including Right Side View, Average of Levels, and Largest Value in Each Tree Row.
 
-Recursively visit, tracking depth; append to `result[depth]`. $O(n)$ time, $O(h)$ space — correct but BFS is the natural fit (and the iterative one is stack-safe).
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — BFS with level fencing (the repo's version, optimal)
+Snapshotting `size = queue.size` at the start of each outer BFS iteration establishes an implicit level fence without allocating per-node depth pairs or sentinel markers. Draining exactly `size` elements emits level $d$ while queuing level $d + 1$ behind the fence, maintaining the queue-purity invariant across all depths in $O(n)$ time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Checking `root == null` before seeding the queue is mandatory; enqueuing a null root would enter the loop with `size = 1` and dereference `node.val`. Inside the inner loop, reading `queue.size` directly as the loop bound instead of caching it in `size` breaks the level fence immediately because enqueuing children mutates `queue.size` during the iteration.
+
+</div>
+
+Tracing level-fenced BFS on `root = [3,9,20,null,null,15,7]` tracks the queue frontier and accumulated levels across each outer iteration:
+
+| Step | Depth $d$ | Queue at fence (`size`) | Dequeued `level` | Enqueued children | `result` |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `0` | `[3]` (`size = 1`) | `[3]` | `9, 20` | `[[3]]` |
+| 2 | `1` | `[9, 20]` (`size = 2`) | `[9, 20]` | `15, 7` | `[[3], [9, 20]]` |
+| 3 | `2` | `[15, 7]` (`size = 2`) | `[15, 7]` | none | `[[3], [9, 20], [15, 7]]` |
+
+## Approach 1: Depth-First Search with Depth Indexing
+
+A recursive DFS that passes the current depth and appends each node value to `result[depth]` also runs in $O(n)$ time and $O(h)$ stack space. However, BFS aligns directly with level-by-level processing and avoids call-stack overflow on deep skewed trees.
+
+## Approach 2: BFS with Level Fencing (Optimal)
 
 ```kotlin
 /**
@@ -77,7 +103,7 @@ public class BinaryTreeLevelOrderTraversal {
         queue.add(root);
 
         while (!queue.isEmpty()) {
-            int size = queue.size();                 // FENCE: this level's size
+            int size = queue.size();                 // fence: current level size
             List<Integer> level = new ArrayList<>();
             for (int i = 0; i < size; i++) {
                 TreeNode node = queue.poll();
@@ -110,7 +136,7 @@ public:
         q.push(root);
 
         while (!q.empty()) {
-            int size = (int)q.size();                // FENCE
+            int size = (int)q.size();                // fence
             std::vector<int> level;
             for (int i = 0; i < size; i++) {
                 TreeNode* node = q.front();
@@ -140,7 +166,7 @@ def level_order(root: TreeNode | None) -> list[list[int]]:
 
     queue = deque([root])
     while queue:
-        size = len(queue)                    # FENCE: this level's size
+        size = len(queue)                    # fence: current level size
         level: list[int] = []
         for _ in range(size):
             node = queue.popleft()
@@ -154,38 +180,95 @@ def level_order(root: TreeNode | None) -> list[list[int]]:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
 use std::collections::VecDeque;
 
-impl Solution {
-    /// @param root the root of the binary tree
-    /// @return     the node values grouped by level, top to bottom
-    pub fn level_order(root: Option<Rc<RefCell<TreeNode>>>) -> Vec<Vec<i32>> {
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    /// Returns node values grouped by level from top to bottom.
+    pub fn level_order(&self, root: Option<NodeIndex>) -> Vec<Vec<i32>> {
+        let Some(root_idx) = root else { return Vec::new() };
+
         let mut result = Vec::new();
-        let mut queue = VecDeque::new();
-        if let Some(r) = root {
-            queue.push_back(r);
-        }
+        let mut queue = VecDeque::from([root_idx]);
 
         while !queue.is_empty() {
-            let size = queue.len();              // FENCE
-            let mut level = Vec::new();
-            for _ in 0..size {
-                let node = queue.pop_front().unwrap();
-                let n = node.borrow();
-                level.push(n.val);
-                if let Some(l) = n.left.clone() { queue.push_back(l); }
-                if let Some(r) = n.right.clone() { queue.push_back(r); }
+            let level_size = queue.len();
+            let mut level = Vec::with_capacity(level_size);
+
+            for _ in 0..level_size {
+                if let Some(idx) = queue.pop_front() {
+                    let node = &self.nodes[idx];
+                    level.push(node.val);
+                    if let Some(left) = node.left {
+                        queue.push_back(left);
+                    }
+                    if let Some(right) = node.right {
+                        queue.push_back(right);
+                    }
+                }
             }
             result.push(level);
         }
+
         result
     }
 }
 ```
 
-### 3. `BinaryTreeVerticalOrderTraversal.kt` — the `data class` BFS state
+```rust
+// LeetCode Rust Signature
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::rc::Rc;
 
-The vertical-order BFS carries `(node, column)` — and the repo even shows the *functional DFS sketch* commented out, with `TreeMap` + `getOrPut`:
+impl Solution {
+    /// @param root the root of the binary tree
+    /// @return     the node values grouped by level, top to bottom
+    pub fn level_order(root: Option<Rc<RefCell<TreeNode>>>) -> Vec<Vec<i32>> {
+        let Some(root_node) = root else { return Vec::new() };
+
+        let mut result = Vec::new();
+        let mut queue = VecDeque::from([root_node]);
+
+        while !queue.is_empty() {
+            let level_size = queue.len();
+            let mut level = Vec::with_capacity(level_size);
+
+            for _ in 0..level_size {
+                if let Some(node) = queue.pop_front() {
+                    let borrowed = node.borrow();
+                    level.push(borrowed.val);
+                    if let Some(left) = borrowed.left.clone() {
+                        queue.push_back(left);
+                    }
+                    if let Some(right) = borrowed.right.clone() {
+                        queue.push_back(right);
+                    }
+                }
+            }
+            result.push(level);
+        }
+
+        result
+    }
+}
+```
+
+### Vertical Order Extension: `BinaryTreeVerticalOrderTraversal.kt`
+
+Vertical-order BFS pairs each node with its column coordinate `(node, column)`. The reference source also preserves a commented-out DFS sketch alongside `TreeMap` and `getOrPut`:
 
 ```kotlin
 // The commented-out functional DFS (the "what if" sketch):
@@ -210,10 +293,9 @@ fun verticalOrder(root: TreeNode?): List<List<Int>> {
 }
 ```
 
-**What's cool:** the commented DFS is the *teaching artifact* — it shows the natural (but order-incorrect) recursion before the BFS that fixes level order; `getOrPut(verticalIndex) { LinkedList() }` is the bucket-create idiom; and the `data class` state carrier is the [6.x](../ch06-graphs/pattern-primer.md) "BFS with payload" pattern.
+This comparison highlights three design points: the commented DFS shows why recursive visitation violates top-to-bottom column ordering, `getOrPut(verticalIndex) { LinkedList() }` initializes column buckets on demand, and the `VerticalIndex` data class exemplifies the state-carrying BFS pattern covered in [Chapter 6](../ch06-graphs/pattern-primer.md).
 
-
-## Dry run
+## Dry Run
 
 **Input:** the tree above.
 
@@ -225,26 +307,26 @@ queue: [9, 20]
 queue: [15, 7]
   level 3: size=2 -> pop 15, 7 (leaves).  level=[15, 7]
 queue: []
-Result: [[3], [9, 20], [15, 7]] ✓
+Result: [[3], [9, 20], [15, 7]]
 ```
 
-Notice how the fence (`size` snapshotted *before* processing) keeps the children (15, 7) in the *next* bucket even though they enter the queue while level 2 is still being processed. That's the entire trick, in one sentence.
+Snapshotting `size` before processing ensures that children (`15` and `7`) remain queued for level 3 even though they are enqueued while level 2 is still being drained.
 
 ## Complexity
 
-**Time.** Each node enters and leaves the queue once:
+**Time.** Each node enters and leaves the queue exactly once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** $O(w)$ where $w$ = max queue size (the widest level, up to $\lceil n/2 \rceil$ in a complete tree).
+**Space.** $O(w)$, where $w$ is the maximum width of the tree (up to $\lceil n/2 \rceil$ in a complete binary tree).
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Binary Tree Level Order Traversal II** (`src/main/kotlin/tree/bfs/BinaryTreeLevelOrderTraversal_II.kt`) — same BFS, `result.reverse()` at the end.
-- **Binary Tree Right Side View** (`src/main/kotlin/tree/BinaryTreeRightSideView.kt`) — take the *last* node of each level.
-- **Average Of Levels / Largest Value Per Row / Find Largest Per Row** (`tree/bfs/`) — reduce each level instead of copying it.
-- **Check Completeness Of A Binary Tree** (`tree/bfs/CheckCompletenessOfBinaryTree.kt`) — BFS without fences; the first `null` ends the "seen non-null" window.
-- **Zigzag Level Order** (`src/main/kotlin/tree/BinaryTreeZigZagLevelOrderTraversal.kt`) — same BFS, reverse every other level.
-- **Interview follow-up:** "What if the tree is huge and skewed?" BFS queue is $O(1)$ for skewed trees (one node per level) — it's the *balanced* tree that maxes the queue at $O(n/2)$. Contrast with DFS stack being $O(n)$ for skewed. Knowing which shape hurts which traversal is the depth-signal.
+- **Binary Tree Level Order Traversal II** ([`src/main/kotlin/tree/bfs/BinaryTreeLevelOrderTraversal_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/bfs/BinaryTreeLevelOrderTraversal_II.kt)): Runs the same BFS and reverses the collected list of levels.
+- **Binary Tree Right Side View** ([`src/main/kotlin/tree/BinaryTreeRightSideView.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/BinaryTreeRightSideView.kt)): Records the last node processed within each fenced level.
+- **Average Of Levels / Largest Value Per Row** (`tree/bfs/`): Aggregates each level with a scalar reduction instead of storing every value.
+- **Check Completeness Of A Binary Tree** (`tree/bfs/CheckCompletenessOfBinaryTree.kt`): Runs unfenced BFS and verifies that no non-null node appears after the first `null`.
+- **Zigzag Level Order** ([`src/main/kotlin/tree/BinaryTreeZigZagLevelOrderTraversal.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/BinaryTreeZigZagLevelOrderTraversal.kt)): Uses the same level-fenced BFS and reverses every alternating level.
+- **Follow-up question:** How does memory usage behave on a large skewed tree? A BFS queue uses $O(1)$ space on a skewed tree (one node per level), whereas a balanced tree maximizes queue size at $O(n/2)$. By contrast, DFS stack space is $O(n)$ on a skewed tree and $O(\log n)$ on a balanced tree.

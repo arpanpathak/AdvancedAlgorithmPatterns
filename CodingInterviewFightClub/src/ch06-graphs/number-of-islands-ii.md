@@ -5,20 +5,51 @@
 
 ## The Problem
 
-Land appears at `positions` one by one; return the island **count after each placement**.
+Starting from an $m \times n$ grid of water, land cells are added one by one according to the sequence `positions`. Return a list recording the **number of distinct islands after each placement**, where two land cells belong to the same island if they are four-directionally adjacent.
 
-- Constraints: positions ≤ 10⁴; m, n ≤ 10³.
+- Constraints: $|\text{positions}| \le 10^4$; $m, n \le 10^3$.
 
 ## Examples
 
 ```
 Input:  m = 3, n = 3, positions = [[0,0],[0,1],[1,2],[2,1]]
-Output: [1,1,2,2]
+Output: [1,1,2,3]
 ```
 
-## Intuition — each placement is a union with its land neighbors
+<figure>
+<img src="../figures/ch06_number_of_islands_ii.svg" alt="Number Of Islands II diagram"/>
+</figure>
 
-Each new cell starts as a new island (+1); union with any already-land neighbor merges islands (−1 per merge):
+## Intuition: Dynamic Connectivity via Union-Find
+
+Re-running a full grid breadth-first or depth-first search after each of the $k$ land placements requires $O(m \cdot n)$ work per placement, totaling $O(k \cdot m \cdot n)$ time. Under the constraints $k \le 10^4$ and $m, n \le 10^3$, repeated traversal reaches $10^{10}$ operations and exceeds time limits. Static connected-component labeling also breaks down under online updates because a single newly placed land cell can simultaneously merge up to four previously disjoint islands.
+
+Instead, a Disjoint Set Union (Union-Find) structure over flattened cell indices `id = r * n + c` maintains connected components incrementally. Each newly placed land cell initially forms a singleton island (incrementing `count` by $1$), and merging it with each four-directionally adjacent land cell belonging to a different component reduces `count` by $1$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+**Incremental component-count invariant:** Encode water cells with the sentinel `parent[id] = -1` and land cells with `parent[id] >= 0`. When a water cell becomes land, `count` increases by $1$ for the new singleton tree. Each subsequent union between two distinct component roots (`rootA != rootB`) merges two islands into one and decrements `count` by $1$. Because land is never removed, `count` equals the exact number of islands after every placement in amortized $O(\alpha(m \cdot n))$ time per step.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two boundary conditions can corrupt `count` if left unguarded: (1) **duplicate placements** in `positions` (adding land to a cell where `parent[id] != -1`) must record the unchanged `count` and `continue` immediately instead of incrementing `count`; (2) **same-component neighbors** (for example, a new cell touching two arms of the same U-shaped island) must be filtered by `rootA != rootB` so `count` is decremented only when two distinct components merge.
+
+</div>
+
+Tracing `m = 3, n = 3, positions = [[0,0], [0,1], [1,2], [2,1]]` shows how local unions update the component counter:
+
+| Step | Placement `(r, c)` | Flattened `id` | Land Neighbors Found | Unions Performed | `count` After | Output Prefix |
+| :--- | :---: | :---: | :--- | :--- | :---: | :--- |
+| 1 | `(0, 0)` | `0` | None | None (`+1`) | 1 | `[1]` |
+| 2 | `(0, 1)` | `1` | `(0, 0)` (`id = 0`) | `union(1, 0)` (`+1 - 1`) | 1 | `[1, 1]` |
+| 3 | `(1, 2)` | `5` | None | None (`+1`) | 2 | `[1, 1, 2]` |
+| 4 | `(2, 1)` | `7` | None (`(1, 2)` is diagonal) | None (`+1`) | 3 | `[1, 1, 2, 3]` |
+
+The core online Union-Find loop implements this invariant directly:
 
 ```kotlin
 val parent = IntArray(m * n) { -1 }     // -1 = water
@@ -46,15 +77,15 @@ for ((r, c) in positions) {
 }
 ```
 
-**Why `-1` as the water sentinel?** The parent array doubles as the "is this land?" check — `parent[id] != -1` means already placed. No separate boolean grid needed.
+**Sentinel encoding for water (`-1`):** Initializing `parent` to `-1` allows the array to serve simultaneously as the disjoint-set parent table and as the land-occupancy indicator (`parent[id] != -1`), eliminating the need for a separate boolean grid.
 
-**Why `count--` per successful union?** Each union joins two distinct components — one fewer island. The [6.15](accounts-merge.md) Union-Find engine with a running count.
+**Component-count invariant:** Decrementing `count` upon each union of two distinct roots keeps the connected-component count exact after every operation. This extends the Union-Find structure from [Section 6.15](accounts-merge.md) with an incrementally maintained component counter.
 
-## Approach 1 — BFS flood after each placement (O(k·mn))
+## Approach 1: Repeated Breadth-First Search ($O(k \cdot mn)$)
 
-Re-count islands each step: correct, slow.
+Running a full grid traversal to recount connected components after each of the $k$ placements is correct, but $O(k \cdot mn)$ time is too slow for $k \le 10^4$ and $m, n \le 10^3$.
 
-## Approach 2 — Online Union-Find (the repo's version, optimal)
+## Approach 2: Online Union-Find (Optimal)
 
 ```kotlin
 class NumberOfIsland_II_Optimized {
@@ -283,29 +314,29 @@ impl Solution {
 (0,0): parent[0]=0.  count=1.  no land neighbors -> [1]
 (0,1): parent[1]=1.  count=2.  neighbor (0,0) land: union -> count=1.  [1]
 (1,2): parent[5]=5.  count=2.  no land neighbors -> [2]
-(2,1): parent[7]=7.  count=3.  neighbor (1,1)? water.  none -> [2]
+(2,1): parent[7]=7.  count=3.  neighbor (1,1)? water.  none -> [3]
 
-Output: [1,1,2,2] ✓
+Output: [1,1,2,3] ✓
 ```
 
-Each placement's arithmetic is local: `+1` for the new island, `−1` per successful union. The parent array's `-1` sentinel doubles as the land check; path compression keeps `find` near-O(1), so each placement is O(1)-ish amortized.
+Each placement updates the component count locally: `+1` for the newly created land cell and `-1` for each merge of two distinct components. The `-1` sentinel in `parent` distinguishes water from land, while path compression keeps each `find` operation near constant amortized time.
 
 ## Complexity
 
-**Time.** k placements × 4 unions:
+**Time.** Each of the $k$ placements performs at most $4$ union operations:
 
 $$
 T(k) = O(k \cdot \alpha)
 $$
 
-**Space.** The parent array:
+**Space.** Storing the `parent` array over the $m \times n$ grid requires:
 
 $$
 S = O(m \cdot n)
 $$
 
-## Variants & follow-ups
+## Variants & Follow-Ups
 
-- **Accounts Merge** ([6.15](accounts-merge.md)) — the Union-Find engine with name grouping.
-- **Redundant Connection** ([6.11](redundant-connection.md)) — the cycle-edge twin.
-- **Interview follow-up:** "Why is `count` decremented only on a *successful* union?" The union only merges *different* components — the `a != b` check is what makes `count--` exact. Re-unioning the same island (a duplicate placement or a same-root neighbor) would corrupt the count; the guard prevents both.
+- **Accounts Merge** ([6.15](accounts-merge.md)): Applies Union-Find to group equivalent accounts by shared email addresses.
+- **Redundant Connection** ([6.11](redundant-connection.md)): Uses Union-Find to identify the first edge that creates a cycle in an undirected graph.
+- **Correctness question:** *Why is `count` decremented only on a merge of distinct roots?* Only a union between two different components (`a != b`) reduces the number of islands by one. Guarding against duplicate placements (`parent[id] != -1`) and same-component neighbors (`a == b`) prevents erroneous decrements.

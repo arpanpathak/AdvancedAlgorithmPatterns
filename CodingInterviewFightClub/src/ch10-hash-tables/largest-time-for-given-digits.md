@@ -5,9 +5,7 @@
 
 ## The Problem
 
-The **largest** valid `HH:MM` from four digits (each used once), or "".
-
-- Constraints: 4 digits 0-9.
+Given an array of four decimal digits in the range $[0, 9]$, construct the **largest** valid 24-hour clock time in `HH:MM` format using each digit from the input array exactly once. A valid time requires the hour component `HH` to lie in $[0, 23]$ and the minute component `MM` to lie in $[0, 59]$. If no valid 24-hour time can be formed from the four digits, return the empty string `""`.
 
 ## Examples
 
@@ -16,9 +14,42 @@ Input:  [1,2,3,4]   -> Output: "23:41"
 Input:  [5,5,5,5]   -> Output: ""
 ```
 
-## Intuition — try all permutations; keep the max valid time
+<figure>
+<img src="../figures/ch10_largest_time_for_given_digits.svg" alt="Largest Time For Given Digits diagram"/>
+</figure>
 
-The repo's `ValidTime` counts valid permutations; the classic problem wants the **largest** — same permutation machinery, different reducer:
+## Intuition: Exhaustive Permutation Search with Validity Filtering
+
+A greedy left-to-right strategy that selects the largest valid digit for each clock position fails because the 24-hour validity constraints couple adjacent slots. Committing to `2` in the hour tens place restricts the hour units place to $[0, 3]$ and can consume a small digit required to keep the minute tens place within $[0, 5]$. On the input `[2, 0, 6, 6]`, greedy selection forms `20:` for the hours and leaves `[6, 6]`, from which no valid minute value exists, missing the valid arrangement `06:26`.
+
+Because the input always contains exactly four digits, the complete search space consists of at most $4! = 24 = O(1)$ ordered arrangements. Exhaustive backtracking over all index permutations evaluates the exact validity predicate $(0 \le \text{HH} \le 23) \land (0 \le \text{MM} \le 59)$ at every leaf without brittle greedy look-ahead. Moreover, for fixed-width four-character decimal strings `"HHMM"`, lexicographic order is order-isomorphic to chronological order $60 \cdot \text{HH} + \text{MM}$, and every valid four-digit string is strictly greater than the empty sentinel `""`.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+With a constant search space of $4! = 24$ permutations, exhaustive backtracking eliminates positional-coupling heuristics: every index permutation is filtered by $(0 \le \text{HH} \le 23) \land (0 \le \text{MM} \le 59)$, and lexicographic comparison on fixed-width `"HHMM"` strings selects the chronological maximum in $O(1)$ total time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Usage tracking must index by array position (`used[i]`) rather than by digit value so that repeated digits (such as `[0, 0, 1, 0]` or `[2, 0, 6, 6]`) remain independently selectable. When formatting the final answer as `HH:MM`, the colon separator must be inserted only when `best` is non-empty so that unsatisfiable inputs return `""`.
+
+</div>
+
+Tracing representative leaves on the greedy-breaking input `arr = [2, 0, 6, 6]` illustrates how exhaustive validity filtering discards coupled violations and discovers `"0626"`:
+
+| Leaf `current` | `hours` | `minutes` | Valid (`0..23`, `0..59`) | `current > best` | `best` (after) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `"2066"` | `20` | `66` | `false` (`66 > 59`) | `n/a` | `""` |
+| `"2606"` | `26` | `06` | `false` (`26 > 23`) | `n/a` | `""` |
+| `"0266"` | `02` | `66` | `false` (`66 > 59`) | `n/a` | `""` |
+| `"0626"` | `06` | `26` | `true` | `true` | `"0626"` |
+| `"0662"` | `06` | `62` | `false` (`62 > 59`) | `n/a` | `"0626"` |
+| `"6026"` | `60` | `26` | `false` (`60 > 23`) | `n/a` | `"0626"` |
+
+Whereas the repository's `ValidTime` variant counts how many permutations satisfy the clock constraints, the optimization variant retains the maximum valid arrangement using the same backtracking permutation engine with a different accumulator:
 
 ```kotlin
 var best = ""
@@ -37,9 +68,9 @@ fun backtrack(current: String) {
 }
 ```
 
-**Why string comparison for "largest"?** `HHMM` as a 4-digit string — lexicographic order on equal-length strings IS numeric order. The [12.0](../ch12-backtracking/pattern-primer.md) permutation engine with a validity gate.
+Comparing candidate times as fixed-width four-character strings (`HHMM`) is mathematically equivalent to numeric comparison. For any two zero-padded decimal strings of identical length, lexicographic character order from most significant digit to least significant digit coincides with chronological order on 24-hour times, and any valid four-digit string is lexicographically greater than the empty sentinel `""`. The algorithm combines the standard permutation backtracking framework from [12.0](../ch12-backtracking/pattern-primer.md) with a constant-time validity predicate at each leaf. (To format the final four-digit string as `HH:MM`, a colon is inserted between index 1 and index 2 when `best` is non-empty.)
 
-## Approach 1 — Generate all 4! permutations, filter, max (the repo family, optimal)
+## Approach 1: Exhaustive Permutation Generation and Filtering (Optimal)
 
 ```kotlin
 class LargestTimeForGivenDigits {
@@ -237,23 +268,24 @@ permutations: "1234" (12:34 valid, best), "1243" (12:43 valid, better), "1324" (
 Output: "23:41" ✓
 ```
 
-The filter `h <= 23 && m <= 59` prunes the invalid permutations; the string `>` keeps the lexicographically largest — which for fixed-length strings is the numerically largest time. `[5,5,5,5]`: every permutation is "55:55" — invalid → best stays "" ✓.
+The validity predicate `h <= 23 && m <= 59` rejects all out-of-range arrangements such as `"2413"`, while lexicographic comparison via `>` retains the chronologically latest valid time among the surviving leaves. When the input is `[5, 5, 5, 5]`, every permutation produces the invalid hour and minute pair `55` and `55`, so the accumulator `best` remains unchanged at `""`.
 
 ## Complexity
 
-**Time.** 4! permutations:
+**Time Complexity.** Backtracking explores at most $4! = 24$ permutations and performs $O(1)$ work at each leaf to parse two-digit substrings and compare fixed-length strings:
 
 $$
 T = O(4!) = O(24) = O(1)
 $$
 
-**Space.** The backtrack:
+**Space Complexity.** The recursion stack reaches a fixed maximum depth of $4$, and the boolean usage array holds $4$ entries:
 
 $$
 S = O(4) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants & Follow-Ups
 
-- **Restore IP Addresses** ([12.6](../ch12-backtracking/restore-ip-addresses.md)) — the same permutation/filter pattern with segment rules.
-- **Interview follow-up:** "Why not greedy per digit?" The hour constraint (0-23) is *positional* — the largest possible first digit (2) forces constraints on the second (0-3). Greedy fails on `[2,0,6,6]` (26:xx invalid → 20:66 invalid → the answer is actually 06:26... no wait, 20:66 invalid, the answer is ""). The brute-force permutation handles the coupling exactly.
+**Restore IP Addresses ([12.6](../ch12-backtracking/restore-ip-addresses.md)).** Restoring IP addresses applies the same bounded backtracking and segment-validity filtering structure, checking numeric range bounds ($[0, 255]$) and formatting constraints on fixed-size partitions.
+
+**Why Per-Digit Greedy Selection Fails.** A common interview follow-up asks whether selecting the largest valid digit from left to right suffices. Greedy selection fails because the validity constraints couple adjacent positions: choosing the maximum permissible first hour digit (`2`) restricts the second hour digit to `[0, 3]` and removes a small digit that may be required for the tens place of the minutes (`[0, 5]`). On the input `[2, 0, 6, 6]`, a greedy left-to-right pass commits to `20:` for the hours, leaving `[6, 6]` from which no valid minute value can be formed, and erroneously concludes that no solution exists. In reality, placing `0` first yields the valid time `06:26`. Exhaustive evaluation over all $24$ permutations resolves this positional coupling without ad hoc case analysis.

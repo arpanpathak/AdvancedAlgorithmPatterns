@@ -1,40 +1,67 @@
 # 11.2 Jump Game II
 
 > **Source:** [`src/main/kotlin/greedy/JumpGame_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/greedy/JumpGame_II.kt)
-> **Pattern:** frontier + jump count · **Core page**
+> **Pattern:** frontier and jump count · **Core page**
 
 ## The Problem
 
-You start at index 0 of `nums` (`nums[i]` = max jump length). Return the **minimum number of jumps** to reach the last index. (It is guaranteed reachable.)
+Given an array `nums` of non-negative integers where `nums[i]` denotes the maximum jump length from index `i`, starting at index `0`, return the **minimum number of jumps** required to reach the last index (`n - 1`). It is guaranteed that the last index is reachable.
 
 - Constraints: $1 \le n \le 10^4$; $0 \le nums[i] \le 1000$.
 
 ## Examples
 
 ```
-Input:  nums = [2,3,1,1,4]    -> Output: 2   (0 -> 1 -> 4)
-Input:  nums = [2,3,0,1,4]    -> Output: 2   (0 -> 1 -> 4)
+Input:  nums = [2, 3, 1, 1, 4]  -> Output: 2   (0 -> 1 -> 4)
+Input:  nums = [2, 3, 0, 1, 4]  -> Output: 2   (0 -> 1 -> 4)
 ```
 
-## Intuition — jumps as *layers* of the reachable frontier
+<figure>
+<img src="../figures/ch11_jump_game_ii.svg" alt="Jump Game II diagram"/>
+</figure>
 
-[11.1](jump-game.md) asked "can we reach the end?" — one frontier variable. This problem adds "in how few jumps?" — and the answer is **the frontier's layer structure**: 
+## Intuition: Jumps as Layers of the Reachable Frontier
 
-- With **0 jumps** you can reach `[0, 0]`.
-- The set reachable with **at most 1 jump** is `[0, max(nums[0..0] + i)]`... more precisely, from every position in the current layer, you extend the frontier.
-- Each jump *expands* the reachable frontier; the minimum number of jumps is the number of expansions until the frontier covers `n - 1`.
+A dynamic programming baseline computes `dp[i] = 1 + min_{j < i, j + nums[j] >= i} dp[j]` in $O(n^2)$ time and $O(n)$ space, while explicit breadth-first search over the implicit jump graph materializes and inspects up to $O(n^2)$ directed edges. Both baselines do redundant work because shortest-path distances in the jump graph are monotonically non-decreasing across indices, partitioning the array into contiguous BFS layers.
 
-This is BFS over a compressed graph (the [level-fencing](../ch05-trees/binary-tree-level-order-traversal.md) idea from Chapter 5 applied to indices!): `currentEnd` is the end of the current "level" (reachable with `jumps` jumps), `farthest` is the end of the next level (reachable with `jumps + 1`). Each time `i` passes `currentEnd`, a new level begins — `jumps++`, and the level boundary jumps to `farthest`.
+While [11.1](jump-game.md) determines reachability using a single frontier variable, minimizing the jump count exposes the **layer structure** of that frontier. Define $L_k$ as the rightmost index reachable in at most $k$ jumps:
 
-**Why is "extend as far as possible" optimal?** Every position in the *next* layer is reachable from somewhere in the *current* layer; jumping from the position that extends farthest maximizes the next layer. A jump that lands "short" can only reach a subset of what the farthest jump reaches — so the greedy jump is never worse (the staying-ahead argument again). The `i >= currentEnd` trigger is exactly "we've exhausted the current layer, all of its positions have contributed their reach, so the next jump is forced."
+$$
+L_0 = 0, \qquad L_{k + 1} = \max_{0 \le i \le L_k} \bigl(i + \text{nums}[i]\bigr)
+$$
 
-**Why loop to `lastIndex` (exclusive)?** The final index doesn't need to *extend* anything — arriving at it is the goal. The repo loops `0 until nums.lastIndex`, so a jump that *reaches* the end still gets counted by the layer trigger, and no extra jump is counted for extending beyond it.
+Every index in the half-open interval $(L_{k - 1}, L_k]$ has exact shortest-path distance $k$. This recurrence replicates breadth-first search using the level-fencing technique from [5.2](../ch05-trees/binary-tree-level-order-traversal.md) without a queue: `currentEnd` stores the current fence $L_k$ (reachable within `jumps` jumps), and `farthest` accumulates the next fence $L_{k + 1}$ (reachable within `jumps + 1` jumps). Whenever the scan index `i` reaches `currentEnd`, every index in layer $k$ has been inspected, so the algorithm increments `jumps` and advances `currentEnd` to `farthest`.
 
-## Approach 1 — BFS over all edges (too slow)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Build an implicit graph (`i -> i+1..i+nums[i]`) and BFS for the shortest path: $O(n^2)$ edges. The layer trick below computes the same distances without materializing any edges.
+Each jump expands the reachable prefix from fence $L_k$ to $L_{k+1} = \max_{i \le L_k}(i + \text{nums}[i])$. Reaching any index beyond $L_k$ requires at least $k + 1$ jumps, and selecting `farthest` maximizes $L_{k+1}$ at every step, so the number of fence advances equals the exact BFS shortest-path distance in $O(n)$ time and $O(1)$ space.
 
-## Approach 2 — Layer tracking (the repo's version, optimal)
+</div>
+
+The state-progression table below traces `nums = [2, 3, 1, 1, 4]` across `i in 0 until n - 1` (indices `0..3`), starting with `jumps = 0`, `currentEnd = 0`, and `farthest = 0`:
+
+| Index `i` | `nums[i]` | `i + nums[i]` | `farthest` | `i == currentEnd`? | `jumps` (after) | `currentEnd` (after) | Active Layer |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 2 | 2 | 2 | Yes ($0 == 0$) | 1 | 2 | Layer 0 $\to$ Layer 1 `[1..2]` |
+| 1 | 3 | 4 | 4 | No ($1 < 2$) | 1 | 2 | Scanning Layer 1 |
+| 2 | 1 | 3 | 4 | Yes ($2 == 2$) | 2 | 4 | Layer 1 $\to$ Layer 2 `[3..4]` |
+| 3 | 1 | 4 | 4 | No ($3 < 4$) | 2 | 4 | Scanning Layer 2; loop ends |
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+The loop must stop at `n - 2` (`0 until nums.lastIndex`), never `n - 1`. Reaching the final index completes the task, and no outgoing jump from `n - 1` is required. Including `i = n - 1` triggers an extraneous jump whenever `currentEnd` lands directly on `n - 1` (for instance, on `[2, 3, 1, 1, 4]`, `currentEnd` equals `4` at `i = 4`, which would erroneously increment `jumps` from `2` to `3`, and on `[0]` with $n = 1$ it would return `1` instead of `0`).
+
+</div>
+
+**Why extending as far as possible is optimal.** Every index in layer $k + 1$ must be reached from some index in layer $k$. Selecting the maximum reach across layer $k$ produces the largest possible boundary for layer $k + 1$. Any alternative jump that stops short covers a strict subset of what the greedy boundary covers, so the greedy expansion stays ahead at every step. The trigger `i >= currentEnd` fires precisely when all indices in the current layer have contributed their reach and a jump into the next layer is required.
+
+## Approach 1: Explicit Breadth-First Search ($O(n^2)$)
+
+Constructing the implicit directed graph with edges $i \to i + 1, \dots, i + \text{nums}[i]$ and running BFS yields shortest paths but inspects up to $O(n^2)$ edges. Layer tracking computes the identical BFS distances without materializing edges.
+
+## Approach 2: Layer Tracking (Optimal)
 
 ```kotlin
 class JumpGame_II {
@@ -70,9 +97,9 @@ public class JumpGameII {
         for (int i = 0; i < nums.length - 1; i++) {
             farthest = Math.max(farthest, i + nums[i]);   // best reach within this layer
 
-            if (i == currentEnd) {                        // current layer exhausted: jump!
+            if (i == currentEnd) {                        // current layer exhausted: take a jump
                 jumps++;
-                currentEnd = farthest;                     // the new layer's boundary
+                currentEnd = farthest;                     // boundary of the next layer
             }
         }
         return jumps;
@@ -95,9 +122,9 @@ public:
         for (int i = 0; i < (int)nums.size() - 1; i++) {
             farthest = std::max(farthest, i + nums[i]);   // best reach within this layer
 
-            if (i == currentEnd) {                        // current layer exhausted: jump!
+            if (i == currentEnd) {                        // current layer exhausted: take a jump
                 jumps++;
-                currentEnd = farthest;                     // the new layer's boundary
+                currentEnd = farthest;                     // boundary of the next layer
             }
         }
         return jumps;
@@ -116,9 +143,9 @@ def jump(nums: list[int]) -> int:
     for i, jump in enumerate(nums[:-1]):       # last index need not extend
         farthest = max(farthest, i + jump)     # best reach within this layer
 
-        if i == current_end:                   # current layer exhausted: jump!
+        if i == current_end:                   # current layer exhausted: take a jump
             jumps += 1
-            current_end = farthest             # the new layer's boundary
+            current_end = farthest             # boundary of the next layer
     return jumps
 ```
 
@@ -129,12 +156,12 @@ impl Solution {
     pub fn jump(nums: Vec<i32>) -> i32 {
         let (mut jumps, mut current_end, mut farthest) = (0, 0usize, 0usize);
 
-        for i in 0..nums.len() - 1 {           // last index need not extend
-            farthest = farthest.max(i + nums[i] as usize);   // best reach within this layer
+        for (i, &step) in nums.iter().enumerate().take(nums.len().saturating_sub(1)) {
+            farthest = farthest.max(i + step as usize);
 
-            if i == current_end {              // current layer exhausted: jump!
+            if i == current_end {
                 jumps += 1;
-                current_end = farthest;        // the new layer's boundary
+                current_end = farthest;
             }
         }
         jumps
@@ -142,7 +169,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Reading the Code: Execution Mechanics
 
 ```kotlin
 var (jumps, currentEnd, farthest) = listOf(0, 0, 0)
@@ -156,49 +183,53 @@ for (i in 0 until nums.lastIndex) {
 return jumps
 ```
 
-Three variables encode the BFS "levels" of reachability: `currentEnd` is the right edge of the region reachable with `jumps` jumps so far, and `farthest` is where the *next* jump could take us.
+Three scalar variables encode the BFS levels of reachability: `currentEnd` is the right boundary of the region reachable within `jumps` jumps, and `farthest` is the right boundary reachable with one additional jump.
 
-- **`farthest = maxOf(farthest, i + nums[i])` records the best reach from this index.** From position `i` we can jump to anywhere up to `i + nums[i]`; `farthest` is the maximum over every position examined *within the current level*. It's the frontier of "one more jump from somewhere I can already stand."
-- **`i >= currentEnd` is the level-complete trigger.** When the walk reaches `currentEnd`, every index in the current level has contributed its reach, and `farthest` now describes the entire next level. Stepping past the boundary therefore *forces* a jump: `jumps++` (we used one more), and `currentEnd = farthest` (the next level's boundary becomes the new fence). The `>=` (vs `==`) is harmless safety — `i` can't actually overshoot since `farthest >= i` always.
-- **Why loop only to `nums.lastIndex` (exclusive)?** The final index is the destination — it doesn't need to extend the frontier, and counting a jump triggered *at* the last index would overcount. The layer that contains `n-1` is the answer.
-- **Why is this minimal?** Each layer-expansion is the *smallest* number of extra jumps that can reach strictly farther: you cannot reach layer `k+1` without at least one jump from layer `k`, and the greedy's `farthest` is the maximum possible next layer. So the number of expansions equals the minimum jump count — the BFS distance, computed with three scalars.
+- **`farthest = maxOf(farthest, i + nums[i])` records the maximum reach from the current layer.** From index `i`, one jump reaches up to `i + nums[i]`. Updating `farthest` across every index in the current layer computes the furthest position reachable in `jumps + 1` jumps.
+- **`i >= currentEnd` is the layer-completion trigger.** Once the scan reaches `currentEnd`, every index in the current level has been inspected and `farthest` holds the exact boundary of the next level. Advancing past `currentEnd` therefore requires a jump: `jumps++` records the transition, and `currentEnd = farthest` establishes the new fence. Using `>=` rather than `==` is defensive; because reachability is guaranteed, `farthest >= i` always holds and `i` never skips past `currentEnd`.
+- **Stopping before `nums.lastIndex` prevents overcounting.** The final index is the destination and does not need to initiate another jump. Stopping at `n - 2` ensures that the layer containing `n - 1` determines the final count.
+- **Minimality follows from the BFS lower bound.** Reaching layer $k + 1$ requires at least one jump from layer $k$, and `farthest` maximizes the extent of each layer. Hence the number of layer expansions equals the shortest-path distance in the jump graph.
 
-Trace `[2,3,1,1,4]`: at `i=0` (level end 0) farthest becomes 2 → jump 1, fence 2. At `i=2` (fence) farthest is 4 → jump 2, fence 4. `i=3` is inside, loop ends. Answer 2 ✓.
+For `[2, 3, 1, 1, 4]`, at `i = 0` (`currentEnd = 0`) `farthest` becomes `2`, triggering jump `1` with new boundary `2`. At `i = 2` (`currentEnd = 2`) `farthest` is `4`, triggering jump `2` with new boundary `4`. At `i = 3`, `i < currentEnd`, and the loop ends with answer `2`.
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [2,3,1,1,4]`.
+<figure>
+<img src="../figures/ch11_jump_game_ii_trace.svg" alt="Jump Game II layer-fence frontier trace"/>
+</figure>
+
+**Input:** `nums = [2, 3, 1, 1, 4]`.
 
 ```
-jumps=0, currentEnd=0, farthest=0
+jumps = 0, currentEnd = 0, farthest = 0
 
-i=0: farthest = max(0, 0+2) = 2.  i == currentEnd(0)? yes -> jumps=1, currentEnd=2
-i=1: farthest = max(2, 1+3) = 4.  i == currentEnd(2)? no
-i=2: farthest = max(4, 2+1) = 4.  i == currentEnd(2)? yes -> jumps=2, currentEnd=4
-i=3: farthest = max(4, 3+1) = 4.  i == currentEnd(4)? no
+i = 0: farthest = max(0, 0 + 2) = 2.  i == currentEnd (0)? yes -> jumps = 1, currentEnd = 2
+i = 1: farthest = max(2, 1 + 3) = 4.  i == currentEnd (2)? no
+i = 2: farthest = max(4, 2 + 1) = 4.  i == currentEnd (2)? yes -> jumps = 2, currentEnd = 4
+i = 3: farthest = max(4, 3 + 1) = 4.  i == currentEnd (4)? no
 
-Output: 2 ✓
+Output: 2
 ```
 
-Read the layers: jump 1 covers `[1,2]` (indices reachable in one hop), jump 2 covers `[3,4]`. The trigger `i == currentEnd` fires exactly when we walk off the edge of the current layer — which is BFS's "level fence" ([5.2](../ch05-trees/binary-tree-level-order-traversal.md)) in disguise: the indices are the queue, the levels are the jump counts.
+Partitioned by layers, jump `1` covers `[1, 2]` and jump `2` covers `[3, 4]`. The condition `i == currentEnd` fires when the scan reaches the right boundary of the current layer, replicating the BFS level fence from [5.2](../ch05-trees/binary-tree-level-order-traversal.md) without a queue.
 
 ## Complexity
 
-**Time.** Single pass:
+**Time.** Single linear pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Three variables:
+**Space.** Three scalar variables:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Jump Game** ([11.1](jump-game.md)) — the reachability-only version; this page is that frontier plus a counter.
-- **Minimum Number Of Refueling Stops** ([11.7](minimum-number-of-refueling-stops.md)) — the same "how far can I get with k resources" skeleton, but the choice of *where* to spend each resource is deferred to a max-heap instead of forced greedily.
-- **Gas Station / circular routes** — "can a full circuit be completed?" is a frontier argument over cumulative gas; the greedy start-position choice is the classic follow-up.
-- **Interview follow-up:** "Why does counting jumps as *layer expansions* give the minimum?" Each expansion is the *smallest* number of additional jumps that reaches strictly farther — you can't cover layer `k+1` without jumping at least once from layer `k`, so the number of layers to reach the end is a lower bound, and the greedy frontier achieves it.
+- **Jump Game** ([11.1](jump-game.md)): the reachability-only counterpart without the layer counter.
+- **Minimum Number Of Refueling Stops** ([11.7](minimum-number-of-refueling-stops.md)): shares the bounded-reach structure, but defers resource selection to a max-heap instead of taking a fixed layer boundary.
+- **Gas Station (circular routes)**: determines whether a full circuit can be completed via cumulative surplus tracking and a greedy reset of the candidate starting index.
+- **Interview follow-up:** "Why does counting layer expansions guarantee the minimum number of jumps?" Reaching any index in layer $k + 1$ requires at least one jump from layer $k$, establishing a lower bound equal to the number of layers. Because each greedy expansion maximizes the next layer's boundary, the algorithm achieves this lower bound.

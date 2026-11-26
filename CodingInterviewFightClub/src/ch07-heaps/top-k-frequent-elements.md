@@ -19,22 +19,45 @@ Input:  nums = [1], k = 1
 Output: [1]
 ```
 
-## Intuition — "count first, then keep the top k"
+<figure>
+<img src="../figures/ch07_top_k_frequent_elements.svg" alt="Top K Frequent Elements diagram"/>
+</figure>
 
-Two independent phases:
+## Intuition: Frequency Aggregation and Bounded Selection
 
-1. **Count** — one pass over `nums` into a frequency map: `freq[num] = occurrences`. $O(n)$.
-2. **Select the top k** — the interesting half. The naive way sorts *all* $u$ unique elements by frequency: $O(u \log u)$. But we only need the k largest — and the [keep-the-top-k move](pattern-primer.md) from the primer does it with a **min-heap of size k**.
+The problem decomposes into two independent computational phases: counting occurrences and selecting the top $k$ keys. A direct baseline builds the frequency map `freq[num]` in $O(n)$ time and then sorts all $u$ unique keys in descending order of frequency in $O(u \log u)$ time. Sorting performs superfluous ordering work whenever $k \ll u$ because the relative order among the $u - k$ discarded keys (and even among the $k$ returned keys) is irrelevant.
 
-**Why a min-heap and not a max-heap?** The goal is to *evict* the smallest-frequency element whenever the heap exceeds k. A min-heap's root is exactly the element to evict — `poll()` removes the least-frequent candidate. After processing all unique elements, the heap holds the k largest frequencies. A max-heap would instead hand you the *largest* on every pop, which is useless for eviction.
+Applying the bounded-heap selection pattern from [Pattern Primer](pattern-primer.md) reduces selection to $O(u \log k)$ time using a **min-heap of maximum capacity $k$**. Inverting the heap polarity is the decisive structural choice: whenever the heap size exceeds $k$, the algorithm must evict the candidate with the *smallest* frequency seen so far. A min-heap exposes that weakest candidate at its root for $O(\log k)$ eviction via `poll()`, leaving the $k$ highest-frequency keys intact once all $u$ unique elements have been scanned.
 
-The comparator is the subtle part: the heap orders by `freqMap[a] - freqMap[b]`, *not* by the raw value. The heap contains values; their *priority* is their frequency.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Sort everything
+**Bounded min-heap eviction invariant:** After processing the first $i \ge k$ unique keys, the min-heap contains the exact $k$ most frequent keys among those $i$ entries, and its root holds the $k$-th largest frequency seen so far. Any incoming key whose frequency is smaller than the root is evicted immediately after insertion, whereas a higher-frequency key displaces the former $k$-th largest entry in $O(\log k)$ time.
 
-Build the frequency map, sort the unique keys by frequency descending, take the first k: $O(u \log u)$. Simple, correct — and exactly what the heap version beats when $k \ll u$.
+</div>
 
-## Approach 2 — Min-heap of size k (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two comparator mistakes frequently occur: (1) using a max-heap of size $k$ evicts the *most* frequent candidate instead of the least frequent; and (2) ordering the heap by raw key value rather than indirect frequency (`freqMap[a] - freqMap[b]`) selects the largest integers instead of the most frequent ones. In C++ and Rust, remember that `std::priority_queue` and `BinaryHeap` are max-heaps by default, so frequency ordering must be inverted (or wrapped in `Reverse`).
+
+</div>
+
+Tracing Phase 2 on `nums = [1, 1, 1, 2, 2, 3]`, `k = 2` (with `freqMap = {1: 3, 2: 2, 3: 1}`) shows how the min-heap bounds its size to $k = 2$:
+
+| Step | Unique Key `(val, freq)` | Action | Heap Contents `(val:freq)` | Size $> k$? | Evicted Entry |
+| :---: | :---: | :--- | :--- | :---: | :---: |
+| 1 | `(1, 3)` | `offer(1)` | `[(1:3)]` | No | None |
+| 2 | `(2, 2)` | `offer(2)` | `[(2:2), (1:3)]` | No | None |
+| 3 | `(3, 1)` | `offer(3)`, then `poll()` | `[(2:2), (1:3)]` | Yes (`3 > 2`) | `(3:1)` |
+
+After the final unique key is processed, the remaining heap contents `[2, 1]` are guaranteed to be the $k$ most frequent elements.
+
+## Approach 1: Full Sorting Baseline
+
+Constructing the frequency map and sorting all $u$ unique keys in descending order of frequency yields a direct baseline in $O(n + u \log u)$ time and $O(u)$ space. While straightforward to implement, this baseline sorts every distinct element even when only a small fraction $k \ll u$ is required.
+
+## Approach 2: Min-Heap of Size k (Optimal Heap Solution)
 
 ```kotlin
 import java.util.*
@@ -178,11 +201,11 @@ impl Solution {
 }
 ```
 
-> **Rust note:** `BinaryHeap` is a max-heap, so the tuple is wrapped in `Reverse` to make `(count, num)` behave as a min-heap keyed on frequency — the same "negate to invert" reflex as the Kotlin `compareBy { -it }` idiom elsewhere in this chapter.
+> **Rust implementation note:** Because `std::collections::BinaryHeap` is a max-heap by default, wrapping the frequency in `Reverse` converts `(Reverse(count), num)` into a min-heap keyed on frequency. This corresponds directly to the sign-inversion idiom used with comparators in other languages throughout this chapter.
 
-### 2. `heap/TopKFrequentElements.kt` — the `getOrPut` count one-liner
+### Variant 1: Concise Frequency Counting (`heap/TopKFrequentElements.kt`)
 
-The [7.1](../ch07-heaps/top-k-frequent-elements.md) heap algorithm, with the frequency build compressed:
+The repository implementation of the [7.1](../ch07-heaps/top-k-frequent-elements.md) min-heap algorithm expresses frequency accumulation in a single statement:
 
 ```kotlin
 class TopKFrequentElements {
@@ -202,11 +225,11 @@ class TopKFrequentElements {
 }
 ```
 
-**What's cool:** `freqMap[it] = freqMap.getOrPut(it) { 0 } + 1` — the whole "increment or initialize" in one expression (same idiom as `UniqueNumberOfOccurences.kt`'s `map[num] = map.getOrPut(num) { 1 } + 1`). The min-heap with a **frequency comparator** is the [7.1](../ch07-heaps/top-k-frequent-elements.md) keep-top-k shape.
+The expression `freqMap[it] = freqMap.getOrPut(it) { 0 } + 1` combines default initialization and increment into one map update (the same idiom used in `UniqueNumberOfOccurences.kt`). Pairing this frequency table with a min-heap ordered by frequency yields the canonical bounded-selection architecture of [7.1](../ch07-heaps/top-k-frequent-elements.md).
 
-### 3. `quicksort/TopKFrequentElements.kt` — the quickselect twin
+### Variant 2: Randomized Quickselect (`quicksort/TopKFrequentElements.kt`)
 
-The same problem via **randomized partition on the unique keys** — the [14.7](../ch14-sorting/top-k-frequent-elements-quickselect.md) engine:
+An alternative solution applies **randomized partitioning over the unique keys**, using the selection framework analyzed in [14.7](../ch14-sorting/top-k-frequent-elements-quickselect.md):
 
 ```kotlin
 class TopKFrequentElements {
@@ -238,10 +261,9 @@ class TopKFrequentElements {
 }
 ```
 
-**What's cool:** the map is built once; then the **frequencies** are the partition key (not the values) — `map[nums[i]]` in the partition's comparison. Heap gives O(n log k); quickselect gives O(n) average ([14.7](../ch14-sorting/top-k-frequent-elements-quickselect.md) compares them).
+After building the frequency map once, the partition routine compares keys strictly by their mapped frequencies (`map[nums[i]]`) rather than by their raw values. While the min-heap runs in deterministic $O(n + u \log k)$ time, randomized quickselect achieves $O(n)$ expected time (with $O(u^2)$ worst-case behavior), as compared in detail in [14.7](../ch14-sorting/top-k-frequent-elements-quickselect.md).
 
-
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1,1,1,2,2,3]`, `k = 2`.
 
@@ -254,25 +276,26 @@ Phase 2: minHeap ordered by frequency (root = smallest freq):
 Result: heap = {1, 2}  (frequencies 3 and 2 — the top 2) ✓
 ```
 
-Watch the eviction: `3` had the smallest frequency, so it's exactly what the min-heap root is — `poll()` removes it. If we'd used a max-heap, `poll()` would have removed `1` (the most frequent!) and the answer would be wrong.
+At the eviction step, element `3` has the minimum frequency ($1$) and therefore resides at the root of the min-heap, where `poll()` removes it. Had a max-heap been used instead, `poll()` would have evicted element `1` (the highest-frequency entry), corrupting the result.
 
 ## Complexity
 
-**Time.** Counting is one pass; each of the $u$ unique keys gets at most one push and one pop on a heap of size $k$:
+**Time.** Counting requires one linear pass over the $n$ input elements. In the second phase, each of the $u$ unique keys undergoes at most one insertion and one removal on a heap bounded by size $k$:
 
 $$
 T(n, u, k) = O(n) + O(u \log k)
 $$
 
-**Space.** The frequency map plus the heap:
+**Space.** Memory is dominated by the frequency map storing $u$ entries and the heap holding at most $k$ keys:
 
 $$
 S(n, u, k) = O(u + k)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Bucket sort version** — frequencies are bounded by $n$, so drop elements into frequency buckets and walk buckets from the top: $O(n)$ time, no heap. The "can we do better than $O(\log k)$?" follow-up.
-- **QuickSelect version** — partition the unique elements by frequency, recurse into the side containing the k-th: expected $O(u)$, worst $O(u^2)$.
-- **K Closest Points To Origin** — the identical skeleton: replace "frequency" with "squared distance" and the comparator changes, nothing else. The repo's `FindKClosestElements.kt` and `quicksort/TopKFrequentElements.kt` show the same pattern twice.
-- **Interview follow-up:** "Why not sort?" Because k is usually tiny ($k = 2$ here) while $u$ can be $10^5$ — the heap touch-each-once costs $O(u \log k)$ and never pays for ordering elements that will be evicted anyway.
+A **bucket sort** formulation eliminates the logarithmic factor altogether. Because every element frequency lies in the bounded integer range $[1, n]$, keys can be grouped into an array of $n + 1$ frequency buckets and collected by scanning downward from bucket $n$ until $k$ elements are gathered. This achieves deterministic $O(n)$ time and $O(n)$ space without a priority queue, answering the standard follow-up regarding whether $O(u \log k)$ can be improved.
+
+A **QuickSelect** formulation partitions the array of $u$ unique keys by frequency and recurses only into the partition containing index $k - 1$. This runs in $O(u)$ expected time and $O(u^2)$ worst-case time, trading deterministic worst-case guarantees for linear average performance.
+
+The same bounded min-heap template generalizes directly to **K Closest Points to Origin** by replacing frequency with squared Euclidean distance in the comparator (as demonstrated across `FindKClosestElements.kt` and `quicksort/TopKFrequentElements.kt`). When asked in an interview why a heap is preferable to full sorting, the decisive factor is the regime where $k \ll u$ (for example, $k = 2$ with $u = 10^5$): full sorting pays $O(u \log u)$ to totally order all unique keys, whereas the bounded min-heap pays $O(u \log k)$ and avoids establishing relative order among evicted elements.

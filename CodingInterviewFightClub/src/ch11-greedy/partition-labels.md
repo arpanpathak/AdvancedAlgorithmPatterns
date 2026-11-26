@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Partition `s` into as many parts as possible so each char appears in only one part.
+Given a string `s`, partition it into as many contiguous parts as possible such that each character appears in at most one part, and return a list of integers representing the lengths of these parts.
 
-- Constraints: n ≤ 500.
+- Constraints: $1 \le n \le 500$; lowercase English letters.
 
 ## Examples
 
@@ -16,9 +16,42 @@ Input:  s = "ababcbacadefegdehijhklij"   -> Output: [9,7,8]
 Input:  s = "eccbbbbdec"                 -> Output: [10]
 ```
 
-## Intuition — a partition ends where its chars' last occurrences peak
+<figure>
+<img src="../figures/ch11_partition_labels.svg" alt="Partition Labels diagram"/>
+</figure>
 
-`lastSeenAt[ch]` = the last index. Scan; `maxLastIndex` = the max last-occurrence in the current part; when `index == maxLastIndex`, the part is complete:
+## Intuition: A Partition Ends Where Its Characters' Last Occurrences Peak
+
+Testing all $2^{n - 1}$ cut subsets takes exponential time, and even a quadratic greedy scan that checks at each index whether any character in the current prefix reappears in the remaining suffix repeats $O(n)$ membership work per position.
+
+Every distinct character `c` appearing in `s` defines an indivisible span $[\text{first}(c), \text{last}(c)]$ that must lie completely inside one partition. Precomputing `lastSeenAt[c]` as the rightmost index of each character converts the partitioning constraint into a frontier-closure invariant: once a partition starts at `startIndex`, scanning index `i` forces the current partition's right endpoint to reach at least `maxLastIndex = max(maxLastIndex, lastSeenAt[s[i]])`. At the earliest index where `i == maxLastIndex`, every character seen in `[startIndex, i]` has reached its final occurrence, so the partition closes. Cutting earlier splits an active character span (invalid), whereas delaying the cut merges two independent valid partitions and strictly reduces the total partition count.
+
+Tracing `s = "abacdc"` with precomputed last occurrences (`a -> 2`, `b -> 1`, `c -> 5`, `d -> 4`):
+
+| Index `i` | `s[i]` | `lastSeenAt[s[i]]` | `maxLastIndex` | `i == maxLastIndex`? | Updated `startIndex` | Emitted length |
+| --- | --- | --- | --- | --- | --- | --- |
+| `0` | `'a'` | `2` | `2` | No | `0` | none |
+| `1` | `'b'` | `1` | `2` | No | `0` | none |
+| `2` | `'a'` | `2` | `2` | Yes | `3` | `3` (`"aba"`) |
+| `3` | `'c'` | `5` | `5` | No | `3` | none |
+| `4` | `'d'` | `4` | `5` | No | `3` | none |
+| `5` | `'c'` | `5` | `5` | Yes | `6` | `3` (`"cdc"`) |
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Each character `c` imposes a right-endpoint requirement `lastSeenAt[c]` on the partition containing it. Maintaining the running frontier `maxLastIndex = max(maxLastIndex, lastSeenAt[s[i]])` closes a partition at the exact earliest index `i == maxLastIndex` where no character inside `[startIndex, i]` recurs later, maximizing the number of valid partitions.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+The last-occurrence table `lastSeenAt` must be populated across the entire string before the partition scan begins; updating it on the fly misses future occurrences of characters already inside the current segment. Upon closing a partition at index `i`, `startIndex` must advance to `i + 1` immediately so that the next partition length is computed accurately.
+
+</div>
+
+The frontier-closure scan requires two linear passes over `s`:
 
 ```kotlin
 val lastSeenAt = mutableMapOf<Char, Int>().apply {
@@ -37,9 +70,9 @@ s.forEachIndexed { index, char ->
 return partitionLengths
 ```
 
-**Why the peak test?** A char appearing later forces the partition to extend to its last occurrence — the running max is the current part's required extent. When the index reaches it, no char in the part appears later — a valid cut.
+**Why does the peak condition define a valid boundary?** Any character appearing at a later index forces the current partition to extend at least through its final occurrence; thus `maxLastIndex` is the minimum required right endpoint of the current segment. When the scan index catches up to `maxLastIndex`, no character within `[startIndex, index]` recurs later in `s`, guaranteeing a valid cut.
 
-## Approach 1 — Greedy last-occurrence (the repo's version, optimal)
+## Approach 1: Greedy Last-Occurrence Scan (Optimal)
 
 ```kotlin
 class PartitionLabels {
@@ -150,21 +183,20 @@ def partition_labels(s: str) -> list[int]:
 ```
 
 ```rust
-use std::collections::HashMap;
-
 impl Solution {
     /// @param s input string
     /// @return  partition lengths
     pub fn partition_labels(s: String) -> Vec<i32> {
-        let bytes: Vec<char> = s.chars().collect();
-        let mut last: HashMap<char, usize> = HashMap::new();
-        for (i, &ch) in bytes.iter().enumerate() { last.insert(ch, i); }
+        let mut last = [0usize; 26];
+        for (i, b) in s.bytes().enumerate() {
+            last[(b - b'a') as usize] = i;
+        }
 
         let mut result = Vec::new();
         let (mut start, mut max_last) = (0, 0);
 
-        for (i, &ch) in bytes.iter().enumerate() {
-            max_last = max_last.max(last[&ch]);
+        for (i, b) in s.bytes().enumerate() {
+            max_last = max_last.max(last[(b - b'a') as usize]);
 
             if i == max_last {
                 result.push((i - start + 1) as i32);
@@ -176,7 +208,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "ababcbacadefegdehijhklij"`.
 
@@ -186,23 +218,23 @@ scan: a(0): max=8.  b(1): 8.  a(2): 8.  b(3): 8.  c(4): 8.  b(5): 8.  a(6): 8.  
   a(8): 8 == index -> cut [0,8] len 9.  start=9.
   d(9): max=14.  e(10): 15.  f(11): 15.  g(12): 15.  e(13): 15.  d(14): 15.  e(15): 15 -> cut len 7.
   h(16): 19.  i(17): 22.  j(18): 23.  h(19): 23.  k(20): 23.  l(21): 23.  i(22): 23.  j(23): 23 -> len 8.
-Output: [9,7,8] ✓
+Output: [9,7,8]
 ```
 
 ## Complexity
 
-**Time.** Two passes:
+**Time.** Two linear passes over `s`:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The last map:
+**Space.** Fixed-size alphabet table (26 lowercase letters):
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why is this maximal?" Every cut happens at the earliest point where no char in the part recurs later — cutting later would merge parts (fewer), cutting earlier would split a char's occurrences (invalid). The peak test is both necessary and sufficient.
+- **Interview follow-up:** "Why does this produce the maximum number of partitions?" Every cut is placed at the earliest index where no character in the current part recurs later. Cutting earlier would split a character across two parts (invalid), whereas cutting later would merge two independent parts (reducing the total count). The peak condition is therefore both necessary and sufficient.

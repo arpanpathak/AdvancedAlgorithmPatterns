@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given `nums` (**may contain duplicates**), return **all unique permutations**.
+Given an integer array `nums` that **may contain duplicates**, return **all unique permutations**.
 
 - Constraints: $1 \le n \le 8$; values fit in `Int`.
 
@@ -16,9 +16,22 @@ Input:  nums = [1,1,2]   -> Output: [[1,1,2],[1,2,1],[2,1,1]]
 Input:  nums = [1,2,3]   -> Output: 6 permutations (the [12.2](permutations.md) case)
 ```
 
-## Intuition — the [12.2](permutations.md) swap-recursion, plus "don't swap a duplicate into the same slot twice"
+<figure>
+<img src="../figures/ch12_permutations_ii.svg" alt="Permutations II diagram"/>
+</figure>
 
-The permutations template swaps `i` with each `j >= i` then recurses. With duplicates, **two identical values swapped into slot `i` produce the same subtree** — so skip a `j` if `nums[j]` was already swapped into position `i` in this frame:
+## Intuition: Swap Recursion with Per-Frame Duplicate Pruning
+
+Applying the swap template of [12.2](permutations.md) directly to an input with repeated values such as `[1, 1, 1, 1, 2]` generates all $5! = 120$ index permutations even though only $5$ distinct permutations exist. Deduplicating at the leaves with a hash set still pays the full $O(n \cdot n!)$ cost of constructing and hashing every redundant subtree.
+
+The structural invariant that eliminates redundant subtrees at their root is **per-slot value uniqueness**: within a single recursion frame fixing position `index`, placing two distinct indices `i` and `j` (`i, j >= index`) that hold the *same value* `nums[i] == nums[j]` into slot `index` leaves the exact same multiset of remaining elements for indices `index + 1..n - 1`. Therefore, both choices produce isomorphic subtrees. Maintaining a local `seen` set per recursion frame ensures that each distinct value occupies slot `index` at most once.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+A local per-frame `seen` set prunes duplicate values at the exact slot `index` where isomorphic subtrees would diverge. Unlike a global set, a per-frame set allows the same value to appear at *different* positions in the same permutation (such as `[1, 1, 2]`) while blocking repeated placements at the *same* position.
+
+</div>
 
 ```
 fun permute(i):
@@ -31,17 +44,30 @@ fun permute(i):
             swap(i, j); permute(i+1); swap(i, j)
 ```
 
-**Why does a per-frame `seen` set suffice?** Within one frame, all swaps put a value into slot `i`; identical values there yield identical *remaining* arrangements. The `seen` set (per recursion frame) prunes exactly the duplicate-slot cases while preserving all distinct ones — no global visited set needed.
+For `nums = [1, 1, 2]`, the state progression table below shows exactly which candidate swaps are admitted versus pruned by each frame's local `seen` set:
 
-**Why is order-invariant dedupe correct?** The swap template already generates every permutation once (modulo the `i`-prefix convention). Adding "skip duplicates at slot i" removes the *extra* copies that duplicates would otherwise create, leaving exactly the distinct permutations. This is the [12.8](combination-sum.md) "dedupe structurally, not by filtering" discipline.
+| Frame `index` | Array on Entry | Loop `i` (`nums[i]`) | Local `seen` Before | Action | Resulting Subtree |
+|---------------|----------------|----------------------|---------------------|--------|-------------------|
+| `0` | `[1, 1, 2]` | `0` (`1`) | `{}` | Insert `1`, `swap(0, 0)` | Recurse on `[1 \| 1, 2]` -> `[1,1,2], [1,2,1]` |
+| `0` | `[1, 1, 2]` | `1` (`1`) | `{1}` | `1 in seen` -> **pruned** | Entire duplicate `[1 \| ...]` subtree skipped |
+| `0` | `[1, 1, 2]` | `2` (`2`) | `{1}` | Insert `2`, `swap(0, 2)` | Recurse on `[2 \| 1, 1]` |
+| `1` | `[2, 1, 1]` | `1` (`1`) | `{}` | Insert `1`, `swap(1, 1)` | Recurse `index = 2` -> record `[2, 1, 1]` |
+| `1` | `[2, 1, 1]` | `2` (`1`) | `{1}` | `1 in seen` -> **pruned** | Duplicate `[2, 1, 1]` skipped |
 
-**The repo's three versions** — `Permutation_II.kt` (the Narayana-Pandita next-permutation enumeration: sort, then call `nextPermutation` n! times — the [12.10](next-permutation.md) engine), `Permutation_II_Backtracking.kt` (the swap + seen-set version above), and `Permutation_II_NarayanPandita.kt` (an explicit generator).
+<div class="callout warn">
+<span class="label">Sorted-adjacency trap</span>
 
-## Approach 1 — Generate all permutations, dedupe at the end (n! · filter)
+Unlike Subsets II ([12.12](subsets-ii.md)), sorting `nums` and checking `if (i > index && nums[i] == nums[i - 1])` is *not* safe with in-place swaps: swapping `nums[index]` with `nums[i]` breaks the sorted order of the suffix `nums[index + 1..n - 1]`. Swap-based recursion therefore requires a per-frame `seen` set (or an iterative Narayana-Pandita loop as in [12.10](next-permutation.md)).
 
-Permute then put into a set: correct, but the duplicates are *generated* — exponential waste.
+</div>
 
-## Approach 2 — Swap recursion with a per-frame seen set (the repo's backtracking version, optimal)
+The companion repository includes three implementations of this problem: `Permutation_II.kt` (Narayana-Pandita lexicographic enumeration, which sorts the array and invokes `nextPermutation` iteratively as in [12.10](next-permutation.md)), `Permutation_II_Backtracking.kt` (the swap recursion with a per-frame `seen` set shown below), and `Permutation_II_NarayanPandita.kt` (an explicit iterative generator).
+
+## Approach 1: Generating All Permutations and Deduplicating at the End
+
+Generating all $n!$ index permutations and inserting them into a hash set produces the correct output, but it still constructs every duplicate branch before discarding it, incurring exponential wasted work when repeated values are frequent.
+
+## Approach 2: Swap Recursion with a Per-Frame Seen Set (Optimal)
 
 ```kotlin
 class Permutation_II_Backtracking {
@@ -232,25 +258,24 @@ backtrack(0): i=1: nums[1]=1 IS in seen -> SKIP (no [2,1,1]-from-this-frame dupl
 Output: [[1,1,2],[1,2,1],[2,1,1]] ✓
 ```
 
-The seen-set's two saves: at `backtrack(0).i=1`, the second `1` would re-run the whole `[1,1,2]` subtree as `[1,1,2]` — skipped. At `backtrack(1).i=2` inside the `[2,...]` frame, the second `1` would duplicate `[2,1,1]` — skipped. Each skip is exactly the "same value, same slot" case; distinct values still branch freely.
+The per-frame `seen` set prevents two duplicate subtrees in this execution: at `backtrack(0)` when `i = 1`, the second `1` would re-explore the entire `[1, ...]` subtree and is skipped; at `backtrack(1)` when `i = 2` inside the `[2, ...]` branch, the second `1` would duplicate `[2, 1, 1]` and is skipped. Each skipped branch corresponds to placing an identical value into the same slot, while distinct values continue to branch normally.
 
 ## Complexity
 
-**Time.** Unique permutations × n swap-checks:
+**Time.** Generating each unique permutation requires $O(n)$ work to copy the array at the leaf and perform swap checks:
 
 $$
 T(n) = O(n! \cdot n) \text{ over distinct permutations}
 $$
 
-**Space.** Recursion + per-frame seen sets:
+**Space.** Excluding the output list, the recursion stack and per-frame `seen` sets along a single root-to-leaf path require $O(n^2)$ total set entries in the worst case, or $O(n)$ recursion depth:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Permutations** ([12.2](permutations.md)) — the duplicate-free base template this page extends.
-- **Next Permutation** ([12.10](next-permutation.md)) — the *iterative* enumerator: sort, then `next` n! times — `Permutation_II_NarayanPandita.kt` is exactly that.
-- **Subsets II / Combination Sum II** (`array/Combinatorics/Subsets_II.kt`, `array/backtracking/CombinationSum_II.kt`) — the same "sort + skip same-value siblings" dedupe in the subsets family.
-- **Interview follow-up:** "Why a per-frame set instead of a global one?" The swap template's slot-i uniqueness is a *local* property — each frame must only ensure it doesn't place the same value twice. A global seen set would wrongly prune valid placements of the same value in different slots of the same permutation.
+This problem extends **Permutations** ([12.2](permutations.md)), which provides the duplicate-free swap template. **Next Permutation** ([12.10](next-permutation.md)) offers an iterative alternative: sorting the input and repeatedly invoking the lexicographic successor generates all unique permutations without recursion, which is the exact strategy used in `Permutation_II_NarayanPandita.kt`. In the subsets and combinations family, **Subsets II** ([12.12](subsets-ii.md)) and **Combination Sum II** (`array/backtracking/CombinationSum_II.kt`) achieve the analogous structural deduplication by sorting and skipping adjacent equal siblings.
+
+A frequent design question concerns why a per-frame set is used instead of a single global set. The uniqueness invariant of the swap template is strictly local to a given slot: a frame at depth `index` must ensure that it does not place the same value into position `index` twice. A global set would erroneously prevent the same value from appearing in different positions within the same permutation, such as the two occurrences of `1` in `[1, 1, 2]`.

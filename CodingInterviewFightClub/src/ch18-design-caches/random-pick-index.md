@@ -5,9 +5,9 @@
 
 ## The Problem
 
-`pick(target)` returns a **uniformly random** index where `nums[i] == target`.
+Given an integer array `nums` that may contain duplicates, implement `pick(target)` to return a **uniformly random** index `i` such that `nums[i] == target`. Each valid index for `target` must be selected with equal probability $1 / c$, where $c$ is the multiplicity of `target` in `nums`.
 
-- Constraints: n ≤ 2×10⁴; ≤ 10⁴ calls.
+- Constraints: $n \le 2 \times 10^4$; at most $10^4$ calls to `pick`; `target` is guaranteed to exist in `nums`.
 
 ## Examples
 
@@ -17,9 +17,35 @@
 -> [null,2/3/4 with prob 1/3,0,2/3/4 with prob 1/3]
 ```
 
-## Intuition — bucket the indices per value; pick from the bucket
+<figure>
+<img src="../figures/ch18_random_pick_index.svg" alt="Random Pick Index diagram"/>
+</figure>
 
-The repo's map-based version: `targetIndices[value] = list of indices`, and `pick` chooses uniformly within the list. The [18.22](linked-list-random-node.md) reservoir is the memory-light alternative:
+## Intuition: Pre-Indexed Value Buckets Versus Streaming Reservoir Sampling
+
+Scanning `nums` linearly on every `pick(target)` call to collect matching indices (or to run reservoir sampling) requires $O(n)$ time per query, which degrades to $O(qn)$ across $q$ repeated calls. Conversely, if `nums` is read-only and fits in memory, pre-indexing every value's positions once during construction eliminates repeated scans entirely.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Build an inverted index `targetIndices: value -> List<index>` in one $O(n)$ constructor pass. Because every occurrence of `target` is stored contiguously in a dense random-access list of length $c$, `pick(target)` executes in $O(1)$ time by drawing a uniform integer in $[0, c - 1]$ and returning `indices[r]`. When memory is strictly bounded to $O(1)$, streaming reservoir sampling ([18.22](linked-list-random-node.md)) offers the dual $O(1)$-space, $O(n)$-query tradeoff.
+
+</div>
+
+The table below shows the inverted index built for `nums = [1, 2, 3, 3, 3]` and how queries resolve in $O(1)$:
+
+| Value Key | Index Bucket `targetIndices[key]` | Multiplicity $c$ | Uniform Probability per Index |
+|---|---|---|---|
+| `1` | `[0]` | `1` | `1.0` |
+| `2` | `[1]` | `1` | `1.0` |
+| `3` | `[2, 3, 4]` | `3` | `1/3` each (`2`, `3`, or `4`) |
+
+<div class="callout warn">
+<span class="label">Design tradeoff</span>
+
+When choosing between the two strategies in an interview, compare query count $q$ against array size $n$: the inverted index costs $O(n + q)$ total time and $O(n)$ extra space (optimal for high query volume), whereas reservoir sampling costs $O(qn)$ time and $O(1)$ extra space (mandatory when the input array cannot be duplicated in RAM).
+
+</div>
 
 ```kotlin
 class RandomPickIndex(nums: IntArray) {
@@ -39,13 +65,15 @@ class RandomPickIndex(nums: IntArray) {
 }
 ```
 
-**Why the buckets?** Each target's occurrences are pre-grouped — `pick` is a single random draw. Space O(n), pick O(1); the reservoir trades the map for O(1) space and O(n) pick ([18.22](linked-list-random-node.md) tradeoff).
+**Why pre-group into buckets?** Because every occurrence of a target value is already collected into a contiguous random-access list, `pick(target)` executes in $O(1)$ time with a single hash lookup and one uniform index draw. This design trades $O(n)$ preprocessing time and $O(n)$ auxiliary space for constant-time queries, whereas reservoir sampling ([18.22](linked-list-random-node.md)) makes the opposite tradeoff of $O(1)$ auxiliary space and $O(n)$ query time.
 
-## Approach 1 — Index buckets (the repo's version, optimal for many picks)
+## Approach 1: Hash Map of Index Buckets (Optimal for Repeated Queries)
 
-## Approach 2 — Reservoir (O(1) space, the streaming version)
+During initialization, a single pass over `nums` maps each distinct value to the list of indices where it appears. Each subsequent `pick(target)` retrieves that list in $O(1)$ expected time and selects an element uniformly at random.
 
-Scan and keep the i-th match with probability 1/count — identical uniformity.
+## Approach 2: Reservoir Sampling (Streaming Alternative)
+
+Without auxiliary index storage, `pick(target)` can scan `nums` sequentially, incrementing a match counter `count` whenever `nums[i] == target` and replacing the current candidate with `i` with probability $1 / \text{count}$. By induction, every matching index is retained with exact probability $1 / c$ in $O(1)$ extra space and $O(n)$ time per call. The implementations below realize Approach 1.
 
 ```kotlin
 import java.util.*
@@ -172,13 +200,13 @@ pick(3): random draw from [2,3,4] — each with prob 1/3 ✓
 
 ## Complexity
 
-**Time.** Pick O(1) (bucket) / O(n) (reservoir):
+**Time.** Construction runs in $O(n)$ time, and each `pick` call executes in $O(1)$ expected time under the bucketed hash map (compared to $O(n)$ per call for reservoir sampling):
 
 $$
 T = O(1)
 $$
 
-**Space.** The map:
+**Space.** The hash map stores every index of `nums` exactly once across all buckets:
 
 $$
 S = O(n)
@@ -186,6 +214,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Random Pick With Weight** ([18.24](random-pick-with-weight.md)) — the weighted version: prefix sums + binary search.
-- **Linked List Random Node** ([18.22](linked-list-random-node.md)) — the reservoir twin.
-- **Interview follow-up:** "Bucket vs reservoir?" Buckets: O(1) pick, O(n) space. Reservoir: O(n) pick, O(1) space — and it handles *unknown* array lengths. Pick per call-count: many picks favor buckets, one-shot favors the reservoir.
+- **Random Pick With Weight ([18.24](random-pick-with-weight.md)):** Generalizes uniform index selection to non-uniform probability distributions using prefix sums and binary search.
+- **Linked List Random Node ([18.22](linked-list-random-node.md)):** Applies single-pass reservoir sampling when random access or $O(n)$ auxiliary storage is unavailable.
+- **Interview follow-up:** When comparing index buckets against reservoir sampling, the optimal choice depends on the query-to-memory ratio. Index buckets deliver $O(1)$ `pick` latency at the cost of $O(n)$ preprocessing space, making them superior for read-heavy workloads with repeated queries. Reservoir sampling requires $O(1)$ auxiliary space and handles streams of unknown length, making it preferable when memory is tightly bounded or only a handful of queries are issued.

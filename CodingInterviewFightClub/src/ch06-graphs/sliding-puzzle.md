@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Min moves to solve the 2×3 sliding puzzle to `"123450"`.
+Given a $2 \times 3$ sliding puzzle board containing the digits `0` through `5`, where `0` represents the empty slot, return the minimum number of orthogonal swaps of `0` with an adjacent tile required to reach the solved configuration `"123450"`, or `-1` if the board is unsolvable.
 
-- Constraints: 6 tiles.
+- Constraints: 6 tiles arranged in a $2 \times 3$ grid.
 
 ## Examples
 
@@ -16,9 +16,42 @@ Input:  board = [[1,2,3],[4,0,5]]   -> Output: 1
 Input:  board = [[4,1,2],[5,0,3]]   -> Output: 5
 ```
 
-## Intuition — states are strings; BFS over the 0's swaps
+<figure>
+<img src="../figures/ch06_sliding_puzzle.svg" alt="Sliding Puzzle diagram"/>
+</figure>
 
-Flatten the board to a string; BFS where each state swaps the `0` with an adjacent tile (the [6.1](word-ladder.md) implicit graph, string states):
+## Intuition: Serialize Board Configurations as Strings for State-Space BFS
+
+A recursive depth-first search (DFS) or naive backtracking traversal over legal tile swaps fails for two structural reasons. First, the state space of board configurations is undirected and cyclic: swapping `'0'` with an adjacent tile and reversing the move returns to the prior state, producing infinite recursion unless visited configurations are tracked. Second, even with a visited set, DFS discovers an arbitrary path to `"123450"` rather than a shortest path; finding the minimum move count via DFS requires enumerating all simple paths across the state space, incurring exponential redundancy.
+
+Serializing the $2 \times 3$ board in row-major order establishes a bijection between board configurations and permutations of `"012345"`. Each legal move swaps `'0'` at linear index $z \in \{0, \dots, 5\}$ with an orthogonally adjacent index in the $2 \times 3$ grid, defining an unweighted, undirected implicit state graph $G = (V, E)$ analogous to [6.1](word-ladder.md). Because every transition has unit weight, breadth-first search (BFS) from `start` maintains the level-order invariant: every state dequeued at depth $d$ is reached in exactly $d$ swaps, and no shorter move sequence to that configuration exists.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Flattening the $2 \times 3$ grid into a 6-character string maps the puzzle onto an unweighted implicit graph of at most $6! = 720$ vertices. Because all swap edges have unit cost, breadth-first search guarantees that the first dequeue of `"123450"` yields the minimum number of moves.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+A successor configuration must be inserted into `visited` at enqueue time rather than at dequeue time; deferring insertion allows multiple depth-$d$ states to enqueue the same depth-$(d+1)$ configuration repeatedly. Furthermore, the $6! = 720$ permutations partition into two disconnected inversion-parity components of $360$ states each, so returning `-1` upon queue exhaustion is mandatory for unsolvable boards such as `[[1,2,3],[5,4,0]]`.
+
+</div>
+
+Tracing `board = [[4,1,2],[5,0,3]]` (`start = "412503"`) shows the level-by-level frontier expansion along the optimal 5-move chain to `"123450"`:
+
+| Depth (`moves`) | Dequeued State | `'0'` Index `(r, c)` | Newly Enqueued States (Unvisited) | Optimal Branch Progress |
+|---|---|---|---|---|
+| `0` | `"412503"` | `4` `(1, 1)` | `"402513"`, `"412053"`, `"412530"` | Swap `'0'` left to index `3` -> `"412053"` |
+| `1` | `"412053"` | `3` `(1, 0)` | `"012453"` | Swap `'0'` up to index `0` -> `"012453"` |
+| `2` | `"012453"` | `0` `(0, 0)` | `"102453"` | Swap `'0'` right to index `1` -> `"102453"` |
+| `3` | `"102453"` | `1` `(0, 1)` | `"120453"`, `"152403"` | Swap `'0'` right to index `2` -> `"120453"` |
+| `4` | `"120453"` | `2` `(0, 2)` | `"123450"` | Swap `'0'` down to index `5` -> `"123450"` |
+| `5` | `"123450"` | `5` `(1, 2)` | Target reached | Return `5` |
+
+The core state-space BFS loop implements this transition structure directly:
 
 ```kotlin
 val start = board.flatMap { it.asIterable() }.joinToString("")
@@ -41,9 +74,9 @@ while (queue.isNotEmpty()) {
 return -1
 ```
 
-**Why the static `neighbors` table?** The 0's legal swaps depend only on its position — a 6-entry adjacency table replaces bounds checks ([6.1](word-ladder.md) neighbor-generation discipline).
+**Why use a static neighbor table or index arithmetic?** The legal swap positions for `'0'` depend solely on its index in the flattened 6-character string. Either a 6-entry adjacency table or row-column coordinate conversion (`row = idx / 3`, `col = idx % 3`) generates valid transitions cleanly, following the neighbor-generation pattern of [6.1](word-ladder.md).
 
-## Approach 1 — Board-state BFS (the repo's version, optimal)
+## Approach 1: Board-State BFS (Reference Implementation, Optimal)
 
 ```kotlin
 import java.util.*
@@ -271,7 +304,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `board = [[4,1,2],[5,0,3]]`.
 
@@ -282,23 +315,23 @@ level 1: 0 at index 4 (row 1, col 1): neighbors (0,1)->idx1: swap -> "412053"; (
 level 2: ... eventually "123450" found at level 5 ✓ (the known answer)
 ```
 
-BFS guarantees the minimum: the first time the target is dequeued, every shorter path has already been explored. The string state makes visited-tracking trivial — the [6.1](word-ladder.md) machinery on a 6!-state space (max 720 states, trivially fast).
+Breadth-first search guarantees optimality on this unweighted state graph: when `"123450"` is dequeued for the first time, every shorter move sequence has already been examined. Representing each board as an immutable string makes hash-based visited tracking direct over the bounded $6! = 720$ state space.
 
 ## Complexity
 
-**Time.** ≤ 6! states × 4 swaps:
+**Time.** At most $6!$ reachable permutations with up to $4$ candidate directions each:
 
 $$
 T = O(6! \cdot 4) = O(1)
 $$
 
-**Space.** The visited set:
+**Space.** The visited set and BFS queue hold at most $6!$ states:
 
 $$
 S = O(6!) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Word Ladder** ([6.1](word-ladder.md)) — the implicit-graph BFS ancestor.
-- **Interview follow-up:** "Why flatten to a string?" String states are hashable and comparable — the board's geometry reduces to index arithmetic (`row * 3 + col`). The [6.1](word-ladder.md) "state as a hashable key" principle, in its purest form.
+- **Word Ladder** ([6.1](word-ladder.md)): the general implicit-graph BFS template over string states.
+- **Interview follow-up:** "Why flatten the board to a string?" Immutable strings are directly hashable and comparable in every standard library, and the $2 \times 3$ board geometry maps cleanly to linear index arithmetic (`row * 3 + col`). This applies the hashable-state principle of [6.1](word-ladder.md) directly.

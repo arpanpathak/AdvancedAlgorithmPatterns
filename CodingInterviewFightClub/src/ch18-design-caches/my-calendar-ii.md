@@ -5,9 +5,9 @@
 
 ## The Problem
 
-`book(start, end)` — true if the interval can be added **without triple-booking** (two overlaps allowed; the third rejects).
+The `book(start, end)` operation determines whether a half-open interval $[start, end)$ can be added to a calendar without creating a **triple-booking**. Up to two intervals may overlap at any point in time, whereas any booking that would cause three intervals to intersect at a common point must be rejected.
 
-- Constraints: ≤ 1000 bookings; times ≤ 10⁹.
+- Constraints: at most $1000$ calls to `book`; timestamps satisfy $0 \le start < end \le 10^9$.
 
 ## Examples
 
@@ -17,9 +17,38 @@
 -> [null,true,true,true,false,true,true]
 ```
 
-## Intuition — the [18.11](my-calendar.md) overlap counter, generalized to "max 2"
+<figure>
+<img src="../figures/ch18_my_calendar_ii.svg" alt="My Calendar II diagram"/>
+</figure>
 
-Each booking adds +1 to its range; a booking is legal iff no point in it already has **2** bookings. The repo's segment tree with lazy propagation answers "range max" and applies "range add" in O(log 10⁹):
+## Intuition: Generalizing the Overlap Counter to a Maximum of Two
+
+Unlike My Calendar I ([18.11](my-calendar.md)), accepted bookings are no longer mutually disjoint, so a `TreeMap` floor/ceiling neighbor check fails: a new interval may legally overlap one earlier booking while colliding with a double-booked sub-interval elsewhere in its span. Scanning two lists of single and double bookings works in $O(n)$ per call, but degrades to $O(n^2)$ as the booking count grows. Meanwhile, allocating a flat array-backed segment tree over $[0, 10^9]$ would require $4 \times 10^9$ nodes and exhaust memory immediately.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Model the timeline $[0, 10^9]$ as a **dynamic segment tree with lazy propagation**, where each node stores `peakBookings` (maximum overlap count in its range) and `lazyIncrement` (deferred $+1$ updates). A candidate $[start, end)$ is valid if and only if the range maximum over $[start, end - 1]$ is strictly less than $2$. Querying first and applying a $+1$ lazy range update only on success achieves $O(\log 10^9)$ time per booking while allocating nodes strictly along touched paths.
+
+</div>
+
+The state table below traces range-maximum queries and lazy updates across the example sequence:
+
+| Call `[s, e)` | Closed Query `[s, e-1]` | `query` Peak Before | Accepted? | Active Overlap Profile |
+|---|---|---|---|---|
+| `book(10, 20)` | `[10, 19]` | `0` | `true` | `[10, 20): 1` |
+| `book(50, 60)` | `[50, 59]` | `0` | `true` | `[10, 20): 1`, `[50, 60): 1` |
+| `book(10, 40)` | `[10, 39]` | `1` | `true` | `[10, 20): 2`, `[20, 40): 1`, `[50, 60): 1` |
+| `book(5, 15)` | `[5, 14]` | `2` (on `[10, 14]`) | `false` | Unchanged (triple-booking rejected) |
+| `book(5, 10)` | `[5, 9]` | `0` | `true` | `[5, 10): 1`, `[10, 20): 2`, ... |
+| `book(25, 55)` | `[25, 54]` | `1` | `true` | `[25, 40): 2`, `[40, 50): 1`, `[50, 55): 2` |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+Convert the half-open interval $[startTime, endTime)$ to the closed integer range $[startTime, endTime - 1]$ before querying and updating the segment tree. Passing `endTime` inclusively would treat touching intervals $[5, 10)$ and $[10, 20)$ as overlapping at point `10`, triggering false triple-booking rejections.
+
+</div>
 
 ```kotlin
 fun book(startTime: Int, endTime: Int): Boolean {
@@ -35,15 +64,15 @@ fun book(startTime: Int, endTime: Int): Boolean {
 }
 ```
 
-**Why query-then-update?** The legality test is "is the max over the range < 2?" — a range-max query. Only if it passes does the range-add apply. The two operations are the segment tree's stock in trade ([14.8](../ch14-sorting/segment-tree-and-fenwick.md) engine).
+**Why query before updating?** Checking legality reduces to evaluating whether the maximum overlap count across $[startTime, endTime - 1]$ is strictly less than $2$, which is a standard range-maximum query. The tree mutates state via a range-addition update only after this precondition succeeds, ensuring that rejected bookings leave the data structure completely unchanged. Both primitives follow the segment tree architecture introduced in [14.8](../ch14-sorting/segment-tree-and-fenwick.md).
 
-**Why lazy propagation?** Times go to 10⁹ — a full segment tree is 4×10⁹ nodes. Lazy updates only materialize visited ranges: O(log 10⁹) per book with implicit node creation.
+**Why dynamic nodes with lazy propagation?** Because timestamps reach $10^9$, allocating a static array-backed segment tree would require roughly $4 \times 10^9$ nodes, which is infeasible in memory. Dynamic node allocation materializes child nodes on demand only along paths touched by queries or updates, while lazy propagation defers child updates until a traversal descends below a fully covered interval. Consequently, each `book` call visits at most $O(\log 10^9)$ nodes.
 
-## Approach 1 — Two-level sweep (the simpler O(n²) version)
+## Approach 1: Two-Level Overlap Sweep
 
-Keep a list of single bookings and a list of double-booking ranges; a new booking overlaps double if it intersects any double range. O(n²) per book — fine at n ≤ 1000, the segment tree is the scale-up.
+A simpler alternative maintains two lists: one storing all accepted bookings and a second storing all intervals that are currently double-booked. For each incoming booking $[start, end)$, the algorithm first scans the double-booked list; any intersection indicates a triple-booking and triggers an immediate rejection. Otherwise, the algorithm computes the intersection of $[start, end)$ with every existing single booking, appends any non-empty intersections to the double-booked list, and records the new booking. Although this method runs in $O(n)$ per booking ($O(n^2)$ across $n$ calls) and suffices for $n \le 1000$, the segment tree provides a much stronger asymptotic bound as the number of bookings grows.
 
-## Approach 2 — Lazy segment tree (the repo's version, optimal)
+## Approach 2: Dynamic Lazy Segment Tree (Optimal)
 
 ```kotlin
 class MyCalendarTwo() {
@@ -363,17 +392,17 @@ book(25,55): overlaps [(10,20)]: no.  double with (10,40): [25,40].  with (50,60
   -> true.
 ```
 
-The segment tree's `query >= 2` performs the same test in O(log 10⁹) — range-max says "any point already at 2?" The lazy push materializes children only when touched, keeping the implicit tree small.
+The dynamic segment tree's `query >= 2` check performs the exact same validity test in $O(\log 10^9)$ time by asking whether any coordinate in $[startTime, endTime - 1]$ already has a peak count of $2$. Because `pushDown` materializes child nodes only when a partially overlapping traversal requires them, the implicit tree remains compact relative to the full coordinate universe.
 
 ## Complexity
 
-**Time.** O(log 10⁹) per book:
+**Time.** Each `book` operation executes one range-maximum query and at most one range-addition update, each descending at most the height of the coordinate tree over universe size $U = 10^9$:
 
 $$
 T = O(\log U)
 $$
 
-**Space.** Visited tree nodes:
+**Space.** Each booking creates at most $O(\log U)$ new internal nodes along the boundary paths of its interval:
 
 $$
 S = O(n \log U)
@@ -381,6 +410,6 @@ $$
 
 ## Variants & follow-ups
 
-- **My Calendar** ([18.11](my-calendar.md)) — the no-overlap ancestor (range-max vs 1).
-- **Segment Tree** ([14.8](../ch14-sorting/segment-tree-and-fenwick.md)) — the lazy engine.
-- **Interview follow-up:** "Why is a segment tree better than the two-level sweep?" At 1000 bookings both work; the sweep is O(n²) per book, the tree O(log 10⁹). The tree also generalizes to My Calendar III (k-level with k ≥ 3) unchanged — the `>= 2` test becomes `>= k`.
+- **My Calendar ([18.11](my-calendar.md)):** The single-booking ancestor of this problem, where no overlap is permitted (equivalent to testing range-maximum against $1$ rather than $2$).
+- **Segment Tree and Fenwick Tree ([14.8](../ch14-sorting/segment-tree-and-fenwick.md)):** The underlying lazy-propagation range-query engine used in Approach 2.
+- **Interview follow-up:** When asked why a segment tree is preferable to the two-level sweep, the distinction lies in both scalability and generality. At $n \le 1000$ bookings, both implementations execute well within limits, yet the sweep requires $O(n)$ time per call ($O(n^2)$ total), whereas the segment tree maintains $O(\log U)$ time per call regardless of $n$. Furthermore, the segment tree generalizes directly to My Calendar III and arbitrary $k$-booking thresholds by replacing the `>= 2` threshold with `>= k`, without modifying the tree structure or update logic.

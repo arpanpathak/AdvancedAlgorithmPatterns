@@ -5,12 +5,12 @@
 
 ## The Problem
 
-Design a class that supports two operations on a **stream** of integers (numbers arrive one at a time, in any order):
+Design a data structure supporting two operations over an unbounded **stream** of integers arriving in arbitrary order:
 
-- `addNum(num)` — add an integer;
-- `findMedian()` — return the median of all numbers seen so far.
+- `addNum(num)`: inserts an integer into the collection;
+- `findMedian()`: returns the median of all integers inserted so far.
 
-- Constraints: up to $5 \times 10^4$ calls; $-10^5 \le num \le 10^5$.
+- Constraints: up to $5 \times 10^4$ calls; $-10^5 \le \text{num} \le 10^5$.
 
 ## Examples
 
@@ -20,27 +20,53 @@ addNum(2)   -> median of {1,2}      = 1.5
 addNum(3)   -> median of {1,2,3}    = 2
 ```
 
-## Intuition — the median is where two sorted halves meet
+<figure>
+<img src="../figures/ch07_find_median_from_data_stream.svg" alt="Find Median From Data Stream diagram"/>
+</figure>
 
-The median splits the data into a **lower half** and an **upper half** of (nearly) equal size. If you could keep both halves sorted, the median is trivially computed from the two *boundary* elements. The heap trick: you don't need the halves fully sorted — only their **largest lower** and **smallest upper** elements. Those are exactly what a max-heap and a min-heap expose:
+## Intuition: the median sits at the boundary of two halves
 
-- **max-heap** holds the lower half → its root is the largest lower element;
-- **min-heap** holds the upper half → its root is the smallest upper element.
+Maintaining a globally sorted array across an unbounded stream supports `findMedian()` in $O(1)$ time, yet every call to `addNum(num)` must shift up to $O(n)$ trailing elements to preserve contiguity. Across $5 \times 10^4$ insertions, this quadratic $\Theta(n^2)$ cost performs roughly $1.25 \times 10^9$ memory moves. Re-sorting the collection on every query is even worse at $O(n \log n)$ per query.
 
-Maintain one invariant: **the two halves differ in size by at most 1**, and the upper half is never *smaller* than the lower. Then:
+The median partitions a multiset into a **lower half** and an **upper half** of equal (or near-equal) cardinality. Computing the median requires neither half to be totally ordered; it requires access only to the **largest element of the lower half** and the **smallest element of the upper half**. Pairing a max-heap with a min-heap exposes both boundary values in $O(1)$ time:
 
-- odd total → the extra element sits on top of the *upper* heap (in this repo's choreography) → that's the median;
-- even total → the median is the average of the two roots.
+- **lower (`maxHeap`)** stores the smaller half, exposing the largest lower value at its root;
+- **upper (`minHeap`)** stores the larger half, exposing the smallest upper value at its root.
 
-**The addNum choreography** (the repo's version): push into the min-heap (upper half) first, then immediately move the min-heap's *smallest* into the max-heap — this guarantees everything in the upper half is *larger* than everything in the lower half even before the new element is placed. Then rebalance if the max-heap grew too big. Every operation is two or three $O(\log n)$ heap pushes/pops — no sorting, ever.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why the two-heap structure at all?** A sorted list answers `findMedian` in $O(1)$ but `addNum` costs $O(n)$ (insertion shift). A heap answers both in $O(\log n)$. For a stream of $10^5$ inserts, that's the difference between $10^5$ and $10^{10}$ operations.
+**Two-heap partition and cardinality invariant:** Maintain two structural properties after every `addNum(num)`: (1) every element $x \in \text{lower}$ and $y \in \text{upper}$ satisfies $x \le y$, and (2) $|\text{upper}| - |\text{lower}| \in \{0, 1\}$. Under these two invariants, the median is always $\text{upper.peek()}$ when the stream length is odd and $(\text{lower.peek()} + \text{upper.peek()}) / 2.0$ when the stream length is even.
 
-## Approach 1 — Keep a sorted list
+</div>
 
-Insert each number into its sorted position (binary search + shift): `addNum` $O(n)$, `findMedian` $O(1)$. Fine for tiny inputs, hopeless for streams.
+<div class="callout warn">
+<span class="label">Warning</span>
 
-## Approach 2 — Two heaps (the repo's version, optimal)
+Inserting `num` directly into whichever heap is smaller violates the ordering invariant whenever `num` belongs on the opposite side of the median. Routing every insertion unconditionally through `minHeap` and transferring `minHeap.poll()` into `maxHeap` before rebalancing enforces $x \le y$ structurally without branch-heavy comparisons. In addition, when computing `(minHeap.peek() + maxHeap.peek()) / 2.0`, integer addition can overflow if values approach `Int.MAX_VALUE` (for constrained inputs in $[-10^5, 10^5]$ it is safe, whereas general 32-bit streams should cast to 64-bit before adding).
+
+</div>
+
+Tracing `addNum` on the stream `[1, 2, 3, 0]` demonstrates how the staging transfer (`upper -> lower`) and size rebalance (`lower -> upper`) maintain both invariants at every step:
+
+| Step | Operation | Stage (`upper.offer`) | Transfer (`upper -> lower`) | Rebalance (`lower -> upper`) | `lower` (max) | `upper` (min) | `findMedian()` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :---: |
+| 1 | `addNum(1)` | `upper = [1]` | `lower = [1], upper = []` | `lower = [], upper = [1]` | `[]` | `[1]` | `1.0` |
+| 2 | `addNum(2)` | `upper = [1, 2]` | `lower = [1], upper = [2]` | None ($1 = 1$) | `[1]` | `[2]` | `1.5` |
+| 3 | `addNum(3)` | `upper = [2, 3]` | `lower = [2, 1], upper = [3]` | `lower = [1], upper = [2, 3]` | `[1]` | `[2, 3]` | `2.0` |
+| 4 | `addNum(0)` | `upper = [0, 2, 3]` | `lower = [1, 0], upper = [2, 3]` | None ($2 = 2$) | `[1, 0]` | `[2, 3]` | `1.5` |
+
+<figure>
+<img src="../figures/ch07_find_median_from_data_stream_trace.svg" alt="Find Median From Data Stream Two-Heap Staging and Rebalance Trace"/>
+</figure>
+
+**Insertion protocol.** Staging `num` into the upper min-heap, immediately transferring the minimum of the upper heap to the lower max-heap, and rebalancing when `upper.size < lower.size` executes at most three $O(\log n)$ heap operations per arrival while keeping `findMedian()` strictly $O(1)$.
+
+## Approach 1: Maintain a sorted list
+
+Insert each element at its sorted index via binary search and array shifting: `addNum` takes $O(n)$ time and `findMedian` takes $O(1)$ time. This approach is practical only for small inputs and degrades quadratically on streams.
+
+## Approach 2: Two balanced heaps (optimal)
 
 ```kotlin
 import java.util.*
@@ -170,78 +196,88 @@ use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
 struct MedianFinder {
-    lower: BinaryHeap<i32>,                    // max-heap: largest lower element on top
-    upper: BinaryHeap<Reverse<i32>>,           // min-heap via Reverse: smallest upper on top
+    lower: BinaryHeap<i32>,          // max-heap: largest lower element on top
+    upper: BinaryHeap<Reverse<i32>>, // min-heap via Reverse: smallest upper on top
 }
 
 impl MedianFinder {
     fn new() -> Self {
-        MedianFinder { lower: BinaryHeap::new(), upper: BinaryHeap::new() }
+        Self {
+            lower: BinaryHeap::new(),
+            upper: BinaryHeap::new(),
+        }
     }
 
     /// @param num integer to add to the stream
     fn add_num(&mut self, num: i32) {
-        self.upper.push(Reverse(num));                       // stage into the upper half
-        self.lower.push(self.upper.pop().unwrap().0);        // its smallest -> lower half
+        self.upper.push(Reverse(num));
+        if let Some(Reverse(smallest_upper)) = self.upper.pop() {
+            self.lower.push(smallest_upper);
+        }
 
-        if self.upper.len() < self.lower.len() {             // rebalance
-            self.upper.push(Reverse(self.lower.pop().unwrap()));
+        if self.upper.len() < self.lower.len() {
+            if let Some(largest_lower) = self.lower.pop() {
+                self.upper.push(Reverse(largest_lower));
+            }
         }
     }
 
     /// @return the median of all numbers seen so far
     fn find_median(&self) -> f64 {
+        let Some(&Reverse(upper_min)) = self.upper.peek() else {
+            return 0.0;
+        };
         if self.upper.len() > self.lower.len() {
-            self.upper.peek().unwrap().0 as f64              // odd count
-        } else {
-            (*self.lower.peek().unwrap() + self.upper.peek().unwrap().0) as f64 / 2.0
+            return upper_min as f64;
         }
+        let lower_max = self.lower.peek().map_or(upper_min, |&v| v);
+        (lower_max + upper_min) as f64 / 2.0
     }
 }
 ```
 
-> **Python note:** Python's `heapq` is min-only, so the lower half stores **negated** values — `-x` in the heap, `-heap[0]` when read back. That's the same "negate to invert" trick as the Kotlin `compareBy { -it }`, just spelled out.
+> **Python note:** Because Python's `heapq` module implements only a min-heap, the lower half stores negated values (`-x` on push and `-heap[0]` on inspection). This mirrors the comparator inversion (`compareBy { -it }`) used in Kotlin.
 
 ## Dry run
 
-**Input:** the example sequence. (`min` = upper half, `max` = lower half.)
+**Input:** the example sequence (`min` denotes the upper half; `max` denotes the lower half).
 
 ```
 addNum(1):
   min.offer(1) -> min=[1]; max.offer(min.poll()=1) -> max=[1], min=[]
   min.size(0) < max.size(1) -> rebalance: min.offer(max.poll()=1) -> min=[1], max=[]
-  findMedian: min.size(1) > max.size(0) -> 1.0 ✓
+  findMedian: min.size(1) > max.size(0) -> 1.0
 
 addNum(2):
   min.offer(2) -> min=[1,2]; max.offer(min.poll()=1) -> max=[1], min=[2]
   sizes equal (1 == 1) -> no rebalance
-  findMedian: (2 + 1) / 2 = 1.5 ✓
+  findMedian: (2 + 1) / 2 = 1.5
 
 addNum(3):
   min.offer(3) -> min=[2,3]; max.offer(min.poll()=2) -> max=[2,1], min=[3]
   min.size(1) < max.size(2) -> rebalance: min.offer(max.poll()=2) -> min=[2,3], max=[1]
-  findMedian: min.size(2) > max.size(1) -> min.peek() = 2 ✓
+  findMedian: min.size(2) > max.size(1) -> min.peek() = 2
 ```
 
-The invariant is visible at the end: lower half `{1}` (max-heap root 1), upper half `{2,3}` (min-heap root 2). The two roots are the middle elements — exactly the two numbers a median averages or picks.
+At completion, the lower half contains `{1}` (max-heap root `1`) and the upper half contains `{2, 3}` (min-heap root `2`). The two roots bound the partition directly.
 
 ## Complexity
 
-**Time.** Each `addNum` does a constant number of heap pushes/pops:
+**Time.** Each `addNum` performs a constant number of heap operations, and `findMedian` inspects at most two roots:
 
 $$
 T_{\text{add}}(n) = O(\log n), \qquad T_{\text{median}}(n) = O(1)
 $$
 
-**Space.** Every number lives in exactly one heap:
+**Space.** Every inserted integer is stored in exactly one of the two heaps:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and follow-ups
 
-- **Sliding Window Median** ([7.3](sliding-window-median.md)) — the same two heaps plus *lazy deletion* for elements leaving the window: the direct next problem in this chapter.
-- **Finding M K Average** (`src/main/kotlin/heap/FindingMKAverage.kt`) — *three* heaps (lowest k, middle window, largest k) tracking a running window's trimmed average.
-- **Median of Two Sorted Arrays** (`src/main/kotlin/binarysearch/MedianOfTwoSortedArrays.kt`) — the *static* version: binary search on the cut instead of streaming heaps.
-- **Interview follow-up:** "Why does the staging step (`min -> max`) keep the halves ordered?" The naive "put small in max, big in min" can violate ordering when the new number lands in the *wrong* half relative to existing roots. Staging through the upper heap forces the correct split: whatever leaves `min` is its *smallest*, which is provably ≥ everything already in `max`. One extra $O(\log n)$ op, and the invariant is structural instead of checked.
+- **Sliding Window Median** ([7.3](sliding-window-median.md)): extends the two-heap design with *lazy deletion* to remove elements exiting a fixed-length window.
+- **Finding MK Average** ([7.13](finding-mk-average.md)): generalizes the partition to three buckets (smallest $k$, middle $m - 2k$, largest $k$) to compute a trimmed window mean.
+- **Median of Two Sorted Arrays** ([`src/main/kotlin/binarysearch/MedianOfTwoSortedArrays.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/binarysearch/MedianOfTwoSortedArrays.kt)): solves the static variant in $O(\log(\min(m, n)))$ time using binary search over the partition index.
+- **Invariant proof for staging (`min -> max`):** Direct insertion into one heap based on size alone can violate the ordering invariant when the new value belongs in the opposite half. Routing every insertion through the upper min-heap and transferring its minimum to the lower max-heap guarantees that every element remaining in the upper heap is greater than or equal to every element in the lower heap, preserving the partition invariant structurally at the cost of one additional $O(\log n)$ operation.

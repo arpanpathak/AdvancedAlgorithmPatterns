@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `points[i] = [x_start, x_end]` (balloon x-spans), an arrow shot at coordinate `x` bursts every balloon with `x_start <= x <= x_end`. Return the **minimum arrows** to burst all balloons.
+Given an array of closed horizontal intervals `points[i] = [x_start, x_end]` representing balloon diameters, an arrow fired vertically at coordinate `x` bursts every balloon satisfying `x_start <= x <= x_end`. Return the **minimum number of arrows** required to burst all balloons.
 
-- Constraints: $1 \le n \le 10^5$; coordinates fit in `Int`.
+- Constraints: $1 \le n \le 10^5$; coordinates fit in a 32-bit signed integer.
 
 ## Examples
 
@@ -16,9 +16,45 @@ Input:  points = [[10,16],[2,8],[1,6],[7,12]]   -> Output: 2
 Input:  points = [[1,2],[3,4],[5,6],[7,8]]     -> Output: 4
 ```
 
-## Intuition — one arrow per *overlap cluster*; sort by end and greedily merge
+<figure>
+<img src="../figures/ch11_minimum_number_of_arrows_to_burst_balloons.svg" alt="Minimum Number Of Arrows To Burst Balloons diagram"/>
+</figure>
 
-Balloons that share a common x are burst by one arrow — so the answer is the minimum number of **overlap groups**. The greedy ([11.9](non-overlapping-intervals.md)'s twin, reversed): sort by **end**; hold the current cluster's right edge; every balloon whose start is *within* the cluster joins it; a balloon starting after the edge closes the cluster and needs a new arrow:
+## Intuition: One Arrow per Overlap Cluster via Earliest-End Sorting
+
+Any collection of balloons sharing a common coordinate $x$ is burst by a single vertical arrow at $x$, so the problem asks for the **minimum stabbing set** of a family of closed intervals. A naive approach that tests candidate coordinates or merges overlapping intervals into unions fails: merging intervals loses the distinction between pairwise overlap and common intersection (for example, `[1, 4]`, `[3, 7]`, and `[6, 9]` form one connected union `[1, 9]`, yet require two arrows because `[1, 4]` and `[6, 9]` do not intersect).
+
+This problem is the direct combinatorial dual of [Section 11.9](non-overlapping-intervals.md): the minimum number of stabbing arrows equals the maximum number of pairwise disjoint balloons. Sorting balloons by their **right endpoint** `x_end` exposes the tightest active constraint immediately.
+
+**Exchange argument (earliest-end stabbing dominance).** Let $I_0 = [s_0, e_0]$ be the balloon with the minimum right endpoint. Every valid solution must fire at least one arrow at some coordinate $x \le e_0$ to burst $I_0$. Because every remaining balloon $I_k$ satisfies $e_k \ge e_0$, any balloon burst by an arrow at $x < e_0$ has $s_k \le x < e_0 \le e_k$ and is therefore *also* burst by an arrow at $x = e_0$. Shifting the leftmost arrow rightward to $x = e_0$ never loses a covered balloon and strictly maximizes coverage of balloons starting in $(x, e_0]$. Removing all balloons pierced by $x = e_0$ (those with $s_k \le e_0$) leaves a smaller instance of the exact same problem; repeating the choice whenever `clusterEnd < point[0]` yields the global minimum number of arrows.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Sorting balloons by right endpoint `x_end` and firing each arrow at the right endpoint `clusterEnd` of the earliest-ending uncovered balloon pierces a maximal subset of remaining balloons. A new arrow is needed if and only if the next balloon starts strictly to the right of `clusterEnd` (`clusterEnd < point[0]`).
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Two classic traps cause silent failures on edge cases:
+1. **32-bit integer subtraction overflow in comparators:** balloon coordinates span the full 32-bit signed integer range $[-2^{31}, 2^{31} - 1]$. Writing `(a, b) -> a[1] - b[1]` overflows on inputs such as `[[-2147483646, -2147483645], [2147483646, 2147483647]]` and corrupts the sort order. Always use `Comparator.comparingInt`, `Integer.compare`, or strict `<` comparisons.
+2. **Closed-interval endpoints:** balloons `[1, 6]` and `[6, 9]` share `x = 6` and are burst by one arrow, so a new arrow is triggered only on strict inequality `clusterEnd < point[0]` (not `<=`). Guard against empty inputs before indexing `points[0]`.
+
+</div>
+
+### State Progression
+
+Tracing `points = [[10, 16], [2, 8], [1, 6], [6, 9], [7, 12]]` after sorting by `x_end` to `[[1, 6], [2, 8], [6, 9], [7, 12], [10, 16]]`:
+
+| Step | Balloon `[start, end]` | Current `clusterEnd` | Condition `clusterEnd < start` | Action | `arrows` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Init | `[1, 6]` | `6` | N/A | Fire arrow 1 at `x = 6` | `1` |
+| `1` | `[2, 8]` | `6` | `6 < 2` (false) | Burst by arrow at `x = 6` | `1` |
+| `2` | `[6, 9]` | `6` | `6 < 6` (false; touching boundary) | Burst by arrow at `x = 6` | `1` |
+| `3` | `[7, 12]` | `6` | `6 < 7` (true; strict gap) | Fire arrow 2 at `x = 12`, `clusterEnd = 12` | `2` |
+| `4` | `[10, 16]` | `12` | `12 < 10` (false) | Burst by arrow at `x = 12` | `2` |
 
 ```
 sort by end; arrows = 1; clusterEnd = points[0].end
@@ -29,17 +65,11 @@ for point in points:
 return arrows
 ```
 
-**Why sort by end (not start)?** The [11.3](meeting-rooms.md) discipline: the earliest-ending balloon *forces* where the arrow can go — any arrow bursting it must be at `x <= its end`, and choosing exactly its end maximizes how many others join. Sorting by end lets each cluster greedily absorb everything reachable.
+## Approach 1: Merge Intervals and Count Clusters
 
-**Why `clusterEnd < point.start` (strict) and not `<=`?** The spans are *closed* intervals — an arrow at the shared boundary `x = 5` bursts both `[1,6]` and `[6,10]`. Overlap requires `start <= clusterEnd`; only a strict gap (`clusterEnd < start`) forces a new arrow. This is the same inclusive-overlap subtlety as [11.3](meeting-rooms.md) (`start >= end` for "can attend").
+Explicitly intersecting or merging overlapping intervals before counting clusters yields the same answer, while performing unnecessary intermediate interval allocations that the single-pass greedy scan avoids.
 
-**The repo's `firstEnd` tracking** — `clusterEnd` in the code above; each new arrow resets it to the new cluster's end. `arrows = 1` handles the always-at-least-one-arrow base case.
-
-## Approach 1 — Merge intervals, count clusters (over-engineering)
-
-Merge overlapping spans then count: correct, but the merge is exactly the greedy in disguise.
-
-## Approach 2 — Sort by end + cluster scan (the repo's version, optimal)
+## Approach 2: Sort by End and Linear Scan (Optimal)
 
 ```kotlin
 class Solution {
@@ -145,13 +175,16 @@ impl Solution {
     /// @param points balloon spans [x_start, x_end]
     /// @return       minimum arrows to burst all balloons
     pub fn find_min_arrow_shots(mut points: Vec<Vec<i32>>) -> i32 {
-        points.sort_by_key(|p| p[1]);        // sort by end
+        if points.is_empty() {
+            return 0;
+        }
+        points.sort_unstable_by_key(|p| p[1]);
 
-        let mut arrows = 1;                  // at least one arrow is required
+        let mut arrows = 1;
         let mut cluster_end = points[0][1];
 
-        for p in &points {
-            if cluster_end < p[0] {          // no overlap with the current cluster
+        for p in &points[1..] {
+            if cluster_end < p[0] {
                 arrows += 1;
                 cluster_end = p[1];
             }
@@ -161,7 +194,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `points = [[10,16],[2,8],[1,6],[7,12]]`.
 
@@ -176,24 +209,24 @@ sorted by end: [[1,6],[2,8],[7,12],[10,16]].  arrows=1, clusterEnd=6
 Output: 2 ✓   (arrows at x=6 and x=12)
 ```
 
-The cluster logic: the first three balloons all contain `x = 6` (spans `[1,6]`, `[2,8]`, and... `[7,12]` does NOT contain 6 — wait, `[7,12]` starts at 7 > 6, so it leaves the cluster. Correct — that's exactly the `6 < 7` trigger.) Arrow 1 at x=6 bursts `[1,6]` and `[2,8]`; arrow 2 at x=12 bursts `[7,12]` and `[10,16]`. The inclusive-boundary check (`clusterEnd < start`, not `<=`) is what lets `[2,8]` share the x=6 arrow with `[1,6]`.
+In this trace, the first arrow at `x = 6` bursts both `[1,6]` and `[2,8]`. Because `[7,12]` starts at `7 > 6`, the strict check `6 < 7` triggers a second arrow at `x = 12`, which bursts both `[7,12]` and `[10,16]`.
 
 ## Complexity
 
-**Time.** Sort dominates:
+**Time.** Sorting the intervals dominates the subsequent linear scan:
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** In-place sort:
+**Space.** Constant auxiliary space beyond the in-place sort:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Non-Overlapping Intervals** ([11.9](non-overlapping-intervals.md)) — the *dual*: count removals to eliminate overlap vs. this page's count of overlap clusters. Same sort-by-end greedy, opposite question.
-- **Merge Intervals** ([3.4](../ch03-arrays/merge-intervals.md)) — merging the clusters instead of counting them.
-- **Interview follow-up:** "Why is the arrow always placed at the cluster's end?" The earliest-ending balloon in a cluster *forces* an arrow at `x <= its end`; placing it exactly at the end maximizes the span covered (every balloon containing `x = end` joins). Any other position covers a subset — the greedy is optimal by exchange.
+- **Non-Overlapping Intervals** ([Section 11.9](non-overlapping-intervals.md)): the dual formulation that counts removals needed to make all intervals disjoint, using the same earliest-end greedy order.
+- **Merge Intervals** ([Section 3.4](../ch03-arrays/merge-intervals.md)): merges overlapping intervals rather than computing a minimum stabbing set.
+- **Interview follow-up:** "Why is each arrow placed at the cluster's right endpoint?" The earliest-ending uncovered balloon requires an arrow at some $x \le \text{end}$; choosing $x = \text{end}$ covers a superset of the balloons covered by any smaller coordinate, establishing optimality by an exchange argument.

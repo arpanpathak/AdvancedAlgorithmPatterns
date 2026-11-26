@@ -5,9 +5,7 @@
 
 ## The Problem
 
-The **maximum number of points** that lie on the same straight line.
-
-- Constraints: $1 \le n \le 300$; points unique.
+Given an array of two-dimensional integer coordinates `points`, determine the **maximum number of points** that lie on the same straight line. Input sizes satisfy $1 \le n \le 300$, and all given points have distinct coordinates (although the implementation below also guards against duplicate coordinates for full generality).
 
 ## Examples
 
@@ -16,9 +14,41 @@ Input:  points = [[1,1],[2,2],[3,3]]              -> Output: 3
 Input:  points = [[1,1],[3,2],[5,3],[4,1],[2,3],[1,4]]  -> Output: 4
 ```
 
-## Intuition — fix one point, group the rest by slope
+<figure>
+<img src="../figures/ch10_max_points_on_a_line.svg" alt="Max Points On A Line diagram"/>
+</figure>
 
-Three points are collinear iff their slopes from a fixed anchor are equal. For each anchor `i`, count how many other points share each slope — the max count + 1 (the anchor) is the answer:
+## Intuition: Fixing an Anchor Point and Grouping by Slope
+
+Testing every pair of points $(i, j)$ to define a candidate line and scanning all remaining points $k$ with the cross-product collinearity equation $(y_j - y_i)(x_k - x_i) = (y_k - y_i)(x_j - x_i)$ requires $\Theta(n^3)$ time. Attempting to collapse this to a single global hash map of slopes across all pairs fails structurally: two distinct parallel lines share an identical slope while containing disjoint sets of points, so slope alone does not identify a unique line.
+
+In the Euclidean plane, a straight line is uniquely determined by an anchor point $P_i = (x_i, y_i)$ together with a direction (slope) $m$. Fixing $P_i$ pins the intercept, establishing an equivalence invariant: any two points $P_j, P_k$ ($j, k > i$) are collinear with $P_i$ if and only if the vectors $P_j - P_i$ and $P_k - P_i$ have identical slopes. Because every maximal collinear subset is discovered in full when its lowest-indexed member acts as anchor $P_i$, the inner scan needs only examine $j > i$, tallying slopes in a fresh per-anchor map and adding `samePoints` to account for the anchor and any coincident duplicates.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Allocating a fresh slope frequency map per anchor $P_i$ pins the line intercept so that equal slopes guarantee identical lines rather than merely parallel ones. Each anchor performs an $O(n)$ bucketing pass over $j > i$, reducing collinearity counting from $O(n^3)$ to $O(n^2)$ expected time and $O(n)$ space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Vertical and horizontal segments require canonical keys prior to division: `dx == 0` must map to a single sentinel (`Double.POSITIVE_INFINITY`) to prevent division by zero or signed infinities, and `dy == 0` must map to `+0.0` so that `-0.0` and `+0.0` do not hash into separate buckets. Under large integer coordinates where IEEE 754 `Double` rounding can conflate distinct rational slopes, exact reduction by $g = \gcd(|dx|, |dy|)$ with canonical sign normalization (as shown in the Rust implementation) is required.
+
+</div>
+
+Tracing anchor `i = 0` at `points[0] = (1, 1)` on `points = [[1,1], [3,2], [5,3], [4,1], [2,3], [1,4]]` (with `samePoints = 1`) illustrates diagonal grouping alongside horizontal and vertical sentinel normalization:
+
+| `j` | `points[j]` | `(dx, dy)` | Canonical `slope` | `slopeMap[slope]` | `maxPoints` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `1` | `(3, 2)` | `(2, 1)` | `0.5` | `1` | `2` |
+| `2` | `(5, 3)` | `(4, 2)` | `0.5` | `2` | `3` |
+| `3` | `(4, 1)` | `(3, 0)` | `0.0` (horizontal) | `1` | `3` |
+| `4` | `(2, 3)` | `(1, 2)` | `2.0` | `1` | `3` |
+| `5` | `(1, 4)` | `(0, 3)` | `+inf` (vertical) | `1` | `3` |
+
+Iterating this per-anchor bucketing loop over all `i` yields the optimal $O(n^2)$ algorithm:
 
 ```kotlin
 for (i in indices) {
@@ -42,17 +72,17 @@ for (i in indices) {
 }
 ```
 
-**Why per-anchor and not a global map?** Slopes are relative to the anchor — two points collinear with anchor A aren't necessarily with anchor B. Each anchor's own map keeps the frame fixed.
+A separate slope map is constructed for each anchor rather than a single global map because two distinct parallel lines share the same slope while containing disjoint sets of points. Fixing the anchor `points[i]` pins the line's intercept so that equal slopes guarantee identical lines rather than merely parallel ones. Scanning only `j > i` suffices because any maximal collinear line will be discovered completely when its lowest-indexed point serves as the anchor.
 
-**Why is `Double` slope risky but OK here?** Floating-point division can collide for nearly-equal-but-distinct slopes. At n ≤ 300 the risk is small; the *rigorous* version reduces the slope to `(dy/g, dx/g)` normalized with signs ([10.0](pattern-primer.md) note). The repo takes the pragmatic double route — worth naming the tradeoff.
+Using IEEE 754 `Double` slopes involves a deliberate numerical tradeoff. Floating-point division can suffer from rounding errors when two distinct slopes differ by less than machine epsilon, or from signed-zero discrepancies (`+0.0` versus `-0.0`, which the explicit `dy == 0 -> 0.0` branch prevents). Within the problem's coordinate bounds and $n \le 300$, double-precision division is practical and concise, whereas an exact integer-arithmetic formulation reduces each vector `(dy, dx)` by $g = \gcd(|dx|, |dy|)$ and normalizes its sign (as noted in [10.0](pattern-primer.md) and demonstrated in the Rust implementation below).
 
-**Why handle vertical/horizontal separately?** `dx == 0` → division by zero: the `+∞` sentinel represents vertical lines, the only slope doubles can't express.
+Vertical and horizontal segments require explicit handling before division. When `dx == 0`, integer or floating-point division by zero would fail or produce signed infinities (`+∞` versus `-∞`), so mapping all vertical segments to `Double.POSITIVE_INFINITY` assigns them a single canonical key. Similarly, mapping `dy == 0` to `0.0` avoids distinguishing `0.0 / 1` from `0.0 / -1` (`-0.0`), which hash differently in several language runtimes.
 
-## Approach 1 — Check every triple (O(n³))
+## Approach 1: Exhaustive Triple Collinearity ($O(n^3)$)
 
-Three-point collinearity via cross products: correct, cubic.
+Checking every pair of points $(i, j)$ to define a line and counting all remaining points $k$ that satisfy the integer cross-product condition $(y_j - y_i)(x_k - x_i) = (y_k - y_i)(x_j - x_i)$ avoids division and floating-point precision issues altogether, at the cost of $O(n^3)$ time.
 
-## Approach 2 — Slope map per anchor (the repo's version, optimal)
+## Approach 2: Per-Anchor Slope Frequency Map (Optimal)
 
 ```kotlin
 class MaxPointsOnALine {
@@ -255,24 +285,26 @@ i=2: no j.
 Output: 3 ✓
 ```
 
-The anchor loop's reuse: anchor (1,1) sees both other points at slope 1.0 → 3 collinear. Each anchor's map is fresh — the slope frame resets because collinearity is anchor-relative. Vertical lines get `+∞`; duplicates (`samePoints`) add to every candidate line through the anchor.
+From anchor `(1, 1)`, both `(2, 2)` and `(3, 3)` yield slope `1.0`, accumulating a bucket count of `2` and a total of `2 + 1 = 3` collinear points. Resetting `slopes` for each new anchor ensures that parallel lines passing through different anchors are never merged. Vertical lines map uniformly to `+∞`, horizontal lines map uniformly to `0.0`, and any coincident points increment `samePoints` so they contribute to every candidate line passing through the anchor.
 
 ## Complexity
 
-**Time.** All pairs:
+**Time Complexity.** Each anchor `i` inspects all subsequent points `j > i` with $O(1)$ expected hash-map operations per pair:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** One slope map:
+**Space Complexity.** A single slope frequency map is allocated per outer iteration and stores at most $n - 1$ distinct slopes:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants & Follow-Ups
 
-- **Convex Hull** ([3.17](../ch03-arrays/convex-hull.md)) — the collinearity primitive (`cross == 0`) in hull construction.
-- **Line Reflection / Rectangle Overlap** (`math/geometry/`) — the geometry family.
-- **Interview follow-up:** "Why is the `dy/dx` double risky?" Slopes like `1/3` and `2/6` are equal but `0.3333...` vs `0.3333...` may hash differently under floating point. The exact fix: reduce `(dy/g, dx/g)` (g = gcd) with a canonical sign — the Rust snippet's integer key. Name the tradeoff: doubles are simpler, rationals are exact.
+**Convex Hull ([3.17](../ch03-arrays/convex-hull.md)).** Convex hull construction employs the closely related integer orientation primitive (testing whether the cross product vanishes for collinearity or changes sign for left versus right turns) without floating-point division.
+
+**Line Reflection and Rectangle Overlap (`math/geometry/`).** These companion geometry problems likewise combine coordinate invariants with hash-based lookup tables to detect symmetry or intersection in low polynomial time.
+
+**Floating-Point Slopes Versus Reduced Rational Keys.** A standard follow-up questions the numerical safety of hashing `dy / dx` as a floating-point `Double`. When coordinates are large, two mathematically distinct slopes such as $1 / 10^9$ and $1 / (10^9 + 1)$ can round to the same IEEE 754 representation, or `-0.0` and `+0.0` can hash into separate buckets. Representing each slope as a reduced integer pair $(dy / g, dx / g)$ with $g = \gcd(|dx|, |dy|)$ and a canonical sign (for instance enforcing $dx > 0$, or $dx = 0$ with $dy = 1$) eliminates rounding ambiguity completely, as illustrated by the integer-packed key in the Rust implementation. Floating-point keys offer concise code, whereas reduced rational keys provide exact arithmetic guarantees.

@@ -1,0 +1,144 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 470" width="800" height="470" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Longest Increasing Subsequence: DP DAG vs. TreeSet Patience Sorting">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00"/>
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="468" rx="12"/>
+  <text class="title" x="28" y="34">Longest Increasing Subsequence: DP DAG vs. TreeSet Patience Sorting</text>
+  <text class="sub" x="28" y="54">nums = [10, 9, 2, 5, 3, 7, 101, 18]  |  O(n^2) DP table vs. O(n log n) TreeSet / BTreeSet</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66"/>
+  <text class="monob t-blue" x="28" y="90">Approach 2 (O(n^2) DP): dp[i] = 1 + max(dp[j]) over all j &lt; i with nums[j] &lt; nums[i]</text>
+  <rect class="c-blue" x="34" y="114" width="76" height="54" rx="7"/>
+  <text class="monob" x="72" y="136" text-anchor="middle">10</text>
+  <text class="small muted" x="72" y="156" text-anchor="middle">dp[0]=1</text>
+  <rect class="c-blue" x="126" y="114" width="76" height="54" rx="7"/>
+  <text class="monob" x="164" y="136" text-anchor="middle">9</text>
+  <text class="small muted" x="164" y="156" text-anchor="middle">dp[1]=1</text>
+  <rect class="m-teal" x="218" y="114" width="76" height="54" rx="7"/>
+  <text class="monob" x="256" y="136" text-anchor="middle">2</text>
+  <text class="small muted" x="256" y="156" text-anchor="middle">dp[2]=1</text>
+  <rect class="c-blue" x="310" y="114" width="76" height="54" rx="7"/>
+  <text class="monob" x="348" y="136" text-anchor="middle">5</text>
+  <text class="small muted" x="348" y="156" text-anchor="middle">dp[3]=2</text>
+  <rect class="m-teal" x="402" y="114" width="76" height="54" rx="7"/>
+  <text class="monob" x="440" y="136" text-anchor="middle">3</text>
+  <text class="small muted" x="440" y="156" text-anchor="middle">dp[4]=2</text>
+  <rect class="m-teal" x="494" y="114" width="76" height="54" rx="7"/>
+  <text class="monob" x="532" y="136" text-anchor="middle">7</text>
+  <text class="small muted" x="532" y="156" text-anchor="middle">dp[5]=3</text>
+  <rect class="c-blue" x="586" y="114" width="76" height="54" rx="7"/>
+  <text class="monob" x="624" y="136" text-anchor="middle">101</text>
+  <text class="small muted" x="624" y="156" text-anchor="middle">dp[6]=4</text>
+  <rect class="m-teal" x="678" y="114" width="76" height="54" rx="7"/>
+  <text class="monob" x="716" y="136" text-anchor="middle">18</text>
+  <text class="small muted" x="716" y="156" text-anchor="middle">dp[7]=4</text>
+  <path class="w-teal" d="M 256 170 Q 348 206 440 170" stroke-width="2.2"/>
+  <path class="w-teal" d="M 440 170 Q 486 206 532 170" stroke-width="2.2"/>
+  <path class="w-teal" d="M 532 170 Q 624 206 716 170" stroke-width="2.2"/>
+  <text class="monob t-teal" x="450" y="212" text-anchor="middle">Optimal chain of length 4: 2 -&gt; 3 -&gt; 7 -&gt; 18</text>
+  <text class="monob t-purple" x="28" y="246">Approach 3 (O(n log n) Patience Sorting with TreeSet / BTreeSet): Replace ceiling(num) or Append</text>
+  <rect class="c-purple" x="28" y="260" width="366" height="30" rx="6"/>
+  <text class="monob" x="38" y="280">num=10 </text>
+  <text class="mono" x="110" y="280">{10}            insert</text>
+  <rect class="c-purple" x="28" y="298" width="366" height="30" rx="6"/>
+  <text class="monob" x="38" y="318">num=9  </text>
+  <text class="mono" x="110" y="318">{9}             ceil(9)=10 -> replace</text>
+  <rect class="c-purple" x="28" y="336" width="366" height="30" rx="6"/>
+  <text class="monob" x="38" y="356">num=2  </text>
+  <text class="mono" x="110" y="356">{2}             ceil(2)=9 -> replace</text>
+  <rect class="c-purple" x="28" y="374" width="366" height="30" rx="6"/>
+  <text class="monob" x="38" y="394">num=5  </text>
+  <text class="mono" x="110" y="394">{2, 5}          no ceil -> extend</text>
+  <rect class="c-purple" x="406" y="260" width="366" height="30" rx="6"/>
+  <text class="monob" x="416" y="280">num=3  </text>
+  <text class="mono" x="488" y="280">{2, 3}          ceil(3)=5 -> replace</text>
+  <rect class="c-purple" x="406" y="298" width="366" height="30" rx="6"/>
+  <text class="monob" x="416" y="318">num=7  </text>
+  <text class="mono" x="488" y="318">{2, 3, 7}       no ceil -> extend</text>
+  <rect class="c-purple" x="406" y="336" width="366" height="30" rx="6"/>
+  <text class="monob" x="416" y="356">num=101</text>
+  <text class="mono" x="488" y="356">{2, 3, 7, 101}  no ceil -> extend</text>
+  <rect class="c-teal" x="406" y="374" width="366" height="30" rx="6"/>
+  <text class="monob" x="416" y="394">num=18 </text>
+  <text class="mono" x="488" y="394">{2, 3, 7, 18}   ceil=101 -> repl (4)</text>
+  <rect class="c-blue" x="28" y="418" width="744" height="34" rx="8"/>
+  <text class="mono" x="46" y="440">Invariant: k-th smallest element in TreeSet is the minimum possible tail of any LIS of length k.</text>
+</svg>

@@ -1,13 +1,13 @@
 # 5.19 Recover A Tree From Preorder
 
 > **Source:** [`src/main/kotlin/tree/RecoverATreeFromPreOrderTraversal.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/RecoverATreeFromPreOrderTraversal.kt)
-> **Pattern:** depth-guided reconstruction · **Core page**
+> **Pattern:** Depth-guided reconstruction · **Core page**
 
 ## The Problem
 
-Rebuild the binary tree from `traversal` — preorder with `-` counts marking depth (e.g. `"1-2--3--4-5--6--7"`).
+Given a string `traversal` encoding the preorder traversal of a binary tree, where each node's value is preceded by $D$ dash characters (`-`) indicating its depth $D$ (with the root at depth $0$), reconstruct and return the binary tree. If a node has only one child, that child is guaranteed to be the left child.
 
-- Constraints: n ≤ 1000.
+- Constraints: $1 \le n \le 1000$.
 
 ## Examples
 
@@ -16,9 +16,40 @@ Input:  traversal = "1-2--3--4-5--6--7"
 Output: root 1 with children 2 (leaves 3,4) and 5 (leaves 6,7)
 ```
 
-## Intuition — read depth, then the value; recurse with an expected depth
+<figure>
+<img src="../figures/ch05_recover_a_tree_from_preorder.svg" alt="Recover A Tree From Preorder diagram"/>
+</figure>
 
-The string is preorder with explicit depths. A shared index walks it; `buildTree(depth)` reads the next node *iff* its dash-count equals `depth`, else rewinds and returns null (the node belongs to the caller's sibling):
+## Intuition: Depth Matching with a Shared Cursor
+
+A naive string-splitting baseline attempts to partition `traversal` at each node by scanning forward for the boundary between the left and right subtrees of depth `depth + 1` and slicing substrings recursively. On a skewed tree of $n$ nodes, repeatedly scanning substrings degrades time complexity to $O(n^2)$ and allocates $O(n^2)$ characters of intermediate string slices.
+
+The optimal recursive parser exploits the structural invariant of depth-annotated preorder streams. Every subtree rooted at a node $u$ of depth $d$ occupies a contiguous segment of `traversal` in which all descendant tokens have depth strictly greater than $d$, terminated immediately by either the end of the string or a token of depth $d' \le d$. Because any single child is guaranteed to be a left child, a shared cursor `index` scanning left to right determines subtree membership using a single lookahead depth check: `buildTree(depth)` counts the leading dashes of the next token; if the dash count equals `depth`, it parses the node value and recursively constructs `left` and `right` at `depth + 1`; otherwise, it rewinds `index` by the dash count and returns `null`, leaving the unconsumed token for an ancestor's right subtree.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+A single shared cursor `index` paired with an expected `depth` parameter eliminates substring slicing. Whenever the next token's dash count `currentDepth` does not equal `depth`, the current subtree has ended; rewinding `index -= currentDepth` restores the stream position so the enclosing ancestor call can consume that token at its true depth.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Two parsing traps must be handled carefully. First, node values can contain multiple digits (up to $10^9$), so a `while` loop must accumulate all consecutive numeric digits via `value = value * 10 + digit` rather than reading a single character. Second, omitting the cursor rewind `index -= currentDepth` on a depth mismatch consumes the leading dashes belonging to an ancestor's right child, corrupting every subsequent depth comparison in the stream.
+
+</div>
+
+Tracing `traversal = "1-2--3--4-5--6--7"` illustrates how depth mismatches trigger cursor rewinds at leaf boundaries:
+
+| Step | Call | `index` on Entry | Dashes Read | Match? | Action / Cursor State |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `buildTree(0)` | `0` | `0` | Yes (`0 == 0`) | Parse `1`; advance `index` to `1`; recurse `left = buildTree(1)` |
+| 2 | `buildTree(1)` | `1` | `1` | Yes (`1 == 1`) | Parse `2`; advance `index` to `3`; recurse `left = buildTree(2)` |
+| 3 | `buildTree(2)` | `3` | `2` | Yes (`2 == 2`) | Parse `3`; advance `index` to `6`; recurse `left = buildTree(3)` |
+| 4 | `buildTree(3)` | `6` | `2` | No (`2 != 3`) | Rewind `index` to `6`; return `null` (same for `3.right`) |
+| 5 | `buildTree(2)` | `6` | `2` | Yes (`2 == 2`) | Parse `4` as `2.right`; advance `index` to `9`; `buildTree(3)` reads `1 != 3`, rewinds to `9` |
+| 6 | `buildTree(1)` | `9` | `1` | Yes (`1 == 1`) | Parse `5` as `1.right`; recursively parse leaves `6` and `7` at depth `2` |
 
 ```kotlin
 fun buildTree(depth: Int): TreeNode? {
@@ -48,15 +79,17 @@ fun buildTree(depth: Int): TreeNode? {
 }
 ```
 
-**Why the rewind?** Preorder lists `node, left-subtree, right-subtree` — when `buildTree(depth)` is called for a child but the next token is shallower, the token belongs to the caller's *right* sibling. The index rewind lets the caller re-read it — the [5.6](serialize-and-deserialize-binary-tree.md) deserializer's shared-index discipline.
+**Purpose of the cursor rewind:** Preorder emits each subtree in the order `(node, left, right)`. When `buildTree(depth)` expects a child at `depth` and encounters a token at a shallower depth, that token belongs to an ancestor's right branch. Rewinding `index` restores the stream position so the enclosing call can consume it, following the same shared-cursor discipline used in [5.6](serialize-and-deserialize-binary-tree.md).
 
-**Why `depth + 1` for both children?** The dash-count is the depth — children are exactly one level deeper. The mismatch test (`currentDepth != depth`) is what stops the descent at the right boundary.
+**Expected depth for children:** Every child of a node at depth $d$ resides at depth $d + 1$. The equality check `currentDepth != depth` terminates recursion at the exact boundary of each subtree.
 
-## Approach 1 — Stack-based iterative parse
+## Approach 1: Iterative Stack-Based Parsing
 
-Track (node, depth) on a stack: also correct, more bookkeeping.
+An iterative parser maintains a stack of `(node, depth)` pairs, popping entries until the top of the stack has depth `currentDepth - 1` and attaching the newly parsed node as its left or right child. This approach achieves the same asymptotic bounds with explicit stack management.
 
-## Approach 2 — Shared-index recursion (the repo's version, optimal)
+## Approach 2: Shared-Cursor Recursion (Optimal)
+
+Using a shared cursor and an expected-depth parameter mirrors the recursive structure of preorder traversal directly.
 
 ```kotlin
 class RecoverATreeFromPreOrderTraversal {
@@ -138,6 +171,7 @@ public class RecoverATreeFromPreorder {
 ```
 
 ```cpp
+#include <cctype>
 #include <string>
 
 class RecoverATreeFromPreorder {
@@ -145,10 +179,10 @@ class RecoverATreeFromPreorder {
     int index = 0;
 
     TreeNode* build(int depth) {
-        if (index >= (int)s.size()) return nullptr;
+        if (index >= static_cast<int>(s.size())) return nullptr;
 
         int dashes = 0;
-        while (index < (int)s.size() && s[index] == '-') { dashes++; index++; }
+        while (index < static_cast<int>(s.size()) && s[index] == '-') { dashes++; index++; }
 
         if (dashes != depth) {
             index -= dashes;                    // rewind
@@ -156,7 +190,7 @@ class RecoverATreeFromPreorder {
         }
 
         int value = 0;
-        while (index < (int)s.size() && std::isdigit(s[index])) {
+        while (index < static_cast<int>(s.size()) && std::isdigit(static_cast<unsigned char>(s[index]))) {
             value = value * 10 + (s[index++] - '0');
         }
 
@@ -172,7 +206,7 @@ public:
      * @return          the rebuilt tree root
      */
     TreeNode* recoverFromPreorder(std::string traversal) {
-        s = traversal;
+        s = std::move(traversal);
         index = 0;
         return build(0);
     }
@@ -215,30 +249,101 @@ def recover_from_preorder(traversal: str) -> Optional["TreeNode"]:
 ```
 
 ```rust
-use std::rc::Rc;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    fn alloc(&mut self, val: i32) -> NodeIndex {
+        let idx = self.nodes.len();
+        self.nodes.push(Node {
+            val,
+            left: None,
+            right: None,
+        });
+        idx
+    }
+
+    pub fn recover_from_preorder(traversal: &str) -> (Self, Option<NodeIndex>) {
+        let mut arena = Self { nodes: Vec::new() };
+        let bytes = traversal.as_bytes();
+        let mut index = 0;
+        let root = arena.build(bytes, &mut index, 0);
+        (arena, root)
+    }
+
+    fn build(&mut self, bytes: &[u8], index: &mut usize, depth: usize) -> Option<NodeIndex> {
+        if *index >= bytes.len() {
+            return None;
+        }
+
+        let mut dashes = 0;
+        while *index < bytes.len() && bytes[*index] == b'-' {
+            dashes += 1;
+            *index += 1;
+        }
+
+        if dashes != depth {
+            *index -= dashes;
+            return None;
+        }
+
+        let mut value = 0;
+        while *index < bytes.len() && bytes[*index].is_ascii_digit() {
+            value = value * 10 + (bytes[*index] - b'0') as i32;
+            *index += 1;
+        }
+
+        let idx = self.alloc(value);
+        let left = self.build(bytes, index, depth + 1);
+        let right = self.build(bytes, index, depth + 1);
+        self.nodes[idx].left = left;
+        self.nodes[idx].right = right;
+        Some(idx)
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
+use std::rc::Rc;
 
 impl Solution {
     /// @param traversal preorder-with-dashes string
     /// @return          the rebuilt tree root
     pub fn recover_from_preorder(traversal: String) -> Option<Rc<RefCell<TreeNode>>> {
-        let bytes: Vec<char> = traversal.chars().collect();
+        let bytes = traversal.as_bytes();
         let mut index = 0usize;
 
-        fn build(bytes: &Vec<char>, index: &mut usize, depth: usize) -> Option<Rc<RefCell<TreeNode>>> {
-            if *index >= bytes.len() { return None; }
+        fn build(bytes: &[u8], index: &mut usize, depth: usize) -> Option<Rc<RefCell<TreeNode>>> {
+            if *index >= bytes.len() {
+                return None;
+            }
 
             let mut dashes = 0;
-            while *index < bytes.len() && bytes[*index] == '-' { dashes += 1; *index += 1; }
+            while *index < bytes.len() && bytes[*index] == b'-' {
+                dashes += 1;
+                *index += 1;
+            }
 
             if dashes != depth {
-                *index -= dashes;               // rewind
+                *index -= dashes;
                 return None;
             }
 
             let mut value = 0;
             while *index < bytes.len() && bytes[*index].is_ascii_digit() {
-                value = value * 10 + bytes[*index] as i32 - '0' as i32;
+                value = value * 10 + (bytes[*index] - b'0') as i32;
                 *index += 1;
             }
 
@@ -248,41 +353,41 @@ impl Solution {
             Some(node)
         }
 
-        build(&bytes, &mut index, 0)
+        build(bytes, &mut index, 0)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `traversal = "1-2--3--4-5--6--7"`.
 
 ```
 build(0): dashes=0 (value 1).  node 1.  left = build(1):
   build(1): dashes=1 (value 2).  node 2.  left = build(2):
-    build(2): dashes=2 (value 3).  node 3.  children build(3): dashes=0 != 3 -> rewind, null x2.
-  right = build(2): dashes=2 (value 4).  node 4.  children null.
+    build(2): dashes=2 (value 3).  node 3.  children build(3): dashes=2 != 3 -> rewind, null x2.
+  right = build(2): dashes=2 (value 4).  node 4.  children build(3): dashes=1 != 3 -> rewind, null x2.
   right of 1: build(1): dashes=1 (value 5).  node 5.  children: 6 (dashes=2), 7 (dashes=2).
 ```
 
-The rewind is the mechanism: after node 3's subtree, `build(3)` reads `-4` (1 dash), sees `1 != 3`, rewinds 1 char — the caller `build(2)` re-reads it as its right child 4. The shared index makes the preorder's "next sibling" hand-off automatic.
+After constructing node `3`, `build(3)` reads the two dashes before `4`, observes `2 != 3`, and rewinds `index` by 2. The caller `build(2)` then consumes `--4` as the right child of node `2`. In the same manner, `build(3)` under node `4` observes `-5` (1 dash), rewinds, and allows `build(1)` to attach node `5` as the right child of node `1`.
 
 ## Complexity
 
-**Time.** Each char consumed once (rewinds re-read only at boundaries):
+**Time.** Each character in the input string of length $L$ is consumed once, with bounded re-reads of dash prefixes at subtree boundaries (amortized $O(L)$, or $O(n)$ when measured in nodes if depth-prefix lengths are accounted for):
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion:
+**Space.** The recursion stack depth is bounded by the tree height $h$:
 
 $$
 S(n) = O(h)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Construct From Preorder + Inorder** ([5.5](construct-binary-tree-from-preorder-and-inorder.md)) — the index-map reconstruction sibling.
-- **Serialize And Deserialize** ([5.6](serialize-and-deserialize-binary-tree.md)) — the shared-index deserializer this page reuses.
-- **Interview follow-up:** "Why must the index be shared and rewound?" The recursion's depth test is the *only* way to know where a subtree ends — the next token's dashes decide whether it belongs to this subtree or the caller's sibling. Rewinding hands the token back; without it, sibling boundaries would be lost.
+- **Construct Binary Tree From Preorder and Inorder** ([5.5](construct-binary-tree-from-preorder-and-inorder.md)): Reconstructs a binary tree using an index map over two traversals.
+- **Serialize and Deserialize Binary Tree** ([5.6](serialize-and-deserialize-binary-tree.md)): Uses the same shared-cursor preorder deserialization pattern with explicit null sentinels.
+- **Follow-up question:** *Why must the cursor be shared across calls and rewound on depth mismatch?* The depth comparison is the sole mechanism that identifies subtree boundaries. Rewinding hands an unconsumed token back to the caller so ancestor right subtrees can parse it in sequence.

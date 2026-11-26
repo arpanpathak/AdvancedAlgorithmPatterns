@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" width="800" height="420" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Sliding Window Maximum: Monotonic Deque Evolution">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #1B1F27; }
+    .paper { fill: #FFFFFF; }
+    .frame { fill: #FFFFFF; stroke: #DCE0E7; stroke-width: 1.2; }
+    .card { fill: #FFFFFF; }
+    .hair { stroke: #DCE0E7; stroke-width: 1.2; fill: none; }
+    .muted { fill: #566070; }
+    .ink { fill: #1B1F27; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #566070; }
+    .c-blue { fill: #E6EFFD; }
+    .m-blue { fill: #C7DBFA; }
+    .a-blue { fill: #1A5FC4; }
+    .t-blue { fill: #1A5FC4; }
+    .w-blue { stroke: #1A5FC4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #1A5FC4; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #1A5FC4; stroke-width: 1.4; }
+    .c-green { fill: #E2F4E7; }
+    .m-green { fill: #BEE5C9; }
+    .a-green { fill: #1B7A3A; }
+    .t-green { fill: #1B7A3A; }
+    .w-green { stroke: #1B7A3A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #1B7A3A; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #1B7A3A; stroke-width: 1.4; }
+    .c-amber { fill: #FFF1D9; }
+    .m-amber { fill: #FFDDA1; }
+    .a-amber { fill: #9A5600; }
+    .t-amber { fill: #9A5600; }
+    .w-amber { stroke: #9A5600; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #9A5600; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #9A5600; stroke-width: 1.4; }
+    .c-red { fill: #FDE8E4; }
+    .m-red { fill: #F8C8BF; }
+    .a-red { fill: #BF3620; }
+    .t-red { fill: #BF3620; }
+    .w-red { stroke: #BF3620; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #BF3620; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #BF3620; stroke-width: 1.4; }
+    .c-purple { fill: #EFE9FC; }
+    .m-purple { fill: #D9CDF8; }
+    .a-purple { fill: #6240C4; }
+    .t-purple { fill: #6240C4; }
+    .w-purple { stroke: #6240C4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #6240C4; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #6240C4; stroke-width: 1.4; }
+    .c-teal { fill: #DDF3F1; }
+    .m-teal { fill: #B3E3DE; }
+    .a-teal { fill: #0E7168; }
+    .t-teal { fill: #0E7168; }
+    .w-teal { stroke: #0E7168; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #0E7168; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #0E7168; stroke-width: 1.4; }
+    .c-gray { fill: #EEF0F4; }
+    .m-gray { fill: #D9DDE5; }
+    .a-gray { fill: #566070; }
+    .t-gray { fill: #566070; }
+    .w-gray { stroke: #566070; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #566070; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #566070; stroke-width: 1.4; }
+    .c-wire { fill: #EEF0F4; }
+    .m-wire { fill: #D9DDE5; }
+    .a-wire { fill: #5B6676; }
+    .t-wire { fill: #5B6676; }
+    .w-wire { stroke: #5B6676; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #5B6676; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #5B6676; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10"/>
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="418" rx="12"/>
+  <text class="title" x="28" y="34">Sliding Window Maximum: Monotonic Deque Evolution</text>
+  <text class="sub" x="28" y="54">nums = [1, 3, -1, -3, 5, 3, 6, 7], k = 3  |  O(n) time, O(k) deque space</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66"/>
+  <text class="monob t-blue" x="28" y="90">Monotonic Decreasing Deque Invariant (k = 3): front always holds current window maximum</text>
+  <rect class="c-blue" x="48" y="106" width="72" height="42" rx="7"/>
+  <text class="monob" x="84" y="132" text-anchor="middle">1</text>
+  <text class="small muted" x="84" y="162" text-anchor="middle">i=0</text>
+  <rect class="c-blue" x="136" y="106" width="72" height="42" rx="7"/>
+  <text class="monob" x="172" y="132" text-anchor="middle">3</text>
+  <text class="small muted" x="172" y="162" text-anchor="middle">i=1</text>
+  <rect class="c-teal" x="224" y="106" width="72" height="42" rx="7"/>
+  <text class="monob" x="260" y="132" text-anchor="middle">-1</text>
+  <text class="small muted" x="260" y="162" text-anchor="middle">i=2</text>
+  <rect class="c-teal" x="312" y="106" width="72" height="42" rx="7"/>
+  <text class="monob" x="348" y="132" text-anchor="middle">-3</text>
+  <text class="small muted" x="348" y="162" text-anchor="middle">i=3</text>
+  <rect class="c-teal" x="400" y="106" width="72" height="42" rx="7"/>
+  <text class="monob" x="436" y="132" text-anchor="middle">5</text>
+  <text class="small muted" x="436" y="162" text-anchor="middle">i=4</text>
+  <rect class="c-blue" x="488" y="106" width="72" height="42" rx="7"/>
+  <text class="monob" x="524" y="132" text-anchor="middle">3</text>
+  <text class="small muted" x="524" y="162" text-anchor="middle">i=5</text>
+  <rect class="c-blue" x="576" y="106" width="72" height="42" rx="7"/>
+  <text class="monob" x="612" y="132" text-anchor="middle">6</text>
+  <text class="small muted" x="612" y="162" text-anchor="middle">i=6</text>
+  <rect class="c-blue" x="664" y="106" width="72" height="42" rx="7"/>
+  <text class="monob" x="700" y="132" text-anchor="middle">7</text>
+  <text class="small muted" x="700" y="162" text-anchor="middle">i=7</text>
+  <rect class="c-purple" x="28" y="184" width="744" height="32" rx="6"/>
+  <text class="monob" x="40" y="205">i=0..2 [1, 3, -1]</text>
+  <text class="mono t-teal" x="276" y="205">dq = [1(3), 2(-1)]</text>
+  <text class="mono muted" x="506" y="205">pop 0(1)&lt;=3 -&gt; emit nums[1] = 3</text>
+  <rect class="c-purple" x="28" y="222" width="744" height="32" rx="6"/>
+  <text class="monob" x="40" y="243">i=3    [3, -1, -3]</text>
+  <text class="mono t-teal" x="276" y="243">dq = [1(3), 2(-1), 3(-3)]</text>
+  <text class="mono muted" x="506" y="243">decreasing -&gt; emit nums[1] = 3</text>
+  <rect class="c-purple" x="28" y="260" width="744" height="32" rx="6"/>
+  <text class="monob" x="40" y="281">i=4    [-1, -3, 5]</text>
+  <text class="mono t-teal" x="276" y="281">dq = [4(5)]</text>
+  <text class="mono muted" x="506" y="281">expire 1; pop -3,-1 &lt;= 5 -&gt; emit 5</text>
+  <rect class="c-purple" x="28" y="298" width="744" height="32" rx="6"/>
+  <text class="monob" x="40" y="319">i=5    [-3, 5, 3]</text>
+  <text class="mono t-teal" x="276" y="319">dq = [4(5), 5(3)]</text>
+  <text class="mono muted" x="506" y="319">push 5(3) -&gt; emit nums[4] = 5</text>
+  <rect class="c-teal" x="28" y="336" width="744" height="32" rx="6"/>
+  <text class="monob" x="40" y="357">i=6..7 [5, 3, 6] -&gt; [3, 6, 7]</text>
+  <text class="mono t-teal" x="276" y="357">dq = [6(6)] -&gt; [7(7)]</text>
+  <text class="mono muted" x="506" y="357">pop smaller tails -&gt; emit 6, 7</text>
+  <text class="mono muted" x="28" y="398">Amortized O(n): every index enters and leaves the deque at most once. Output = [3, 3, 5, 5, 6, 7].</text>
+</svg>

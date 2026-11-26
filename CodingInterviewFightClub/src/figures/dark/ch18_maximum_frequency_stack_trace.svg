@@ -1,0 +1,126 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 436" width="800" height="436" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Maximum Frequency Stack: Stratified Frequency-Group Stacks">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="434" rx="12" />
+  <text class="title" x="28" y="34">Maximum Frequency Stack: Stratified Frequency-Group Stacks</text>
+  <text class="sub" x="28" y="54">Why retaining lower-tier copies guarantees O(1) push, pop, and recency tie-breaking</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="92">1. After push(5, 7, 5, 7, 4, 5)   [maxFreq = 3]</text>
+  <text class="monob muted" x="28" y="130">groups[3]</text>
+  <rect class="c-purple" x="132" y="108" width="46" height="32" rx="6" />
+  <text class="monob" x="155" y="129" text-anchor="middle">5</text>
+  <text class="small muted" x="320" y="130">top = 5 (unique max)</text>
+  <text class="monob muted" x="28" y="178">groups[2]</text>
+  <rect class="c-blue" x="132" y="156" width="46" height="32" rx="6" />
+  <text class="monob" x="155" y="177" text-anchor="middle">5</text>
+  <rect class="c-blue" x="186" y="156" width="46" height="32" rx="6" />
+  <text class="monob" x="209" y="177" text-anchor="middle">7</text>
+  <text class="small muted" x="320" y="178">top = 7 (more recent than 5)</text>
+  <text class="monob muted" x="28" y="226">groups[1]</text>
+  <rect class="c-teal" x="132" y="204" width="46" height="32" rx="6" />
+  <text class="monob" x="155" y="225" text-anchor="middle">5</text>
+  <rect class="c-teal" x="186" y="204" width="46" height="32" rx="6" />
+  <text class="monob" x="209" y="225" text-anchor="middle">7</text>
+  <rect class="c-teal" x="240" y="204" width="46" height="32" rx="6" />
+  <text class="monob" x="263" y="225" text-anchor="middle">4</text>
+  <text class="small muted" x="320" y="226">top = 4 (most recent freq-1)</text>
+  <line class="hair" x1="28" y1="260" x2="772" y2="260" />
+  <text class="monob t-green" x="28" y="286">2. Four Consecutive pop() Calls: LIFO Tie-Breaking and maxFreq Cascade</text>
+  <rect class="c-purple" x="28" y="300" width="174" height="66" rx="8" />
+  <text class="monob" x="115" y="322" text-anchor="middle">pop #1 -&gt; 5</text>
+  <text class="small" x="115" y="340" text-anchor="middle">from groups[3]</text>
+  <text class="small muted" x="115" y="356" text-anchor="middle">empty -&gt; maxFreq = 2</text>
+  <rect class="c-blue" x="218" y="300" width="174" height="66" rx="8" />
+  <text class="monob" x="305" y="322" text-anchor="middle">pop #2 -&gt; 7</text>
+  <text class="small" x="305" y="340" text-anchor="middle">from groups[2]</text>
+  <text class="small muted" x="305" y="356" text-anchor="middle">7 above 5; maxFreq = 2</text>
+  <rect class="c-blue" x="408" y="300" width="174" height="66" rx="8" />
+  <text class="monob" x="495" y="322" text-anchor="middle">pop #3 -&gt; 5</text>
+  <text class="small" x="495" y="340" text-anchor="middle">from groups[2]</text>
+  <text class="small muted" x="495" y="356" text-anchor="middle">empty -&gt; maxFreq = 1</text>
+  <rect class="c-teal" x="598" y="300" width="174" height="66" rx="8" />
+  <text class="monob" x="685" y="322" text-anchor="middle">pop #4 -&gt; 4</text>
+  <text class="small" x="685" y="340" text-anchor="middle">from groups[1]</text>
+  <text class="small muted" x="685" y="356" text-anchor="middle">4 above 7,5; max = 1</text>
+  <text class="small muted" x="28" y="402" font-size="12.5">Lower-tier copies remain intact, so popping frequency f exposes frequency f-1 in chronological order.</text>
+</svg>

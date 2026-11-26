@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a string `queryIP`, return `"IPv4"`, `"IPv6"`, or `"Neither"` depending on which IP format it is (if any).
+Given a candidate string `queryIP`, classify it as `"IPv4"` if it conforms to standard dotted-decimal IPv4 syntax without leading zeros, `"IPv6"` if it conforms to full eight-group hexadecimal IPv6 syntax, or `"Neither"` otherwise.
 
-- Constraints: `queryIP` consists of English letters, digits, and `'.'` / `':'`; length up to 100.
+- Constraints: `queryIP` consists of English letters, digits, `'.'`, and `':'`; length is at most $100$.
 
 ## Examples
 
@@ -19,31 +19,62 @@ Input:  "01.01.01.01"               -> "Neither"   (leading zeros)
 Input:  "1e1.4.5.6"                 -> "Neither"   (not all digits)
 ```
 
-## Intuition — two grammars, each with a list of traps
+<figure>
+<img src="../figures/ch09_validate_ip_address.svg" alt="Validate IP Address diagram"/>
+</figure>
 
-Validation problems are really **grammar checks**: split into segments, and verify every segment against the rules. The skill is not the algorithm — it's *enumerating the traps* without being asked. For IPv4:
+## Intuition: Grammar-Based Segment Validation
 
-1. exactly **4** segments, split on `'.'`;
-2. each segment **non-empty** (a leading/trailing dot creates an empty segment);
-3. **all digits** (no `"1e1"`);
-4. **no leading zeros** (length 1, or first char != `'0'`); 
-5. **value ≤ 255** — and the value must fit in an `Int` first (a 10-digit segment overflows; the repo catches `NumberFormatException`).
+Two common baselines fail on subtle specification boundaries. Monolithic regular expressions obscure individual failure modes and frequently mishandle leading zeros, trailing delimiters, or mixed-case hexadecimal digits while adding engine overhead. Conversely, naive splitting followed directly by integer parsing (such as `Integer.parseInt`) accepts illegal leading zeros (`"01"` parses to `1`) and leading signs (`"+1"`), overflows on long digit runs, or drops trailing empty tokens when using language defaults such as Java's one-argument `String.split`.
 
-For IPv6:
+Format validation problems reduce to deterministic grammar checks: because valid IPv4 and IPv6 addresses are disjoint regular languages partitioned by their structural delimiters (`'.'` versus `':'`), validation decomposes into an ordered conjunction of independent, short-circuiting segment invariants. Correctness depends on enumerating every corner case without omission.
 
-1. exactly **8** segments, split on `':'`;
-2. each segment **1–4 characters**;
-3. each character a **hex digit** — digit, or `a`–`f` (case-insensitive).
+For **IPv4**, a valid address satisfies five invariants:
+1. Splitting on `'.'` yields exactly four segments.
+2. Each segment is non-empty (rejecting consecutive, leading, or trailing dots).
+3. Every character in each segment is an ASCII decimal digit (rejecting inputs such as `"1e1"`).
+4. No multi-digit segment begins with `'0'` (length is `1`, or `segment[0] != '0'`).
+5. The segment length is at most three digits and its parsed integer value lies in `[0, 255]`, ensuring that arbitrarily long numeric strings cannot cause integer overflow (the reference Kotlin implementation also guards `toInt()` with `NumberFormatException`).
 
-**Why check "starts/ends with separator" explicitly?** `"1.2.3.4."` splits into `["1","2","3","4",""]` — the empty last segment *is* caught by the non-empty check, so the explicit `startsWith/endsWith` guard is redundant there — but for IPv6 the `char in 'a'..'f'` check on an empty segment would pass vacuously, so the repo guards both. (This is the kind of "which split behavior bites which format" reasoning interviewers probe.)
+For **IPv6**, a valid address satisfies three invariants:
+1. Splitting on `':'` yields exactly eight segments (compressed `"::"` notation is disallowed by this specification).
+2. Each segment has length between `1` and `4` inclusive.
+3. Every character is a hexadecimal digit: `'0'` through `'9'`, `'a'` through `'f'`, or `'A'` through `'F'`.
 
-**The order of checks matters:** cheap checks (count, empty, digit-ness) run before expensive/fallible ones (numeric value). The repo's `all { }` chain evaluates left to right, so a bad segment fails early.
+**Leading and trailing delimiter guards and evaluation order.** On `"1.2.3.4."`, splitting on `'.'` produces five segments (`["1", "2", "3", "4", ""]`), which fails the segment-count check directly. Guarding `startsWith` and `endsWith` explicitly at the top of both helpers provides an immediate rejection and prevents subtle bugs in languages whose default `split` discards trailing empty strings (such as Java's one-argument `String.split`, which requires a `-1` limit argument to retain trailing empties). Equally important is predicate ordering: cheap structural checks (segment count, length bounds, and character-class membership) run before numeric parsing so malformed segments short-circuit early.
 
-## Approach 1 — Regex (compact, but write-only)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-`^((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(...)$` — correct, but an interview answer that reads like incantation. The segment checker below states every rule as a line.
+Ordering segment predicates from structural to numeric (delimiter arity $\to$ length bounds $\to$ character-class membership $\to$ canonical leading-zero rule $\to$ numeric range) guarantees that `toInt()` is invoked only on 1-to-3-digit non-negative decimal strings, eliminating integer overflow and keeping every syntactic rule independently auditable.
 
-## Approach 2 — Split and validate segments (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Three edge cases account for most validation bugs: (1) leading zeros are forbidden in multi-digit IPv4 octets (`"01.01.01.01"` is `"Neither"`, whereas `"0.0.0.0"` is `"IPv4"`), while leading zeros are permitted in IPv6 groups (`"0db8"` is valid); (2) trailing delimiters (`"1.2.3.4."`) must produce an extra empty segment rather than being stripped by `split`; and (3) compressed IPv6 notation (`"::"`) yields empty segments and is rejected under this specification.
+
+</div>
+
+Evaluating representative inputs against the ordered invariants highlights how each predicate isolates a distinct failure mode:
+
+| Input `queryIP` | Delimiter / Arity | Length & Charset | Leading-Zero / Range | Result |
+| :--- | :--- | :--- | :--- | :--- |
+| `"172.16.254.1"` | `'.'` $\to$ 4 segments | All 1-3 decimal digits | No leading zeros; all in `[0, 255]` | `"IPv4"` |
+| `"01.01.01.01"` | `'.'` $\to$ 4 segments | All 1-3 decimal digits | `"01"` fails leading-zero rule | `"Neither"` |
+| `"256.256.256.256"` | `'.'` $\to$ 4 segments | All 1-3 decimal digits | `256 > 255` fails range check | `"Neither"` |
+| `"1.2.3.4."` | Ends with `'.'` (5 segments) | Short-circuited | Short-circuited | `"Neither"` |
+| `"2001:0db8:85a3:0:0:8A2E:0370:7334"` | `':'` $\to$ 8 segments | All 1-4 hex digits | Leading zeros allowed in IPv6 | `"IPv6"` |
+| `"2001:0db8:85a3::8A2E:0370:7334"` | `':'` $\to$ 7 segments (1 empty) | Fails arity and length | Short-circuited | `"Neither"` |
+
+## Approach 1: Regular Expression Matching
+
+Both grammars can be expressed as anchored regular expressions, such as `^((25[0-5]|2[0-4]\d|1\d\d|[1-9]?\d)\.){3}(...)$` for IPv4. Although compact, complex regular expressions obscure individual failure modes and are prone to subtle specification errors involving leading zeros, empty tokens, or case sensitivity. Explicit segment validation expresses each syntactic invariant as a readable, independently testable predicate.
+
+## Approach 2: Delimiter Splitting and Segment Validation (Optimal)
+
+The reference implementation dispatches `queryIP` to `isValidIPv4` and `isValidIPv6` in sequence, returning `"Neither"` when both predicates fail. Each helper splits the string on its respective delimiter and applies short-circuiting segment checks.
 
 ```kotlin
 class ValidateIPAddress {
@@ -270,9 +301,9 @@ impl Solution {
 }
 ```
 
-### 3. `ValidateIPAddressBetterImplementation.kt` — the declarative validator
+### Declarative Predicate Variant (`ValidateIPAddressBetterImplementation.kt`)
 
-[9.7](../ch09-strings/validate-ip-address.md) documents a scanner-based validator; this file is the *all-at-once* version — one `when`, two `all {}` predicates:
+An alternative Kotlin implementation in the repository expresses the validator declaratively using a top-level `when` expression and `all {}` segment predicates with `toIntOrNull()` in place of exception handling:
 
 ```kotlin
 class ValidateIPAddressBetterImplementation {
@@ -297,8 +328,7 @@ class ValidateIPAddressBetterImplementation {
 }
 ```
 
-**What's cool:** the five IPv4 rules are five clauses of one `all {}` — each rule is a line, and the `when` at the top makes the method read as its own spec. The IPv6 side mirrors with `split(':')`, `count(':' ) == 7`, hex digits, and length ≤ 4. The [9.7](../ch09-strings/validate-ip-address.md) page shows the step-by-step validation; this is the "rules as predicates" upgrade.
-
+In this declarative formulation, each of the five IPv4 invariants maps directly to one conjunct inside `segments.all { ... }`, and `toIntOrNull() in 0..255` safely replaces the `try`/`catch` block. The IPv6 predicate mirrors this structure using `split(':')`, eight segments of length `1..4`, and hexadecimal character membership.
 
 ## Dry run
 
@@ -315,17 +345,17 @@ class ValidateIPAddressBetterImplementation {
 "2001:0db8:85a3::8A2E:0370:7334":  "::" -> empty segment -> fail -> Neither ✓
 ```
 
-The two traps worth verbalizing: `"01.01.01.01"` passes a naive "numeric value" check (1 is in range!) — only the explicit leading-zero rule catches it — and `"256..."` passes the digit and length checks but fails the range. Each rule exists because some *other* rule passes it alone.
+Two edge cases illustrate why every invariant is independent. The input `"01.01.01.01"` satisfies digit-only membership, length bounds, and numeric range (`1 <= 255`), so only the explicit leading-zero check rejects it. Conversely, `"256.256.256.256"` satisfies the digit, length, and leading-zero checks, so only the upper-bound comparison (`<= 255`) catches it.
 
 ## Complexity
 
-**Time.** Two splits, each segment scanned once:
+**Time.** Splitting the string and validating every character of each segment scans the input at most a constant number of times:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The segment list:
+**Space.** Storing the list of split segments requires space proportional to the input length (or $O(1)$ if implemented with index-based scanning without `split`):
 
 $$
 S(n) = O(n)
@@ -333,7 +363,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Validate IP Address (better implementation)** (`src/main/kotlin/string/ValidateIPAddressBetterImplementation.kt`) — the repo's alternative pass: single-segment scanners with explicit character walks instead of `split`, trading code length for zero allocation.
-- **Valid Number** (`src/main/kotlin/string/ValidNumber.kt`) — the same grammar-checking muscle on numeric literals (signs, decimals, exponents) — a classic "enumerate the edge cases" problem.
-- **Excel Sheet Column Number / Detect Capital** (`src/main/kotlin/string/ExcelSheetToColumnNumber.kt`) — character-to-value conversions with the same "each position must satisfy a rule" loop.
-- **Interview follow-up:** "Why not just regex?" A regex states the grammar in one line but hides the failure reasons and is easy to get subtly wrong (leading zeros, empty segments, overflow). The segment checker is debuggable — each rule is a line you can point to — and every rule maps to a test case. Interviews reward the explicit version.
+Several repository problems exercise the same deterministic grammar-validation discipline. **Validate IP Address (declarative variant)** ([`src/main/kotlin/string/ValidateIPAddressBetterImplementation.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/ValidateIPAddressBetterImplementation.kt)) demonstrates predicate composition with `toIntOrNull()`, and an index-scanning variant can further eliminate `split` allocations to achieve $O(1)$ space. **Valid Number** ([`src/main/kotlin/string/ValidNumber.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/ValidNumber.kt)) applies state-machine grammar validation to numeric literals containing signs, decimal points, and exponents. **Excel Sheet Column Number** ([`src/main/kotlin/string/ExcelSheetToColumnNumber.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/ExcelSheetToColumnNumber.kt)) applies positional character-to-value conversion under strict alphabet constraints.
+
+A standard interview follow-up asks why explicit segment validation is preferred over a regular expression. Although a regular expression encodes the grammar concisely, it obscures failure diagnostics and is easy to get subtly wrong on edge cases such as leading zeros, trailing delimiters, or integer overflow. Explicit segment validation maps every syntactic requirement to an isolated, auditable predicate and directly corresponds to unit test cases.

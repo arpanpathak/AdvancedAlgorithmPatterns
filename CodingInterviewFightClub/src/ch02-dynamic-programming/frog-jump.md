@@ -5,50 +5,84 @@
 
 ## The Problem
 
-A frog is crossing a river on stones. `stones[i]` is the position of the i-th stone (strictly increasing, starting at 0). The frog starts on stone 0 and must land on the last stone.
+A frog attempts to cross a river by jumping across stones. The array `stones` gives the positions of the stones in strictly increasing order, starting at position 0. The frog begins on stone 0 and must reach the last stone.
 
-Rule: if the frog's **last jump** was `k` units, its next jump must be exactly `k-1`, `k`, or `k+1` units (and `k > 0`). The first jump is always exactly 1 unit. Can the frog make it?
+If the frog's previous jump covered `k` units, its next jump must cover `k - 1`, `k`, or `k + 1` units, subject to the requirement that every jump distance is strictly positive (`step > 0`). The initial jump from stone 0 is constrained to be exactly 1 unit. Determine whether the frog can reach the final stone.
 
-- Constraints: $2 \le n \le 2000$, positions up to $2^{31}-1$.
+- Constraints: $2 \le n \le 2000$, with stone positions up to $2^{31} - 1$.
 
 ## Examples
 
 ```
 Input:  stones = [0, 1, 3, 5, 6, 8, 12, 17]
 Output: true
-Explanation: 0→1 (k=1), 1→3 (k=2), 3→5 (k=2), 5→8 (k=3), 8→12 (k=4), 12→17 (k=5)
+Explanation: 0 -> 1 (k=1), 1 -> 3 (k=2), 3 -> 5 (k=2), 5 -> 8 (k=3), 8 -> 12 (k=4), 12 -> 17 (k=5)
 
 Input:  stones = [0, 1, 2, 3, 4, 8, 9, 11]
 Output: false
-Explanation: from 4 the reachable jumps are k-1,k,k+1 of the jump that arrived;
-             the gap to 8 can't be made under the rule.
+Explanation: from position 4, the reachable jump sizes are k-1, k, and k+1 of each arrival jump;
+             none of them can bridge the gap to position 8.
 ```
 
-## Intuition — the state is *"what jumps can land me here?"*
+<figure>
+<img src="../figures/ch02_frog_jump.svg" alt="Frog Jump diagram"/>
+</figure>
 
-The tricky part: a position alone doesn't determine the future — the **last jump size `k`** matters (it constrains the next jump). So the state must be a pair:
+## Intuition: Encoding Reachable Arrival Jumps
+
+An exhaustive depth-first search over valid jumps branches up to three ways (`k - 1`, `k`, `k + 1`) at every stone, exploring up to $O(3^n)$ paths in the worst case when dense stone clusters allow many distinct jump sequences to converge on the same stone. Local greedy heuristics also fail: always taking the longest available jump (`k + 1`) can accelerate past a required intermediate stone or land at a position with a velocity $k$ so large that even $k - 1$ overshoots all subsequent stones. Conversely, always taking the shortest jump can fail to build enough momentum to clear a wider gap later in the river.
+
+The central difficulty is that a stone's position alone does not satisfy the Markov property for future transitions: the allowable next jumps depend on the **size `k` of the jump that landed on that stone**. A single boolean array recording whether stone `p` is reachable would be insufficient, because multiple paths can reach the same stone with different arrival jump lengths, and those distinct `k` values unlock different subsequent stones. Consequently, the minimal sufficient dynamic programming state is the ordered pair consisting of both the current stone position and the arrival jump length:
 
 $$
 \text{state} = (\text{stone position } p, \text{last jump } k)
 $$
 
-There are two classic encodings, and the repo ships **both**:
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Bottom-up (FrogJump.kt):** `stoneMap[p]` = the **set of jump sizes `k`** with which the frog can *arrive* at position `p`. Propagate:
+Starting from jump size $k = 0$ at stone $0$, the frog can increase its jump length by at most $1$ per stone visited. After traversing at most $i$ stones, every reachable jump size satisfies $k \le i < n$. Because each of the $n$ stones can accumulate at most $O(n)$ distinct arrival jump sizes, the entire reachable state space contains at most $O(n^2)$ pairs $(p, k)$.
+
+
+</div>
+
+Two canonical encodings represent this state space, and the repository provides both.
+
+In the **bottom-up formulation (`FrogJump.kt`)**, `stoneMap[p]` stores the set of jump lengths `k` with which the frog can arrive at position `p`. Processing stones in strictly ascending order guarantees topological order: because every valid jump has `step > 0`, a transition from stone `p` lands strictly to the right at `p + step > p`, so `stoneMap[p]` is completely finalized before stone `p` is expanded:
 
 ```
 for each stone p, for each k in stoneMap[p]:
-    for step in {k-1, k, k+1} (step > 0):
-        if p + step is a stone:  add step to stoneMap[p + step]
+    for step in {k - 1, k, k + 1} (step > 0):
+        if p + step is a stone:
+            add step to stoneMap[p + step]
 ```
 
-`stoneMap` values are sets → the "state space" is the set of reachable (position, jump) pairs. Each pair is processed once → $O(n^2)$ total (each stone holds at most $O(n)$ jumps).
+Because each map entry is a set, the collection of all `(p, k)` pairs across `stoneMap` represents the reachable state space explicitly. Each reachable pair is expanded once and probes at most three candidate destinations in $O(1)$ expected hash-map time, yielding $O(n^2)$ total state transitions.
 
-**Top-down (FrogJumpTopDown.kt):** `solve(pos, k)` = "can I reach the last stone from `pos`, given last jump `k`?" — memoized over the `(pos, k)` pairs. Same state space, recursion-first style.
+In the **top-down formulation (`FrogJumpTopDown.kt`)**, `solve(pos, k)` returns a boolean indicating whether the last stone is reachable from position `pos` after an arrival jump of size `k`, with results memoized over `(pos, k)` pairs. Both encodings traverse the same state graph; the top-down version explores only states reachable from `(0, 0)` on demand.
 
-**Why sets, not a boolean?** Two frogs can reach the same stone with *different* last jumps, and those different `k`s lead to different futures. A single boolean "reachable" discards exactly the information the rule needs. The set is the honest state.
+For `stones = [0, 1, 3, 5, 6, 8, 12, 17]`, the bottom-up `stoneMap` sets evolve across stones as follows:
 
-## Approach 1 — Bottom-up with reachable-jump sets (the repo's first version)
+| Current Stone `p` | Arrival Set `stoneMap[p]` | Positive Candidate Steps | Landings Recorded |
+| :---: | :---: | :--- | :--- |
+| `0` | `{0}` | `1` | `stoneMap[1] += 1` |
+| `1` | `{1}` | `1, 2` | `stoneMap[3] += 2` |
+| `3` | `{2}` | `1, 2, 3` | `stoneMap[5] += 2`, `stoneMap[6] += 3` |
+| `5` | `{2}` | `1, 2, 3` | `stoneMap[6] += 1`, `stoneMap[8] += 3` |
+| `6` | `{1, 3}` | from `1`: `1, 2`; from `3`: `2, 3, 4` | `stoneMap[8] += 2` |
+| `8` | `{2, 3}` | from `2`: `1, 2, 3`; from `3`: `2, 3, 4` | `stoneMap[12] += 4` |
+| `12` | `{4}` | `3, 4, 5` | `stoneMap[17] += 5` |
+| `17` | `{5}` | Target reached | Non-empty set returns `true` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Every candidate transition must enforce `step > 0`. When $k = 1$, the lower neighbor $k - 1 = 0$ would jump back onto the current stone `p + 0 = p`, triggering infinite recursion in top-down search or concurrent set modification during bottom-up iteration. Additionally, because stone coordinates can reach $2^{31} - 1$, indexing a dense array by coordinate is infeasible; a hash map or hash set keyed by stone coordinate is required for $O(1)$ membership probes.
+
+
+</div>
+
+## Approach 1: Bottom-Up Propagation with Reachable-Jump Sets (Repository Version 1)
 
 ```kotlin
 /**
@@ -80,7 +114,7 @@ fun canCross(stones: IntArray): Boolean {
 }
 ```
 
-## Approach 2 — Top-down memoized recursion (the repo's second version)
+## Approach 2: Top-Down Memoized Recursion (Repository Version 2)
 
 ```kotlin
 /**
@@ -192,26 +226,30 @@ impl Solution {
     pub fn can_cross(stones: Vec<i32>) -> bool {
         let mut stone_map: HashMap<i32, HashSet<i32>> =
             stones.iter().map(|&s| (s, HashSet::new())).collect();
-        stone_map.get_mut(&0).unwrap().insert(0);       // "arrival" jump at the start
+        if let Some(start) = stone_map.get_mut(&0) {
+            start.insert(0);
+        }
 
         for &stone in &stones {
-            let jumps: Vec<i32> = stone_map[&stone].iter().cloned().collect();
+            let jumps: Vec<i32> = stone_map[&stone].iter().map(|&x| x).collect();
             for k in jumps {
-                for step in (k - 1)..=(k + 1) {
-                    if step > 0 && stone_map.contains_key(&(stone + step)) {
-                        stone_map.get_mut(&(stone + step)).unwrap().insert(step);
+                for step in (k - 1).max(1)..=(k + 1) {
+                    if let Some(next_jumps) = stone_map.get_mut(&(stone + step)) {
+                        next_jumps.insert(step);
                     }
                 }
             }
         }
-        !stone_map[stones.last().unwrap()].is_empty()
+        stones
+            .last()
+            .is_some_and(|last| !stone_map[last].is_empty())
     }
 }
 ```
 
-### 1. `FrogJumpTopDown.kt` — the whole DP in a `getOrPut` + `any`
+### 1. `FrogJumpTopDown.kt`: Expressing the Recurrence with `getOrPut` and `any`
 
-[2.8](../ch02-dynamic-programming/frog-jump.md) documents the canonical version (set of reachable jumps per stone). This file compresses it to a two-line recurrence:
+While the bottom-up implementation tabulates reachable jump sets per stone, `FrogJumpTopDown.kt` expresses the same state space as a concise memoized recurrence:
 
 ```kotlin
 class FrogJumpTopDown {
@@ -236,50 +274,42 @@ class FrogJumpTopDown {
 }
 ```
 
-**What's cool:**
+Several structural choices keep this top-down implementation concise and readable. First, `(k - 1..k + 1).any { ... }` encodes the three candidate jump lengths as a range expression rather than an explicit loop, and `any` short-circuits as soon as one valid path reaches the destination. Second, `isValidJump` encapsulates both positivity (`nextJump > 0`) and stone-set membership (`(pos + nextJump) in stoneSet`), eliminating explicit index-bounds arithmetic. Third, `pos == stones.last()` integrates the termination condition directly into the boolean disjunction of the recurrence. Finally, `data class State(val pos: Int, val k: Int)` provides structural equality and hashing for the memoization table, following the same value-object pattern used in [17.4](../ch17-advanced-graphs/travelling-salesman-held-karp.md). Together, these idioms replace the nested outer-stone and inner-jump loops of the iterative formulation with the recurrence itself.
 
-- **`(k - 1..k + 1).any { ... }`** — the three candidate jump lengths (`k-1, k, k+1`) are a *range expression*, not a loop. `any` short-circuits on the first successful jump.
-- **`isValidJump` as a named lambda-expression** — `nextJump > 0 && (pos + nextJump) in stoneSet`; the stone-set membership IS the boundary check (no bounds arithmetic).
-- **`pos == stones.last()`** — the base case is a boolean OR'd into the recurrence, not a separate branch.
-- **`data class State`** — `(pos, k)` hashed by the map; the [17.4](../ch17-advanced-graphs/travelling-salesman-held-karp.md) state-value idiom.
-
-The imperative version's two loops (outer stones, inner jumps) are gone — the recurrence is the whole file.
-
-
-## Dry run
+## Dry Run
 
 **Input:** `stones = [0, 1, 3, 5, 6, 8, 12, 17]`. Bottom-up propagation:
 
 ```
 init:       stoneMap[0] = {0}
-stone 0:    k=0 -> steps 1 -> land on 1    => stoneMap[1] = {1}
-stone 1:    k=1 -> steps 1,2 -> land on 2?(no), 3  => stoneMap[3] = {2}
-stone 3:    k=2 -> steps 1,2,3 -> land on 4?(no),5,6 => stoneMap[5]={2}, stoneMap[6]={3}
-stone 5:    k=2 -> steps 1,2,3 -> land on 6,7?(no),8 => stoneMap[6]={3,2}, stoneMap[8]={3}
-stone 6:    k=3 -> steps 2,3,4 -> land on 8,9?(no),10? => stoneMap[8]={3,2}
-            k=2 -> steps 1,2,3 -> land on 7,8,9 -> stoneMap[8]={3,2} (2 already there)
-stone 8:    k=3 -> steps 2,3,4 -> land on 10?,11?,12 => stoneMap[12]={4}
-            k=2 -> steps 1,2,3 -> land on 9,10,11 -> nothing new
-stone 12:   k=4 -> steps 3,4,5 -> land on 15?,16?,17 => stoneMap[17]={5}  ✓
-stone 17:   stoneMap[17] = {5} non-empty -> true ✓
+stone 0:    k=0 -> step 1 -> land on 1             => stoneMap[1] = {1}
+stone 1:    k=1 -> steps 1, 2 -> land on 3         => stoneMap[3] = {2}
+stone 3:    k=2 -> steps 1, 2, 3 -> land on 5, 6   => stoneMap[5] = {2}, stoneMap[6] = {3}
+stone 5:    k=2 -> steps 1, 2, 3 -> land on 6, 8   => stoneMap[6] = {3, 2}, stoneMap[8] = {3}
+stone 6:    k=3 -> steps 2, 3, 4 -> land on 8      => stoneMap[8] = {3, 2}
+            k=2 -> steps 1, 2, 3 -> land on 8      => stoneMap[8] = {3, 2} (unchanged)
+stone 8:    k=3 -> steps 2, 3, 4 -> land on 12     => stoneMap[12] = {4}
+            k=2 -> steps 1, 2, 3 -> no stones
+stone 12:   k=4 -> steps 3, 4, 5 -> land on 17     => stoneMap[17] = {5}
+stone 17:   stoneMap[17] = {5} is non-empty -> true
 ```
 
-The answer emerges from watching a single jump size thread through the stones: 0→1 (k=1), 1→3 (k=2), 3→5 (k=2), 5→8 (k=3), 8→12 (k=4), 12→17 (k=5). Note stone 6 gets *two* jumps ({2, 3}) — the set is essential, because the k=3 arrival is what later enables the 8→12 jump.
+Tracing backwards from stone 17 reveals a valid crossing: $0 \to 1$ ($k=1$), $1 \to 3$ ($k=2$), $3 \to 5$ ($k=2$), $5 \to 8$ ($k=3$), $8 \to 12$ ($k=4$), and $12 \to 17$ ($k=5$). Stone 6 receives two distinct arrival jumps, $\{2, 3\}$, demonstrating why a set is required: retaining $k = 3$ at stone 8 is what makes the subsequent jump of length 4 from stone 8 to stone 12 possible.
 
-**Why the O(1) stone lookup matters:** positions are sparse (gaps of any size), so `stoneMap.containsKey` avoids scanning. Without it, "is there a stone at p+step" would be $O(n)$ per probe.
+Because stone positions are sparse and can span up to $2^{31} - 1$, $O(1)$ hash-table membership testing via `stoneMap.containsKey` is essential. Without a hash map or binary search, verifying whether a stone exists at `p + step` would incur $O(n)$ work per probe, inflating the overall runtime to $O(n^3)$.
 
 ## Complexity
 
-**Time.** Each stone holds up to $O(n)$ jumps; each jump spawns 3 probes:
+**Time.** Each of the $n$ stones can accumulate at most $O(n)$ distinct arrival jump sizes, and each `(stone, jump)` pair generates at most three candidate probes:
 
 $$
-T(n) = O(n^2) \quad \text{(each (stone, jump) pair processed once)}
+T(n) = O(n^2) \quad \text{(each reachable (stone, jump) pair is processed once)}
 $$
 
-**Space.** The map holds one set per stone: $O(n^2)$ worst case.
+**Space.** In the worst case, storing one set of up to $O(n)$ jump lengths per stone requires $O(n^2)$ memory.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **House Robber / classic jump games** — different constraints, no jump-size memory; those are simpler 1D DPs. The *memory of the last jump* is what makes this state 2D.
-- **Interview follow-up:** "Why can't we use a boolean reachable[] array?" Because `reachable[p]` doesn't record *how* you arrived; the next jump depends on the arrival jump. Two arrivals with different `k` have different futures — the set IS the state.
-- **Interview follow-up:** "Can the top-down version skip the memo and still work?" Only for tiny inputs; without memoization `solve(pos, k)` is exponential (each call branches 3 ways and the same `(pos, k)` recurs across many paths). The memo is what makes it $O(n^2)$.
+- **House Robber and classic jump games:** Problems without jump-size memory reduce to one-dimensional dynamic programming or greedy scans. The dependence on the previous jump length is what elevates Frog Jump to a two-dimensional state space.
+- **Insufficiency of a boolean `reachable[]` array:** A boolean array records only whether a stone can be reached, discarding *how* the frog arrived. Because the permitted next jumps depend on the arrival jump size $k$, two paths arriving at the same stone with different values of $k$ induce distinct reachable subtrees. The set of arrival jump lengths is therefore the minimal sufficient state per stone.
+- **Necessity of memoization in the top-down formulation:** Without memoization, `solve(pos, k)` branches up to three ways at every step and repeatedly recomputes overlapping `(pos, k)` subproblems along different paths, degrading to exponential time. Caching `(pos, k)` outcomes bounds the number of unique recursive evaluations to $O(n^2)$.

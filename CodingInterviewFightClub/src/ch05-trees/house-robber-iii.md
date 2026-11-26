@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Max loot from a binary tree of houses — no two **directly connected** (parent-child) houses can both be robbed.
+Given a binary tree where each node stores a non-negative integer value representing the amount of money in a house, compute the maximum total amount that can be robbed without robbing any two **directly connected** (parent-child) nodes.
 
-- Constraints: n ≤ 10⁴.
+- Constraints: $0 \le n \le 10^4$.
 
 ## Examples
 
@@ -16,9 +16,49 @@ Input:  root = [3,2,3,null,3,null,1]   -> Output: 7   (3 + 3 + 1)
 Input:  root = [3,4,5,1,3,null,1]      -> Output: 9   (4 + 5)
 ```
 
-## Intuition — each node reports (rob me, skip me)
+<figure>
+<img src="../figures/ch05_house_robber_iii.svg" alt="House Robber III diagram"/>
+</figure>
 
-Post-order returns a pair: `[robHere, skipHere]`. `robHere = val + skip(left) + skip(right)`; `skipHere = max(both) + max(both)`:
+## Intuition: Post-Order Two-State Dynamic Programming
+
+A direct top-down recursion `rob(u)` compares taking `u` plus its four grandchildren against skipping `u` and taking its two children. Because `rob(u)` invokes both `rob(u.left)` and `rob(u.left.left)` (as well as `rob(u.left.right)`), the same grandchild subtrees are evaluated repeatedly across overlapping call paths, resulting in exponential time complexity $\Omega(2^h)$ on a tree of height $h$. Adding a memoization hash map over node pointers restores linear time at the cost of per-node hashing overhead and $O(n)$ extra heap memory.
+
+The problem computes the maximum-weight independent set of a rooted binary tree. For any subtree rooted at $u$, every constraint imposed on $u$'s parent depends solely on whether $u$ is included or excluded. Defining the two-component post-order state $\text{dp}(u) = (\text{rob}(u),\, \text{skip}(u))$ yields the exact recurrence:
+
+$$
+\text{rob}(u) = u.\text{val} + \text{skip}(\text{left}(u)) + \text{skip}(\text{right}(u))
+$$
+
+$$
+\text{skip}(u) = \max\bigl(\text{rob}(\text{left}(u)),\, \text{skip}(\text{left}(u))\bigr) + \max\bigl(\text{rob}(\text{right}(u)),\, \text{skip}(\text{right}(u))\bigr)
+$$
+
+with base case $\text{dp}(\text{null}) = (0, 0)$. Because each parent consumes both components from each child once during a post-order traversal, no subproblem is recomputed and no memoization map is required.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Returning the pair `[robHere, skipHere]` from every post-order call lifts the include-or-exclude recurrence of [2.4](../ch02-dynamic-programming/house-robber.md) from a linear array to a binary tree. Robbing `node` forces both children into their `skip` state (`left[1]` and `right[1]`), whereas skipping `node` decouples both subtrees so each child independently takes `max(rob, skip)`.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Assuming that skipping `node` forces both children to be robbed (`skipHere = left[0] + right[0]`) is incorrect. On a tree containing two consecutive low-value levels such as `[4,1,null,2,null,3]`, the optimal independent set selects `4` and `3` while skipping two adjacent nodes (`1` and `2`). Computing `skipHere = maxOf(left[0], left[1]) + maxOf(right[0], right[1])` preserves the option to skip a child even when its parent is skipped.
+
+</div>
+
+The table below traces the post-order state progression on `root = [3,2,3,null,3,null,1]`:
+
+| Step | Node Visited (Post-Order) | Left State `(rob, skip)` | Right State `(rob, skip)` | `robHere` | `skipHere` | Returned Pair |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `3` (right child of `2`) | `(0, 0)` | `(0, 0)` | `3 + 0 + 0 = 3` | `0 + 0 = 0` | `(3, 0)` |
+| 2 | `2` (left child of root) | `(0, 0)` | `(3, 0)` | `2 + 0 + 0 = 2` | `0 + max(3, 0) = 3` | `(2, 3)` |
+| 3 | `1` (right child of `3`) | `(0, 0)` | `(0, 0)` | `1 + 0 + 0 = 1` | `0 + 0 = 0` | `(1, 0)` |
+| 4 | `3` (right child of root) | `(0, 0)` | `(1, 0)` | `3 + 0 + 0 = 3` | `0 + max(1, 0) = 1` | `(3, 1)` |
+| 5 | `3` (root) | `(2, 3)` | `(3, 1)` | `3 + 3 + 1 = 7` | `max(2, 3) + max(3, 1) = 6` | `(7, 6)` |
 
 ```kotlin
 fun dfs(node: TreeNode?): IntArray {
@@ -35,13 +75,13 @@ fun dfs(node: TreeNode?): IntArray {
 return maxOf(dfs(root)[0], dfs(root)[1])
 ```
 
-**Why the two-state return?** The parent's decision needs *both* options per child — robbing the parent forbids children (skip), skipping allows either. The [2.4](../ch02-dynamic-programming/house-robber.md) include/exclude DP, lifted onto a tree.
+**Why a two-state return is required.** The decision at a parent depends on both options for each child: robbing the parent forces both children to be skipped, whereas skipping the parent allows each child independently to take its better option. This extends the include-or-exclude recurrence from [2.4](../ch02-dynamic-programming/house-robber.md) from a linear array to a binary tree.
 
-## Approach 1 — Memoized DFS over node+state
+## Approach 1: Memoized Depth-First Search Over Node and State
 
-`rob(node, canRob)` memo: also correct.
+A top-down recursion `rob(node, canRob)` with a memoization map over `(node, canRob)` pairs achieves the same asymptotic time complexity, at the cost of hash map overhead.
 
-## Approach 2 — Post-order pair DP (the repo's version, optimal)
+## Approach 2: Post-Order Pair Dynamic Programming (Optimal)
 
 ```kotlin
 class HouseRobber3 {
@@ -144,34 +184,64 @@ def rob(root: Optional["TreeNode"]) -> int:
 ```
 
 ```rust
-use std::rc::Rc;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+pub struct Node {
+    pub val: i32,
+    pub left: Option<NodeIndex>,
+    pub right: Option<NodeIndex>,
+}
+
+pub fn rob(nodes: &[Node], root: Option<NodeIndex>) -> i32 {
+    fn dfs(nodes: &[Node], idx: Option<NodeIndex>) -> (i32, i32) {
+        let Some(i) = idx else {
+            return (0, 0);
+        };
+
+        let left = dfs(nodes, nodes[i].left);
+        let right = dfs(nodes, nodes[i].right);
+
+        let rob_here = nodes[i].val + left.1 + right.1;
+        let skip_here = left.0.max(left.1) + right.0.max(right.1);
+        (rob_here, skip_here)
+    }
+
+    let (rob_root, skip_root) = dfs(nodes, root);
+    rob_root.max(skip_root)
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
+use std::rc::Rc;
 
 impl Solution {
     /// @param root tree root
     /// @return     max loot
     pub fn rob(root: Option<Rc<RefCell<TreeNode>>>) -> i32 {
         fn dfs(node: Option<Rc<RefCell<TreeNode>>>) -> (i32, i32) {
-            match node {
-                None => (0, 0),
-                Some(n) => {
-                    let left = dfs(n.borrow().left.clone());
-                    let right = dfs(n.borrow().right.clone());
+            let Some(n) = node else {
+                return (0, 0);
+            };
+            let n = n.borrow();
 
-                    let rob = n.borrow().val + left.1 + right.1;
-                    let skip = left.0.max(left.1) + right.0.max(right.1);
-                    (rob, skip)
-                }
-            }
+            let left = dfs(n.left.clone());
+            let right = dfs(n.right.clone());
+
+            let rob_here = n.val + left.1 + right.1;
+            let skip_here = left.0.max(left.1) + right.0.max(right.1);
+            (rob_here, skip_here)
         }
 
-        let (rob, skip) = dfs(root);
-        rob.max(skip)
+        let (rob_root, skip_root) = dfs(root);
+        rob_root.max(skip_root)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `root = [3,2,3,null,3,null,1]`.
 
@@ -185,20 +255,20 @@ Output: max(7, 6) = 7 ✓
 
 ## Complexity
 
-**Time.** Each node once:
+**Time.** Each node is visited once in post-order:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion:
+**Space.** The recursion stack depth equals the tree height $h$:
 
 $$
 S(n) = O(h)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **House Robber** ([2.4](../ch02-dynamic-programming/house-robber.md)) — the array ancestor of this tree DP.
-- **Binary Tree Maximum Path Sum** ([5.4](binary-tree-maximum-path-sum.md)) — the post-order pair-return discipline shared.
-- **Interview follow-up:** "Why two values per node?" The parent needs both "if I rob, the child must skip" and "if I skip, the child is free" — one number can't express both. The pair is the complete interface between levels.
+- **House Robber** ([2.4](../ch02-dynamic-programming/house-robber.md)): the linear-array predecessor of this tree dynamic programming formulation.
+- **Binary Tree Maximum Path Sum** ([5.4](binary-tree-maximum-path-sum.md)): shares the post-order structured-return discipline across tree levels.
+- **Interview follow-up:** "Why return two values per node?" A parent requires two distinct quantities from each child: the best result when the child is excluded (needed if the parent is robbed) and the unconstrained best result (needed if the parent is skipped). A single scalar cannot encode both constraints simultaneously, so the pair forms the minimal complete interface between adjacent levels.

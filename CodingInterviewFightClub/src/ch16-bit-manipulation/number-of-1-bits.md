@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Return the **number of set bits** (the Hamming weight / popcount) of an unsigned integer `n`.
+Return the **number of set bits** (the Hamming weight or population count) of an unsigned 32-bit integer `n`.
 
 - Constraints: `n` is a 32-bit unsigned integer.
 
@@ -16,23 +16,54 @@ Input:  n = 11  (binary 1011)   -> Output: 3
 Input:  n = 128 (10000000)      -> Output: 1
 ```
 
-## Intuition — each `n & (n-1)` removes exactly one set bit
+<figure>
+<img src="../figures/ch16_number_of_1_bits.svg" alt="Number Of 1 Bits diagram"/>
+</figure>
 
-The identity:
+## Intuition: Clearing the Lowest Set Bit
 
-> `n & (n - 1)` clears the **lowest set bit** of `n`, leaving everything else intact.
+### Why the Baseline Fails
 
-So counting set bits is: repeatedly apply `n = n and (n - 1)` and count — the loop runs *exactly* `popcount(n)` times, not 32 times. Example: `12 = 1100` → `1100 & 1011 = 1000` (one bit cleared) → `1000 & 0111 = 0` — two iterations for two set bits.
+A fixed 32-bit scan tests `(n ushr i) and 1` for every index $i \in [0, 31]$. Although 32 iterations represent constant work on a 32-bit word, this baseline inspects every zero position identically to every set bit. For sparse bitmasks (such as $n = 2^{30}$, which contains one set bit and thirty-one zero bits), 31 of the 32 iterations perform redundant work without advancing the count.
 
-**Why does `n-1` work?** Subtracting 1 borrows through the trailing zeros and flips the lowest set bit to 0 (and the zeros below it to 1). AND-ing with the original keeps the higher bits, zeros out the flipped region — net effect: the lowest set bit disappears.
+### The Structural Invariant
 
-**The naive alternative** — check all 32 bits with `(n shr i) and 1` — is fine but always runs 32 times; the identity version runs only as many times as there are set bits. Both are O(32); the identity is the one interviews expect you to know.
+The central identity for counting set bits is:
 
-## Approach 1 — Check every bit (O(32))
+> `n & (n - 1)` clears the **lowest set bit** of `n`, leaving all higher bits intact.
 
-Loop 32 times, `count += n and 1; n ushr= 1`. Simple, constant-time, never faster than needed.
+Subtracting 1 from a nonzero binary integer borrows across all trailing zeros until it reaches the rightmost 1-bit at position $k$. That borrow flips bit $k$ from 1 to 0 and flips every trailing zero at positions $0 \dots k - 1$ from 0 to 1, while all bits at positions above $k$ remain untouched. Taking the bitwise AND of `n` and `n - 1` preserves every bit above position $k$ and zeros out position $k$ together with all lower positions.
 
-## Approach 2 — `n & (n-1)` counting (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Repeatedly assigning `n = n & (n - 1)` eliminates exactly one set bit per iteration. The loop terminates in $\text{popcount}(n)$ iterations rather than a fixed 32 iterations, skipping every zero bit in constant hardware time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+In languages with signed 32-bit integers (such as Java and Kotlin), an unsigned 32-bit value with bit 31 set appears negative when stored in an `Int`. Using `n != 0` instead of `n > 0` ensures correct termination when the most significant bit is 1, because two's complement subtraction `n - 1` still clears the lowest set bit across the full 32-bit pattern.
+
+</div>
+
+### Intermediate State Progression (`n = 11`, binary `1011`)
+
+| Iteration | `n` (binary) | `n - 1` (binary) | `n & (n - 1)` (binary) | Cleared Bit Position | `count` |
+|-----------|--------------|------------------|------------------------|----------------------|---------|
+| Start | `1011` (11) | - | - | - | 0 |
+| 1 | `1011` (11) | `1010` (10) | `1010` (10) | bit 0 | 1 |
+| 2 | `1010` (10) | `1001` (9) | `1000` (8) | bit 1 | 2 |
+| 3 | `1000` (8) | `0111` (7) | `0000` (0) | bit 3 | 3 |
+
+Notice that bit 2 (a zero bit) is never inspected; the loop executes 3 iterations for 3 set bits and halts immediately when `n` reaches 0.
+
+## Approach 1: Fixed 32-Bit Scan ($O(32)$)
+
+Iterate 32 times, executing `count += n and 1` and `n = n ushr 1`. This runs in constant time but always inspects every zero bit.
+
+## Approach 2: Brian Kernighan's `n & (n - 1)` Identity (Optimal)
 
 ```kotlin
 class NumberOfOneBits {
@@ -116,7 +147,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Step-by-Step Analysis
 
 ```kotlin
 var number = n
@@ -128,14 +159,14 @@ while (number > 0) {
 return count
 ```
 
-- **`number` is a working copy** — we don't want to destroy the caller's `n`, so we mutate a local.
-- **The loop condition `number > 0` is the whole efficiency story.** Each iteration *removes exactly one set bit*, so the loop runs once per set bit — never a fixed 32 times. If the number is sparse (say `1000₂`), the loop runs once and stops.
-- **`number and (number - 1)` is the surgical strike.** Subtracting 1 turns the lowest set bit into 0 (borrowing through the zeros below it); AND-ing with the original keeps everything above that bit intact and zeroes out the flipped region. Net effect: exactly one set bit disappears, nothing else moves. `1011₂ & 1010₂ = 1010₂` — the low 1 is gone, the upper `10` is untouched.
-- **`count++` records the removal.** Since every removal corresponds to one set bit that used to be there, `count` at the end *is* the popcount. The loop count equals the answer — that's the elegant part worth saying out loud in an interview.
+- **Local working copy (`number`):** Mutating a local copy avoids modifying the parameter.
+- **Termination condition (`number > 0`):** Each iteration removes one set bit, so the loop executes once per set bit rather than 32 times. For a sparse value such as $1000_2$, the loop executes once and terminates.
+- **Bit clearing (`number and (number - 1)`):** Subtracting 1 clears the lowest set bit and sets all lower zeros to 1; applying bitwise AND with the original value preserves all higher bits and clears the flipped suffix. For example, $1011_2 \mathbin{\&} 1010_2 = 1010_2$, leaving the upper bits intact.
+- **Counter update (`count++`):** Because each iteration removes one set bit, the final iteration count equals the Hamming weight.
 
-Trace `n = 11 = 1011₂`: remove low bit → `1010₂` (count 1) → `1000₂` (count 2) → `0000₂` (count 3) → loop exits. Three iterations, three set bits, done — the two zero bits were never even looked at.
+Tracing $n = 11 = 1011_2$: clearing the lowest set bit yields $1010_2$ (`count = 1`), then $1000_2$ (`count = 2`), and finally $0000_2$ (`count = 3`), after which the loop terminates without inspecting the zero bits.
 
-## Dry run
+## Dry Run
 
 **Input:** `n = 11` (binary `1011`).
 
@@ -147,25 +178,25 @@ n=1011 (11), count=0
 n=0 -> stop.  Output: 3 ✓
 ```
 
-Each iteration removes exactly one set bit — the loop ran 3 times for 3 set bits, never touching the two zero bits. That's the efficiency claim: $O(\text{set bits})$ iterations instead of a fixed 32.
+The loop executes 3 iterations for 3 set bits and skips all zero bits, achieving $O(\text{set bits})$ work rather than a fixed 32 iterations.
 
 ## Complexity
 
-**Time.** One iteration per set bit (≤ 32):
+**Time.** One iteration per set bit (at most 32 for a 32-bit word):
 
 $$
 T(n) = O(\text{popcount}(n)) \subseteq O(1)
 $$
 
-**Space.** Two variables:
+**Space.** Two scalar variables:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Counting Bits** — popcount for *all* numbers 0..n: the DP `dp[i] = dp[i shr 1] + (i and 1)` reuses this per number.
-- **Reverse Bits** ([16.2](reverse-bits.md)) — the same bit-level toolbox in rebuild mode.
-- **Power Of Two** — `n > 0 && n and (n-1) == 0`: popcount == 1, the identity as a boolean.
-- **Interview follow-up:** "Why not just count with a 32-iteration loop?" Both are O(32) worst case; the `n & (n-1)` version's loop count equals the *answer*, which is both faster on sparse numbers and the "known identity" signal. If you can quote the identity, you've shown fluency — that's the depth bar for bit problems.
+- **Counting Bits:** Computes the population count for all integers in $[0, n]$ using the dynamic programming recurrence `dp[i] = dp[i shr 1] + (i and 1)`.
+- **Reverse Bits** ([16.2](reverse-bits.md)): Applies bitwise extraction and shifting to reconstruct a 32-bit word in reverse order.
+- **Power Of Two** ([16.13](power-of-two.md)): Uses `n > 0 && (n and (n - 1)) == 0` to test whether the population count equals 1 in constant time.
+- **Interview follow-up:** "Why prefer `n & (n - 1)` over a fixed 32-iteration loop?" Although both have an $O(32)$ worst-case bound, the `n & (n - 1)` loop runs strictly in proportion to the number of set bits, skipping all zero positions and demonstrating familiarity with standard bitwise identities.

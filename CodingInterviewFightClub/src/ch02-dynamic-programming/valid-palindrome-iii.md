@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Can `s` become a palindrome by deleting **at most k** chars?
+Given a string `s` of length $n$ and an integer `k`, determine whether `s` can be transformed into a palindrome by deleting **at most `k`** characters.
 
-- Constraints: n ≤ 1000.
+- Constraints: $n \le 1000$.
 
 ## Examples
 
@@ -16,9 +16,47 @@ Input:  s = "abcdeca", k = 2   -> Output: true
 Input:  s = "abbababa", k = 1  -> Output: true
 ```
 
-## Intuition — deleting ≤ k ⟺ the LPS length ≥ n − k
+<figure>
+<img src="../figures/ch02_valid_palindrome_iii.svg" alt="Valid Palindrome III diagram"/>
+</figure>
 
-The chars *kept* must form a palindrome — the maximum kept is the **longest palindromic subsequence**. If `LPS >= n - k`, deletions ≤ k suffice:
+## Intuition: Deleting at Most `k` Characters Is Equivalent to $\text{LPS}(s) \ge n - k$
+
+Testing every subset of at most $k$ character deletions requires evaluating $\sum_{d=0}^{k} \binom{n}{d}$ candidate strings, which scales exponentially up to $O(n \cdot 2^n)$ when $k = \Theta(n)$. Extending the two-pointer approach of Valid Palindrome II ([9.24](../ch09-strings/valid-palindrome-ii.md)) directly also degrades without memoization: at each mismatch `s[l] != s[r]`, branching on deleting either `s[l]` or `s[r]` generates a binary recursion tree of depth $k$ with $O(2^k)$ paths. Furthermore, greedily deleting whichever mismatched character appears fewer times or farther from a match fails, as seen on `s = "abacdefgfed"` with `k = 4`, where preserving the early `'a'` pair blocks the 7-character palindrome `"defgfed"`.
+
+A direct dual reformulation eliminates the deletion budget $k$ from the dynamic programming state altogether. The characters *retained* after performing $d \le k$ deletions must form a palindromic subsequence of length $n - d$. Because maximizing the number of retained characters simultaneously minimizes the number of deleted characters, the minimum deletions required to transform `s` into a palindrome equals $n - \text{LPS}(s)$, where $\text{LPS}(s)$ is the length of the **longest palindromic subsequence** ([2.35](longest-palindromic-subsequence.md)). Consequently, at most `k` deletions suffice if and only if:
+
+$$
+\text{LPS}(s) \ge n - k
+$$
+
+Define `dp[i][j]` as the LPS length of the interval `s[i..j]`. Matching endpoints (`s[i] == s[j]`) contribute `2 + dp[i + 1][j - 1]`, while mismatched endpoints take `max(dp[i + 1][j], dp[i][j - 1])`. Tabulating by increasing interval length `len = 1 .. n` fills the upper triangle cleanly from the main diagonal (`dp[i][i] = 1`) toward the top-right corner `dp[0][n - 1]`. On `s = "abcdeca"` ($n = 7$, $k = 2$), the table progresses as follows:
+
+| Interval Length `len` | Key Evaluated Intervals `(i, j)` | Endpoint Comparison | Resulting `dp[i][j]` |
+| :---: | :--- | :--- | :---: |
+| 1 | `(0,0) .. (6,6)` | base case | all `1` |
+| 2 | `(0,1) .. (5,6)` | all adjacent pairs differ | all `1` |
+| 3 | `(2,4)` `"cde"`, `(3,5)` `"dec"`, `(4,6)` `"eca"` | no matching endpoints | all `1` |
+| 4 | `(2,5)` `"cdec"` | `s[2]=='c' == s[5]` -> `2 + dp[3][4]` | `3` (`"cdc"`) |
+| 5 | `(1,5)` `"bcdec"`, `(2,6)` `"cdeca"` | mismatch -> `max(..., dp[2][5])` | `3` |
+| 6 | `(1,6)` `"bcdeca"` | mismatch -> `max(dp[2][6], dp[1][5])` | `3` |
+| 7 | `(0,6)` `"abcdeca"` | `s[0]=='a' == s[6]` -> `2 + dp[1][5]` | **5** (`"acdca"`) |
+
+Because `dp[0][6] = 5 >= 7 - 2 = 5`, deleting two characters (`'b'` and `'e'`) yields the valid palindrome `"acdca"`, so the predicate evaluates to `true`.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Eliminating the budget parameter <code>k</code> from the DP state reduces a three-dimensional state space <code>(i, j, k)</code> of size $O(n^2 k)$ to a two-dimensional interval state <code>(i, j)</code> of size $O(n^2)$. Computing the minimum required deletions $n - \text{LPS}(s)$ once answers the decision query for any threshold $k$ in $O(1)$ time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Three edge cases warrant verification: when <code>length &lt;= 1</code>, the slice is already palindromic and returns <code>length</code>; when <code>k &gt;= n - 1</code>, deleting all but one character always produces a length-1 palindrome and satisfies $\text{LPS}(s) \ge 1 \ge n - k$; and in top-down memoization, every computed result must be written back to <code>dp[start][end]</code> before returning so overlapping intervals are evaluated once rather than recomputed exponentially.
+
+</div>
 
 ```kotlin
 val dp = Array(n) { IntArray(n) { 0 } }
@@ -35,9 +73,9 @@ fun lps(start: Int, length: Int): Int {
 return lps(0, n) >= n - k
 ```
 
-**Why the [9.5](../ch09-strings/longest-palindromic-substring.md) memo shape?** The LPS recurrence: matching ends extend by 2; otherwise take the better of dropping either end. The memo on `(start, length)` makes it O(n²) — the [2.3](longest-common-subsequence.md) DP's palindrome twin.
+**Why does this share the interval DP structure of Longest Palindromic Substring ([9.5](../ch09-strings/longest-palindromic-substring.md))?** When the two endpoints of an interval match, both characters extend the interior palindrome by $2$; otherwise, the optimal subsequence drops either the left or the right endpoint. Caching on `(start, end)` yields an $O(n^2)$ algorithm that mirrors Longest Common Subsequence ([2.3](longest-common-subsequence.md)) applied to `s` and its reverse.
 
-## Approach 1 — LPS memo (the repo's version, optimal)
+## Approach 1: LPS dynamic programming (reference implementation, optimal)
 
 ```kotlin
 class ValidPalindrome_III {
@@ -149,16 +187,20 @@ impl Solution {
     /// @param k max deletions
     /// @return  true iff k deletions can make it a palindrome
     pub fn is_valid_palindrome(s: String, k: i32) -> bool {
-        let bytes: Vec<char> = s.chars().collect();
-        let n = bytes.len();
+        let chars: Vec<char> = s.chars().collect();
+        let n = chars.len();
         let mut dp = vec![vec![0; n]; n];
 
         for length in 1..=n {
             for i in 0..=(n - length) {
                 let j = i + length - 1;
-                dp[i][j] = if length == 1 { 1 }
-                    else if bytes[i] == bytes[j] { 2 + dp[i + 1][j - 1] }
-                    else { dp[i + 1][j].max(dp[i][j - 1]) };
+                dp[i][j] = if length == 1 {
+                    1
+                } else if chars[i] == chars[j] {
+                    2 + dp[i + 1][j - 1]
+                } else {
+                    dp[i + 1][j].max(dp[i][j - 1])
+                };
             }
         }
         dp[0][n - 1] >= n as i32 - k
@@ -171,26 +213,26 @@ impl Solution {
 **Input:** `s = "abcdeca", k = 2`.
 
 ```
-LPS: "abcdeca" — the longest palindromic subsequence is "acdca"?  a-c-d-c-a: a(0),c(2),d(3),c(5),a(6) = 5.
+LPS of "abcdeca": "acdca" at indices a(0), c(2), d(3), c(5), a(6) -> length 5.
 n = 7.  7 - 5 = 2 <= k=2 -> true ✓  (delete b and e)
 ```
 
 ## Complexity
 
-**Time.** O(n²) table:
+**Time.** Filling the upper-triangular $n \times n$ interval table requires quadratic time:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** The table:
+**Space.** The 2-D DP table occupies quadratic space (reducible to $O(n)$ with rolling rows):
 
 $$
 S(n) = O(n^2)
 $$
 
-## Variants & follow-ups
+## Variants and follow-ups
 
-- **Valid Palindrome II** ([9.24](../ch09-strings/valid-palindrome-ii.md)) — the k=1 special case.
-- **Longest Palindromic Subsequence** — the LPS engine this page wraps.
-- **Interview follow-up:** "Why does LPS ≥ n−k decide it?" A palindrome needs some chars kept — keeping an LPS leaves exactly `n − LPS` deletions. If that's ≤ k the deletions fit; the LPS is the *maximum* keepable palindrome, so it's the best case.
+- **Valid Palindrome II** ([9.24](../ch09-strings/valid-palindrome-ii.md)): the $k = 1$ special case solvable in $O(n)$ time with two pointers.
+- **Longest Palindromic Subsequence**: the underlying interval recurrence wrapped by this decision problem.
+- **Follow-up question:** "Why does $\text{LPS}(s) \ge n - k$ decide the problem?" Retaining a palindromic subsequence of length $L$ requires deleting exactly $n - L$ characters. Because the LPS maximizes $L$, $n - \text{LPS}(s)$ is the minimum possible number of deletions needed to form a palindrome.

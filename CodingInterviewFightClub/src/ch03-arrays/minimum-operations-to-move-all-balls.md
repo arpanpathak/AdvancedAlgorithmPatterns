@@ -1,13 +1,13 @@
 # 3.50 Minimum Operations To Move All Balls To Each Box
 
-> **Source**: [`src/main/kotlin/array/prefixsum/Minimum NumberofOperationstoMoveAllBallstoEachBox.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/prefixsum/Minimum%20NumberofOperationstoMoveAllBallstoEachBox.kt)
-> **Pattern**: two-pass running cost · **Core page**
+> **Source:** [`src/main/kotlin/array/prefixsum/Minimum NumberofOperationstoMoveAllBallstoEachBox.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/prefixsum/Minimum%20NumberofOperationstoMoveAllBallstoEachBox.kt)
+> **Pattern:** two-pass running cost · **Core page**
 
 ## The Problem
 
-For each box, the total moves to bring every ball to it.
+Given a binary string `boxes` of length $n$, where `boxes[i] == '1'` indicates that box $i$ contains one ball and `boxes[i] == '0'` indicates an empty box, return an integer array `answer` of length $n$ such that `answer[i]` equals the minimum number of adjacent moves required to gather all balls into box $i$.
 
-- Constraints: n ≤ 2000.
+- Constraints: $n \le 2000$.
 
 ## Examples
 
@@ -15,9 +15,21 @@ For each box, the total moves to bring every ball to it.
 Input:  boxes = "110"   -> Output: [1,1,3]
 ```
 
-## Intuition — accumulate costs from the left, then the right
+<figure>
+<img src="../figures/ch03_minimum_operations_to_move_all_balls.svg" alt="Minimum Operations To Move All Balls To Each Box diagram"/>
+</figure>
 
-A left-to-right pass computes the cost of balls *to the left*; the mirrored pass adds the right side:
+## Intuition: Prefix and Suffix Running Costs
+
+Computing `answer[i]` directly by summing $|i - j|$ across every box $j$ containing a ball requires $O(n)$ work per target box, resulting in $O(n^2)$ total time. That quadratic baseline repeatedly recomputes nearly identical distance sums for adjacent boxes.
+
+Splitting the absolute-value sum at index $i$ separates the contributions of balls strictly to the left of $i$ from those strictly to the right of $i$:
+
+$$
+\text{answer}[i] = \sum_{\substack{j < i \\ \text{boxes}[j] = \text{'1'}}} (i - j) + \sum_{\substack{j > i \\ \text{boxes}[j] = \text{'1'}}} (j - i)
+$$
+
+Consider how the left sum evolves as the target index advances from $i$ to $i + 1$. Let `leftCount` denote the cumulative number of balls in `boxes[0..i]` and `leftMoves` denote the cumulative moves required to bring all balls strictly to the left of the current index to that index. After adding `leftMoves` to `result[i]`, box $i$ is incorporated into `leftCount` if `boxes[i] == '1'`. Advancing one position rightward to $i + 1$ increases the travel distance of every ball at or to the left of $i$ by exactly `1`, so the prefix cost updates in $O(1)$ time via `leftMoves += leftCount`. A symmetric right-to-left sweep with `rightCount` and `rightMoves` accumulates the second summation into `result[i]`, completing all $n$ answers in two linear passes.
 
 ```kotlin
 val n = boxes.length
@@ -39,7 +51,34 @@ for (i in n - 1 downTo 0) {
 return result
 ```
 
-## Approach 1 — Two-pass running cost (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Advancing the target index by one box increases the travel distance of every ball already passed by exactly <code>1</code>. Updating <code>moves += count</code> shifts the entire running prefix or suffix distance sum in $O(1)$ time per box, reducing the total complexity from $O(n^2)$ to $O(n)$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Within each pass, the three statements must execute in strict order: first accumulate <code>result[i] += moves</code> (charging only balls strictly preceding index <code>i</code>), then increment <code>count</code> if <code>boxes[i] == '1'</code>, and finally advance <code>moves += count</code> for the next index. Incrementing <code>count</code> or <code>moves</code> before updating <code>result[i]</code> would falsely charge a ball at box <code>i</code> a distance of <code>1</code> to reach its own box. For an all-zero string or a single box (<code>n = 1</code>), both passes add <code>0</code> to every entry.
+
+</div>
+
+### State Progression Trace
+
+Consider `boxes = "110"`, initialized with `result = [0, 0, 0]`:
+
+| Pass | `i` | `boxes[i]` | `moves` Added to `result[i]` | `result` After Add | `count` After Check | `moves` After Step |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
+| Left -> Right | `0` | `'1'` | `0` | `[0, 0, 0]` | `1` | `1` |
+| Left -> Right | `1` | `'1'` | `1` | `[0, 1, 0]` | `2` | `3` |
+| Left -> Right | `2` | `'0'` | `3` | `[0, 1, 3]` | `2` | `5` |
+| Right -> Left | `2` | `'0'` | `0` | `[0, 1, 3]` | `0` | `0` |
+| Right -> Left | `1` | `'1'` | `0` | `[0, 1, 3]` | `1` | `1` |
+| Right -> Left | `0` | `'1'` | `1` | `[1, 1, 3]` | `2` | `3` |
+
+## Approach 1: Two-Pass Running Cost (Reference Implementation, Optimal)
 
 ```kotlin
 class MinimumNumberofOperationstoMoveAllBallstoEachBox {
@@ -184,7 +223,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `boxes = "110"`.
 
@@ -197,18 +236,18 @@ right pass: i=2: +0.  count 0? boxes[2]='0'.  moves 0.  i=1: +0.  count 1.  move
 
 ## Complexity
 
-**Time.** Two passes:
+**Time.** Two linear passes over the string compute all prefix and suffix contributions:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The result:
+**Space.** The output array occupies $O(n)$ space, while auxiliary scalar state is $O(1)$:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why does `moves += count` accumulate correctly?" Moving right, each new left-ball adds one move per step for *every* subsequent box — the running count's increment is the total added distance.
+- **Interview follow-up:** "Why does `moves += count` accumulate the exact distance?" Advancing one position to the right increases the travel distance of every ball located at or to the left of the current index by exactly one step. Adding `count` to `moves` therefore shifts the entire prefix sum of distances forward by one box in constant time.

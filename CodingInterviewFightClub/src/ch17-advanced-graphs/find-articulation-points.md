@@ -5,9 +5,9 @@
 
 ## The Problem
 
-All vertices whose removal **disconnects** the graph (articulation points / cut vertices).
+Given an undirected graph with `n` vertices and edge list `connections`, find all vertices whose removal **disconnects** the graph (articulation points, also called cut vertices).
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $n \le 10^5$.
 
 ## Examples
 
@@ -16,12 +16,22 @@ Input:  edges = [[0,1],[0,2],[1,2],[2,3],[3,4]]
 Output: {2, 3}   (removing 2 splits {0,1} from {3,4}; removing 3 splits 2's side)
 ```
 
-## Intuition — a vertex is a cut point iff a child can't climb above it
+<figure>
+<img src="../figures/ch17_find_articulation_points.svg" alt="Find Articulation Points diagram"/>
+</figure>
 
-The Tarjan DFS ([17.10](critical-connections-in-a-network.md) sibling) tracks `label` (discovery time) and `low` (earliest reachable label via back edges). A vertex `u` is an articulation point iff:
+## Intuition: Cut-Vertex Characterization via Low-Link Values
 
-- **root with ≥ 2 children** in the DFS tree — removing it disconnects its subtrees;
-- **non-root with a child `v` where `low[v] >= label[u]`** — `v`'s subtree can't reach anything above `u`; cutting `u` strands it.
+### Why the Baseline Fails
+
+Testing every vertex by deleting it and running BFS or DFS to count connected components takes $O(V \cdot (V + E))$ time. At $n = 10^5$, this quadratic scan becomes intractable.
+
+### The Structural Invariant
+
+Like Tarjan's bridge-finding traversal ([17.10](critical-connections-in-a-network.md)), a single depth-first search records a discovery timestamp `label[u]` and a low-link value `low[u]` (the smallest discovery timestamp reachable from the DFS subtree of `u` via tree edges and at most one back edge). A vertex `u` is an articulation point if and only if one of two structural conditions holds:
+
+- **Root rule (`parent == -1`):** `u` has at least two independent DFS-tree children, so removing `u` separates their subtrees (which cannot have cross edges in an undirected DFS).
+- **Non-root rule (`parent != -1`):** `u` has at least one DFS child `v` with `low[v] >= label[u]`, meaning the subtree of `v` cannot bypass `u` to reach any strict ancestor of `u`.
 
 ```kotlin
 fun dfs(u: Int, parent: Int) {
@@ -45,15 +55,36 @@ fun dfs(u: Int, parent: Int) {
 }
 ```
 
-**Why `low[v] >= label[u]` (vs `>` in bridges)?** A bridge needs `low[v] > label[u]` (the edge alone is the connection); an articulation point needs `low[v] >= label[u]` — the child reaches *at best* u itself. Removing u disconnects even if v can reach u.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why the special root rule?** The root has no `low`-comparison parent — it's a cut point iff its DFS tree has ≥ 2 children (one subtree can't reach another without the root).
+Whereas a bridge requires strict inequality (`low[v] > label[u]`), an articulation point requires non-strict inequality (`low[v] >= label[u]`): even if `v`'s subtree has a back edge reaching `u` itself, deleting `u` also destroys that back edge and disconnects `v`'s subtree from the rest of the graph.
 
-## Approach 1 — Remove-and-test each vertex (O(V·(V+E)))
+</div>
 
-For each vertex, remove and check connectivity: correct, cubic-ish.
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-## Approach 2 — Tarjan's low-link (the repo's version, optimal)
+Do not apply `low[v] >= label[u]` to the DFS root (`parent == -1`), because every child of the root trivially satisfies `low[v] >= 0 == label[root]` even when the root belongs to a cycle. Also update back edges with `label[v]` rather than `low[v]`, because `low[v]` can propagate through an articulation point that is being tested for removal.
+
+</div>
+
+### Intermediate State Progression (`edges = [[0,1], [0,2], [1,2], [2,3], [3,4]]`, Root `0`)
+
+| Step | DFS Event | `label` | `low` | Cut-Vertex Check |
+|------|-----------|---------|-------|------------------|
+| 1 | Visit `0 -> 1 -> 2` | `[0, 1, 2, -, -]` | `[0, 1, 2, -, -]` | tree edges |
+| 2 | Back edge `2 -> 0` | `[0, 1, 2, -, -]` | `[0, 1, 0, -, -]` | `low[2] = min(2, label[0]) = 0` |
+| 3 | Visit `2 -> 3 -> 4` | `[0, 1, 2, 3, 4]` | `[0, 1, 0, 3, 4]` | leaf `4` returns `low[4] = 4` |
+| 4 | Return `4 -> 3` | `[0, 1, 2, 3, 4]` | `[0, 1, 0, 3, 4]` | `low[4]=4 >= label[3]=3` -> cut vertex `3` |
+| 5 | Return `3 -> 2` | `[0, 1, 2, 3, 4]` | `[0, 1, 0, 3, 4]` | `low[3]=3 >= label[2]=2` -> cut vertex `2` |
+| 6 | Return `2 -> 1 -> 0` | `[0, 1, 2, 3, 4]` | `[0, 0, 0, 3, 4]` | `low[2]=0 < label[1]=1`; root `0` has `children=1` -> `{2, 3}` |
+
+## Approach 1: Vertex Removal and Connectivity Check ($O(V \cdot (V + E))$)
+
+Deleting each vertex in turn and verifying connectivity via BFS or DFS is straightforward but requires $O(V \cdot (V + E))$ time.
+
+## Approach 2: Tarjan's Low-Link DFS (Optimal)
 
 ```kotlin
 class FindArticulationPoints {
@@ -308,7 +339,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `edges = [[0,1],[0,2],[1,2],[2,3],[3,4]]`.
 
@@ -324,7 +355,7 @@ DFS from 0: label[0]=0, low[0]=0.  children: 1, 2
   0 has children {1, 2} -> but 0's dfs counted: children=2 -> root rule? parent == -1 -> cut {0, 2, 3}? 
 ```
 
-**Correction — the root rule applies only when the children are DFS-tree children that don't share a back edge:**
+**Root-child clarification:** The root rule counts DFS-tree children, not raw graph neighbors; if two neighbors are connected by an edge, the second is visited within the first child's subtree:
 
 ```
 The edge 1-2 is a back edge between 0's two children — they can reach each other without 0.
@@ -344,24 +375,24 @@ children of root 0 = 1 (only 1, since 2 was visited through 1) -> root NOT a cut
 Output: {2, 3} ✓
 ```
 
-The back edge 1–2 is what rescues vertex 0 and 1: 2's low drops to 0 (the root) through the back edge, so no child of 1 or 0 is stranded. The `low[v] >= label[u]` rule fires only for 2 (child 3 can't climb past it) and 3 (child 4 can't climb past it) — exactly the cut vertices.
+The edge `1–2` ensures that vertex 2 is discovered as a descendant of vertex 1, and its back edge to vertex 0 reduces `low[2]` and `low[1]` to 0. Consequently, neither vertex 0 nor vertex 1 disconnects the graph. The condition `low[v] >= label[u]` holds only for vertex 2 (via child 3) and vertex 3 (via child 4), yielding `{2, 3}`.
 
 ## Complexity
 
-**Time.** One DFS:
+**Time.** Single depth-first search:
 
 $$
 T(V, E) = O(V + E)
 $$
 
-**Space.** label/low + recursion:
+**Space.** Discovery, low-link arrays, and recursion stack:
 
 $$
 S(V, E) = O(V)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Critical Connections In A Network** ([17.10](critical-connections-in-a-network.md)) — the bridge twin (`>` vs `>=`, no root rule).
-- **Strongly Connected Components** ([6.7](../ch06-graphs/strongly-connected-components.md)) — Kosaraju/Tarjan's shared ancestry.
-- **Interview follow-up:** "Why `>=` for cut vertices but `>` for bridges?" A bridge separates its endpoints' sides — the child must not reach the parent *at all* (`low[v] > label[u]`). A cut vertex separates even if the child can reach *the vertex itself* — the subtree must climb above u (`low[v] >= label[u]`). The one-character difference is the whole distinction.
+- **Critical Connections In A Network** ([17.10](critical-connections-in-a-network.md)): The edge-connectivity counterpart using strict inequality (`>`) without a root exception.
+- **Strongly Connected Components** ([6.7](../ch06-graphs/strongly-connected-components.md)): Uses the same low-link formulation on directed graphs.
+- **Follow-up question:** *Why do articulation points require `>=` while bridges require `>`?* Removing a bridge leaves both endpoints in the graph, so any back edge to `u` preserves connectivity (`low[v] > label[u]`). Removing a vertex `u` also deletes all edges incident to `u`, so a child subtree must reach strictly above `u` to remain connected (`low[v] >= label[u]`).

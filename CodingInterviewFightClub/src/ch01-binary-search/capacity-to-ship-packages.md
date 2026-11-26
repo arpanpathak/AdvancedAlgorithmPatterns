@@ -5,11 +5,11 @@
 
 ## The Problem
 
-A conveyor belt ships packages **in order**. You are given `weights` — the weight of each package — and `days` — the number of days you have. Packages are loaded onto the ship in the given order, one day at a time, without reordering.
+A conveyor belt delivers packages **in a fixed order**. Given an array `weights` specifying the weight of each package and an integer `days` specifying the shipping deadline, packages must be loaded onto a vessel sequentially without reordering.
 
-The ship has a **capacity** `C` (total weight it can carry per day). Each day you must ship the *next* packages until adding one more would exceed `C`.
+The vessel has a daily weight **capacity** `C`. On each day, the next contiguous prefix of remaining packages is loaded until adding the subsequent package would cause the daily load to exceed `C`.
 
-Find the **minimum capacity** `C` that ships all packages within `days` days.
+The objective is to determine the **minimum capacity** `C` such that all packages can be shipped within `days` days.
 
 - Constraints: $1 \le n \le 5 \times 10^4$, $1 \le days \le n$, $1 \le weights[i] \le 500$.
 
@@ -32,12 +32,16 @@ Output: 6
 Explanation: day 1: 3+2 = 5, day 2: 2+4 = 6, day 3: 1+4 = 5 → 3 days with capacity 6.
 ```
 
-## Intuition — the Koko twin
+<figure>
+<img src="../figures/ch01_capacity_to_ship_packages.svg" alt="Capacity To Ship Packages Within D Days diagram"/>
+</figure>
 
-This is Koko ([1.1](koko-eating-bananas.md)) with different clothes:
+## Intuition: Binary Search on a Monotone Feasibility Predicate
 
-- The **answer range** is $[\max(weights), \sum(weights)]$. Capacity below the heaviest single package can *never* ship that package; capacity at the total sum ships everything in one day.
-- **Feasibility is monotone:** $P(C)$ = "all packages ship within `days` days at capacity $C$". Bigger capacity can only mean *fewer* days — you can always ship the same packages you could before, and possibly more per day. So $P$ is a false-prefix/true-suffix predicate:
+Testing every candidate capacity $C$ sequentially from $\max(\text{weights})$ to $\sum \text{weights}$ requires up to $2.5 \times 10^7$ linear scans over $5 \times 10^4$ packages, reaching $10^{12}$ operations in the worst case. This problem shares the exact structural skeleton of Koko Eating Bananas ([1.1](koko-eating-bananas.md)), substituting contiguous daily load packing for hourly pile consumption:
+
+- **Bounded answer space:** The minimum feasible capacity must lie in the closed interval $[\max(weights), \sum(weights)]$. Any capacity strictly less than the heaviest individual package cannot transport that package on any day, whereas a capacity equal to the total weight ships the entire sequence in a single day.
+- **Monotonicity of feasibility:** Define the predicate $P(C)$ to hold if and only if all packages can be shipped within `days` days under capacity $C$. Increasing the capacity can only reduce or preserve the number of days required, because every valid daily batch at capacity $C$ remains valid at any capacity $C' > C$. Consequently, $P(C)$ transitions once from false to true across the search interval:
 
 ```
 P(C):   F F F F F T T T T T
@@ -45,15 +49,35 @@ P(C):   F F F F F T T T T T
         answer = first true
 ```
 
-- **The feasibility check is a greedy day-packer.** To test capacity $C$: walk the packages, accumulate into a running load, and whenever adding the next package would exceed $C$, close the current day and start a new one with that package. Count days. This is *optimal* for the "ship in order" constraint — no smarter packing exists because reordering is forbidden and each package is atomic.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Total: $O(n \log S)$ where $S = \sum weights \le 2.5 \times 10^7$. The log factor is only ~25; the $n$ factor is 1 pass per check.
+Because packages must be loaded in conveyor-belt order and cannot be split, greedy left-to-right packing minimizes the number of days required for any fixed capacity <code>C</code>. Coupling this <code>O(n)</code> greedy decision check with Template A binary search over <code>[max(weights), sum(weights)]</code> reduces the total runtime to <code>O(n log S)</code> (at most 25 linear passes).
 
-## Approach 1 — Brute force (try every capacity)
+</div>
 
-Scan $C$ from $\max(weights)$ upward, run the greedy day-counter, return the first $C$ that fits. Cost: up to $S - \max$ candidates × $O(n)$ per check $\approx 2.5 \times 10^7 \times 5 \times 10^4$ — catastrophically slow. The monotone structure begs for halving instead.
+The table below traces the capacity bisection and daily batching on `weights = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]`, `days = 5` (`left = 10`, `right = 55`):
 
-## Approach 2 — Binary search on the answer (optimal)
+| Step | `left` | `right` | `mid` (`C`) | Greedy daily batches | `daysNeeded` | `<= 5`? | Next `[left, right]` |
+|---|---|---|---|---|---|---|---|
+| 1 | `10` | `55` | `32` | `[1..7]=28`, `[8..10]=27` | `2` | `true` | `[10, 32]` |
+| 2 | `10` | `32` | `21` | `[1..6]=21`, `[7..8]=15`, `[9..10]=19` | `3` | `true` | `[10, 21]` |
+| 3 | `10` | `21` | `15` | `[1..5]=15`, `[6..7]=13`, `[8]`, `[9]`, `[10]` | `5` | `true` | `[10, 15]` |
+| 4 | `10` | `15` | `12` | `[1..4]=10`, `[5..6]=11`, `[7]`, `[8]`, `[9]`, `[10]` | `6` | `false` | `[13, 15]` |
+| 5 | `13` | `15` | `14` | `[1..4]=10`, `[5..6]=11`, `[7]`, `[8]`, `[9]`, `[10]` | `6` | `false` | `[15, 15]` -> return `15` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Initializing <code>left = max(weights)</code> (rather than <code>1</code> or <code>sum / days</code>) is required for correctness of the greedy loop: inside <code>feasible</code>, starting a new day sets <code>currentLoad = weight</code>, which assumes every single package satisfies <code>weight &lt;= capacity</code>. If <code>capacity &lt; max(weights)</code> were ever tested, the greedy counter would undercount days unless an explicit <code>if (weight &gt; capacity) return false</code> guard were added.
+
+</div>
+
+## Approach 1: Brute Force (Linear Search Over Capacities)
+
+Testing every candidate capacity $C$ sequentially from $\max(weights)$ upward and returning the first value for which the greedy day counter yields at most `days` is correct, but requires up to $S - \max(weights)$ evaluations of an $O(n)$ check. Under the worst-case constraints, this reaches approximately $2.5 \times 10^7 \times 5 \times 10^4$ operations, which is computationally prohibitive. The monotonicity of $P(C)$ permits halving the search space instead.
+
+## Approach 2: Binary Search on the Answer (Optimal)
 
 ```kotlin
 /**
@@ -262,9 +286,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `weights = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]`, `days = 5`. Search space $[10, 55]$:
+**Input:** `weights = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]`, `days = 5`. The initial capacity search interval is $[10, 55]$:
 
 ```
 left=10  right=55  mid=32  -> greedy days(32) = 3  ≤ 5  FEASIBLE -> right=32
@@ -275,34 +299,34 @@ left=13  right=15  mid=14  -> greedy days(14) = 6  > 5  NOT      -> left=15
 left=15  right=15  -> loop ends, return 15
 ```
 
-Let me double-check the critical feasibility traces by hand (the "why 15 works, 14 doesn't" table):
+Comparing the two capacities adjacent to the feasibility boundary illustrates why `15` succeeds while `14` fails:
 
-| Capacity | Day 1 | Day 2 | Day 3 | Day 4 | Day 5 | Day 6 | ≤ 5 days? |
+| Capacity | Day 1 | Day 2 | Day 3 | Day 4 | Day 5 | Day 6 | Within 5 days? |
 |---|---|---|---|---|---|---|---|
-| 15 | 1+2+3+4+5=15 | 6+7=13 | 8 | 9 | 10 | — | ✓ |
-| 14 | 1+2+3+4=10 | 5+6=11 | 7 | 8 | 9 | 10 | ✗ (6 days) |
+| 15 | 1+2+3+4+5=15 | 6+7=13 | 8 | 9 | 10 | - | Yes |
+| 14 | 1+2+3+4=10 | 5+6=11 | 7 | 8 | 9 | 10 | No (6 days) |
 
-For C=14: day1: 1,2,3,4 → 10; +5 = 15 > 14, so day2 starts with 5: 5,6 → 11; +7 = 18 > 14, day3 starts with 7: 7,8 → 15 > 14, day4 starts with 8: 8,9 → 17 > 14, day5 starts with 9: 9,10 → 19 > 14, day6: 10. That's **6 days** > 5 ✗. So 14 is infeasible and 15 is the boundary. The binary search found it in 5 feasibility checks.
+For $C = 14$, day 1 loads `1, 2, 3, 4` for a subtotal of `10`; adding `5` reaches `15 > 14`, so day 2 begins with `5` and loads `5, 6` for `11`. Adding `7` reaches `18 > 14`, forcing day 3 to take `7` alone (since `7 + 8 = 15 > 14`), day 4 to take `8`, day 5 to take `9`, and day 6 to take `10`. This requires **6 days**, exceeding the budget of `5`. Thus `14` is infeasible and `15` is the exact threshold, identified in five binary-search probes.
 
 ## Complexity
 
-**Time.** $O(\log(S - \max))$ halving steps, each costing an $O(n)$ greedy pass:
+**Time.** The binary search performs $O(\log(S - \max))$ halving steps, each invoking an $O(n)$ greedy feasibility pass:
 
 $$
 T(n) = n \cdot \log_2(S - \max) = O(n \log S)
 $$
 
-With $S \le 2.5 \times 10^7$: $\approx 5 \times 10^4 \times 25 = 1.25 \times 10^6$ operations.
+With $S \le 2.5 \times 10^7$ and $n \le 5 \times 10^4$, this evaluates to approximately $5 \times 10^4 \times 25 = 1.25 \times 10^6$ operations.
 
-**Space.** $O(1)$ auxiliary (a handful of scalars; the input array is not copied).
+**Space.** $O(1)$ auxiliary space, since only a fixed number of scalar variables are maintained and the input array is read in place.
 
-## Why the greedy check is correct
+## Correctness of the Greedy Feasibility Check
 
-The "ship in order, close a day when the next package overflows" rule is not a heuristic — it is forced. Because packages cannot be reordered and a day cannot be split mid-package, the *only* decision is where day boundaries fall, and the earliest possible boundary (greedy) leaves the maximum remaining capacity for future days. Formally: if a feasible packing exists with day boundaries $b_1 < b_2 < \dots$, then the greedy boundaries $g_1 \le b_1, g_2 \le b_2, \dots$ never finish later, so greedy uses $\le$ the optimal number of days. Hence "greedy days ≤ budget" is both necessary and sufficient for feasibility.
+Loading packages sequentially and closing a day only when the next package would exceed capacity `C` is forced by the problem structure rather than heuristic. Because packages must remain in input order and cannot be split across days, any valid schedule is completely determined by the indices where day boundaries fall. By an exchange argument, suppose an optimal schedule places day boundaries at indices $b_1 < b_2 < \dots < b_k$, while the greedy packer places boundaries at $g_1 < g_2 < \dots < g_m$ (where each $g_i$ is the last package index shipped on day $i$). By induction on the day index $i$, the greedy rule always extends each day as far right as capacity `C` permits, so $g_1 \ge b_1$, and if $g_{i-1} \ge b_{i-1}$, then starting day $i$ at $g_{i-1} + 1 \ge b_{i-1} + 1$ allows the greedy schedule to reach at least $b_i$, giving $g_i \ge b_i$. Consequently, the greedy schedule covers all $n$ packages in at most $k$ days ($m \le k$). Therefore, the condition that the greedy day count does not exceed `days` is both necessary and sufficient for feasibility.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Koko Eating Bananas** ([1.1](koko-eating-bananas.md)) — identical skeleton; the greedy check is "accumulate hours", not "accumulate load".
-- **House Robber IV** ([1.10](house-robber-iv.md)) — same skeleton, greedy non-adjacent picker.
-- **Split Array Largest Sum** (classic sibling) — the answer is the same "minimum feasible capacity"; the check counts subarrays with sum ≤ mid.
-- **Interview follow-up:** "What if packages could be reordered?" Then feasibility is still monotone, but the check becomes a bin-packing argument (NP-hard in general) — the in-order constraint is what keeps this polynomial. Say that out loud and you sound senior.
+- **Koko Eating Bananas** ([1.1](koko-eating-bananas.md)): Employs the identical binary-search-on-the-answer template, replacing the daily weight accumulation check with an hourly pile consumption check.
+- **House Robber IV** ([1.10](house-robber-iv.md)): Applies the same monotone search framework using a greedy non-adjacent selection check.
+- **Split Array Largest Sum:** Formulates the exact same optimization problem under different terminology, partitioning an array into at most $k$ contiguous subarrays to minimize the maximum subarray sum.
+- **Unordered package relaxation:** If packages were permitted to be reordered across days, the feasibility predicate $P(C)$ would remain monotone in $C$, but evaluating $P(C)$ would reduce to the decision version of bin packing, which is strongly NP-complete. The sequential ordering constraint is what keeps the feasibility test polynomial-time.

@@ -1,13 +1,13 @@
 # 9.30 Greatest Common Divisor Of Strings
 
-> **Source**: [`src/main/kotlin/string/GreatestCommonDivisorOfStrings.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/GreatestCommonDivisorOfStrings.kt)
-> **Pattern**: string division · **Core page**
+> **Source:** [`src/main/kotlin/string/GreatestCommonDivisorOfStrings.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/GreatestCommonDivisorOfStrings.kt)
+> **Pattern:** string division · **Core page**
 
 ## The Problem
 
-The largest string dividing both `str1` and `str2` (by repetition).
+Given two strings `str1` and `str2`, return the largest string `x` that divides both `str1` and `str2` (that is, both `str1` and `str2` can be formed by concatenating one or more copies of `x`), or the empty string `""` if no such string exists.
 
-- Constraints: lengths ≤ 1000.
+- Constraints: $1 \le |\text{str1}|, |\text{str2}| \le 1000$.
 
 ## Examples
 
@@ -16,7 +16,21 @@ Input:  str1 = "ABCABC", str2 = "ABC"   -> Output: "ABC"
 Input:  str1 = "ABABAB", str2 = "ABAB"  -> Output: "AB"
 ```
 
-## Intuition — if `str1 + str2 != str2 + str1`, no common divisor; else the gcd length
+<figure>
+<img src="../figures/ch09_greatest_common_divisor_of_strings.svg" alt="Greatest Common Divisor Of Strings diagram"/>
+</figure>
+
+## Intuition: Concatenation Commutativity and Length GCD
+
+A brute-force baseline tests every candidate prefix length $k$ from $\min(n, m)$ down to $1$ that divides both $n = |\text{str1}|$ and $m = |\text{str2}|$, checking for each $k$ whether repeating `str1[0..k)` reproduces both `str1` and `str2`. Verifying a single candidate scans $O(n + m)$ characters, so testing all common divisors yields $O(d(\gcd(n, m)) \cdot (n + m))$ time (and $O(\min(n, m) \cdot (n + m))$ without divisibility filtering).
+
+Algebraic properties of strings under concatenation eliminate the candidate search entirely. By the Lyndon-Schützenberger theorem on free monoids, two non-empty strings $s_1$ and $s_2$ are both integer powers of a common base string $X$ ($s_1 = X^a$ and $s_2 = X^b$ for positive integers $a, b$) if and only if they commute under concatenation:
+
+$$
+s_1 \mathbin{\Vert} s_2 = s_2 \mathbin{\Vert} s_1
+$$
+
+Necessity is immediate: if $s_1 = X^a$ and $s_2 = X^b$, then both $s_1 \mathbin{\Vert} s_2$ and $s_2 \mathbin{\Vert} s_1$ equal $X^{a + b}$. Sufficiency follows by induction on $|s_1| + |s_2|$: if $|s_1| > |s_2|$ and $s_1 \mathbin{\Vert} s_2 = s_2 \mathbin{\Vert} s_1$, then $s_2$ is a prefix of $s_1$, so stripping $s_2$ leaves $s_1' = s_1[|s_2|..]$ satisfying $s_1' \mathbin{\Vert} s_2 = s_2 \mathbin{\Vert} s_1'$. This prefix-stripping step mirrors Euclidean subtraction on string lengths, terminating with the unique longest common divisor of length $g = \gcd(|s_1|, |s_2|)$:
 
 ```kotlin
 fun gcd(a: String, b: String): String = when {
@@ -32,9 +46,31 @@ fun gcdOfStrings(str1: String, str2: String): String {
 }
 ```
 
-**Why the concatenation test?** If a common divisor X exists, both strings are repetitions of X — so `str1 + str2` and `str2 + str1` are the same repetition pattern. The gcd length then slices the answer.
+Once `str1 + str2 == str2 + str1` holds, the prefix `str1.substring(0, gcd(str1.length, str2.length))` is guaranteed to divide both strings and to be maximal in length.
 
-## Approach 1 — Concatenation test + numeric gcd (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Concatenation commutativity (`str1 + str2 == str2 + str1`) is both necessary and sufficient for a common string divisor to exist. When it holds, Euclidean GCD on the string lengths immediately locates the maximal divisor at `str1[0..gcd(n, m))` in $O(n + m)$ time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Returning `str1.substring(0, gcd(n, m))` without first verifying `str1 + str2 == str2 + str1` produces a false positive whenever the two lengths share a common factor (for example, `str1 = "LEET"` and `str2 = "CODE"` have $\gcd(4, 4) = 4$ yet share no common divisor). Likewise, checking only whether the shorter string is a prefix of the longer string fails on inputs such as `"ABABAB"` and `"ABAB"`, where `"ABAB"` does not divide `"ABABAB"` even though `"AB"` divides both.
+
+</div>
+
+The following table traces the commutativity test and Euclidean length reduction across three inputs:
+
+| `str1` (len) | `str2` (len) | `str1 + str2` | `str2 + str1` | Equal? | $\gcd(n, m)$ | Output |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `"ABABAB"` (`6`) | `"ABAB"` (`4`) | `"ABABABABAB"` | `"ABABABABAB"` | `Yes` | `2` | `"AB"` |
+| `"ABCABC"` (`6`) | `"ABC"` (`3`) | `"ABCABCABC"` | `"ABCABCABC"` | `Yes` | `3` | `"ABC"` |
+| `"LEET"` (`4`) | `"CODE"` (`4`) | `"LEETCODE"` | `"CODELEET"` | `No` | skipped | `""` |
+
+## Approach 1: Concatenation Test and Euclidean GCD (Optimal)
 
 ```kotlin
 class GreatestCommonDivisorOfStrings {
@@ -113,9 +149,9 @@ impl Solution {
     /// @param str2 second string
     /// @return     largest common divisor string
     pub fn gcd_of_strings(str1: String, str2: String) -> String {
-        let concat = format!("{}{}", str1, str2);
-        let concat2 = format!("{}{}", str2, str1);
-        if concat != concat2 { return String::new(); }
+        if format!("{str1}{str2}") != format!("{str2}{str1}") {
+            return String::new();
+        }
 
         fn gcd(a: usize, b: usize) -> usize {
             if b == 0 { a } else { gcd(b, a % b) }
@@ -126,7 +162,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Reading the Code: Structural Breakdown
 
 ```kotlin
 fun gcdOfStrings(str1: String, str2: String): String {
@@ -136,13 +172,13 @@ fun gcdOfStrings(str1: String, str2: String): String {
 }
 ```
 
-- **The concatenation test is the existence check.** If some string `X` divides both, then `str1` is `X` repeated `a` times and `str2` is `X` repeated `b` times. Concatenating in either order gives `X` repeated `a + b` times — so `str1 + str2` must equal `str2 + str1`. Conversely, if they differ (`"LEET" + "CODE" = "LEETCODE"` vs `"CODE" + "LEET" = "CODELEET"`), no common divisor exists and the answer is the empty string. This one equality test replaces an entire search.
-- **The numeric `gcd` on lengths is the "how big is the divisor" step.** If a common divisor exists, its length must divide both lengths — and the *largest* such length is `gcd(len1, len2)`. Think of it as the string version of the number gcd: `"ABABAB"` (length 6) and `"ABAB"` (length 4) share `"AB"` (length 2 = gcd(6,4)). The recursion `gcd(b, a % b)` is Euclid's algorithm — the `%` shrinks the pair toward the answer, and `b == 0` terminates it.
-- **`substring(0, g)` slices the prefix.** Because both strings are repetitions of the same unit, the first `g` characters of `str1` *are* that unit. We never even need to look at `str2` for the slicing — the lengths and the equality test did all the work.
+- **Existence check via concatenation:** If a string `X` divides both inputs, then `str1` equals `X` repeated `a` times and `str2` equals `X` repeated `b` times. Concatenating in either order yields `X` repeated `a + b` times, so `str1 + str2 == str2 + str1`. If the concatenations differ (for example, `"LEETCODE"` versus `"CODELEET"`), no common divisor exists and the function returns `""`. This single equality test replaces an explicit search over candidate prefixes.
+- **Maximum divisor length via Euclidean GCD:** Whenever a common divisor exists, its length must divide both `str1.length` and `str2.length`. The largest possible length is therefore $\gcd(\text{len}_1, \text{len}_2)$. For `"ABABAB"` (length 6) and `"ABAB"` (length 4), $\gcd(6, 4) = 2$, corresponding to `"AB"`. The recursive step `gcd(b, a % b)` implements Euclid's algorithm, terminating when `b == 0`.
+- **Prefix extraction:** Because both strings are repetitions of the same base unit, the prefix `str1.substring(0, g)` is guaranteed to be that unit. No further inspection of `str2` is required once the concatenation check passes.
 
-Trace `str1 = "ABABAB", str2 = "ABAB"`: concatenations both give `"ABABABABAB"` ✓ → `gcd(6, 4) = 2` → `str1[0..2] = "AB"` ✓.
+For `str1 = "ABABAB"` and `str2 = "ABAB"`, both concatenations equal `"ABABABABAB"`, $\gcd(6, 4) = 2$, and `str1[0..2]` yields `"AB"`.
 
-## Dry run
+## Dry Run
 
 **Input:** `str1 = "ABABAB", str2 = "ABAB"`.
 
@@ -154,18 +190,18 @@ Input: str1="LEET", str2="CODE": "LEETCODE" != "CODELEET" -> "" ✓
 
 ## Complexity
 
-**Time.** gcd of lengths + concat:
+**Time.** Concatenating and comparing the two strings takes $O(n + m)$ time, while the Euclidean algorithm takes $O(\log(\min(n, m)))$ time:
 
 $$
 T = O(n + m)
 $$
 
-**Space.** The result:
+**Space.** Constructing the concatenated strings requires linear space:
 
 $$
 S = O(n + m)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why does the concatenation equality decide existence?" A shared period X forces both strings to be X-repetitions — concatenating in either order yields the same repeated pattern iff such an X exists.
+- **Analysis question:** *Why does concatenation equality decide existence?* A shared period $X$ forces both strings to be integer repetitions of $X$, so concatenating them in either order produces the same repeated pattern if and only if such a divisor $X$ exists.

@@ -5,9 +5,9 @@
 
 ## The Problem
 
-`ping(t)` — how many pings in `[t-3000, t]`.
+The `ping(t)` operation records a new request at timestamp `t` (in milliseconds) and returns the total number of requests that have occurred within the inclusive sliding window $[t - 3000, t]$.
 
-- Constraints: t strictly increasing; ≤ 10⁴ calls.
+- Constraints: timestamps `t` are strictly increasing across calls; at most $10^4$ calls to `ping`.
 
 ## Examples
 
@@ -17,7 +17,36 @@
 -> [null,1,2,3,3]
 ```
 
-## Intuition — evict pings older than the window at each call
+<figure>
+<img src="../figures/ch18_number_of_recent_calls.svg" alt="Number Of Recent Calls diagram"/>
+</figure>
+
+## Intuition: Evicting Expired Timestamps from a Monotonic Queue
+
+Storing every historical timestamp in an array and running binary search for $t - 3000$ answers `ping(t)` in $O(\log n)$ time, but retains expired timestamps indefinitely in $O(n)$ space. Because timestamps are guaranteed to be strictly increasing, any request older than $t - 3000$ can never re-enter any future window $[t' - 3000, t']$ for $t' > t$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Maintain a FIFO deque storing only timestamps currently inside $[t - 3000, t]$. On each `ping(t)`, evict all front entries satisfying `t - deque.first() > 3000`, append `t` to the back, and return `deque.size`. Because every timestamp enters the deque once and leaves at most once, `ping(t)` runs in $O(1)$ amortized time and $O(W)$ bounded space ($W \le 3001$).
+
+</div>
+
+The state progression below traces `RecentCounter` across four pings:
+
+| Call | Active Window $[t - 3000, t]$ | Evicted from Front | Deque After | Return |
+|---|---|---|---|---|
+| `ping(1)` | `[-2999, 1]` | none | `[1]` | `1` |
+| `ping(100)` | `[-2900, 100]` | none | `[1, 100]` | `2` |
+| `ping(3001)` | `[1, 3001]` | none (`3001 - 1 = 3000`) | `[1, 100, 3001]` | `3` |
+| `ping(3002)` | `[2, 3002]` | `1` (`3002 - 1 = 3001 > 3000`) | `[100, 3001, 3002]` | `3` |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+The window $[t - 3000, t]$ is **closed (inclusive)** at both endpoints. A timestamp at exactly $t - 3000$ (such as `1` during `ping(3001)`) remains valid and must *not* be evicted; therefore the eviction predicate must be strict `>` (`t - deque.first() > 3000`, equivalently `deque.first() < t - 3000`).
+
+</div>
 
 ```kotlin
 fun ping(t: Int): Int {
@@ -29,13 +58,13 @@ fun ping(t: Int): Int {
 }
 ```
 
-The queue holds in-window timestamps — its size *is* the answer. The [7.9](../ch07-heaps/design-hit-counter.md) expiry-pop, 3000 ms, inclusive boundary.
+At the end of each call, the queue contains precisely the timestamps inside $[t - 3000, t]$, so its size directly yields the answer. This is the same expiration-eviction mechanism used in Design Hit Counter ([7.9](../ch07-heaps/design-hit-counter.md)), specialized to a $3000\text{ ms}$ inclusive window.
 
-## Approach 1 — Binary search over stored times (O(log n))
+## Approach 1: Binary Search Over Stored Timestamps
 
-Store all pings, bisect the window: correct, log per call.
+Appending every timestamp to a growing array and performing a binary search for the lower bound of $t - 3000$ correctly computes the window size in $O(\log n)$ time per call, but retains expired timestamps indefinitely in $O(n)$ space.
 
-## Approach 2 — Expiry queue (the repo's version, optimal)
+## Approach 2: Monotonic Expiry Queue (Optimal)
 
 ```kotlin
 class NumberOfRecentCalls {
@@ -143,17 +172,17 @@ ping(3002): front 1 >= 2? no -> pop 1.  front 100 >= 2 yes.  [100,3001,3002].  3
 Output: [1,2,3,3] ✓
 ```
 
-The inclusive `>= t-3000` boundary is what keeps ping(1) alive at t=3001 (age exactly 3000) — the `>` in the repo's version vs `<` in the Java/C++ versions must agree: `t - first > 3000` ⟺ `first < t - 3000`; both keep the exactly-3000-old ping.
+The inclusive lower boundary $t_{\text{front}} \ge t - 3000$ keeps `ping(1)` active at `t = 3001`, where its age is exactly $3000\text{ ms}$. The eviction condition `t - first > 3000` in the Kotlin implementation is algebraically equivalent to `first < t - 3000` in the Java, C++, Python, and Rust implementations; both retain timestamps whose age is exactly $3000\text{ ms}$ and evict only those strictly older than $3000\text{ ms}$.
 
 ## Complexity
 
-**Time.** O(1) amortized:
+**Time.** Each timestamp is enqueued once and dequeued at most once, yielding constant amortized time per `ping` call:
 
 $$
 T = O(1) \text{ amortized}
 $$
 
-**Space.** In-window pings:
+**Space.** Because timestamps are strictly increasing integers, at most $3001$ timestamps can reside simultaneously in the inclusive window $[t - 3000, t]$:
 
 $$
 S = O(3000) = O(1)
@@ -161,6 +190,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Design Hit Counter** ([7.9](../ch07-heaps/design-hit-counter.md)) — the same window, hits instead of pings.
-- **Moving Average** ([18.13](moving-average.md)) — the sum-carrying window sibling.
-- **Interview follow-up:** "Why is the queue sorted?" Timestamps are strictly increasing, so the front is always the oldest — one `peekFirst` decides expiry. The monotone input is what makes the O(1) amortized pop correct.
+- **Design Hit Counter ([7.9](../ch07-heaps/design-hit-counter.md)):** Applies the same sliding-window expiration queue over a $300$-second interval, with the additional consideration of duplicate timestamps.
+- **Moving Average from Data Stream ([18.13](moving-average.md)):** Maintains a fixed-count sliding queue augmented with a running sum to answer mean queries in $O(1)$ time.
+- **Interview follow-up:** When asked why the queue remains sorted without explicit sorting, the invariant follows from the strictly increasing timestamp constraint. Because every new timestamp is larger than all previous entries, appending to the rear preserves chronological order, guaranteeing that the front element is always the oldest. A single front comparison therefore suffices to drive the $O(1)$ amortized eviction loop.

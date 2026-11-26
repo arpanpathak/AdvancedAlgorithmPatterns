@@ -1,13 +1,13 @@
 # 10.24 Contiguous Array
 
-> **Source**: [`src/main/kotlin/array/prefixsum/ContiguousArray.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/prefixsum/ContiguousArray.kt)
-> **Pattern**: prefix-sum map with first-occurrence · **Core page**
+> **Source:** [`src/main/kotlin/array/prefixsum/ContiguousArray.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/prefixsum/ContiguousArray.kt)
+> **Pattern:** prefix-sum map with first occurrence · **Core page**
 
 ## The Problem
 
-The longest subarray with **equal** 0s and 1s.
+Given a binary array `nums`, return the maximum length of a contiguous subarray containing an **equal** number of `0`s and `1`s.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $n \le 10^5$.
 
 ## Examples
 
@@ -16,9 +16,47 @@ Input:  nums = [0,1]        -> Output: 2
 Input:  nums = [0,1,0]      -> Output: 2   ([0,1] or [1,0])
 ```
 
-## Intuition — treat 0 as −1; a repeated prefix sum marks a balanced window
+<figure>
+<img src="../figures/ch10_contiguous_array.svg" alt="Contiguous Array diagram"/>
+</figure>
 
-Map 0→−1, 1→+1. A subarray is balanced iff its prefix sums are equal — `sum[i] == sum[j]` means `nums[i+1..j]` sums to 0. Store the **first** occurrence of each sum:
+## Intuition: Map `0` to `-1` and Track First Prefix-Sum Occurrences
+
+Testing all $\binom{n}{2}$ subarrays by maintaining running counts of `0`s and `1`s requires $\Theta(n^2)$ time, which fails to scale when $n = 10^5$. A standard two-pointer sliding window also breaks down because the balance predicate (`count(0) == count(1)`) is non-monotonic under window expansion and contraction: adding an element can move the count difference either toward or away from zero, leaving no greedy rule for advancing the left boundary.
+
+Transforming each `0` into `-1` and keeping each `1` as `+1` converts the two-variable balance condition into a single-variable zero-sum identity. Let $P(k) = \sum_{t=0}^{k} a_t$ denote the transformed prefix sum through index $k$, with the empty prefix defined as $P(-1) = 0$. The subarray `nums[i+1..j]` contains an equal number of `0`s and `1`s if and only if its transformed sum is zero:
+
+$$
+P(j) - P(i) = 0 \iff P(j) = P(i)
+$$
+
+Because every valid subarray ending at $j$ corresponds to an earlier index $i < j$ sharing the same prefix sum $P(j)$, maximizing the length $j - i$ requires minimizing $i$. Storing only the **earliest** index at which each prefix sum appears guarantees that the first lookup for $P(j)$ yields the maximum possible span ending at $j$. This adapts the prefix-sum frequency map from [Section 10.8](subarray-sum-equals-k.md) to track the minimum index rather than an occurrence count.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Re-encoding `0` as `-1` turns equal-count subarrays into zero-sum subarrays. Under this transformation, `nums[i+1..j]` is balanced if and only if $P(i) = P(j)$. Recording only the earliest index $i$ for each prefix sum $P(i)$ in a hash map ensures that every subsequent match at index $j$ maximizes $j - i$ in $O(1)$ expected time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Sentinel initialization and immutability</span>
+
+Two subtle errors break correctness. First, omitting the empty-prefix sentinel `map[0] = -1` causes the algorithm to miss every balanced subarray that starts at index `0` (for example, `nums = [0, 1]`, where $P(1) = 0$ must match $P(-1) = 0$ to yield length $1 - (-1) = 2$). Second, overwriting `map[sum]` when `sum` already exists discards the earliest index and strictly shortens future candidate spans; the map must insert `sum -> i` only on the first occurrence.
+
+</div>
+
+**State progression on `nums = [0, 1, 0, 0, 1, 1]`:**
+
+| Index `i` | `nums[i]` | Delta | Prefix sum `P(i)` | In `map`? | Candidate length `i - map[P(i)]` | `maxLen` | `map` update |
+| :---: | :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| `-1` | N/A | `0` | `0` | init | N/A | `0` | `{0: -1}` |
+| `0` | `0` | `-1` | `-1` | no | N/A | `0` | insert `-1 -> 0` |
+| `1` | `1` | `+1` | `0` | yes (`-1`) | `1 - (-1) = 2` | `2` | unchanged |
+| `2` | `0` | `-1` | `-1` | yes (`0`) | `2 - 0 = 2` | `2` | unchanged |
+| `3` | `0` | `-1` | `-2` | no | N/A | `2` | insert `-2 -> 3` |
+| `4` | `1` | `+1` | `-1` | yes (`0`) | `4 - 0 = 4` | `4` | unchanged |
+| `5` | `1` | `+1` | `0` | yes (`-1`) | `5 - (-1) = 6` | `6` | unchanged |
 
 ```kotlin
 val map = mutableMapOf<Int, Int>()
@@ -38,13 +76,11 @@ for (i in nums.indices) {
 return maxLen
 ```
 
-**Why keep the first occurrence?** The longest window for a repeated sum is from the *earliest* occurrence — later ones only shorten it. The [10.8](subarray-sum-equals-k.md) prefix-frequency map, keeping min-index instead of count.
+## Approach 1: Exhaustive Subarray Scan
 
-## Approach 1 — Brute force windows (O(n²))
+Inspect every subarray and count `0`s and `1`s. This requires $O(n^2)$ time and does not scale to $n = 10^5$.
 
-Check every subarray: correct, slow.
-
-## Approach 2 — Prefix-sum first-occurrence (the repo's version, optimal)
+## Approach 2: Prefix-Sum First-Occurrence Map (Optimal)
 
 ```kotlin
 class ContiguousArray {
@@ -152,8 +188,7 @@ impl Solution {
     /// @param nums binary array
     /// @return     longest balanced subarray length
     pub fn find_max_length(nums: Vec<i32>) -> i32 {
-        let mut first: HashMap<i32, i32> = HashMap::new();
-        first.insert(0, -1);
+        let mut first = HashMap::from([(0, -1)]);
         let (mut sum, mut best) = (0, 0);
 
         for (i, &num) in nums.iter().enumerate() {
@@ -170,7 +205,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [0,1,0]`.
 
@@ -183,23 +218,23 @@ i=2 (0): sum=-1.  in map at 0 -> best = max(2, 2-0) = 2.
 Output: 2 ✓
 ```
 
-The repeated sum −1 at indices 0 and 2 brackets the balanced window `[1,0]`. The `map[0] = -1` sentinel makes whole-prefix windows (like `[0,1]`) measurable.
+The repeated sum `-1` at indices `0` and `2` brackets the balanced subarray `[1, 0]`. The sentinel entry `map[0] = -1` ensures that balanced prefixes starting at index `0` (such as `[0, 1]`) are measured accurately.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One linear pass over the array:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The map:
+**Space.** The prefix-sum hash map stores at most $n + 1$ distinct sums:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Subarray Sum Equals K** ([10.8](subarray-sum-equals-k.md)) — the frequency-map cousin.
-- **Interview follow-up:** "Why the −1/+1 encoding?" Equal counts ⟺ sum 0 under the encoding — the problem becomes "longest zero-sum subarray", which the prefix-sum repetition test answers in one pass.
+- **Subarray Sum Equals K** ([10.8](subarray-sum-equals-k.md)): The frequency-map counterpart that counts subarrays with a target sum rather than maximizing length.
+- **Encoding rationale:** Mapping `0` to `-1` and `1` to `+1` equates equal counts to a zero subarray sum, reducing the problem to finding the longest zero-sum subarray via prefix-sum repetition in a single pass.

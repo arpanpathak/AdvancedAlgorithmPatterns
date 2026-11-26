@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Asteroids with signed sizes (`+` right, `-` left); equal-size collisions destroy both, bigger survives.
+Given an array `asteroids` of integers representing asteroids in a row, the absolute value of each element represents its size and the sign represents its direction (`+` moving right, `-` moving left). All asteroids move at the same speed. When two asteroids meet, the smaller one is destroyed; if both have the same size, both are destroyed. Return the state of the asteroids after all collisions.
 
 - Constraints: $1 \le n \le 10^4$.
 
@@ -17,9 +17,15 @@ Input:  asteroids = [8,-8]      -> Output: []
 Input:  asteroids = [10,2,-5]   -> Output: [10]
 ```
 
-## Intuition — only a right-mover followed by left-movers can collide
+<figure>
+<img src="../figures/ch08_asteroid_collision.svg" alt="Asteroid Collision diagram"/>
+</figure>
 
-Collisions happen **only when a `+` asteroid is immediately followed by a `-` one** (all `+`s move away from all `-`s behind them). So the stack holds survivors; each `-` asteroid fights rightward through the `+`s on top:
+## Intuition: Only a Right-Mover Followed by Left-Movers Can Collide
+
+Simulating collisions by repeatedly scanning the array to find and delete adjacent colliding pairs requires up to $O(n)$ passes and degrades to $O(n^2)$ time when a single large left-moving asteroid at the right end destroys $n - 1$ right-moving asteroids one pass at a time.
+
+Because all asteroids share the same speed, collisions occur **only when a right-moving (`+`) asteroid precedes a left-moving (`-`) asteroid** (a left-mover followed by a right-mover diverges permanently). A survivor stack maintains the invariant that all surviving asteroids scanned so far are stable: any leading `-` asteroids are followed only by `+` asteroids. Each incoming `+` asteroid is stable and pushed immediately; each incoming `-` asteroid collides against `+` asteroids at the top of the stack:
 
 ```kotlin
 for (speed in asteroids) {
@@ -33,15 +39,36 @@ for (speed in asteroids) {
 }
 ```
 
-**Why the while-loop?** A big `-` can destroy *several* stacked `+`s — each `stack.last() < -speed` pop is one explosion. The loop continues until the `-` meets a bigger `+`, a `-`, or the floor.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why the three-way ending?** After the pops: empty stack → the `-` lives; top is `-` → the `-` lives (no head-on); top equals `-speed` → mutual destruction; top bigger → the `+` wins, `-` absorbed (nothing added).
+Every surviving prefix has the canonical form `(-)* (+)*` with zero internal collisions. Each incoming `-` asteroid pops strictly smaller `+` tops in LIFO order; because every asteroid is pushed at most once and popped at most once, total collision work is $O(n)$.
 
-## Approach 1 — Simulate with a list (scan-and-remove)
+</div>
 
-Find colliding pairs repeatedly: correct, O(n²) worst case.
+<div class="callout warn">
+<span class="label">Warning</span>
 
-## Approach 2 — Survivor stack (the repo's version, optimal)
+After the `while` loop terminates, four distinct outcomes must be separated cleanly: (1) stack empty -> push `-`; (2) stack top is `-` -> push `-` (both travel left); (3) `stack.last() == -speed` -> pop `+` and discard `-` (mutual destruction); (4) `stack.last() > -speed` -> discard `-` without modifying the stack.
+
+</div>
+
+Tracing `asteroids = [10, 2, -5, -10]` illustrates multi-pop cascading and mutual destruction:
+
+| Step | Incoming | Collision Resolution | Survivor Stack |
+|---|---|---|---|
+| 1 | `+10` | Right-mover: push | `[10]` |
+| 2 | `+2` | Right-mover: push | `[10, 2]` |
+| 3 | `-5` | Pop `2` (`2 < 5`); stop at `10 > 5` (`-5` destroyed) | `[10]` |
+| 4 | `-10` | Equal size (`10 == 10`): pop `10`, discard `-10` | `[]` |
+
+Because no popped asteroid ever returns to the stack, the single-pass survivor stack resolves all cascading collisions in $O(n)$ time.
+
+## Approach 1: Repeated Scan-and-Remove Simulation
+
+Repeatedly scanning a list to locate and resolve adjacent colliding pairs is correct, but requires $O(n^2)$ time in the worst case.
+
+## Approach 2: Survivor Stack (Repository Version, Optimal)
 
 ```kotlin
 class AestroidCollisions {
@@ -157,28 +184,28 @@ impl Solution {
     pub fn asteroid_collision(asteroids: Vec<i32>) -> Vec<i32> {
         let mut stack: Vec<i32> = Vec::new();
 
-        for &a in &asteroids {
-            if a > 0 { stack.push(a); continue; }
-
-            while let Some(&top) = stack.last() {
-                if top <= 0 || top >= -a { break; }
-                stack.pop();                        // the + loses
-            }
-
-            if let Some(&top) = stack.last() {
-                if top == -a { stack.pop(); }       // both die
-            } else {
+        for a in asteroids {
+            if a > 0 {
                 stack.push(a);
+                continue;
             }
-            if stack.is_empty() { stack.push(a); }
-            else if *stack.last().unwrap() < 0 { stack.push(a); }
+
+            while stack.last().is_some_and(|&top| top > 0 && top < -a) {
+                stack.pop(); // the right-mover is destroyed
+            }
+
+            match stack.last() {
+                Some(&top) if top == -a => { stack.pop(); } // both are destroyed
+                Some(&top) if top > 0 => {}                 // the left-mover is destroyed
+                _ => stack.push(a),                         // the left-mover survives
+            }
         }
         stack
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `asteroids = [10,2,-5]`.
 
@@ -189,7 +216,7 @@ impl Solution {
     stack not empty && top=10 > 0 -> not the "survive" branch.
     top == -(-5) = 5? no (10 != 5) -> nothing added.
 
-Output: [10] ✓   (the 10 smashes 2 and -5)
+Output: [10] ✓   (10 survives after 2 and -5 are destroyed)
 
 Input: [8,-8]: 8 -> [8].  -8: top=8, 8 < 8? no -> stop.  top == 8 == -(-8) -> pop.
 Output: [] ✓
@@ -198,24 +225,24 @@ Input: [5,10,-5]: 5,10 -> [5,10].  -5: top=10, 10<5? no.  top==5? no.  nothing.
 Output: [5,10] ✓
 ```
 
-The while-loop is the chain reaction: `-5` pops the 2 *and then checks* the 10 — a bigger asteroid stops it. Equal sizes pop mutually (`8 == -(-8)`); a surviving `-` is pushed only when the stack's top isn't a bigger `+`.
+The while-loop resolves chain reactions: `-5` pops `2` and then compares against `10`, where the larger asteroid terminates the sequence. Equal sizes cancel mutually (`8 == -(-8)`), and a surviving `-` asteroid is pushed only when the stack is empty or its top is negative.
 
 ## Complexity
 
-**Time.** Each asteroid pushed/popped once:
+**Time.** Each asteroid is pushed and popped at most once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The stack:
+**Space.** The survivor stack holds at most $n$ elements:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Daily Temperatures** ([8.3](daily-temperatures.md)) — the monotonic-stack family's "next bigger" member.
-- **Car Fleet** ([11.5](../ch11-greedy/car-fleet.md)) — collisions in a different costume (sorting instead of a stack).
-- **Interview follow-up:** "Why can a `-` asteroid never collide with another `-`?" Both move left — same direction, same speed, no catch-up. Only `+` (right) followed by `-` (left) is head-on; the stack's top is always the *latest* asteroid, which is the only one a new `-` can meet.
+- **Daily Temperatures** ([8.3](daily-temperatures.md)): the monotonic-stack family member for finding the next greater element.
+- **Car Fleet** ([11.5](../ch11-greedy/car-fleet.md)): collision resolution formulated via sorting rather than a stack.
+- **Interview follow-up:** "Why can a `-` asteroid never collide with another `-` asteroid?" Both move left at the same speed, so neither can overtake the other. Only a `+` asteroid (moving right) followed by a `-` asteroid (moving left) can meet head-on; the top of the stack always holds the most recent surviving asteroid, which is the only one an incoming `-` asteroid can immediately encounter.

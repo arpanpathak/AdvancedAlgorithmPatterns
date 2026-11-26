@@ -1,13 +1,13 @@
 # 9.36 Maximum Value After Insertion
 
-> **Source**: [`src/main/kotlin/string/MaximumValueAfterInsertion.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/MaximumValueAfterInsertion.kt)
-> **Pattern**: insertion position scan · **Core page**
+> **Source:** [`src/main/kotlin/string/MaximumValueAfterInsertion.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/MaximumValueAfterInsertion.kt)
+> **Pattern:** insertion position scan · **Core page**
 
 ## The Problem
 
-Insert digit `x` into `n` (a string, possibly negative) to maximize the value.
+Given a string `n` representing a large integer (possibly negative) and an integer digit `x`, insert `x` at any position in `n` to maximize the resulting numerical value.
 
-- Constraints: n ≤ 10⁵ digits.
+- Constraints: up to $10^5$ digits in `n`.
 
 ## Examples
 
@@ -16,7 +16,19 @@ Input:  n = "99", x = 9    -> Output: "999"
 Input:  n = "-13", x = 2   -> Output: "-123"
 ```
 
-## Intuition — insert before the first digit smaller (positive) / larger (negative)
+<figure>
+<img src="../figures/ch09_maximum_value_after_insertion.svg" alt="Maximum Value After Insertion diagram"/>
+</figure>
+
+## Intuition: Greedy Left-to-Right Placement
+
+Converting `n` into a fixed-width integer fails immediately because `n` can contain up to $10^5$ digits, overflowing every 64-bit integer type. Generating all $|n| + 1$ candidate strings and taking the maximum via string comparison avoids overflow, yet costs $O(|n|^2)$ time and space, which reaches $10^{10}$ operations for $|n| = 10^5$.
+
+The mathematical invariant that reduces the search to a single linear scan is base-10 positional weight dominance. In a $k$-digit decimal expansion, increasing a digit at index $i$ by at least $1$ adds at least $10^{k - 1 - i}$, which strictly exceeds the maximum possible contribution $\sum_{m = 0}^{k - 2 - i} 9 \cdot 10^m = 10^{k - 1 - i} - 1$ of all less significant positions combined. Consequently, the optimal insertion index is the leftmost position where placing `x` strictly improves the value:
+
+- If `n` is non-negative, insert `x` immediately before the first digit strictly smaller than `x`.
+- If `n` is negative, minimizing the magnitude maximizes the signed value; insert `x` immediately before the first digit strictly larger than `x` (skipping the leading `'-'` sign).
+- If no such digit exists, append `x` at the end of `n`.
 
 ```kotlin
 val isNegative = n[0] == '-'
@@ -30,7 +42,30 @@ val insertIndex = when (isNegative) {
 return n.substring(0, insertIndex) + xChar + n.substring(insertIndex)
 ```
 
-## Approach 1 — Position scan (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Positional weight dominance implies that the leftmost digit where `x` yields a strict improvement determines the globally optimal insertion point. A single $O(|n|)$ scan finds the first `n[i] < xChar` for non-negative inputs and the first `n[i] > xChar` (from index `1`) for negative inputs.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two boundary conditions are critical. First, for negative numbers, the scan must begin at index `1` so that `x` is placed after the `'-'` sign rather than before it. Second, the comparison must be strict (`<` or `>`, not `<=` or `>=`). Stopping on an equal digit can produce a suboptimal result: for `n = "-102"` and `x = 1`, inserting before `'1'` yields `"-1102"`, whereas skipping `'1'` and inserting before `'2'` yields `"-1012"`, which is strictly larger.
+
+</div>
+
+The following table traces the scan on `n = "-102"` with `x = 1` (negative case, strict inequality `n[i] > '1'`):
+
+| Step | Index `i` | `n[i]` | Condition `n[i] > '1'` | Action |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `0` | `'-'` | Skipped (sign) | Start digit scan at `i = 1` |
+| 2 | `1` | `'1'` | `'1' > '1'` is `false` | Skip equal digit |
+| 3 | `2` | `'0'` | `'0' > '1'` is `false` | Continue scan |
+| 4 | `3` | `'2'` | `'2' > '1'` is `true` | Insert `'1'` at index `3` -> `"-1012"` |
+
+## Approach 1: Position Scan (Optimal)
 
 ```kotlin
 class MaximumValueAfterInsertion {
@@ -132,21 +167,21 @@ impl Solution {
     /// @return  maximized string
     pub fn max_value(n: String, x: i32) -> String {
         let negative = n.starts_with('-');
-        let xc = char::from_digit(x as u32, 10).unwrap();
-        let start = if negative { 1 } else { 0 };
+        let xc = (b'0' + x as u8) as char;
+        let start = usize::from(negative);
 
-        for (i, c) in n.chars().enumerate().skip(start) {
-            let better = if negative { c > xc } else { c < xc };
-            if better {
-                return format!("{}{}{}", &n[..i], xc, &n[i..]);
-            }
-        }
-        format!("{}{}", n, xc)
+        let idx = n
+            .char_indices()
+            .skip(start)
+            .find(|&(_, c)| if negative { c > xc } else { c < xc })
+            .map_or(n.len(), |(i, _)| i);
+
+        format!("{}{}{}", &n[..idx], xc, &n[idx..])
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `n = "-13", x = 2`.
 
@@ -157,18 +192,18 @@ negative.  scan from 1: '1' > '2'? no.  '3' > '2'? yes -> index 2.
 
 ## Complexity
 
-**Time.** One scan:
+**Time.** Single linear scan and string construction:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The result:
+**Space.** Output string allocation:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why does the sign flip the comparison?" For positive numbers, inserting a bigger digit earlier is better (999 vs 9999 style) — for negatives, the smaller magnitude wins, so insert before the first *larger* digit.
+- **Interview follow-up:** "Why does the sign invert the comparison?" For positive integers, placing a larger digit at a more significant position increases the value. For negative integers, a smaller magnitude yields a larger signed value, so the optimal placement is before the first digit strictly larger than `x`.

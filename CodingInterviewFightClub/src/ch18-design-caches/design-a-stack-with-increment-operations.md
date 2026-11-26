@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Design a stack with `push(x)`, `pop()` and `increment(k, val)` — the last adds `val` to the **bottom k** elements. All operations target **O(1)**.
+Design a bounded stack of capacity `maxSize` supporting three operations: `push(x)` (which ignores the insertion when the stack is full), `pop()` (which returns the top element or `-1` when empty), and `increment(k, val)` (which adds `val` to the **bottom `k`** elements of the stack, or to all elements if fewer than `k` are present). All three operations must execute in $O(1)$ time.
 
-- Constraints: up to $10^5$ operations; `maxSize` ≤ $10^5$.
+- Constraints: up to $10^5$ operations; `maxSize` $\le 10^5$.
 
 ## Examples
 
@@ -16,17 +16,35 @@ CustomStack(3);  push(1); push(2); pop() -> 2;  push(2); push(3); push(4) (ignor
 increment(5,100); increment(2,100); pop() -> 103;  pop() -> 202;  pop() -> 201;  pop() -> -1
 ```
 
-## Intuition — don't touch the bottom k elements; *record* the increment and apply it at pop
+<figure>
+<img src="../figures/ch18_design_a_stack_with_increment_operations.svg" alt="Design A Stack With Increment Operations diagram"/>
+</figure>
 
-`increment(k, val)` naively adds `val` to `min(k, size)` elements — O(k) per call. The lazy trick: an **`increments` array parallel to the stack** where `increments[i]` = "the amount to add to the element at index i **when it's popped**". Then `increment(k, val)` is a single write:
+## Intuition: Recording Deferred Increments and Propagating on Pop
+
+An eager implementation of `increment(k, val)` loops over the bottom $\min(k, \text{size})$ entries and adds `val` directly, degrading $n$ increment operations to $O(k \cdot n)$ total time. Because stack elements are observable only when popped from the top in strict LIFO order, eager mutation performs wasted work on buried elements that cannot be read until every element above them is popped.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Maintain a parallel lazy-delta array `increments[0..maxSize-1]` where `increments[i]` represents a deferred addition applicable to the entire prefix $[0 \dots i]$. Then `increment(k, val)` performs a single $O(1)$ write at `limit = min(k, size) - 1`. When `pop()` removes slot `index`, it adds `increments[index]` to the returned value, carries `increments[index]` down to `increments[index - 1]`, and resets `increments[index] = 0`, preserving exact values in $O(1)$ per operation.
+
+</div>
+
+The state table below traces lazy accumulation and downward carry on `CustomStack(3)` after pushing `1, 2, 3`:
+
+| Operation | `stack` | `increments` | Return | Mechanism |
+|---|---|---|---|---|
+| Initial (`push 1, 2, 3`) | `[1, 2, 3]` | `[0, 0, 0]` | void | All deltas zero |
+| `increment(5, 100)` | `[1, 2, 3]` | `[0, 0, 100]` | void | `limit = min(5, 3) - 1 = 2` |
+| `increment(2, 100)` | `[1, 2, 3]` | `[0, 100, 100]` | void | `limit = min(2, 3) - 1 = 1` |
+| `pop()` (index `2`) | `[1, 2]` | `[0, 200, 0]` | `103` | `3 + 100`, carry `100` to slot `1` |
+| `pop()` (index `1`) | `[1]` | `[200, 0, 0]` | `202` | `2 + 200`, carry `200` to slot `0` |
+| `pop()` (index `0`) | `[]` | `[0, 0, 0]` | `201` | `1 + 200`, no lower slot |
 
 ```
-increments[min(k, size) - 1] += val      # O(1) — the bottom k elements are all covered by this
-```
+increments[min(k, size) - 1] += val      # O(1): covers all bottom k elements
 
-**Why does one write cover k elements?** The *prefix* property: an increment at index `k-1` applies to everything below it — because the "carry" moves downward. On `pop()`, the popped element gets `increments[top]`, and the carry is **passed down**:
-
-```
 pop():
     value = stack.removeLast() + increments[index]
     if index > 0: increments[index - 1] += increments[index]   # carry to the element below
@@ -34,15 +52,20 @@ pop():
     return value
 ```
 
-**Why is the carry correct?** `increment(k, v)` added `v` to elements `0..k-1`. When the element at `k-1` is popped, the elements below (`0..k-2`) still owe `v` — so the increment carries down one slot, where the next pop applies it. Each increment is paid once, at the pop of the highest covered element, then propagated — amortized O(1) per operation.
+<div class="callout warn">
+<span class="label">Boundary trap</span>
 
-**The bottom-k semantics:** `increment(k, val)` with `k > size` covers the whole stack — the repo clamps with `min(k, stack.size)`. The "bottom" is index 0, so the write lands at index `clampedK - 1`.
+Two resets and clamps are mandatory: first, resetting `increments[index] = 0` during `pop()` prevents a future `push()` into that slot from inheriting stale deltas; second, clamping `limit = min(k, stack.size) - 1` and checking `if (limit >= 0)` prevents out-of-bounds writes when `increment` is called on an empty stack or with `k > stack.size`.
 
-## Approach 1 — Eager increment (O(k) per call)
+</div>
 
-Loop and add to the bottom k elements: correct, but a sequence of increments is $O(k \cdot n)$.
+**Correctness of downward propagation.** No element below index $m$ can be popped before element $m$ itself is popped because of last-in, first-out (LIFO) ordering. When element $m$ is eventually popped, it receives its accumulated delta and transfers that exact delta to `increments[m - 1]`, preserving the exact pending sum for the remaining prefix $[0 \dots m - 1]$.
 
-## Approach 2 — Lazy increment with carry (the repo's version, optimal)
+## Approach 1: Eager Increment ($O(k)$ per Call)
+
+Looping from index `0` to `min(k, size) - 1` and adding `val` directly to each stack entry is straightforward, but a sequence of $n$ increment operations degrades to $O(k \cdot n)$ total time.
+
+## Approach 2: Lazy Increment with Downward Carry (Optimal)
 
 ```kotlin
 class DesignAStackWithIncrementOperations(maxSize: Int) {
@@ -239,17 +262,17 @@ pop(): i=0, value=1+200=201.  -> 201 ✓
 pop(): empty -> -1 ✓
 ```
 
-The two increments (`100` to bottom 5 = all, `100` to bottom 2) stack up as `inc[1]=200` and `inc[2]=100` — and the carry chain pays them in the right order: the top element gets only its own `100`, the middle gets `100+100=200` via the carry, the bottom gets the carried `200`. Each increment is one write; each pop is one read plus one carry.
+The two deferred updates (`100` across the bottom 5 elements, clamped to all 3, and `100` across the bottom 2) accumulate at `inc[2] = 100` and `inc[1] = 100`. As pops proceed from top to bottom, the carry chain resolves them in exact LIFO order: the top element receives its own `100`, the middle element receives `100 + 100 = 200` via the carry from index 2, and the bottom element receives the carried `200` from index 1. Each `increment` performs one array write, and each `pop` performs one read, one carry addition, and one reset.
 
 ## Complexity
 
-**Time.** O(1) per operation:
+**Time.** Every operation executes a constant number of array accesses and arithmetic steps:
 
 $$
 T(n) = O(1) \text{ per operation}
 $$
 
-**Space.** The stack + increment array:
+**Space.** Both the stack storage and the parallel lazy-increment array scale linearly with capacity:
 
 $$
 S(n) = O(\text{maxSize})
@@ -257,6 +280,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Range-update / difference-array family** — the same "record the update at the boundary, resolve on read" idea as the difference array in range-sum problems.
-- **LFU/LRU caches** ([18.1](lru-cache.md), [18.2](lfu-cache.md)) — deferred bookkeeping in another costume.
-- **Interview follow-up:** "Why does one write to `increments[limit]` cover *all* bottom k elements?" The carry moves *downward* on every pop: an increment at index `k-1` applies to that element, then propagates to `k-2` on its pop, then `k-3`, etc. The prefix of k elements is covered by a single write plus the chain — so `increment` is O(1), and each carry is a constant-time step paid once per pop.
+- **Range-update and difference-array techniques:** This design applies the same boundary-recording principle as difference arrays in static range-sum updates, deferring per-element resolution until read time.
+- **LFU and LRU caches** ([18.1](lru-cache.md), [18.2](lfu-cache.md)): related data-structure designs that achieve worst-case $O(1)$ operations through auxiliary bookkeeping arrays and pointers.
+- **Interview follow-up (why one write covers all bottom `k` elements):** Because stack removals strictly obey LIFO order, no element at index $j < \text{limit}$ can be popped before the element at `limit` is popped. Recording the increment at `increments[limit]` and propagating it downward one slot per `pop()` guarantees that every element in $[0 \dots \text{limit}]$ receives the exact sum of all increments covering it, keeping `increment`, `push`, and `pop` in worst-case $O(1)$ time.

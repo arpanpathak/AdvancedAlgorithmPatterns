@@ -5,9 +5,9 @@
 
 ## The Problem
 
-An envelope `[w, h]` fits inside another if **both** width and height are strictly smaller. Given envelopes, return the maximum number that can be nested.
+Given a list of envelopes represented as `[w, h]` (width and height) pairs, one envelope fits inside another if and only if **both** its width and its height are strictly smaller than those of the outer envelope. Return the maximum number of envelopes that can be nested sequentially.
 
-- Constraints: $1 \le n \le 10^5$; values fit in `Int`.
+- Constraints: $1 \le n \le 10^5$; dimensions fit in 32-bit signed integers (`Int`).
 
 ## Examples
 
@@ -19,21 +19,50 @@ Input:  envelopes = [[1,1],[1,1],[1,1]]
 Output: 1    (equal dimensions can't nest)
 ```
 
-## Intuition — the comparator turns 2-D nesting into 1-D LIS
+<figure>
+<img src="../figures/ch14_russian_doll_envelopes.svg" alt="Russian Doll Envelopes diagram"/>
+</figure>
 
-Nesting is a *partial order* on pairs: `(w1,h1) < (w2,h2)` iff both components are strictly smaller. The trick that makes it solvable:
+## Intuition: Reducing 2-D Nesting to 1-D Longest Increasing Subsequence
 
-**Sort by width ascending; when widths tie, sort by height *descending*.** After this sort, nesting can only proceed left-to-right (widths never decrease), and the "which height sequence can nest?" question becomes: find the **longest increasing subsequence (LIS) of heights** — because the width order is already handled by the sort, and the descending-height tie-break guarantees equal-width envelopes can't both be chosen (equal width + equal height would violate strict nesting; descending heights make equal-width pairs non-increasing).
+Envelope nesting defines a strict partial order on ordered pairs: $(w_1, h_1) \prec (w_2, h_2)$ if and only if $w_1 < w_2$ and $h_1 < h_2$. Evaluating all pairwise transitions via two-dimensional dynamic programming (`dp[i] = 1 + max dp[j]` over all $j < i$ with $w_j < w_i$ and $h_j < h_i$) requires $O(n^2)$ time, which times out at $n = 10^5$.
 
-The remaining task is LIS length — done with the **patience-sorting** trick (a `TreeSet` of "tails"): for each height, replace the smallest tail ≥ height (the repo's `ceiling` + remove + add); the set's size at the end is the LIS length. Each height processed once with $O(\log n)$ set operations.
+Two structural invariants reduce the problem from $O(n^2)$ in two dimensions to $O(n \log n)$ in one dimension:
+1. **Primary sort + inverted tie-breaker:** Sort envelopes by **width ascending**, and break equal-width ties by **height descending**. Ascending width guarantees that any valid nesting chain moves strictly left to right. Descending height on equal widths ensures that two envelopes with identical width appear in non-increasing height order, making it impossible for both to be selected by a *strictly increasing* height subsequence.
+2. **Patience-sorting tails invariant:** Maintain an ordered array (or balanced tree) `tails`, where `tails[k]` stores the **minimum possible ending height** of any strictly increasing subsequence of length $k + 1$. For each incoming height `h`, replacing the smallest existing tail $\ge h$ (via binary search or `TreeSet.ceiling`) strictly improves future extensibility without changing the length of the longest sequence found so far; appending `h` when no tail is $\ge h$ extends the maximum nesting depth by $1$.
 
-**Why descending height on ties?** Consider `[5,4],[6,4],[6,7]`: with widths sorted and ties ascending, `[6,4],[6,7]` would both be eligible in the height LIS — but two envelopes with the same width can't nest. Sorting ties by height *descending* (`[6,7]` before `[6,4]`) makes the LIS see heights `7,4` — non-increasing, so the tie pair can never be taken together. The comparator *is* the constraint encoding.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Sort + naive LIS (O(n^2))
+Sorting by `(width asc, height desc)` encodes the strict-width constraint directly into the sequence order, reducing 2-D strict nesting to 1-D strictly increasing subsequence (LIS) over heights. Binary search over the monotonic `tails` array then computes the LIS length in $O(n \log n)$ time.
 
-Sort, then `dp[i] = 1 + max(dp[j] for j<i with h[j] < h[i])`: correct, but $O(n^2)$ dies at $n = 10^5$.
+</div>
 
-## Approach 2 — Sort + patience-sorting LIS (the repo's version, optimal)
+<figure>
+<img src="../figures/ch14_russian_doll_envelopes_trace.svg" alt="Russian Doll Envelopes Tie-Breaker Invariant and Patience Sorting"/>
+</figure>
+
+For `envelopes = [[5, 4], [6, 4], [6, 7], [2, 3]]`, sorting by `(width asc, height desc)` yields `[[2, 3], [5, 4], [6, 7], [6, 4]]` (heights `[3, 4, 7, 4]`):
+
+| Step | Envelope `[w, h]` | Height `h` | Ceiling Tail `>= h` | Action | `tails` After Step |
+|------|-------------------|------------|---------------------|--------|--------------------|
+| `1` | `[2, 3]` | `3` | none | Append `3` | `[3]` |
+| `2` | `[5, 4]` | `4` | none | Append `4` | `[3, 4]` |
+| `3` | `[6, 7]` | `7` | none | Append `7` | `[3, 4, 7]` |
+| `4` | `[6, 4]` | `4` | `4` | Replace `4` with `4` | `[3, 4, 7]` (length `3`) |
+
+<div class="callout warn">
+<span class="label">Tie-breaker and binary-search traps</span>
+
+Sorting equal widths by height *ascending* places `[6, 4]` before `[6, 7]`, allowing the height LIS to illegally nest two envelopes of width `6`. Equally important, patience sorting must search for the first tail **greater than or equal to** `h` (`lower_bound` / `bisect_left` / `ceiling`), not strictly greater (`upper_bound`), because equal heights cannot nest strictly.
+
+</div>
+
+## Approach 1: Sort with Quadratic Dynamic Programming LIS ($O(n^2)$)
+
+Sorting the envelopes and evaluating `dp[i] = 1 + max(dp[j] for j < i with h[j] < h[i])` is correct, but its $O(n^2)$ running time is prohibitive when $n = 10^5$.
+
+## Approach 2: Sort with Patience-Sorting LIS (Repository Version, Optimal)
 
 ```kotlin
 import java.util.*
@@ -163,7 +192,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `envelopes = [[5,4],[6,4],[6,7],[2,3]]`.
 
@@ -180,24 +209,24 @@ patience-sorting tails:
 LIS length = 3 ✓   (the sequence 3,4,7 = [2,3]->[5,4]->[6,7])
 ```
 
-The tie-break is doing its job at `[6,7]` vs `[6,4]`: heights arrive as `7` then `4`. If the tie sorted height *ascending* (`4` before `7`), the LIS would happily take both — but two envelopes with width 6 can't nest. Descending order makes the pair non-increasing, so the LIS can use at most one.
+The tie-breaker enforces strictness between `[6, 7]` and `[6, 4]`: their heights arrive as `7` followed by `4`. If equal-width pairs were sorted by height ascending (`4` before `7`), the LIS algorithm would erroneously select both despite their equal width of $6$. Because descending order renders equal-width pairs non-increasing, at most one envelope per width can participate in any strictly increasing height subsequence.
 
 ## Complexity
 
-**Time.** Sort, then $O(\log n)$ per envelope:
+**Time.** Sorting requires $O(n \log n)$, followed by $O(\log n)$ work per envelope in the patience-sorting pass:
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** The tails structure:
+**Space.** The tails array or balanced tree stores at most $n$ heights:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Longest Increasing Subsequence** — this page without the envelopes: the patience-sorting tail-set *is* the LIS algorithm. The repo's `dynamic_programming/` folder has the DP flavor.
-- **Width-only nesting (1-D)** — sort + one scan: the 1-D warm-up that shows why 2-D needs the LIS machinery.
-- **Interview follow-up:** "Why does the descending-height tie-break make equal-width envelopes incomparable?" The LIS requires *strictly increasing* heights; sorted ties arrive as decreasing heights, so no increasing subsequence can contain two equal-width envelopes — exactly the strictness the nesting rule demands. The comparator silently encodes the constraint.
+- **Longest Increasing Subsequence:** The underlying one-dimensional problem solved by the patience-sorting tails invariant; the repository's `dynamic_programming/` directory contains the standard DP formulation.
+- **One-dimensional nesting (width only):** Reduces to sorting and a single linear scan, illustrating why adding a second strictly increasing dimension requires LIS machinery.
+- **Follow-up question:** *Why does the descending-height tie-breaker make equal-width envelopes mutually exclusive?* The LIS procedure selects *strictly increasing* heights. When equal-width envelopes are ordered in descending height, any two envelopes sharing a width appear in non-increasing height order, so no strictly increasing subsequence can contain more than one of them. The comparator encodes the strict-width requirement directly into the input ordering.

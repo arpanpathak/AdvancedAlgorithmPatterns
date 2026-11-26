@@ -1,13 +1,13 @@
 # 9.20 Is Subsequence
 
-> **Source**: [`src/main/kotlin/string/IsSubsequence.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/IsSubsequence.kt)
-> **Pattern**: two-pointer match · **Core page**
+> **Source:** [`src/main/kotlin/string/IsSubsequence.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/IsSubsequence.kt)
+> **Pattern:** two-pointer match · **Core page**
 
 ## The Problem
 
-Is `s` a subsequence of `t` (chars in order, not necessarily contiguous)?
+Given two strings `s` and `t`, return `true` if `s` is a **subsequence** of `t` (all characters of `s` appear in `t` in the same relative order, though not necessarily contiguously), and `false` otherwise.
 
-- Constraints: lengths ≤ 10⁵.
+- Constraints: $|s|, |t| \le 10^5$.
 
 ## Examples
 
@@ -16,7 +16,17 @@ Input:  s = "abc", t = "ahbgdc"   -> Output: true
 Input:  s = "axc", t = "ahbgdc"   -> Output: false
 ```
 
-## Intuition — advance s only on a match
+<figure>
+<img src="../figures/ch09_is_subsequence.svg" alt="Is Subsequence diagram"/>
+</figure>
+
+## Intuition: Greedy Two-Pointer Matching
+
+A naive recursive search explores every matching occurrence of `s[i]` in `t`, leading to exponential $O(2^{|t|})$ time in the worst case when repeated characters force backtracking. Casting the problem as Longest Common Subsequence dynamic programming eliminates exponential blowup but still costs $O(|s| \cdot |t|)$ time and space, which reaches $10^{10}$ operations when $|s|, |t| = 10^5$.
+
+The structural invariant that collapses the search to linear time is a greedy exchange property. Suppose `s` embeds as a subsequence of `t` at strictly increasing indices $j_0 < j_1 < \dots < j_{|s|-1}$. Replacing $j_0$ with the *earliest* occurrence $j_0^*$ of `s[0]` in `t` satisfies $j_0^* \le j_0 < j_1$, so $(j_0^*, j_1, \dots, j_{|s|-1})$ remains a valid embedding. By induction on the prefix length, matching each character `s[i]` to its earliest available position in `t` strictly maximizes the remaining suffix of `t` and never forecloses a valid completion.
+
+A single left-to-right scan over `t` therefore suffices by advancing the pattern pointer `i` only when `s[i] == t[j]`:
 
 ```kotlin
 var i = 0
@@ -29,11 +39,32 @@ while (i < s.length && j < t.length) {
 return i == s.length
 ```
 
-## Approach 1 — Greedy two-pointer (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Index-map bisect (for many queries)
+By an exchange argument, matching `s[i]` to its earliest occurrence after the previous match maximizes the remaining suffix of `t`. Two monotonic pointers `i` and `j` therefore verify subsequence membership in $O(|t|)$ time and $O(1)$ space without backtracking.
 
-Precompute each char's positions; bisect for the next — O(|t| + |s| log |t|) per query.
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Both pointers must advance on a match so that `t[j]` is consumed and cannot satisfy two consecutive identical characters in `s` (such as `s = "aa"` against `t = "a"`). Keeping `i < s.length` in the loop condition also handles the empty pattern `s = ""`, which exits immediately and returns `true`.
+
+</div>
+
+The following table traces the two pointers on `s = "abc"` and `t = "ahbgdc"`:
+
+| Step | `i` | `j` | `s[i]` | `t[j]` | Match | Next `(i, j)` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `0` | `0` | `'a'` | `'a'` | Yes | `(1, 1)` |
+| 2 | `1` | `1` | `'b'` | `'h'` | No | `(1, 2)` |
+| 3 | `1` | `2` | `'b'` | `'b'` | Yes | `(2, 3)` |
+| 4 | `2` | `3` | `'c'` | `'g'` | No | `(2, 4)` |
+| 5 | `2` | `4` | `'c'` | `'d'` | No | `(2, 5)` |
+| 6 | `2` | `5` | `'c'` | `'c'` | Yes | `(3, 6)` -> `i == 3` (`true`) |
+
+## Approach 1: Greedy Two-Pointer Scan (Optimal for Single Query)
 
 ```kotlin
 class IsSubsequence {
@@ -121,14 +152,20 @@ impl Solution {
         let mut i = 0;
 
         for &ch in tb {
-            if i < sb.len() && sb[i] == ch { i += 1; }
+            if i < sb.len() && sb[i] == ch {
+                i += 1;
+            }
         }
         i == sb.len()
     }
 }
 ```
 
-## Reading the code — what's actually happening
+## Approach 2: Indexed Binary Search (Multiple Queries)
+
+When many query strings `s` are tested against a fixed `t`, precomputing a sorted list of positions in `t` for each character allows each query to locate the next valid index via binary search in $O(|s| \log |t|)$ time after $O(|t|)$ preprocessing.
+
+## Reading the Code: Pointer Invariants
 
 ```kotlin
 var i = 0
@@ -140,17 +177,17 @@ while (i < s.length && j < t.length) {
 return i == s.length
 ```
 
-Think of it as two people walking down two lines of text: `i` points at the next character of `s` we still need to find, `j` sweeps through `t` once, left to right.
+The pointer `i` tracks the next unmatched character of `s`, while `j` scans `t` from left to right:
 
-- **`j` is the hunter — it never goes backward.** It visits every character of `t` exactly once. The whole outer loop is really just `t`'s traversal; `i` only moves as a side effect.
-- **`i` advances only on a match.** When `s[i] == t[j]`, we've found the next needed character in order, so `i` moves to the *next* needed character. The `j++` in the same branch means "this character of `t` is consumed" — it can't be reused for a later character of `s`, which is exactly what "subsequence" requires (order matters, no reuse).
-- **On a mismatch, `j` alone advances** — we skip the irrelevant character of `t` and keep hunting.
-- **The loop ends when either pointer runs out.** If `i` reached `s.length`, every character of `s` was found in order → `true`. If `j` ran out first, `t` ended while we were still missing characters → `i != s.length` → `false`.
-- **Why greedy is safe:** matching `s[i]` to the *earliest* occurrence in `t` can never hurt. Any later occurrence would only leave fewer characters for the rest of `s` — so "take the first match" is provably optimal (a classic exchange argument).
+- **Monotonic scan of `t`:** The index `j` visits each character of `t` at most once and never moves backward.
+- **Advancing `i` on match:** When `s[i] == t[j]`, the current target character has been matched in order, so `i` advances to the next required character. Incrementing `j` in the same branch consumes `t[j]` so that it cannot be reused for a later character of `s`.
+- **Skipping mismatches:** When `s[i] != t[j]`, only `j` advances, discarding the non-matching character in `t`.
+- **Termination condition:** The loop terminates when either string is exhausted. Reaching `i == s.length` establishes that every character of `s` was matched in order (`true`); exhausting `t` while `i < s.length` yields `false`.
+- **Correctness of the greedy choice:** Matching `s[i]` to its earliest valid occurrence in `t` is optimal by an exchange argument. Replacing an earlier match with a later occurrence strictly shrinks the remaining suffix of `t`, which can never enable a match for `s[i + 1..]` that was not already possible.
 
-Trace `s = "abc", t = "ahbgdc"`: `'a'` found at `t[0]`, `'b'` at `t[2]`, `'c'` at `t[5]` — three matches in order, `i = 3` → `true` ✓.
+For `s = "abc"` and `t = "ahbgdc"`, `'a'` matches at `t[0]`, `'b'` at `t[2]`, and `'c'` at `t[5]`, ending with `i = 3 == s.length` (`true`).
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "abc", t = "ahbgdc"`.
 
@@ -161,19 +198,19 @@ i == 3 == s.length -> true ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** A single linear pass over `t`:
 
 $$
 T = O(|t|)
 $$
 
-**Space.** Constants:
+**Space.** Constant auxiliary storage for two indices:
 
 $$
 S = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Number Of Matching Subsequences** ([9.10](number-of-matching-subsequences.md)) — the multi-query upgrade (bucket the patterns).
-- **Interview follow-up:** "Why is greedy correct?" The earliest match for each char is always safe — a later match can't be better since it leaves fewer chars for the rest. The greedy's "take the first" is the exchange-argument optimal.
+- **Number Of Matching Subsequences** ([9.10](number-of-matching-subsequences.md)): extends the single-query scan to many patterns simultaneously by bucketing waiting patterns by their next required character.
+- **Analysis question:** *Why is the greedy strategy provably correct?* Matching each character of `s` to its earliest available position in `t` maximizes the remaining suffix of `t` available for subsequent characters; any valid subsequence embedding can be transformed into the greedy embedding by shifting each matched position as far left as possible.

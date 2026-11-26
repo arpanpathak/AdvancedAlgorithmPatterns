@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Parse `s` to an int: skip spaces, optional sign, digits; clamp to `Int` range.
+Parse a string `s` into a 32-bit signed integer according to the following rules: discard leading spaces, read an optional `'+'` or `'-'` sign, accumulate consecutive decimal digits until the first non-digit character, and clamp any out-of-range result to $[-2^{31}, 2^{31} - 1]$.
 
-- Constraints: $1 \le n \le 200$; printable chars.
+- Constraints: $1 \le n \le 200$; printable ASCII characters.
 
 ## Examples
 
@@ -18,9 +18,15 @@ Input:  s = "words and 987"  -> Output: 0
 Input:  s = "-91283472332" -> Output: -2147483648 (clamped)
 ```
 
-## Intuition — four phases, one overflow pre-check
+<figure>
+<img src="../figures/ch09_string_to_integer_atoi.svg" alt="String To Integer (atoi) diagram"/>
+</figure>
 
-Trim spaces → read sign → accumulate digits → clamp. The overflow guard checks **before** multiplying:
+## Intuition: Four Sequential Phases with an Overflow Pre-Check
+
+A naive baseline either delegates parsing to a regular expression engine (incurring compilation overhead while still requiring manual 32-bit range clamping) or accumulates digits directly via `number = number * 10 + digit` in a 32-bit signed integer and checks bounds afterward. Post-hoc checking fails because overflowing signed 32-bit arithmetic wraps in two's complement (in Kotlin and Java) or invokes undefined behavior (in C++), corrupting `number` before any comparison can detect the out-of-range value.
+
+Instead, the parser proceeds through four strictly ordered finite-state phases: skip leading spaces, read an optional sign, accumulate digits, and clamp on overflow. The overflow guard inspects the non-negative accumulator *before* performing the multiplication:
 
 ```kotlin
 while (i < s.length && s[i] == ' ') i++            // phase 1: spaces
@@ -44,15 +50,38 @@ while (i < s.length && s[i].isDigit()) {           // phase 3: digits
 return sign * number
 ```
 
-**Why the two-condition pre-check?** `number * 10 + digit` can overflow before the result is inspected. The guard `number > MAX/10` (or `== MAX/10 && digit > 7`) detects the overflow *before* it happens — the [1.x](../ch01-binary-search/pattern-primer.md) "check before arithmetic" discipline.
+**Why use a two-condition overflow pre-check?** Signed 32-bit integers span $[-2^{31}, 2^{31} - 1] = [-2147483648, 2147483647]$. Before evaluating `number * 10 + digit`, testing `number > Int.MAX_VALUE / 10` (`214748364`) or `(number == Int.MAX_VALUE / 10 && digit > 7)` guarantees that the updated magnitude never exceeds `Int.MAX_VALUE`, applying the same overflow-avoidance discipline introduced in [Chapter 1](../ch01-binary-search/pattern-primer.md). Notice that this exact threshold also handles negative clamping without a separate branch: when `sign == -1` and `number == 214748364`, a trailing digit `'8'` represents $-2147483648 = \text{INT\_MIN}$ and triggers the guard to return `Int.MIN_VALUE`, while `'9'` overflows and returns the same clamped `Int.MIN_VALUE`.
 
-**Why stop at the first non-digit?** The problem's grammar: digits accumulate until a non-digit ends the number — trailing words are ignored, but a leading non-digit yields 0.
+**Why terminate at the first non-digit?** The parsing grammar accepts digits only up to the first non-digit character. Trailing text after a valid prefix is ignored, whereas a leading non-digit yields `0`.
 
-## Approach 1 — Regex match (compact, slow)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-`Regex("^\\s*([+-]?\\d+)").find(s)`: works, but the hand-rolled scanner is the interview answer.
+Keeping the accumulator non-negative and checking $\text{number} > \lfloor \text{INT\_MAX} / 10 \rfloor$ or $(\text{number} = \lfloor \text{INT\_MAX} / 10 \rfloor \land \text{digit} > \text{INT\_MAX} \bmod 10)$ before computing `number * 10 + digit` prevents signed 32-bit overflow while handling both positive and negative clamping in $O(1)$ space without 64-bit integers.
 
-## Approach 2 — Phase scanner with pre-check (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Phase ordering is strict and non-repeatable. Leading spaces are skipped only before the optional sign, so `"- 42"` stops at the space and returns `0`. Similarly, at most one sign character is consumed, so `"+-12"` returns `0`, and leading zeros such as `"000-42"` enter the digit phase immediately, causing `'-'` to terminate parsing with `0`.
+
+</div>
+
+Tracing `s = "  -2147483649"` illustrates each phase transition and the exact step where the pre-multiplication guard fires:
+
+| Step | Index `i` | Character `s[i]` | Phase | `sign` | `number` | Action |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `0..1` | `' '`, `' '` | 1 (spaces) | `1` | `0` | Skip leading spaces; advance `i` to `2` |
+| 2 | `2` | `'-'` | 2 (sign) | `-1` | `0` | Record negative sign; advance `i` to `3` |
+| 3 | `3..11` | `'2'..'4'` | 3 (digits) | `-1` | `214748364` | Accumulate nine digits safely (`number <= 214748364`) |
+| 4 | `12` | `'9'` | 4 (guard) | `-1` | `214748364` | `number == 214748364` and `digit (9) > 7` $\to$ return `INT_MIN` (`-2147483648`) |
+
+## Approach 1: Regular Expression Matching
+
+Matching `^\s*([+-]?\d+)` extracts the numeric prefix concisely, but regular expression engines add compilation and runtime overhead, and still require range clamping. A direct linear scanner is preferred in systems and interview settings.
+
+## Approach 2: Four-Phase Scanner with Overflow Pre-Check (Optimal)
 
 ```kotlin
 class StringtoIntegerAtoi {
@@ -188,62 +217,67 @@ impl Solution {
     /// @return  parsed integer (clamped)
     pub fn my_atoi(s: String) -> i32 {
         let bytes = s.as_bytes();
-        let mut i = 0usize;
-        let n = bytes.len();
+        let mut i = 0;
 
-        while i < n && bytes[i] == b' ' { i += 1; }
-
-        let mut sign = 1i64;
-        if i < n && (bytes[i] == b'+' || bytes[i] == b'-') {
-            sign = if bytes[i] == b'-' { -1 } else { 1 };
+        while i < bytes.len() && bytes[i] == b' ' {
             i += 1;
         }
 
-        let mut number: i64 = 0;
-        while i < n && bytes[i].is_ascii_digit() {
-            let digit = (bytes[i] - b'0') as i64;
+        let mut sign = 1;
+        if i < bytes.len() && matches!(bytes[i], b'+' | b'-') {
+            if bytes[i] == b'-' {
+                sign = -1;
+            }
+            i += 1;
+        }
 
-            if number > i32::MAX as i64 / 10
-                || (number == i32::MAX as i64 / 10 && digit > 7) {
+        let mut number = 0i32;
+        while i < bytes.len() && bytes[i].is_ascii_digit() {
+            let digit = (bytes[i] - b'0') as i32;
+            if number > i32::MAX / 10 || (number == i32::MAX / 10 && digit > i32::MAX % 10) {
                 return if sign == 1 { i32::MAX } else { i32::MIN };
             }
             number = number * 10 + digit;
             i += 1;
         }
-        (sign * number) as i32
+        sign * number
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "  -91283472332"`.
 
 ```
 spaces skipped: i=2.  sign: '-' -> sign=-1.  i=3.
 digits:
-  9: number=0, 0 > MAX/10? no.  (0 == 214748364 && 9 > 7) -> YES -> clamp!
-  return sign == 1 ? MAX : MIN = MIN = -2147483648 ✓
+  '9' -> number=9 (< 214748364)
+  '1' -> number=91
+  ...
+  '3' -> number=912834723
+  next digit '3': number (912834723) > INT_MAX / 10 (214748364) -> clamp
+  return sign == 1 ? INT_MAX : INT_MIN = -2147483648 ✓
 ```
 
-The clamp fires on the first digit: `number == MAX/10` (0) and `digit > MAX%10` (9 > 7) — the number *would* be `0*10+9 = 9` which fits, but the pre-check is conservative at the boundary... actually for 0 it's `0 > 214748364`? no, `number == 214748364`? no (0). So it proceeds: number=9. Next 1: 9 → 91. ... until number = 912834723: `912834723 == 214748364`? no (it's larger) → `number > MAX/10` → clamp. The clamp triggers correctly at the first overflowing digit. `"4193 with words"`: digits 4193 then space stops → 4193 ✓.
+The accumulator grows safely through the first nine digits (`912834723`). Upon reading the tenth digit `'3'`, the condition `number > INT_MAX / 10` (`912834723 > 214748364`) holds, and the parser immediately returns `INT_MIN` (`-2147483648`). For `s = "4193 with words"`, the loop accumulates `4193`, encounters the space character, and returns `4193`.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** The scanner advances index `i` monotonically across the string in one pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Scalars:
+**Space.** Only scalar state variables (`sign`, `number`, `i`) are allocated:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Valid Number** (`string/ValidNumber.kt`) — the parsing inverse (decide, don't convert).
-- **Add Strings** ([9.13](add-strings.md)) — digit extraction without conversion.
-- **Interview follow-up:** "Why check `number > MAX/10` *before* multiplying?" `number * 10 + digit` computed first would already have overflowed — the wrapped value could pass any post-hoc check. The pre-check compares the *about-to-multiply* state against the safe bound; it's the only place the overflow is visible.
+- **Valid Number** (`string/ValidNumber.kt`): lexical validation of numeric syntax without conversion.
+- **Add Strings** ([9.13](add-strings.md)): digit-by-digit arithmetic without converting to a fixed-width integer.
+- **Interview follow-up:** *Why check `number > INT_MAX / 10` before multiplying?* Computing `number * 10 + digit` first overflows a 32-bit signed integer, wrapping the value (or invoking undefined behavior in C++), which renders any subsequent comparison unreliable. Checking the pre-multiplication state detects overflow before it occurs.

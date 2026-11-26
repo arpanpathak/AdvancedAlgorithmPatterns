@@ -1,13 +1,13 @@
 # 3.34 Spiral Matrix II
 
-> **Source**: [`src/main/kotlin/array/SpiralMatrix_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/SpiralMatrix_II.kt)
-> **Pattern**: boundary-filling walk · **Core page**
+> **Source:** [`src/main/kotlin/array/SpiralMatrix_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/SpiralMatrix_II.kt)
+> **Pattern:** boundary-filling walk · **Core page**
 
 ## The Problem
 
-Generate the n×n matrix filled 1..n² in spiral order.
+Given a positive integer $n$, generate an $n \times n$ matrix filled with the integers from $1$ to $n^2$ in clockwise spiral order.
 
-- Constraints: n ≤ 20.
+- Constraints: $1 \le n \le 20$.
 
 ## Examples
 
@@ -15,9 +15,22 @@ Generate the n×n matrix filled 1..n² in spiral order.
 Input:  n = 3   -> Output: [[1,2,3],[8,9,4],[7,6,5]]
 ```
 
-## Intuition — the [3.x](../ch03-arrays/pattern-primer.md) spiral walk, writing numbers
+<figure>
+<img src="../figures/ch03_spiral_matrix_ii.svg" alt="Spiral Matrix II diagram"/>
+</figure>
 
-The inverse of Spiral Matrix I: four boundaries shrink as each side fills:
+## Intuition: Shrinking Four-Boundary Spiral Construction
+
+A simulation baseline tracks a current position `(r, c)` and direction vector `(dr, dc)`, turning 90 degrees clockwise whenever the next cell falls outside the grid or has already been written (`matrix[nr][nc] != 0`). While valid, step-by-step collision detection checks bounds and occupancy on every single cell write and couples directional state with grid values.
+
+Spiral Matrix II is the generative counterpart to [Spiral Matrix](spiral-matrix.md) (see also the [Chapter 3 Pattern Primer](../ch03-arrays/pattern-primer.md)). Instead of probing neighboring cells at every step, the algorithm decomposes the $n \times n$ grid into concentric rectangular frames bounded by four inclusive indices: `top`, `bottom`, `left`, and `right`. At the start of every outer iteration, the submatrix `[top..bottom] x [left..right]` represents the exact set of unwritten cells. Each pass fills the perimeter of that submatrix in four straight sweeps:
+
+1. **Top edge ($\rightarrow$):** write `matrix[top][left..right]`, then increment `top` to retire the completed top row.
+2. **Right edge ($\downarrow$):** write `matrix[top..bottom][right]`, then decrement `right` to retire the completed rightmost column.
+3. **Bottom edge ($\leftarrow$):** write `matrix[bottom][right downTo left]`, then decrement `bottom` to retire the completed bottom row.
+4. **Left edge ($\uparrow$):** write `matrix[bottom downTo top][left]`, then increment `left` to retire the completed leftmost column.
+
+Because each boundary contracts immediately after its edge is written, consecutive sweeps never revisit corner cells:
 
 ```kotlin
 var (top, bottom, left, right, num) = arrayOf(0, n - 1, 0, n - 1, 1)
@@ -35,7 +48,34 @@ while (top <= bottom && left <= right) {
 return matrix
 ```
 
-## Approach 1 — Boundary walk (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Maintaining four inclusive boundary cursors (<code>top</code>, <code>bottom</code>, <code>left</code>, <code>right</code>) shrinks the remaining unwritten submatrix by one layer per iteration without per-cell collision checks, writing each of the $n^2$ cells in a single pass.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+When $n$ is odd, the final iteration enters with a single center cell where <code>top == bottom == left == right == (n - 1) / 2</code>. The top sweep writes $n^2$ into that cell and advances <code>top</code> past <code>bottom</code>, causing the downward loop to execute zero times; decrementing <code>right</code> past <code>left</code> then makes both the leftward and upward loops empty, preventing duplicate writes. In Rust, unsigned <code>usize</code> subtraction on <code>right</code> or <code>bottom</code> when $n = 1$ would underflow if unchecked, so wrapping subtraction (or signed indices) is required when <code>right</code> reaches <code>0</code>.
+
+</div>
+
+Tracing the four boundary cursors on $n = 3$ shows how the unwritten submatrix contracts cleanly to the center cell `(1, 1)`:
+
+| Layer | Sweep | Range | Written Cells (`value`) | Boundaries After (`top, bottom, left, right`) |
+| :---: | :---: | :--- | :--- | :---: |
+| `0` | init | - | none | `(0, 2, 0, 2)` |
+| `1` | $\rightarrow$ top | `col 0..2` at `row 0` | `(0,0)=1, (0,1)=2, (0,2)=3` | `(1, 2, 0, 2)` |
+| `1` | $\downarrow$ right | `row 1..2` at `col 2` | `(1,2)=4, (2,2)=5` | `(1, 2, 0, 1)` |
+| `1` | $\leftarrow$ bottom | `col 1..0` at `row 2` | `(2,1)=6, (2,0)=7` | `(1, 1, 0, 1)` |
+| `1` | $\uparrow$ left | `row 1..1` at `col 0` | `(1,0)=8` | `(1, 1, 1, 1)` |
+| `2` | $\rightarrow$ top | `col 1..1` at `row 1` | `(1,1)=9` | `(2, 1, 1, 1)` (remaining sweeps empty; exit) |
+
+After layer `2`, `top > bottom` terminates the outer loop with all $9$ integers placed in clockwise spiral order.
+
+## Approach 1: Boundary Walk (Reference Implementation, Optimal)
 
 ```kotlin
 class SpiralMatrix_II {
@@ -177,7 +217,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `n = 3`.
 
@@ -192,21 +232,23 @@ top=0,bottom=2,left=0,right=2, num=1
 Output: [[1,2,3],[8,9,4],[7,6,5]] ✓
 ```
 
+When $n$ is odd, the final iteration begins with `top == bottom == left == right == (n - 1) / 2`. The top-row sweep writes $n^2$ into the center cell and increments `top`, after which the remaining three ranges (`top..bottom`, `right downTo left`, and `bottom downTo top` after `right` decrements) are empty, so no cell is overwritten before the `while` guard terminates.
+
 ## Complexity
 
-**Time.** n² cells:
+**Time.** Every one of the $n^2$ cells in the matrix is written once:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** The matrix:
+**Space.** Allocating the $n \times n$ output matrix requires quadratic space, with $O(1)$ auxiliary space beyond the output buffer:
 
 $$
 S(n) = O(n^2)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Spiral Matrix** — the read direction of this write.
-- **Interview follow-up:** "Why does the while-condition guard each pass?" After the last row fill, the boundaries shrink — the next three loops could write out of bounds if `top > bottom`. The condition terminates exactly when the center is consumed.
+- **Spiral Matrix** ([3.7](spiral-matrix.md)): the read-only counterpart that extracts elements from an arbitrary $m \times n$ rectangular matrix in spiral order, where explicit `top <= bottom` and `left <= right` checks are required before the bottom and left sweeps because rectangular dimensions can collapse asynchronously.
+- **Interview follow-up:** "Why does the `while (top <= bottom && left <= right)` invariant suffice for a square matrix without inner boundary checks?" Because the grid is $n \times n$, the width and height of the remaining submatrix remain equal at the start of every concentric layer. On the final pass of an odd-sized matrix, the top sweep fills the single center cell and advances `top` past `bottom`, which makes the downward loop empty; decrementing `right` past `left` then makes the leftward and upward loops empty as well, so the loop exits cleanly as soon as the center is filled.

@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given an undirected graph (adjacency list), return the length of the **shortest path that visits every node** (start anywhere, revisit allowed).
+Given an undirected, connected graph as an adjacency list, return the length of the **shortest walk that visits every node at least once**. The walk may begin and end at any vertex, and both vertices and edges may be revisited.
 
-- Constraints: $1 \le n \le 12$ (small — the state space is $n \cdot 2^n$).
+- Constraints: $1 \le n \le 12$ (the bounded vertex count accommodates the $n \cdot 2^n$ bitmask state space).
 
 ## Examples
 
@@ -16,35 +16,54 @@ Input:  graph = [[1,2,3],[0],[0],[0]]   -> Output: 4   (e.g., 1-0-2-0-3)
 Input:  graph = [[1],[0,2,4],[1,3,4],[2],[1,2]] -> Output: 4
 ```
 
-## Intuition — the state is (node, visited-mask); BFS over *states*
+<figure>
+<img src="../figures/ch17_shortest_path_visiting_all_nodes.svg" alt="Shortest Path Visiting All Nodes diagram"/>
+</figure>
 
-This is the TSP spirit ([17.4](travelling-salesman-held-karp.md)) without the "each node once" constraint — revisits allowed, so it's a *shortest path* problem, and the shortest path over states is **BFS**. The state isn't just the node: it's `(node, mask)` where `mask` = which nodes have been visited. The goal state is `(any node, all bits set)`.
+## Intuition: Multi-Source BFS Over Bitmask States
 
-```
-queue of (node, mask, steps); start all nodes with their own bit set
-visited[node][mask] = seen this state before
+### Why the Baseline Fails
 
-while queue:
-    (node, mask, steps) = pop
-    if mask == all-on: return steps            # visited everything!
-    for neighbor in graph[node]:
-        newMask = mask | (1 << neighbor)
-        if not visited[neighbor][newMask]:
-            visited[neighbor][newMask] = true
-            push (neighbor, newMask, steps + 1)
-```
+Standard BFS deduplicates strictly by vertex (`visited[node]`), which fails here because optimal walks frequently revisit vertices (for example, the hub vertex `0` in a star graph `1 -> 0 -> 2 -> 0 -> 3`). Conversely, omitting `visited` permits infinite cycles between adjacent vertices.
 
-**Why is `visited[node][mask]` (not just `visited[node]`) the right dedup?** Two paths reaching the same node with *different* visited sets have different futures — the one that has visited more can finish sooner. BFS over the combined state is what makes "revisit allowed" correct: the same node may be re-entered, but only as part of a *new* mask.
+### The Structural Invariant
 
-**Why BFS?** All edges have weight 1, so BFS finds the minimum steps; the first state with the full mask is the answer. The state count is $n \cdot 2^n$ — tiny at $n \le 12$ (12 × 4096), which is why the constraint says 12.
+This problem shares the subset-tracking structure of Held-Karp ([17.4](travelling-salesman-held-karp.md)), but every edge has unit weight and vertices may be revisited. Augmenting the BFS state to `(node, mask)` where `mask` is an $n$-bit integer recording all vertices visited so far resolves both issues:
 
-**Why start from every node?** The start is free — seeding all `(i, 1<<i)` states is the "try all starting points at once" BFS trick, saving a factor of n.
+- Revisiting `node` with a *strictly larger* `mask` enters a genuinely new state with fewer remaining unvisited vertices.
+- Revisiting `node` with the *exact same* `mask` represents a wasted cycle and is pruned by `visited[node][mask]`.
 
-## Approach 1 — TSP-style DP (O(n^2 2^n))
+Seeding the initial queue with `(i, 1 << i, 0)` for all $0 \le i < n$ runs a **multi-source BFS** that evaluates every starting vertex in parallel. Because all transitions cost `1`, the first popped state with `mask == (1 << n) - 1` is guaranteed to have the global minimum step count. With $n \le 12$, the state graph has at most $12 \times 2^{12} = 49{,}152$ states.
 
-`dp[mask][node]` over the same states: correct, but BFS is simpler and faster for the unweighted case.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Multi-source BFS over states (the repo's version, optimal)
+Indexing `visited[node][mask]` by both current position and visited subset allows walks to backtrack through hub vertices whenever doing so expands the visited set, while strictly bounding total visited states to $n \cdot 2^n$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Mark `visited[neighbor][newMask] = true` at *enqueue* time rather than at dequeue time. Deferring the mark until dequeue allows multiple states at the same BFS layer to enqueue identical `(neighbor, newMask)` states, causing exponential queue blowup on dense graphs.
+
+</div>
+
+### Intermediate State Progression (`graph = [[1,2,3], [0], [0], [0]]`, `target = 1111`)
+
+| Steps | Frontier States `(node, mask)` (Representative Optimal Branch) | Transition Taken | New `mask` |
+|-------|---------------------------------------------------------------|------------------|------------|
+| `0` | `(0, 0001)`, `(1, 0010)`, `(2, 0100)`, `(3, 1000)` | start at `1` | `0010` |
+| `1` | `(0, 0011)` | `1 -> 0` | `0011` |
+| `2` | `(2, 0111)` | `0 -> 2` | `0111` |
+| `3` | `(0, 0111)` | `2 -> 0` (revisit hub with larger mask) | `0111` |
+| `4` | `(3, 1111)` | `0 -> 3` -> `mask == target` -> return `4` | `1111` |
+
+## Approach 1: All-Pairs Shortest Paths with Held-Karp DP ($O(n^2 \cdot 2^n)$)
+
+Computing all-pairs shortest distances (via Floyd-Warshall) and then running bitmask dynamic programming over `dp[mask][node]` solves the same problem, including weighted variants, but requires more code and higher asymptotic overhead than BFS in the unweighted case.
+
+## Approach 2: Multi-Source BFS Over `(node, mask)` States (Optimal)
 
 ```kotlin
 class ShortestPathVisitingAllNodes {
@@ -255,17 +274,17 @@ Level 3 pops (steps=3):
 Output: 4 ✓   (e.g., walk 2 -> 0 -> 1 -> 0 -> 3)
 ```
 
-The state dedup is doing visible work: `(0,0111,3)` is reached from `(1,0111,2)` and `(2,0111,2)` — the second arrival is skipped, saving a whole subtree. And `(3,1111,4)` is the first full-mask state popped; because BFS pops in step order, that's the minimum.
+State deduplication prunes redundant search branches throughout the traversal: `(0, 0111, 3)` is reached from both `(1, 0111, 2)` and `(2, 0111, 2)`, and the second arrival is discarded immediately. When `(3, 1111, 4)` is generated, it is the first state to attain the full bitmask; because BFS dequeues states in non-decreasing step order, 4 is guaranteed to be the minimum possible path length.
 
 ## Complexity
 
-**Time.** $n \cdot 2^n$ states, each with degree edges:
+**Time.** There are $n \cdot 2^n$ states, each examining edges incident to its current vertex (with average degree $\bar{d}$, bounded by $O(n)$):
 
 $$
-T(n) = O(n \cdot 2^n \cdot \bar{d}) = O(n \cdot 2^n)
+T(n) = O(n \cdot 2^n \cdot \bar{d}) = O(n^2 \cdot 2^n)
 $$
 
-**Space.** The visited table:
+**Space.** Storing the `visited` table and the BFS queue requires space proportional to the number of states:
 
 $$
 S(n) = O(n \cdot 2^n)
@@ -273,6 +292,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Travelling Salesman** ([17.4](travelling-salesman-held-karp.md)) — the same mask-as-state idea with *weights* and a no-revisit constraint: DP instead of BFS.
-- **Minimum Genetic Mutation / Word Ladder** ([6.1](../ch06-graphs/word-ladder.md)) — BFS over string states; the state space idea in another costume.
-- **Interview follow-up:** "Why can't you just BFS over nodes?" Revisits are allowed, so the plain node-BFS distance to the last unvisited node ignores *which* nodes are already covered. The mask in the state is what makes "I've seen more" count — the future depends on the visited set, not just the current node. That's why the state is `(node, mask)`, and why $n \le 12$: $n \cdot 2^n$ states are the real search space.
+- **Travelling Salesman (Held-Karp)** ([17.4](travelling-salesman-held-karp.md)): employs the same `(mask, node)` bitmask state representation on weighted graphs where each vertex is visited once, using dynamic programming rather than unweighted BFS.
+- **Minimum Genetic Mutations and Word Ladder** ([6.1](../ch06-graphs/word-ladder.md)): apply BFS over implicit state graphs where states are strings rather than `(node, mask)` pairs.
+- **Interview follow-up:** When asked why standard single-vertex BFS is insufficient, explain that because revisits are permitted, the future cost from a vertex depends on which vertices have already been covered rather than on the current vertex alone. Augmenting the state to `(node, mask)` captures the exact history needed for optimality, and the resulting $n \cdot 2^n$ state space directly explains the constraint $n \le 12$.

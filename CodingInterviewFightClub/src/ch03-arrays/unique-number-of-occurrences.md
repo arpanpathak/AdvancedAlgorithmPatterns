@@ -1,13 +1,13 @@
 # 3.46 Unique Number Of Occurrences
 
-> **Source**: [`src/main/kotlin/array/hashtable/UniqueNumberOfOccurences.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/hashtable/UniqueNumberOfOccurences.kt)
-> **Pattern**: frequency-set distinctness · **Core page**
+> **Source:** [`src/main/kotlin/array/hashtable/UniqueNumberOfOccurences.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/hashtable/UniqueNumberOfOccurences.kt)
+> **Pattern:** frequency-set distinctness · **Core page**
 
 ## The Problem
 
-Do all values appear a **unique** number of times?
+Given an integer array `arr`, determine whether the number of occurrences of each distinct value in the array is unique. Return `true` if no two distinct values share the same frequency, and `false` otherwise.
 
-- Constraints: n ≤ 1000.
+- Constraints: $1 \le n \le 1000$.
 
 ## Examples
 
@@ -16,7 +16,35 @@ Input:  arr = [1,2,2,1,1,3]   -> Output: true  (3, 2, 1 all distinct)
 Input:  arr = [1,2]           -> Output: false (both once)
 ```
 
-## Intuition — the frequency multiset must have no duplicates
+<figure>
+<img src="../figures/ch03_unique_number_of_occurrences.svg" alt="Unique Number of Occurrences diagram"/>
+</figure>
+
+## Intuition: Distinctness of the Frequency Multiset
+
+A sorting-based baseline sorts `arr` in $O(n \log n)$ time so that equal elements form contiguous runs, collects the run lengths into a list, and sorts that list to detect adjacent equal frequencies. Although sorting avoids hash tables, it pays an unnecessary $O(n \log n)$ factor because the predicate depends only on frequency equality, not on numerical ordering.
+
+Formally, let $V$ be the set of distinct values occurring in `arr`, with cardinality $k = |V|$, and let $f: V \to \mathbb{Z}^+$ map each distinct value $v \in V$ to its occurrence count. The problem asks whether $f$ is **injective** (one-to-one). For a finite domain $V$, a mapping $f$ is injective if and only if the cardinality of its image equals the cardinality of its domain:
+
+$$
+|\{f(v) : v \in V\}| = |V|
+$$
+
+This algebraic equivalence decomposes the problem into two linear-time hash operations. First, a single pass builds a frequency map representing $f$ in $O(n)$ expected time. Second, inserting all $k$ map values into a hash set computes $|\text{Im}(f)|$ in $O(k) \le O(n)$ expected time. Comparing `set.size == map.size` decides injectivity directly: any duplicate frequency causes at least two map values to collide in the set, making the set strictly smaller than $k$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Frequency uniqueness is equivalent to injectivity of the value-to-count map f: V -> Z+. Counting occurrences in a hash map and verifying that the set of map values has the same cardinality as the map decides injectivity in O(n) expected time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Notice that in the repository Kotlin snippet below, <code>map.getOrPut(num) { 1 } + 1</code> initializes each first-seen key with <code>1</code> and then adds <code>1</code>, storing <code>trueCount + 1</code> for every key. Because adding a constant offset (+1) is a bijection, <code>f(a) == f(b)</code> holds if and only if <code>f(a) + 1 == f(b) + 1</code>, so distinctness is preserved; however, if exact occurrence counts are needed elsewhere, initialize with <code>0</code> (as in the Java, C++, Python, and Rust listings). Negative values in <code>arr</code> and single-element arrays (k = 1, always <code>true</code>) require no special handling.
+
+</div>
 
 ```kotlin
 val map = mutableMapOf<Int, Int>()
@@ -26,7 +54,22 @@ for (num in arr) {
 return map.values.toSet().size == map.size
 ```
 
-## Approach 1 — Frequency-set check (the repo's version, optimal)
+### State Progression
+
+Tracing `arr = [1, 2, 2, 1, 1, 3]` shows how the frequency map accumulates counts and how the cardinality check resolves the predicate:
+
+| Step | Element `num` | True Frequency Map | Distinct Keys (`map.size`) |
+| :--- | :--- | :--- | :--- |
+| 1 | `1` | `{1: 1}` | `1` |
+| 2 | `2` | `{1: 1, 2: 1}` | `2` |
+| 3 | `2` | `{1: 1, 2: 2}` | `2` |
+| 4 | `1` | `{1: 2, 2: 2}` | `2` |
+| 5 | `1` | `{1: 3, 2: 2}` | `2` |
+| 6 | `3` | `{1: 3, 2: 2, 3: 1}` | `3` |
+
+Extracting the value multiset `[3, 2, 1]` into a hash set yields `{3, 2, 1}` with size `3 == map.size`, returning `true`. On `arr = [1, 2]`, the map `{1: 1, 2: 1}` has size `2`, whereas the value set `{1}` has size `1 != 2`, returning `false`.
+
+## Approach 1: Frequency-Set Distinctness Check (Reference Implementation, Optimal)
 
 ```kotlin
 class UniqueNumberOfOccurences {
@@ -105,13 +148,13 @@ impl Solution {
         let mut count: HashMap<i32, i32> = HashMap::new();
         for num in arr { *count.entry(num).or_insert(0) += 1; }
 
-        let freqs: HashSet<i32> = count.values().copied().collect();
+        let freqs: HashSet<i32> = count.values().map(|&v| v).collect();
         freqs.len() == count.len()
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `arr = [1,2,2,1,1,3]`.
 
@@ -122,18 +165,18 @@ Input: [1,2]: counts {1,1}.  set size 1 != 2 -> false ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** Counting occurrences takes one linear pass over `arr`, and building the frequency set takes at most $O(n)$ insertions:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Maps:
+**Space.** Both the frequency map and the distinctness set store at most $n$ entries:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why does set-size == map-size decide it?" The set dedupes frequencies — if any frequency repeats, the set shrinks below the value count.
+- **Interview follow-up:** "Why does comparing the frequency set size to the map size decide the predicate?" Let $k$ be the number of distinct elements in `arr`. The frequency map produces $k$ frequency values (one per distinct key). Because a set retains only unique elements, its cardinality equals $k$ if and only if all $k$ frequencies are pairwise distinct; any repeated frequency causes at least two map entries to collapse into a single set element, making the set strictly smaller than $k$.

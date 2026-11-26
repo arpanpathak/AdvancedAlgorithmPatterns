@@ -1,13 +1,13 @@
 # 8.8 Decode String
 
 > **Source:** [`src/main/kotlin/string/stack/DecodeString.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/stack/DecodeString.kt)
-> **Pattern:** recursion with a shared index (or two stacks) · **Core page**
+> **Pattern:** Recursion with a shared index (or two explicit stacks) · **Core page**
 
 ## The Problem
 
-Given an encoded string like `"3[a]2[bc]"`, decode it: `k[...]` means the content repeated `k` times. The encoding can nest (`"3[a2[c]]"`).
+Given an encoded string such as `"3[a]2[bc]"`, return its decoded string. The encoding rule `k[encoded_string]` specifies that `encoded_string` inside the square brackets is repeated `k` times. Bracketed expressions may be nested arbitrarily, as in `"3[a2[c]]"`.
 
-- Constraints: input is well-formed; `k` fits in `Int`; digits ≥ 1.
+- Constraints: the input string is well-formed; `k` fits in a 32-bit signed integer; repeat counts satisfy $k \ge 1$.
 
 ## Examples
 
@@ -17,22 +17,48 @@ Input:  s = "3[a2[c]]"    -> Output: "accaccacc"
 Input:  s = "2[abc]3[cd]ef" -> Output: "abcabccdcdcdef"
 ```
 
-## Intuition — `k[` opens a recursive subproblem; the shared index is the stack
+<figure>
+<img src="../figures/ch08_decode_string.svg" alt="Decode String diagram"/>
+</figure>
 
-The string is a grammar: `string := (digit '[' string ']' | char)*`. Two clean implementations:
+## Intuition: `k[` Opens a Recursive Subproblem and the Shared Index Acts as the Stack
 
-1. **Recursion with a shared `index`** (the repo's version): the top-level loop consumes chars; on a digit it parses `k`, skips `[`, **recursively decodes the inside**, skips `]`, and repeats the result `k` times. The shared `index` plays the stack's role — the recursion *is* the stack frame for nested brackets.
-2. **Two explicit stacks** (count stack + string stack): push counts and partial strings on `[`, pop-and-repeat on `]`. The iterative sibling.
+Repeatedly scanning the string to locate the innermost `[` and `]` pair and rewriting the full string on each expansion degrades to $O(n \cdot M)$ time (where $M$ is the decoded output length) because outer characters are re-copied on every nesting level. Passing substring slices into recursive calls also incurs redundant boundary scans to locate matching closing brackets.
 
-**Why does the recursive version need a shared index?** The inner call must *continue* the same scan — a by-value index would restart the inner decode at the beginning. `index` as a class field (the repo's `private var index = 0`) is the shared cursor; the `]` stop condition (`s[index] != ']'`) returns control to the caller, which consumes the `]` and repeats.
+The encoded string conforms to a context-free grammar: `string := (digit '[' string ']' | char)*`. Because every `[` introduces an independent sub-expression that terminates at its matching `]`, a single-pass recursive descent parser with a shared read cursor `index` visits every input character exactly once: upon reading a multi-digit multiplier `k`, it skips `[`, recursively decodes the enclosed substring until `s[index] == ']'`, skips `]`, and appends `k` copies to the current frame's buffer.
 
-**The `k` parse** — multi-digit counts: `k = k * 10 + (digit - '0')` accumulates until a non-digit. The recursion boundary: digits may not be inside brackets (the input is well-formed), so a letter after `]` resumes the top-level loop naturally.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Two stacks (iterative)
+The call stack implicitly stores each enclosing frame's partial `StringBuilder` and multiplier `k`, while a single shared cursor `index` advances monotonically across `s`, guaranteeing that every input character is scanned once in $O(\text{output length})$ total time.
 
-`countStack` + `strStack`; on `[` push both, on `]` pop and repeat: same O(result) complexity, no recursion. The classic interview alternative.
+</div>
 
-## Approach 2 — Recursive with shared index (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Passing `index` by value into recursive calls breaks the single-pass invariant because the caller would re-read characters already consumed by the nested frame. Multi-digit repeat counts (such as `"100[a]"`) must also be accumulated via `k = k * 10 + (digit - '0')` rather than reading a single digit.
+
+</div>
+
+Tracing `s = "3[a2[c]]"` illustrates how the shared cursor advances across nested frames:
+
+| Step | Active Frame | `index` | Input Token | Frame Buffer After Step |
+|---|---|---|---|---|
+| 1 | Outer (`k = 3`) | `0 -> 2` | `3`, `[` | Recurse into inner frame |
+| 2 | Inner 1 (`k = 2`) | `2 -> 3` | `'a'` | `"a"` |
+| 3 | Inner 1 (`k = 2`) | `3 -> 5` | `2`, `[` | Recurse into inner frame 2 |
+| 4 | Inner 2 | `5 -> 6` | `'c'`, then `']'` | Returns `"c"` |
+| 5 | Inner 1 | `6 -> 7` | Skip `']'`, repeat `"c"` x 2 | `"acc"`, then hits `']'`, returns `"acc"` |
+| 6 | Outer | `7 -> 8` | Skip `']'`, repeat `"acc"` x 3 | `"accaccacc"` |
+
+Two standard implementations realize this grammar: recursive descent with a shared `index` (the repository implementation), and its iterative counterpart using two explicit stacks (`countStack` and `strStack`). Both execute the identical state transitions.
+
+## Approach 1: Two Explicit Stacks (Iterative)
+
+Maintaining a `countStack` and a `strStack` (pushing both on `[`, popping and repeating on `]`) achieves the same $O(\text{result length})$ time complexity without using call-stack recursion.
+
+## Approach 2: Recursive Descent with a Shared Index (Optimal)
 
 ```kotlin
 class DecodeString {
@@ -172,36 +198,36 @@ impl Solution {
     /// @param s encoded string
     /// @return  decoded string
     pub fn decode_string(s: String) -> String {
-        let bytes: Vec<u8> = s.bytes().collect();
-        let mut i = 0usize;
+        let bytes = s.as_bytes();
+        let mut i = 0;
 
-        fn decode(bytes: &Vec<u8>, i: &mut usize) -> String {
+        fn decode(bytes: &[u8], i: &mut usize) -> String {
             let mut result = String::new();
             while *i < bytes.len() && bytes[*i] != b']' {
-                if !bytes[*i].is_ascii_digit() {     // plain character: copy it
+                if !bytes[*i].is_ascii_digit() {
                     result.push(bytes[*i] as char);
                     *i += 1;
-                } else {                             // digit: parse k, recurse into the brackets
-                    let mut k = 0;
-                    while *i < bytes.len() && bytes[*i].is_ascii_digit() {
-                        k = k * 10 + (bytes[*i] - b'0') as usize;
-                        *i += 1;
-                    }
-                    *i += 1;                         // skip '['
-                    let nested = decode(bytes, i);   // recursively decode the inside
-                    *i += 1;                         // skip ']'
-                    result.push_str(&nested.repeat(k));
+                    continue;
                 }
+                let mut k = 0;
+                while *i < bytes.len() && bytes[*i].is_ascii_digit() {
+                    k = k * 10 + (bytes[*i] - b'0') as usize;
+                    *i += 1;
+                }
+                *i += 1; // skip '['
+                let nested = decode(bytes, i);
+                *i += 1; // skip ']'
+                result.push_str(&nested.repeat(k));
             }
             result
         }
 
-        decode(&bytes, &mut i)
+        decode(bytes, &mut i)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "3[a2[c]]"`.
 
@@ -219,24 +245,24 @@ decodeString():
 Output: "accaccacc" ✓
 ```
 
-The recursion is the bracket stack: each `[` enters a frame, each `]` exits it — with the shared index carrying the cursor across frames. The innermost `"c"` is decoded first and multiplied outward, which is exactly the nesting semantics.
+The call stack mirrors the bracket structure: each `[` enters a new activation frame and each `]` exits it, while the shared index advances the cursor monotonically across all frames. The innermost `"c"` is decoded first and expanded outward according to the nesting hierarchy.
 
 ## Complexity
 
-**Time.** Each decoded character is appended once, and each `k`-repeat writes k copies:
+**Time.** Each character in the decoded output is appended once, and each `k`-fold repetition writes `k` copies of its inner string:
 
 $$
 T(n) = O(\text{result length})
 $$
 
-**Space.** Recursion depth (bracket nesting) + result:
+**Space.** Auxiliary space consists of the recursion stack (bounded by maximum bracket nesting depth) plus the output buffer:
 
 $$
 S(n) = O(\text{nesting depth} + \text{result length})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Simplify Path / Remove All Adjacent Duplicates** (`string/stack/`) — the stack-string family; Decode String is the nested member.
-- **Two-stack iterative version** — countStack + stringStack: same complexity, no recursion (the interview "translate recursion to stacks" drill).
-- **Interview follow-up:** "Why does a shared index work but a passed index not?" The inner call must continue the *same* scan — a by-value index would re-scan from the bracket's start on every return. The field/closure index is the single cursor all frames share; each frame's `while` condition (`s[index] != ']'`) is what hands control back to the caller cleanly.
+- **Simplify Path / Remove All Adjacent Duplicates** (`string/stack/`): related stack-based string processing problems, where Decode String represents the nested grammar case.
+- **Two-stack iterative version:** uses `countStack` and `strStack` with identical asymptotic complexity and no call-stack recursion.
+- **Interview follow-up:** *Why does a shared index succeed where a by-value index fails?* The inner call must advance the same scan cursor; a by-value index would cause the caller to re-scan from the opening bracket upon return. A shared field or mutable reference acts as a single cursor across all activation frames, and each frame's `while` guard (`s[index] != ']'`) transfers control back to the caller at the matching delimiter.

@@ -5,19 +5,66 @@
 
 ## The Problem
 
-Two players take stones from either end; the max total wins. Can the first player win?
+An even number of stone piles are arranged in a row, where `piles[i]` is a positive integer representing the number of stones in pile $i$, and the total number of stones across all piles is odd (precluding ties). Two players alternate turns removing an entire pile from either the left end or the right end of the remaining row. Assuming both players play optimally to maximize their own total stone counts, determine whether the first player is guaranteed to win.
 
-- Constraints: n even; piles[i] ≥ 1.
+- Constraints: $2 \le n \le 500$, $n$ is even, $1 \le \text{piles}[i] \le 500$, and $\sum_i \text{piles}[i]$ is odd.
 
 ## Examples
 
 ```
-Input:  piles = [5,3,4,5]   -> Output: true
+Input:  piles = [5, 3, 4, 5]   -> Output: true
 ```
 
-## Intuition — the score *difference* from each range, memoized
+<figure>
+<img src="../figures/ch02_stone_game.svg" alt="Stone Game diagram"/>
+</figure>
 
-`dp[i][j]` = current player's score minus opponent's over piles[i..j]. Take left or right:
+## Intuition: Relative-Score Minimax over Contiguous Ranges
+
+A direct recursive simulation of the two-player game branches twice at every turn (taking either the left endpoint or the right endpoint), generating $O(2^n)$ game states across $n$ turns. For $n = 500$, exhaustive game-tree exploration is intractable. A local greedy heuristic that selects $\max(\text{piles}[i], \text{piles}[j])$ on each turn also fails because removing the larger endpoint can uncover a much larger interior pile for the opponent. For example, on `[3, 9, 1, 2]`, choosing the larger endpoint `3` exposes `9` to the second player (yielding final scores $3 + 2 = 5$ against $9 + 1 = 10$), whereas choosing the smaller endpoint `2` forces the second player to yield `9` on the following turn (giving the first player $2 + 9 = 11$ against $3 + 1 = 4$).
+
+Two structural properties collapse this exponential search space into a quadratic dynamic program. First, because every move removes either the leftmost or rightmost remaining element, the residual board is always a contiguous subarray `piles[i..j]`. Second, because the game is zero-sum and symmetric between turns, tracking each player's absolute score separately is unnecessary. Define $\text{dp}(i, j)$ as the maximum net score advantage (current player's stones minus opponent's stones) achievable by the player whose turn it is on the subarray `piles[i..j]`.
+
+If the active player removes `piles[i]`, the opponent becomes the active player on `piles[i + 1..j]` and achieves net advantage $\text{dp}(i + 1, j)$ from the opponent's perspective, which contributes $-\text{dp}(i + 1, j)$ to the current player's net advantage. Symmetrically, taking `piles[j]` yields $\text{piles}[j] - \text{dp}(i, j - 1)$. Therefore:
+
+$$
+\text{dp}(i, j) = \max\bigl(\text{piles}[i] - \text{dp}(i + 1, j),\; \text{piles}[j] - \text{dp}(i, j - 1)\bigr)
+$$
+
+with base case $\text{dp}(i, j) = 0$ for $i > j$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Encoding the state as the active player's relative margin $\text{dp}(i, j) = \text{current} - \text{opponent}$ eliminates turn parity from the state tuple. Negating the subproblem value at each ply automatically switches perspectives (the negamax formulation), reducing the game state to the interval endpoints $(i, j)$ alone.
+
+
+</div>
+
+During memoized recursion or bottom-up tabulation, interval values resolve from single-element ranges (`dp(i, i) = piles[i]`) outward by increasing interval length $L = j - i + 1$. Each cell $(i, j)$ reads only its lower neighbor $(i + 1, j)$ and left neighbor $(i, j - 1)$, populating the upper-triangular matrix until $\text{dp}(0, n - 1)$ is obtained. For `piles = [5, 3, 4, 5]`, the upper-triangular table evolves as follows:
+
+| Interval `[i..j]` | Length | Take Left (`piles[i] - dp(i+1, j)`) | Take Right (`piles[j] - dp(i, j-1)`) | `dp(i, j)` |
+| :--- | :---: | :---: | :---: | :---: |
+| `[0..0]` (`[5]`) | 1 | `5 - 0 = 5` | `5 - 0 = 5` | **5** |
+| `[1..1]` (`[3]`) | 1 | `3 - 0 = 3` | `3 - 0 = 3` | **3** |
+| `[2..2]` (`[4]`) | 1 | `4 - 0 = 4` | `4 - 0 = 4` | **4** |
+| `[3..3]` (`[5]`) | 1 | `5 - 0 = 5` | `5 - 0 = 5` | **5** |
+| `[0..1]` (`[5, 3]`) | 2 | `5 - 3 = 2` | `3 - 5 = -2` | **2** |
+| `[1..2]` (`[3, 4]`) | 2 | `3 - 4 = -1` | `4 - 3 = 1` | **1** |
+| `[2..3]` (`[4, 5]`) | 2 | `4 - 5 = -1` | `5 - 4 = 1` | **1** |
+| `[0..2]` (`[5, 3, 4]`) | 3 | `5 - 1 = 4` | `4 - 2 = 2` | **4** |
+| `[1..3]` (`[3, 4, 5]`) | 3 | `3 - 1 = 2` | `5 - 1 = 4` | **4** |
+| `[0..3]` (`[5, 3, 4, 5]`) | 4 | `5 - 4 = 1` | `5 - 4 = 1` | **1** |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The base case $i > j$ returns $0$ (an empty board yields zero advantage). In array-backed memoization tables initialized to $0$, a true tie margin of $\text{dp}(i, j) = 0$ can collide with the uncomputed sentinel on generalized inputs that permit even sums (such as Predict the Winner). Using a hash map (as in the Kotlin implementation) or a distinct sentinel value such as `Int.MIN_VALUE` prevents redundant recomputation on zero-margin subintervals.
+
+
+</div>
+
+The recursive transition translates directly into code:
 
 ```kotlin
 fun solve(i: Int, j: Int): Int {
@@ -34,13 +81,15 @@ fun solve(i: Int, j: Int): Int {
 return solve(0, n - 1) > 0
 ```
 
-**Why the difference?** No turn tracking — `current − opponent` flips sign each move; the max over both ends is the best relative advantage. The [2.0](../ch02-dynamic-programming/pattern-primer.md) range DP.
+**Eliminating Turn State via Negamax.** Representing the state as `current - opponent` negates the subproblem value automatically at each ply (the negamax formulation of minimax). The first player wins if and only if $\text{dp}(0, n - 1) > 0$. This interval recurrence belongs to the range dynamic programming family surveyed in [2.0](../ch02-dynamic-programming/pattern-primer.md).
 
-## Approach 1 — Memoized difference (the repo's version, optimal)
+## Approach 1: Memoized Range Dynamic Programming
 
-## Approach 2 — The parity shortcut
+Memoizing $\text{dp}(i, j)$ over all $O(n^2)$ contiguous intervals solves the general game for any array length (even or odd) and any pile weights, without relying on parity assumptions.
 
-With n even and piles[i] ≥ 1, the first player always wins (odd/even-index sums differ) — but the DP is the honest proof.
+## Approach 2: Parity Invariant ($O(1)$ Analytical Shortcut)
+
+Under the specific constraints that $n$ is even and $\sum_i \text{piles}[i]$ is odd, the sum of stones at even indices $S_{\text{even}} = \sum_{k=0}^{n/2 - 1} \text{piles}[2k]$ and the sum at odd indices $S_{\text{odd}} = \sum_{k=0}^{n/2 - 1} \text{piles}[2k + 1]$ cannot be equal. Because the endpoints of the initial array have opposite parities ($0$ is even, $n - 1$ is odd), the first player can commit to whichever parity has the larger total: after taking an even-indexed (or odd-indexed) endpoint, both newly exposed endpoints have the opposite parity, forcing the second player to expose the first player's chosen parity again on every subsequent turn. Thus the first player always wins under these constraints, whereas the dynamic programming solution generalizes directly to odd lengths and arbitrary tie-breaking.
 
 ```kotlin
 class StoneGame {
@@ -146,50 +195,59 @@ impl Solution {
     /// @param piles stone piles
     /// @return     true iff the first player can win
     pub fn stone_game(piles: Vec<i32>) -> bool {
-        let n = piles.len();
-        let mut memo = HashMap::new();
-
-        fn solve(piles: &Vec<i32>, i: usize, j: usize, memo: &mut HashMap<(usize, usize), i32>) -> i32 {
-            if i > j { return 0; }
+        fn solve(piles: &[i32], i: usize, j: usize, memo: &mut HashMap<(usize, usize), i32>) -> i32 {
+            if i == j { return piles[i]; }
             if let Some(&v) = memo.get(&(i, j)) { return v; }
 
             let result = (piles[i] - solve(piles, i + 1, j, memo))
-                .max(piles[j] - solve(piles, i, j.wrapping_sub(1), memo));
+                .max(piles[j] - solve(piles, i, j - 1, memo));
             memo.insert((i, j), result);
             result
         }
 
-        solve(&piles, 0, n - 1, &mut memo) > 0
+        solve(&piles, 0, piles.len() - 1, &mut HashMap::new()) > 0
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `piles = [5,3,4,5]`.
+**Input:** `piles = [5, 3, 4, 5]`.
 
 ```
-solve(0,3): max(5 - solve(1,3), 5 - solve(0,2)).
-solve(1,3): max(3 - solve(2,3), 5 - solve(1,2)) = max(3-1, 5-3) = 2.
-solve(0,2): max(5 - solve(1,2), 4 - solve(0,1)) = max(5-3, 4-2) = 2.
-solve(0,3) = max(5-2, 5-2) = 3 > 0 -> true ✓
+Base intervals (length 1):
+  solve(0, 0) = 5,  solve(1, 1) = 3,  solve(2, 2) = 4,  solve(3, 3) = 5
+
+Length 2:
+  solve(0, 1) = max(5 - 3, 3 - 5) = 2
+  solve(1, 2) = max(3 - 4, 4 - 3) = 1
+  solve(2, 3) = max(4 - 5, 5 - 4) = 1
+
+Length 3:
+  solve(0, 2) = max(5 - solve(1, 2), 4 - solve(0, 1)) = max(5 - 1, 4 - 2) = 4
+  solve(1, 3) = max(3 - solve(2, 3), 5 - solve(1, 2)) = max(3 - 1, 5 - 1) = 4
+
+Length 4:
+  solve(0, 3) = max(5 - solve(1, 3), 5 - solve(0, 2)) = max(5 - 4, 5 - 4) = 1 > 0 -> true
 ```
+
+Each subinterval's exact net advantage propagates upward. On `piles = [5, 3, 4, 5]`, after the first player takes either `5`, the second player takes the remaining `5` (leaving `[3, 4]` where the first player claims `4` and the second claims `3`), resulting in scores $9$ versus $8$ and a net margin of $+1 > 0$.
 
 ## Complexity
 
-**Time.** O(n²) states:
+**Time.** There are $\frac{n(n + 1)}{2} = O(n^2)$ distinct intervals $(i, j)$ with $0 \le i \le j < n$, and each state performs $O(1)$ work:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** The memo:
+**Space.** Storing the memoization table requires $O(n^2)$ space (reducible to $O(n)$ in a bottom-up implementation by iterating over interval lengths):
 
 $$
 S(n) = O(n^2)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Predict The Winner** — the generic version (odd lengths allowed).
-- **Interview follow-up:** "Why the difference and not two scores?" The single value encodes both players' optimal play — each move subtracts the opponent's future advantage, and the sign at the root decides the winner.
+- **Predict the Winner:** Relaxes the even-length and odd-sum constraints, allowing arbitrary array lengths and ties (where $\text{dp}(0, n - 1) \ge 0$ suffices for the first player to win). Because the parity shortcut no longer applies, the $O(n^2)$ range dynamic programming formulation is required.
+- **Why Relative Score Replaces Two-Score Tuples:** Storing a pair `(score1, score2)` is redundant because the sum of stones in `piles[i..j]` is a fixed constant $T_{i,j}$. Given the net difference $D = \text{score}_1 - \text{score}_2$, both individual scores are uniquely recovered as $\frac{T_{i,j} + D}{2}$ and $\frac{T_{i,j} - D}{2}$, so maximizing $D$ is strictly equivalent to maximizing the active player's absolute stone count.

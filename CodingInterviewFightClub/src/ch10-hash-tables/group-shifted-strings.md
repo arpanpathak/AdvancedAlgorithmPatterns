@@ -5,9 +5,7 @@
 
 ## The Problem
 
-Group strings that are **shifts** of each other (each char advanced by the same offset, wrapping).
-
-- Constraints: strings ≤ 200; each ≤ 100 chars; lowercase.
+Given an array of lowercase English strings, partition the collection into groups such that all strings within a group are **circular shifts** of one another. A string $s$ can be shifted by advancing every character by the same uniform offset modulo $26$, wrapping `'z'` back to `'a'`. Each input array contains at most $200$ strings, and each string has length at most $100$ consisting solely of lowercase English letters.
 
 ## Examples
 
@@ -16,9 +14,29 @@ Input:  strings = ["abc","bcd","acef","xyz","az","ba","a","z"]
 Output: [["abc","bcd","xyz"],["acef"],["az","ba"],["a","z"]]
 ```
 
-## Intuition — the shift-class key is the sequence of gaps
+<figure>
+<img src="../figures/ch10_group_shifted_strings.svg" alt="Group Shifted Strings diagram"/>
+</figure>
 
-Two strings are shifts of each other iff their **adjacent-character differences** (mod 26) match. "abc" → gaps (1,1); "bcd" → (1,1); "xyz" → (1,1) — same class. "az" → (25); "ba" → (25) (b→a wraps). The gap string is the map key:
+## Intuition: The Shift-Class Key Is the Sequence of Gaps
+
+A pairwise-comparison baseline tests each incoming string against a representative from every previously created group, checking whether all character positions differ by a constant offset modulo $26$. When all $n$ strings belong to distinct shift classes, this quadratic comparison performs $\Theta(n^2 \cdot L)$ character inspections because it treats equivalence as a pairwise test rather than computing a canonical class representative in $O(L)$ time.
+
+Two strings of equal length belong to the same shift-equivalence class if and only if their sequences of **adjacent-character differences modulo $26$** are identical. Because a circular shift $T_c$ adds the same constant $c \pmod{26}$ to every character position, the difference $(s[i] + c) - (s[i - 1] + c) \equiv s[i] - s[i - 1] \pmod{26}$ remains invariant under shifting, and conversely two equal-length strings with identical modular gap sequences differ at every index by the exact constant $(s_2[0] - s_1[0] + 26) \bmod 26$. For instance, `"abc"`, `"bcd"`, and `"xyz"` all yield the gap sequence $(1, 1)$ and therefore occupy the same equivalence class. Similarly, `"az"` yields $(25)$ because `'z' - 'a' = 25`, while `"ba"` yields $('a' - 'b' + 26) \bmod 26 = 25$ due to wrap-around. Encoding this invariant gap sequence produces a canonical hash table key:
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+The adjacent-difference vector $g(s)_i = (s[i] - s[i - 1] + 26) \bmod 26$ for $1 \le i < |s|$ is both invariant under uniform circular shifts and complete across equal-length strings. Mapping each string directly to its canonical key $g(s)$ partitions all $n$ strings into shift-equivalence classes in $O(n \cdot L)$ expected time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Negative remainder and delimiter traps</span>
+
+Two implementation pitfalls corrupt gap-sequence keys. First, in Kotlin, Java, C++, and Rust, the remainder operator `%` preserves the sign of the dividend, so wrap-around differences such as `'a' - 'b' = -1` must be normalized as `(diff + 26) % 26` rather than `diff % 26`. Second, concatenating multi-digit gaps into a string without a delimiter causes collisions between distinct sequences such as $(1, 1)$ and $(11)$; keys must either append an explicit separator (`'#'`) or use structured sequence types (`tuple`, `Vec<i32>`).
+
+</div>
 
 ```kotlin
 private fun getKey(str: String): String = buildString {
@@ -29,15 +47,28 @@ private fun getKey(str: String): String = buildString {
 // "abc" -> "11", "bcd" -> "11", "az" -> "25", "ba" -> "25"
 ```
 
-**Why `+ 26) % 26`?** Differences can be negative ("az": 'z'−'a' = 25, fine; "za": 'a'−'z' = −25 → +26 → 1). The wrap makes the shift-invariant exact — the [9.2](../ch09-strings/group-anagrams.md) canonical-key idea with gaps instead of frequency counts.
+Adding $26$ prior to taking the remainder modulo $26$ handles negative ASCII differences cleanly. In languages such as Kotlin, Java, and C++, the `%` operator preserves the sign of the dividend; for example, in `"za"`, `'a' - 'z'` evaluates to $-25$, so `(-25 + 26) % 26` normalizes the circular forward distance to $1$. This modular normalization ensures that the canonical key is exact across the alphabet boundary, extending the canonical-key paradigm of [9.2](../ch09-strings/group-anagrams.md) from character-frequency vectors to differential gap sequences. Note also that concatenating multi-digit gaps without a delimiter (as in the compact Kotlin helper) can theoretically collide between sequences such as $(1, 1)$ and $(11)$ in general inputs, which is why the Java and C++ variants append a `'#'` separator and the Python and Rust implementations key directly on structured tuples or vectors of integers.
 
-**Why group by the gap string?** A shift changes *starting positions*, never internal gaps — the gap sequence is the shift-equivalence class invariant. The `computeIfAbsent(key) { mutableListOf() }.add(str)` is the grouping idiom ([9.2](../ch09-strings/group-anagrams.md) engine).
+Grouping by the gap sequence works because a uniform shift alters the absolute starting character of a string while leaving all internal adjacent intervals untouched. Consequently, the gap sequence serves as a complete invariant for shift-equivalence classes. Inserting each string via `computeIfAbsent(key) { mutableListOf() }.add(str)` partitions the input into its equivalence classes in a single linear pass, mirroring the grouping pattern established in [9.2](../ch09-strings/group-anagrams.md).
 
-## Approach 1 — Pairwise shift comparison (O(n²))
+The table below traces key extraction and group construction on `strings = ["abc", "bcd", "acef", "xyz", "az", "ba", "a", "z"]`:
 
-Check each pair for shift-equality: correct, quadratic.
+| String `s` | Length | Adjacent modular gaps `(s[i] - s[i-1] + 26) % 26` | Canonical key | Group members after insert |
+|---|---|---|---|---|
+| `"abc"` | `3` | `(1, 1)` | `(1, 1)` | `["abc"]` |
+| `"bcd"` | `3` | `(1, 1)` | `(1, 1)` | `["abc", "bcd"]` |
+| `"acef"` | `4` | `(2, 2, 1)` | `(2, 2, 1)` | `["acef"]` |
+| `"xyz"` | `3` | `(1, 1)` | `(1, 1)` | `["abc", "bcd", "xyz"]` |
+| `"az"` | `2` | `(25)` | `(25)` | `["az"]` |
+| `"ba"` | `2` | `((-1 + 26) % 26) = (25)` | `(25)` | `["az", "ba"]` |
+| `"a"` | `1` | `()` | `()` | `["a"]` |
+| `"z"` | `1` | `()` | `()` | `["a", "z"]` |
 
-## Approach 2 — Gap-sequence keys (the repo's version, optimal)
+## Approach 1: Pairwise Shift Comparison ($O(n^2 \cdot L)$)
+
+A direct baseline compares each unassigned string against representative members of existing groups, checking whether the character-by-character modular offset between the two strings is constant across all indices. While this approach is correct and requires no canonical key serialization, comparing every pair of strings incurs $O(n^2 \cdot L)$ time in the worst case when all strings fall into distinct shift classes.
+
+## Approach 2: Gap-Sequence Keys (Optimal)
 
 ```kotlin
 class GroupShiftedStrings {
@@ -176,23 +207,24 @@ impl Solution {
 Output: [[abc,bcd,xyz],[acef],[az,ba],[a,z]] ✓
 ```
 
-The wrap (`% 26`) is the shift-invariant: "az" and "ba" are 25 apart in both directions — one via `z−a = 25`, the other via `a−b = −1 → 25` after the modulo. Single-char strings share the empty-gap key (any single char is a shift of any other). The key needs no length prefix here because gaps fully determine the class.
+The modular wrap-around (`% 26`) enforces shift invariance across the alphabet boundary: `"az"` and `"ba"` both have a forward circular step of $25$, the former directly via `'z' - 'a' = 25` and the latter via `('a' - 'b' + 26) % 26 = 25`. Single-character strings such as `"a"` and `"z"` have zero adjacent pairs and thus share the empty gap sequence, which correctly places all single-character strings into one group since every single character can be shifted into any other. Because a string of length $L$ produces exactly $L - 1$ gaps, the length of the gap sequence implicitly encodes the string length, so no separate length prefix is required when gaps are delimited or stored as tuples.
 
 ## Complexity
 
-**Time.** One pass over all chars:
+**Time Complexity.** Computing the canonical gap key examines each character of each string once, and hash table insertion takes $O(L)$ expected time to hash the key of length $O(L)$, yielding linear total time in the combined input size:
 
 $$
 T(n, L) = O(n \cdot L)
 $$
 
-**Space.** The key map:
+**Space Complexity.** The hash map stores every input string and its associated canonical key, requiring memory proportional to the total number of characters across all strings:
 
 $$
 S(n, L) = O(n \cdot L)
 $$
 
-## Variants & follow-ups
+## Variants & Follow-Ups
 
-- **Group Anagrams** ([9.2](../ch09-strings/group-anagrams.md)) — the same canonical-key idea with frequency vectors instead of gaps.
-- **Interview follow-up:** "Why do gaps define the shift class but not the string?" A uniform shift changes every char by the same offset — differences between adjacent chars are untouched. The gap sequence is *invariant* under shift and *identifying* (equal gaps ⟺ some shift exists), which is exactly what a canonical key needs.
+**Group Anagrams ([9.2](../ch09-strings/group-anagrams.md)).** Group Anagrams applies the identical canonical-key partitioning architecture, substituting order-independent character frequency vectors in place of order-dependent modular gap sequences. Both problems reduce equivalence-class partitioning to finding a computable function $f(s)$ such that $s_1 \sim s_2 \iff f(s_1) = f(s_2)$.
+
+**Why Gaps Define the Shift Class Without Identifying the String.** A frequent conceptual follow-up asks why the gap sequence suffices as a canonical key even though it discards the original string's starting character. Because a uniform circular shift adds the same offset $c \pmod{26}$ to every character, the gap sequence is *invariant* under shifting (every shifted copy maps to the same key) and *complete* (two strings of equal length with identical gap sequences differ at every index by the exact constant $(s_2[0] - s_1[0] + 26) \bmod 26$). Invariance and completeness are the exact mathematical properties required of a canonical equivalence-class representative.

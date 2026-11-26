@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `nums` and `k`, return the `k` most frequent elements (any order; answer unique).
+Given an integer array `nums` and an integer `k`, return the `k` most frequent elements in any order (the answer is guaranteed to be unique).
 
-- Constraints: $1 \le n \le 10^5$; `k` in range.
+- Constraints: $1 \le n \le 10^5$; $1 \le k \le \text{number of distinct elements}$.
 
 ## Examples
 
@@ -15,21 +15,46 @@ Given `nums` and `k`, return the `k` most frequent elements (any order; answer u
 Input:  nums = [1,1,1,2,2,3], k = 2   -> Output: [1,2]
 ```
 
-## Intuition — [7.1](../ch07-heaps/top-k-frequent-elements.md)'s question, quickselect's answer
+<figure>
+<img src="../figures/ch14_top_k_frequent_elements_quickselect.svg" alt="Top K Frequent Elements (QuickSelect) diagram"/>
+</figure>
 
-The heap version ([7.1](../ch07-heaps/top-k-frequent-elements.md)) keeps a size-k min-heap: $O(n \log k)$, guaranteed. This page is the **quickselect version**: after counting frequencies, run the [14.2](kth-largest-element.md) loop over the *unique* values, keyed by **frequency**, until the k-th position is final. Then `copyOfRange(0, k)` — the first k unique values are the k most frequent.
+## Intuition: Randomized Quickselect Keyed by Frequency
 
-**Why unique values?** Quickselect partitions *elements*, and the elements here are the distinct numbers (the frequency is the partition key, looked up from the map). Duplicates of the same value are one element — hence `map.keys.toIntArray()` first.
+Sorting all $u$ distinct values by frequency requires $O(u \log u)$ time, and maintaining a size-$k$ min-heap (as in [7.1](../ch07-heaps/top-k-frequent-elements.md)) requires $O(n \log k)$ time. Because the problem asks for the $k$ most frequent elements **in any order**, ordering the top $k$ elements relative to one another is unnecessary work.
 
-**The frequency-as-key partition:** the repo's `partition` compares `map[nums[i]] >= pivot` — partitioning by *frequency*, not value. Everything left of the pivot has frequency ≥ pivot's; after the loop, `uniqueNums[0..k)` are the k most frequent. (The `>=` here partitions descending; the [14.2](kth-largest-element.md) version used `<=` ascending — both are the same loop with the comparator flipped.)
+Two structural steps achieve $O(n)$ expected time:
+1. **Deduplicate into a frequency-keyed array:** Tally occurrences in a hash map `freq`, then extract the $u \le n$ unique keys into `uniqueNums`. Each distinct value now occupies exactly one slot, keyed indirectly by `freq[val]`.
+2. **Descending Lomuto quickselect to target index `k - 1`:** Apply the randomized partition from [14.2](kth-largest-element.md) with the comparison reversed to `freq[val] >= pivotFreq`. Every partition places elements with frequency $\ge \text{pivotFreq}$ to the left of `partitionIndex` and strictly lower-frequency elements to the right. Once `partitionIndex == k - 1` (or `start == end`), the prefix `uniqueNums[0..k)` contains exactly the $k$ highest-frequency keys.
 
-**When to choose which version?** Heap = $O(n \log k)$ guaranteed, $O(k)$ extra space. Quickselect = $O(n)$ average, $O(1)$ extra space (beyond the map), but $O(n^2)$ worst. Interview answer: "heap for the guaranteed bound, quickselect when I want the better average and no extra heap" — and the [Chapter 7](../ch07-heaps/index.md) page already has the heap version, so this page is its mirror.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Heap of size k (see [7.1](../ch07-heaps/top-k-frequent-elements.md))
+Counting frequencies takes $O(n)$ time and reduces the problem to selecting the $k$ largest keys from an array of $u \le n$ unique integers. Randomized one-sided partitioning on `freq[key]` isolates the top-$k$ prefix in $O(u)$ expected time without sorting or maintaining a priority queue.
 
-$O(n \log k)$ guaranteed, $O(k)$ space. The "safe" answer.
+</div>
 
-## Approach 2 — Quickselect on unique frequencies (the repo's version, optimal)
+For `nums = [1, 1, 1, 2, 2, 3]` (`freq = {1: 3, 2: 2, 3: 1}`, `unique = [1, 2, 3]`) and `k = 2` (`target = k - 1 = 1`):
+
+| Iteration | Active Range `[start, end]` | Pivot (Freq) | Array After Descending Partition | `partitionIndex` | Action vs. `k - 1 = 1` |
+|-----------|-----------------------------|--------------|----------------------------------|------------------|------------------------|
+| `1` | `[0, 2]` | `3` (`freq = 1`) | `[1(3), 2(2), 3(1)]` | `2` | `2 > 1` -> `end = 1` |
+| `2` | `[0, 1]` | `2` (`freq = 2`) | `[1(3), 2(2), 3(1)]` | `1` | `1 == 1` -> break, return `[1, 2]` |
+
+<div class="callout warn">
+<span class="label">Partition direction and deduplication</span>
+
+Partitioning the raw input array instead of the deduplicated key array breaks the index-`k` boundary because repeated copies of the most frequent element consume multiple prefix slots. Additionally, targeting `k - 1` requires **descending** frequency partitioning (`>= pivot`); an ascending partition (`<= pivot`) would instead require targeting `u - k` and returning the suffix `unique[u - k..u)`.
+
+</div>
+
+**Trade-off against heaps and bucket sort.** A min-heap guarantees $O(n \log k)$ worst-case time, and frequency bucket sort achieves deterministic $O(n)$ time using $n + 1$ buckets. Randomized quickselect attains $O(n)$ expected time in place over `uniqueNums`, trading a $O(u^2)$ worst case under adversarial pivot luck for minimal auxiliary structure.
+
+## Approach 1: Bounded Min-Heap of Size $k$ (See [7.1](../ch07-heaps/top-k-frequent-elements.md))
+
+Maintaining a min-heap of size $k$ over `(value, frequency)` pairs achieves a guaranteed $O(n \log k)$ running time and $O(k)$ auxiliary heap space.
+
+## Approach 2: Randomized Quickselect on Unique Frequencies (Repository Version, Optimal Expected Time)
 
 ```kotlin
 import kotlin.random.Random
@@ -224,7 +249,7 @@ impl Solution {
         let mut freq: HashMap<i32, i32> = HashMap::new();
         for x in nums { *freq.entry(x).or_insert(0) += 1; }        // count frequencies
 
-        let mut unique: Vec<i32> = freq.keys().copied().collect();
+        let mut unique: Vec<i32> = freq.keys().map(|&k| k).collect();
 
         fn partition(unique: &mut Vec<i32>, start: usize, end: usize,
                      freq: &HashMap<i32, i32>) -> usize {
@@ -257,7 +282,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1,1,1,2,2,3]`, `k = 2`.
 
@@ -274,25 +299,25 @@ partition(0,1): subarray [1,2]; random pivot, say 1 (value 2, freq 2):
 return unique[0..2) = [1,2] ✓
 ```
 
-The pivot at `[1,2]` partition landed exactly on the k-th position: one comparison, and the first k elements are the two most frequent. The `>=` comparator (frequency descending) is what makes "first k" mean "most frequent".
+During the second partition over `[1, 2]`, the pivot lands directly at index $k - 1 = 1$, terminating the loop. Because the `>=` comparison partitions frequencies in descending order, the prefix `unique[0..k)` contains the two highest-frequency elements.
 
 ## Complexity
 
-**Time.** Counting $O(n)$ + quickselect $O(u)$ expected ($u$ = unique values):
+**Time.** Frequency counting takes $O(n)$, and randomized quickselect over $u \le n$ distinct values takes $O(u)$ expected time ($O(u^2)$ worst case):
 
 $$
 T(n) = O(n) \text{ average}, \quad O(n^2) \text{ worst}
 $$
 
-**Space.** Frequency map + unique array:
+**Space.** Frequency hash map and distinct-keys array:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Heap version** ([7.1](../ch07-heaps/top-k-frequent-elements.md)) — $O(n \log k)$ guaranteed: the two answers to the same question, side by side.
-- **Bucket-sort version** — frequencies are bounded by $n$: throw values into frequency buckets and walk from the top: $O(n)$, no randomization, no worst case.
-- **Kth Largest Element** ([14.2](kth-largest-element.md)) — the same loop without the frequency map.
-- **Interview follow-up:** "Why partition on *unique* values rather than the raw array?" Quickselect's partition puts *elements* in place; duplicated values are one element each in the "top k most frequent" question. The map dedupes first, then the partition key (frequency) is what orders them. Without the dedupe, `[1,1,1,...]` would partition a thousand copies of `1`.
+- **Heap formulation** ([7.1](../ch07-heaps/top-k-frequent-elements.md)): Guarantees $O(n \log k)$ worst-case time using a bounded min-heap.
+- **Bucket-sort formulation:** Because every element's frequency lies in $[1, n]$, grouping distinct values into $n + 1$ frequency buckets and scanning downward from $n$ achieves deterministic $O(n)$ time with no randomization and no quadratic worst case.
+- **Kth Largest Element** ([14.2](kth-largest-element.md)): Applies the same randomized quickselect loop directly to raw element values without a frequency map.
+- **Follow-up question:** *Why partition over unique values rather than the raw input array?* Quickselect places individual array entries on either side of the pivot. Deduplicating via the frequency map ensures each distinct integer appears once in the partitioned array, ordered by its frequency; partitioning the raw array would repeatedly process duplicate copies of the same value and break the index-$k$ boundary condition.

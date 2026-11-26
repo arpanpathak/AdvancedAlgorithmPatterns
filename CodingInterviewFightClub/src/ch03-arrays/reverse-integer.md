@@ -1,13 +1,13 @@
 # 3.26 Reverse Integer
 
-> **Source**: [`src/main/kotlin/math/ReverseInteger.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/math/ReverseInteger.kt)
-> **Pattern**: digit extraction with overflow pre-check · **Core page**
+> **Source:** [`src/main/kotlin/math/ReverseInteger.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/math/ReverseInteger.kt)
+> **Pattern:** digit extraction with overflow pre-check · **Core page**
 
 ## The Problem
 
-Reverse a 32-bit int's digits; return 0 on overflow.
+Given a signed 32-bit integer `x`, return the integer formed by reversing its decimal digits. If the reversed value lies outside the signed 32-bit range $[-2^{31}, 2^{31} - 1]$, return `0`.
 
-- Constraints: 32-bit.
+- Constraints: $-2^{31} \le x \le 2^{31} - 1$.
 
 ## Examples
 
@@ -18,9 +18,17 @@ Input:  120  -> Output: 21
 Input:  1534236469 -> Output: 0 (overflow)
 ```
 
-## Intuition — build the reversed number, check overflow *before* multiplying
+<figure>
+<img src="../figures/ch03_reverse_integer.svg" alt="Reverse Integer diagram"/>
+</figure>
 
-`reversed = reversed * 10 + digit`; the pre-check `reversed > (MAX - digit) / 10` detects the overflow before it happens — the [9.14](../ch09-strings/string-to-integer-atoi.md) guard:
+## Intuition: Digit Extraction with Overflow Pre-Check
+
+Converting the integer into a character string, reversing the characters, and parsing the result back into an integer allocates heap memory for string buffers and relies on exception handling or string-length heuristics to detect 32-bit range violations. Operating directly on base-10 place values eliminates heap allocation and exposes the exact arithmetic boundary at which overflow occurs.
+
+Every non-negative integer $m$ decomposes into its least significant decimal digit $d = m \bmod 10$ and its remaining prefix $\lfloor m / 10 \rfloor$. Repeatedly popping the trailing digit `d = num % 10` and pushing it onto the accumulator via `reversed = reversed * 10 + d` reverses the positional weights in $O(\log_{10} |x|)$ iterations. Leading zeroes in the reversed result (such as reversing `120` to `21`) disappear automatically because multiplying an initial `0` accumulator by `10` leaves it at `0`.
+
+The central algorithmic obstacle is signed 32-bit overflow. The valid range is $[-2^{31}, 2^{31} - 1] = [-2147483648, 2147483647]$. Executing `reversed * 10 + digit` directly in 32-bit arithmetic can wrap around before the result is tested. Rearranging the upper-bound inequality `reversed * 10 + digit > Int.MAX_VALUE` yields the equivalent pre-check `reversed > (Int.MAX_VALUE - digit) / 10`. Because `Int.MAX_VALUE - digit` never underflows and integer division truncates toward zero, evaluating this guard before multiplying guarantees that no intermediate quantity exceeds the 32-bit limit. This is the same overflow guard used in [9.14](../ch09-strings/string-to-integer-atoi.md).
 
 ```kotlin
 var reversed: Long = 0
@@ -37,13 +45,44 @@ while (num != 0L) {
 return (sign * reversed.toInt())
 ```
 
-**Why Long for the intermediate?** `abs(Int.MIN_VALUE)` overflows — the Long cast fixes the sign handling; the explicit pre-check additionally keeps the *reversal* itself overflow-safe.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — String reverse + parse (fragile)
+Rearranging the overflow condition into <code>reversed &gt; (Int.MAX_VALUE - digit) / 10</code> tests whether the next base-10 shift will breach $2^{31} - 1$ before executing the multiplication, ensuring every accepted update remains strictly within signed 32-bit bounds.
 
-`reversed.toString().reversed()`: fails on overflow silently.
+</div>
 
-## Approach 2 — Pre-checked digit build (the repo's version, optimal)
+**Widening to 64-bit for magnitude extraction.** In two's-complement 32-bit arithmetic, `Int.MIN_VALUE` equals $-2^{31}$, whose mathematical absolute value $2^{31}$ exceeds `Int.MAX_VALUE` ($2^{31} - 1$) and overflows `abs(Int.MIN_VALUE)` back to $-2^{31}$. Casting `x` to `Long` prior to calling `abs` avoids that sign-conversion overflow, while the pre-check guarantees that the accumulated reversal remains within the signed 32-bit boundary.
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The negative extreme <code>x = -2147483648</code> has reversed magnitude <code>8463847412</code>, which exceeds $2^{31}$ and must return <code>0</code>. More generally, any 10-digit input whose reversed magnitude exceeds <code>2147483647</code> triggers the pre-check on its final digit. Notice that a 10-digit signed 32-bit integer begins with at most <code>2</code>, so its reversed value can end in at most <code>2</code> and can never equal <code>2147483648</code>; therefore, checking against <code>Int.MAX_VALUE</code> is exact for both positive and negative inputs.
+
+</div>
+
+Tracing the accumulator on `x = 1534236469` demonstrates how the pre-check intercepts overflow right before the tenth digit is appended:
+
+| Iteration | `num` before | Extracted `digit` | `reversed` before | Limit `(2147483647 - digit) / 10` | `reversed` after |
+| :---: | :---: | :---: | :---: | :---: | :---: |
+| `1` | `1534236469` | `9` | `0` | `214748363` | `9` |
+| `2` | `153423646` | `6` | `9` | `214748364` | `96` |
+| `3` | `15342364` | `4` | `96` | `214748364` | `964` |
+| `4` | `1534236` | `6` | `964` | `214748364` | `9646` |
+| `5` | `153423` | `3` | `9646` | `214748364` | `96463` |
+| `6` | `15342` | `2` | `96463` | `214748364` | `964632` |
+| `7` | `1534` | `4` | `964632` | `214748364` | `9646324` |
+| `8` | `153` | `3` | `9646324` | `214748364` | `96463243` |
+| `9` | `15` | `5` | `96463243` | `214748364` | `964632435` |
+| `10` | `1` | `1` | `964632435` | `214748364` | `964632435 > 214748364` -> return `0` |
+
+At iteration `10`, `reversed` (`964632435`) exceeds the pre-check threshold (`214748364`), so the algorithm terminates and returns `0` before any 32-bit overflow can occur.
+
+## Approach 1: String Reversal and Parsing
+
+Converting the integer to a string, reversing the characters, and parsing the result back into an integer allocates extra heap memory and fails on overflow unless wrapped in exception handling or 64-bit range checks.
+
+## Approach 2: Pre-Checked Digit Accumulation (Reference Implementation, Optimal)
 
 ```kotlin
 class ReverseInteger {
@@ -149,7 +188,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `x = 1534236469`.
 
@@ -160,19 +199,19 @@ Input: -123: num=123.  reversed: 3 -> 32 -> 321.  sign -1 -> -321 ✓
 
 ## Complexity
 
-**Time.** Digit count:
+**Time.** The loop executes once per base-10 digit of `x` (at most 10 iterations for 32-bit integers):
 
 $$
 T = O(\log x)
 $$
 
-**Space.** Constants:
+**Space.** Only constant scalar variables are maintained:
 
 $$
 S = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **String To Integer (atoi)** ([9.14](../ch09-strings/string-to-integer-atoi.md)) — the same overflow pre-check in a parser.
-- **Interview follow-up:** "Why check before the multiply?" `reversed * 10 + digit` computed first would overflow before inspection — the pre-check compares the *about-to-multiply* state against the safe bound, the only place the overflow is visible.
+- **String To Integer (atoi)** ([9.14](../ch09-strings/string-to-integer-atoi.md)): applies the same pre-multiplication overflow guard during decimal string parsing.
+- **Interview follow-up:** "Why check for overflow before multiplying by 10?" Computing `reversed * 10 + digit` directly in 32-bit arithmetic wraps around or triggers undefined behavior before the result can be inspected. Comparing `reversed` against `(Int.MAX_VALUE - digit) / 10` beforehand detects every out-of-range state while all intermediate quantities remain strictly within bounds.

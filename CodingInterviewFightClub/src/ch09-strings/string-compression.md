@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Compress `chars` in place (run-length): `aabbccc` → `a2b2c3`; return the new length.
+Compress a character array `chars` in place using run-length encoding (for example, `aabbccc` becomes `a2b2c3`), omitting the count for runs of length `1`, and return the new logical length.
 
-- Constraints: n ≤ 2000.
+- Constraints: $n \le 2000$.
 
 ## Examples
 
@@ -16,9 +16,15 @@ Input:  chars = ["a","a","b","b","c","c","c"]   -> Output: 6 ("a2b2c3")
 Input:  chars = ["a"]                            -> Output: 1
 ```
 
-## Intuition — a write pointer + a run counter
+<figure>
+<img src="../figures/ch09_string_compression.svg" alt="String Compression diagram"/>
+</figure>
 
-Scan with a read pointer; count the run; write the char (and count if > 1) at the write pointer:
+## Intuition: Read Pointer, Write Pointer, and Run Counter
+
+A straightforward baseline allocates an auxiliary string builder or output buffer, appends each character and its run length, and copies the result back into `chars`. Although linear in time, materializing a separate buffer violates the $O(1)$ auxiliary-space requirement and incurs $O(n)$ heap allocation overhead.
+
+In-place compression avoids auxiliary buffers by maintaining two monotonic cursors over `chars`: a read pointer `i` that scans each maximal run of identical characters and counts its length `count`, and a trailing write pointer `writeIndex` that emits the character followed by the decimal digits of `count` whenever `count > 1`:
 
 ```kotlin
 var writeIndex = 0
@@ -38,13 +44,35 @@ while (i < chars.size) {
 return writeIndex
 ```
 
-**Why the write pointer?** In-place compression overwrites earlier slots as it goes — the write pointer always trails (or equals) the read pointer, so overwriting is safe. The [3.18](../ch03-arrays/remove-duplicates-from-sorted-array.md) write-pointer discipline.
+**Why is in-place overwriting safe?** Each encoded run occupies at most as many slots as the original run itself: a run of length $k = 1$ writes $1$ character, and a run of length $k \ge 2$ writes $1 + (\lfloor \log_{10} k \rfloor + 1)$ characters. Because $2 + \lfloor \log_{10} k \rfloor \le k$ holds for every integer $k \ge 2$ (with equality at $k = 2$ and strict inequality for all $k \ge 3$), the loop invariant `writeIndex <= i` holds before and after every run. Consequently, writing at `chars[writeIndex]` never overwrites unread characters at or beyond `i`, matching the write-pointer discipline of [Remove Duplicates From Sorted Array (3.18)](../ch03-arrays/remove-duplicates-from-sorted-array.md).
 
-## Approach 1 — String builder + rebuild (the repo's style)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Correct but not in-place.
+Run-length encoding with omitted singleton counts is non-expanding on every maximal run: a run of length $k$ emits at most $k$ characters ($1$ when $k = 1$, and $2 + \lfloor \log_{10} k \rfloor \le k$ when $k \ge 2$). This non-expansion property preserves the invariant $\text{writeIndex} \le i$ across the entire traversal, enabling single-pass in-place compaction in $O(1)$ auxiliary space.
 
-## Approach 2 — In-place run-length (optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Two boundary conditions can break correctness if mishandled. First, runs of length $1$ must omit the count; emitting `'1'` after a singleton character would write $2$ characters for $1$ input slot and violate the $\text{writeIndex} \le i$ invariant. Second, multi-digit counts ($k \ge 10$) must be written one decimal digit per array slot (for example, $k = 12$ writes `'1'` followed by `'2'`).
+
+</div>
+
+Tracing `chars = ["a","a","b","b","c","c","c"]` demonstrates how `writeIndex` trails `i` after each maximal run:
+
+| Step | Run `(ch, count)` | `i` (start $\to$ end) | `writeIndex` (start $\to$ end) | Emitted tokens | `chars[0..writeIndex)` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `('a', 2)` | `0 -> 2` | `0 -> 2` | `'a'`, `'2'` | `["a","2"]` |
+| 2 | `('b', 2)` | `2 -> 4` | `2 -> 4` | `'b'`, `'2'` | `["a","2","b","2"]` |
+| 3 | `('c', 3)` | `4 -> 7` | `4 -> 6` | `'c'`, `'3'` | `["a","2","b","2","c","3"]` |
+
+## Approach 1: Auxiliary String Builder
+
+Building the compressed representation in a separate string buffer and copying it back into `chars` is straightforward, but it requires $O(n)$ auxiliary memory rather than operating in place.
+
+## Approach 2: In-Place Run-Length Encoding (Optimal)
 
 ```kotlin
 class StringCompression {
@@ -169,7 +197,10 @@ impl Solution {
             let ch = chars[i];
             let mut count = 0;
 
-            while i < chars.len() && chars[i] == ch { i += 1; count += 1; }
+            while i < chars.len() && chars[i] == ch {
+                i += 1;
+                count += 1;
+            }
 
             chars[write] = ch;
             write += 1;
@@ -185,7 +216,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `chars = ["a","a","b","b","c","c","c"]`.
 
@@ -199,19 +230,19 @@ Output: 6, chars[0..5] = "a2b2c3" ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** Both pointers traverse the array at most once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** In place:
+**Space.** Compression occurs in place using constant auxiliary space (at most 4 digits for $n \le 2000$):
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Remove Duplicates From Sorted Array** ([3.18](../ch03-arrays/remove-duplicates-from-sorted-array.md)) — the write-pointer ancestor.
-- **Interview follow-up:** "Why is the overwrite safe?" The write pointer never exceeds the read pointer (each run writes ≤ its length), so compressed prefixes never clobber unread input.
+- **Remove Duplicates From Sorted Array** ([3.18](../ch03-arrays/remove-duplicates-from-sorted-array.md)): the foundational read/write pointer compaction pattern.
+- **Interview follow-up:** *Why can the write pointer never overwrite unread input?* Every encoded run of length $k$ writes at most $k$ characters ($1$ when $k = 1$, and $1 + \lfloor \log_{10} k \rfloor + 1 \le k$ for all $k \ge 2$), so `write <= i` holds after every run.

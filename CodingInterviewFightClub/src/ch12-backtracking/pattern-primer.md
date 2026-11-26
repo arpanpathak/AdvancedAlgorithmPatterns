@@ -1,8 +1,19 @@
-# 12.0 Pattern Primer — DFS With an Undo Button
+# 12.0 Pattern Primer: Depth-First Search with State Restoration
 
-Backtracking is the algorithm for one specific question: **"list *all* ways to build X."** It's DFS over the *space of partial constructions* — at every node you try each legal extension, recurse, and when the recursion returns you **undo** the extension before trying the next one. The undo is what makes it backtracking rather than plain enumeration: the state is shared, not copied.
+Backtracking addresses a specific class of combinatorial problems: enumerating all valid ways to construct a target structure. The algorithm performs a depth-first search over the space of partial constructions. At each node, it applies a legal extension, recurses to explore further extensions, and reverses the extension upon return before evaluating the next candidate. Reversing the mutation allows a single mutable state to be shared across the search tree rather than copied at every branch.
 
-## The template
+<figure>
+<img src="../figures/ch12_pattern_primer.svg" alt="Pattern Primer diagram"/>
+</figure>
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Backtracking shares one mutable state across an entire search tree by enforcing a strict symmetry: every mutation applied before a recursive call is undone immediately after that call returns. Combined with early constraint pruning, this structure keeps memory proportional to recursion depth and eliminates infeasible subtrees before full enumeration.
+
+</div>
+
+## The General Template
 
 ```kotlin
 fun backtrack(state) {
@@ -15,31 +26,31 @@ fun backtrack(state) {
 }
 ```
 
-Three decisions define each problem:
+Three design decisions characterize each backtracking problem:
 
-1. **What is a "state"?** — a partial subset, a partial permutation, a queen configuration, a board.
-2. **What is "complete"?** — `start == n` for subsets; `row == n` for queens; all cells filled for Sudoku.
-3. **Which choices are legal?** — *pruning*: the include/exclude boundary, the balance invariant, `isSafe`/`isValid`.
+1. **State representation:** A partial subset, a partial permutation, a queen configuration, or a partially filled grid.
+2. **Completion condition:** `start == n` for subsets, `row == n` for N-Queens, or all cells filled for Sudoku.
+3. **Legal choices (pruning):** The include/exclude boundary, the parenthesis balance invariant, or constraint checks such as `isSafe` and `isValid`.
 
-## Two structural flavors
+## Structural Categories
 
-**Positional (choose/skip at each index)** — [Subsets](subsets.md), [Generate Parentheses](generate-parentheses.md), [Palindrome Partitioning](palindrome-partitioning.md), [Restore IP Addresses](restore-ip-addresses.md). The recursion advances a *position* (`start`); at each position there are a few candidate *lengths/values*; "complete" is "position reached the end". The tree is wide but shallow-ish.
+**Positional (choose or skip at each index):** Examples include [Subsets](subsets.md), [Generate Parentheses](generate-parentheses.md), [Palindrome Partitioning](palindrome-partitioning.md), and [Restore IP Addresses](restore-ip-addresses.md). The recursion advances a position index (`start`). At each position, the algorithm iterates over candidate lengths or values, and completion occurs when the index reaches the end of the input.
 
-**Swap-based** — [Permutations](permutations.md). Instead of building a path, you *permute in place*: fix a position by swapping, recurse on the rest, swap back. The undo is the second swap. Subtle but the classic trick for orderings.
+**Swap-based:** Illustrated by [Permutations](permutations.md). Rather than appending to a separate path buffer, the algorithm permutes the input array in place by fixing a position with a swap, recursing on the remaining suffix, and restoring the array with a second swap.
 
-**Placement** — [N-Queens](n-queens.md), [Sudoku Solver](sudoku-solver.md). The recursion advances a *row/cell*; the choices are placements; pruning is the constraint check (which the [10.4](../ch10-hash-tables/valid-sudoku.md) sets can make O(1)).
+**Placement:** Illustrated by [N-Queens](n-queens.md) and [Sudoku Solver](sudoku-solver.md). The recursion advances row by row or cell by cell. Candidate choices correspond to placements, and pruning enforces structural constraints that can be evaluated in $O(1)$ time using the hash sets introduced in [10.4](../ch10-hash-tables/valid-sudoku.md).
 
-## The pruning reflex
+## Pruning
 
-Backtracking without pruning is brute-force DFS — exponential and often hopeless. The art is killing branches *early*:
+Backtracking without pruning reduces to exhaustive depth-first search over an exponential tree. Effective algorithms discard invalid branches as early as possible:
 
-- Subsets prune by only choosing elements *after* `start` (no reordering → no duplicates).
-- Parentheses prune with the invariant `close > open` (a `)` is only legal while more `(` are open).
-- Queens prune with the diagonal check before placing.
-- Sudoku prunes with the row/col/box validity check before trying a digit.
+- Subsets prune duplicate orderings by restricting selections to indices strictly after `start`.
+- Parenthesis generation prunes invalid prefixes using the invariant `close > open`, ensuring a closing parenthesis is placed only when unmatched opening parentheses remain.
+- N-Queens prunes invalid placements by verifying column and diagonal occupancy before placing a queen.
+- Sudoku prunes invalid assignments by checking row, column, and box constraints before placing a digit.
 
-The earlier and cheaper the check, the smaller the tree. Mentioning "the pruning is what makes this feasible" is the depth signal.
+Earlier and less expensive validity checks reduce the number of explored nodes. Identifying the pruning invariant is the central analytical step in designing a tractable backtracking algorithm.
 
-## Complexity intuition
+## Complexity Analysis
 
-The output itself is exponential, so the complexity is *output-sized*: $2^n$ subsets, $n!$ permutations, $\binom{2n}{n}$ balanced parentheses. Time = $\sum$ over all nodes of the work per node (copying the path at each leaf dominates: $O(n \cdot 2^n)$ for subsets). The tree shape — not the input — is what you analyze. When the output is large, backtracking is *inherently* expensive; the question is whether the pruning keeps the tree near the output size.
+Because the output size is exponential, time complexity is governed by the output and search tree size: $2^n$ subsets, $n!$ permutations, or $\frac{1}{n+1}\binom{2n}{n}$ balanced parenthesis strings. Total time equals the sum of work performed across all visited nodes; copying the completed path at each leaf often dominates (for example, $O(n \cdot 2^n)$ for subsets). Analysis therefore focuses on the shape of the search tree rather than the input length alone. When the output itself is large, backtracking is inherently exponential, and pruning aims to keep the visited tree close to the output size.

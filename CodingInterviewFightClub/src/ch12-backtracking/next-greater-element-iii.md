@@ -5,21 +5,34 @@
 
 ## The Problem
 
-The smallest number > `n` using the **same digits** (or -1).
+Given a positive 32-bit integer `n`, find the smallest 32-bit integer strictly greater than `n` that uses the exact same digits. Return `-1` if no such 32-bit integer exists.
 
-- Constraints: n < 2³¹.
+- Constraints: $1 \le n \le 2^{31} - 1$.
 
 ## Examples
 
 ```
-Input:  n = 12     -> Output: 21
-Input:  n = 21     -> Output: -1
-Input:  n = 1999999999 -> Output: -1? no: 1999999999's next permutation exceeds int -> -1
+Input:  n = 12         -> Output: 21
+Input:  n = 21         -> Output: -1
+Input:  n = 1999999999 -> Output: -1   (next permutation 9199999999 exceeds 32-bit signed Int)
 ```
 
-## Intuition — the [12.5](next-permutation.md) algorithm on the digit array
+<figure>
+<img src="../figures/ch12_next_greater_element_iii.svg" alt="Next Greater Element III diagram"/>
+</figure>
 
-Find the first descent from the right; swap with the next-larger digit; reverse the suffix:
+## Intuition: Next Permutation on the Digit Sequence
+
+Generating all permutations of the $d = \lfloor \log_{10} n \rfloor + 1$ decimal digits of `n` and selecting the smallest integer strictly greater than `n` inspects up to $10! = 3{,}628{,}800$ arrangements for a 10-digit integer. Even sorting the digit permutations requires $O(d! \log(d!))$ work.
+
+The mathematical invariant that reduces this to $O(\log n)$ time is the **order isomorphism between positive fixed-length decimal strings and integers**: among integers with the same digit multiset (and hence the same digit count), numerical order is identical to lexicographic order of their digit arrays. Therefore, the smallest integer strictly greater than `n` with the same digits is precisely the Narayana-Pandita lexicographic successor of `n`'s digit array ([12.10](next-permutation.md)), subject to a 32-bit signed overflow bound.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Applying the three-step Narayana-Pandita procedure to the decimal digit array of `n` finds the rightmost ascent `digits[i] < digits[i + 1]`, swaps `digits[i]` with the rightmost strictly larger digit in the non-increasing suffix, and reverses the suffix. If no ascent exists, `n` is already the maximum permutation of its digits and the answer is `-1`.
+
+</div>
 
 ```kotlin
 val digits = n.toString().toCharArray()
@@ -38,9 +51,22 @@ val result = digits.concatToString().toLong()
 return if (result > Int.MAX_VALUE) -1 else result.toInt()
 ```
 
-**Why the descent + swap + reverse?** The next permutation's classic three steps ([12.5](next-permutation.md) verbatim) — the suffix after the swap is descending, and reversing it yields the smallest arrangement.
+Tracing `n = 230241` alongside the overflow boundary `n = 1999999999` illustrates every phase of the algorithm:
 
-## Approach 1 — Next-permutation on digits (the repo's version, optimal)
+| Input `n` | Step 1: Pivot `i` | Step 2: Swap `j` | After Swap | Step 3: Reverse Suffix | 32-Bit Range Check | Output |
+|-----------|-------------------|------------------|------------|------------------------|--------------------|--------|
+| `230241` | `i = 3` (`2 < 4`) | `j = 4` (`4 > 2`) | `230421` | `230412` | `<= 2147483647` | `230412` |
+| `21` | `i = -1` (none) | N/A | N/A | N/A | Already maximal | `-1` |
+| `1999999999` | `i = 0` (`1 < 9`) | `j = 9` (`9 > 1`) | `9999999991` | `9199999999` | `> 2147483647` | `-1` |
+
+<div class="callout warn">
+<span class="label">32-bit overflow trap</span>
+
+A valid 32-bit signed integer can have a lexicographic digit successor that exceeds $2^{31} - 1 = 2{,}147{,}483{,}647$ (for example, `1999999999` advances to `9199999999`). Parsing directly into a 32-bit `Int` throws a `NumberFormatException` or overflows; parsing into a 64-bit `Long` (or using Rust's checked `s.parse::<i32>().ok()`) handles the overflow boundary cleanly and returns `-1`.
+
+</div>
+
+## Approach 1: Next Permutation on Digits (Optimal)
 
 ```kotlin
 class NextGreaterElement_III {
@@ -166,25 +192,30 @@ impl Solution {
     /// @param n input number
     /// @return  next number with the same digits, or -1
     pub fn next_greater_element(n: i32) -> i32 {
-        let mut digits: Vec<char> = n.to_string().chars().collect();
+        let mut digits = n.to_string().into_bytes();
 
-        let mut i = digits.len() as i32 - 2;
-        while i >= 0 && digits[i as usize] >= digits[(i + 1) as usize] { i -= 1; }
-        if i < 0 { return -1; }
+        let Some(i) = (0..digits.len().saturating_sub(1))
+            .rposition(|k| digits[k] < digits[k + 1])
+        else {
+            return -1;
+        };
 
-        let mut j = digits.len() as i32 - 1;
-        while digits[j as usize] <= digits[i as usize] { j -= 1; }
+        let j = (i + 1..digits.len())
+            .rfind(|&k| digits[k] > digits[i])
+            .unwrap_or(i + 1);
 
-        digits.swap(i as usize, j as usize);
-        digits[(i + 1) as usize..].reverse();
+        digits.swap(i, j);
+        digits[i + 1..].reverse();
 
-        let result: i64 = digits.into_iter().collect::<String>().parse().unwrap();
-        if result > i32::MAX as i64 { -1 } else { result as i32 }
+        String::from_utf8(digits)
+            .ok()
+            .and_then(|s| s.parse::<i32>().ok())
+            .unwrap_or(-1)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `n = 12`.
 
@@ -198,19 +229,19 @@ Input: n = 1999999999: next is 9199999999 > Int.MAX -> -1 ✓
 
 ## Complexity
 
-**Time.** Digit scan + reverse:
+**Time.** Proportional to the number of decimal digits:
 
 $$
 T = O(\log n)
 $$
 
-**Space.** The digit array:
+**Space.** Storage for the digit array:
 
 $$
 S = O(\log n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Next Permutation** ([12.5](next-permutation.md)) — the exact algorithm this page reuses.
-- **Interview follow-up:** "Why does the int overflow check come after computing?" The next permutation may exceed 2³¹−1 (e.g. 1999999999 → 9199999999) — computing in Long and clamping is the honest overflow test.
+- **Next Permutation** ([12.10](next-permutation.md)): The underlying general-purpose array algorithm reused here.
+- **Follow-up question:** Why perform the 32-bit overflow check after computing the permutation? The next lexicographic permutation of a valid 32-bit integer may exceed $2^{31} - 1$ (for example, `1999999999` advances to `9199999999`). Parsing into a 64-bit integer (or using a checked 32-bit parse) detects overflow cleanly and returns `-1`.

@@ -1,13 +1,13 @@
 # 3.39 Sign Of The Product Of An Array
 
-> **Source**: [`src/main/kotlin/array/SignOfTheProductOfAnArray.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/SignOfTheProductOfAnArray.kt)
-> **Pattern**: sign counting · **Core page**
+> **Source:** [`src/main/kotlin/array/SignOfTheProductOfAnArray.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/SignOfTheProductOfAnArray.kt)
+> **Pattern:** sign counting · **Core page**
 
 ## The Problem
 
-The sign (1 / -1 / 0) of the array's product — without computing it.
+Given an integer array `nums`, return the sign of the product of all elements in `nums`: `1` if the product is positive, `-1` if it is negative, and `0` if it is zero, without computing the numerical product directly.
 
-- Constraints: n ≤ 1000.
+- Constraints: $1 \le n \le 1000$.
 
 ## Examples
 
@@ -16,7 +16,21 @@ Input:  nums = [-1,-2,-3,-4,3,2,1]   -> Output: 1
 Input:  nums = [1,5,0,2,-3]          -> Output: 0
 ```
 
-## Intuition — the sign is the parity of negatives; a zero kills it
+<figure>
+<img src="../figures/ch03_sign_of_the_product_of_an_array.svg" alt="Sign Of The Product Of An Array diagram"/>
+</figure>
+
+## Intuition: Parity of Negative Factors and Zero Annihilation
+
+A direct baseline multiplies all elements into an integer accumulator and inspects the sign of the final product. That approach fails rapidly due to fixed-width arithmetic overflow: with $n \le 1000$ and element magnitudes up to $100$, the product can reach $100^{1000} = 10^{2000}$, exceeding both 32-bit signed integers ($\approx 2.1 \times 10^9$) and 64-bit signed integers ($\approx 9.2 \times 10^{18}$). Once overflow wraps the two's-complement bit pattern, the sign bit becomes arbitrary and produces wrong answers. Using arbitrary-precision `BigInteger` avoids overflow, but degrades time and memory complexity because intermediate products grow to thousands of digits.
+
+The problem asks for the sign of the product rather than its magnitude. Over the integers, the sign function $\operatorname{sgn}(x) \in \{-1, 0, 1\}$ is a multiplicative homomorphism:
+
+$$
+\operatorname{sgn}\!\left(\prod_{i=0}^{n-1} x_i\right) = \prod_{i=0}^{n-1} \operatorname{sgn}(x_i)
+$$
+
+This identity reduces the entire computation to two algebraic rules. First, `0` is an absorbing element: if any factor equals `0`, the entire product is `0`, allowing immediate termination. Second, positive factors contribute the multiplicative identity $+1$ and leave the sign unchanged, whereas each negative factor multiplies the sign by $-1$. Therefore, when no element is zero, the sign of the product is `+1` if the count of negative elements is even, and `-1` if that count is odd:
 
 ```kotlin
 var negativeCount = 0
@@ -30,7 +44,35 @@ return when {
 }
 ```
 
-## Approach 1 — Sign counting (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Because $\operatorname{sgn}(\prod x_i) = \prod \operatorname{sgn}(x_i)$, the product's sign depends exclusively on whether any element equals <code>0</code> and on the parity of the count of negative elements, eliminating multiplication and overflow altogether.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Checking for <code>0</code> before inspecting or returning a parity result is mandatory: an array containing both negative values and a <code>0</code> (such as <code>[-1, 0, -2]</code>) must return <code>0</code>, not <code>1</code>. Conversely, an array of all positive integers leaves <code>negativeCount == 0</code>, and because <code>0 % 2 == 0</code>, the parity rule returns <code>1</code>.
+
+</div>
+
+Tracing the counter on `nums = [-1, -2, -3, -4, 3, 2, 1]` illustrates how only negative elements mutate state while magnitudes are discarded:
+
+| Index | `nums[i]` | Classification | Action | `negativeCount` after |
+| :---: | :---: | :---: | :--- | :---: |
+| `0` | `-1` | negative | increment counter | `1` |
+| `1` | `-2` | negative | increment counter | `2` |
+| `2` | `-3` | negative | increment counter | `3` |
+| `3` | `-4` | negative | increment counter | `4` |
+| `4` | `3` | positive | ignore | `4` |
+| `5` | `2` | positive | ignore | `4` |
+| `6` | `1` | positive | ignore | `4` |
+
+After the scan finishes with no zero encountered, `negativeCount = 4` is even (`4 % 2 == 0`), so the function returns `1`.
+
+## Approach 1: Sign Counting (Reference Implementation, Optimal)
 
 ```kotlin
 class SignOfTheProductOfAnArray {
@@ -121,7 +163,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Algorithmic Analysis
 
 ```kotlin
 var negativeCount = 0
@@ -135,16 +177,13 @@ return when {
 }
 ```
 
-Why can we know the sign without multiplying? Because multiplication's sign obeys two dead-simple rules: **a zero anywhere makes the whole product 0**, and **each negative flips the sign**. Positive numbers are invisible to the sign, so the product's sign is determined entirely by *how many* negatives there are.
+Computing the sign without evaluating the product relies on two algebraic properties of integer multiplication: zero acts as an absorbing element (any factor equal to `0` forces the total product to `0`), and each negative factor multiplies the running sign by $-1$. Positive integers contribute a multiplicative identity of $+1$ to the sign and therefore have no effect on the result.
 
-- **`if (it == 0) return 0` is the zero trapdoor.** The moment we see a zero, the product is zero regardless of everything else — no need to look further, return immediately. (In Kotlin, `return` inside `forEach` exits the whole function, which is exactly what we want.)
-- **`if (it < 0) negativeCount++` tallies the sign-flippers.** Positives are skipped — they can't change the outcome. Each negative multiplies the running sign by −1.
-- **The parity test decides the sign.** An *even* count of negatives (0, 2, 4, …) means the flips pair up and cancel → positive → `1`. An *odd* count leaves one flip unpaired → negative → `-1`. That's the `% 2 == 0` check: it asks "do the negatives cancel out?"
-- **Why not just multiply?** The product can overflow a 32-bit int with a handful of large values. The parity approach needs no arithmetic at all — two counters' worth of state instead of a giant number.
+In the implementation above, the condition `if (it == 0) return 0` acts as an immediate early exit. As soon as a zero is encountered, no remaining element can alter the outcome, so traversal terminates immediately. (In Kotlin, because `forEach` is an inline higher-order function, a non-local `return 0` exits the enclosing `arraySign` function directly.) For non-zero elements, `if (it < 0) negativeCount++` counts sign inversions while ignoring positive values. After the scan completes without encountering zero, the parity test `negativeCount % 2 == 0` determines whether the negative factors cancel in pairs (yielding `1`) or leave an unpaired negative sign (yielding `-1`).
 
-Trace `[-1,-2,-3,-4,3,2,1]`: four negatives, zero zeros → `4 % 2 == 0` → `1` ✓. The actual product is `144` — positive, as predicted.
+Avoiding direct multiplication is essential for numerical safety: even a small array of integers can exceed 32-bit and 64-bit signed integer limits when multiplied together, causing silent arithmetic overflow and an incorrect sign. Counting negative factors requires only a single integer counter bounded by $n \le 1000$, eliminating overflow entirely. For `nums = [-1, -2, -3, -4, 3, 2, 1]`, the scan counts four negative elements and zero zeroes, so `4 % 2 == 0` produces `1`, matching the positive product `144`.
 
-## Dry run
+## Dry Run
 
 **Input:** `[-1,-2,-3,-4,3,2,1]`.
 
@@ -155,18 +194,18 @@ Input: [1,5,0,2,-3]: 0 -> 0 ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** The algorithm inspects each element at most once, terminating early if a zero is found:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Only a single integer counter is maintained:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why not multiply?" The product overflows — the sign needs only the parity of negatives and the zero presence.
+- **Interview follow-up:** "Why avoid multiplying the elements directly?" Multiplying up to 1000 integers rapidly overflows both 32-bit and 64-bit signed integer representations, corrupting the sign bit. Tracking zero presence and the parity of negative elements determines the exact sign in $O(n)$ time and $O(1)$ space without arbitrary-precision arithmetic.

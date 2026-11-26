@@ -5,44 +5,67 @@
 
 ## The Problem
 
-A single-threaded CPU processes tasks `tasks[i] = [enqueueTime, processingTime]`. The CPU is **idle at time 0**, starts a task at the earliest moment one is available, and runs it to completion (no preemption). When multiple tasks are available, it picks the one with the **shortest processing time**; ties by **smallest original index**. Tasks that arrive while the CPU is busy *wait*. Return the order of task indices executed.
+A single-threaded CPU processes tasks specified as `tasks[i] = [enqueueTime, processingTime]`. The CPU is idle at time `0`, begins a task at the earliest moment one is available, and executes it to completion without preemption. When multiple tasks are ready simultaneously, the CPU selects the task with the **shortest processing time**, breaking ties by **smallest original index**. Return the sequence of executed task indices.
 
-- Constraints: $1 \le n \le 10^5$; `enqueueTime` and `processingTime` up to $10^9$; distinct indices.
+- Constraints: $1 \le n \le 10^5$; $1 \le \text{enqueueTime}, \text{processingTime} \le 10^9$.
 
 ## Examples
 
 ```
-Input:  tasks = [[1,2],[2,4],[3,2],[4,1]]
-Output: [0,2,3,1]
-        t=1 start task 0 (2); t=3 tasks 1,2 available, pick 2 (2); t=5 pick 3 (1); t=6 pick 1 (4)
+Input:  tasks = [[1, 2], [2, 4], [3, 2], [4, 1]]
+Output: [0, 2, 3, 1]
+        t = 1: start task 0 (dur 2); t = 3: tasks 1, 2 ready, pick 2 (dur 2);
+        t = 5: pick 3 (dur 1); t = 6: pick 1 (dur 4)
 
-Input:  tasks = [[7,10],[7,12],[7,5],[7,4],[7,2]]
-Output: [4,3,2,0,1]
-        (all arrive at t=7 — the CPU picks shortest first: 2,4,5,10,12)
+Input:  tasks = [[7, 10], [7, 12], [7, 5], [7, 4], [7, 2]]
+Output: [4, 3, 2, 0, 1]
+        (all arrive at t = 7; CPU executes in ascending duration: 2, 4, 5, 10, 12)
 ```
 
-## Intuition — the CPU is a greedy scheduler with two lists
+<figure>
+<img src="../figures/ch07_single_threaded_cpu.svg" alt="Single Threaded CPU diagram"/>
+</figure>
 
-The CPU's rule is a loop: *"if I'm idle and something is waiting, do the shortest waiting task; otherwise fast-forward time to the next arrival."* Two ordered collections mirror the two questions:
+## Intuition: event-driven simulation with an arrival gate and a ready heap
 
-- **Which tasks have arrived?** Sort tasks by `enqueueTime` and keep a pointer — arrivals are a one-way door (time never moves backward), so each task crosses it exactly once. This is the [gate from 7.5](ipo.md).
-- **Which waiting task is next?** A **min-heap** keyed on `(processingTime, index)` — the shortest waiting task is the root; ties fall to the smaller index for free. This is the ranking.
+Simulating the CPU clock one time unit at a time (`time++`) is infeasible because `enqueueTime` and `processingTime` reach $10^9$: an idle gap between two tasks can span hundreds of millions of empty ticks. Conversely, sorting tasks once by `processingTime` fails because a short task that arrives later cannot preempt or precede a longer task that arrived while the CPU was idle.
 
-The loop body:
+Non-preemptive shortest-job-first scheduling decouples *arrival eligibility* from *execution priority* using the same gate-and-heap architecture as [7.5](ipo.md):
 
-1. **Sweep** — while the next task's `enqueueTime <= time`, push it into the ready heap (it has arrived).
-2. **Execute** — if the heap is non-empty, pop the root: run it (add `processingTime` to `time`), record its index.
-3. **Idle jump** — if the heap is empty, no task is waiting; fast-forward `time` to the next arrival (the CPU does nothing between now and then).
+- **Arrival gate (sorted array):** Sort all tasks once by ascending `enqueueTime` (preserving each task's original `index`) and maintain a monotone pointer `i`. Because simulation time never decreases, every task crosses the arrival gate exactly once.
+- **Ready queue (min-heap):** Store all arrived, unexecuted tasks in a min-heap ordered by `(processingTime, index)`. Its root is always the exact task chosen by the CPU scheduling rule.
 
-**Why the idle jump is needed:** `enqueueTime` can be huge and gaps can be long. Naively incrementing `time` one unit at a time would be $O(\text{maxTime})$ — up to $10^9$ iterations. Jumping straight to the next arrival keeps the loop at $O(n)$ heap operations.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**The two-heap "event + ready" shape** (same skeleton as [7.5](ipo.md) and [7.6](meeting-rooms-iii.md)) is the recurring interview pattern: *arrivals sorted into a gate, priorities ranked by a heap, time advanced by events.* Once you see a scheduling problem with "pick the best among the arrived", you are looking at this loop.
+**Event-driven clock advancement invariant:** At the start of each scheduling cycle, admit every task with `enqueueTime <= time` into the ready min-heap. If the ready heap is non-empty, execute its root and advance `time += processingTime`; if the ready heap is empty, advance `time` directly to `allTasks[i].enqueueTime`. Jumping over idle gaps bounds the simulation loop to at most $2n$ iterations and $O(n \log n)$ total time regardless of timestamp magnitude.
 
-## Approach 1 — Simulate second by second (too slow)
+</div>
 
-Walk `time` forward one unit, collecting arrivals and picking the shortest ready task: correct, but $O(\text{maxTime} + n)$ — and `enqueueTime` goes to $10^9$.
+<div class="callout warn">
+<span class="label">Warning</span>
 
-## Approach 2 — Event-driven heap (the repo's version, optimal)
+Preserving the original task index *before* sorting by `enqueueTime` is mandatory because both tie-breaking (`thenBy { it.index }`) and the output sequence refer to original indices. Additionally, when many long tasks execute sequentially, cumulative `time` can exceed $2^{31} - 1$ for large inputs; using a 64-bit clock (`long` / `i64`, as in the Java, C++, and Rust implementations) prevents signed 32-bit overflow.
+
+</div>
+
+Tracing `tasks = [[1, 2], [2, 4], [3, 2], [4, 1]]` shows how the arrival pointer and ready min-heap advance together:
+
+| Step | `time` Start | Newly Admitted `(idx, enq, dur)` | Ready Heap `(dur, idx)` | Action / Executed | `time` End | `result` |
+| :---: | :---: | :--- | :--- | :--- | :---: | :--- |
+| 1 | `0` | None | `[]` | Idle jump to `enq = 1` | `1` | `[]` |
+| 2 | `1` | `(0, 1, 2)` | `[(2, 0)]` | Pop task `0` (`dur = 2`) | `3` | `[0]` |
+| 3 | `3` | `(1, 2, 4), (2, 3, 2)` | `[(2, 2), (4, 1)]` | Pop task `2` (`dur = 2`) | `5` | `[0, 2]` |
+| 4 | `5` | `(3, 4, 1)` | `[(1, 3), (4, 1)]` | Pop task `3` (`dur = 1`) | `6` | `[0, 2, 3]` |
+| 5 | `6` | None | `[(4, 1)]` | Pop task `1` (`dur = 4`) | `10` | `[0, 2, 3, 1]` |
+
+Each task is pushed into the ready heap once and popped once, yielding $O(n \log n)$ total time.
+
+## Approach 1: Unit-time simulation ($O(\text{maxTime} + n)$)
+
+Advancing `time` by 1 per iteration and collecting arrivals is correct but infeasible when `enqueueTime` reaches $10^9$.
+
+## Approach 2: Event-driven arrival pointer and ready heap (optimal)
 
 ```kotlin
 import java.util.*
@@ -215,25 +238,23 @@ impl Solution {
             .enumerate()
             .map(|(i, t)| (t[0] as i64, t[1] as i64, i))
             .collect();
-        all.sort();                                    // gate: by arrival
+        all.sort_unstable();
 
-        // ready: min-heap on (processingTime, index); Reverse flips the tuple
         let mut ready: BinaryHeap<Reverse<(i64, usize)>> = BinaryHeap::new();
-        let mut result = Vec::new();
-        let mut time = 0i64;
-        let mut i = 0;
+        let mut result = Vec::with_capacity(all.len());
+        let (mut time, mut i) = (0i64, 0);
 
         while i < all.len() || !ready.is_empty() {
-            while i < all.len() && all[i].0 <= time {  // sweep arrivals
+            while i < all.len() && all[i].0 <= time {
                 ready.push(Reverse((all[i].1, all[i].2)));
                 i += 1;
             }
 
             if let Some(Reverse((proc, idx))) = ready.pop() {
-                time += proc;                          // shortest waiting task
+                time += proc;
                 result.push(idx as i32);
             } else {
-                time = all[i].0;                       // idle: jump to next arrival
+                time = all[i].0;
             }
         }
         result
@@ -243,44 +264,40 @@ impl Solution {
 
 ## Dry run
 
-**Input:** `tasks = [[1,2],[2,4],[3,2],[4,1]]` (task 0: enq 1, proc 2; task 1: 2,4; task 2: 3,2; task 3: 4,1).
+**Input:** `tasks = [[1, 2], [2, 4], [3, 2], [4, 1]]` (task 0: enq 1, proc 2; task 1: 2, 4; task 2: 3, 2; task 3: 4, 1).
 
 ```
-sorted by enqueueTime: [task0(1,2), task1(2,4), task2(3,2), task3(4,1)]
-time=0, i=0, ready={}
+sorted by enqueueTime: [task0(1, 2), task1(2, 4), task2(3, 2), task3(4, 1)]
+time = 0, i = 0, ready = {}
 
-loop 1: sweep: task0.enq 1 <= 0? no.  ready empty -> time = 1 (jump to next arrival)
-loop 2: sweep: task0.enq 1 <= 1 -> ready={(2,0)}, i=1. task1.enq 2 <= 1? no.
-        ready non-empty -> pop (2,0): time = 1+2 = 3, result=[0]
-loop 3: sweep: task1.enq 2 <= 3 -> ready={(4,1)}, i=2. task2.enq 3 <= 3 -> ready={(2,2),(4,1)}, i=3.
-        pop (2,2) [shortest]: time = 3+2 = 5, result=[0,2]
-loop 4: sweep: task3.enq 4 <= 5 -> ready={(1,3),(4,1)}, i=4.
-        pop (1,3): time = 5+1 = 6, result=[0,2,3]
-loop 5: sweep: i=4 done.  pop (4,1): time = 6+4 = 10, result=[0,2,3,1]
-loop 6: i=4, ready empty -> stop.
+iter 1: no arrivals <= 0; ready empty -> jump time = 1
+iter 2: admit task0 -> ready = {(2, 0)}, i = 1; pop (2, 0) -> time = 3, result = [0]
+iter 3: admit task1, task2 -> ready = {(2, 2), (4, 1)}, i = 3; pop (2, 2) -> time = 5, result = [0, 2]
+iter 4: admit task3 -> ready = {(1, 3), (4, 1)}, i = 4; pop (1, 3) -> time = 6, result = [0, 2, 3]
+iter 5: no more arrivals; pop (4, 1) -> time = 10, result = [0, 2, 3, 1]
+iter 6: i == 4 and ready empty -> terminate
 
-Output: [0,2,3,1] ✓
+Output: [0, 2, 3, 1]
 ```
 
-Watch loop 3: tasks 1 and 2 are *both* waiting at t=3, and the heap picks task 2 — the shorter one — even though task 1 arrived first. The `(processingTime, index)` key is what encodes the problem's priority rule; a FIFO queue would give the wrong order `[0,1,...]`.
+At iteration 3 (`time = 3`), both tasks 1 and 2 are waiting; the heap selects task 2 because its processing time (2) is shorter than task 1's (4), even though task 1 arrived earlier.
 
 ## Complexity
 
-**Time.** Each task is sorted once, pushed once, popped once:
+**Time.** Sorting takes $O(n \log n)$ time, and each task is pushed to and popped from the ready heap once:
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** The sorted list and the ready heap:
+**Space.** The sorted task list and ready heap each hold up to $n$ entries:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and follow-ups
 
-- **IPO** ([7.5](ipo.md)) and **Meeting Rooms III** ([7.6](meeting-rooms-iii.md)) — the same event-driven two-list loop with different gates and rankings; seeing all three side by side is the fastest way to internalize the shape.
-- **CPU scheduling in the repo** (`src/main/kotlin/`) — `meeting-rooms` and `task` schedulers reuse this exact skeleton with swapped keys.
-- **Interview follow-up:** "Why is the idle jump correct?" Between the moment the ready heap empties and the next `enqueueTime`, the CPU has nothing to do — no decision is being made, so no event matters. Jumping `time` to the next arrival skips only states where the answer can't change. That's what makes the loop $O(n)$ iterations instead of $O(\text{maxTime})$.
-- **Interview follow-up:** "What changes if preemption is allowed?" The ready heap stays, but the running task must be re-inserted (or rescheduled) on every arrival — the classic "shortest remaining time first" variant. Mentioning that this page is the non-preemptive special case shows you know the family.
+- **IPO** ([7.5](ipo.md)) and **Meeting Rooms III** ([7.6](meeting-rooms-iii.md)): share the same event-driven sorted-gate plus priority-queue architecture.
+- **Correctness of the idle jump:** Between the instant the ready heap empties and the next task's `enqueueTime`, no task is eligible to run and no state transition occurs. Advancing `time` directly to `allTasks[i].enqueueTime` preserves the exact execution schedule while bounding loop iterations to $O(n)$.
+- **Preemptive extension (Shortest Remaining Time First):** Allowing preemption requires interrupting the active task whenever a new task arrives with strictly smaller processing time than the current task's remaining time, reinserting the interrupted task into the ready heap with its decremented remaining duration.

@@ -5,9 +5,14 @@
 
 ## The Problem
 
-"Close" if one string can become the other via: swap any two chars, or transform all occurrences of one char into another.
+Two strings `word1` and `word2` are considered *close* if one string can be transformed into the other through an arbitrary sequence of two operations:
 
-- Constraints: lengths ≤ 10⁵.
+1. **Character swap:** exchange the positions of any two existing characters within the string.
+2. **Character relabeling:** transform every occurrence of one existing character into another existing character, and simultaneously transform every occurrence of the second character into the first.
+
+Given `word1` and `word2`, determine whether they are close.
+
+- Constraints: $1 \le \text{word1.length}, \text{word2.length} \le 10^5$; both strings consist exclusively of lowercase English letters.
 
 ## Examples
 
@@ -17,12 +22,31 @@ Input:  word1 = "cabbba", word2 = "abbccc" -> Output: true (transform a->c, b->a
 Input:  word1 = "uau", word2 = "ssx"   -> Output: false (different char sets)
 ```
 
-## Intuition — the two operations preserve exactly two invariants
+<figure>
+<img src="../figures/ch10_determine_if_two_strings_are_close.svg" alt="Determine If Two Strings Are Close diagram"/>
+</figure>
 
-- **Swapping** preserves the multiset of frequencies and the char set;
-- **Transforming** permutes frequencies among chars but keeps the char set and the frequency multiset.
+## Intuition: Two Operations Preserving Two Invariants
 
-So "close" ⟺ **same char set** AND **same frequency multiset**:
+A direct state-space search over the permitted transformations fails asymptotically. Starting from `word1` and applying breadth-first or depth-first search over all single swaps and character relabelings explores up to $n!$ positional permutations and $|\Sigma|!$ symbol relabelings, which is intractable for $n \le 10^5$. Greedy simulation of individual swaps and relabelings also breaks down because relabeling cycles among multiple characters cannot be resolved locally without knowing the global frequency distribution.
+
+Analyzing the algebraic effect of the two permitted operations yields an exact characterization of closeness. Because every arbitrary permutation of positions can be factored into a sequence of two-element swaps, the first operation allows characters to be arranged in any order without altering the set of distinct characters or their individual multiplicities. The second operation exchanges the identities of two characters that already appear in the string; while this reassigns which character carries which count, it neither introduces a character absent from the string nor changes the collection of frequency values.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Two strings `word1` and `word2` belong to the same equivalence orbit under positional swaps and character relabelings if and only if they have identical character domains ($\text{dom}(f_1) = \text{dom}(f_2)$) and identical frequency multisets ($\text{sort}(\text{val}(f_1)) = \text{sort}(\text{val}(f_2))$). Checking these two algebraic invariants reduces an exponential transformation search to $O(n)$ time and $O(1)$ auxiliary space over a fixed alphabet.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+Verifying only the sorted frequency multisets without verifying character-set equality produces false positives. For example, `"uau"` and `"ssx"` both have the sorted frequency multiset $[1, 2]$, yet Operation 2 can only relabel characters that already occur in the string; because $\{u, a\} \neq \{s, x\}$, no sequence of operations can transform one into the other.
+
+</div>
+
+Consequently, two strings are close if and only if they satisfy two structural invariants: they share the exact same set of distinct characters, and they exhibit the exact same multiset of character frequencies. Both conditions can be checked directly against their frequency maps:
 
 ```kotlin
 return when {
@@ -32,11 +56,20 @@ return when {
 }
 ```
 
-**Why `keys` equality?** A transform can only map existing chars to existing chars — if word1 has `u` and word2 has `s`, no sequence of transforms introduces `s`. The char sets must match.
+The key-set equality test (`freq1.keys != freq2.keys`) enforces the domain invariant. A relabeling operation operates exclusively on characters that already occur in the string, so no sequence of swaps or relabelings can eliminate an existing symbol or introduce a novel one. If `word1` contains `'u'` while `word2` contains `'s'` and lacks `'u'`, the two strings occupy disjoint character domains and cannot be transformed into one another.
 
-**Why sorted values?** Transforms rearrange *which* char has each count — the counts themselves (as a multiset) are invariant. Sorting both value-lists compares the multisets.
+The sorted-values comparison (`freq1.values.sorted() != freq2.values.sorted()`) enforces the frequency-multiset invariant. Relabeling permutes the mapping from characters to their occurrence counts, leaving the underlying multiset of counts intact. Sorting the value collections places both multisets into canonical non-decreasing order so that element-wise equality establishes multiset equivalence.
 
-## Approach 1 — The two-invariant test (the repo's version, optimal)
+The table below traces both invariants on a positive instance (`"cabbba"` vs `"abbccc"`) and a negative instance (`"uau"` vs `"ssx"`):
+
+| Stage | `"cabbba"` vs `"abbccc"` | `"uau"` vs `"ssx"` | Outcome |
+|---|---|---|---|
+| Length check | $6 = 6$ | $3 = 3$ | Both proceed |
+| Frequency maps | `{c:1, a:2, b:3}` vs `{a:1, b:2, c:3}` | `{a:1, u:2}` vs `{x:1, s:2}` | Tallied in $O(n)$ |
+| Domain invariant (`keys`) | `{a, b, c} == {a, b, c}` | `{a, u} != {s, x}` | Second pair returns `false` |
+| Multiset invariant (`sorted(values)`) | `[1, 2, 3] == [1, 2, 3]` | Skipped | First pair returns `true` |
+
+## Approach 1: Two-Invariant Verification (Optimal)
 
 ```kotlin
 class DetermineIfStringsAreClose {
@@ -149,8 +182,8 @@ impl Solution {
         if f1.keys().collect::<std::collections::HashSet<_>>()
             != f2.keys().collect::<std::collections::HashSet<_>>() { return false; }
 
-        let mut v1: Vec<i32> = f1.values().copied().collect();
-        let mut v2: Vec<i32> = f2.values().copied().collect();
+        let mut v1: Vec<i32> = f1.values().map(|&v| v).collect();
+        let mut v2: Vec<i32> = f2.values().map(|&v| v).collect();
         v1.sort_unstable();
         v2.sort_unstable();
         v1 == v2
@@ -158,9 +191,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `word1 = "cabbba", word2 = "abbccc"`.
+**Input:** `word1 = "cabbba"`, `word2 = "abbccc"`.
 
 ```
 freq1: c:1, a:2, b:3.  freq2: a:1, b:2, c:3.
@@ -173,23 +206,24 @@ maps onto itself)
 Input: "uau" vs "ssx": keys {u,a} != {s,x} -> false ✓
 ```
 
-The two invariants are both necessary and sufficient: the char set must match (no new chars), and the frequency counts as a multiset must match (transforms permute counts among chars). Swaps are the degenerate case where both match trivially.
+The trace illustrates both necessity and sufficiency. For `"cabbba"` and `"abbccc"`, both strings span the character set $\{a, b, c\}$ and share the sorted frequency vector $[1, 2, 3]$; a cyclic relabeling maps the counts of $a$, $b$, and $c$ onto those of `word2`, and positional swaps then align the characters. By contrast, `"uau"` and `"ssx"` fail the character-set check immediately because $\{u, a\} \neq \{s, x\}$. Positional swaps alone correspond to the degenerate case in which both the character sets and the unpermuted character-to-frequency mappings already agree.
 
 ## Complexity
 
-**Time.** Counting + sorting 26 values:
+**Time.** Constructing the frequency tables requires a single linear scan of each string, and sorting at most $|\Sigma| = 26$ frequency values takes $O(|\Sigma| \log |\Sigma|) = O(1)$ time:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Count arrays:
+**Space.** Storing the frequency counts over the fixed 26-letter lowercase English alphabet requires constant auxiliary storage:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Group Anagrams** ([9.2](../ch09-strings/group-anagrams.md)) — frequency vectors in a grouping role.
-- **Interview follow-up:** "Why are these two invariants sufficient?" Operation 2 (transform) can realize any permutation of counts among the shared chars — the symmetric group acts on the frequency assignment. Equal char sets + equal count-multisets means the permutation exists; the operations generate exactly that group.
+**Group Anagrams** ([9.2](../ch09-strings/group-anagrams.md)) applies frequency vectors to partition strings into equivalence classes under positional permutation alone, without the character-relabeling operation.
+
+**Sufficiency proof (interview follow-up).** An interviewer may ask why equality of character sets and frequency multisets is sufficient as well as necessary. Operation 2 acts as a transposition on the shared character set $S$: swapping the labels of two characters transposes their assigned counts. Because transpositions generate the entire symmetric group $\text{Sym}(S)$, any permutation of the frequency assignment over $S$ is achievable through a finite sequence of Operation 2 applications. Once each character holds its target frequency in `word2`, the two strings are anagrams of one another, and Operation 1 (which generates all positional permutations) transforms one directly into the other.

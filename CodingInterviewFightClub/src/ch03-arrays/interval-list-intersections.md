@@ -1,13 +1,13 @@
 # 3.24 Interval List Intersections
 
-> **Source**: [`src/main/kotlin/array/twopointer/IntervalListIntersection.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/twopointer/IntervalListIntersection.kt)
-> **Pattern**: two-pointer interval merge · **Core page**
+> **Source:** [`src/main/kotlin/array/twopointer/IntervalListIntersection.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/twopointer/IntervalListIntersection.kt)
+> **Pattern:** Two-pointer interval merge · **Core page**
 
 ## The Problem
 
-The intersections of two sorted, non-overlapping interval lists.
+Given two lists of closed intervals, `firstList` and `secondList`, where each list is pairwise disjoint and sorted in ascending order, return the list of all intersections between the two interval lists.
 
-- Constraints: lists sorted; n, m ≤ 10⁵.
+- Constraints: both lists are sorted and disjoint; $n, m \le 10^5$.
 
 ## Examples
 
@@ -16,9 +16,15 @@ Input:  firstList = [[0,2],[5,10],[13,23],[24,25]], secondList = [[1,5],[8,12],[
 Output: [[1,2],[5,5],[8,10],[15,23],[24,24],[25,25]]
 ```
 
-## Intuition — overlap test + advance the earlier-ending interval
+<figure>
+<img src="../figures/ch03_interval_list_intersections.svg" alt="Interval List Intersections diagram"/>
+</figure>
 
-Two pointers walk the lists. The intersection is `[max(start1, start2), min(end1, end2)]` if valid; advance the interval that **ends first** (the other may still overlap the next):
+## Intuition: Overlap Test and Earlier-End Advancement
+
+Testing every interval in `firstList` against every interval in `secondList` enumerates all intersections in $O(nm)$ time, which becomes prohibitive when both lists contain up to $10^5$ intervals. Because each input list is sorted in ascending order and pairwise disjoint, two pointers `i` and `j` can sweep both lists in lockstep in $O(n + m)$ time.
+
+For any two closed intervals `[start1, end1]` and `[start2, end2]`, their geometric intersection is the closed range `[max(start1, start2), min(end1, end2)]`. This range is non-empty if and only if `startMax <= endMin`. Once the current pair has been evaluated, the algorithm must decide which pointer to advance. Suppose `end1 < end2`. Because `secondList` is sorted and pairwise disjoint, every subsequent interval `secondList[k]` for `k > j` begins strictly after `end2`, and therefore strictly after `end1`. Consequently, `firstList[i]` cannot intersect any remaining interval in `secondList` and can be permanently retired by incrementing `i`, while `secondList[j]` remains active to be tested against `firstList[i + 1]`. By symmetry, when `end2 <= end1`, `secondList[j]` is retired by incrementing `j`.
 
 ```kotlin
 while (i < firstList.size && j < secondList.size) {
@@ -31,13 +37,41 @@ while (i < firstList.size && j < secondList.size) {
 }
 ```
 
-**Why advance the earlier end?** The interval ending earlier can't intersect anything after the current partner — it's exhausted. The later-ending one survives for the next comparison. The [11.3](../ch11-greedy/meeting-rooms.md) interval two-pointer.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Nested scan (O(nm))
+Retiring the interval with the smaller right endpoint never misses an intersection. Because each list is sorted and disjoint, every future interval in the opposing list starts strictly after the larger right endpoint, and therefore strictly after the retired interval ends. Each loop iteration permanently eliminates one interval from consideration, bounding total iterations by $n + m$.
 
-Check every pair: correct, slow.
+</div>
 
-## Approach 2 — Two-pointer overlap (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Closed intervals that touch at a single coordinate produce a degenerate point intersection <code>[p, p]</code> (for example, <code>[0, 5]</code> and <code>[5, 10]</code> intersect at <code>[5, 5]</code>), so the overlap check must use non-strict inequality (<code>startMax &lt;= endMin</code>). When both intervals share the exact same endpoint (<code>end1 == end2</code>), neither can intersect any subsequent interval in the opposing list; advancing either pointer (here <code>j++</code>) is safe and produces no duplicate intersections. If either input list is empty, the loop terminates immediately and returns an empty array.
+
+</div>
+
+### State Progression Trace
+
+Consider `firstList = [[0, 2], [5, 10], [13, 23], [24, 25]]` and `secondList = [[1, 5], [8, 12], [15, 24], [25, 26]]`:
+
+| Step | `(i, j)` | `firstList[i]` | `secondList[j]` | `[startMax, endMin]` | Emitted | Pointer Advanced |
+| :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| 1 | `(0, 0)` | `[0, 2]` | `[1, 5]` | `[1, 2]` | `[1, 2]` | `end1 (2) < end2 (5)` -> `i++` |
+| 2 | `(1, 0)` | `[5, 10]` | `[1, 5]` | `[5, 5]` | `[5, 5]` | `end1 (10) >= end2 (5)` -> `j++` |
+| 3 | `(1, 1)` | `[5, 10]` | `[8, 12]` | `[8, 10]` | `[8, 10]` | `end1 (10) < end2 (12)` -> `i++` |
+| 4 | `(2, 1)` | `[13, 23]` | `[8, 12]` | `[13, 12]` | None | `end1 (23) >= end2 (12)` -> `j++` |
+| 5 | `(2, 2)` | `[13, 23]` | `[15, 24]` | `[15, 23]` | `[15, 23]` | `end1 (23) < end2 (24)` -> `i++` |
+| 6 | `(3, 2)` | `[24, 25]` | `[15, 24]` | `[24, 24]` | `[24, 24]` | `end1 (25) >= end2 (24)` -> `j++` |
+| 7 | `(3, 3)` | `[24, 25]` | `[25, 26]` | `[25, 25]` | `[25, 25]` | `end1 (25) < end2 (26)` -> `i++` (done) |
+
+This sweep structure mirrors the event-ordering discipline used in [11.3](../ch11-greedy/meeting-rooms.md), where sorted endpoints govern which active intervals remain relevant.
+
+## Approach 1: All-Pairs Comparison ($O(nm)$)
+
+Testing every interval in `firstList` against every interval in `secondList` finds all intersections in $O(nm)$ time, ignoring the sorted order of both lists.
+
+## Approach 2: Two-Pointer Overlap Sweep (Optimal)
 
 ```kotlin
 class IntervalListIntersection {
@@ -155,7 +189,10 @@ impl Solution {
     /// @param first_list  first interval list
     /// @param second_list second interval list
     /// @return            all intersections
-    pub fn interval_intersection(first_list: Vec<Vec<i32>>, second_list: Vec<Vec<i32>>) -> Vec<Vec<i32>> {
+    pub fn interval_intersection(
+        first_list: Vec<Vec<i32>>,
+        second_list: Vec<Vec<i32>>,
+    ) -> Vec<Vec<i32>> {
         let mut result = Vec::new();
         let (mut i, mut j) = (0, 0);
 
@@ -163,18 +200,24 @@ impl Solution {
             let lo = first_list[i][0].max(second_list[j][0]);
             let hi = first_list[i][1].min(second_list[j][1]);
 
-            if lo <= hi { result.push(vec![lo, hi]); }
+            if lo <= hi {
+                result.push(vec![lo, hi]);
+            }
 
-            if first_list[i][1] < second_list[j][1] { i += 1; } else { j += 1; }
+            if first_list[i][1] < second_list[j][1] {
+                i += 1;
+            } else {
+                j += 1;
+            }
         }
         result
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example.
+**Input:** `firstList = [[0,2],[5,10],[13,23],[24,25]]`, `secondList = [[1,5],[8,12],[15,24],[25,26]]`.
 
 ```
 [0,2] vs [1,5]: lo=1, hi=2 -> [1,2].  end 2 < 5 -> i++.
@@ -189,19 +232,19 @@ Output: [[1,2],[5,5],[8,10],[15,23],[24,24],[25,25]] ✓
 
 ## Complexity
 
-**Time.** Each interval advanced once:
+**Time.** Each iteration advances one of the two pointers by one position:
 
 $$
 T(n, m) = O(n + m)
 $$
 
-**Space.** The result:
+**Space.** Output storage for at most $n + m$ intersections (with $O(1)$ auxiliary space):
 
 $$
 S(n, m) = O(n + m)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Meeting Rooms** ([11.3](../ch11-greedy/meeting-rooms.md)) — the interval-family ancestor.
-- **Interview follow-up:** "Why advance by the earlier end?" The interval with the smaller end can't intersect any later partner — its overlap with the current one is its last chance. Advancing it keeps the other candidate alive; each step retires exactly one interval.
+- **Meeting Rooms** ([11.3](../ch11-greedy/meeting-rooms.md)): a foundational problem in the sorted-interval family.
+- **Follow-up question:** *Why does the algorithm advance the pointer with the smaller end value?* The interval that terminates earlier cannot intersect any subsequent interval in the opposing list, since all remaining intervals begin strictly after its current partner ends. Advancing it retires one exhausted interval per step while retaining the longer-lived interval for future overlaps.

@@ -5,9 +5,7 @@
 
 ## The Problem
 
-Max operations: pick two numbers summing to `k`, remove them.
-
-- Constraints: n ≤ 10⁵.
+Given an integer array `nums` and a target integer `k`, determine the maximum number of disjoint operations that can be performed on the array, where a single operation selects two distinct indices whose values sum to `k` and removes both elements from further consideration. The array contains at most $10^5$ elements.
 
 ## Examples
 
@@ -16,9 +14,45 @@ Input:  nums = [1,2,3,4], k = 5   -> Output: 2   ((1,4),(2,3))
 Input:  nums = [3,1,3,4,3], k = 6 -> Output: 1
 ```
 
-## Intuition — the [3.1](../ch03-arrays/two-sum-ii.md) map, consuming matches
+<figure>
+<img src="../figures/ch10_max_number_of_k_sum_pairs.svg" alt="Max Number Of K-Sum Pairs diagram"/>
+</figure>
 
-For each num: if its complement `k - num` is in the map (unused), consume one and count; else stash `num`:
+## Intuition: Complement Frequency Tracking with Immediate Consumption
+
+Searching the remaining subarray linearly for an unmatched complement `k - nums[i]` for each index `i` takes $O(n^2)$ time and requires an auxiliary marker array to prevent reusing elements. Sorting `nums` and converging two pointers from both ends lowers the runtime to $O(n \log n)$, but still pays comparison-sorting overhead even though the output depends only on element multiplicities rather than sorted order.
+
+Because each value $x$ pairs exclusively with its unique additive complement $k - x$, the input multiset partitions into disjoint complementary classes $\{x, k - x\}$. Within any class where $x \neq k - x$, the maximum number of disjoint pairs is $\min(c(x), c(k - x))$; for the self-complementary class $2x = k$, the maximum is $\lfloor c(x) / 2 \rfloor$. All copies of a value are interchangeable and every valid pair contributes $+1$ to the total, so greedily consuming an available complement upon arrival achieves the global optimum:
+
+$$
+\text{maxOperations} = \sum_{x < k - x} \min(c(x), c(k - x)) + \mathbb{I}[k \text{ even}] \cdot \left\lfloor \frac{c(k / 2)}{2} \right\rfloor.
+$$
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+A complement frequency map tracks the multiset of currently unmatched elements. For each incoming `num`, testing `map[k - num] > 0` either consumes one buffered complement in $O(1)$ expected time or stashes `num` for a future match, achieving the exact multiset optimum in a single $O(n)$ pass.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+A boolean set cannot substitute for a frequency map because duplicate values carry independent multiplicities: on `[1, 1, 2, 2]` with `k = 3`, two copies of `1` must be buffered before both copies of `2` arrive. In the self-complement case (`2 * num == k`), checking and decrementing the stored count before inserting ensures that an element never pairs with itself.
+
+</div>
+
+Tracing `nums = [3, 1, 3, 4, 3]` with `k = 6` demonstrates the consume-or-stash invariant, including the self-complement value `3`:
+
+| Step | `num` | `remainingSum = k - num` | `map[remainingSum] > 0` | Action | `map` (after) | `count` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `3` | `3` | `false` (`0`) | Stash `3` | `{3: 1}` | `0` |
+| 2 | `1` | `5` | `false` (`0`) | Stash `1` | `{3: 1, 1: 1}` | `0` |
+| 3 | `3` | `3` | `true` (`1`) | Consume `3` | `{3: 0, 1: 1}` | `1` |
+| 4 | `4` | `2` | `false` (`0`) | Stash `4` | `{3: 0, 1: 1, 4: 1}` | `1` |
+| 5 | `3` | `3` | `false` (`0`) | Stash `3` | `{3: 1, 1: 1, 4: 1}` | `1` |
+
+Extending the complement lookup from [3.1](../ch03-arrays/two-sum-ii.md), the single-pass loop updates the frequency map as follows:
 
 ```kotlin
 val map = mutableMapOf<Int, Int>()
@@ -37,13 +71,13 @@ for (num in nums) {
 return count
 ```
 
-**Why a count-map and not a set?** Duplicates matter — `[3,3,3]` with k=6 can pair once; a set would lose the second 3. The count map tracks *unused* availability ([10.8](subarray-sum-equals-k.md) frequency-map discipline).
+A frequency map is required rather than a boolean set because duplicate values carry independent multiplicities. In `[3, 3, 3]` with `k = 6`, three occurrences of `3` yield $\lfloor 3 / 2 \rfloor = 1$ pair, whereas in `[1, 1, 2, 2]` with `k = 3`, two occurrences of `1` and two of `2` yield two disjoint `(1, 2)` pairs. A set collapses multiplicity to presence or absence and cannot track how many unmatched copies of a value remain available. Decrementing the stored frequency models element removal directly, following the frequency-map discipline used in [10.8](subarray-sum-equals-k.md).
 
-## Approach 1 — Sort + two pointers (O(n log n))
+## Approach 1: Sorting with Two Pointers ($O(n \log n)$)
 
-Sort, pair from the ends: equally valid, needs the sort.
+Sorting `nums` in non-decreasing order enables a converging two-pointer scan from both ends. If `nums[left] + nums[right] == k`, both pointers advance inward and the pair count increments; if the sum is smaller than `k`, `left` advances; otherwise `right` retreats. This approach uses $O(1)$ auxiliary space beyond the sort (if in-place sorting is permitted) but requires $O(n \log n)$ time.
 
-## Approach 2 — Complement count map (the repo's version, optimal)
+## Approach 2: Complement Frequency Map (Optimal)
 
 ```kotlin
 class MaxNUmWithKSumPairs {
@@ -161,7 +195,7 @@ impl Solution {
 
         for num in nums {
             let complement = k - num;
-            if counts.get(&complement).copied().unwrap_or(0) > 0 {
+            if counts.get(&complement).map_or(0, |&v| v) > 0 {
                 pairs += 1;
                 *counts.get_mut(&complement).unwrap() -= 1;    // consume
             } else {
@@ -187,23 +221,24 @@ impl Solution {
 Output: 1 ✓
 ```
 
-The consume/stash asymmetry is the pairing logic: a num that finds its complement *uses it up* (the pair is complete and removed); otherwise the num waits for a future complement. The count map's decrement is the "removal" — duplicates handled by counts.
+The consume-or-stash transition enforces disjointness in a single pass. Whenever an incoming value finds a positive count for its complement, the pair is formed and the complement's count is decremented so that neither element can participate in a subsequent pair; otherwise, the incoming value is stored in the map to await a later complement. Decrementing the count models physical removal in $O(1)$ expected time while preserving exact multiplicities for duplicate values.
 
 ## Complexity
 
-**Time.** One pass:
+**Time Complexity.** The algorithm performs one hash lookup and one hash update per array element in a single linear pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The count map:
+**Space Complexity.** In the worst case where no two elements sum to `k`, every distinct value is stored in the frequency map:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants & Follow-Ups
 
-- **Two Sum** ([3.1](../ch03-arrays/two-sum-ii.md)) — the ancestor: one pair, set-based.
-- **Interview follow-up:** "Why a count-map instead of a set?" Pairs consume *multiplicities* — `[3,3,3]` k=6 has one pair, which a set (allowing at most one) would still get right, but `[1,1,2,2]` k=3 needs counts to allow the second (1,2). The decrement models removal exactly.
+**Two Sum ([3.1](../ch03-arrays/two-sum-ii.md)).** Two Sum is the foundational special case that seeks a single pair summing to `k` rather than maximizing the number of disjoint pairs, allowing termination on the first match without decrementing multiplicities.
+
+**Why a Frequency Map Is Required Instead of a Set.** Pairs consume element multiplicities rather than distinct value types. While a set might coincidentally produce the right answer on `[3, 3, 3]` with `k = 6` if the element is removed on match, it fails on inputs with multiple disjoint copies of the same complementary pair such as `[1, 1, 2, 2]` with `k = 3`, where two copies of `1` must be buffered before the two copies of `2` arrive. Tracking integer counts models multiset removal exactly.

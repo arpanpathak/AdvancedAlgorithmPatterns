@@ -1,0 +1,197 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 450" width="800" height="450" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Maximum XOR Of Two Numbers: Binary Trie Greedy Query Trace">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="448" rx="12" />
+  <text class="title" x="28" y="34">Maximum XOR Of Two Numbers: Binary Trie Greedy Query Trace</text>
+  <text class="sub" x="28" y="54" font-size="13.0">Traversing from MSB to LSB selects the opposite child whenever present to maximize XOR bit by bit</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="92">Binary Trie (5-bit prefixes) for nums = [3, 10, 5, 25, 2, 8]  |  Query: num = 5 (00101_2)</text>
+  <line x1="280.0" y1="136.0" x2="166.4" y2="158.7" class="w-wire" stroke-width="1.8" />
+  <polygon points="160.0,160.0 167.6,154.8 166.0,158.8 169.0,161.8" class="a-wire" />
+  <line x1="280.0" y1="136.0" x2="403.6" y2="158.8" class="w-green" stroke-width="1.8" />
+  <polygon points="410.0,160.0 401.0,162.0 404.0,158.9 402.3,154.9" class="a-green" />
+  <line x1="160.0" y1="188.0" x2="106.0" y2="209.6" class="w-wire" stroke-width="1.8" />
+  <polygon points="100.0,212.0 106.6,205.5 105.7,209.7 109.2,212.2" class="a-wire" />
+  <line x1="160.0" y1="188.0" x2="214.0" y2="209.6" class="w-wire" stroke-width="1.8" />
+  <polygon points="220.0,212.0 210.8,212.2 214.3,209.7 213.4,205.5" class="a-wire" />
+  <line x1="410.0" y1="188.0" x2="410.0" y2="205.5" class="w-green" stroke-width="1.8" />
+  <polygon points="410.0,212.0 406.4,203.5 410.0,205.9 413.6,203.5" class="a-green" />
+  <line x1="100.0" y1="240.0" x2="73.2" y2="260.1" class="w-wire" stroke-width="1.8" />
+  <polygon points="68.0,264.0 72.7,256.0 72.9,260.3 76.9,261.8" class="a-wire" />
+  <line x1="100.0" y1="240.0" x2="134.4" y2="260.7" class="w-wire" stroke-width="1.8" />
+  <polygon points="140.0,264.0 130.9,262.7 134.8,260.9 134.5,256.6" class="a-wire" />
+  <line x1="220.0" y1="240.0" x2="220.0" y2="257.5" class="w-wire" stroke-width="1.8" />
+  <polygon points="220.0,264.0 216.4,255.5 220.0,257.9 223.6,255.5" class="a-wire" />
+  <line x1="410.0" y1="240.0" x2="410.0" y2="257.5" class="w-green" stroke-width="1.8" />
+  <polygon points="410.0,264.0 406.4,255.5 410.0,257.9 413.6,255.5" class="a-green" />
+  <line x1="68.0" y1="292.0" x2="68.0" y2="309.5" class="w-wire" stroke-width="1.8" />
+  <polygon points="68.0,316.0 64.4,307.5 68.0,309.9 71.6,307.5" class="a-wire" />
+  <line x1="140.0" y1="292.0" x2="140.0" y2="309.5" class="w-wire" stroke-width="1.8" />
+  <polygon points="140.0,316.0 136.4,307.5 140.0,309.9 143.6,307.5" class="a-wire" />
+  <line x1="220.0" y1="292.0" x2="196.9" y2="311.8" class="w-wire" stroke-width="1.8" />
+  <polygon points="192.0,316.0 196.1,307.8 196.6,312.0 200.8,313.2" class="a-wire" />
+  <line x1="220.0" y1="292.0" x2="243.1" y2="311.8" class="w-wire" stroke-width="1.8" />
+  <polygon points="248.0,316.0 239.2,313.2 243.4,312.0 243.9,307.8" class="a-wire" />
+  <line x1="410.0" y1="292.0" x2="410.0" y2="309.5" class="w-amber" stroke-width="1.8" />
+  <polygon points="410.0,316.0 406.4,307.5 410.0,309.9 413.6,307.5" class="a-amber" />
+  <line x1="68.0" y1="344.0" x2="48.8" y2="361.6" class="w-wire" stroke-width="1.8" />
+  <polygon points="44.0,366.0 47.9,357.6 48.5,361.9 52.7,362.9" class="a-wire" />
+  <line x1="68.0" y1="344.0" x2="87.2" y2="361.6" class="w-wire" stroke-width="1.8" />
+  <polygon points="92.0,366.0 83.3,362.9 87.5,361.9 88.1,357.6" class="a-wire" />
+  <line x1="140.0" y1="344.0" x2="140.0" y2="359.5" class="w-wire" stroke-width="1.8" />
+  <polygon points="140.0,366.0 136.4,357.5 140.0,359.9 143.6,357.5" class="a-wire" />
+  <line x1="192.0" y1="344.0" x2="192.0" y2="359.5" class="w-wire" stroke-width="1.8" />
+  <polygon points="192.0,366.0 188.4,357.5 192.0,359.9 195.6,357.5" class="a-wire" />
+  <line x1="248.0" y1="344.0" x2="248.0" y2="359.5" class="w-wire" stroke-width="1.8" />
+  <polygon points="248.0,366.0 244.4,357.5 248.0,359.9 251.6,357.5" class="a-wire" />
+  <line x1="410.0" y1="344.0" x2="410.0" y2="359.5" class="w-amber" stroke-width="1.8" />
+  <polygon points="410.0,366.0 406.4,357.5 410.0,359.9 413.6,357.5" class="a-amber" />
+  <rect class="c-gray" x="257" y="108" width="46" height="28" rx="8" />
+  <text class="monob" x="280" y="127" text-anchor="middle">root</text>
+  <rect class="c-gray" x="143" y="160" width="34" height="28" rx="8" />
+  <text class="monob" x="160" y="179" text-anchor="middle">0</text>
+  <rect class="m-green" x="393" y="160" width="34" height="28" rx="8" />
+  <text class="monob" x="410" y="179" text-anchor="middle">1</text>
+  <rect class="c-gray" x="83" y="212" width="34" height="28" rx="8" />
+  <text class="monob" x="100" y="231" text-anchor="middle">0</text>
+  <rect class="c-gray" x="203" y="212" width="34" height="28" rx="8" />
+  <text class="monob" x="220" y="231" text-anchor="middle">1</text>
+  <rect class="m-green" x="393" y="212" width="34" height="28" rx="8" />
+  <text class="monob" x="410" y="231" text-anchor="middle">1</text>
+  <rect class="c-gray" x="51" y="264" width="34" height="28" rx="8" />
+  <text class="monob" x="68" y="283" text-anchor="middle">0</text>
+  <rect class="c-gray" x="123" y="264" width="34" height="28" rx="8" />
+  <text class="monob" x="140" y="283" text-anchor="middle">1</text>
+  <rect class="c-gray" x="203" y="264" width="34" height="28" rx="8" />
+  <text class="monob" x="220" y="283" text-anchor="middle">0</text>
+  <rect class="m-green" x="393" y="264" width="34" height="28" rx="8" />
+  <text class="monob" x="410" y="283" text-anchor="middle">0</text>
+  <rect class="c-gray" x="51" y="316" width="34" height="28" rx="8" />
+  <text class="monob" x="68" y="335" text-anchor="middle">1</text>
+  <rect class="c-gray" x="123" y="316" width="34" height="28" rx="8" />
+  <text class="monob" x="140" y="335" text-anchor="middle">0</text>
+  <rect class="c-gray" x="175" y="316" width="34" height="28" rx="8" />
+  <text class="monob" x="192" y="335" text-anchor="middle">0</text>
+  <rect class="c-gray" x="231" y="316" width="34" height="28" rx="8" />
+  <text class="monob" x="248" y="335" text-anchor="middle">1</text>
+  <rect class="m-amber" x="393" y="316" width="34" height="28" rx="8" />
+  <text class="monob" x="410" y="335" text-anchor="middle">0</text>
+  <rect class="c-gray" x="27" y="366" width="34" height="28" rx="8" />
+  <text class="monob" x="44" y="385" text-anchor="middle">2</text>
+  <rect class="c-gray" x="75" y="366" width="34" height="28" rx="8" />
+  <text class="monob" x="92" y="385" text-anchor="middle">3</text>
+  <rect class="c-blue" x="123" y="366" width="34" height="28" rx="8" />
+  <text class="monob" x="140" y="385" text-anchor="middle">5</text>
+  <rect class="c-gray" x="175" y="366" width="34" height="28" rx="8" />
+  <text class="monob" x="192" y="385" text-anchor="middle">8</text>
+  <rect class="c-gray" x="231" y="366" width="34" height="28" rx="8" />
+  <text class="monob" x="248" y="385" text-anchor="middle">10</text>
+  <rect class="m-green" x="393" y="366" width="34" height="28" rx="8" />
+  <text class="monob" x="410" y="385" text-anchor="middle">25</text>
+  <rect class="c-blue" x="466" y="106" width="306" height="286" rx="10" />
+  <text class="monob t-blue" x="482" y="130">Greedy Query: num = 5 (00101)</text>
+  <rect class="card" x="480" y="142" width="278" height="32" rx="6" />
+  <text class="mono" x="490" y="162">Bit 4 (16)</text>
+  <text class="small muted" x="572" y="162">bit=0, want 1</text>
+  <text class="monob t-green" x="668" y="177.5">HIT  -&gt; +16</text>
+  <rect class="card" x="480" y="182" width="278" height="32" rx="6" />
+  <text class="mono" x="490" y="202">Bit 3 ( 8)</text>
+  <text class="small muted" x="572" y="202">bit=0, want 1</text>
+  <text class="monob t-green" x="668" y="217.5">HIT  -&gt; +8</text>
+  <rect class="card" x="480" y="222" width="278" height="32" rx="6" />
+  <text class="mono" x="490" y="242">Bit 2 ( 4)</text>
+  <text class="small muted" x="572" y="242">bit=1, want 0</text>
+  <text class="monob t-green" x="668" y="257.5">HIT  -&gt; +4</text>
+  <rect class="card" x="480" y="262" width="278" height="32" rx="6" />
+  <text class="mono" x="490" y="282">Bit 1 ( 2)</text>
+  <text class="small muted" x="572" y="282">bit=0, want 1</text>
+  <text class="monob t-amber" x="668" y="297.5">MISS -&gt; +0</text>
+  <rect class="card" x="480" y="302" width="278" height="32" rx="6" />
+  <text class="mono" x="490" y="322">Bit 0 ( 1)</text>
+  <text class="small muted" x="572" y="322">bit=1, want 0</text>
+  <text class="monob t-amber" x="668" y="337.5">MISS -&gt; +0</text>
+  <text class="monob t-green" x="482" y="368">Partner = 25 (11001)</text>
+  <text class="monob t-blue" x="482" y="384">5 XOR 25 = 11100_2 = 28</text>
+  <rect class="c-gray" x="28" y="404" width="744" height="32" rx="8" />
+  <text class="small" x="20.0" y="425" font-size="10.0">Exchange Argument: 2^i &gt; (2^i - 1) = sum_{j &lt; i} 2^j, so taking an available opposite child at bit i is unconditionally optimal.</text>
+</svg>

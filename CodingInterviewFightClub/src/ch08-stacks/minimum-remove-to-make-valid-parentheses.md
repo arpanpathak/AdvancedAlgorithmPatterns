@@ -1,13 +1,13 @@
 # 8.18 Minimum Remove To Make Valid Parentheses
 
 > **Source:** [`src/main/kotlin/stack/MinimumRemoveToMakeValidParentheses.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/MinimumRemoveToMakeValidParentheses.kt)
-> **Pattern:** mark-then-filter · **Core page**
+> **Pattern:** Mark-then-filter · **Core page**
 
 ## The Problem
 
-Remove the **fewest** parentheses so the result is valid (may contain other chars).
+Given a string `s` containing lowercase English letters and parentheses `'('` and `')'`, remove the **fewest** parentheses so that the resulting string is valid.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $1 \le n \le 10^5$.
 
 ## Examples
 
@@ -17,12 +17,18 @@ Input:  s = "a)b(c)d"         -> Output: "ab(c)d"
 Input:  s = "))(("           -> Output: ""
 ```
 
-## Intuition — one pass finds bad indices; a second pass filters
+<figure>
+<img src="../figures/ch08_minimum_remove_to_make_valid_parentheses.svg" alt="Minimum Remove To Make Valid Parentheses diagram"/>
+</figure>
 
-Two passes:
+## Intuition: One Pass Marks Invalid Indices; a Second Pass Filters
 
-1. **Mark** — a stack of `(` indices; a `)` with an empty stack is *bad*; at the end, leftover `(` indices are bad;
-2. **Filter** — rebuild the string skipping the marked indices.
+Enumerating subsets of parentheses to remove via backtracking or breadth-first search explores up to $2^n$ states, which is intractable when $n = 10^5$. Deleting characters in-place from a mutable string during a single pass also degrades to $O(n^2)$ time because each deletion shifts the trailing suffix.
+
+As established in [8.17](minimum-add-to-make-parentheses-valid.md), the exact set of parentheses that cannot participate in any valid matching consists of (1) every `')'` encountered when no unmatched `'('` is currently open, and (2) every `'('` that remains unclosed at the end of the string. Separating identification from reconstruction across two linear passes eliminates shifting overhead:
+
+1. **Mark:** Maintain a stack of unmatched `'('` indices. Any `')'` encountered while the stack is empty is invalid and recorded in `toRemove`. After the scan, all indices remaining on the stack correspond to unmatched `'('` characters and are also added to `toRemove`.
+2. **Filter:** Rebuild the string by emitting every character whose index is absent from `toRemove`.
 
 ```kotlin
 val stack = mutableListOf<Int>()
@@ -40,11 +46,35 @@ toRemove.addAll(stack)     // unmatched opens
 return s.filterIndexed { i, _ -> i !in toRemove }
 ```
 
-**Why indices (not chars)?** Duplicate parens are indistinguishable — the *positions* are what need removal. The stack stores indices; the set marks them; the rebuild skips — the [8.1](valid-parentheses.md) stack with positional output.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why is this minimal?** Every marked paren is *provably* un-matchable; removing exactly them yields a valid string, and any valid string must remove at least those.
+Every index added to `toRemove` is provably unmatchable: stray `')'` indices have no preceding `'('`, and leftover `'('` indices on the stack have no following `')'`. Filtering out this exact set yields a valid string with the minimum possible number of deletions in $O(n)$ time.
 
-## Approach 1 — Two-pass with a stack (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+The stack must store *indices* rather than raw characters, because deleting an unmatched `'('` requires knowing its exact position in `s`. Forgetting to execute `toRemove.addAll(stack)` after the loop leaves trailing unclosed `'('` characters in the output (such as `"(("`).
+
+</div>
+
+Tracing `s = "a)b(c)d"` shows how index `1` is marked while indices `3` and `5` pair cleanly:
+
+| Index `i` | `s[i]` | Action | `stack` | `toRemove` |
+|---|---|---|---|---|
+| 0 | `'a'` | Letter: skip | `[]` | `{}` |
+| 1 | `')'` | Stack empty: mark `1` | `[]` | `{1}` |
+| 2 | `'b'` | Letter: skip | `[]` | `{1}` |
+| 3 | `'('` | Push `3` | `[3]` | `{1}` |
+| 4 | `'c'` | Letter: skip | `[3]` | `{1}` |
+| 5 | `')'` | Match and pop `3` | `[]` | `{1}` |
+| 6 | `'d'` | Letter: skip | `[]` | `{1}` |
+
+The filter pass omits index `1` and returns `"ab(c)d"`. This extends the [8.1](valid-parentheses.md) matching stack with exact positional filtering.
+
+## Approach 1: Two-Pass Stack and Filter (Reference Implementation, Optimal)
 
 ```kotlin
 class MinimumRemoveToMakeValidParentheses {
@@ -159,43 +189,46 @@ def min_remove_to_make_valid(s: str) -> str:
 ```
 
 ```rust
+use std::collections::HashSet;
+
 impl Solution {
     /// @param s input string
     /// @return  minimal-removal valid string
     pub fn min_remove_to_make_valid(s: String) -> String {
-        let bytes: Vec<char> = s.chars().collect();
+        let chars: Vec<char> = s.chars().collect();
         let mut stack: Vec<usize> = Vec::new();
-        let mut remove: std::collections::HashSet<usize> = std::collections::HashSet::new();
+        let mut remove: HashSet<usize> = HashSet::new();
 
-        for (i, &ch) in bytes.iter().enumerate() {
+        for (i, &ch) in chars.iter().enumerate() {
             match ch {
                 '(' => stack.push(i),
-                ')' => {
-                    if let Some(_) = stack.pop() { }
-                    else { remove.insert(i); }
+                ')' if stack.pop().is_none() => {
+                    remove.insert(i);
                 }
                 _ => {}
             }
         }
-        remove.extend(stack);        // unmatched opens
+        remove.extend(stack); // unmatched opens
 
-        bytes.iter().enumerate()
+        chars
+            .into_iter()
+            .enumerate()
             .filter(|(i, _)| !remove.contains(i))
-            .map(|(_, &c)| c)
+            .map(|(_, ch)| ch)
             .collect()
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "lee(t(c)o)de)"`.
 
 ```
-i=10 ')': stack empty -> toRemove {10}.
+i=12 ')': stack empty -> toRemove {12}.
 leftover opens: none.
 
-filter: skip index 10 -> "lee(t(c)o)de" ✓
+filter: skip index 12 -> "lee(t(c)o)de" ✓
 
 Input: "))((": ')':0 remove.  ')':1 remove.  '(':2 stack.  '(':3 stack.
 toRemove {0,1} + {2,3} -> "" ✓
@@ -203,20 +236,20 @@ toRemove {0,1} + {2,3} -> "" ✓
 
 ## Complexity
 
-**Time.** Two passes:
+**Time.** Two linear passes over the string:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Stack + set:
+**Space.** The index stack and removal set store at most $n$ indices:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Minimum Add To Make Valid** ([8.17](minimum-add-to-make-parentheses-valid.md)) — the add-counter twin.
-- **Valid Parentheses** ([8.1](valid-parentheses.md)) — the matching base.
-- **Interview follow-up:** "Why positions and not a char-stack?" Removing needs *where*; the index stack + set marks exactly the bad parens, and the filter pass rebuilds deterministically. A char-stack would lose the positions the removal requires.
+- **Minimum Add To Make Valid** ([8.17](minimum-add-to-make-parentheses-valid.md)): Counts insertions instead of performing deletions.
+- **Valid Parentheses** ([8.1](valid-parentheses.md)): The foundational matching algorithm.
+- **Interview follow-up:** "Why store positions rather than characters on the stack?" Deletion requires knowing *where* each unmatched parenthesis resides. An index stack paired with a removal set identifies the exact invalid positions so the filter pass reconstructs the string deterministically, whereas a character stack discards positional information.

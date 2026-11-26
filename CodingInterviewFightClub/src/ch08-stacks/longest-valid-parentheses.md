@@ -1,13 +1,13 @@
 # 8.9 Longest Valid Parentheses
 
 > **Source:** [`src/main/kotlin/stack/LongestValidParanthesis.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/LongestValidParanthesis.kt)
-> **Pattern:** stack of *indices* with a base · **Core page**
+> **Pattern:** Index stack with a base sentinel · **Core page**
 
 ## The Problem
 
-Given a string of `(` and `)`, return the length of the **longest valid (well-formed) parentheses substring**.
+Given a string containing the characters `'('` and `')'`, return the length of the **longest valid (well-formed) parentheses substring**.
 
-- Constraints: $1 \le n \le 3 \times 10^4$; only parentheses.
+- Constraints: $0 \le n \le 3 \times 10^4$; the string consists exclusively of `'('` and `')'`.
 
 ## Examples
 
@@ -16,9 +16,15 @@ Input:  s = "(()"     -> Output: 2   (the substring "()")
 Input:  s = ")()())"  -> Output: 4   (the substring "()()")
 ```
 
-## Intuition — store *indices* on the stack, keep a base index for broken chains
+<figure>
+<img src="../figures/ch08_longest_valid_parentheses.svg" alt="Longest Valid Parentheses diagram"/>
+</figure>
 
-The [8.1](valid-parentheses.md) matching stack answers "is the whole string valid?"; here a substring may be valid while the whole isn't. The stack must track **where matches begin** — so it holds *indices*, not characters, and keeps a sentinel `-1` as the "base" before any valid chain:
+## Intuition: Store Indices on the Stack and Maintain a Base Index for Broken Chains
+
+Testing every substring `s[l..r]` for validity requires $O(n^3)$ time naively or $O(n^2)$ time with incremental balance counters, both of which fail when $n = 3 \times 10^4$. A single running balance counter also fails because an unclosed prefix such as `"(()"` never returns to zero, hiding the valid interior substring `"()"`.
+
+Whereas [8.1](valid-parentheses.md) validates whether an entire string is balanced, this problem requires measuring the longest valid contiguous substring within an arbitrarily unbalanced string. The stack therefore stores **indices** rather than characters, and initializes with a sentinel `-1` representing the base index immediately preceding any valid chain:
 
 ```
 stack = [-1]                 # base: the position before the current chain
@@ -30,15 +36,39 @@ for i in s.indices:
         else: maxLen = max(maxLen, i - stack.last())
 ```
 
-**Why `-1` initially and `i` on unmatched `')'`?** A valid chain is a *contiguous* block; its length is `end - base`. The base is the index just before the block starts. When a `')'` finds no `'('` to match (stack empties), the chain *breaks* — the current `i` becomes the new base, and length measurement restarts. The `-1` sentinel makes the very first chain measure from index 0.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why does popping a `'('` and reading `i - stack.last()` give the length?** After matching, the stack top is the *last unmatched index* — either the chain's base or an earlier `'('` that starts an enclosing valid block. `i - top` is the distance: exactly the matched segment's length. This is the [8.7](remove-k-digits.md)/[8.3](daily-temperatures.md) "stack holds indices for spans" idiom.
+The bottom element of the stack always holds the index of the most recent unmatched `')'` (or `-1` initially), while elements above it hold unmatched `'('` indices. After popping a matched `'('` at index `i`, the newly exposed `stack.top` is the exact boundary immediately preceding the maximal valid substring ending at `i`, giving length `i - stack.top`.
 
-## Approach 1 — DP (also O(n))
+</div>
 
-`dp[i]` = longest valid ending at i, with `dp[i] = 2 + dp[i-1] + dp[i - dp[i-1] - 2]` on `')'`: correct, more bookkeeping.
+<div class="callout warn">
+<span class="label">Warning</span>
 
-## Approach 2 — Stack of indices (the repo's version, optimal)
+When an unmatched `')'` pops the sentinel base and leaves the stack empty, index `i` must be pushed immediately as the new base. Failing to push `i` would cause the next `')'` to pop from an empty stack or merge disconnected valid chains across an invalid `')'` barrier.
+
+</div>
+
+Tracing `s = ")()())"` demonstrates how the base resets at index `0` and index `5`:
+
+| Index `i` | `s[i]` | Action | Stack After Step | Valid Length | `maxLen` |
+|---|---|---|---|---|---|
+| Init | `-` | Push sentinel `-1` | `[-1]` | `0` | `0` |
+| 0 | `')'` | Pop `-1` (empty); push new base `0` | `[0]` | `0` | `0` |
+| 1 | `'('` | Push `1` | `[0, 1]` | `0` | `0` |
+| 2 | `')'` | Pop `1`; span `2 - 0 = 2` | `[0]` | `2` | `2` |
+| 3 | `'('` | Push `3` | `[0, 3]` | `0` | `2` |
+| 4 | `')'` | Pop `3`; span `4 - 0 = 4` | `[0]` | `4` | `4` |
+| 5 | `')'` | Pop `0` (empty); push new base `5` | `[5]` | `0` | `4` |
+
+Initializing the stack with `-1` allows a valid substring starting at index `0` to measure its length uniformly via `i - (-1)`, following the index-span technique used in [8.3](daily-temperatures.md) and [8.5](largest-rectangle-in-histogram.md).
+
+## Approach 1: Dynamic Programming ($O(n)$)
+
+Defining `dp[i]` as the length of the longest valid substring ending at index `i` yields the recurrence `dp[i] = 2 + dp[i - 1] + dp[i - dp[i - 1] - 2]` when `s[i] == ')'` matches an earlier `'('`. This achieves $O(n)$ time and space with additional index-bound checks.
+
+## Approach 2: Stack of Indices with a Base Sentinel (Optimal)
 
 ```kotlin
 class LongestValidParanthesis {
@@ -160,20 +190,19 @@ impl Solution {
     /// @param s parentheses string
     /// @return  length of the longest valid substring
     pub fn longest_valid_parentheses(s: String) -> i32 {
-        let mut stack: Vec<i32> = vec![-1];      // base before the first chain
+        let mut stack: Vec<i32> = vec![-1]; // base index before the first valid chain
         let mut max_len = 0;
 
-        for (i, c) in s.bytes().enumerate() {
-            if c == b'(' {
-                stack.push(i as i32);            // push the index of '('
-            } else {
-                stack.pop();                     // match the last '(' (or drop the base)
-
-                if stack.is_empty() {
-                    stack.push(i as i32);        // unmatched ')': new base
-                } else {
-                    max_len = max_len.max(i as i32 - stack[stack.len() - 1]);
-                }
+        for (i, byte) in s.bytes().enumerate() {
+            let idx = i as i32;
+            if byte == b'(' {
+                stack.push(idx);
+                continue;
+            }
+            stack.pop();
+            match stack.last() {
+                Some(&base) => max_len = max_len.max(idx - base),
+                None => stack.push(idx),
             }
         }
         max_len
@@ -181,7 +210,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = ")()())"`.
 
@@ -197,25 +226,25 @@ i=5 ')': pop 0 -> empty.  push 5.  stack=[5].         (final ')' breaks the chai
 Output: 4 ✓
 ```
 
-The base-index mechanics: `i=0`'s unmatched `')'` makes index 0 the base, so the chain starting at 1 measures `2 - 0 = 2` and `4 - 0 = 4` — the base *precedes* the whole valid block. The final `')'` pops the base and re-seeds at 5, correctly ending the measurement. `"(()"` gives 2 the same way: `(` push 0, `(` push 1, `)` pop 1 → `2 - 0 = 2`.
+The unmatched `')'` at `i = 0` replaces `-1` with `0` as the base index, so the valid chain beginning at index `1` measures `2 - 0 = 2` and `4 - 0 = 4`. The trailing `')'` at `i = 5` pops the base and resets it to `5`. Similarly, `"(()"` pushes `0`, pushes `1`, and pops `1` on `')'` to yield `2 - 0 = 2`.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** The algorithm performs one linear pass over the string, pushing and popping each index at most once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The stack:
+**Space.** The stack stores at most $n + 1$ indices:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Valid Parentheses** ([8.1](valid-parentheses.md)) — the whole-string checker; this page's stack stores indices *and* a base to handle broken chains.
-- **Minimum Add To Make Parentheses Valid** (`stack/MinimumAddtoMakeParenthesesValid.kt`) — count the unmatched: the base-reset logic in counting form.
-- **Longest Valid Parentheses (DP)** — the `dp[i]` alternative: `dp[i] = 2 + dp[i-1] + dp[i - dp[i-1] - 2]` when `s[i] == ')'` and its match exists.
-- **Interview follow-up:** "Why indices on the stack instead of characters?" A character stack can verify matching but can't *measure distance* — the length of a matched segment is `i - stack.top()`, which requires the base index. The `-1`/reset base is what makes the measurement restart correctly after broken chains.
+- **Valid Parentheses** ([8.1](valid-parentheses.md)): validates an entire string using a character stack; this problem extends the stack to store indices and a base sentinel for substring length measurement.
+- **Minimum Add To Make Parentheses Valid** (`stack/MinimumAddtoMakeParenthesesValid.kt`): counts unmatched parentheses using scalar balance counters.
+- **Longest Valid Parentheses (DP):** computes `dp[i] = 2 + dp[i - 1] + dp[i - dp[i - 1] - 2]` when `s[i] == ')'` has a valid match; a two-pass constant-space counter scan (left-to-right then right-to-left) also achieves $O(n)$ time and $O(1)$ space.
+- **Interview follow-up:** *Why must the stack store indices instead of characters?* A character stack verifies local matching but cannot compute the span of a contiguous valid substring. Measuring `i - stack.top()` requires both the current index and the index of the last unmatched boundary, which the `-1` sentinel and base resets maintain across broken chains.

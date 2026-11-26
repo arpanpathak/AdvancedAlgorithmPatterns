@@ -1,0 +1,131 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" width="800" height="440" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Critical Connections (Tarjan Bridges): Discovery Time vs Low-Link Trace">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="438" rx="12" />
+  <text class="title" x="28" y="34">Critical Connections (Tarjan Bridges): Discovery Time vs Low-Link Trace</text>
+  <text class="sub" x="28" y="54">Back edge 2-&gt;0 lowers low[2] and low[1] to 0, isolating (1, 3) as the sole bridge</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="90">DFS Tree on n = 4, edges = [[0,1], [1,2], [2,0], [1,3]]  |  root = 0</text>
+  <line x1="150.0" y1="173.0" x2="150.0" y2="195.5" class="w-wire" stroke-width="1.8" />
+  <polygon points="150.0,202.0 146.4,193.5 150.0,195.9 153.6,193.5" class="a-wire" />
+  <line x1="136.0" y1="255.0" x2="102.8" y2="285.6" class="w-wire" stroke-width="1.8" />
+  <polygon points="98.0,290.0 101.8,281.6 102.5,285.9 106.7,286.9" class="a-wire" />
+  <line x1="166.0" y1="255.0" x2="214.5" y2="286.5" class="w-red" stroke-width="1.8" />
+  <polygon points="220.0,290.0 210.9,288.4 214.9,286.7 214.8,282.4" class="a-red" />
+  <text class="monob t-red" x="218" y="268">BRIDGE</text>
+  <path d="M62,310 C22,260 22,185 118,148" class="w-purple" stroke-width="2" stroke-dasharray="6 4" />
+  <polygon points="122,147 112,145 115,150 113,155" class="a-purple" />
+  <text class="small t-purple" x="28" y="232">back edge</text>
+  <text class="mono t-purple" x="28" y="248">2 -&gt; 0</text>
+  <rect class="c-blue" x="102" y="121" width="96" height="48" rx="10" />
+  <text class="monob t-blue" x="150" y="141" text-anchor="middle">node 0</text>
+  <text class="small" x="150" y="160" text-anchor="middle">lbl=0, low=0</text>
+  <rect class="c-teal" x="102" y="206" width="96" height="48" rx="10" />
+  <text class="monob t-teal" x="150" y="226" text-anchor="middle">node 1</text>
+  <text class="small" x="150" y="245" text-anchor="middle">lbl=1, low=0</text>
+  <rect class="c-teal" x="37" y="291" width="96" height="48" rx="10" />
+  <text class="monob t-teal" x="85" y="311" text-anchor="middle">node 2</text>
+  <text class="small" x="85" y="330" text-anchor="middle">lbl=2, low=0</text>
+  <rect class="c-red" x="187" y="291" width="96" height="48" rx="10" />
+  <text class="monob t-red" x="235" y="311" text-anchor="middle">node 3</text>
+  <text class="small" x="235" y="330" text-anchor="middle">lbl=3, low=3</text>
+  <text class="monob t-blue" x="328" y="122">Post-Order Low-Link Evaluation</text>
+  <rect class="c-gray" x="328" y="136" width="444" height="36" rx="7" opacity="0.6" />
+  <text class="monob" x="338" y="151">1. Visit 0 -&gt; 1 -&gt; 2</text>
+  <text class="small" x="338" y="167">label = [0,1,2,-], low = [0,1,2,-]</text>
+  <rect class="c-purple" x="328" y="180" width="444" height="36" rx="7" opacity="0.6" />
+  <text class="monob" x="338" y="195">2. Back edge 2 -&gt; 0</text>
+  <text class="small" x="338" y="211">low[2] = min(2, label[0]) = 0</text>
+  <rect class="c-teal" x="328" y="224" width="444" height="36" rx="7" opacity="0.6" />
+  <text class="monob" x="338" y="239">3. Return 2 -&gt; 1</text>
+  <text class="small" x="338" y="255">low[2]=0 &lt;= label[1]=1 (not bridge); low[1]=0</text>
+  <rect class="c-gray" x="328" y="268" width="444" height="36" rx="7" opacity="0.6" />
+  <text class="monob" x="338" y="283">4. Visit 1 -&gt; 3</text>
+  <text class="small" x="338" y="299">label[3]=3, low[3]=3 (no back edges)</text>
+  <rect class="c-red" x="328" y="312" width="444" height="36" rx="7" opacity="0.6" />
+  <text class="monob" x="338" y="327">5. Return 3 -&gt; 1</text>
+  <text class="small" x="338" y="343">low[3]=3 &gt; label[1]=1 -&gt; BRIDGE [1, 3]</text>
+  <rect class="c-amber" x="28" y="368" width="744" height="52" rx="10" />
+  <text class="monob t-amber" x="44" y="390">Bridge Condition: Tree Edge (u, v) is a Bridge iff low[v] &gt; label[u]</text>
+  <text class="small" x="44" y="409" font-size="11.7">If subtree(v) reaches u or an ancestor via any back edge, low[v] &lt;= label[u] and a cycle protects (u, v).</text>
+</svg>

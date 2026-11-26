@@ -1,13 +1,13 @@
 # 18.11 My Calendar
 
-> **Source:** [`src/main/kotlin/tree/bst/MyCalendar.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/bst/MyCalendar.kt) (+ `tree/segment/MyCalendar_II.kt` — the double-booking twin)
+> **Source:** [`src/main/kotlin/tree/bst/MyCalendar.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/bst/MyCalendar.kt) (alongside `tree/segment/MyCalendar_II.kt`, the double-booking variant)
 > **Pattern:** TreeMap floor/ceiling · **Core page**
 
 ## The Problem
 
-`book(start, end)` — schedule an interval; reject if it **overlaps any existing booking**.
+The `book(start, end)` operation schedules a half-open interval $[start, end)$ and rejects the request if it **overlaps any existing booking** in the calendar.
 
-- Constraints: ≤ 10³ calls; intervals are `[start, end)` half-open.
+- Constraints: at most $10^3$ calls; intervals follow half-open $[start, end)$ semantics.
 
 ## Examples
 
@@ -17,9 +17,35 @@
 -> [null,true,false,true]   (10-20 ok; 15-25 overlaps; 20-30 touches, no overlap)
 ```
 
-## Intuition — only two intervals can overlap a new one: the neighbors
+<figure>
+<img src="../figures/ch18_my_calendar.svg" alt="My Calendar diagram"/>
+</figure>
 
-With intervals keyed by start, the only potential conflicts are the **immediate predecessor and successor** — any earlier interval is before both, any later starts after. Two lookups decide:
+## Intuition: Adjacency-Only Conflicts via Ordered Neighbors
+
+Storing accepted bookings in an unsorted list forces every `book(start, end)` call to scan all $n$ prior intervals for intersections, degrading $n$ bookings to $O(n^2)$ time. Because accepted intervals never overlap, however, checking every existing booking is redundant.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Maintaining accepted bookings in a balanced BST (`TreeMap<start, end>`) imposes a strict total order on both start times and end times. For any candidate interval $[s, e)$, only two stored intervals can possibly intersect it: its immediate predecessor `floorEntry(s)` (latest start $\le s$) and its immediate successor `ceilingEntry(s)` (earliest start $\ge s$). Checking those two neighbors decides legality in $O(\log n)$ time.
+
+</div>
+
+The state table below traces `book` across three requests:
+
+| Call | `TreeMap` Before | `prev = floorEntry(s)` | `next = ceilingEntry(s)` | Conflict Test | Result |
+|---|---|---|---|---|---|
+| `book(10, 20)` | `{}` | `null` | `null` | none | `true`, insert `10 -> 20` |
+| `book(15, 25)` | `{10: 20}` | `10 -> 20` | `null` | `15 < 20` (overlap) | `false` |
+| `book(20, 30)` | `{10: 20}` | `10 -> 20` | `null` | `20 < 20` is `false` | `true`, insert `20 -> 30` |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+Because intervals are half-open $[start, end)$, touching endpoints such as $[10, 20)$ and $[20, 30)$ do *not* overlap. The conflict predicates must therefore use strict inequalities (`startTime < prev.value` and `next.key < endTime`); using `<=` would erroneously reject adjacent bookings.
+
+</div>
 
 ```kotlin
 class MyCalendar() {
@@ -43,15 +69,13 @@ class MyCalendar() {
 }
 ```
 
-**Why only the two neighbors?** Sort the intervals by start. A new `[s, e)` can only collide with the interval whose start is the largest `≤ s` (it could still be running) and the one whose start is the smallest `≥ s` (it could start before `e`). Everything else is fully left or fully right of the window — the [11.x](../ch11-greedy/pattern-primer.md) "adjacency-only conflicts" insight for intervals.
+**Why only two neighbors need inspection?** Consider the existing disjoint bookings sorted by start time. A candidate interval $[s, e)$ can intersect an existing interval $[a, b)$ only if $a < e$ and $s < b$. Among all intervals with $a \le s$, the predecessor with the maximum $a$ also has the maximum $b$ (since the stored intervals do not overlap); thus, if $s \ge b_{\text{prev}}$, no earlier interval can reach $s$. Symmetrically, among all intervals with $a \ge s$, the successor has the minimum $a$; if $a_{\text{next}} \ge e$, no later interval can start before $e$. This reflects the adjacency-only conflict principle for intervals discussed in [11.x](../ch11-greedy/pattern-primer.md).
 
-**Why half-open `[start, end)` matters?** `20-30` after `10-20` is legal: `floorEntry(20).value = 20`, and `20 < 20` is false → no prev overlap. The `startTime < it.value` (not `<=`) is the half-open boundary encoded.
+## Approach 1: Linear Scan Over All Bookings
 
-## Approach 1 — Scan all bookings (O(n) per book)
+Storing accepted bookings in an unsorted list and testing each candidate against every stored interval is straightforward and correct, but requires $O(n)$ time per `book` call ($O(n^2)$ total across $n$ bookings).
 
-Check every interval: correct, linear per query.
-
-## Approach 2 — TreeMap floor/ceiling (the repo's version, optimal)
+## Approach 2: Balanced BST Floor and Ceiling Lookups (Optimal)
 
 ```kotlin
 import java.util.*
@@ -192,17 +216,17 @@ book(15,25): floor(15)=(10,20): 15 < 20 -> OVERLAP.  -> false ✓
 book(20,30): floor(20)=(10,20): 20 < 20? no (half-open!).  ceiling(20)=none.  insert.  -> true ✓
 ```
 
-The two neighbor checks cover every conflict: `[15,25)` collides only with its floor `[10,20)`; `[20,30)` *touches* the floor at exactly 20 — legal under `[start, end)` semantics, so the `startTime < it.value` strict comparison admits it. Later, `book(12,18)` would fail on the floor `(10,20)` and `book(5,8)` on nothing — the neighbor logic scales to any insertion order.
+The two neighbor checks capture every possible conflict. The candidate $[15, 25)$ collides with its floor entry $[10, 20)$ because $15 < 20$, whereas $[20, 30)$ touches the floor boundary at $20$, which is valid under half-open $[start, end)$ semantics and is therefore admitted by the strict comparison `startTime < it.value`. Subsequent queries such as `book(12, 18)` are rejected by the floor entry $(10, 20)$, while `book(5, 8)` clears both neighbor checks and is inserted cleanly regardless of arrival order.
 
 ## Complexity
 
-**Time.** Two O(log n) lookups:
+**Time.** Each booking performs two balanced binary search tree lookups (`floorEntry` and `ceilingEntry`) and at most one insertion:
 
 $$
 T(n) = O(\log n)
 $$
 
-**Space.** One entry per booking:
+**Space.** The tree stores one key-value pair per accepted booking:
 
 $$
 S(n) = O(n)
@@ -210,7 +234,7 @@ $$
 
 ## Variants & follow-ups
 
-- **My Calendar II** (`tree/segment/MyCalendar_II.kt`) — allow *one* double-booking: the same map with an overlap-count structure.
-- **Non-Overlapping Intervals** ([11.9](../ch11-greedy/non-overlapping-intervals.md)) — the greedy sort version for static sets.
-- **Meeting Rooms** ([11.3](../ch11-greedy/meeting-rooms.md)) — the "can all attend" static twin.
-- **Interview follow-up:** "Why floor/ceiling and not scanning?" A sorted-by-start map makes the conflict check *local*: any interval overlapping `[s, e)` must either contain `s` (its start ≤ s, end > s — the floor) or start inside the window (start < e — the ceiling). Everything else is disjoint by the sorted order — two O(log n) lookups replace an O(n) scan.
+- **My Calendar II ([18.21](my-calendar-ii.md)):** Permits double-bookings while rejecting triple-bookings, generalizing the binary conflict test to a range-maximum threshold via a lazy segment tree.
+- **Non-Overlapping Intervals ([11.9](../ch11-greedy/non-overlapping-intervals.md)):** The offline greedy counterpart for static interval sets where all intervals are known in advance.
+- **Meeting Rooms ([11.3](../ch11-greedy/meeting-rooms.md)):** The static feasibility problem of determining whether all intervals in a given batch are mutually disjoint.
+- **Interview follow-up:** When asked why floor and ceiling lookups outperform linear scanning, the core argument is locality under sorted order. Any existing interval overlapping $[s, e)$ must either begin at or before $s$ and extend past $s$ (which must include the floor entry) or begin at or after $s$ and before $e$ (which must include the ceiling entry). All other intervals are provably disjoint by the sorted invariant, reducing each conflict check from $O(n)$ to two $O(\log n)$ tree operations.

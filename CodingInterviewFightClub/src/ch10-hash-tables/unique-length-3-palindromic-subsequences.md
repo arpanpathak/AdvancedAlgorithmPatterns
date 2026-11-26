@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Count **distinct** length-3 palindromic subsequences (`aba`, `aaa` shapes).
+Given a lowercase English string `s`, return the number of **distinct** palindromic subsequences of length $3$ (forms such as `"aba"` or `"aaa"`).
 
-- Constraints: n ≤ 10⁵; lowercase.
+- Constraints: $3 \le n \le 10^5$; `s` consists of lowercase English letters.
 
 ## Examples
 
@@ -16,9 +16,39 @@ Input:  s = "aabca"   -> Output: 3   ("aba","aaa","aca")
 Input:  s = "adc"     -> Output: 0
 ```
 
-## Intuition — a palindrome is `c ... c`; count the distinct middles
+<figure>
+<img src="../figures/ch10_unique_length_3_palindromic_subsequences.svg" alt="Unique Length-3 Palindromic Subsequences diagram"/>
+</figure>
 
-A length-3 palindrome is determined by its outer char `c` and a middle char from between `c`'s **first and last** occurrences:
+## Intuition: Outermost Character Span and Distinct Middle Characters
+
+Enumerating all $\binom{n}{3} = \Theta(n^3)$ index triples $(i, j, k)$ with $i < j < k$ and `s[i] == s[k]` requires on the order of $10^{14}$ operations when $n = 10^5$. Fixing each middle index $j$ and scanning outward for matching characters still requires $\Theta(n^2)$ time without precomputed character boundaries.
+
+Every length-3 palindrome has the form `c x c`, uniquely identified by an ordered pair $(c, x)$ over the 26-letter alphabet $\Sigma$. For a fixed outer character $c$, let $f(c)$ and $l(c)$ denote its first and last indices in `s`. For any pair of indices $i < k$ with $s[i] = s[k] = c$, the inequality $f(c) \le i < k \le l(c)$ implies that the open interval $(i, k)$ is a subset of $(f(c), l(c))$. Consequently, the set of distinct characters inside `s[f(c) + 1 .. l(c) - 1]` equals the exact set of valid middle characters $x$ for outer character $c$, reducing the search to at most $|\Sigma| = 26$ linear scans.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+The outermost span $(f(c), l(c))$ subsumes every interior span $(i, k)$ for outer character $c$. Counting the distinct characters in `s[f(c) + 1 .. l(c) - 1]` for each of the at most $26$ alphabet symbols captures every unique palindrome `c x c` (at most $26^2 = 676$ in total) in $O(|\Sigma| \cdot n) = O(n)$ time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Empty-span boundary</span>
+
+A character appearing once ($f(c) = l(c)$) or only at adjacent indices ($l(c) = f(c) + 1$) encloses zero interior positions. Checking `end - start > 1` before slicing prevents empty scans and invalid substring bounds.
+
+</div>
+
+Tracing `s = "aabca"` shows how each distinct character contributes to the final count:
+
+| Outer `c` | `first[c]` | `last[c]` | Interior slice `s[first+1 .. last-1]` | Distinct middles | Added | Cumulative `count` |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `'a'` | `0` | `4` | `"abc"` | `{'a', 'b', 'c'}` | `3` | `3` |
+| `'b'` | `2` | `2` | empty (`end - start <= 1`) | `{}` | `0` | `3` |
+| `'c'` | `3` | `3` | empty (`end - start <= 1`) | `{}` | `0` | `3` |
+
+Recording per-character positions and summing the set cardinality of each outermost interior slice implements this invariant directly:
 
 ```kotlin
 val charPositions = mutableMapOf<Char, MutableList<Int>>()
@@ -36,15 +66,15 @@ for ((char, positions) in charPositions) {
 }
 ```
 
-**Why first/last?** Any `c...c` palindrome uses the *outermost* `c`s for maximal span — the middle set between them is a superset of any inner pair's. One outer pair per char captures all possible middles.
+**Why only the first and last occurrences matter.** The interval between the first and last indices of `c` contains every index enclosed by any inner pair of `c` occurrences. Its set of middle characters is therefore a superset of every inner pair's middle set, so evaluating a single outermost pair per character captures all possible palindromes with outer character `c`.
 
-**Why `.toSet().size`?** The palindrome is `c + middle + c`; distinctness counts each middle char once. The set dedupes.
+**Why a set is used for middle characters.** Because the problem counts *distinct* subsequences, each distinct character `x` appearing in `s[first + 1 .. last - 1]` contributes exactly one palindrome `c x c`, regardless of how many times `x` occurs in that span.
 
-## Approach 1 — Enumerate all triples (O(n³))
+## Approach 1: Enumerate All Triples ($O(n^3)$)
 
-Check every i<j<k: correct, absurd.
+Iterate over every index triple $i < j < k$, check whether `s[i] == s[k]`, and insert the resulting 3-character string into a set. This method is correct, but $O(n^3)$ time is infeasible for $n \le 10^5$.
 
-## Approach 2 — First/last + middle sets (the repo's version, optimal)
+## Approach 2: First/Last Positions and Middle Sets (Optimal)
 
 ```kotlin
 class UniqueLength3PalindromicSubsequence {
@@ -160,27 +190,28 @@ def count_palindromic_subsequence(s: str) -> int:
 ```
 
 ```rust
-use std::collections::{HashMap, HashSet};
+use std::collections::HashSet;
 
 impl Solution {
     /// @param s input string
     /// @return  count of distinct length-3 palindromes
     pub fn count_palindromic_subsequence(s: String) -> i32 {
-        let bytes: Vec<char> = s.chars().collect();
-        let mut first: HashMap<char, usize> = HashMap::new();
-        let mut last: HashMap<char, usize> = HashMap::new();
+        let bytes = s.as_bytes();
+        let mut first = [None; 26];
+        let mut last = [0; 26];
 
-        for (i, &ch) in bytes.iter().enumerate() {
-            first.entry(ch).or_insert(i);
-            last.insert(ch, i);
+        for (i, &b) in bytes.iter().enumerate() {
+            let idx = (b - b'a') as usize;
+            first[idx].get_or_insert(i);
+            last[idx] = i;
         }
 
         let mut count = 0;
-        for (&ch, &f) in &first {
-            let l = last[&ch];
+        for c in 0..26 {
+            let Some(f) = first[c] else { continue };
+            let l = last[c];
             if l > f + 1 {
-                let middles: HashSet<&char> = bytes[f + 1..l].iter().collect();
-                count += middles.len();
+                count += bytes[f + 1..l].iter().collect::<HashSet<_>>().len();
             }
         }
         count as i32
@@ -188,7 +219,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "aabca"`.
 
@@ -200,23 +231,23 @@ positions: a:[0,1,4], b:[2], c:[3]
 Output: 3 ✓  ("aaa" via (0,1,4), "aba" via (0,2,4), "aca" via (0,3,4))
 ```
 
-The outer-pair insight collapses the problem: each char's first/last span determines *all* possible palindromes with that outer char, and the set of middles counts them distinctly. `"adc"`: no char appears twice → no spans → 0 ✓.
+Each character's outermost span determines every distinct length-3 palindrome framed by that character. For `s = "adc"`, no character appears more than once, so no valid span exists and the output is `0`.
 
 ## Complexity
 
-**Time.** Positions + span scans:
+**Time.** Recording positions and scanning the span for at most $26$ distinct outer characters:
 
 $$
 T(n) = O(26 \cdot n) = O(n)
 $$
 
-**Space.** Position maps:
+**Space.** Storing position lists in the Kotlin version takes $O(n)$ space; storing only `first` and `last` arrays of size $26$ reduces auxiliary space to $O(1)$:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Count Palindromic Substrings** — the continuous palindromes family.
-- **Interview follow-up:** "Why is one outer pair per char enough?" The outermost occurrence pair encloses every middle candidate any inner pair could — using `first`/`last` maximizes the middle set, and distinctness is per-middle-char, so the outer pair dominates all inner ones.
+- **Count Palindromic Substrings**: counts contiguous palindromic substrings rather than fixed-length subsequences.
+- **Interview follow-up:** "Why is one outer pair per character sufficient?" The outermost pair `(first[c], last[c])` encloses every index that any inner pair of `c` occurrences can enclose. Because distinctness is counted per middle character, the outermost span maximizes and subsumes all inner spans.

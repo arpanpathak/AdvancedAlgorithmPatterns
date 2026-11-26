@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 484" width="800" height="484" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="KD-Tree (K-Nearest Neighbors in 2D)">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00"/>
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="482" rx="12"/>
+  <text class="title" x="28" y="34">KD-Tree (K-Nearest Neighbors in 2D)</text>
+  <text class="sub" x="28" y="54">Pattern: axis-alternating BST over points</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66"/>
+  <text class="monob t-blue" x="28" y="90">Concrete Indexed State Array</text>
+  <rect class="c-teal" x="194" y="116" width="76" height="40" rx="7"/>
+  <text class="monob" x="232" y="141" text-anchor="middle">3</text>
+  <text class="small muted" x="232" y="170" text-anchor="middle">[0]</text>
+  <text class="monob t-blue" x="232" y="110" text-anchor="middle">start</text>
+  <rect class="c-blue" x="278" y="116" width="76" height="40" rx="7"/>
+  <text class="monob" x="316" y="141" text-anchor="middle">6</text>
+  <text class="small muted" x="316" y="170" text-anchor="middle">[1]</text>
+  <rect class="c-blue" x="362" y="116" width="76" height="40" rx="7"/>
+  <text class="monob" x="400" y="141" text-anchor="middle">7</text>
+  <text class="small muted" x="400" y="170" text-anchor="middle">[2]</text>
+  <rect class="c-blue" x="446" y="116" width="76" height="40" rx="7"/>
+  <text class="monob" x="484" y="141" text-anchor="middle">11</text>
+  <text class="small muted" x="484" y="170" text-anchor="middle">[3]</text>
+  <rect class="c-teal" x="530" y="116" width="76" height="40" rx="7"/>
+  <text class="monob" x="568" y="141" text-anchor="middle">15</text>
+  <text class="small muted" x="568" y="170" text-anchor="middle">[4]</text>
+  <text class="monob t-teal" x="568" y="110" text-anchor="middle">end</text>
+  <text class="monob t-teal" x="28" y="194">Step-by-Step Intermediate State Progression</text>
+  <rect class="c-blue" x="28" y="206" width="744" height="34" rx="7"/>
+  <rect class="card" x="36" y="212" width="64" height="22" rx="5"/>
+  <text class="monob t-blue" x="68" y="227" text-anchor="middle">Step 1</text>
+  <text class="mono" x="112" y="227">Insert (2,3) at depth 0 (axis x).</text>
+  <line class="w-wire" x1="68" y1="240" x2="68" y2="248" stroke-width="1.8"/>
+  <rect class="c-purple" x="28" y="248" width="744" height="34" rx="7"/>
+  <rect class="card" x="36" y="254" width="64" height="22" rx="5"/>
+  <text class="monob t-purple" x="68" y="269" text-anchor="middle">Step 2</text>
+  <text class="mono" x="112" y="269">Insert (5,4): 5 &gt;= 2 -&gt; right subtree, depth 1 (axis y).</text>
+  <line class="w-wire" x1="68" y1="282" x2="68" y2="290" stroke-width="1.8"/>
+  <rect class="c-amber" x="28" y="290" width="744" height="34" rx="7"/>
+  <rect class="card" x="36" y="296" width="64" height="22" rx="5"/>
+  <text class="monob t-amber" x="68" y="311" text-anchor="middle">Step 3</text>
+  <text class="mono" x="112" y="311">Search (5,5), k=2:</text>
+  <line class="w-wire" x1="68" y1="324" x2="68" y2="332" stroke-width="1.8"/>
+  <rect class="c-teal" x="28" y="332" width="744" height="34" rx="7"/>
+  <rect class="card" x="36" y="338" width="64" height="22" rx="5"/>
+  <text class="monob t-teal" x="68" y="353" text-anchor="middle">Step 4</text>
+  <text class="mono" x="112" y="353">Eventually the heap settles on (5,4) [d²=1] and (4,7) [d²=5].</text>
+  <line class="w-wire" x1="68" y1="366" x2="68" y2="374" stroke-width="1.8"/>
+  <rect class="c-teal" x="28" y="374" width="744" height="34" rx="7"/>
+  <rect class="card" x="36" y="380" width="64" height="22" rx="5"/>
+  <text class="monob t-teal" x="68" y="395" text-anchor="middle">Final</text>
+  <text class="mono" x="112" y="395">Output: [(5,4), (4,7)] [OK]</text>
+  <rect class="c-purple" x="28" y="424" width="744" height="44" rx="8"/>
+  <text class="monob t-purple" x="44" y="443">Invariant: axis-alternating BST over points</text>
+  <text class="mono muted" x="44" y="460">Time: Optimal   |   Space: O(n)</text>
+</svg>

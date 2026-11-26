@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Return the **leftmost index** where the sum left of it equals the sum right of it, or `-1`.
+Given an integer array `nums`, return the **leftmost index** $i$ such that the sum of all elements strictly to the left of $i$ equals the sum of all elements strictly to the right of $i$, or return `-1` if no such index exists.
 
-- Constraints: $1 \le n \le 10^4$; values fit in `Int`.
+- Constraints: $1 \le n \le 10^4$; element sums fit in 32-bit signed `Int`.
 
 ## Examples
 
@@ -16,9 +16,23 @@ Input:  nums = [1,7,3,6,5,6]   -> Output: 3   (left 1+7+3 = 11; right 5+6 = 11)
 Input:  nums = [1,2,3]         -> Output: -1
 ```
 
-## Intuition — at index i, the right sum is `total - prefix - nums[i]`
+<figure>
+<img src="../figures/ch03_find_pivot_index.svg" alt="Find Pivot Index diagram"/>
+</figure>
 
-One pass with a running prefix:
+## Intuition: Deriving the Right Sum from Total and Running Prefix
+
+A naive baseline tests every candidate index $i \in \{0, \dots, n - 1\}$ by summing `nums[0..i-1]` and `nums[i+1..n-1]` from scratch, requiring $O(n^2)$ time. Precomputing an explicit prefix-sum array and suffix-sum array lowers the time complexity to $O(n)$ at the cost of $O(n)$ auxiliary memory.
+
+Both auxiliary arrays are redundant because the total sum of the array is an algebraic invariant across all candidate indices. Let $T = \sum_{k=0}^{n-1} \text{nums}[k]$ denote the total sum, and let $L_i = \sum_{k=0}^{i-1} \text{nums}[k]$ denote the running prefix sum strictly to the left of index $i$ (with $L_0 = 0$). Because the array partitions cleanly into three disjoint parts around index $i$ (the strict left prefix, the element `nums[i]`, and the strict right suffix $R_i$), these three quantities satisfy the exact conservation identity:
+
+$$L_i + \text{nums}[i] + R_i = T \quad \Longrightarrow \quad R_i = T - L_i - \text{nums}[i]$$
+
+An index $i$ is a pivot index if and only if $L_i = R_i$, which is equivalent to checking `prefix == total - prefix - nums[i]` in $O(1)$ time and $O(1)$ auxiliary space. Scanning $i$ in ascending order from `0` to $n - 1$ and returning immediately on the first match guarantees that the leftmost valid pivot index is returned.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span> The strict right suffix sum at any index $i$ is determined algebraically by $R_i = T - L_i - \text{nums}[i]$. Maintaining a single running prefix accumulator $L_i$ against the precomputed total $T$ eliminates both prefix and suffix arrays, achieving $O(n)$ time and $O(1)$ space.
+</div>
 
 ```
 total = sum(nums); prefix = 0
@@ -28,15 +42,24 @@ for i in indices:
 return -1
 ```
 
-**Why this single equation?** The left sum at `i` is `prefix`; the right sum is everything else: `total - prefix - nums[i]` (subtract the left part *and* the pivot itself). Equality is the pivot test — no second array, no two-pointer.
+<div class="callout warn">
+<span class="label">Boundary Condition</span> The equilibrium test must execute <em>before</em> adding <code>nums[i]</code> into <code>prefix</code> so that the pivot element itself is excluded from both sides. At index <code>i = 0</code>, the empty left prefix has sum <code>0</code>, so <code>nums = [2, 1, -1]</code> correctly returns <code>0</code> because <code>0 == 2 - 0 - 2</code>. Similarly, at index <code>i = n - 1</code>, the empty right suffix has sum <code>0</code>. Negative values are permitted, which means prefix sums are not monotonic and binary search cannot be applied.
+</div>
 
-**Why is the leftmost found automatically?** The scan is left-to-right; the first `i` satisfying the equation is returned immediately.
+Tracing `nums = [1, 7, 3, 6, 5, 6]` with `total = 28` illustrates how `prefix` and the derived right sum evolve at each index:
 
-## Approach 1 — Prefix/suffix arrays (O(n) space)
+| Index `i` | `nums[i]` | Left Sum (`prefix`) | Right Sum (`total - prefix - nums[i]`) | Equal? | Next `prefix` |
+|---|---|---|---|---|---|
+| `0` | `1` | `0` | `28 - 0 - 1 = 27` | No | `1` |
+| `1` | `7` | `1` | `28 - 1 - 7 = 20` | No | `8` |
+| `2` | `3` | `8` | `28 - 8 - 3 = 17` | No | `11` |
+| `3` | `6` | `11` | `28 - 11 - 6 = 11` | Yes (`return 3`) | |
 
-Precompute left and right sums, compare: correct, wasteful.
+## Approach 1: Explicit Prefix and Suffix Arrays ($O(n)$ Auxiliary Space)
 
-## Approach 2 — Running prefix vs total (the repo's version, optimal)
+Precomputing an array of left prefix sums and a corresponding array of right suffix sums allows checking each index $i$ by comparing `left[i] == right[i]`. Although this runs in $O(n)$ time, it allocates $O(n)$ auxiliary memory that can be eliminated by tracking a single running prefix scalar.
+
+## Approach 2: Running Prefix Against Total Sum (Reference Implementation, Optimal)
 
 ```kotlin
 class FindPivotIndex {
@@ -133,36 +156,36 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1,7,3,6,5,6]`.
 
 ```
 total = 28, prefix = 0
-i=0 (1):  0 == 28 - 0 - 1 = 27? no.  prefix = 1
-i=1 (7):  1 == 28 - 1 - 7 = 20? no.  prefix = 8
-i=2 (3):  8 == 28 - 8 - 3 = 17? no.  prefix = 11
-i=3 (6):  11 == 28 - 11 - 6 = 11? YES -> return 3 ✓
+i=0 (1):  0 == 28 - 0 - 1 = 27? no.   prefix = 1
+i=1 (7):  1 == 28 - 1 - 7 = 20? no.   prefix = 8
+i=2 (3):  8 == 28 - 8 - 3 = 17? no.   prefix = 11
+i=3 (6):  11 == 28 - 11 - 6 = 11? yes -> return 3
 ```
 
-The single equation does everything: at i=3, the left sum (1+7+3 = 11) equals the right sum (5+6 = 11) — the pivot itself (6) is excluded by the subtraction. `nums = [1,2,3]`: total 6; i=0: 0 vs 5; i=1: 1 vs 3; i=2: 3 vs 0 — never equal → -1.
+At index `3`, the left prefix sum ($1 + 7 + 3 = 11$) matches the right suffix sum ($5 + 6 = 11$), with the pivot element `6` excluded by the subtraction. For `nums = [1,2,3]` with `total = 6`, the left-versus-right comparisons yield `(0, 5)` at `i = 0`, `(1, 3)` at `i = 1`, and `(3, 0)` at `i = 2`; none satisfy equality, so the function returns `-1`.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** Computing the total sum and performing the left-to-right scan require two linear passes:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two scalars:
+**Space.** Only two scalar integer accumulators (`totalSum` and `prefixSum`) are maintained:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Find The Highest Altitude** (`array/prefixsum/FIndTheHighestAltitute.kt`) — the prefix-sum family's running-max sibling.
-- **Contiguous Array / Subarray Sum Equals K** ([10.8](../ch10-hash-tables/subarray-sum-equals-k.md)) — the prefix-sum family's map-based members.
-- **Interview follow-up:** "Why no need for the right-sum array?" The right sum is derived: `total - prefix - nums[i]`. One formula replaces a whole second pass — the "total minus what I've seen" idiom at the heart of every prefix-sum problem.
+- **Find The Highest Altitude** (`array/prefixsum/FIndTheHighestAltitute.kt`): applies the same single-pass running prefix accumulation to track a global maximum.
+- **Contiguous Array / Subarray Sum Equals K** ([10.8](../ch10-hash-tables/subarray-sum-equals-k.md)): extends prefix-sum reasoning with hash tables to count or locate subarrays matching a target sum.
+- **Interview follow-up:** "Why is an auxiliary right-sum array unnecessary?" Because the array total is invariant during the scan, the suffix sum at any index $i$ is given algebraically by `total - prefix - nums[i]`, replacing an $O(n)$ suffix table with a single constant-time subtraction.

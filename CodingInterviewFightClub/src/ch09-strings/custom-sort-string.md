@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Sort `s` by the order of `order` (chars in `order` first, in that order; the rest in any order).
+Given two strings `order` and `s`, where all characters in `order` are distinct and define a custom precedence order, permute the characters of `s` so that any characters appearing in `order` follow the same relative order. Characters in `s` that do not appear in `order` may appear in any position.
 
-- Constraints: lengths ≤ 200; chars unique in `order`.
+- Constraints: $1 \le |order| \le 26$; $1 \le |s| \le 200$; both strings consist of lowercase English letters.
 
 ## Examples
 
@@ -15,7 +15,17 @@ Sort `s` by the order of `order` (chars in `order` first, in that order; the res
 Input:  order = "cba", s = "abcd"   -> Output: "cbad"
 ```
 
-## Intuition — a rank map, then sort by rank
+<figure>
+<img src="../figures/ch09_custom_sort_string.svg" alt="Custom Sort String diagram"/>
+</figure>
+
+## Intuition: Rank Mapping vs. Frequency Counting
+
+A naive baseline iterates over each character $c$ in `order` and scans the entire string `s` to collect matching occurrences of $c$, followed by another scan to gather characters absent from `order`. That nested traversal performs $\Theta(|order| \cdot |s|)$ character comparisons. Even sorting `s` with a comparison-based sort keyed by a rank table requires $\Theta(|s| \log |s|)$ comparisons, which does not exploit the bounded alphabet size $|\Sigma| = 26$.
+
+Two complementary strategies follow from the problem structure depending on whether comparison sorting or fixed-alphabet counting is preferred.
+
+First, assign each character in `order` its 0-based index as a sort rank, and assign unmentioned characters a sentinel rank (`Int.MAX_VALUE` or `26`) so they sort after all ordered characters:
 
 ```kotlin
 val orderMap = mutableMapOf<Char, Int>()
@@ -25,13 +35,39 @@ return s.toCharArray().sortedBy { ch -> orderMap[ch] ?: Int.MAX_VALUE }
     .joinToString("")
 ```
 
-Unmentioned chars sort last (`Int.MAX_VALUE`). The `_Linear` variant counts frequencies for O(n) — the [10.19](../ch10-hash-tables/determine-if-two-strings-are-close.md) frequency-map discipline.
+Second, because `s` is drawn from a fixed alphabet $\Sigma = \{\text{'a'}, \dots, \text{'z'}\}$ of size $|\Sigma| = 26$ and `order` contains distinct characters defining a total order on a subset $O \subseteq \Sigma$, the output is completely determined (up to the arbitrary placement of $\Sigma \setminus O$) by the multiset frequency vector $f: \Sigma \to \mathbb{Z}_{\ge 0}$ of `s`. Emitting each character $c \in \text{order}$ exactly $f(c)$ times while resetting $f(c) \leftarrow 0$, followed by emitting all remaining characters with $f(c) > 0$, eliminates comparison sorting altogether and reduces runtime to $O(|s| + |\Sigma|)$ (the same frequency-array discipline used in [Determine If Two Strings Are Close](../ch10-hash-tables/determine-if-two-strings-are-close.md)).
 
-## Approach 1 — Rank-map sort (the repo's version)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Frequency linear (the `_Linear` file, optimal)
+Over a fixed 26-letter alphabet, tallying character multiplicities of `s` into a frequency array decouples ordering from comparison sorting: emitting characters in `order` sequence and then draining remaining counts achieves $O(|s| + |\Sigma|)$ time and $O(1)$ auxiliary space.
 
-Count `s`'s chars; emit order's chars first (count times), then the rest.
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Characters in `s` that do not appear in `order` must still be emitted with their full multiplicity. In the frequency-counting approach, failing to decrement or zero `count[c - 'a']` during the `order` pass causes ordered characters to be emitted a second time during the residual `'a'..'z'` sweep. In the comparison-sort approach, omitting a fallback sentinel rank such as `Int.MAX_VALUE` or `26` causes null-lookup failures or misplaces unordered characters.
+
+</div>
+
+The following table traces the linear frequency-counting algorithm on `order = "cba"` and `s = "abccd"`:
+
+| Phase | Processed symbol | Non-zero `count` entries after step | Output buffer |
+| :--- | :--- | :--- | :--- |
+| Tally `s` | `"abccd"` | `a:1, b:1, c:2, d:1` | `""` |
+| Emit `order[0]` | `'c'` (count `2`) | `a:1, b:1, d:1` | `"cc"` |
+| Emit `order[1]` | `'b'` (count `1`) | `a:1, d:1` | `"ccb"` |
+| Emit `order[2]` | `'a'` (count `1`) | `d:1` | `"ccba"` |
+| Drain `'a'..'z'` | `'d'` (count `1`) | empty | `"ccbad"` |
+
+## Approach 1: Rank-Map Comparison Sort
+
+Map every character in `order` to its index and sort the characters of `s` by that rank key in $O(n \log n)$ time. This generalizes cleanly to arbitrary alphabets where a 26-element array is not applicable.
+
+## Approach 2: Linear Frequency Counting (Optimal for Fixed Alphabets)
+
+Tally character frequencies of `s` into a 26-element array, append each character of `order` as many times as it occurs in `s` (zeroing its count), and append any remaining characters from `'a'` through `'z'`.
 
 ```kotlin
 class CustomSortString {
@@ -121,15 +157,15 @@ impl Solution {
         let rank: HashMap<char, usize> = order.chars().enumerate().map(|(i, c)| (c, i)).collect();
 
         let mut chars: Vec<char> = s.chars().collect();
-        chars.sort_by_key(|c| rank.get(c).copied().unwrap_or(26));
+        chars.sort_by_key(|c| rank.get(c).map_or(26, |&v| v));
         chars.into_iter().collect()
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `order = "cba", s = "abcd"`.
+**Input:** `order = "cba"`, `s = "abcd"`.
 
 ```
 ranks: c=0, b=1, a=2.  others -> MAX.
@@ -138,18 +174,18 @@ sort "abcd" by rank: c(0), b(1), a(2), d(MAX) -> "cbad" ✓
 
 ## Complexity
 
-**Time.** Sort O(n log n) or count O(n):
+**Time.** $O(n \log n)$ for rank-map comparison sorting, or $O(n)$ for fixed-alphabet frequency counting:
 
 $$
 T(n) = O(n \log n) \quad \text{or} \quad O(n)
 $$
 
-**Space.** Map/counts:
+**Space.** $O(1)$ for the fixed 26-letter rank map or frequency array (excluding the $O(n)$ output string):
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why `Int.MAX_VALUE` for unmentioned chars?" They must appear after all ordered chars but in *any* relative order — the sentinel rank puts them last while preserving stability (Java/C++ sort stability keeps their original order).
+- **Interview follow-up:** "Why assign `Int.MAX_VALUE` (or `26`) to characters absent from `order`?" Characters absent from `order` have no precedence constraint and may appear in any order after the ordered characters. Assigning a uniform sentinel rank greater than all valid indices places them at the end while allowing stable sorting algorithms to preserve their original relative order.

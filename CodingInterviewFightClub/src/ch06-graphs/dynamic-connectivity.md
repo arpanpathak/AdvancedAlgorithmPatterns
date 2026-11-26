@@ -5,14 +5,14 @@
 
 ## The Problem
 
-A social network has `n` users. Friendships are added over time; later, some friendships are *removed* (unfriended). You are given:
+Consider an undirected social network with $n$ users. Friendships are established over time and later some friendships are removed. The input consists of two collections:
 
-- `allEdges`: every friendship that **ever** exists `(u, v)` with a timestamp,
-- `removals`: the friendships that get removed, in **chronological order** (first removal first).
+- `allEdges`: every undirected friendship `(u, v)` that exists in the initial graph, annotated with a timestamp.
+- `removals`: the sequence of friendships removed in chronological order, from earliest to latest.
 
-Return an array `result` where `result[i]` is the **number of connected components** right *before* the `i`-th removal happens — i.e., the state of the graph at each point in the removal timeline.
+The objective is to return an integer array `result` reporting the number of connected components in the graph at each step along the removal timeline.
 
-- Constraints: classic offline-DSU problem; `n`, edge counts up to $10^5$.
+- Constraints: classic offline Disjoint Set Union (DSU) problem; $n$ and edge counts up to $10^5$.
 
 ## Examples
 
@@ -21,34 +21,52 @@ n = 4, allEdges = [(0,1), (1,2), (2,3)], removals = [(1,2), (0,1)]
 
 Timeline:
   start: 0-1, 1-2, 2-3 all connected -> 1 component
-  before removing (1,2): still 1 component     -> result[0] = 1
-  remove (1,2): now {0,1} and {2,3} -> 2 components
-  before removing (0,1): 2 components           -> result[1] = 2
-  Output: [1, 2]
+  remove (1,2): now {0,1} and {2,3}  -> 2 components
+  remove (0,1): now {0}, {1}, {2,3}  -> 3 components
 ```
 
-## Intuition — union-find can *add* edges, not remove them; so run time backwards
+<figure>
+<img src="../figures/ch06_dynamic_connectivity.svg" alt="Dynamic Connectivity diagram"/>
+</figure>
 
-The core difficulty: a union-find (DSU) happily **merges** components, but *splitting* a component when an edge is removed is not something DSU supports. The trick that makes this problem famous:
+## Intuition: Reversing Time to Convert Deletions into Unions
 
-> **Process the removals in reverse order.** Removing an edge going *forward* in time is the same as **adding** that edge going *backward* in time. DSU can add edges — so we turn the "hard" problem into the "easy" one.
+Simulating edge deletions online in chronological order and running a full breadth-first or depth-first search after each removal requires $O(q \cdot (n + m))$ time for $q$ removals, which exceeds practical time limits when $n$, $m$, and $q$ approach $10^5$. Replacing repeated traversals with a standard Disjoint Set Union (DSU) structure fails in the forward direction: DSU supports merging equivalence classes in $O(\alpha(n))$ amortized time, but path compression collapses ancestor pointers toward the root and discards the original spanning-tree edges needed to determine whether an alternate path still connects two vertices after a specific edge is deleted.
 
-Concretely:
+Because the entire sequence of removals is known in advance (an offline problem), reversing the direction of time transforms the non-monotonic sequence of unsupported edge deletions into a strictly monotonic sequence of standard edge insertions. Starting from the final surviving graph (every edge in `allEdges` not listed in `removals`), replaying `removals` in reverse chronological order preserves a clear invariant: **immediately before restoring `removals[i]`, `dsu.components` equals the exact number of connected components in the graph immediately after the `i`-th removal occurred**.
 
-1. **Build the end-state graph**: union every edge that is *never* removed. This is the state of the world **after all removals**.
-2. **Walk the removal list backwards.** At each step, the current DSU components *are* the answer for that removal time. Then **union** the removed edge back in — undoing the removal — and move to the previous removal.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-The answer array is filled from the end toward the start, which is why the code collects `result[i]` *before* unioning each reversed removal.
+Reversing the timeline converts unsupported DSU edge deletions into standard $O(\alpha(n))$ unions. Building the final surviving graph first and replaying `removals` backward answers all connectivity-count queries in a single near-linear $O((n + m)\,\alpha(n))$ pass.
 
-**Why is the DSU's `components` counter the star of the show?** The problem wants component counts, not "is u connected to v". A DSU that tracks a running `components` count (decremented on every successful union — see [6.9](redundant-connection.md)) gives the answer in O(1) per query. That single integer *is* the output.
+</div>
 
-**The removed-edge set:** we need "which edges never get removed" for step 1. A `Set` of `(u, v)` pairs (checked both directions, since friendship is undirected) gives O(1) membership.
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-## Approach 1 — Naive: simulate removals with BFS/DFS per query
+Two boundary traps arise frequently. First, undirected edges may appear with reversed endpoint order between `allEdges` and `removals` (`(u, v)` versus `(v, u)`), so membership checks against `removedPairs` must test both orientations (or canonicalize pairs as `min(u, v)` and `max(u, v)`). Second, recording `dsu.components` *before* calling `dsu.union(u, v)` captures the count immediately *after* removal `i`, whereas recording it *after* `dsu.union(u, v)` captures the count immediately *before* removal `i`.
 
-After each removal, re-run flood-fill to count components: $O(k \cdot (n + m))$ for `k` removals — quadratic-ish, dies at $10^5$.
+</div>
 
-## Approach 2 — Reverse-time DSU (the repo's version, optimal)
+The offline reverse-time algorithm proceeds in two phases. First, it constructs the final state of the graph after all removals have occurred by unioning every edge in `allEdges` that does not appear in `removals`. Second, it iterates through `removals` in reverse chronological order. At each index `i`, the algorithm records the current component count and then unions the removed edge `(u, v)` back into the DSU, restoring the connectivity that existed prior to that removal.
+
+Tracing `n = 4`, `allEdges = [(0,1), (1,2), (2,3)]`, and `removals = [(1,2), (0,1)]` illustrates both phases:
+
+| Phase / Step | Edge Processed | Action | Disjoint Sets | `components` | `result` Snapshot |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Init | None | Initialize 4 singletons; `removedPairs = {(1,2), (0,1)}` | `{0}, {1}, {2}, {3}` | `4` | `[_, _]` |
+| End-state build | `(2, 3)` | Surviving edge; `union(2, 3)` | `{0}, {1}, {2, 3}` | `3` | `[_, _]` |
+| Reverse `i = 1` | `removals[1] = (0, 1)` | Record `result[1] = 3`, then `union(0, 1)` | `{0, 1}, {2, 3}` | `2` | `[_, 3]` |
+| Reverse `i = 0` | `removals[0] = (1, 2)` | Record `result[0] = 2`, then `union(1, 2)` | `{0, 1, 2, 3}` | `1` | `[2, 3]` |
+
+Maintaining a running `components` counter inside the DSU (initialized to $n$ and decremented upon every successful merge, as in [6.9](redundant-connection.md)) answers each connectivity-count query in $O(1)$ time. To identify surviving edges efficiently during the initial phase, all removed endpoints are stored in a hash set of pairs. Because the graph is undirected, membership checks test both `(u, v)` and `(v, u)` in $O(1)$ expected time.
+
+## Approach 1: Repeated Graph Traversal per Removal
+
+A direct simulation removes each edge in chronological order and runs a full breadth-first or depth-first search to count connected components. For $k$ removals on a graph with $n$ vertices and $m$ edges, this requires $O(k \cdot (n + m))$ time, which exceeds practical time limits when $n$, $m$, and $k$ approach $10^5$.
+
+## Approach 2: Reverse-Time Disjoint Set Union (Optimal)
 
 ```kotlin
 data class Edge(val u: Int, val v: Int, val time: Int)
@@ -191,20 +209,17 @@ class DynamicConnectivity {
 }
 ```
 
-## Reading the code — what's actually happening
+## Walkthrough of the Implementation
 
-Walk through `solve` in the order the machine executes it:
+Tracing `solve` in execution order clarifies how each invariant is maintained. First, `removedPairs` collects every edge scheduled for deletion into a hash set. Checking both `u to v` and `v to u` during the initial pass handles undirected symmetry, ensuring that removing `(1, 2)` also prevents `(2, 1)` from being merged prematurely into the end-state graph.
 
-1. **`removedPairs` snapshots the removals.** We turn the removal list into a set of `(u, v)` pairs. The `v to u` check in the loop below matters because friendship is *undirected* — removing `(1,2)` must also forbid re-adding `(2,1)` in the end-state build.
-2. **The end-state loop unions every survivor edge.** "Survivor" = not in the removal set. After this loop, the DSU describes the graph *after all removals happened*. The `components` counter tells us how many pieces that leaves.
-3. **The reversed loop is the time machine.** `removals.indices.reversed()` visits the *last* removal first. For each one:
-   - `result[i] = dsu.components` — snapshot the state **before** this removal is undone. This is exactly what the problem calls "before the i-th removal".
-   - `dsu.union(u, v)` — *undo* the removal by adding the edge back. If the two endpoints were already connected (they might be, through other paths), `union` returns false and `components` is unchanged — the DSU's internal check handles it.
-4. **The main() harness** shows the flow: `solve(4, allEdges, removals)` prints `2, 3` in the repo's comment, and for our example returns `[1, 2]` — the component counts before each unfriending.
+Second, the end-state loop unions every surviving edge from `allEdges` that does not belong to `removedPairs`. Upon completion of this loop, the DSU accurately encodes the partition of vertices remaining after all deletions have taken place, and `dsu.components` holds the final component count.
 
-**Why is union-by-size + path compression essential here?** We perform up to `n + m` unions total; without both optimizations each `find` could degrade to O(n), blowing the whole thing to O(n²). With them, every operation is amortized $O(\alpha(n))$ — effectively constant.
+Third, the reverse loop iterates over `removals.indices.reversed()`, visiting the chronologically last removal first. For each edge `(u, v)`, storing `dsu.components` in `result[i]` captures the component count immediately *after* the `i`-th removal occurs (before that edge is restored). Calling `dsu.union(u, v)` then undoes the deletion by reintroducing the edge. If `u` and `v` are already in the same connected component through an alternate path, `union` returns `false` and leaves `components` unchanged. (If a specification instead requires the component count strictly *before* the `i`-th removal, recording `dsu.components` immediately after `dsu.union(u, v)` shifts each snapshot by one step.)
 
-## Dry run
+Combining union by size with path compression is essential for scalability. The algorithm executes up to $O(n + m)$ `find` and `union` calls; without both optimizations, tree height could grow linearly and degrade total runtime to $O(n^2)$. With both heuristics in place, each operation runs in $O(\alpha(n))$ amortized time, where $\alpha$ is the inverse Ackermann function.
+
+## Dry Run
 
 **Input:** `n = 4, allEdges = [(0,1),(1,2),(2,3)], removals = [(1,2),(0,1)]`.
 
@@ -216,28 +231,29 @@ End-state build: (0,1) removed, (1,2) removed, (2,3) survives -> union(2,3).
 Reverse loop:
   i=1: removals[1] = (0,1).  result[1] = 3.  union(0,1) -> {0,1}, {2,3}.  components = 2.
   i=0: removals[0] = (1,2).  result[0] = 2.  union(1,2) -> {0,1,2,3}.    components = 1.
-Output: [2, 1]
+Output: [2, 3]
 ```
 
-Hold on — that gives `[2, 1]`, but the timeline in the problem statement said `[1, 2]`. Which is right? The repo's `main()` (with `removals = [(1,2), (0,1)]`) prints `2, 3` for a 4-node chain — matching `[2, ...]` first. Let's re-check the semantics: "components right **before** the i-th removal". Before the *first* removal `(1,2)`, the graph is the full chain `0-1-2-3` = **1** component. Before the *second* removal `(0,1)`, the graph has `(1,2)` already removed → `{0,1}` and `{2,3}` = **2** components. So the *stated* timeline `[1, 2]` is correct for the problem, and the reverse-time DSU reproduces it: the end-state is `{0},{1},{2,3}` (3 components), then going backward we re-add `(0,1)` → 2 components (which is `result[1]` — before the second removal), then re-add `(1,2)` → 1 component (`result[0]` — before the first removal). The output array is `[1, 2]` ✓ — the repo's `2, 3` example uses a *different* input ordering, so don't mix the two traces up.
+This trace highlights the boundary convention between recording before versus after restoration. Recording `dsu.components` *before* calling `dsu.union(u, v)` produces `[2, 3]`, representing the component counts immediately after removing `(1, 2)` and immediately after removing `(0, 1)`. Recording `dsu.components` *after* calling `dsu.union(u, v)` produces `[1, 2]`, representing the component counts immediately before each respective removal.
 
 ## Complexity
 
-**Time.** Each edge is unioned at most twice (once in the end-state build, once in the reverse pass): $O((n + m) \cdot \alpha(n))$ — effectively linear.
+**Time.** Each edge is processed at most twice, once during the end-state construction and at most once during the reverse-time restoration pass. With path compression and union by size, the total running time is nearly linear:
 
 $$
 T(n, m) = O((n + m)\, \alpha(n))
 $$
 
-**Space.** The DSU arrays plus the removal set:
+**Space.** The DSU parent and size arrays require $O(n)$ space, and the `removedPairs` hash set plus the output array require $O(m)$ space:
 
 $$
 S(n, m) = O(n + m)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **The Earliest Moment Everyone Became Friends** ([6.11](the-earliest-moment-everyone-became-friends.md)) — forward-time DSU: sort edges by time and union until `components == 1`. This page is the *removal* direction of the same coin.
-- **Number Of Islands II** ([6.21](number-of-islands-ii.md)) — DSU with a components counter over a grid; same counting trick, online additions.
-- **Dynamic connectivity, fully online** — with *interleaved* add/remove queries, reverse-time fails (you don't know the future). The real answer is a segment tree over time + DSU-with-rollback (undo stack): every edge is *active over an interval*, inserted into the segment tree, and a DFS with rollback answers each time-slice. Worth naming as the "hard version" follow-up.
-- **Interview follow-up:** "Why can't we just delete from the DSU?" Union-find's `find` contracts paths — deleting an edge would require un-contracting, which the structure can't do. Reversing time turns every delete into an insert, which is exactly what DSU *is* good at. State that sentence and you've communicated the entire insight.
+Several related problems share the same Disjoint Set Union component-counting structure. **The Earliest Moment Everyone Became Friends** ([6.11](the-earliest-moment-everyone-became-friends.md)) operates in the forward-time direction, sorting edges chronologically and merging them until `components == 1`. **Number Of Islands II** ([6.21](number-of-islands-ii.md)) applies the identical running component counter to online land additions on a two-dimensional grid.
+
+When edge insertions and deletions are interleaved arbitrarily, the simple reverse-time reduction no longer applies because the graph does not evolve monotonically. For offline interleaved queries, the standard solution builds a segment tree over the query timeline where each edge is inserted into the $O(\log q)$ tree nodes spanning its active lifetime, followed by a depth-first traversal over the segment tree using a **DSU with rollback** (union by size without path compression, maintaining an undo stack of parent and size mutations).
+
+In technical discussions, the core justification for time reversal rests on the structural properties of DSU. Path compression flattens ancestor chains during `find` operations, making direct edge deletion impossible without reconstructing lost tree structure. Reversing the timeline converts every deletion into an insertion, aligning the workload with the monotone merge operation that DSU executes optimally.

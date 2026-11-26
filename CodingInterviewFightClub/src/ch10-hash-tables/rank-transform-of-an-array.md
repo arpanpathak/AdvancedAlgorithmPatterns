@@ -5,9 +5,7 @@
 
 ## The Problem
 
-Replace each element with its **rank** (1-based, smallest = 1); equal elements share a rank.
-
-- Constraints: $1 \le n \le 10^5$; values fit in `Int`.
+Given an integer array `arr`, replace every element with its **dense 1-based rank**, where the smallest distinct value receives rank `1`, larger values receive strictly larger consecutive ranks, and equal elements share the same rank. Input arrays satisfy $1 \le n \le 10^5$ with signed 32-bit integer elements.
 
 ## Examples
 
@@ -16,9 +14,41 @@ Input:  arr = [40,10,20,30]        -> Output: [4,1,2,3]
 Input:  arr = [100,100,100]        -> Output: [1,1,1]
 ```
 
-## Intuition — ranks are just "position in the sorted unique order"
+<figure>
+<img src="../figures/ch10_rank_transform_of_an_array.svg" alt="Rank Transform Of An Array diagram"/>
+</figure>
 
-Sorting the array gives the order; the rank of a value is its **1-based index in the deduped sort**. One map from value → rank, built with the `getOrPut` first-occurrence trick:
+## Intuition: Ranks as Positions in the Deduplicated Sorted Order
+
+Computing the dense rank of each element `arr[i]` directly by scanning the array and counting how many distinct elements are strictly smaller than `arr[i]` requires $O(n^2)$ time. Conversely, sorting `arr` in place discards the original element positions needed for the output, and assigning 1-based sorted positions directly (`i + 1`) violates dense ranking whenever duplicate values are present by skipping rank integers after ties.
+
+Let $u_1 < u_2 < \dots < u_k$ be the strictly increasing sequence of distinct values occurring in `arr`. The dense rank assignment is the unique order-preserving bijection $\text{rank}: \{u_1, \dots, u_k\} \to \{1, \dots, k\}$ defined by $\text{rank}(u_r) = r$. Sorting a copy of `arr` groups equal values contiguously in ascending order, so a single linear scan that binds `num -> rank++` exclusively on the first occurrence of `num` constructs this bijection in $O(n)$ expected time after the $O(n \log n)$ sort. A final linear pass replaces each original `arr[i]` via $O(1)$ expected-time lookup in `rankMap`.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Sorting a copy of `arr` establishes the global ordering without disturbing original indices, and gating the rank counter on first occurrence (`rankMap.getOrPut(num) { rank++ }`) compresses arbitrary sparse values into dense consecutive 1-based ranks while mapping duplicates to identical ranks.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Mutating `arr` in place during sorting destroys the original index layout required for the returned array, so the sort must operate on a cloned copy. Likewise, incrementing `rank` unconditionally on every element of the sorted array rather than strictly on first occurrence produces competition ranks with gaps after ties rather than dense ranks.
+
+</div>
+
+Tracing `arr = [40, 10, 20, 20, 30]` (whose sorted copy is `[10, 20, 20, 30, 40]`) shows how the first-occurrence guard skips the duplicate `20` without advancing `rank`:
+
+| Step | `num` in `sortedArr` | `num in rankMap` | Action | `rank` (after) | `rankMap` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `10` | `false` | Bind `10 -> 1`, increment `rank` | `2` | `{10: 1}` |
+| 2 | `20` | `false` | Bind `20 -> 2`, increment `rank` | `3` | `{10: 1, 20: 2}` |
+| 3 | `20` | `true` | Skip (duplicate) | `3` | `{10: 1, 20: 2}` |
+| 4 | `30` | `false` | Bind `30 -> 3`, increment `rank` | `4` | `{10: 1, 20: 2, 30: 3}` |
+| 5 | `40` | `false` | Bind `40 -> 4`, increment `rank` | `5` | `{10: 1, 20: 2, 30: 3, 40: 4}` |
+
+Mapping the original array `[40, 10, 20, 20, 30]` through `rankMap` yields `[4, 1, 2, 2, 3]`:
 
 ```
 sorted = arr.sorted()
@@ -28,11 +58,11 @@ for num in sorted: rankMap.getOrPut(num) { rank++ }   // only the FIRST copy con
 return arr.map { rankMap[it]!! }
 ```
 
-**Why `getOrPut(num) { rank++ }`?** The lambda runs *only when the key is absent* — so duplicates share a rank automatically (the second `100` finds the existing entry and never increments). This is the "first occurrence wins" idiom ([10.10](first-missing-positive.md)'s marking has the same spirit).
+In Kotlin, `rankMap.getOrPut(num) { rank++ }` evaluates the initializer lambda exclusively when `num` is absent from `rankMap`. Consequently, the first occurrence of a value binds the current `rank` and post-increments the counter, whereas subsequent duplicate occurrences hit the existing map entry without executing `rank++`. This first-occurrence guard ensures that equal elements share a single rank while distinct values receive dense consecutive integers, paralleling the first-visit marking discipline of [10.10](first-missing-positive.md).
 
-**Why sort + map and not a TreeMap?** Both work; the sorted-array + HashMap is O(n log n) and dead simple. A TreeMap would also do O(n log n) but with more machinery.
+Sorting a contiguous array and building a `HashMap` is preferable to inserting elements into a balanced binary search tree such as `TreeMap`. Although both approaches run in $O(n \log n)$ time, sorting a contiguous primitive array exhibits superior cache locality and avoids per-node heap allocations, and the subsequent lookup phase runs in $O(1)$ expected time per element rather than $O(\log n)$.
 
-## Approach 1 — Sort + rank map (the repo's version, optimal)
+## Approach 1: Sorting with a First-Occurrence Rank Map (Optimal)
 
 ```kotlin
 class RankTransformOfAnArray {
@@ -155,24 +185,26 @@ map back: 40->4, 10->1, 20->2, 30->3.
 Output: [4,1,2,3] ✓
 ```
 
-With duplicates (`[100,100,100]`): `sorted = [100,100,100]`; the `getOrPut` runs the lambda only on the first `100` (rank 1) — the next two find the entry and never increment. Output `[1,1,1]` ✓.
+When duplicates are present, as in `[100, 100, 100]`, the sorted copy remains `[100, 100, 100]`. The first occurrence of `100` triggers the `getOrPut` lambda and binds `100 -> 1` while advancing `rank` to `2`; the second and third occurrences locate the existing key and bypass the lambda, producing the output `[1, 1, 1]`.
 
 ## Complexity
 
-**Time.** Sort + map:
+**Time Complexity.** Comparison sorting the copied array dominates the runtime at $O(n \log n)$, followed by two $O(n)$ expected-time passes to populate and query the hash map:
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** The rank map:
+**Space Complexity.** Both the sorted copy and the value-to-rank hash map require linear auxiliary storage:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants & Follow-Ups
 
-- **Unique Number Of Occurrences** ([10.13](unique-number-of-occurrences.md)) — the same "first-occurrence map" counting family, checking distinctness of counts instead.
-- **H-Index** ([14.5](../ch14-sorting/h-index.md)) — ranking by citations, the sorting cousin.
-- **Interview follow-up:** "Why does `getOrPut(num) { rank++ }` assign the same rank to duplicates?" The `rank++` expression evaluates only when the key is missing — the *side effect* is gated by absence. That single idiom replaces the two-line `if (!containsKey) put(num, rank++)`, and it's the pattern the whole problem turns on.
+**Unique Number Of Occurrences ([10.13](unique-number-of-occurrences.md)).** This related hash-table problem similarly combines a frequency mapping with a uniqueness check over the resulting counts.
+
+**H-Index ([14.5](../ch14-sorting/h-index.md)).** Computing the H-index also extracts rank-order statistics from a sorted array of values, pairing sorting with a single linear scan.
+
+**Coordinate Compression and the `getOrPut` Side-Effect Guard.** Rank transformation is widely known in competitive programming and database indexing as *coordinate compression*, mapping arbitrary sparse keys into the dense range $[1, k]$ while preserving relative order. A common code-review question asks why `getOrPut(num) { rank++ }` assigns identical ranks to duplicates. Because the default-value lambda is evaluated lazily upon key absence, the increment side effect `rank++` is gated by membership, condensing an explicit `if (!containsKey(num)) put(num, rank++)` branch into a single atomic expression.

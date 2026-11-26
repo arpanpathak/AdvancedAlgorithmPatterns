@@ -1,13 +1,13 @@
 # 8.16 Remove All Adjacent Duplicates In String
 
 > **Source:** [`src/main/kotlin/string/stack/RemoveAllAdjacentDuplicatesInString.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/stack/RemoveAllAdjacentDuplicatesInString.kt)
-> **Pattern:** stack-as-builder · **Core page**
+> **Pattern:** Stack-as-builder · **Core page**
 
 ## The Problem
 
-Repeatedly remove **adjacent equal** pairs until none remain.
+Given a string `s`, repeatedly remove **adjacent equal** character pairs until no such pairs remain, and return the resulting string.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $1 \le n \le 10^5$.
 
 ## Examples
 
@@ -15,9 +15,15 @@ Repeatedly remove **adjacent equal** pairs until none remain.
 Input:  s = "abbaca"   -> Output: "ca"   ("bb" removed -> "aaca" -> "aa" removed -> "ca")
 ```
 
-## Intuition — the stack top is the previous char; a match pops
+<figure>
+<img src="../figures/ch08_remove_all_adjacent_duplicates.svg" alt="Remove All Adjacent Duplicates In String diagram"/>
+</figure>
 
-Scan left-to-right; the stack holds the current "compressed" prefix. Each char: if it equals the top, the pair collapses (pop); else push:
+## Intuition: The Stack Top Represents the Previous Surviving Character
+
+Repeatedly scanning the string and deleting adjacent equal pairs via string slicing requires up to $n/2$ passes on nested palindromes such as `"abccba"`, degrading to $O(n^2)$ time because each removal shifts the suffix and forces a fresh scan to detect newly exposed duplicates.
+
+Because pair cancellation is confluent (the final reduced string is independent of the order in which adjacent pairs are deleted), maintaining the reduced prefix on a stack resolves cascading cancellations in a single pass. Scanning left to right, if the incoming character equals the stack top, the pair cancels and the top is popped; otherwise, the character is pushed:
 
 ```kotlin
 s.forEach { ch ->
@@ -29,13 +35,38 @@ s.forEach { ch ->
 return stack.joinToString("")
 ```
 
-**Why is a single pass enough?** A removal can expose a *new* adjacent pair — the stack's pop-then-compare handles it automatically: after popping, the next char compares against the *new* top. The [8.3](daily-temperatures.md) stack-as-state pattern in its simplest form.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Repeated string replacement (O(n²))
+Popping a matched pair immediately exposes the preceding surviving character at the top of the stack, so the very next input character compares against its newly adjacent neighbor in $O(1)$ time without rescanning.
 
-Loop `while (true) replace adjacent pairs`: correct, slow.
+</div>
 
-## Approach 2 — Stack builder (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Warning</span>
+
+The problem deletes pairs of *two* adjacent identical characters, not entire runs of three or more. For `"aaa"`, the first two `'a'` characters cancel, leaving the third `'a'` on the stack; a `while` loop that strips all matching characters would produce an incorrect empty result.
+
+</div>
+
+Tracing `s = "abbaca"` shows the cascading cancellation of `"bb"` followed by `"aa"`:
+
+| Index | Character | Comparison Against Top | Action | Stack After Step |
+|---|---|---|---|---|
+| 0 | `'a'` | Empty | Push `'a'` | `['a']` |
+| 1 | `'b'` | `'b' != 'a'` | Push `'b'` | `['a', 'b']` |
+| 2 | `'b'` | `'b' == 'b'` | Pop `'b'` | `['a']` |
+| 3 | `'a'` | `'a' == 'a'` | Pop `'a'` | `[]` |
+| 4 | `'c'` | Empty | Push `'c'` | `['c']` |
+| 5 | `'a'` | `'a' != 'c'` | Push `'a'` | `['c', 'a']` (`"ca"`) |
+
+Because every character is pushed at most once and popped at most once, the stack-as-builder sweep runs in $O(n)$ time and $O(n)$ space.
+
+## Approach 1: Repeated String Replacement ($O(n^2)$)
+
+Repeatedly scan the string and remove adjacent equal pairs until a full pass makes no changes. This is correct but requires quadratic time in the worst case.
+
+## Approach 2: Stack Builder (Reference Implementation, Optimal)
 
 ```kotlin
 class RemoveAllAdjacentDuplicatesInString {
@@ -126,18 +157,18 @@ impl Solution {
         let mut stack: Vec<char> = Vec::new();
 
         for ch in s.chars() {
-            if let Some(&top) = stack.last() {
-                if top == ch { stack.pop(); continue; }
+            if stack.last() == Some(&ch) {
+                stack.pop();
+            } else {
+                stack.push(ch);
             }
-            stack.push(ch);
         }
-
         stack.into_iter().collect()
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "abbaca"`.
 
@@ -152,24 +183,24 @@ impl Solution {
 Output: "ca" ✓
 ```
 
-The cascade: removing `bb` exposes `aa`, which the next `a`'s pop removes — the stack's top-after-pop is the *new* neighbor, so cascades need no special handling. The `StringBuilder`/string stack is the output itself — no separate builder.
+The cascade occurs immediately: removing `"bb"` exposes `'a'` at the top of the stack, which the next `'a'` pops. Because the stack top after a pop is always the *new* neighbor, cascading cancellations require no extra passes. In languages with mutable strings (such as C++ `std::string`), the stack serves directly as the output buffer.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One linear pass over the string:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The stack:
+**Space.** The stack stores at most $n$ characters:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Remove All Adjacent Duplicates II** — the k-repeat generalization (counts on the stack).
-- **Valid Parentheses** ([8.1](valid-parentheses.md)) — the matching-stack sibling.
-- **Interview follow-up:** "Why does one pass handle cascades?" The stack invariant is "the current compressed prefix" — after a pop, the stack already reflects the post-removal state, so the next character compares against the correct neighbor. The cascade is *free*: it's just the next pop.
+- **Remove All Adjacent Duplicates II:** Generalizes pair removal to $k$ consecutive identical characters by storing `(character, count)` pairs on the stack.
+- **Valid Parentheses** ([8.1](valid-parentheses.md)): The matching-stack counterpart with distinct opening and closing tokens.
+- **Interview follow-up:** "Why does a single pass handle cascading removals?" The stack invariant maintains the fully reduced prefix seen so far. After each pop, the stack already reflects the post-removal state, so the next character compares against the exact surviving neighbor and any cascade resolves in the very next step.

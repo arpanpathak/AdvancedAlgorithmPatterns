@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The empty land cell minimizing the total distance to **every** building.
+Given an $R \times C$ grid where `0` represents empty land, `1` represents a building, and `2` represents an impassable obstacle, find an empty land cell that minimizes the sum of shortest-path distances to every building. Return `-1` if no empty land cell can reach all buildings.
 
-- Constraints: grid ≤ 100×100.
+- Constraints: grid dimensions at most $100 \times 100$.
 
 ## Examples
 
@@ -16,9 +16,46 @@ Input:  grid = [[1,0,2,0,1],[0,0,0,0,0],[0,0,1,0,0]]
 Output: 7
 ```
 
-## Intuition — BFS from each building, accumulate distances; count reachable
+<figure>
+<img src="../figures/ch06_shortest_distance_from_all_buildings.svg" alt="Shortest Distance From All Buildings diagram"/>
+</figure>
 
-Run BFS from every building; each empty cell accumulates the distance sum and a reach count. The answer needs `reach == buildingCount`:
+## Intuition: Per-Building BFS with Decrementing Reachability Markers
+
+### Why Baseline Approaches Fail
+
+Running a breadth-first search from every empty land cell (`0`) to measure its distance to all buildings takes $O(E \cdot R \cdot C)$ time, where $E$ is the number of empty cells. In typical grids with few buildings and many open cells ($E \gg B$), searching from empty land performs far more traversals than searching from buildings. Even when reversing the direction to run one BFS per building, an unfiltered traversal allocates a fresh `visited` matrix for every building and repeatedly explores pockets of empty land that are already unreachable from earlier buildings.
+
+### Structural Invariant
+
+Let $R_i$ denote the set of empty cells reachable from the $i$-th building without passing through obstacles (`2`) or other buildings (`1`). A candidate cell is valid if and only if it belongs to the intersection $\bigcap_{i=1}^{B} R_i$. Maintain an integer marker `emptyLandValue` initialized to `0` and decremented by $1$ after each building's BFS. During the $i$-th BFS (where `emptyLandValue == -(i - 1)`), expand only into adjacent cells whose grid value equals `emptyLandValue`, immediately updating each visited cell to `emptyLandValue - 1` and adding the current BFS level `distance` to `totalDistance[nr][nc]`. By induction on $i$, after $i$ traversals, a cell holds value $-i$ if and only if it belongs to $\bigcap_{j=1}^{i} R_j$, and `totalDistance[r][c]` equals the exact sum of shortest-path distances from the first $i$ buildings.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Decrementing the expected `emptyLandValue` marker (`0`, `-1`, `-2`, ...) in place unifies three roles in a single grid write: it acts as the per-BFS visited flag, tracks how many buildings have reached each cell, and prunes dead regions unreachable from earlier buildings.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Paths may traverse only empty land, never buildings (`1`) or obstacles (`2`). Restricting transitions to `grid[nr][nc] == emptyLandValue` enforces both impassability and visited-state checks simultaneously. Note also that the `distance` counter starts at `1` for neighbors of the source building and increments once per completed BFS level.
+
+</div>
+
+### Intermediate State Progression
+
+Tracing `grid = [[1,0,2,0,1],[0,0,0,0,0],[0,0,1,0,0]]` (buildings at `(0,0)`, `(0,4)`, and `(2,2)`, obstacle at `(0,2)`) across the central candidate cells `(1,1)`, `(1,2)`, and `(1,3)`:
+
+| Building | Source Cell | Expected Marker | Written Marker | `d(1,1)` | `d(1,2)` | `d(1,3)` | `totalDistance` at `(1,1), (1,2), (1,3)` |
+|---|---|---|---|---|---|---|---|
+| 1 | `(0,0)` | `0` | `-1` | `2` | `3` | `4` | `[2, 3, 4]` |
+| 2 | `(0,4)` | `-1` | `-2` | `4` | `3` | `2` | `[6, 6, 6]` |
+| 3 | `(2,2)` | `-2` | `-3` | `2` | `1` | `2` | `[8, 7, 8]` |
+| Scan | Cells `== -3` | `-3` | None | None | None | None | Minimum is `7` at `(1,2)` |
+
+The outer loop iterates over buildings and invokes one level-fenced BFS per building:
 
 ```kotlin
 val totalDistance = Array(rows) { IntArray(cols) }
@@ -34,9 +71,9 @@ for (r in 0 until rows) {
 }
 ```
 
-**Why the `emptyLandValue` marker?** Re-running BFS per building naively would re-traverse cells unreachable from later buildings — marking visited empties with a counter lets each BFS only touch cells reached by *all* previous buildings. The [6.14](rotting-oranges.md) multi-source engine with a reach filter.
+**Why use a decrementing `emptyLandValue` marker?** Running an unfiltered BFS from each building would repeatedly explore empty cells that were already unreachable from earlier buildings. By requiring the $i$-th BFS to traverse only cells equal to `emptyLandValue` (starting at `0` and decrementing to `-1`, `-2`, and so on after each building) and updating each visited cell to `emptyLandValue - 1`, each traversal restricts itself to cells reached by every preceding building. This combines the grid BFS structure of [6.14](rotting-oranges.md) with incremental reachability pruning.
 
-## Approach 1 — BFS per building with reach filter (the repo's version, optimal)
+## Approach 1: Per-Building BFS with Reachability Filtering (Reference Implementation, Optimal)
 
 ```kotlin
 class ShortestDistanceFromAllBuildings {
@@ -313,30 +350,33 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example grid.
+**Input:** `grid = [[1,0,2,0,1],[0,0,0,0,0],[0,0,1,0,0]]`.
 
 ```
-Buildings at (0,0), (0,4), (2,2).  BFS 1: distances to (1,1)=2, (1,3)=2, (1,2)=3, (2,1)=3...
-after all three BFSs, the best cell (1,1)?  Known answer: 7 ✓
+Buildings at (0,0), (0,4), and (2,2); obstacle at (0,2).
+BFS 1 from (0,0) (marker  0 -> -1): d(1,1)=2, d(1,2)=3, d(1,3)=4
+BFS 2 from (0,4) (marker -1 -> -2): d(1,1)=4, d(1,2)=3, d(1,3)=2  -> totals: 6, 6, 6
+BFS 3 from (2,2) (marker -2 -> -3): d(1,1)=2, d(1,2)=1, d(1,3)=2  -> totals: 8, 7, 8
+Final scan over cells equal to -3: minimum total distance is 7 at (1,2)
 ```
 
 ## Complexity
 
-**Time.** Buildings × grid:
+**Time.** One BFS per building across the grid (where $B$ is the number of buildings):
 
 $$
 T = O(B \cdot R \cdot C)
 $$
 
-**Space.** Distances:
+**Space.** The distance matrix and BFS queue:
 
 $$
 S = O(R \cdot C)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Walls And Gates** ([17.11](../ch17-advanced-graphs/walls-and-gates.md)) — multi-source BFS distances.
-- **Interview follow-up:** "Why the marker trick?" Unreachable-from-all empties must be excluded; the decrementing marker means a cell is a candidate only if *every* building reached it — filtering happens inside the BFS instead of post-hoc.
+- **Walls And Gates** ([17.11](../ch17-advanced-graphs/walls-and-gates.md)): computes minimum distance to the nearest gate using a single multi-source BFS rather than summing distances across all sources.
+- **Interview follow-up:** "Why use the decrementing marker instead of a separate `reachCount` matrix?" Empty cells unreachable from any single building cannot be optimal candidates. Decrementing the expected cell value after each building filters out unreachable cells during the traversal itself, pruning dead regions early and eliminating the need for a separate visited matrix per BFS.

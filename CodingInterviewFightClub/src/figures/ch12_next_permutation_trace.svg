@@ -1,0 +1,149 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" width="800" height="420" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Next Permutation (Narayana-Pandita): Pivot, Swap, and Suffix Reversal">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #1B1F27; }
+    .paper { fill: #FFFFFF; }
+    .frame { fill: #FFFFFF; stroke: #DCE0E7; stroke-width: 1.2; }
+    .card { fill: #FFFFFF; }
+    .hair { stroke: #DCE0E7; stroke-width: 1.2; fill: none; }
+    .muted { fill: #566070; }
+    .ink { fill: #1B1F27; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #566070; }
+    .c-blue { fill: #E6EFFD; }
+    .m-blue { fill: #C7DBFA; }
+    .a-blue { fill: #1A5FC4; }
+    .t-blue { fill: #1A5FC4; }
+    .w-blue { stroke: #1A5FC4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #1A5FC4; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #1A5FC4; stroke-width: 1.4; }
+    .c-green { fill: #E2F4E7; }
+    .m-green { fill: #BEE5C9; }
+    .a-green { fill: #1B7A3A; }
+    .t-green { fill: #1B7A3A; }
+    .w-green { stroke: #1B7A3A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #1B7A3A; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #1B7A3A; stroke-width: 1.4; }
+    .c-amber { fill: #FFF1D9; }
+    .m-amber { fill: #FFDDA1; }
+    .a-amber { fill: #9A5600; }
+    .t-amber { fill: #9A5600; }
+    .w-amber { stroke: #9A5600; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #9A5600; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #9A5600; stroke-width: 1.4; }
+    .c-red { fill: #FDE8E4; }
+    .m-red { fill: #F8C8BF; }
+    .a-red { fill: #BF3620; }
+    .t-red { fill: #BF3620; }
+    .w-red { stroke: #BF3620; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #BF3620; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #BF3620; stroke-width: 1.4; }
+    .c-purple { fill: #EFE9FC; }
+    .m-purple { fill: #D9CDF8; }
+    .a-purple { fill: #6240C4; }
+    .t-purple { fill: #6240C4; }
+    .w-purple { stroke: #6240C4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #6240C4; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #6240C4; stroke-width: 1.4; }
+    .c-teal { fill: #DDF3F1; }
+    .m-teal { fill: #B3E3DE; }
+    .a-teal { fill: #0E7168; }
+    .t-teal { fill: #0E7168; }
+    .w-teal { stroke: #0E7168; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #0E7168; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #0E7168; stroke-width: 1.4; }
+    .c-gray { fill: #EEF0F4; }
+    .m-gray { fill: #D9DDE5; }
+    .a-gray { fill: #566070; }
+    .t-gray { fill: #566070; }
+    .w-gray { stroke: #566070; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #566070; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #566070; stroke-width: 1.4; }
+    .c-wire { fill: #EEF0F4; }
+    .m-wire { fill: #D9DDE5; }
+    .a-wire { fill: #5B6676; }
+    .t-wire { fill: #5B6676; }
+    .w-wire { stroke: #5B6676; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #5B6676; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #5B6676; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="418" rx="12" />
+  <text class="title" x="28" y="34">Next Permutation (Narayana-Pandita): Pivot, Swap, and Suffix Reversal</text>
+  <text class="sub" x="28" y="54">Advancing [1, 3, 5, 4, 2] to its immediate lexicographic successor [1, 4, 2, 3, 5]</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="small muted" x="213" y="94" text-anchor="middle">i = 0</text>
+  <text class="small muted" x="275" y="94" text-anchor="middle">i = 1</text>
+  <text class="small muted" x="337" y="94" text-anchor="middle">i = 2</text>
+  <text class="small muted" x="399" y="94" text-anchor="middle">i = 3</text>
+  <text class="small muted" x="461" y="94" text-anchor="middle">i = 4</text>
+  <text class="monob" x="28" y="128">1. Find Pivot</text>
+  <rect class="c-gray" x="186" y="104" width="54" height="36" rx="7" />
+  <text class="monob" x="213" y="127" text-anchor="middle">1</text>
+  <rect class="c-amber" x="248" y="104" width="54" height="36" rx="7" />
+  <text class="monob" x="275" y="127" text-anchor="middle">3</text>
+  <rect class="c-blue" x="310" y="104" width="54" height="36" rx="7" />
+  <text class="monob" x="337" y="127" text-anchor="middle">5</text>
+  <rect class="c-blue" x="372" y="104" width="54" height="36" rx="7" />
+  <text class="monob" x="399" y="127" text-anchor="middle">4</text>
+  <rect class="c-blue" x="434" y="104" width="54" height="36" rx="7" />
+  <text class="monob" x="461" y="127" text-anchor="middle">2</text>
+  <text class="small muted" x="514" y="127" font-size="12.9">Rightmost ascent: 3 &lt; 5 (pivot = 1)</text>
+  <text class="monob" x="28" y="198">2. Find Swap</text>
+  <rect class="c-gray" x="186" y="174" width="54" height="36" rx="7" />
+  <text class="monob" x="213" y="197" text-anchor="middle">1</text>
+  <rect class="c-amber" x="248" y="174" width="54" height="36" rx="7" />
+  <text class="monob" x="275" y="197" text-anchor="middle">3</text>
+  <rect class="c-blue" x="310" y="174" width="54" height="36" rx="7" />
+  <text class="monob" x="337" y="197" text-anchor="middle">5</text>
+  <rect class="c-teal" x="372" y="174" width="54" height="36" rx="7" />
+  <text class="monob" x="399" y="197" text-anchor="middle">4</text>
+  <rect class="c-blue" x="434" y="174" width="54" height="36" rx="7" />
+  <text class="monob" x="461" y="197" text-anchor="middle">2</text>
+  <text class="small muted" x="514" y="197" font-size="12.9">Smallest &gt; 3 in suffix: 4 (idx = 3)</text>
+  <text class="monob" x="28" y="268">3. After Swap</text>
+  <rect class="c-gray" x="186" y="244" width="54" height="36" rx="7" />
+  <text class="monob" x="213" y="267" text-anchor="middle">1</text>
+  <rect class="c-green" x="248" y="244" width="54" height="36" rx="7" />
+  <text class="monob" x="275" y="267" text-anchor="middle">4</text>
+  <rect class="c-purple" x="310" y="244" width="54" height="36" rx="7" />
+  <text class="monob" x="337" y="267" text-anchor="middle">5</text>
+  <rect class="c-purple" x="372" y="244" width="54" height="36" rx="7" />
+  <text class="monob" x="399" y="267" text-anchor="middle">3</text>
+  <rect class="c-purple" x="434" y="244" width="54" height="36" rx="7" />
+  <text class="monob" x="461" y="267" text-anchor="middle">2</text>
+  <text class="small muted" x="514" y="267" font-size="12.2">Suffix [5, 3, 2] stays non-increasing</text>
+  <text class="monob" x="28" y="338">4. Reverse</text>
+  <rect class="c-gray" x="186" y="314" width="54" height="36" rx="7" />
+  <text class="monob" x="213" y="337" text-anchor="middle">1</text>
+  <rect class="c-green" x="248" y="314" width="54" height="36" rx="7" />
+  <text class="monob" x="275" y="337" text-anchor="middle">4</text>
+  <rect class="c-green" x="310" y="314" width="54" height="36" rx="7" />
+  <text class="monob" x="337" y="337" text-anchor="middle">2</text>
+  <rect class="c-green" x="372" y="314" width="54" height="36" rx="7" />
+  <text class="monob" x="399" y="337" text-anchor="middle">3</text>
+  <rect class="c-green" x="434" y="314" width="54" height="36" rx="7" />
+  <text class="monob" x="461" y="337" text-anchor="middle">5</text>
+  <text class="small muted" x="514" y="337" font-size="12.9">Reverse suffix -&gt; minimal [2, 3, 5]</text>
+  <line x1="275.0" y1="210.0" x2="392.7" y2="242.3" class="w-teal" stroke-width="1.8" />
+  <polygon points="399.0,244.0 389.9,245.2 393.1,242.4 391.7,238.3" class="a-teal" />
+  <line x1="399.0" y1="210.0" x2="281.3" y2="242.3" class="w-amber" stroke-width="1.8" />
+  <polygon points="275.0,244.0 282.3,238.3 280.9,242.4 284.1,245.2" class="a-amber" />
+  <line x1="399.0" y1="280.0" x2="399.0" y2="307.5" class="w-purple" stroke-width="1.8" />
+  <polygon points="399.0,314.0 395.4,305.5 399.0,307.9 402.6,305.5" class="a-purple" />
+  <rect class="c-gray" x="28" y="368" width="744" height="36" rx="8" />
+  <text class="mono muted" x="44" y="391" font-size="11.5">O(n) time, O(1) space: reversing the non-increasing suffix sorts it in linear time without O(n log n) sort.</text>
+</svg>

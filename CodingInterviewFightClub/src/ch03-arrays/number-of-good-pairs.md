@@ -1,13 +1,13 @@
 # 3.45 Number Of Good Pairs
 
-> **Source**: [`src/main/kotlin/array/hashtable/NumberOfGoodPairs.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/hashtable/NumberOfGoodPairs.kt)
-> **Pattern**: running-frequency sum · **Core page**
+> **Source:** [`src/main/kotlin/array/hashtable/NumberOfGoodPairs.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/hashtable/NumberOfGoodPairs.kt)
+> **Pattern:** running-frequency sum · **Core page**
 
 ## The Problem
 
-Count `(i, j)` with `i < j` and `nums[i] == nums[j]`.
+Given an integer array `nums`, count the number of index pairs `(i, j)` such that `i < j` and `nums[i] == nums[j]`.
 
-- Constraints: n ≤ 100.
+- Constraints: $1 \le n \le 100$.
 
 ## Examples
 
@@ -15,7 +15,48 @@ Count `(i, j)` with `i < j` and `nums[i] == nums[j]`.
 Input:  nums = [1,2,3,1,1,3]   -> Output: 4
 ```
 
-## Intuition — each new occurrence pairs with every previous one
+<figure>
+<img src="../figures/ch03_number_of_good_pairs.svg" alt="Number of Good Pairs diagram"/>
+</figure>
+
+## Intuition: Accumulating Pairs Incrementally
+
+A brute-force enumeration checks every ordered pair of indices $(i, j)$ with $0 \le i < j < n$ and increments a counter whenever `nums[i] == nums[j]`. That nested loop examines $\binom{n}{2} = \frac{n(n - 1)}{2}$ pairs, resulting in $O(n^2)$ time.
+
+The quadratic bound is unnecessary because the identity of an index $i$ does not matter once its value $v = \text{nums}[i]$ is known. If a value $v$ occurs $f_v$ times across the entire array, those $f_v$ occurrences form exactly $\binom{f_v}{2} = \frac{f_v(f_v - 1)}{2}$ valid pairs $(i, j)$ with $i < j$. By the triangular-number identity,
+
+$$
+\binom{f_v}{2} = \sum_{k = 0}^{f_v - 1} k = 0 + 1 + 2 + \dots + (f_v - 1).
+$$
+
+This decomposition converts the two-pass frequency formula into a single left-to-right pass. When the scan arrives at index $j$ with value $v = \text{nums}[j]$, the frequency table `counts[v]` holds the exact number of prior indices $i < j$ that satisfy `nums[i] == v`. Every such prior index forms one new valid pair with $j$. Adding `counts[v]` to `goodPairs` and then incrementing `counts[v]` by one accumulates the exact sum $\sum_{k=0}^{f_v - 1} k$ for every distinct value $v$ simultaneously in $O(n)$ expected time.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Before processing <code>nums[j]</code>, <code>counts[v]</code> equals the number of prior indices <code>i &lt; j</code> with <code>nums[i] == v</code>. Adding <code>counts[nums[j]]</code> to the running total before incrementing <code>counts[nums[j]]</code> counts every valid pair <code>(i, j)</code> exactly once at its right endpoint <code>j</code>.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The order of the two updates inside the loop is strict: <code>goodPairs += count</code> must precede <code>counts[num] = count + 1</code>. Reversing those two statements would pair each element with itself, overcounting the result by <code>n</code>. For inputs with all distinct elements (or length 1), <code>count</code> is always <code>0</code> before each update and the function returns <code>0</code>.
+
+</div>
+
+The table below traces `nums = [1, 2, 3, 1, 1, 3]` step by step:
+
+| Index `j` | `num = nums[j]` | Prior `counts[num]` | New Pairs Formed | `goodPairs` (after) | `counts` Map (after) |
+| :---: | :---: | :---: | :---: | :---: | :--- |
+| `0` | `1` | `0` | none | `0` | `{1: 1}` |
+| `1` | `2` | `0` | none | `0` | `{1: 1, 2: 1}` |
+| `2` | `3` | `0` | none | `0` | `{1: 1, 2: 1, 3: 1}` |
+| `3` | `1` | `1` | `(0, 3)` | `1` | `{1: 2, 2: 1, 3: 1}` |
+| `4` | `1` | `2` | `(0, 4), (3, 4)` | `3` | `{1: 3, 2: 1, 3: 1}` |
+| `5` | `3` | `1` | `(2, 5)` | `4` | `{1: 3, 2: 1, 3: 2}` |
+
+The single-pass accumulation implements this recurrence directly:
 
 ```kotlin
 var goodPairs = 0
@@ -28,7 +69,7 @@ for (num in nums) {
 }
 ```
 
-## Approach 1 — Running-frequency sum (the repo's version, optimal)
+## Approach 1: Running-Frequency Sum (Optimal)
 
 ```kotlin
 class NumberOfGoodPairs {
@@ -131,7 +172,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1,2,3,1,1,3]`.
 
@@ -143,18 +184,18 @@ Output: 1+2+1 = 4 ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One linear pass with $O(1)$ expected hash table operations per element:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The counts:
+**Space.** The hash table stores at most $n$ distinct keys:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why is the running sum exact?" Each occurrence of value v creates pairs with every prior v — adding the current count each time totals exactly C(freq, 2) without computing combinations.
+- **Interview follow-up:** "Why does the running sum produce the exact pair count?" If a value $v$ appears $f$ times, the $k$-th occurrence ($0$-indexed) adds $k$ to the total. Summing $0 + 1 + \dots + (f - 1)$ yields $\binom{f}{2} = \frac{f(f - 1)}{2}$ in a single pass without a separate combinatorial step.

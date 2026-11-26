@@ -1,30 +1,51 @@
-# 14.0 Pattern Primer — Sort as Preprocessing
+# 14.0 Pattern Primer: Sorting as Preprocessing
 
-**Sorting is never the goal** — it's the preprocessing that makes a problem's structure visible. After sorting, three things become cheap:
+Sorting is rarely the final objective; rather, it acts as a preprocessing step that exposes latent structure in the input. Once an array is ordered, three properties become immediately accessible:
 
-1. **Adjacency** — "next in order" is `arr[i+1]` (the interval family from [11.3](../ch11-greedy/meeting-rooms.md), H-Index).
-2. **Extremes** — min/max are at the ends (kth-largest, top-k).
-3. **Ordered sequences** — LIS-style structure emerges on a sorted axis (Russian Doll Envelopes).
+1. **Adjacency:** The next element in sorted order resides at `arr[i + 1]`, enabling linear scans over intervals (as in [11.3](../ch11-greedy/meeting-rooms.md)) and citation thresholds (as in [14.5](h-index.md)).
+2. **Extremes:** Minimum, maximum, and order-statistic elements occupy known boundary indices, simplifying $k$-th largest and top-$k$ queries.
+3. **Ordered subsequences:** Monotonic subsequence structure emerges along a sorted primary axis, as in [Russian Doll Envelopes](russian-doll-envelopes.md).
 
-And once you've sorted, the follow-up scan is usually $O(n)$ — so the sort *is* the complexity. Comparison sorts cost $O(n \log n)$; that's the floor for any "reorder by a rule" problem.
+<figure>
+<img src="../figures/ch14_pattern_primer.svg" alt="Pattern Primer diagram"/>
+</figure>
 
-## The two engines of this chapter
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Merge sort** ([14.1](merge-sort.md)) — the *divide-and-conquer* workhorse: split, sort each half, merge two sorted halves. It's the template for "inversion count", "merge k sorted", and external sorts, and its recursion tree is the proof that comparison sorting can't beat $O(n \log n)$.
+Sorting converts global relational queries into local scans. When a post-sort pass runs in $O(n)$ time, the comparison sort establishes the overall $\Theta(n \log n)$ complexity bound unless bounded keys permit non-comparison counting or selection suffices in place of a full ordering.
 
-**Quickselect** ([14.2](kth-largest-element.md), [14.3](k-closest-points-to-origin.md), [14.7](top-k-frequent-elements-quickselect.md)) — quicksort's partition *without* sorting the whole array:
+</div>
 
-> Partition around a random pivot; if the pivot lands on the k-th position, you're done; else recurse (or loop) into only the side that contains k.
+After sorting, the subsequent pass typically executes in $O(n)$ time, so the sort itself dominates the asymptotic cost. General comparison-based sorting requires $\Omega(n \log n)$ comparisons in the worst case, establishing a lower bound for any algorithm that relies exclusively on pairwise ordering comparisons.
 
-Average $O(n)$ — better than sorting ($O(n \log n)$) whenever you need "the k-th something", not the full order. The heap answer ([Chapter 7](../ch07-heaps/index.md)) is $O(n \log k)$; quickselect is $O(n)$ average but $O(n^2)$ worst. The interview contrast: *heap = guaranteed worst case, quickselect = better average, no extra space.*
+## Pattern Selection Guide
 
-## Custom comparators
+| Problem Structure | Primary Mechanism | Expected / Worst Time | Representative Pages |
+|---|---|---|---|
+| Full stable ordering or inversion counting | Divide-and-conquer merge sort | $\Theta(n \log n)$ / $\Theta(n \log n)$ | [14.1](merge-sort.md), [14.9](count-of-smaller-numbers-after-self.md) |
+| $k$-th order statistic or unordered top-$k$ | Randomized quickselect (one-sided partition) | $O(n)$ / $O(n^2)$ | [14.2](kth-largest-element.md), [14.3](k-closest-points-to-origin.md), [14.7](top-k-frequent-elements-quickselect.md) |
+| Three-valued domain in one pass | Dutch National Flag three-way partition | $O(n)$ / $O(n)$ | [14.8](sort-colors.md) |
+| Global optimality under pairwise exchange | Transitive custom comparator + sort | $O(n \log n)$ / $O(n \log n)$ | [14.4](largest-number.md), [14.6](russian-doll-envelopes.md) |
+| Dynamic prefix/range aggregates or 2-D spatial queries | Fenwick tree, segment tree, or kd-tree | $O(\log n)$ per op | [14.8](segment-tree-and-fenwick.md), [14.10](kd-tree.md) |
 
-The "sorted" of a problem is often *not* natural order. [Largest Number](largest-number.md) sorts by `"ab" vs "ba"` string concatenation; [Russian Doll Envelopes](russian-doll-envelopes.md) sorts by width *ascending* and height *descending* — a deliberate comparator that turns the 2-D nesting problem into 1-D LIS. The reflex: **ask "what order makes the answer visible?", then write the comparator that produces it.** The comparator is the problem statement translated into a boolean.
+## Primary Algorithmic Engines
 
-## Complexity intuition
+**Merge sort** ([14.1](merge-sort.md)) exemplifies divide-and-conquer: partition the array into two halves, recursively sort each half, and merge the two sorted sequences. Its structure generalizes directly to inversion counting, $k$-way merging, and external sorting, and its recursion tree illustrates the $\Theta(n \log n)$ cost of balanced divide-and-conquer.
 
-- Comparison sorts: $\Theta(n \log n)$ — and that's a *lower bound*, not a choice.
-- Quickselect: $O(n)$ average, $O(n^2)$ worst (bad pivots); the randomization is what makes the average hold.
-- Post-sort scans: $O(n)$ — never the bottleneck after the sort.
-- Counting/bucket sorts: $O(n + \text{range})$ — when the *values* are bounded (the H-Index counting variant), they beat comparison sorts. Mentioning the non-comparison alternative is the depth signal.
+**Quickselect** ([14.2](kth-largest-element.md), [14.3](k-closest-points-to-origin.md), [14.7](top-k-frequent-elements-quickselect.md)) applies quicksort's partitioning procedure without sorting the entire array:
+
+> Partition the active range around a uniformly random pivot. If the pivot lands at the target index $k$, terminate; otherwise, restrict the search to the single side containing $k$.
+
+Quickselect runs in $O(n)$ expected time, improving upon $O(n \log n)$ full sorting whenever the task requires only the $k$-th order statistic or an unordered top-$k$ prefix. Compared with the heap-based approach in [Chapter 7](../ch07-heaps/index.md) ($O(n \log k)$ worst-case time, $O(k)$ auxiliary space), randomized quickselect trades a worst-case $O(n^2)$ bound for $O(n)$ expected time and $O(1)$ auxiliary space.
+
+## Custom Comparators
+
+In many problems, the required ordering differs from natural numeric or lexicographic order. [Largest Number](largest-number.md) orders strings by comparing concatenations `a + b` against `b + a`. [Russian Doll Envelopes](russian-doll-envelopes.md) orders pairs by width ascending and height descending on ties, reducing two-dimensional strict nesting to one-dimensional longest increasing subsequence (LIS). Identifying the ordering that exposes the answer reduces the problem to specifying a transitive comparator predicate.
+
+## Complexity Summary
+
+- **Comparison sorts:** $\Theta(n \log n)$ time, matching the information-theoretic lower bound for comparison-based models.
+- **Randomized quickselect:** $O(n)$ expected time and $O(n^2)$ worst-case time; random pivot selection prevents deterministic adversarial inputs from triggering quadratic partitions.
+- **Post-sort linear scans:** $O(n)$ time, asymptotically dominated by an $O(n \log n)$ sort.
+- **Counting and bucket sorts:** $O(n + \text{range})$ time. When keys lie within a bounded integer domain (such as the bounded citation variant of H-Index), non-comparison sorting bypasses the $\Omega(n \log n)$ comparison lower bound.

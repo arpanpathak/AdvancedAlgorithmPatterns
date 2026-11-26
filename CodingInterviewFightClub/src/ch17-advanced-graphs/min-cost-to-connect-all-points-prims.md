@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `points[i] = [x, y]`, return the **minimum cost** to connect all points with edges whose weight is the **Manhattan distance** between the endpoints.
+Given an array of planar coordinates `points[i] = [x, y]`, return the **minimum total cost** required to connect all points into a single spanning tree, where the weight of the edge between any two points is their **Manhattan distance** $|x_i - x_j| + |y_i - y_j|$.
 
-- Constraints: $1 \le n \le 1000$; coordinates fit in `Int`.
+- Constraints: $1 \le n \le 1000$; coordinates fit within 32-bit signed integers.
 
 ## Examples
 
@@ -16,24 +16,54 @@ Input:  points = [[0,0],[2,2],[3,10],[5,2],[7,0]]
 Output: 20    (the MST weight — see [6.6](../ch06-graphs/min-cost-to-connect-all-points.md) for the Kruskal trace)
 ```
 
-## Intuition — grow one tree by always taking the cheapest frontier edge
+<figure>
+<img src="../figures/ch17_min_cost_to_connect_all_points_prims.svg" alt="Min Cost To Connect All Points (Prim's) diagram"/>
+</figure>
 
-The complete graph here has $n(n-1)/2$ edges — materializing them all is wasteful. **Prim's algorithm** grows a tree from node 0:
+## Intuition: Growing a Single Tree via the Cut Property
 
-1. Push `(0, 0)` into a min-heap (the seed edge).
-2. Pop the cheapest edge `(dest, weight)`; if `dest` is already in the tree, skip; otherwise add it to the tree, add `weight` to the cost, and push edges from `dest` to *every* not-yet-in-tree point (with Manhattan distances computed on the fly).
+### Why the Baseline Fails
 
-The heap holds the **frontier** — every edge crossing the cut between "in the tree" and "outside". The cheapest crossing edge is always popped next, which is exactly the **cut property** ([17.0](pattern-primer.md)): an MST always contains the cheapest edge crossing any cut, so greedily taking the cheapest frontier edge is optimal.
+Because every pair of points can be connected, the underlying graph is complete with $n(n - 1)/2$ edges. Materializing and sorting all $O(n^2)$ edges upfront for Kruskal's algorithm ([6.6](../ch06-graphs/min-cost-to-connect-all-points.md)) allocates roughly $500{,}000$ edge objects at $n = 1000$ before the first union even executes.
 
-**Why compute distances on the fly instead of an edge list?** The points are complete (every pair is an edge); a heap of frontier edges with lazy distance computation costs $O(n^2 \log n)$ and no edge list — ideal for dense graphs, which is why the repo labels it "Better for Dense Graph".
+### The Structural Invariant
 
-**The `notVisited.remove(dest)` check** is the "already in the tree?" test: `remove` returns `true` only if the node was still outside, so stale heap entries (a node pushed twice) are skipped automatically — the lazy-deletion pattern from [7.1](../ch07-heaps/top-k-frequent-elements.md)'s cousins.
+**Prim's algorithm** avoids building a global edge list by growing a single spanning tree $T$ from vertex `0` via the **cut property** ([17.0](pattern-primer.md)): for any partition $(T, V \setminus T)$ of the vertices, the lightest edge crossing the cut belongs to some minimum spanning tree.
 
-## Approach 1 — Kruskal + Union-Find (see [6.6](../ch06-graphs/min-cost-to-connect-all-points.md))
+1. Seed a min-heap with `(dest = 0, weight = 0)`.
+2. Extract the minimum-weight entry `(dest, weight)`. If `dest` is already in $T$ (`!notVisited.remove(dest)`), discard the stale entry; otherwise add `weight` to `totalCost` and push on-demand Manhattan distances `(neighbour, dist(dest, neighbour))` for all remaining vertices in `notVisited`.
 
-Sort all edges and union components: $O(E \log E)$ — better for *sparse* graphs; needs the full edge list.
+Lazy deletion via `notVisited.remove(dest)` discards outdated heap entries in $O(1)$ expected time upon extraction (mirroring [7.1](../ch07-heaps/top-k-frequent-elements.md)).
 
-## Approach 2 — Prim's with a frontier heap (the repo's version, optimal for dense)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Computing Manhattan distances lazily as each vertex joins the tree avoids materializing an explicit adjacency list. Stopping the loop as soon as `notVisited.isEmpty()` terminates immediately once all $n$ vertices are connected, ignoring any leftover stale entries in the heap.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Do not mark a vertex as visited when *pushing* it into the min-heap; mark it only when *popping* it. A vertex may be pushed multiple times with progressively smaller edge weights from later tree vertices, and only the first (lightest) popped copy establishes its true MST edge.
+
+</div>
+
+### Intermediate State Progression (`points = [[0,0], [2,2], [3,10], [5,2], [7,0]]`)
+
+| Step | Popped `(dest, weight)` | Action | Added to `totalCost` | `notVisited` Remaining |
+|------|-------------------------|--------|----------------------|------------------------|
+| 1 | `(0, 0)` | accept point `0` `[0,0]` | `0` | `{1, 2, 3, 4}` |
+| 2 | `(1, 4)` | accept point `1` `[2,2]` (`d(0,1)=4`) | `4` | `{2, 3, 4}` |
+| 3 | `(3, 3)` | accept point `3` `[5,2]` (`d(1,3)=3`) | `7` | `{2, 4}` |
+| 4 | `(4, 4)` | accept point `4` `[7,0]` (`d(3,4)=4`) | `11` | `{2}` |
+| 5 | `(2, 9)` | accept point `2` `[3,10]` (`d(1,2)=9`) | `20` | `{}` (halt) |
+
+## Approach 1: Kruskal's Algorithm with Union-Find
+
+As detailed in [6.6](../ch06-graphs/min-cost-to-connect-all-points.md), sorting all edges and uniting components with Disjoint Set Union runs in $O(E \log E)$ time. This approach is preferable for sparse graphs but requires materializing the entire edge list on complete graphs.
+
+## Approach 2: Prim's Algorithm with a Frontier Min-Heap (Optimal for Dense Graphs)
 
 ```kotlin
 import java.util.*
@@ -221,17 +251,17 @@ pop (9,2): add 2.  total=20.  (no remaining nodes to push)
 remaining empty -> stop.  Output: 20 ✓
 ```
 
-The heap's frontier discipline in action: after adding 4, the stale entries `(7,3)` and `(7,4)` surface and are skipped by the `remove` check — the same lazy-deletion pattern as the heap chapters. Every added edge was the cheapest *crossing* the current tree, which is the cut property — so the greedy is an MST.
+This trace illustrates the frontier discipline of the priority queue: after vertex 4 joins the tree, the stale entries `(7, 3)` and `(7, 4)` rise to the top of the heap and are immediately discarded by the `remove` check. Every accepted edge is the minimum-weight edge crossing the active cut, satisfying the cut property and ensuring that the resulting spanning tree is minimum.
 
 ## Complexity
 
-**Time.** Each of n nodes pushes up to n edges:
+**Time.** Each of the $n$ vertices inserts up to $O(n)$ frontier edges into the min-heap:
 
 $$
 T(n) = O(n^2 \log n)
 $$
 
-**Space.** The frontier heap:
+**Space.** Storing the frontier entries in the priority queue requires quadratic space in the worst case:
 
 $$
 S(n) = O(n^2)
@@ -239,6 +269,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Kruskal's version** ([6.6](../ch06-graphs/min-cost-to-connect-all-points.md)) — edge-sorted + Union-Find: $O(E \log E)$, better for sparse graphs. The two pages side by side are the MST family complete.
-- **Dense Prim ($O(n^2)$)** — without a heap: track the cheapest edge to the tree per node, scanning each round; the classic dense-graph alternative.
-- **Interview follow-up:** "Why is the heap version 'better for dense graphs' as the repo says?" With all $n^2$ edges implicit (Manhattan distances computed on demand), there's no edge list to sort — the frontier heap touches only the edges it needs. Kruskal's edge sort would materialize and sort $O(n^2)$ edges; Prim's lazy heap amortizes them across the growth.
+- **Kruskal's algorithm** ([6.6](../ch06-graphs/min-cost-to-connect-all-points.md)): sorts edges globally and merges components with Union-Find in $O(E \log E)$ time, making it advantageous for sparse graphs. Together, the two implementations cover both ends of the MST density spectrum.
+- **Dense Prim without a heap ($O(n^2)$):** maintains a `minDist` array recording the shortest edge from each outside vertex to the current tree and selects the minimum via a linear scan per iteration, eliminating the logarithmic heap factor on complete graphs.
+- **Interview follow-up:** When asked why Prim's algorithm is preferable for dense graphs with implicit weights, explain that because all $n(n-1)/2$ Manhattan distances are computed on demand, there is no upfront edge list to allocate or sort. Whereas Kruskal's algorithm must materialize and sort $O(n^2)$ edges before selecting the first tree edge, Prim's algorithm computes distances incrementally and terminates as soon as all $n$ vertices enter the tree.

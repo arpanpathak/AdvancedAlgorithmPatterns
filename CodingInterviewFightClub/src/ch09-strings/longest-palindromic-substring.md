@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given a string `s`, return the **longest palindromic substring** in `s` (if several, any one).
+Given a string `s`, return the **longest palindromic substring** in `s`. If multiple substrings share the maximum length, any one of them is a valid answer.
 
 - Constraints: $1 \le n \le 1000$; printable ASCII characters.
 
@@ -17,26 +17,56 @@ Input:  s = "cbbd"     -> Output: "bb"
 Input:  s = "a"        -> Output: "a"
 ```
 
-## Intuition — every palindrome has a center
+<figure>
+<img src="../figures/ch09_longest_palindromic_substring.svg" alt="Longest Palindromic Substring diagram"/>
+</figure>
 
-Every palindrome is *symmetric around a center* — and there are exactly **$2n - 1$** possible centers in a string of length $n$:
+## Intuition: Every Palindrome Has a Center
 
-- the $n$ **characters** (odd-length palindromes: `"aba"` centered at `'b'`);
-- the $n - 1$ **gaps** between characters (even-length palindromes: `"abba"` centered between the two `b`s).
+Enumerating every substring `s[l..r]` and checking whether it reads the same forward and backward evaluates $\binom{n + 1}{2} = \Theta(n^2)$ intervals at $O(n)$ verification cost each, requiring $\Theta(n^3)$ time (up to $10^9$ character comparisons when $n = 1000$). A two-dimensional dynamic programming table `pal[l][r]` removes the repeated verification pass by reusing inner intervals in $O(n^2)$ time, but it allocates $\Theta(n^2)$ memory (one million boolean entries at $n = 1000$) to store subproblems that are inspected only once.
 
-For each center, **expand outward** while the mirrored characters match; the expanded length is the palindrome at that center. Take the max over all centers.
+Exploiting reflectional symmetry removes both the cubic verification cost and the quadratic memory footprint. Every palindromic substring is symmetric about a unique center, and a string of length $n$ contains exactly $2n - 1$ candidate centers:
 
-**Why is this $O(n^2)$ acceptable?** $n \le 1000$ means $2n \approx 2000$ centers, each expanding at most $n$ steps → about $2 \times 10^6$ character comparisons — instant. The DP alternative is also $O(n^2)$ time but needs $O(n^2)$ memory; expansion is $O(1)$ memory. At $n = 1000$ the memory difference is the deciding factor between the two.
+- the $n$ single-character centers `(i, i)` for odd-length palindromes (such as `"aba"` centered at `'b'`);
+- the $n - 1$ inter-character gap centers `(i, i + 1)` for even-length palindromes (such as `"abba"` centered between the two `'b'` characters).
 
-**Why not try every substring and check?** That's $O(n^3)$ (choose start/end, verify). The center formulation removes the "verify" factor: expanding *from* the center verifies while building.
+Starting at each center and decrementing `l` while incrementing `r` as long as `s[l] == s[r]` verifies symmetry incrementally: if `s[l..r]` fails to match, no wider substring sharing that center can be a palindrome, so the expansion terminates immediately.
 
-The repo's `start = i - (len - 1) / 2` bookkeeping deserves attention: it converts the palindrome *length* back into the substring's *start index* — the one fiddly arithmetic on this page.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — DP table (palindrome[i][j])
+Expanding outward from each of the $2n - 1$ centers validates palindromic symmetry incrementally in $O(n^2)$ total time while requiring only $O(1)$ auxiliary space, matching the time bound of two-dimensional dynamic programming without allocating an $n \times n$ table.
 
-`pal[i][j] = (s[i] == s[j]) && (j - i < 2 || pal[i+1][j-1])`, tracking the longest `true` span: $O(n^2)$ time **and** $O(n^2)$ space. The classic alternative; expansion beats it on memory with identical time.
+</div>
 
-## Approach 2 — Expand around every center (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Warning</span>
+
+When the `while` loop exits, `l` and `r` sit one position outside the maximal palindrome, so the valid substring spans `[l + 1 .. r - 1]` with length `r - l - 1` (not `r - l + 1`). When converting `(i, len)` back to the starting index, `start = i - (len - 1) / 2` handles both odd and even lengths uniformly; using `i - len / 2` shifts even-length palindromes one position too far left.
+
+</div>
+
+Tracing `s = "babad"` across every index `i` shows both odd `(i, i)` and even `(i, i + 1)` expansions and the resulting `start` calculation:
+
+| Center Index `i` | `s[i]` | Odd Expansion `(i, i)` | Even Expansion `(i, i + 1)` | Best `len` at `i` | Updated `(start, maxLength)` | Best Substring |
+|---|---|---|---|---|---|---|
+| `0` | `'b'` | `"b"` (`len1 = 1`) | `""` (`len2 = 0`) | `1` | `(0, 1)` | `"b"` |
+| `1` | `'a'` | `"bab"` (`len1 = 3`) | `""` (`len2 = 0`) | `3` | `start = 1 - 1 = 0`, `maxLength = 3` | `"bab"` |
+| `2` | `'b'` | `"aba"` (`len1 = 3`) | `""` (`len2 = 0`) | `3` | Unchanged (`3` is not `> 3`) | `"bab"` |
+| `3` | `'a'` | `"a"` (`len1 = 1`) | `""` (`len2 = 0`) | `1` | Unchanged | `"bab"` |
+| `4` | `'d'` | `"d"` (`len1 = 1`) | Out of bounds (`0`) | `1` | Unchanged | `"bab"` |
+
+<figure>
+<img src="../figures/ch09_longest_palindromic_substring_trace.svg" alt="Longest Palindromic Substring Center Expansion Trace"/>
+</figure>
+
+Because the algorithm retains only two integers (`start` and `maxLength`) during the scan and slices `s` once at termination, it achieves zero intermediate substring allocations during expansion.
+
+## Approach 1: Dynamic Programming Table
+
+Defining `pal[i][j] = (s[i] == s[j]) && (j - i < 2 || pal[i + 1][j - 1])` and tracking the longest `true` interval achieves $O(n^2)$ time and $O(n^2)$ space. Center expansion matches this time complexity while reducing auxiliary space to $O(1)$.
+
+## Approach 2: Expand Around Every Center (Optimal)
 
 ```kotlin
 class LongestPalidnromicSubstring {
@@ -169,21 +199,21 @@ impl Solution {
     /// @return  a longest palindromic substring
     pub fn longest_palindrome(s: String) -> String {
         let bytes = s.as_bytes();
-        let mut start = 0usize;
-        let mut max_len = 0usize;
-
-        fn expand(bytes: &[u8], mut l: isize, mut r: isize) -> (usize, usize) {
+        let expand = |mut l: isize, mut r: isize| -> (usize, usize) {
             while l >= 0 && (r as usize) < bytes.len() && bytes[l as usize] == bytes[r as usize] {
                 l -= 1;
                 r += 1;
             }
-            (l as usize + 1, (r - l - 1) as usize)      // (start, length)
-        }
+            ((l + 1) as usize, (r - l - 1) as usize)
+        };
 
-        for i in 0..bytes.len() {
-            for (l, len) in [expand(bytes, i as isize, i as isize),
-                             expand(bytes, i as isize, i as isize + 1)] {
-                if len > max_len { max_len = len; start = l; }
+        let (mut start, mut max_len) = (0, 0);
+        for i in 0..bytes.len() as isize {
+            for (l, len) in [expand(i, i), expand(i, i + 1)] {
+                if len > max_len {
+                    start = l;
+                    max_len = len;
+                }
             }
         }
         s[start..start + max_len].to_string()
@@ -191,7 +221,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "babad"`.
 
@@ -211,26 +241,26 @@ i=4 'd': odd:  len 1. even: out of bounds -> 0.
 Answer: s[0..3] = "bab" ✓   (the mirror-symmetric "aba" centered at i=2 is equally valid)
 ```
 
-The bookkeeping line `start = i - (len-1)/2`: at `i=1` with `len=3`, the palindrome `"bab"` spans `0..2` — and `1 - 1 = 0` recovers that start. For an even palindrome (`len=4`, center between `i=2` and `i=3`), `i - (4-1)/2 = 2 - 1 = 1` also lands correctly. The integer division is doing exactly the "half-length left of center" arithmetic.
+For the start-index calculation `start = i - (len - 1) / 2`: at `i = 1` with `len = 3`, the palindrome `"bab"` spans indices `0..2`, and `1 - (3 - 1) / 2 = 0` recovers the start index. For an even-length palindrome (`len = 4`, centered between `i = 2` and `i = 3`), `2 - (4 - 1) / 2 = 1` likewise computes the exact starting index via integer division.
 
 ## Complexity
 
-**Time.** $2n - 1$ centers, each expanding at most $n$ steps:
+**Time.** There are $2n - 1$ centers, each expanding at most $n$ steps:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** No auxiliary structures beyond the answer:
+**Space.** Constant auxiliary space beyond the returned substring:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Manacher's Algorithm** — the linear-time palindrome finder ($O(n)$); interviews rarely demand it, but naming it as the asymptotically-faster cousin of this page is a strong signal.
-- **Longest Palindromic Subsequence** (`src/main/kotlin/string/dynamic_programming/LongestPalindromicSubsequence.kt`) — the *subsequence* version (deletions allowed) is a real DP: this page's "contiguous + symmetric" becomes "select a palindromic subset".
-- **Palindrome Partitioning II** (`src/main/kotlin/string/dynamic_programming/PalindromePartitioning_II.kt`) — uses the same "is `s[i..j]` a palindrome?" facts, precomputed by expansion, then a separate DP for the minimum cuts.
-- **Valid Palindrome / Valid Palindrome II** (`src/main/kotlin/string/ValidPalindrome.kt`, `ValidPalindrome_II.kt`) — the *checking* direction of the same symmetry idea, with two pointers from the ends.
-- **Interview follow-up:** "Why not try all $n^2$ substrings?" Verifying each is $O(n)$ → $O(n^3)$. Expansion verifies *while* growing from the center, so the total work is the sum of the $2n-1$ expansions — $O(n^2)$ — with $O(1)$ memory, beating the DP table on space.
+- **Manacher's Algorithm:** finds the longest palindromic substring in $O(n)$ linear time by reusing previously computed palindrome radii through mirror symmetry.
+- **Longest Palindromic Subsequence** ([`src/main/kotlin/string/dynamic_programming/LongestPalindromicSubsequence.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/dynamic_programming/LongestPalindromicSubsequence.kt)): relaxes the contiguity requirement to subsequences, which is solved via two-dimensional dynamic programming.
+- **Palindrome Partitioning II** ([`src/main/kotlin/string/dynamic_programming/PalindromePartitioning_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/dynamic_programming/PalindromePartitioning_II.kt)): precomputes palindrome intervals and applies dynamic programming to find the minimum number of cuts.
+- **Valid Palindrome and Valid Palindrome II** ([`src/main/kotlin/string/ValidPalindrome.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/ValidPalindrome.kt), `ValidPalindrome_II.kt`): verify palindromic symmetry inward from both ends using two pointers.
+- **Interview follow-up:** "Why not enumerate all $n^2$ substrings?" Checking each substring independently takes $O(n)$ time, resulting in $O(n^3)$ overall. Center expansion verifies symmetry during expansion, reducing total time to $O(n^2)$ while using $O(1)$ auxiliary space.

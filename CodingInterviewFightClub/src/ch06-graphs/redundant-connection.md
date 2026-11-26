@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `edges` of an undirected graph that was a tree plus **one extra edge**, return that redundant edge (the one that creates the cycle; return the last such edge in the input order).
+Given `edges` of an undirected graph formed by adding one extra edge to a tree on $n$ vertices, return the redundant edge that creates a cycle. If multiple edges could be removed to restore a tree, return the edge that appears last in the input order.
 
-- Constraints: $3 \le n \le 1000$; edges form a tree + one extra.
+- Constraints: $3 \le n \le 1000$; edges form a tree plus one extra edge.
 
 ## Examples
 
@@ -16,9 +16,47 @@ Input:  edges = [[1,2],[1,3],[2,3]]   -> Output: [2,3]
 Input:  edges = [[1,2],[2,3],[3,4],[1,4],[1,5]]   -> Output: [1,4]
 ```
 
-## Intuition — the redundant edge is the first one that *joins two already-connected nodes*
+<figure>
+<img src="../figures/ch06_redundant_connection.svg" alt="Redundant Connection diagram"/>
+</figure>
 
-A tree plus one edge has exactly one cycle; the extra edge is precisely the one whose endpoints are **already connected through earlier edges**. Union-Find answers "already connected?" in near-O(1):
+## Intuition: The Redundant Edge Joins Two Already-Connected Vertices
+
+### Why Baseline Approaches Fail
+
+Testing each incoming edge `(u, v)` by running a depth-first search (DFS) or breadth-first search (BFS) over the previously inserted edges to check whether `u` and `v` are already connected requires $O(n)$ traversal per edge, resulting in $O(n^2)$ total time. Alternatively, building the full adjacency list, locating the cycle via DFS, and scanning the input edges in reverse order to pick the last cycle edge achieves $O(n)$ time, but introduces graph-construction overhead, parent tracking, and explicit cycle reconstruction.
+
+### Structural Invariant
+
+A tree on $n$ vertices has $n - 1$ edges and zero cycles. Adding one extra edge creates a connected graph with $n$ edges and exactly one simple cycle $C$. When edges are processed sequentially in input order, each edge either merges two disjoint connected components (reducing the component count by $1$) or connects two vertices that already belong to the same component. Because the graph contains only one cycle $C$, the unique edge whose endpoints already share a connected component is simultaneously the first edge that closes $C$ and the last edge of $C$ in input order: every other edge of $C$ must have been inserted earlier to establish the existing path between its endpoints.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+A Disjoint Set Union (Union-Find) data structure maintains connected components dynamically in $O(\alpha(n))$ amortized time per operation. An edge `(u, v)` closes the unique cycle if and only if `find(u) == find(v)` prior to merging, resolving both cycle detection and the last-in-input requirement in a single forward pass.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Vertex labels are 1-indexed from `1` through `n` (with $n \le 1000$), so the `parent` array must be allocated with size $n + 1$ (or `1001`) to avoid out-of-bounds access. Without path compression (`parent[x] = find(parent[x])`), unbalanced merges can produce linear-height trees and degrade worst-case query time from $O(\alpha(n))$ to $O(n)$.
+
+</div>
+
+### Intermediate State Progression
+
+Tracing `edges = [[1,2],[2,3],[3,4],[1,4],[1,5]]` (a 4-cycle followed by a non-cycle edge `[1,5]`):
+
+| Step | Edge `(u, v)` | `find(u)` | `find(v)` | Action | `parent[1..5]` (after step) |
+|---|---|---|---|---|---|
+| Init | None | None | None | Initialize every vertex as its own root | `[1, 2, 3, 4, 5]` |
+| 1 | `[1, 2]` | `1` | `2` | Distinct roots: set `parent[2] = 1` | `[1, 1, 3, 4, 5]` |
+| 2 | `[2, 3]` | `1` | `3` | Distinct roots: set `parent[3] = 1` | `[1, 1, 1, 4, 5]` |
+| 3 | `[3, 4]` | `1` | `4` | Distinct roots: set `parent[4] = 1` | `[1, 1, 1, 1, 5]` |
+| 4 | `[1, 4]` | `1` | `1` | Same root: cycle detected, return `[1, 4]` | `[1, 1, 1, 1, 5]` |
+
+The incremental connectivity check reduces to a four-line loop:
 
 ```
 for (u, v) in edges:
@@ -26,17 +64,17 @@ for (u, v) in edges:
     union(u, v)
 ```
 
-**Why is the *first* such edge the answer?** The problem asks for the edge "that appears last in the input" among candidates — and the greedy scan naturally returns the first edge that creates a cycle *in input order*, which is exactly the redundant one (removing it restores the tree; all earlier edges were cycle-free by construction). The last-in-input convention matches the "return the edge that completes the cycle when processed in order" semantics.
+**Why does the first cycle-closing edge satisfy the last-in-input requirement?** Because the graph contains exactly one cycle, all edges belonging to that cycle appear before or at the position of the edge that completes it. Scanning edges in input order identifies the unique edge whose endpoints already share a connected component, which is necessarily the last edge of the cycle in input order. Removing it restores an acyclic spanning tree.
 
-**Why Union-Find and not DFS?** The incremental "connect two components, detect when they're already one" is literally what Union-Find is for — the same structure that powered [6.6](min-cost-to-connect-all-points.md)'s Kruskal. A DFS per edge would be $O(n^2)$; Union-Find is amortized $O(\alpha(n))$ per edge.
+**Why use Union-Find rather than DFS?** Incremental connectivity maintenance ("merge two components, or detect that they are already merged") is the exact operation Union-Find provides, matching Kruskal's algorithm in [6.6](min-cost-to-connect-all-points.md). Running a DFS per edge requires $O(n^2)$ time, whereas Union-Find runs in amortized $O(\alpha(n))$ time per edge.
 
-**The `parent[x] = find(parent[x])` compression** — the repo's `find` does path compression recursively, flattening the tree so future finds are O(1)-ish. The 1001-size parent array covers node labels 1..n (1-indexed).
+**Path compression (`parent[x] = find(parent[x])`):** The recursive `find` operation flattens each traversed path directly to the component root, keeping subsequent lookups near constant time. Allocating a parent array of size $1001$ accommodates 1-indexed vertex labels $1$ to $n$.
 
-## Approach 1 — DFS per edge (O(n^2))
+## Approach 1: DFS per Edge ($O(n^2)$)
 
-For each edge, check connectivity without it: correct, quadratic.
+For each edge, run a depth-first search to check whether its endpoints are already connected by the remaining edges. This approach is correct but takes $O(n^2)$ time.
 
-## Approach 2 — Union-Find incremental (the repo's version, optimal)
+## Approach 2: Incremental Union-Find (Reference Implementation, Optimal)
 
 ```kotlin
 class FindRedundentConnections {
@@ -189,7 +227,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `edges = [[1,2],[1,3],[2,3]]`.
 
@@ -202,24 +240,24 @@ edge [2,3]: find(2): parent[2]=1 -> root 1.  find(3): parent[3]=1 -> root 1.
             SAME root -> return [2,3] ✓
 ```
 
-The last edge closes the triangle: nodes 1, 2, 3 were already one component after the first two edges, so `[2,3]`'s endpoints are connected — the cycle it completes makes it redundant. Note the path compression at work in `find(2)`/`find(3)` — both chains collapse to root 1 in one recursive pass each.
+The final edge closes the triangle: vertices $1$, $2$, and $3$ already belong to a single component after the first two edges, so the endpoints of `[2,3]` share root $1$. During `find(2)` and `find(3)`, path compression links each queried vertex directly to root $1$.
 
 ## Complexity
 
-**Time.** Near-O(1) per edge with compression:
+**Time.** Near-constant amortized work per edge with path compression:
 
 $$
 T(E) = O(E \cdot \alpha(n))
 $$
 
-**Space.** The parent array:
+**Space.** The parent array of size $O(n)$:
 
 $$
 S = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Kruskal's MST** ([6.6](min-cost-to-connect-all-points.md)) — the same `union` returning false is how Kruskal skips cycle-forming edges; this page is that primitive in isolation.
-- **Redundant Connection II (directed)** — the directed variant needs in-degree and parent tracking on top; a two-case fix instead of the pure cycle test.
-- **Interview follow-up:** "Why does the *first* cycle-closing edge equal the *last* redundant edge?" Each processed edge either merges two components or finds them already merged. Exactly one edge finds them merged (the tree had one cycle) — and since edges are processed in input order, that edge is simultaneously the first cycle-closer and the redundant edge. The scan needs no backtracking.
+- **Kruskal's MST** ([6.6](min-cost-to-connect-all-points.md)): uses the same `union` rejection predicate to skip cycle-forming edges while constructing a minimum spanning tree.
+- **Redundant Connection II (directed):** the directed counterpart requires tracking vertex in-degrees and parent pointers to distinguish a vertex with two parents from a pure directed cycle.
+- **Interview follow-up:** "Why does the first cycle-closing edge equal the last redundant edge in input order?" Each processed edge either merges two distinct components or connects two vertices already in the same component. Because the graph has exactly one cycle, precisely one edge encounters two vertices in the same component. Since all other edges of the cycle were already processed earlier in the input, that edge is simultaneously the first cycle-closing edge and the last cycle edge in input order, requiring no backtracking.

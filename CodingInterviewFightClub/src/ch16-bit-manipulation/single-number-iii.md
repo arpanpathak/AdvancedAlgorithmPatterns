@@ -1,13 +1,13 @@
 # 16.4 Single Number III
 
-> **Source:** [`src/main/kotlin/bitset/SingleNumber3.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/bitset/SingleNumber3.kt) (the repo's file has a bug on the lowbit line; the corrected version is below)
+> **Source:** [`src/main/kotlin/bitset/SingleNumber3.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/bitset/SingleNumber3.kt) (the repository file contains a bug on the lowbit line; the corrected version is shown below)
 > **Pattern:** XOR + lowbit split · **Core page**
 
 ## The Problem
 
-Every element appears **twice** except **two** elements, which appear once. Find both.
+Given an integer array `nums` in which every element appears **twice** except for **two** elements that appear once, return those two distinct single elements in any order.
 
-- Constraints: $2 \le n \le 3 \times 10^4$; linear time, constant space.
+- Constraints: $2 \le n \le 3 \times 10^4$; linear time and constant auxiliary space required.
 
 ## Examples
 
@@ -15,15 +15,27 @@ Every element appears **twice** except **two** elements, which appear once. Find
 Input:  nums = [1,2,1,3,2,5]   -> Output: [3,5]  (either order)
 ```
 
-## Intuition — XOR finds the XOR of the two; the lowbit separates them
+<figure>
+<img src="../figures/ch16_single_number_iii.svg" alt="Single Number III diagram"/>
+</figure>
 
-XOR everything: the pairs cancel, leaving `xorSum = a ⊕ b` where `a, b` are the two singletons. Now `a ≠ b`, so `xorSum ≠ 0` — **they differ in at least one bit**. Pick one differing bit (the **rightmost set bit** of `xorSum`):
+## Intuition: XOR Accumulation Followed by Lowbit Partitioning
+
+### Why the Baseline Fails
+
+A hash set tracks elements with odd multiplicity in $O(n)$ time, but it requires $O(n)$ auxiliary space to store up to $n / 2 + 1$ entries. Running a single XOR pass as in [16.3](single-number.md) uses $O(1)$ space, yet it collapses the two distinct answers $a$ and $b$ into a single combined value `xorSum = a ^ b`, from which $a$ and $b$ cannot be directly separated without additional structure.
+
+### The Mathematical Invariant
+
+Because $a \ne b$, their XOR `xorSum = a ^ b` is strictly nonzero, meaning $a$ and $b$ differ in at least one bit position. Any bit position where `xorSum` has a `1` guarantees that one of $\{a, b\}$ has a `1` at that position while the other has a `0`. Under two's complement arithmetic, negating `xorSum` inverts every bit and adds 1, which flips all trailing zeros back to zero and restores only the rightmost set bit. Isolating that **rightmost set bit** (lowbit) requires a single constant-time expression:
 
 $$
-\text{lowbit} = xorSum \,\&\, -xorSum
+\text{lowbit} = \text{xorSum} \,\&\, (-\text{xorSum})
 $$
 
-Every number is now in exactly one of two groups: those with that bit set, those without. Crucially, **`a` and `b` land in different groups** (they differ at that bit) while every *pair* stays together (both copies have the same bits). XOR each group separately:
+Partitioning all elements of `nums` into two disjoint buckets according to whether `(num & lowbit) != 0` enforces two simultaneous guarantees:
+1. Every paired element appears twice with identical bits, so both copies always enter the same bucket and cancel under XOR.
+2. The two unique elements $a$ and $b$ differ at the lowbit position, so they enter opposite buckets and survive independently.
 
 ```
 a = 0; b = 0
@@ -32,17 +44,42 @@ for num in nums:
     else:                   b = b xor num
 ```
 
-Group 1's XOR = `a` (pairs cancel, `b` is not in the group), group 2's XOR = `b`. Two passes, $O(n)$, $O(1)$ space.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**The repo bug (noted):** the file writes `val rightmostSetBit = xorSum and xorSum` — that's just `xorSum`, not the lowbit — which would mis-split whenever `a ⊕ b` has more than one set bit. The correct two's-complement idiom is `xorSum and -xorSum` (or `xorSum and (xorSum.inv() + 1)`). The book shows the corrected line; a `> **Repo note:**` style flag is in order.
+The two's complement identity `lowbit = xorSum & (-xorSum)` isolates a guaranteed distinguishing bit between $a$ and $b$ in $O(1)$ time, reducing the two-singleton problem into two independent instances of Single Number ([16.3](single-number.md)).
 
-**Why is the lowbit the right pick?** Any bit where `a` and `b` differ works; the lowest one is a one-line computation and is guaranteed nonzero (since `xorSum ≠ 0`). "Pick any differing bit" is the reasoning; the lowbit is the implementation.
+</div>
 
-## Approach 1 — Hash set (O(n) space)
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-Add/remove each element; two remain. Correct, but not constant space.
+Two traps arise in implementation. First, the original repository file writes `xorSum and xorSum`, which returns `xorSum` itself rather than a single-bit mask and fails whenever $a \oplus b$ has multiple set bits; the correct expression is `xorSum and -xorSum`. Second, in languages with checked signed negation (such as Rust in debug builds), `-xorSum` overflows if `xorSum == i32::MIN` ($-2^{31}$); using `xor.wrapping_neg()` avoids overflow while preserving the exact two's complement bit pattern.
 
-## Approach 2 — XOR + lowbit partition (the repo's version, corrected, optimal)
+</div>
+
+### Intermediate State Progression (`nums = [1, 2, 1, 3, 2, 5]`)
+
+Pass 1 yields `xorSum = 1 ^ 2 ^ 1 ^ 3 ^ 2 ^ 5 = 3 ^ 5 = 6` (`110` in binary), and `lowbit = 6 & (-6) = 2` (`010`, bit 1).
+
+| Pass 2 Element (`num`) | Binary | `(num & 010) != 0` | Target Bucket | `a` (bit 1 set) | `b` (bit 1 clear) |
+|------------------------|--------|--------------------|---------------|-----------------|-------------------|
+| `1` | `001` | No | Bucket B | `0` | `0 ^ 1 = 1` |
+| `2` | `010` | Yes | Bucket A | `0 ^ 2 = 2` | `1` |
+| `1` | `001` | No | Bucket B | `2` | `1 ^ 1 = 0` |
+| `3` | `011` | Yes | Bucket A | `2 ^ 3 = 1` | `0` |
+| `2` | `010` | Yes | Bucket A | `1 ^ 2 = 3` | `0` |
+| `5` | `101` | No | Bucket B | `3` | `0 ^ 5 = 5` |
+
+<figure>
+<img src="../figures/ch16_single_number_iii_trace.svg" alt="Single Number III lowbit extraction and disjoint bucket partition trace"/>
+</figure>
+
+## Approach 1: Hash Set ($O(n)$ Space)
+
+Inserting unseen elements and removing previously seen elements leaves the two unique values in the set, but requires $O(n)$ auxiliary memory.
+
+## Approach 2: XOR and Lowbit Partition (Optimal)
 
 ```kotlin
 class SingleNumber3 {
@@ -83,7 +120,7 @@ public class SingleNumberIII {
         int xor = 0;
         for (int num : nums) xor ^= num;           // a xor b
 
-        int lowbit = xor & -xor;                   // rightmost set bit — where a and b differ
+        int lowbit = xor & -xor;                   // rightmost set bit where a and b differ
         int a = 0, b = 0;
         for (int num : nums) {
             if ((num & lowbit) != 0) a ^= num;     // group with the bit set
@@ -107,7 +144,7 @@ public:
         int xorSum = 0;
         for (int num : nums) xorSum ^= num;        // a xor b
 
-        int lowbit = xorSum & -xorSum;             // rightmost set bit — where a and b differ
+        int lowbit = xorSum & -xorSum;             // rightmost set bit where a and b differ
         int a = 0, b = 0;
         for (int num : nums) {
             if (num & lowbit) a ^= num;            // group with the bit set
@@ -128,7 +165,7 @@ def single_number(nums: list[int]) -> list[int]:
     for num in nums:
         xor ^= num                          # a xor b
 
-    lowbit = xor & -xor                     # rightmost set bit — where a and b differ
+    lowbit = xor & -xor                     # rightmost set bit where a and b differ
     a = b = 0
     for num in nums:
         if num & lowbit:
@@ -143,21 +180,23 @@ impl Solution {
     /// @param nums every element appears twice except two
     /// @return     the two elements that appear once
     pub fn single_number(nums: Vec<i32>) -> Vec<i32> {
-        let xor = nums.iter().fold(0, |acc, x| acc ^ x);   // a xor b
+        let xor = nums.iter().fold(0, |acc, &x| acc ^ x);  // a xor b
 
-        let lowbit = xor & -xor;                           // rightmost set bit
-        let mut a = 0;
-        let mut b = 0;
+        let lowbit = xor & xor.wrapping_neg();             // rightmost set bit (i32::MIN safe)
+        let (mut a, mut b) = (0, 0);
         for &num in &nums {
-            if num & lowbit != 0 { a ^= num; }             // group with the bit set
-            else { b ^= num; }                             // group without it
+            if num & lowbit != 0 {
+                a ^= num;                                  // group with the bit set
+            } else {
+                b ^= num;                                  // group without it
+            }
         }
         vec![a, b]
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1,2,1,3,2,5]`.
 
@@ -172,25 +211,25 @@ partition by bit 1 set:
 Output: [3, 5] ✓
 ```
 
-The magic is visible in the partition: the two copies of `2` both land in the "bit set" group and cancel, while `3` and `5` — the two singletons — are separated by the very bit where they differ. Each group's XOR ends up being exactly one singleton.
+In this partition, both copies of `2` fall into the first group and cancel, while the two unique elements (`3` and `5`) are separated by bit 1. Each group's XOR therefore yields one of the two answers.
 
 ## Complexity
 
-**Time.** Two passes:
+**Time.** Two linear passes over the input array:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Three variables:
+**Space.** Three scalar variables:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Single Number** ([16.3](single-number.md)) — one singleton; the first pass of this algorithm without the split.
-- **Single Number II** — the mod-3 counting generalization.
-- **Two Missing Numbers / find-the-differing-bit family** — the lowbit split is the universal "separate by a distinguishing bit" tool.
-- **Interview follow-up:** "Why does the lowbit split keep every pair together?" Both copies of a number have identical bits, so they always land in the same group and cancel; the two singletons differ *at the chosen bit*, so they land in different groups and each survives alone. The correctness is entirely in that one observation.
+- **Single Number** ([16.3](single-number.md)): Single unique element, corresponding to the first pass without partitioning.
+- **Single Number II:** Every element appears three times except one, solved by counting set bits modulo 3.
+- **Two Missing Numbers:** Applies the same XOR and lowbit partition over both the array elements and the complete range $1 \dots n$.
+- **Interview follow-up:** "Why does the lowbit partition keep every pair together?" Both occurrences of any paired value have identical bit representations, so both test the same way against `lowbit` and cancel within the same group. Conversely, the two unique elements differ at the lowbit position, guaranteeing that they enter opposite groups and survive independently.

@@ -1,13 +1,13 @@
 # 5.13 Binary Tree ZigZag Level Order
 
 > **Source:** [`src/main/kotlin/tree/BinaryTreeZigZagLevelOrderTraversal.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/BinaryTreeZigZagLevelOrderTraversal.kt)
-> **Pattern:** level fence + alternate insertion side · **Core page**
+> **Pattern:** Level-fenced BFS with alternating insertion side · **Core page**
 
 ## The Problem
 
-Level-order traversal, but alternate direction each level (left-to-right, then right-to-left, ...).
+Given the root of a binary tree, return the zigzag level-order traversal of its node values: alternating between left-to-right on even-indexed levels and right-to-left on odd-indexed levels.
 
-- Constraints: tree size ≤ 2000.
+- Constraints: tree size $n \le 2000$.
 
 ## Examples
 
@@ -16,9 +16,39 @@ Input:  root = [3,9,20,null,null,15,7]
 Output: [[3],[20,9],[15,7]]   (level 1 reversed)
 ```
 
-## Intuition — the [5.2](binary-tree-level-order-traversal.md) fence with a parity flip
+<figure>
+<img src="../figures/ch05_zigzag_level_order.svg" alt="Binary Tree ZigZag Level Order diagram"/>
+</figure>
 
-Same BFS + level fence; the only change is **where the value lands in the level list**:
+## Intuition: Level-Fenced BFS with Parity-Controlled Insertion
+
+Two naive attempts fail or degrade asymptotically. First, alternating the child enqueue order (enqueueing `right` before `left` on odd levels) inside a single FIFO queue corrupts the traversal of subsequent levels, because nodes pushed in reverse order are still popped in FIFO rather than LIFO order. Second, storing each level in a contiguous dynamic array (`ArrayList` or `Vec`) and inserting at index `0` on odd levels shifts all previously inserted elements of that level, degrading a level of width $w$ from $O(w)$ to $O(w^2)$ and total runtime to $O(n^2)$ on wide trees.
+
+The traversal retains the standard level-fenced breadth-first search from [5.2](binary-tree-level-order-traversal.md). The sole modification is the end of the level container at which each dequeued value is inserted:
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Decouple BFS traversal order from output order. The FIFO queue visits every depth $d$ strictly left to right ($v_0, v_1, \dots, v_{w-1}$), while each level writes into a double-ended structure (`LinkedList` / `deque` / `VecDeque`): appending at the back when $d \equiv 0 \pmod 2$ preserves $[v_0, \dots, v_{w-1}]$, and prepending at the front when $d \equiv 1 \pmod 2$ constructs $[v_{w-1}, \dots, v_0]$ in $O(1)$ time per node without a second reversal pass.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The level boundary `levelSize = queue.size` must be captured once before the inner loop begins; reading `queue.size` as the loop condition would include newly enqueued children from depth $d + 1$ in the current level. Likewise, returning early when `root == null` prevents enqueueing a null wrapper that would otherwise emit an erroneous `[0]` level.
+
+</div>
+
+The table below traces the queue and per-level deque state on `root = [3,9,20,null,null,15,7]`:
+
+| Step | `level` (Parity) | Dequeued Node | Insertion Operation | `currentLevel` | Queue After Enqueue |
+|---|---|---|---|---|---|
+| 1 | `0` (even, LTR) | `3` | `add(3)` | `[3]` | `[9, 20]` |
+| 2 | `1` (odd, RTL) | `9` | `addFirst(9)` | `[9]` | `[20]` |
+| 3 | `1` (odd, RTL) | `20` | `addFirst(20)` | `[20, 9]` | `[15, 7]` |
+| 4 | `2` (even, LTR) | `15` | `add(15)` | `[15]` | `[7]` |
+| 5 | `2` (even, LTR) | `7` | `add(7)` | `[15, 7]` | `[]` |
 
 ```kotlin
 val queue: Queue<IndexedNode> = LinkedList()
@@ -42,15 +72,15 @@ while (queue.isNotEmpty()) {
 }
 ```
 
-**Why `addFirst` on odd levels?** The BFS visits left-to-right every level; the zigzag wants right-to-left on odd levels. `addFirst` prepends each arriving value — the last visited ends up first — reversing the level *without* a separate reverse pass.
+BFS continues to visit every level strictly from left to right. On odd-indexed levels, calling `addFirst` prepends each arriving value to a double-ended list so that the last visited node appears first, reversing the level in $O(1)$ time per node without a separate reversal pass.
 
-**Why the `IndexedNode` data class?** The repo carries `(node, index)` for a heap-index flavor — the index isn't needed for the zigzag itself, but the [5.2](binary-tree-level-order-traversal.md) data-class-BFS pattern is the template. (The `?: 0` on `val` is defensive; tree nodes are non-null in practice.)
+In the Kotlin reference implementation, `IndexedNode` carries a `(node, index)` pair following the reusable BFS template from [5.2](binary-tree-level-order-traversal.md). Although the index field is not required for zigzag ordering itself, keeping the structure uniform simplifies adaptation to indexed level traversals.
 
-## Approach 1 — BFS then reverse odd levels (two passes)
+## Approach 1: Standard BFS Followed by Odd-Level Reversal
 
-Traverse normally, reverse every odd-indexed level: correct, extra O(level) work per odd level.
+Running standard level-order traversal and then reversing every odd-indexed level produces the same output, at the cost of a second linear pass over each odd level.
 
-## Approach 2 — Level fence + parity `addFirst` (the repo's version, optimal)
+## Approach 2: Level Fence with Parity `addFirst` (Optimal)
 
 ```kotlin
 import java.util.*
@@ -132,9 +162,9 @@ public class BinaryTreeZigzagLevelOrderTraversal {
 ```
 
 ```cpp
+#include <deque>
 #include <queue>
 #include <vector>
-#include <deque>
 
 class BinaryTreeZigzagLevelOrderTraversal {
 public:
@@ -151,11 +181,12 @@ public:
         bool leftToRight = true;
 
         while (!queue.empty()) {
-            int size = queue.size();
+            std::size_t size = queue.size();
             std::deque<int> level;
 
-            for (int i = 0; i < size; i++) {
-                TreeNode* node = queue.front(); queue.pop();
+            for (std::size_t i = 0; i < size; i++) {
+                TreeNode* node = queue.front();
+                queue.pop();
 
                 if (leftToRight) level.push_back(node->val);
                 else level.push_front(node->val);
@@ -208,33 +239,54 @@ def zigzag_level_order(root: Optional["TreeNode"]) -> list[list[int]]:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
 use std::collections::VecDeque;
-use std::rc::Rc;
-use std::cell::RefCell;
 
-impl Solution {
-    /// @param root tree root
-    /// @return     zigzag level-order values
-    pub fn zigzag_level_order(root: Option<Rc<RefCell<TreeNode>>>) -> Vec<Vec<i32>> {
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    pub fn zigzag_level_order(&self, root: Option<NodeIndex>) -> Vec<Vec<i32>> {
         let mut result = Vec::new();
-        let mut queue = VecDeque::new();
-        if root.is_some() { queue.push_back(root); }
+        let Some(root_idx) = root else {
+            return result;
+        };
+
+        let mut queue = VecDeque::from([root_idx]);
         let mut left_to_right = true;
 
         while !queue.is_empty() {
-            let mut level = VecDeque::new();
+            let level_size = queue.len();
+            let mut level = VecDeque::with_capacity(level_size);
 
-            for _ in 0..queue.len() {
-                if let Some(Some(node)) = queue.pop_front() {
-                    let n = node.borrow();
+            for _ in 0..level_size {
+                if let Some(idx) = queue.pop_front() {
+                    let node = &self.nodes[idx];
 
-                    if left_to_right { level.push_back(n.val); }
-                    else { level.push_front(n.val); }
+                    if left_to_right {
+                        level.push_back(node.val);
+                    } else {
+                        level.push_front(node.val);
+                    }
 
-                    if n.left.is_some() { queue.push_back(n.left.clone()); }
-                    if n.right.is_some() { queue.push_back(n.right.clone()); }
+                    if let Some(left) = node.left {
+                        queue.push_back(left);
+                    }
+                    if let Some(right) = node.right {
+                        queue.push_back(right);
+                    }
                 }
             }
+
             result.push(level.into_iter().collect());
             left_to_right = !left_to_right;
         }
@@ -243,35 +295,84 @@ impl Solution {
 }
 ```
 
-## Dry run
+```rust
+// LeetCode Rust Signature
+use std::cell::RefCell;
+use std::collections::VecDeque;
+use std::rc::Rc;
+
+impl Solution {
+    /// @param root tree root
+    /// @return     zigzag level-order values
+    pub fn zigzag_level_order(root: Option<Rc<RefCell<TreeNode>>>) -> Vec<Vec<i32>> {
+        let mut result = Vec::new();
+        let Some(root_node) = root else {
+            return result;
+        };
+
+        let mut queue = VecDeque::from([root_node]);
+        let mut left_to_right = true;
+
+        while !queue.is_empty() {
+            let level_size = queue.len();
+            let mut level = VecDeque::with_capacity(level_size);
+
+            for _ in 0..level_size {
+                if let Some(node) = queue.pop_front() {
+                    let n = node.borrow();
+
+                    if left_to_right {
+                        level.push_back(n.val);
+                    } else {
+                        level.push_front(n.val);
+                    }
+
+                    if let Some(left) = n.left.as_ref() {
+                        queue.push_back(Rc::clone(left));
+                    }
+                    if let Some(right) = n.right.as_ref() {
+                        queue.push_back(Rc::clone(right));
+                    }
+                }
+            }
+
+            result.push(level.into_iter().collect());
+            left_to_right = !left_to_right;
+        }
+        result
+    }
+}
+```
+
+## Dry Run
 
 **Input:** `root = [3,9,20,null,null,15,7]`.
 
 ```
-level 0 (LTR): queue=[3].  poll 3 -> level [3].  enqueue 9, 20.  result [[3]]
-level 1 (RTL): poll 9 -> addFirst -> [9].  poll 20 -> addFirst -> [20,9].
-               enqueue 15, 7 (from 20).  result [[3],[20,9]]
-level 2 (LTR): poll 15 -> [15].  poll 7 -> [15,7].  result [[3],[20,9],[15,7]] ✓
+level 0 (LTR): queue = [3].  poll 3 -> level [3].  enqueue 9, 20.  result = [[3]]
+level 1 (RTL): poll 9 -> addFirst -> [9].  poll 20 -> addFirst -> [20, 9].
+               enqueue 15, 7 (from 20).  result = [[3], [20, 9]]
+level 2 (LTR): poll 15 -> [15].  poll 7 -> [15, 7].  result = [[3], [20, 9], [15, 7]]
 ```
 
-The parity flip is the whole difference from [5.2](binary-tree-level-order-traversal.md): level 1's `addFirst` turns the left-to-right BFS visit order into a right-to-left level. The BFS *never changes direction* — only the insertion side does, which is why the queue stays plain.
+The parity flip accounts for the entire difference from [5.2](binary-tree-level-order-traversal.md). The BFS queue never changes traversal direction; only the insertion end of the per-level container alternates.
 
 ## Complexity
 
-**Time.** Each node visited once:
+**Time.** Each node is enqueued, dequeued, and inserted into its level container once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Queue + one level:
+**Space.** The queue and active level container hold at most $O(n)$ nodes (up to the maximum width of the tree):
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Binary Tree Level Order Traversal** ([5.2](binary-tree-level-order-traversal.md)) — the base machine; zigzag is a one-line delta.
-- **Vertical Order Traversal** — the `data class` BFS with column indices (the repo's `BinaryTreeVerticalOrderTraversal.kt`, section on the [5.2](binary-tree-level-order-traversal.md) page).
-- **Interview follow-up:** "Why `addFirst` instead of `Collections.reverse(level)`?" `addFirst` is O(1) per element — the reversal is interleaved with the traversal, not a second pass. The parity test (`level % 2`) chooses the insertion side; a boolean `leftToRight` flip is the equivalent.
+- **Binary Tree Level Order Traversal** ([5.2](binary-tree-level-order-traversal.md)): the foundational level-fenced BFS from which zigzag traversal differs by a single insertion-side toggle.
+- **Vertical Order Traversal:** uses the same data-class BFS template with column indices (see `BinaryTreeVerticalOrderTraversal.kt`, discussed in [5.2](binary-tree-level-order-traversal.md)).
+- **Interview follow-up:** *Why use `addFirst` on a deque instead of calling `Collections.reverse(level)`?* Prepending to a double-ended structure takes $O(1)$ time per element and interleaves reversal with traversal, avoiding a second pass over odd-indexed levels. Using a boolean `leftToRight` flag is equivalent to testing `level % 2 == 0`.

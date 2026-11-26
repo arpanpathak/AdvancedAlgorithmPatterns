@@ -1,13 +1,13 @@
 # 8.24 Remove Stars From String
 
-> **Source**: [`src/main/kotlin/stack/RemoveStarsFromString.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/RemoveStarsFromString.kt)
-> **Pattern**: stack with star-erase · **Core page**
+> **Source:** [`src/main/kotlin/stack/RemoveStarsFromString.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/RemoveStarsFromString.kt)
+> **Pattern:** Stack-based character erasure · **Core page**
 
 ## The Problem
 
-Each `*` erases the nearest non-star to its left.
+Given a string `s` containing lowercase letters and `'*'` characters, each `'*'` removes both itself and the closest non-star character to its left. Return the resulting string after all stars have been processed.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $1 \le n \le 10^5$.
 
 ## Examples
 
@@ -15,7 +15,15 @@ Each `*` erases the nearest non-star to its left.
 Input:  s = "leet**cod*e"   -> Output: "lecoe"
 ```
 
-## Intuition — push chars; a star pops the last
+<figure>
+<img src="../figures/ch08_remove_stars_from_string.svg" alt="Remove Stars From String diagram"/>
+</figure>
+
+## Intuition: Push Characters and Pop on Each Star
+
+Repeatedly scanning the string to locate the first `'*'` and deleting both it and its immediate left neighbor via string slicing shifts up to $O(n)$ characters per star, degrading to $O(n^2)$ time when $n = 10^5$ (for example, $n/2$ letters followed by $n/2$ stars).
+
+Every `'*'` behaves identically to a backspace key: it deletes the most recently typed surviving character. That LIFO semantics means a character stack maintains the exact surviving prefix at every index. Scanning left to right, push every non-star character onto the stack and pop the top element whenever `'*'` is encountered:
 
 ```kotlin
 val stack = mutableListOf<Char>()
@@ -27,7 +35,36 @@ for (ch in s) {
 return stack.joinToString("")
 ```
 
-## Approach 1 — Stack erasure (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Each `'*'` removes the closest surviving non-star character to its left, which is always the current top of the stack. Because every character is pushed at most once and popped at most once, the stack-as-builder sweep runs in $O(n)$ time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Guarding the pop with `stack.isNotEmpty()` prevents an underflow exception on inputs that might contain leading or excess stars. In Java, C++, and Rust, using a mutable `StringBuilder`, `std::string`, or `String` directly as the stack avoids a second copy when constructing the return value.
+
+</div>
+
+Tracing `s = "leet**cod*e"` illustrates how consecutive stars erase in LIFO order:
+
+| Index | Character | Action | Stack After Step |
+|---|---|---|---|
+| `0..3` | `'l','e','e','t'` | Push 4 letters | `"leet"` |
+| `4` | `'*'` | Pop `'t'` | `"lee"` |
+| `5` | `'*'` | Pop `'e'` | `"le"` |
+| `6..8` | `'c','o','d'` | Push 3 letters | `"lecod"` |
+| `9` | `'*'` | Pop `'d'` | `"leco"` |
+| `10` | `'e'` | Push `'e'` | `"lecoe"` |
+
+After the single pass completes, the stack contents form the final string `"lecoe"`.
+
+## Approach 1: Stack Erasure (Optimal)
+
+Use a dynamic character buffer as a stack, pushing ordinary characters and popping the most recent surviving character on each `'*'`.
 
 ```kotlin
 class RemoveStarsFromString {
@@ -115,18 +152,21 @@ impl Solution {
     /// @param s input string
     /// @return  star-processed string
     pub fn remove_stars(s: String) -> String {
-        let mut result: Vec<char> = Vec::new();
+        let mut result = String::with_capacity(s.len());
 
         for ch in s.chars() {
-            if ch == '*' { result.pop(); }
-            else { result.push(ch); }
+            if ch == '*' {
+                result.pop();
+            } else {
+                result.push(ch);
+            }
         }
-        result.into_iter().collect()
+        result
     }
 }
 ```
 
-## Reading the code — what's actually happening
+## Mechanism Analysis
 
 ```kotlin
 val stack = mutableListOf<Char>()
@@ -137,39 +177,38 @@ for (ch in s) {
 return stack.joinToString("")
 ```
 
-A star erases "the nearest non-star to its left" — and "nearest left" is exactly what a **stack** gives you: the most recently pushed character sits on top, so erasing the nearest left character is just a `pop`.
+Each star removes the nearest surviving non-star character to its left. Because the most recently retained character always resides at the top of a LIFO stack, that deletion reduces to a single `pop` operation.
 
-- **`stack.add(ch)` pushes every ordinary character.** The stack grows left to right, so its top is always the most recently *surviving* character — precisely "the nearest non-star to the left" of any future position.
-- **`stack.removeLast()` is the erasure.** On a `'*'`, the character it cancels is the current top of the stack: the nearest surviving character to the left. Popping it is O(1). The `stack.isNotEmpty()` guard prevents popping an empty stack (e.g. a leading `'*'` — a star with nothing to erase just does nothing).
-- **Why a stack and not a plain scan?** The erasure can be *non-adjacent* — in `"le**t"`, the second `'*'` erases the `'e'` that's two positions left, after the first star already erased `'t'`. An in-place scan would need to track "which characters are still alive" — the stack *is* that tracking, in the natural order.
-- **The final `joinToString("")` rebuilds the string from the survivors.** The stack's contents, in order, are exactly the answer — no reversal needed since we only ever push and pop at the end.
+- **Pushing ordinary characters (`stack.add(ch)`):** As the scan advances left to right, the top of the stack always holds the nearest surviving non-star character for any subsequent position.
+- **Erasing on `'*'` (`stack.removeLast()`):** Each star removes the current top of the stack in $O(1)$ time. The `stack.isNotEmpty()` guard safely ignores any leading star that has no preceding character to erase.
+- **Handling non-adjacent erasures:** In `"le**t"`, the first star erases `'e'` and the second star erases `'l'` two positions away. A stack tracks the exact set of surviving characters in order without scanning backward across deleted positions.
+- **Reconstructing the output (`joinToString("")`):** Because insertions and deletions occur exclusively at the right end, the remaining stack elements are already in final left-to-right order and require no reversal.
 
-Trace `"leet**cod*e"`: push `l,e,e,t` → `*` pops `t` → `*` pops `e` → push `c,o,d` → `*` pops `d` → push `e`. Stack: `l,e,c,o,e` → `"lecoe"` ✓.
-
-## Dry run
+## Dry Run
 
 **Input:** `s = "leet**cod*e"`.
 
 ```
-l e e t -> * pop t -> * pop e -> c o d -> * pop d -> e.
-Output: "lecoe" ✓
+push l, e, e, t -> '*' pops t -> '*' pops e -> push c, o, d -> '*' pops d -> push e
+Stack: [l, e, c, o, e]
+Output: "lecoe"
 ```
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** Single linear pass with $O(1)$ stack operations per character:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The stack:
+**Space.** The stack stores at most $n$ surviving characters:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Remove All Adjacent Duplicates** ([8.16](remove-all-adjacent-duplicates.md)) — the adjacent-pair sibling.
-- **Interview follow-up:** "Why a stack and not an in-place scan?" The star erases *non-adjacent* leftward characters — the stack preserves the exact "nearest survivor" semantics.
+- **Remove All Adjacent Duplicates** ([8.16](remove-all-adjacent-duplicates.md)): Cancels matching adjacent pairs using the same stack-erasure pattern.
+- **Interview follow-up:** *Why is a stack preferred over a direct index-based scan?* Successive stars can erase characters arbitrarily far to the left once intervening characters are removed. A stack maintains the exact nearest-survivor invariant in $O(1)$ amortized time per operation.

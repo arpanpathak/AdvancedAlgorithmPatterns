@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `nums` (positive integers) and a `target`, return the **minimum length** of a contiguous subarray whose sum is ≥ `target`, or `0` if none.
+Given an array `nums` of positive integers and a positive integer `target`, return the **minimum length** of a contiguous subarray whose sum is greater than or equal to `target`, or `0` if no such subarray exists.
 
-- Constraints: $1 \le n \le 10^5$; all values positive.
+- Constraints: $1 \le n \le 10^5$; all elements in `nums` are strictly positive.
 
 ## Examples
 
@@ -16,29 +16,60 @@ Input:  target = 7, nums = [2,3,1,2,4,3]   -> Output: 2   ([4,3])
 Input:  target = 11, nums = [1,1,1,1,1,1]  -> Output: 0
 ```
 
-## Intuition — expand until ≥ target, then shrink as much as possible
+<figure>
+<img src="../figures/ch15_minimum_size_subarray_sum.svg" alt="Minimum Size Subarray Sum diagram"/>
+</figure>
 
-The condition is monotone: once a window's sum ≥ target, *extending* it keeps it ≥ target, and *shrinking* it may drop below. That monotonicity is exactly what the window template ([15.0](pattern-primer.md)) needs:
+## Intuition: Expanding Until Valid, Then Contracting to Minimal Length
+
+### Why the Baseline Fails
+
+An exhaustive nested scan restarts the running sum from every index `left`, spending $O(n^2)$ time. Even the prefix-sum binary search approach performs $O(\log n)$ search work for every starting index, requiring $O(n \log n)$ time and $O(n)$ auxiliary space despite the fact that the optimal right endpoint moves monotonically rightward as `left` increases.
+
+### The Structural Invariant
+
+Because all array values are strictly positive, the subarray sum is monotonically increasing with expansion and monotonically decreasing with contraction. Once a window achieves `windowSum >= target`, extending `right` further cannot produce a shorter valid window starting at the same `left`, whereas contracting from the left may yield shorter valid subarrays ending at `right`. This monotonicity directly satisfies the variable-size template in [15.0](pattern-primer.md):
 
 ```
 for right in nums.indices:
     windowSum += nums[right]                 # expand
     while windowSum >= target:               # valid: try to shrink
         minLength = min(minLength, right - left + 1)
-        windowSum -= nums[left]; left++      # shrink — this may make it invalid
+        windowSum -= nums[left]; left++      # shrink; may drop below target
 ```
 
-**Why is `while` correct (and necessary)?** A window can be valid for *several* consecutive shrinks — each removal may keep the sum ≥ target. The while loop records every valid length as it shrinks, so the minimum is found. (Contrast [15.3](longest-repeating-character-replacement.md), where one shrink per step sufficed — different validity geometry.)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why must all elements be positive?** The monotonicity "shrinking decreases the sum" requires positive values. With negatives, a shrink could *increase* the sum and the while-loop reasoning breaks. (The problem guarantees positivity — that's a precondition, not an implementation detail.)
+Positivity induces a two-way monotonicity: adding `nums[right]` strictly increases `windowSum`, and subtracting `nums[left]` strictly decreases `windowSum`. Contracting with a `while` loop evaluates every minimal valid window ending at `right` while ensuring neither pointer ever moves backward, bounding total pointer movements by $2n$.
 
-**The `Int.MAX_VALUE` sentinel:** if no window ever reaches the target, `minLength` stays `MAX_VALUE` → return `0`. The classic "did we ever find one?" sentinel.
+</div>
 
-## Approach 1 — Prefix sums + binary search (O(n log n))
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-Build prefix sums, then for each start binary-search the first end with sum ≥ target: correct, but the window is $O(n)$ — simpler and better.
+Strict positivity (`nums[i] > 0`) is a mandatory precondition. If `nums` contained negative integers, evicting `nums[left]` could *increase* `windowSum`, breaking monotonicity and causing the greedy `while` loop to miss shorter valid subarrays. Furthermore, `minLength` must be initialized to a sentinel such as `Int.MAX_VALUE` and mapped to `0` at return time when no subarray reaches `target`.
 
-## Approach 2 — Shrink-until-valid window (the repo's version, optimal)
+</div>
+
+### Intermediate State Progression (`target = 7`, `nums = [2, 3, 1, 2, 4, 3]`)
+
+| `right` | `nums[right]` | Sum After Expand | Contractions (`while sum >= 7`) | Resulting `[start..right]` | `minLength` |
+|---------|---------------|------------------|-----------------------------------|----------------------------|-------------|
+| 0 | 2 | 2 | none | `[0..0]` (sum 2) | `MAX` |
+| 1 | 3 | 5 | none | `[0..1]` (sum 5) | `MAX` |
+| 2 | 1 | 6 | none | `[0..2]` (sum 6) | `MAX` |
+| 3 | 2 | 8 | record len 4; evict `2` -> sum 6 | `[1..3]` (sum 6) | 4 |
+| 4 | 4 | 10 | record len 4, evict `3` (sum 7); record len 3, evict `1` (sum 6) | `[3..4]` (sum 6) | 3 |
+| 5 | 3 | 9 | record len 3, evict `2` (sum 7); record len 2, evict `4` (sum 3) | `[5..5]` (sum 3) | 2 |
+
+**Why is a `while` loop required?** A single expansion may cause `windowSum` to exceed `target` by enough that several consecutive contractions remain valid. The `while` loop evaluates every valid window ending at `right` until the sum drops strictly below `target`, guaranteeing that the shortest valid subarray ending at `right` is recorded. (In contrast, [15.3](longest-repeating-character-replacement.md) maximizes length rather than minimizing it, so a single-step shift suffices there.)
+
+## Approach 1: Prefix Sums with Binary Search ($O(n \log n)$)
+
+Because all elements are positive, the prefix-sum array is strictly increasing. For each starting index, binary search locates the earliest ending index whose subarray sum is at least `target`, running in $O(n \log n)$ time and $O(n)$ space.
+
+## Approach 2: Shrink-Until-Valid Sliding Window (Optimal)
 
 ```kotlin
 class MinimumSizeSubarraySum {
@@ -145,13 +176,13 @@ impl Solution {
         let mut total = 0i32;
         let mut min_len = usize::MAX;
 
-        for i in 0..nums.len() {
-            total += nums[i];                   // expand
+        for (i, &num) in nums.iter().enumerate() {
+            total += num;
 
-            while total >= target {             // valid: record and shrink
+            while total >= target {
                 min_len = min_len.min(i - start + 1);
                 total -= nums[start];
-                start += 1;                     // shrink
+                start += 1;
             }
         }
         if min_len == usize::MAX { 0 } else { min_len as i32 }
@@ -159,7 +190,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `target = 7`, `nums = [2,3,1,2,4,3]`.
 
@@ -178,24 +209,24 @@ i=5 (3): sum=9.    >= 7 -> record len 3 (5-3+1).  sum-=2, start=4 (sum=7).  stil
 minLen = 2 ✓   ([4,3])
 ```
 
-The while-loop is essential here: at i=4, the window `[2,1,2,4]` (sum 10) shrinks *twice* — recording lengths 4 and 3 — before dropping below target. A single `if`-shrink would have missed the length-3 window `[1,2,4]`.
+At `i = 4`, the window `[3, 1, 2, 4]` (sum 10) contracts twice, recording lengths 4 and 3 before dropping below 7. At `i = 5`, two contractions locate the optimal length-2 subarray `[4, 3]`.
 
 ## Complexity
 
-**Time.** Each element enters and leaves once:
+**Time.** Each element enters and leaves the window at most once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two variables:
+**Space.** Constant scalar state:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Maximum Erasure Value** (`src/main/kotlin/sliding_window/`) — the same shrink-until-valid window with a distinctness constraint.
-- **Minimum Window Substring** ([15.2](minimum-window-substring.md)) — validity by *coverage* instead of sum; the `formed` counter replaces the running sum.
-- **Interview follow-up:** "Why does positivity matter?" The while-loop's correctness rests on "shrinking can only decrease the sum" — with negative elements, a shrink could raise the sum past target and the loop would terminate too early. Positive inputs are what make the window's validity monotone, which is the precondition of the whole template.
+- **Maximum Erasure Value** ([15.9](maximum-erasure-value.md)): applies the same variable-size contraction discipline under a distinctness constraint.
+- **Minimum Window Substring** ([15.2](minimum-window-substring.md)): replaces the numeric sum predicate with a character-coverage counter (`formed`).
+- **Negative values generalization:** When `nums` may contain negative numbers, monotonicity fails; solving the shortest-subarray-with-sum-at-least-$k$ problem then requires prefix sums combined with a monotonic increasing deque of candidate start indices in $O(n)$ time.

@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given a string `s` of digits, return all possible valid IP addresses obtainable by inserting `'.'` — each of the 4 segments must be `0..255` with no leading zeros (unless the segment is `"0"` itself).
+Given a string `s` consisting exclusively of digits, return all possible valid IPv4 addresses obtainable by inserting three `'.'` characters. Each of the four segments must represent an integer in the range `0..255` with no leading zeros (except for the single-digit segment `"0"` itself).
 
 - Constraints: $1 \le n \le 20$; digits only.
 
@@ -22,9 +22,24 @@ Input:  s = "101023"
 Output: ["1.0.10.23","1.0.102.3","10.1.0.23","10.10.2.3","101.0.2.3"]
 ```
 
-## Intuition — exactly 4 pieces, each 1-3 digits, each valid
+<figure>
+<img src="../figures/ch12_restore_ip_addresses.svg" alt="Restore IP Addresses diagram"/>
+</figure>
 
-The IP grammar fixes the shape: **four segments**, each of length 1..3 (a segment can't exceed 3 digits, and there must be enough digits left for the rest). Backtracking places segments left to right:
+## Intuition: Four Fixed Segments with Bounded Lengths
+
+Treating IPv4 restoration as an unconstrained 3-cut partitioning problem over a string of length $n$ examines $\binom{n - 1}{3}$ dot placements and validates segments afterward, wasting work on multi-digit segments greater than 255 or strings whose total length exceeds 12 characters (no valid IPv4 address can exceed $4 \times 3 = 12$ digits).
+
+The structural invariant imposed by the IPv4 grammar is a **constant-shape search tree**: every valid address has depth exactly $4$ (four octets) and branching factor at most $3$ (octet length `len in 1..3`), because any four-digit substring is either $\ge 1000$ or contains a leading zero. Every octet must also satisfy two local predicates:
+- **No leading zeros:** `segment.length == 1 || segment[0] != '0'`.
+- **8-bit range:** `segment.toInt() <= 255`.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Bounding recursion depth to 4 segments and branching factor to `len in 1..3` caps the entire search tree at $3^4 = 81$ leaves regardless of input length. Any branch that reaches `path.size == 4` with `i < s.length` cannot consume the remaining digits and terminates immediately.
+
+</div>
 
 ```
 dfs(i, path):                 # i = position in s, path = segments so far
@@ -38,18 +53,29 @@ dfs(i, path):                 # i = position in s, path = segments so far
                 path.add(segment); dfs(i + len, path); path.removeLast()
 ```
 
-The two pruning layers:
+For `s = "101023"`, the table below shows how the leading-zero guard and four-segment cap prune invalid splits before reaching depth 4:
 
-1. **The 4-segment cap** — once `path.size == 4`, either we're done (`i == len`, record) or we've failed (leftover digits — the string would need a 5th segment). This is what prunes branches like splitting `"255255..."` into `2,5,5,2` and still having digits left.
-2. **The per-segment validity** — length 1..3, no leading zeros, value ≤ 255. The leading-zero rule is the one people forget: `"01"` is invalid even though it's in range.
+| Depth (`path.size`) | Index `i` | Candidate `segment` | Valid? | Reason / State Transition |
+|---------------------|-----------|---------------------|--------|---------------------------|
+| `0` | `0` | `"1"` | Yes | `path = ["1"]`, recurse `i = 1` |
+| `1` | `1` | `"0"` | Yes | `path = ["1", "0"]`, recurse `i = 2` |
+| `1` | `1` | `"01"` | No | Leading zero (`len > 1 && s[1] == '0'`) -> pruned |
+| `2` | `2` | `"10"` | Yes | `path = ["1", "0", "10"]`, recurse `i = 4` |
+| `3` | `4` | `"23"` | Yes | `path.size == 4 && i == 6` -> record `"1.0.10.23"` |
+| `3` | `4` | `"2"` | Yes | `path.size == 4 && i == 5 < 6` -> leftover `"3"`, pruned |
 
-**Why is the loop bounded by 3?** A segment is 1, 2, or 3 digits — anything longer exceeds 255. The bound is the *grammar* speaking: fixed shape → fixed branching factor → tiny tree.
+<div class="callout warn">
+<span class="label">Boundary trap</span>
 
-## Approach 1 — Four nested loops
+Single-digit `"0"` is a valid IPv4 octet (for example, `"0.0.0.0"`), whereas multi-digit `"00"` or `"01"` is invalid. Writing `segment[0] == '0'` without the `segment.length > 1` guard erroneously rejects all addresses containing zero octets.
 
-For every quadruple of cut positions, validate: works, but it's the "unrolled" version of the same search with more special cases.
+</div>
 
-## Approach 2 — Backtracking with segment pruning (the repo's version, optimal)
+## Approach 1: Four Nested Loops
+
+Iterating over every valid triple of cut positions using nested loops validates all candidate segmentations directly. This approach is an unrolled form of the same search, though it introduces additional boundary checks compared to recursive backtracking.
+
+## Approach 2: Backtracking with Segment Pruning (Optimal)
 
 ```kotlin
 class RestoreIPAddresses {
@@ -285,25 +311,24 @@ dfs(0): segments possible: "2","25","255"
 result: ["255.255.11.135","255.255.111.35"] ✓
 ```
 
-The trace (abridged) shows the pruning rhythm: branches that reach 4 segments with digits remaining die instantly, and every out-of-range or leading-zero segment is skipped at the source. The tree is tiny because the grammar is rigid.
+This abridged trace illustrates the pruning behavior: branches that accumulate four segments while digits remain terminate immediately, and every out-of-range or leading-zero segment is rejected before recursing. Because the grammar is tightly constrained, the explored tree remains small.
 
 ## Complexity
 
-**Time.** At most $3^4$ branches (bounded shape — 4 segments, ≤3 lengths each):
+**Time.** The recursion tree has depth at most 4 and branching factor at most 3, yielding at most $3^4 = 81$ leaf states regardless of input length:
 
 $$
-T(n) = O(1) \quad \text{(constant — the shape is fixed)}
+T(n) = O(1) \quad \text{(constant, as the shape is fixed)}
 $$
 
-**Space.** Path + result:
+**Space.** Both the recursion path (at most 4 segments) and the output size are bounded by a constant:
 
 $$
 S(n) = O(1) \text{ extra}
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Validate IP Address** ([9.7](../ch09-strings/validate-ip-address.md)) — the *checking* direction of the same segment grammar; this page generates what that page validates.
-- **Decode Ways / Restore expressions** — the same "choose the next piece length 1..k, validate, recurse" skeleton with different validity rules.
-- **Expression Add Operators** (`src/main/kotlin/backtracking/ExpressionAndAddOperators.kt`) — the same cut-based backtracking with arithmetic state (a running value + the last operand for precedence) — the deep end of this family.
-- **Interview follow-up:** "Why does the 4-segment cap prune so much?" The grammar fixes the *number* of segments, so any branch that hits 4 segments early has only one way to finish (consume everything) — and if digits remain, the branch is dead. That single check, plus the 1..3 length bound, keeps the tree at ≤ 3^4 nodes instead of $2^{n-1}$.
+This segmentation pattern relates closely to several string-parsing problems. **Validate IP Address** ([9.7](../ch09-strings/validate-ip-address.md)) addresses the verification direction of the same grammar: whereas that problem validates an existing address, this problem generates all valid addresses from a raw digit string. **Decode Ways** and related expression-restoration problems apply the same skeleton of choosing a bounded next-piece length, validating it, and recursing under different validity predicates. **Expression Add Operators** ([`src/main/kotlin/backtracking/ExpressionAndAddOperators.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/backtracking/ExpressionAndAddOperators.kt)) extends this cut-based backtracking framework with arithmetic evaluation state, tracking both the running total and the previous operand to preserve multiplication precedence.
+
+The efficiency of this algorithm stems directly from the four-segment cap combined with the 1-to-3 digit length bound. Because the IPv4 format fixes the exact number of segments, any branch that reaches four segments without consuming the entire string has no valid continuation and terminates immediately, reducing the search space from $2^{n-1}$ arbitrary cuts to at most $3^4$ bounded nodes.

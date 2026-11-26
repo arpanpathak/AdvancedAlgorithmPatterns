@@ -1,13 +1,13 @@
 # 3.31 Rectangle Overlap
 
-> **Source**: [`src/main/kotlin/math/geometry/RectangleOverlap.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/math/geometry/RectangleOverlap.kt)
-> **Pattern**: axis-separation test · **Core page**
+> **Source:** [`src/main/kotlin/math/geometry/RectangleOverlap.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/math/geometry/RectangleOverlap.kt)
+> **Pattern:** axis-separation test · **Core page**
 
 ## The Problem
 
-Do two axis-aligned rectangles overlap (positive area)?
+Given two axis-aligned rectangles represented as `[x1, y1, x2, y2]`, determine whether their intersection has strictly positive area.
 
-- Constraints: integer coords.
+- Constraints: integer coordinates with `x1 < x2` and `y1 < y2`.
 
 ## Examples
 
@@ -16,9 +16,52 @@ Input:  rec1 = [0,0,2,2], rec2 = [1,1,3,3]   -> Output: true
 Input:  rec1 = [0,0,1,1], rec2 = [1,0,2,1]   -> Output: false (touching = no overlap)
 ```
 
-## Intuition — overlap iff NOT separated on either axis
+<figure>
+<img src="../figures/ch03_rectangle_overlap.svg" alt="Rectangle Overlap diagram"/>
+</figure>
 
-Two rectangles overlap iff their x-intervals and y-intervals both intersect with positive length. The separation test is cleaner:
+## Intuition: Non-Separation Along Both Axes
+
+A baseline approach that tests whether any corner of `rec1` lies strictly inside `rec2` (or vice versa) fails on cross-shaped intersections: if `rec1 = [1, 0, 2, 3]` and `rec2 = [0, 1, 3, 2]`, neither rectangle contains any corner of the other, yet their intersection is the unit square `[1, 1, 2, 2]` of area `1`. Testing corners directly is therefore incomplete unless supplemented by edge-intersection checks.
+
+A complete and branch-free characterization follows from the separating axis theorem for axis-aligned boxes. Two rectangles $A = [aX_1, aY_1, aX_2, aY_2]$ and $B = [bX_1, bY_1, bX_2, bY_2]$ fail to intersect with positive area if and only if they can be separated by either a vertical line or a horizontal line. Exactly four mutually exhaustive separation conditions exist:
+
+1. $A$ lies entirely to the left of $B$: $aX_2 \le bX_1$.
+2. $B$ lies entirely to the left of $A$: $bX_2 \le aX_1$.
+3. $A$ lies entirely below $B$: $aY_2 \le bY_1$.
+4. $B$ lies entirely below $A$: $bY_2 \le aY_1$.
+
+Applying De Morgan's law to negate the disjunction of these four separation conditions yields the exact overlap condition:
+
+$$
+(aX_1 < bX_2) \land (bX_1 < aX_2) \land (aY_1 < bY_2) \land (bY_1 < aY_2).
+$$
+
+Equivalently, two axis-aligned rectangles overlap with positive area if and only if their one-dimensional projections onto the $x$-axis and $y$-axis both intersect with strictly positive length. Because the condition uses pure scalar comparisons without subtraction, it also avoids any risk of signed integer overflow even when coordinates span the full 32-bit range.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Negating the four separating-axis inequalities via De Morgan's law produces four strict comparisons, <code>aX1 &lt; bX2 &amp;&amp; bX1 &lt; aX2 &amp;&amp; aY1 &lt; bY2 &amp;&amp; bY1 &lt; aY2</code>, which cover corner overlap, partial overlap, full containment, and cross-shaped intersections in $O(1)$ time with zero arithmetic.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Strict inequality (<code>&lt;</code>) is mandatory because touching along a shared edge (such as <code>aX2 == bX1</code>) or at a single corner produces an intersection of zero area, which must return <code>false</code>. Furthermore, the problem guarantees non-degenerate input rectangles (<code>x1 &lt; x2</code> and <code>y1 &lt; y2</code>); if a degenerate zero-area line segment were permitted, an explicit area check (<code>aX1 &lt; aX2 &amp;&amp; aY1 &lt; aY2 &amp;&amp; bX1 &lt; bX2 &amp;&amp; bY1 &lt; bY2</code>) would also be required.
+
+</div>
+
+The table below evaluates all four predicates across three representative test cases (overlapping, edge-touching, and cross-shaped):
+
+| Case | `rec1` | `rec2` | `aX1 < bX2` | `bX1 < aX2` | `aY1 < bY2` | `bY1 < aY2` | Result |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| Partial overlap | `[0,0,2,2]` | `[1,1,3,3]` | `0 < 3` (true) | `1 < 2` (true) | `0 < 3` (true) | `1 < 2` (true) | `true` |
+| Shared vertical edge | `[0,0,1,1]` | `[1,0,2,1]` | `0 < 2` (true) | `1 < 1` (false) | `0 < 1` (true) | `0 < 1` (true) | `false` |
+| Cross intersection | `[1,0,2,3]` | `[0,1,3,2]` | `1 < 3` (true) | `0 < 2` (true) | `0 < 2` (true) | `1 < 3` (true) | `true` |
+
+Expressing these four comparisons directly yields the core predicate:
 
 ```kotlin
 val xOverlap = aX1 < bX2 && bX1 < aX2    // A not fully left of B, B not fully left of A
@@ -26,13 +69,13 @@ val yOverlap = aY1 < bY2 && bY1 < aY2
 return xOverlap && yOverlap
 ```
 
-**Why strict `<`?** Touching edges (e.g. `aX2 == bX1`) give zero overlap area — the strict inequality excludes edge-touching. The problem defines overlap as positive area.
+**Why strict inequality (`<`) is required:** Rectangles that touch only along an edge (for example, `aX2 == bX1`) or at a corner share zero area. Strict inequalities exclude boundary-only contact, matching the positive-area definition of overlap.
 
-## Approach 1 — The [3.30](rectangle-area.md) clamp test
+## Approach 1: Clamped Intersection Dimensions
 
-`ox > 0 && oy > 0`: same idea via the intersection dimensions.
+Computing `ox = min(aX2, bX2) - max(aX1, bX1)` and `oy = min(aY2, bY2) - max(aY1, bY1)` as in [Section 3.30](rectangle-area.md) and testing `ox > 0 && oy > 0` yields the same result in $O(1)$ time with two additional arithmetic operations.
 
-## Approach 2 — Separation check (the repo's version, optimal)
+## Approach 2: Direct Axis-Separation Check (Optimal)
 
 ```kotlin
 class RectangleOverlap {
@@ -107,7 +150,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Execution Walkthrough
 
 ```kotlin
 val xOverlap = aX1 < bX2 && bX1 < aX2
@@ -115,17 +158,17 @@ val yOverlap = aY1 < bY2 && bY1 < aY2
 return xOverlap && yOverlap
 ```
 
-Decompose the problem: two rectangles overlap in the plane **iff their shadows overlap on the x-axis AND their shadows overlap on the y-axis**. Each shadow is just a 1-D interval, and 1-D interval overlap has a famously simple test.
+Two rectangles overlap in the plane if and only if their 1-D projections overlap on both the $x$-axis and the $y$-axis:
 
-- **`aX1 < bX2` — A doesn't start *past* B's right edge.** If A's left edge were at or beyond B's right edge (`aX1 >= bX2`), A would be entirely to the right of B — no x-overlap.
-- **`bX1 < aX2` — B doesn't start *past* A's right edge.** Symmetric: if B's left edge is at or beyond A's right edge, B is entirely to the right of A.
-- **Both must hold → the intervals interleave.** If neither rectangle is entirely on one side of the other, their x-intervals must overlap with positive length. Same logic on the y-axis for vertical overlap.
-- **The strict `<` is the "positive area" rule.** When `aX2 == bX1` (B's left edge exactly touches A's right edge), the x-overlap would be zero-width — the strict comparison correctly rejects it as "no overlap". Same for touching corners. The problem explicitly defines overlap as *positive area*, so equality never counts.
-- **Why not compute the intersection rectangle?** The clamp-based twin ([3.30](rectangle-area.md)) computes `ox = min(aX2,bX2) - max(aX1,bX1)` and checks `ox > 0 && oy > 0`. This version skips the arithmetic and tests the separation conditions directly — same answer, four comparisons instead of six operations. De Morgan's law is the bridge: "overlap ⟺ NOT (A left of B OR B left of A OR A below B OR B below A)".
+- **`aX1 < bX2`:** Ensures rectangle A does not lie entirely to the right of rectangle B (otherwise `aX1 >= bX2` separates them along the $x$-axis).
+- **`bX1 < aX2`:** Symmetrically ensures rectangle B does not lie entirely to the right of rectangle A.
+- **Conjunction on both axes:** When neither rectangle lies strictly to one side of the other on the $x$-axis, their horizontal intervals share positive length. The identical pair of inequalities verifies vertical overlap on the $y$-axis.
+- **Strict inequality for positive area:** When `aX2 == bX1`, the rectangles touch along a vertical segment of zero width, and the strict comparison evaluates to `false`.
+- **Equivalence via De Morgan's law:** Two rectangles are separated if and only if at least one of four conditions holds: A is left of B (`aX2 <= bX1`), B is left of A (`bX2 <= aX1`), A is below B (`aY2 <= bY1`), or B is below A (`bY2 <= aY1`). Negating this disjunction yields the four strict comparisons directly, avoiding the subtraction and `min`/`max` calls of [Section 3.30](rectangle-area.md).
 
-Trace `rec1 = [0,0,1,1], rec2 = [1,0,2,1]`: `0 < 2` ✓ but `1 < 1` ✗ → x-overlap false → overall `false` — the rectangles only touch along the line `x=1`, which has zero area.
+For `rec1 = [0,0,1,1]` and `rec2 = [1,0,2,1]`, `0 < 2` holds, whereas `1 < 1` is `false`, so `xOverlap` is `false` and the function returns `false` because the rectangles touch only along `x = 1`.
 
-## Dry run
+## Dry Run
 
 **Input:** `rec1 = [0,0,2,2], rec2 = [1,1,3,3]`.
 
@@ -138,19 +181,19 @@ Input: [0,0,1,1] vs [1,0,2,1]: x: 0 < 2 ✓ && 1 < 1? false.  Output: false ✓
 
 ## Complexity
 
-**Time.** O(1):
+**Time.** Four scalar comparisons:
 
 $$
 T = O(1)
 $$
 
-**Space.** O(1):
+**Space.** Constant auxiliary space:
 
 $$
 S = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Rectangle Area** ([3.30](rectangle-area.md)) — the quantitative twin.
-- **Interview follow-up:** "Why does this work for any orientation?" The four comparisons are the two axis-separations: A left of B (`aX2 <= bX1`), B left of A, A below B, B below A. Overlap ⟺ none holds — De Morgan on the separation conditions.
+- **Rectangle Area** ([Section 3.30](rectangle-area.md)): The quantitative counterpart that computes the area of the union.
+- **Interview follow-up:** "Why does this condition cover all relative positions of the two rectangles?" By the separating axis theorem for axis-aligned boxes, two rectangles fail to intersect with positive area if and only if a vertical or horizontal line separates them. The four inequalities are the exact negation of the four possible axis separations.

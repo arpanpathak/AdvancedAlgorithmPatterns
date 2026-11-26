@@ -11,9 +11,9 @@ $$
 arr[0] < arr[1] < \cdots < arr[i] > arr[i+1] > \cdots > arr[n-1]
 $$
 
-`arr` is guaranteed to be a mountain. Return the **peak index** `i`.
+The input `arr` is guaranteed to be a mountain array. Return the **peak index** `i`.
 
-- Constraints: $3 \le n \le 10^4$, `arr` is a mountain by construction.
+- Constraints: $3 \le n \le 10^4$, and `arr` is a mountain by construction.
 
 ## Examples
 
@@ -23,23 +23,53 @@ Input:  arr = [0, 2, 1, 0]       -> Output: 1
 Input:  arr = [0, 1, 2, 3, 6, 5, 4, 3]  -> Output: 4
 ```
 
+<figure>
+<img src="../figures/ch01_peak_index_in_mountain_array.svg" alt="Peak Index In A Mountain Array diagram"/>
+</figure>
+
 ## Intuition
 
-This is [1.6](find-peak-element.md) with a guarantee: the array is **unimodal**, so there is *exactly one* peak, and the slope comparison is *globally* consistent (rises everywhere left of the peak, falls everywhere right of it). That makes the predicate **truly monotone**, not just "a peak exists on this side":
+A linear scan walks from left to right until `arr[i] > arr[i + 1]`, taking $O(n)$ time. That baseline inspects every ascending element individually even though the global shape of the array allows eliminating half of the indices at every step.
+
+This problem specializes [1.6](find-peak-element.md) with a stronger structural guarantee: the array is **unimodal**, meaning it strictly increases up to a unique peak index $p$ and strictly decreases thereafter. Define the local slope predicate $P(i) \equiv (\text{arr}[i] > \text{arr}[i + 1])$ on $[0, n - 2]$. Because the sequence rises everywhere to the left of $p$ and falls everywhere at or to the right of $p$, $P(i)$ is **strictly monotone**:
 
 ```
 slope:  /  /  /  /  |  \  \  \
+P(i):   F  F  F  F  T  T  T
                     ^
-                peak = the turning point
+                peak = first true
 ```
 
-So the standard slope-descent binary search is not just correct — it's *sharp*: it finds the unique turning point in $O(\log n)$. (With the unimodal guarantee, even the variant that compares `nums[mid]` with *both* neighbors and early-returns on a hit works.)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Linear scan
+Comparing <code>arr[mid]</code> with its immediate right neighbor <code>arr[mid + 1]</code> determines which side of the unique mountain summit <code>mid</code> occupies. If <code>arr[mid + 1] &gt; arr[mid]</code>, the index lies on the ascending ramp and the peak must lie strictly to the right (<code>left = mid + 1</code>); otherwise, <code>mid</code> lies on or past the summit, so the peak lies at or to the left of <code>mid</code>.
 
-Scan until `arr[i] > arr[i+1]`; that `i` is the peak. $O(n)$. The $O(\log n)$ requirement (and $n$ up to $10^4$+) makes binary search the expected answer.
+</div>
 
-## Approach 2 — Slope-descent binary search (optimal)
+Unlike a general array with multiple local maxima, where slope descent guarantees only that *some* peak resides in the retained half, unimodality ensures that every comparison eliminates half of the domain relative to the *single* global maximum.
+
+The table below traces the closed-interval pointer evolution on `arr = [0, 1, 2, 3, 6, 5, 4, 3]`:
+
+| Step | `left` | `right` | `mid` | `arr[mid]` vs. `arr[mid + 1]` | Local slope | Update |
+|---|---|---|---|---|---|---|
+| 1 | `0` | `7` | `3` | `3 < 6` | Ascending | `left = 4` |
+| 2 | `4` | `7` | `5` | `5 > 4` | Descending | `right = 4` |
+| 3 | `4` | `4` | `4` | `6 > 5` | Descending (at summit) | `right = 3` |
+| Done | `4` | `3` | `-` | `-` | Loop ends (`left > right`) | return `left = 4` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The comparison accesses <code>arr[mid + 1]</code>. Under the problem constraints, <code>n &gt;= 3</code> and the peak lies strictly inside <code>[1, n - 2]</code>, so <code>mid</code> never reaches <code>n - 1</code> while the loop invariant holds. If the input were not guaranteed to be a strict mountain (for example, monotonically increasing or containing flat plateaus), <code>arr[mid + 1]</code> could read out of bounds or misclassify a plateau; in that setting, use the boundary-safe two-neighbor guard from <a href="find-peak-element-safe.md">1.7</a>.
+
+</div>
+
+## Approach 1: Linear Scan
+
+Scan from left to right until `arr[i] > arr[i + 1]`; that index `i` is the peak. This runs in $O(n)$ time. The $O(\log n)$ time requirement makes binary search the expected solution.
+
+## Approach 2: Slope-Descent Binary Search (Optimal)
 
 ```kotlin
 /**
@@ -139,9 +169,9 @@ impl Solution {
 }
 ```
 
-> **Note on `mid + 1`:** the code reads `arr[mid + 1]`. Because `arr` is a mountain with $n \ge 3$, the peak is never at index 0, so a valid `mid` never equals `arr.lastIndex` while `left <= right` still holds — the access is safe. If you dislike relying on that, use the two-neighbor form from [1.7](find-peak-element-safe.md).
+> **Note on `mid + 1`:** The loop reads `arr[mid + 1]`. Because `arr` is a mountain array with $n \ge 3$, the peak is neither at index `0` nor at `arr.lastIndex`, so `mid` never equals `arr.lastIndex` while `left <= right` holds; the access remains in bounds. To avoid relying on this invariant, use the two-neighbor boundary-safe form from [1.7](find-peak-element-safe.md).
 
-## Dry run
+## Dry Run
 
 **Input:** `arr = [0, 1, 2, 3, 6, 5, 4, 3]`
 
@@ -162,16 +192,16 @@ left=1  right=0  -> return 1 ✓
 
 ## Complexity
 
-**Time.** Each iteration halves the window; the `mid + 1` reads keep it at a constant number of array accesses per step:
+**Time.** Each iteration halves the search interval, and each step performs a constant number of array accesses:
 
 $$
 T(n) = O(\log n)
 $$
 
-**Space.** $O(1)$.
+**Space.** $O(1)$ auxiliary space.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **[1.6](find-peak-element.md)** — the general (multi-peak) version, where "any peak" is acceptable.
-- **Find in Mountain Array** (LeetCode 1095) — combine *this* search (to find the peak) with two standard binary searches (one on the rising half, one on the falling half).
-- **Interview follow-up:** "What if the array could be flat (plateaus)?" The mountain guarantee breaks; the `arr[mid+1] > arr[mid]` test becomes ambiguous on a flat run, and you'd fall back to the boundary-safe neighbor comparison of 1.7.
+- **[1.6](find-peak-element.md):** The general multi-peak formulation, in which returning any local peak is valid.
+- **Find in Mountain Array (LeetCode 1095):** Combine this search to locate the peak with two standard binary searches, one on the ascending prefix and one on the descending suffix.
+- **Interview follow-up:** "What if the array could contain flat plateaus?" The strict mountain guarantee no longer holds; the `arr[mid + 1] > arr[mid]` test becomes ambiguous on a flat run, requiring a fallback to the boundary-safe neighbor comparison in [1.7](find-peak-element-safe.md) or a linear scan in the worst case.

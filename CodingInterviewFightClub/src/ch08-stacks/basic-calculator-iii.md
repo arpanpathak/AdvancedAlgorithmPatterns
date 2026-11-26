@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Evaluate a string with `+`, `-`, `*`, `/`, **and parentheses** — the full calculator.
+Evaluate an arithmetic expression string `s` containing non-negative integers, `+`, `-`, `*`, `/`, **parentheses**, and spaces.
 
-- Constraints: $1 \le n \le 10^5$; integers, spaces allowed.
+- Constraints: $1 \le n \le 10^5$; integer division truncates toward zero.
 
 ## Examples
 
@@ -16,9 +16,15 @@ Input:  s = "2*(5+5*2)/3+(6/2+8)"   -> Output: 21
 Input:  s = " 3+5 / 2 "             -> Output: 5
 ```
 
-## Intuition — `(` is a function call; `)` returns
+<figure>
+<img src="../figures/ch08_basic_calculator_iii.svg" alt="Basic Calculator III diagram"/>
+</figure>
 
-The [8.10](basic-calculator-ii.md) pending-term machine handles `*`/`/`; parentheses need *nesting*. Recursive descent gives it for free: when the scan hits `(`, recurse (the sub-expression returns its value); when it hits `)`, return the accumulated value:
+## Intuition: `(` Invokes a Recursive Call and `)` Returns
+
+Combining all four operators (`+`, `-`, `*`, `/`) with nested parentheses breaks the sign-stack shortcut from [8.11](basic-calculator.md), because multiplication and division do not distribute trivially across outer signs without evaluating sub-expressions first. Scanning ahead to find the matching `')'` for each `'('` and slicing substrings degrades to $O(n^2)$ time on nested expressions such as `"((((1+2))))"`.
+
+The pending-term accumulator from [8.10](basic-calculator-ii.md) handles `*` and `/` precedence at a single nesting level, while recursive descent handles parentheses cleanly: when the scan encounters `'('`, a recursive call evaluates the parenthesized sub-expression and returns its integer value into `num`; when it encounters `')'`, the current call breaks out of its loop, flushes its final pending term, and returns the sum of its local stack:
 
 ```kotlin
 var index = 0
@@ -53,15 +59,40 @@ fun evaluate(): Int {
 }
 ```
 
-**Why a shared `index`?** The recursion must resume *where the sub-expression ended* — a single member `index` carries the scan position across calls (the [5.6](../ch05-trees/serialize-and-deserialize-binary-tree.md) deserializer's index-pointer pattern).
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why `(` → `num = evaluate()`?** A parenthesized expression *is* a number (a term). Assigning the recursion's result to `num` lets the surrounding operator apply to it like any digit-built number — `2*(...)` folds via the `*` branch.
+Syntactically, every parenthesized sub-expression reduces to a single operand (`num = evaluate()`). Combining local signed-term folding for `*`/`/` with recursive call frames for `(...)` and a single shared cursor `index` evaluates arbitrary precedence and nesting in $O(n)$ time.
 
-## Approach 1 — Two-stack shunting yard
+</div>
 
-Operator/operand stacks with precedence: correct, twice the bookkeeping.
+<div class="callout warn">
+<span class="label">Warning</span>
 
-## Approach 2 — Recursive descent (the repo's version, optimal)
+The loop exits on `')'` or end-of-string *before* folding the final `num` under the pending `op`. Every frame must perform one final flush of `(op, num)` into its local stack before summing and returning; omitting that post-loop flush drops the last operand of every parenthesized group and of the entire expression.
+
+</div>
+
+Tracing `s = "2*(5+5*2)/3+(6/2+8)"` across the outer and inner recursive frames:
+
+| Frame | Sub-expression | Local Stack Transitions | Returned Value |
+|---|---|---|---|
+| Frame 1 (nested) | `5+5*2` | `[5]` -> `[5, 5]` -> `[5, 10]` | `15` |
+| Outer (before `+`) | `2 * 15 / 3` | `[2]` -> `[30]` -> `[10]` | Deferred `[10]` |
+| Frame 2 (nested) | `6/2+8` | `[6]` -> `[3]` -> `[3, 8]` | `11` |
+| Outer (final) | `10 + 11` | `[10, 11]` -> sum | `21` |
+
+<figure>
+<img src="../figures/ch08_basic_calculator_iii_trace.svg" alt="Basic Calculator III Recursive Frames and Operator Precedence"/>
+</figure>
+
+A single shared cursor `index` carries the scan position across all stack frames without re-scanning consumed characters, mirroring the shared-index pattern used in binary tree deserialization ([5.6](../ch05-trees/serialize-and-deserialize-binary-tree.md)) and [8.8](decode-string.md).
+
+## Approach 1: Two-Stack Shunting Yard
+
+Maintaining separate operator and operand stacks with explicit precedence comparison solves the problem in $O(n)$ time, though with more state transitions than recursive descent.
+
+## Approach 2: Recursive Descent (Repository Version, Optimal)
 
 ```kotlin
 class BasicCalculator_III {
@@ -268,52 +299,48 @@ impl Solution {
     /// @param s expression with + - * / ( ) and spaces
     /// @return  the evaluated value
     pub fn calculate(s: String) -> i32 {
-        let chars: Vec<char> = s.chars().collect();
-        let mut index = 0usize;
-
-        fn evaluate(chars: &Vec<char>, index: &mut usize) -> i64 {
-            let mut stack: Vec<i64> = Vec::new();
-            let mut num: i64 = 0;
-            let mut op = '+';
-
-            while *index < chars.len() {
-                let c = chars[*index];
-                *index += 1;
-
-                if c.is_ascii_digit() {
-                    num = num * 10 + (c as i64 - '0' as i64);
-                } else if c == '(' {
-                    num = evaluate(chars, index);      // sub-expression -> a term
-                } else if c == ')' {
-                    break;
-                } else if c != ' ' {
-                    match op {
-                        '+' => stack.push(num),
-                        '-' => stack.push(-num),
-                        '*' => { let t = stack.pop().unwrap(); stack.push(t * num); }
-                        '/' => { let t = stack.pop().unwrap(); stack.push(t / num); }
-                        _ => {}
-                    }
-                    op = c;
-                    num = 0;
-                }
-            }
+        fn apply(stack: &mut Vec<i64>, op: u8, num: i64) {
             match op {
-                '+' => stack.push(num),
-                '-' => stack.push(-num),
-                '*' => { let t = stack.pop().unwrap(); stack.push(t * num); }
-                '/' => { let t = stack.pop().unwrap(); stack.push(t / num); }
+                b'+' => stack.push(num),
+                b'-' => stack.push(-num),
+                b'*' => if let Some(top) = stack.last_mut() { *top *= num; },
+                b'/' => if let Some(top) = stack.last_mut() { *top /= num; },
                 _ => {}
             }
+        }
+
+        fn evaluate(bytes: &[u8], index: &mut usize) -> i64 {
+            let mut stack: Vec<i64> = Vec::new();
+            let mut num: i64 = 0;
+            let mut op = b'+';
+
+            while *index < bytes.len() {
+                let b = bytes[*index];
+                *index += 1;
+
+                match b {
+                    b'0'..=b'9' => num = num * 10 + (b - b'0') as i64,
+                    b'(' => num = evaluate(bytes, index), // sub-expression -> a term
+                    b')' => break,
+                    b' ' => {}
+                    _ => {
+                        apply(&mut stack, op, num);
+                        op = b;
+                        num = 0;
+                    }
+                }
+            }
+            apply(&mut stack, op, num);
             stack.iter().sum()
         }
 
-        evaluate(&chars, &mut index) as i32
+        let mut index = 0;
+        evaluate(s.as_bytes(), &mut index) as i32
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "2*(5+5*2)/3+(6/2+8)"`.
 
@@ -335,25 +362,25 @@ evaluate() top level: num=0, op='+'
    stack = [10, 11].  sum = 21 ✓
 ```
 
-The recursion boundary is the `'('`/`')'` pair: the inner `evaluate` returns a *number* (`15`, `11`) that the outer level treats like any digit-built operand. The shared `index` resumes the outer scan exactly after the `)`. `2*(15)/3 + 11 = 10 + 11 = 21` ✓.
+Each `(` and `)` pair defines a recursion boundary: the inner `evaluate` call returns an integer (`15`, `11`) that the outer frame processes identically to a digit-parsed operand. The shared `index` resumes the outer scan immediately after each `)`, yielding `2 * 15 / 3 + 11 = 10 + 11 = 21`.
 
 ## Complexity
 
-**Time.** Each char consumed once:
+**Time.** Each character is consumed exactly once across all recursive calls:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion + operand stack:
+**Space.** The recursion call stack and operand stacks hold at most $O(n)$ entries combined:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Basic Calculator** ([8.11](basic-calculator.md)) — no `*`/`/`: the sign-stack special case.
-- **Basic Calculator II** ([8.10](basic-calculator-ii.md)) — no parentheses: the pending-term special case.
-- **Evaluate Reverse Polish Notation** ([8.6](evaluate-reverse-polish-notation.md)) — the postfix consumer; BasicCalculator.kt's infix→postfix pipeline feeds it.
-- **Interview follow-up:** "Why is the shared `index` essential?" Each `evaluate()` must resume the *outer* scan at the exact position after its `)` — a local index would reset and re-scan the sub-expression forever. The member/closure index is the [5.6](../ch05-trees/serialize-and-deserialize-binary-tree.md) deserializer trick: one cursor, shared by all recursion frames.
+- **Basic Calculator** ([8.11](basic-calculator.md)): omits `*` and `/`, reducing to the sign-stack special case.
+- **Basic Calculator II** ([8.10](basic-calculator-ii.md)): omits parentheses, reducing to the pending-term special case.
+- **Evaluate Reverse Polish Notation** ([8.6](evaluate-reverse-polish-notation.md)): the postfix evaluator consumed by `BasicCalculator.kt`'s infix-to-postfix pipeline.
+- **Interview follow-up:** "Why is the shared `index` essential?" Each `evaluate()` call must resume the outer scan immediately after its closing `)`. A local index would fail to advance the caller's position, causing the outer frame to rescan the sub-expression. A single shared cursor across all recursion frames mirrors the deserialization pattern in [5.6](../ch05-trees/serialize-and-deserialize-binary-tree.md).

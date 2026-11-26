@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Is `x` the same read backward?
+Determine whether a 32-bit signed integer `x` reads the same forward and backward.
 
-- Constraints: 32-bit.
+- Constraints: 32-bit signed integer ($-2^{31} \le x \le 2^{31} - 1$).
 
 ## Examples
 
@@ -15,7 +15,15 @@ Is `x` the same read backward?
 Input:  x = 121   -> true.  x = -121 -> false.  x = 10 -> false.
 ```
 
-## Intuition — rebuild the reverse; compare
+<figure>
+<img src="../figures/ch09_palindrome_number.svg" alt="Palindrome Number diagram"/>
+</figure>
+
+## Intuition: Reconstruct the Reverse and Compare
+
+### Why String Conversion and Full Reversal Fall Short
+
+Converting `x` into a decimal string and checking symmetry with two pointers allocates $O(\log_{10} x)$ auxiliary buffer memory, failing the $O(1)$ space target. An arithmetic baseline avoids string allocation by extracting digits from least significant to most significant and reconstructing the full reversed integer:
 
 ```kotlin
 var (reduced, sum) = listOf(x, 0, 1)
@@ -27,11 +35,46 @@ while (reduced > 0) {
 return sum == x
 ```
 
-## Approach 1 — Full reverse (the repo's version)
+However, full digit reversal risks 32-bit signed integer overflow. For $x = 2{,}147{,}483{,}647$, the full decimal reversal is $7{,}463{,}847{,}412 > 2^{31} - 1$, which overflows a 32-bit signed integer (causing wraparound in Java and Kotlin and undefined behavior in C++).
 
-## Approach 2 — Half reverse (optimal, no overflow)
+### Half-Reversal Midpoint Invariant
 
-Reverse only the lower half until `reversed >= x`; compare `x == reversed || x == reversed / 10`.
+Let $x \ge 0$ have $k$ decimal digits and no trailing zero (with $x = 0$ handled separately). Then $x$ is a palindrome if and only if its $\lfloor k/2 \rfloor$ most significant digits match the reversal of its $\lfloor k/2 \rfloor$ least significant digits. Transferring one digit per iteration from `num` into `revertedNumber` preserves the invariant that `num` followed by the reverse of `revertedNumber` reconstructs $x$. Because `num` loses a digit while `revertedNumber` gains a digit on every step, the loop condition `num > revertedNumber` terminates at the midpoint after $\lceil k/2 \rceil$ iterations. For any 32-bit integer ($k \le 10$), `revertedNumber` accumulates at most $5$ digits (bounded by $99{,}999 \ll 2^{31} - 1$), eliminating overflow.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Reversing only the lower half of the digits until `num <= revertedNumber` tests palindromicity in $O(\log_{10} x)$ time and $O(1)$ space without 32-bit overflow: even-length palindromes satisfy `num == revertedNumber`, and odd-length palindromes satisfy `num == revertedNumber / 10`.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Pitfall</span>
+
+Nonzero multiples of $10$ (such as `10`, `120`, or `1000`) violate the midpoint check if they enter the loop. For `x = 10`, two iterations yield `num = 0` and `revertedNumber = 1`, causing `num == revertedNumber / 10` (`0 == 0`) to return a false positive. Rejecting `x < 0 || (x % 10 == 0 && x != 0)` upfront prevents this defect while keeping `x = 0` valid.
+
+</div>
+
+### Step-by-Step State Progression
+
+Tracing `x = 12321` (odd digit count) under the half-reversal loop:
+
+| Step | `num` (before) | Extracted Digit (`num % 10`) | `revertedNumber` (after) | `num` (after) | `num > revertedNumber` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Init | `12321` | `-` | `0` | `12321` | `true` |
+| 1 | `12321` | `1` | `1` | `1232` | `true` |
+| 2 | `1232` | `2` | `12` | `123` | `true` |
+| 3 | `123` | `3` | `123` | `12` | `false` (stop) |
+
+At termination, `num == revertedNumber` (`12 == 123`) is `false`, while `num == revertedNumber / 10` (`12 == 12`) is `true`, confirming that `12321` is a palindrome.
+
+## Approach 1: Full Reverse (Reference Baseline)
+
+Reversing all digits of `x` into a second integer checks palindromicity directly, but reversing a valid 32-bit integer (such as `2147483647`, whose reverse is `7463847412`) can overflow a 32-bit signed type.
+
+## Approach 2: Half Reverse (Optimal, Overflow-Free)
+
+Reverse only the lower half of the digits until `reversed >= x`, then compare `x == reversed || x == reversed / 10`.
 
 ```kotlin
 class PalindromeNumber {
@@ -115,7 +158,9 @@ impl Solution {
     /// @param x input integer
     /// @return  true iff palindrome
     pub fn is_palindrome(x: i32) -> bool {
-        if x < 0 || (x % 10 == 0 && x != 0) { return false; }
+        if x < 0 || (x % 10 == 0 && x != 0) {
+            return false;
+        }
 
         let mut reversed = 0;
         let mut num = x;
@@ -129,7 +174,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Code Walkthrough
 
 ```kotlin
 if (x < 0 || (x % 10 == 0 && x != 0)) return false
@@ -142,16 +187,16 @@ while (num > revertedNumber) {
 return num == revertedNumber || num == revertedNumber / 10
 ```
 
-The core idea: **peel digits off the right end of `x` and stack them into `revertedNumber` — but only go halfway.** If `x` is a palindrome, the reversed right half equals the left half.
+The algorithm transfers digits from the right end of `x` into `revertedNumber`, stopping once half of the digits have been processed. If `x` is a palindrome, the reversed right half matches the remaining left half.
 
-- **The two early returns are edge-case sentinels.** `x < 0` can't be a palindrome (the minus sign has no mirror). `x % 10 == 0 && x != 0` kills numbers ending in zero like `10`, `100` — a palindrome can't end in 0 unless it *is* 0, because its first digit would also have to be 0.
-- **The loop condition `num > revertedNumber` is the "stop at the middle" meter.** Each iteration transfers the last digit of `num` onto the end of `revertedNumber`: `revertedNumber = revertedNumber * 10 + num % 10` shifts the reversed part up a digit and appends the new one; `num /= 10` trims the digit we just stole. The loop stops when `revertedNumber` catches up to (or passes) `num` — meaning we've reversed at least half the digits.
-- **Two comparison branches handle even vs. odd digit counts.** For `x = 1221` (even): `num = 12`, `revertedNumber = 12` when the loop stops → `num == revertedNumber` → `true`. For `x = 121` (odd): the middle digit `1` lands in `revertedNumber` (`num = 1`, `revertedNumber = 12`), so we compare `num == revertedNumber / 10` → `1 == 1` → `true`. Dropping the extra middle digit is what `/ 10` does.
-- **Why half-reverse at all?** Reversing the entire number could overflow 32 bits (`x = 2147483647` reversed is `7463847412`); stopping halfway keeps `revertedNumber` comfortably small.
+- **Boundary guards.** Any negative integer (`x < 0`) cannot be a palindrome because the leading minus sign has no symmetric counterpart. Any nonzero integer ending in zero (`x % 10 == 0 && x != 0`, such as `10` or `100`) also fails, because a matching leading zero does not occur in canonical decimal notation.
+- **Midpoint termination.** The loop condition `num > revertedNumber` detects the midpoint. Each iteration shifts `revertedNumber` left by one decimal place and appends `num % 10`, while `num /= 10` removes that digit from `num`. Once `revertedNumber >= num`, at least half of the digits have been reversed.
+- **Even and odd digit counts.** For an even-length palindrome such as `x = 1221`, the loop terminates with `num = 12` and `revertedNumber = 12`, satisfying `num == revertedNumber`. For an odd-length palindrome such as `x = 121`, the middle digit `1` enters `revertedNumber` (`num = 1`, `revertedNumber = 12`); integer division `revertedNumber / 10` discards this central digit, and `num == revertedNumber / 10` evaluates to `true`.
+- **Overflow avoidance.** Reversing the entire number can exceed the 32-bit signed limit (`x = 2147483647` reverses to `7463847412`). Stopping at the midpoint keeps `revertedNumber` bounded within 32-bit range.
 
-Trace `x = 121`: `num=121, rev=0` → `121 > 0`: `rev = 1, num = 12` → `12 > 1`: `rev = 12, num = 1` → `1 > 12`? no → `num == rev/10` → `1 == 1` → `true` ✓.
+Trace for `x = 121`: `num = 121, rev = 0` -> `121 > 0`: `rev = 1, num = 12` -> `12 > 1`: `rev = 12, num = 1` -> `1 > 12` is false -> `num == rev / 10` (`1 == 1`) -> `true`.
 
-## Dry run
+## Dry Run
 
 **Input:** `x = 121`.
 
@@ -163,19 +208,19 @@ Input: x = 10: x % 10 == 0 && x != 0 -> false ✓
 
 ## Complexity
 
-**Time.** Half the digits:
+**Time.** The loop processes half of the decimal digits of `x`:
 
 $$
 T = O(\log x)
 $$
 
-**Space.** Constants:
+**Space.** Only a fixed number of scalar variables are allocated:
 
 $$
 S = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Reverse Integer** ([3.26](../ch03-arrays/reverse-integer.md)) — the overflow-aware reverse.
-- **Interview follow-up:** "Why the half-reverse?" The full reverse can overflow — reversing half avoids it, and the `num == reversed/10` branch handles odd digit counts.
+- **Reverse Integer** ([3.26](../ch03-arrays/reverse-integer.md)): full digit reversal with explicit overflow checks.
+- **Interview follow-up:** *Why reverse only half of the digits?* Reversing the full integer risks 32-bit signed overflow. Stopping at the midpoint eliminates overflow, while the `num == reversed / 10` branch handles odd-length inputs.

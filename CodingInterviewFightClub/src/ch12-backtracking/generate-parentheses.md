@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given `n` pairs of parentheses, generate **all** combinations of well-formed parentheses.
+Given `n` pairs of parentheses, generate all combinations of well-formed parentheses.
 
 - Constraints: $1 \le n \le 8$.
 
@@ -16,26 +16,54 @@ Input:  n = 3
 Output: ["((()))","(()())","(())()","()(())","()()()"]   (all 5 valid strings)
 ```
 
-## Intuition — two counters encode the entire constraint
+<figure>
+<img src="../figures/ch12_generate_parentheses.svg" alt="Generate Parentheses diagram"/>
+</figure>
 
-A string of `(` and `)` is well-formed iff, scanning left to right, **`(` never exceeds** ... more precisely: at every prefix, `close <= open` (never more `)` than `(` so far), and at the end `open == close`. Backtracking with two counters captures this directly:
+## Intuition: Two Counters Encode the Balance Constraint
 
-- state = `(open, close)` — how many of each remain *to place*;
-- `complete` when both are 0;
-- a `(` is always legal while `open > 0`;
-- a `)` is legal only when `close > open` — i.e., more `)` remain than `(` — which guarantees no prefix ever closes a pair that was never opened.
+Generating all $2^{2n} = 4^n$ binary strings of `'('` and `')'` and validating each leaf afterward wastes nearly all of its work on unbalanced prefixes. At $n = 8$, the exhaustive baseline inspects $2^{16} = 65{,}536$ full strings even though only the 8th Catalan number, $C_8 = \frac{1}{9}\binom{16}{8} = 1{,}430$, are well-formed.
 
-The pruning is the whole problem: the `close > open` guard is the well-formedness invariant, checked before every branch instead of after. Every invalid string is never *built* — the tree is pruned at the first impossible `)`.
+The mathematical invariant that prunes every invalid branch at its earliest violation is the **Dyck prefix-balance condition**: a string of $n$ `'('` and $n$ `')'` characters is well-formed if and only if every prefix contains at least as many `'('` as `')'`, and the final counts are equal. Tracking the remaining budgets `(open, close)` translates this condition into two $O(1)$ guards:
+- Appending `'('` is legal whenever `open > 0`.
+- Appending `')'` is legal only when `close > open` (strictly more `')'` remain than `'('`, meaning strictly more `'('` have already been placed than `')'`).
 
-**Why state "remaining" instead of "placed"?** The repo counts down (`generate(open-1, close)`); the invariant becomes "`)` legal iff `close > open`" — a slightly cleaner comparison than the count-up version's "`placed.close < placed.open`". Either works; be consistent, because the off-by-one confusion between "remaining" and "placed" is the classic bug.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**The StringBuilder undo:** appending and `setLength(len-1)`/`deleteCharAt` is the in-place path mutation — same undo contract as the [Subsets](subsets.md) list, applied to a string builder.
+Enforcing `open > 0` and `close > open` before recursing guarantees that every reachable state `(open, close)` satisfies $0 \le \text{open} \le \text{close} \le n$. Every leaf reached at `(0, 0)` is well-formed by construction, and zero invalid strings are ever materialized.
 
-## Approach 1 — Generate all $2^{2n}$ strings, filter valid (too slow)
+</div>
 
-All $4^n$ binary strings, keep the balanced ones: works at $n = 3$, explodes at $n = 8$ ($2^{16} = 65536$ vs the real answer $\binom{16}{8}/9 = 1430$).
+<figure>
+<img src="../figures/ch12_generate_parentheses_trace.svg" alt="Generate Parentheses Catalan Balance-Barrier Pruning Tree"/>
+</figure>
 
-## Approach 2 — Balance-pruned backtracking (the repo's version, optimal)
+For `n = 2`, the state progression table below tracks the remaining budgets and which transitions are admitted or pruned:
+
+| State `(open, close)` | Buffer `current` | `'('` Branch (`open > 0`) | `')'` Branch (`close > open`) | Outcome |
+|-----------------------|------------------|---------------------------|-------------------------------|---------|
+| `(2, 2)` | `""` | Allowed -> `(1, 2)` | Pruned (`2 <= 2`) | Explore `"("` |
+| `(1, 2)` | `"("` | Allowed -> `(0, 2)` | Allowed -> `(1, 1)` | Branch both ways |
+| `(0, 2)` | `"(("` | Pruned (`0 == 0`) | Allowed -> `(0, 1)` | Forced `')'` |
+| `(0, 1)` | `"(()"` | Pruned (`0 == 0`) | Allowed -> `(0, 0)` | Record `"(())"` |
+| `(1, 1)` | `"()"` | Allowed -> `(0, 1)` | Pruned (`1 <= 1`) | Explore `"()("` |
+| `(0, 1)` | `"()("` | Pruned (`0 == 0`) | Allowed -> `(0, 0)` | Record `"()()"` |
+
+<div class="callout warn">
+<span class="label">Convention trap</span>
+
+The reference implementation counts *remaining* characters downward (`open - 1`, `close - 1`), so the closing guard is `close > open`. Under the alternative *placed-count* convention (`open + 1`, `close + 1`), the inequality reverses to `placedClose < placedOpen`. Mixing the two conventions causes either empty output or unbalanced strings.
+
+</div>
+
+**In-place buffer restoration:** Appending a character and removing the last character (`setLength(len - 1)` or `deleteCharAt`) maintains a single mutable `StringBuilder`, following the same undo contract used with mutable lists in [Subsets](subsets.md).
+
+## Approach 1: Exhaustive Generation and Filtering
+
+Generating all $2^{2n} = 4^n$ strings of length $2n$ and filtering for well-formed strings works for $n = 3$ but grows rapidly: at $n = 8$, it inspects $2^{16} = 65{,}536$ strings even though only $\frac{1}{9}\binom{16}{8} = 1{,}430$ are valid.
+
+## Approach 2: Balance-Pruned Backtracking (Optimal)
 
 ```kotlin
 class GenerateParantheses {
@@ -204,7 +232,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `n = 2`.
 
@@ -229,25 +257,25 @@ backtrack(open=2, close=2):
 result: ["(())", "()()"] ✓
 ```
 
-The guard `close > open` is doing all the work: at every `)` the invariant "never more `)` than `(` so far" holds by construction. Invalid strings like `")("` never even start — the first character can only be `(`.
+The guard `close > open` maintains the prefix-balance invariant by construction at every step. Invalid strings such as `")("` are never started because the first character can only be `(`.
 
 ## Complexity
 
-**Time.** Exactly the Catalan number of outputs, times $O(n)$ copy each:
+**Time.** The number of outputs equals the $n$-th Catalan number, with $O(n)$ string-copy work per leaf:
 
 $$
 T(n) = O\left(n \cdot \binom{2n}{n}\right)
 $$
 
-**Space.** Recursion depth plus output:
+**Space.** Recursion stack depth ($O(n)$) plus output storage:
 
 $$
 S(n) = O\left(n \cdot \binom{2n}{n}\right)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Valid Parentheses** ([8.1](../ch08-stacks/valid-parentheses.md)) — the *checking* direction; this page is its generation inverse.
-- **Minimum Add To Make Parentheses Valid** (`src/main/kotlin/stack/MinimumAddtoMakeParenthesesValid.kt`) — the counting version: unmatched `)` and leftover `(` counted greedily, no recursion.
-- **Unique Binary Search Trees II / Catalan-family** — the same Catalan numbers counted or generated; seeing the connection is a nice "aha" for interviews.
-- **Interview follow-up:** "Why does `close > open` (remaining) equal `close < open` (placed)?" With the repo's count-down state, `close > open` means more `)` remain than `(` remain — i.e., fewer `)` placed than `(` placed — exactly the well-formed prefix condition. The comparison flips sign with the counting direction; confusing the two is the classic off-by-one.
+- **Valid Parentheses** ([8.1](../ch08-stacks/valid-parentheses.md)): Verifies whether a given string is balanced; this problem is the corresponding generation inverse.
+- **Minimum Add To Make Parentheses Valid** ([`src/main/kotlin/stack/MinimumAddtoMakeParenthesesValid.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/MinimumAddtoMakeParenthesesValid.kt)): Counts unmatched closing and opening parentheses greedily in a single pass without recursion.
+- **Unique Binary Search Trees II / Catalan Family**: Shares the same Catalan-number recurrence and recursive structure.
+- **Follow-up question:** Why is `close > open` (remaining) equivalent to `close < open` (placed)? Under the count-down convention, `close > open` indicates that more `)` remain unplaced than `(`, which means fewer `)` have been placed than `(`. Reversing the counting direction flips the inequality sign.

@@ -1,13 +1,13 @@
 # 3.32 Zero Array Transformation
 
-> **Source**: [`src/main/kotlin/array/prefixsum/ZeroArrayTransformation_I.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/prefixsum/ZeroArrayTransformation_I.kt)
-> **Pattern**: difference array + feasibility sweep · **Core page**
+> **Source:** [`src/main/kotlin/array/prefixsum/ZeroArrayTransformation_I.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/prefixsum/ZeroArrayTransformation_I.kt)
+> **Pattern:** difference array + feasibility sweep · **Core page**
 
 ## The Problem
 
-Can `queries [l, r]` (each decrementing `[l, r]` by 1) zero out `nums`? Queries can be used at most once.
+Given an integer array `nums` of length $n$ and a list of range queries `queries`, where each query `[l, r]` permits decrementing each element at index $i \in [l, r]$ by at most $1$ and each query may be applied at most once, determine whether `nums` can be transformed into an array of all zeros.
 
-- Constraints: n, q ≤ 10⁵.
+- Constraints: $n, q \le 10^5$.
 
 ## Examples
 
@@ -16,9 +16,35 @@ Input:  nums = [1,0,1], queries = [[0,2]]   -> Output: true  (one query covers a
 Input:  nums = [4,3,2,1], queries = [[1,3],[0,2]]  -> Output: false
 ```
 
-## Intuition — the difference array counts coverage; every cell must be fully covered
+<figure>
+<img src="../figures/ch03_zero_array_transformation.svg" alt="Zero Array Transformation diagram"/>
+</figure>
 
-Each query adds 1 to `[l, r]`. The **difference array** computes the coverage count per index in O(n+q); `nums[i]` can be zeroed iff `coverage[i] >= nums[i]`:
+## Intuition: Difference Array Coverage and Feasibility Sweep
+
+Each query `[l, r]` permits decrementing every index $i \in [l, r]$ by either $0$ or $1$, independently of every other index. Because choices across indices do not interfere with one another, the maximum total decrement available at index $i$ equals the number of queries covering $i$, denoted `coverage[i]`. Consequently, `nums` can be transformed into all zeros if and only if `coverage[i] >= nums[i]` holds for every $0 \le i < n$.
+
+Computing `coverage` by iterating over every index $i \in [l, r]$ for each query takes $O(q \cdot n)$ worst-case time. Under the constraints $n, q \le 10^5$, full-range queries would execute up to $10^{10}$ updates, exceeding time limits.
+
+A **difference array** eliminates per-element range updates by storing the discrete derivative of `coverage`: `diff[i] = coverage[i] - coverage[i - 1]` (with `coverage[-1] = 0`). Incrementing every index in `[l, r]` by $+1$ alters this discrete derivative at only two boundary positions: `diff[l] += 1` starts the $+1$ contribution at `l`, and `diff[r + 1] -= 1` cancels it immediately after `r`. After recording all $q$ queries in $O(q)$ time, a single left-to-right prefix-sum sweep accumulates `total += diff[i]` to reconstruct `coverage[i]` exactly in $O(n)$ time and checks `total < nums[i]` on the fly.
+
+<figure>
+<img src="../figures/ch03_zero_array_diff_prefix.svg" alt="Zero Array Transformation difference array and prefix reconstruction diagram"/>
+</figure>
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Independent per-index decrements mean feasibility reduces to <code>coverage[i] &gt;= nums[i]</code> for all i. Encoding each range query [l, r] as two O(1) boundary impulses in a difference array and reconstructing coverage via a prefix sum lowers runtime from O(q * n) to O(n + q).
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+When a query reaches the last element (<code>r == n - 1</code>), index <code>r + 1</code> equals <code>n</code>. Allocating <code>diff</code> with length <code>n + 1</code> or guarding the end decrement with <code>if (r + 1 &lt; n)</code> prevents out-of-bounds writes. Indices where <code>nums[i] == 0</code> require zero coverage and always pass because <code>total &gt;= 0</code> throughout the sweep; an empty query list returns <code>true</code> if and only if every element of <code>nums</code> is already zero.
+
+</div>
 
 ```kotlin
 val diff = IntArray(n + 1)
@@ -35,13 +61,35 @@ for (i in 0 until n) {
 return true
 ```
 
-**Why the difference array?** Range updates (+1 on `[l, r]`) become two point updates; the prefix sweep materializes the coverage. The [3.15](find-pivot-index.md) prefix-sum machinery in range-update form.
+**Why the difference array works.** Adding $+1$ across a contiguous interval `[l, r]` reduces to two $O(1)$ boundary updates: incrementing `diff[l]` to start the contribution at index `l` and decrementing `diff[r + 1]` (when `r + 1 < n`) to cancel it immediately after index `r`. A single left-to-right prefix-sum sweep then materializes the exact coverage count at every index, applying the prefix-sum machinery from [3.15](find-pivot-index.md) in dual range-update form.
 
-## Approach 1 — Apply each query (O(qn))
+### State Progression
 
-Simulate: correct, slow.
+Tracing `nums = [4, 3, 2, 1]` ($n = 4$) with `queries = [[1, 3], [0, 2]]` shows both phases of the pipeline.
 
-## Approach 2 — Difference array (the repo's version, optimal)
+**Phase 1: Difference-array updates** (`diff` starts at `[0, 0, 0, 0, 0]`):
+
+| Query `[l, r]` | Start Update | End Update (`r + 1 < 4`) | Resulting `diff` |
+| :--- | :--- | :--- | :--- |
+| `[1, 3]` | `diff[1] += 1` | `r + 1 = 4` (skipped) | `[0, 1, 0, 0, 0]` |
+| `[0, 2]` | `diff[0] += 1` | `diff[3] -= 1` | `[1, 1, 0, -1, 0]` |
+
+**Phase 2: Prefix-sum feasibility sweep** over `diff = [1, 1, 0, -1, 0]`:
+
+| Index `i` | `diff[i]` | Running `total` (`coverage[i]`) | Required `nums[i]` | `total >= nums[i]`? |
+| :--- | :--- | :--- | :--- | :--- |
+| `0` | `1` | `1` | `4` | No (`1 < 4`, returns `false`) |
+| `1` | `1` | `2` | `3` | No (not reached due to early exit) |
+| `2` | `0` | `2` | `2` | Yes (not reached) |
+| `3` | `-1` | `1` | `1` | Yes (not reached) |
+
+At index `0`, the reconstructed coverage is `1`, which falls short of `nums[0] = 4`, so the sweep exits immediately and returns `false`.
+
+## Approach 1: Direct Query Simulation ($O(q \cdot n)$)
+
+Iterating over every query `[l, r]` and explicitly incrementing a coverage counter (or decrementing `nums[i]`) for each index $i \in [l, r]$ is straightforward and correct, but it requires $O(q \cdot n)$ worst-case time when queries span the full array, which exceeds time limits for $n, q \le 10^5$.
+
+## Approach 2: Difference Array and Prefix Sweep (Reference Implementation, Optimal)
 
 ```kotlin
 class ZeroArrayTransformation_I {
@@ -174,7 +222,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1,0,1], queries = [[0,2]]`.
 
@@ -189,20 +237,20 @@ Input: nums = [4,3,2,1], queries = [[1,3],[0,2]]: coverage: idx0:1, idx1:2, idx2
 
 ## Complexity
 
-**Time.** Two passes:
+**Time.** Recording all $q$ queries takes $O(q)$ time, and the prefix-sum feasibility sweep takes $O(n)$ time:
 
 $$
 T(n, q) = O(n + q)
 $$
 
-**Space.** The diff array:
+**Space.** The difference array allocates $n + 1$ integer entries:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Subarray Sums Divisible By K** ([10.11](../ch10-hash-tables/subarray-sums-divisible-by-k.md)) — the prefix-sum family.
-- **Range Addition** — the identical diff-array technique's classic name.
-- **Interview follow-up:** "Why does `coverage >= nums[i]` decide feasibility?" Each query decrements every cell it covers by exactly 1 — the total decrements available at index i equal its coverage count. Applying any subset of queries can't exceed the full coverage; the sweep's prefix sum IS that coverage.
+- **Subarray Sums Divisible By K** ([10.11](../ch10-hash-tables/subarray-sums-divisible-by-k.md)): another application of the prefix-sum family.
+- **Range Addition:** the classical formulation of the identical difference-array technique for offline range increments.
+- **Interview follow-up:** "Why does `coverage[i] >= nums[i]` for all $i$ decide feasibility?" Each query can decrement any covered index by either $0$ or $1$, independently of other indices. Therefore, the total decrement capacity available at index $i$ across all queries equals the number of queries covering $i$, which is precisely the running prefix sum of `diff`. If `coverage[i] >= nums[i]` holds for every index, selecting `nums[i]` of the covering queries to decrement index $i$ reduces every entry to zero; if `coverage[i] < nums[i]` for any index, no subset of queries can supply sufficient decrements.

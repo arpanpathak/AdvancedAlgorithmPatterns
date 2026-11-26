@@ -1,0 +1,157 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" width="800" height="420" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Pow(x, n): Bit-Driven Exponentiation by Squaring Trace">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="418" rx="12" />
+  <text class="title" x="28" y="34">Pow(x, n): Bit-Driven Exponentiation by Squaring Trace</text>
+  <text class="sub" x="28" y="54">Each set bit k of the exponent multiplies the running product by x^(2^k) in O(log |n|) steps</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="92">Iterative Binary Exponentiation: x = 2.0, n = 10 = 1010_2 = 2^3 + 2^1</text>
+  <rect class="c-gray" x="28" y="106" width="70" height="30" rx="6" />
+  <text class="monob" x="63" y="126" text-anchor="middle">Bit k</text>
+  <rect class="c-gray" x="104" y="106" width="114" height="30" rx="6" />
+  <text class="monob" x="161" y="126" text-anchor="middle">exp (bin)</text>
+  <rect class="c-gray" x="224" y="106" width="86" height="30" rx="6" />
+  <text class="monob" x="267" y="126" text-anchor="middle">exp % 2</text>
+  <rect class="c-gray" x="316" y="106" width="140" height="30" rx="6" />
+  <text class="monob" x="386" y="126" text-anchor="middle">base = x^(2^k)</text>
+  <rect class="c-gray" x="462" y="106" width="198" height="30" rx="6" />
+  <text class="monob" x="561" y="126" text-anchor="middle">Action on result</text>
+  <rect class="c-gray" x="666" y="106" width="106" height="30" rx="6" />
+  <text class="monob" x="719" y="126" text-anchor="middle">result</text>
+  <rect class="card" x="28" y="144" width="70" height="36" rx="6" />
+  <text class="mono" x="63" y="166" text-anchor="middle">k = 0</text>
+  <rect class="card" x="104" y="144" width="114" height="36" rx="6" />
+  <text class="mono" x="161" y="166" text-anchor="middle">10 (1010)</text>
+  <rect class="card" x="224" y="144" width="86" height="36" rx="6" />
+  <text class="mono" x="267" y="166" text-anchor="middle">0 (even)</text>
+  <rect class="card" x="316" y="144" width="140" height="36" rx="6" />
+  <text class="mono" x="386" y="166" text-anchor="middle">2.0  (2^1)</text>
+  <rect class="card" x="462" y="144" width="198" height="36" rx="6" />
+  <text class="mono" x="561" y="166" text-anchor="middle">skip multiply; square base</text>
+  <rect class="card" x="666" y="144" width="106" height="36" rx="6" />
+  <text class="mono" x="719" y="166" text-anchor="middle">1.0</text>
+  <rect class="c-green" x="28" y="188" width="70" height="36" rx="6" />
+  <text class="mono" x="63" y="210" text-anchor="middle">k = 1</text>
+  <rect class="c-green" x="104" y="188" width="114" height="36" rx="6" />
+  <text class="mono" x="161" y="210" text-anchor="middle"> 5 ( 101)</text>
+  <rect class="c-green" x="224" y="188" width="86" height="36" rx="6" />
+  <text class="mono" x="267" y="210" text-anchor="middle">1 (odd)</text>
+  <rect class="c-green" x="316" y="188" width="140" height="36" rx="6" />
+  <text class="mono" x="386" y="210" text-anchor="middle">4.0  (2^2)</text>
+  <rect class="c-green" x="462" y="188" width="198" height="36" rx="6" />
+  <text class="mono" x="561" y="210" text-anchor="middle">result *= 4.0; square base</text>
+  <rect class="c-green" x="666" y="188" width="106" height="36" rx="6" />
+  <text class="mono" x="719" y="210" text-anchor="middle">4.0</text>
+  <rect class="card" x="28" y="232" width="70" height="36" rx="6" />
+  <text class="mono" x="63" y="254" text-anchor="middle">k = 2</text>
+  <rect class="card" x="104" y="232" width="114" height="36" rx="6" />
+  <text class="mono" x="161" y="254" text-anchor="middle"> 2 (  10)</text>
+  <rect class="card" x="224" y="232" width="86" height="36" rx="6" />
+  <text class="mono" x="267" y="254" text-anchor="middle">0 (even)</text>
+  <rect class="card" x="316" y="232" width="140" height="36" rx="6" />
+  <text class="mono" x="386" y="254" text-anchor="middle">16.0 (2^4)</text>
+  <rect class="card" x="462" y="232" width="198" height="36" rx="6" />
+  <text class="mono" x="561" y="254" text-anchor="middle">skip multiply; square base</text>
+  <rect class="card" x="666" y="232" width="106" height="36" rx="6" />
+  <text class="mono" x="719" y="254" text-anchor="middle">4.0</text>
+  <rect class="c-green" x="28" y="276" width="70" height="36" rx="6" />
+  <text class="mono" x="63" y="298" text-anchor="middle">k = 3</text>
+  <rect class="c-green" x="104" y="276" width="114" height="36" rx="6" />
+  <text class="mono" x="161" y="298" text-anchor="middle"> 1 (   1)</text>
+  <rect class="c-green" x="224" y="276" width="86" height="36" rx="6" />
+  <text class="mono" x="267" y="298" text-anchor="middle">1 (odd)</text>
+  <rect class="c-green" x="316" y="276" width="140" height="36" rx="6" />
+  <text class="mono" x="386" y="298" text-anchor="middle">256.0(2^8)</text>
+  <rect class="c-green" x="462" y="276" width="198" height="36" rx="6" />
+  <text class="mono" x="561" y="298" text-anchor="middle">result *= 256; square base</text>
+  <rect class="c-green" x="666" y="276" width="106" height="36" rx="6" />
+  <text class="mono" x="719" y="298" text-anchor="middle">1024.0</text>
+  <rect class="c-purple" x="28" y="328" width="364" height="72" rx="10" />
+  <text class="monob t-purple" x="44" y="350">Loop Invariant</text>
+  <text class="small" x="44" y="370">At every step: result * base^exp = x^n</text>
+  <text class="small muted" x="44" y="388">When exp reaches 0, base^0 = 1, so result = x^n.</text>
+  <rect class="c-red" x="408" y="328" width="364" height="72" rx="10" />
+  <text class="monob t-red" x="424" y="350">32-Bit Negation Overflow Trap</text>
+  <text class="small" x="424" y="370" font-size="11.8">n = -2^31 (Int.MIN_VALUE): -n overflows 32-bit Int.</text>
+  <text class="monob t-red" x="424" y="388">Fix: widen n to 64-bit i64/Long before negating.</text>
+</svg>

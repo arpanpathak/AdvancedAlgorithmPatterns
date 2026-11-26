@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Coins are numbered `0..n-1`. Count how many ways to pick **exactly k coins** such that their sum is **divisible by m** (result mod $10^9+7$).
+Given $n$ distinct coins labeled `0` through `n - 1`, count the number of subsets of **exactly `k` coins** whose sum is **divisible by `m`**. Because the count can grow large, return the result modulo $10^9 + 7$.
 
-- Constraints: $1 \le k \le n$; `m` fits in `Int`.
+- Constraints: $1 \le k \le n$; `m` is a positive 32-bit signed integer.
 
 ## Examples
 
@@ -16,35 +16,69 @@ Input:  n = 4, k = 2, m = 3   -> Output: 2   ({0,3} and {1,2} both sum to a mult
 Input:  n = 5, k = 3, m = 3   -> Output: 2
 ```
 
-## Intuition — the state is (index, picks left, remainder); the remainder *is* the carry
+<figure>
+<img src="../figures/ch02_count_ways_to_pick_k_coins_divisible_by_m.svg" alt="Count Ways to Pick K Coins Divisible by M diagram"/>
+</figure>
 
-The count-with-a-condition DP needs three axes:
+## Intuition: Three-Dimensional State with Modular Residue Carry
 
-- `idx` — which coin we're deciding next;
-- `k` — how many picks remain;
-- `rem` — the running sum **modulo m** (the only part of the sum that matters for divisibility).
+### Why Exhaustive Enumeration and Greedy Selection Fail
 
-The recurrence is the classic pick/skip:
+Exhaustive enumeration inspects all $\binom{n}{k}$ subsets of size $k$ and checks whether each sum is divisible by $m$. Even for moderate inputs, this binomial coefficient explodes: $\binom{30}{15} = 155{,}117{,}520$, and $\binom{50}{25} > 10^{14}$. A greedy selection strategy does not apply because divisibility modulo $m$ is a global congruence constraint that depends on the collective residue of all $k$ chosen coins rather than any local ordering of individual coins.
+
+### Modular Homomorphism and Minimal Sufficient State
+
+Counting subsets subject to both a cardinality constraint and a divisibility constraint requires tracking three state dimensions:
+
+- `idx`: the current coin index under consideration ($0 \le \text{idx} \le n$);
+- `k`: the number of coin selections still required;
+- `rem`: the accumulated sum modulo `m`, which is the sole residue needed to test divisibility by `m`.
+
+Each coin is either excluded or included, yielding the binary-choice recurrence:
 
 ```
 solve(idx, k, rem):
     k == 0        -> 1 iff rem == 0
-    (n - idx) < k -> 0               (not enough coins left — pruning)
+    (n - idx) < k -> 0               (not enough coins left: pruning)
     else          -> solve(idx+1, k, rem)                 # skip coin idx
                   +  solve(idx+1, k-1, (rem + idx) % m)   # pick coin idx
 ```
 
-**Why does `rem` carry modulo instead of the raw sum?** Only `sum % m` decides divisibility, and `(a + b) % m` is computable from `a % m` — so the remainder is a complete summary of the sum, bounded by `m` instead of by `n·m`. That's what keeps the state space at $O(n \cdot k \cdot m)$ rather than exponential.
+**Compression via modular arithmetic:** Divisibility by `m` depends exclusively on `sum % m`, and modular addition satisfies the homomorphism $(a + b) \bmod m = ((a \bmod m) + (b \bmod m)) \bmod m$. Two partial subsets of the same size drawn from the same prefix that share the same residue `rem` have identical valid completions. Maintaining only `rem` rather than the raw partial sum (which can reach $n(n-1)/2 = O(n^2)$) compresses the third state dimension from $O(n^2)$ down to $m$, bounding the total state space by $O(n \cdot k \cdot m)$.
 
-**Why the `(n - idx) < k` pruning?** If fewer coins remain than picks needed, no completion exists — the branch dies without recursion. The same "remaining resources vs remaining needs" cut as [11.2](../ch11-greedy/jump-game-ii.md)'s reachability frontier, in DP clothing.
+**Feasibility pruning (`(n - idx) < k`):** Only `n - idx` coins remain available from index `idx` onward. Whenever `n - idx < k`, no valid $k$-element completion exists, so the recursion returns `0` immediately without exploring infeasible subtrees. This mirrors the remaining-capacity feasibility check used in [11.2](../ch11-greedy/jump-game-ii.md).
 
-**The coins are 0-indexed** (the repo's comment: `coins = [0, 1, 2, 3]`), so picking coin `idx` adds `idx` to the sum — `(rem + idx) % m`. Careful: not `idx + 1`.
+**Zero-based coin labels:** Because the coins are indexed `0` through `n - 1`, selecting coin `idx` contributes value `idx` (not `idx + 1`) to the running sum, updating the residue to `(rem + (idx % m)) % m`.
 
-## Approach 1 — Enumerate all C(n, k) combinations (exponential)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+Because <code>(a + b) % m == ((a % m) + (b % m)) % m</code>, replacing the raw partial sum with its modular residue <code>rem in [0, m - 1]</code> preserves exact divisibility semantics while collapsing the state space from <code>O(n^3 * k)</code> down to <code>O(n * k * m)</code>.
+</div>
 
-Generate every k-subset and check the sum: correct, dies at n = 20.
+### State Progression Table
 
-## Approach 2 — Memoized (idx, k, rem) (the repo's version, optimal)
+For `n = 4, k = 2, m = 3` (coins `{0, 1, 2, 3}`), tracking the equivalent forward count `dp[picked][rem]` after considering each coin `idx = 0, 1, 2, 3` shows how counts accumulate across `(picked, rem)` states:
+
+| After Coin `idx` | `picked=0` (`r=0,1,2`) | `picked=1` (`r=0,1,2`) | `picked=2` (`r=0,1,2`) | Valid 2-Coin Subsets (`r = 0`) |
+|---|---|---|---|---|
+| Init | `[1, 0, 0]` | `[0, 0, 0]` | `[0, 0, 0]` | none |
+| Coin `0` (`0 % 3 = 0`) | `[1, 0, 0]` | `[1, 0, 0]` | `[0, 0, 0]` | none |
+| Coin `1` (`1 % 3 = 1`) | `[1, 0, 0]` | `[1, 1, 0]` | `[0, 1, 0]` | none |
+| Coin `2` (`2 % 3 = 2`) | `[1, 0, 0]` | `[1, 1, 1]` | `[1, 1, 1]` | `{1, 2}` (`1 + 2 = 3`) |
+| Coin `3` (`3 % 3 = 0`) | `[1, 0, 0]` | `[2, 1, 1]` | `[2, 2, 2]` | `{1, 2}`, `{0, 3}` |
+
+The final entry `dp[2][0] = 2` matches the two valid pairs `{0, 3}` and `{1, 2}`.
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+Check <code>k == 0</code> <em>before</em> <code>idx == n</code>: when the final coin <code>n - 1</code> is picked as the <code>k</code>-th coin, the recursive call enters <code>(n, 0, rem)</code>, which must return <code>1</code> if <code>rem == 0</code> rather than being rejected as out of bounds. In addition, apply <code>% 1_000_000_007</code> immediately after summing <code>skip + pick</code> to avoid 32-bit signed integer overflow.
+</div>
+
+## Approach 1: Exhaustive Subset Enumeration
+
+Generating all $\binom{n}{k}$ subsets and testing each sum modulo `m` is exact, but its combinatorial growth makes it infeasible even for moderate inputs such as $n = 30, k = 15$.
+
+## Approach 2: Memoized Dynamic Programming over `(idx, k, rem)` (Optimal)
 
 ```kotlin
 fun countWays(n: Int, k: Int, m: Int): Int {
@@ -193,9 +227,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `n = 4, k = 2, m = 3` — coins {0,1,2,3}, pick 2 with `sum % 3 == 0`.
+**Input:** `n = 4, k = 2, m = 3` (coins `{0, 1, 2, 3}`, selecting 2 coins with `sum % 3 == 0`).
 
 ```
 enumerate (idx strictly increasing): pairs {0,3} -> 0+3=3 ✓, {1,2} -> 3 ✓.
@@ -210,24 +244,24 @@ DP path (abridged): solve(0,2,0)
   total = 1 + 1 = 2 ✓
 ```
 
-The remainder carry in action: picking coin 3 adds `3 % 3 = 0`, so the state `(4, 0, 0)` closes the `{0,3}` choice — the raw sum never appears, only its residue. The pruning `(n - idx) < left` kills branches like "pick 2 coins from only 1 remaining" instantly.
+The trace demonstrates modular state compression in practice: selecting coin `3` adds `3 % 3 = 0`, transitioning to `(4, 0, 0)` to confirm `{0, 3}` without ever storing the unreduced sum. Meanwhile, the feasibility guard `(n - idx) < left` terminates impossible branches (such as attempting to pick two coins when only one remains) in constant time.
 
 ## Complexity
 
-**Time.** States `n × k × m`, O(1) per state:
+**Time.** There are at most $n \cdot k \cdot m$ reachable states `(idx, k, rem)`, each resolved in $O(1)$ time by combining its `skip` and `pick` transitions:
 
 $$
 T(n, k, m) = O(n \cdot k \cdot m)
 $$
 
-**Space.** The memo:
+**Space.** The memoization table holds at most $O(n \cdot k \cdot m)$ entries, and the recursion stack depth is $O(n)$:
 
 $$
 S(n, k, m) = O(n \cdot k \cdot m)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Target Sum** (`array/dp/TargetSum.kt`) — the same (index, remainder-carry) counting, with a signed target instead of a modulo.
-- **Partition Equal Subset Sum** ([2.6](partition-equal-subset-sum.md)) — divisibility reachability without the pick-count axis.
-- **Interview follow-up:** "Why does `rem` make the state small?" Only `sum % m` determines divisibility, and it composes under addition — so the remainder is a lossless summary of the sum, bounded by `m` (≤ 30 here). Replace the remainder with the raw sum and the state space explodes to $n \cdot k \cdot (n \cdot m)$.
+- **Target Sum (`array/dp/TargetSum.kt`):** Uses the same index-and-accumulator memoization structure, replacing the modular residue with a signed running sum.
+- **Partition Equal Subset Sum ([2.6](partition-equal-subset-sum.md)):** Solves a subset-sum reachability problem without a fixed cardinality axis `k`.
+- **State-Space Compression Analysis:** Because `sum % m` is a homomorphism under addition, replacing the raw partial sum with its residue modulo `m` loses no information required for divisibility while shrinking the third axis from $O(n^2)$ to $m$. Without modular reduction, the state space expands to $O(n^3 \cdot k)$.

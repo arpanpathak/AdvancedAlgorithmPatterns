@@ -1,13 +1,13 @@
 # 4.3 Merge Two Sorted Lists
 
 > **Source:** [`src/main/kotlin/linkedlist/MergeTwoSortedLIst.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/MergeTwoSortedLIst.kt)
-> **Pattern:** dummy node + compare-and-advance · **Core page**
+> **Pattern:** Sentinel node with compare-and-advance merge · **Core page**
 
 ## The Problem
 
-Merge two sorted linked lists into one sorted list. Return the merged list's head.
+Given the heads of two singly linked lists whose node values are sorted in non-decreasing order, merge the two lists into a single sorted linked list by splicing together the nodes of the original lists, and return the head of the merged list.
 
-- Constraints: $0 \le n, m \le 50$ (both lists sorted ascending).
+- **Constraints:** $0 \le n, m \le 50$, where both input lists are sorted in ascending order.
 
 ## Examples
 
@@ -19,19 +19,54 @@ Input:  list1 = [], list2 = []           -> Output: []
 Input:  list1 = [], list2 = [0]          -> Output: [0]
 ```
 
-## Intuition — take the smaller head, always
+<figure>
+<img src="../figures/ch04_merge_two_sorted_lists.svg" alt="Merge Two Sorted Lists diagram"/>
+</figure>
 
-Both lists are sorted, so at every step the *smallest remaining node overall* is one of the two heads. Compare, detach the smaller, append it to the merged tail, advance that list. This is the compare-and-advance merge from [4.0](pattern-primer.md) — $O(1)$ work per node, no backtracking.
+## Intuition: Selecting the Smaller Head at Each Step
 
-**The dummy node** absorbs the "empty input" and "head is chosen from which list?" cases: we build the result *after* a sentinel, and return `dummy.next` at the end. Without it, the very first comparison would need a special case for "is this the first node?"
+A baseline that copies both lists into an array, sorts or merges the array, and allocates fresh `ListNode` instances runs in $O(n + m)$ time (or $O((n + m) \log(n + m))$ if re-sorted) and wastes $O(n + m)$ heap space. Because both input lists are already sorted in non-decreasing order, the globally smallest unmerged element at any iteration must reside at the head of either `list1` or `list2`.
 
-**The tail extension:** when one list empties, the rest of the other list can be appended **by reference** (no copying) — its nodes are already in order and non-overlapping with the merged part.
+Comparing the two current heads, splicing the smaller node onto a running `tail` pointer, and advancing only that list's head implements the compare-and-advance merge pattern introduced in [4.0](pattern-primer.md). Allocating a sentinel (`dummy`) node before the loop ensures `tail` is always non-null, eliminating special-case branches for empty inputs or choosing the initial head.
 
-## Approach 1 — Copy to arrays, merge, rebuild
+<figure>
+<img src="../figures/ch04_merge_two_sorted_lists_trace.svg" alt="Merge Two Sorted Lists sentinel-head splicing state progression diagram"/>
+</figure>
 
-Dump both lists to arrays, do the classic merge, rebuild a list: $O(n+m)$ time, $O(n+m)$ space. Correct but pointless — the list version is the same merge without the arrays.
+**Loop invariant and $O(1)$ suffix attachment.** At the start of every iteration, the chain from `dummy.next` through `tail` is sorted in non-decreasing order, and every node remaining in `a` or `b` has a value greater than or equal to `tail.val`. Once either `a` or `b` reaches `null`, the entire non-empty remainder is already internally sorted and dominates `tail.val`; assigning `tail.next = a ?: b` splices the entire suffix in $O(1)$ time without traversing its nodes.
 
-## Approach 2 — Dummy-node merge (optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Two sorted heads expose the exact global minimum of all remaining nodes in $O(1)$ time. Combining a sentinel `dummy` node with direct pointer splicing merges both lists in place using $O(1)$ auxiliary space, and attaching the non-empty tail by reference avoids iterating through residual elements.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Stability and Empty-List Boundary</span>
+
+Using `<=` (`a.val <= b.val`) preserves relative stability by selecting from `list1` on ties. When both lists are empty, the `while` loop executes zero iterations, `tail.next` is set to `null`, and `dummy.next` returns `null` without any extra guard clauses.
+
+</div>
+
+### State Progression
+
+Tracing `list1 = [1, 2, 4]` and `list2 = [1, 3, 4]` shows each splice and the final $O(1)$ tail attachment:
+
+| Step | `a` (`list1`) | `b` (`list2`) | Comparison | Spliced Node | Merged Chain (`dummy.next`) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `1` | `1` | `1 <= 1` | `1` (from `a`) | `1` |
+| 2 | `2` | `1` | `2 > 1` | `1` (from `b`) | `1 -> 1` |
+| 3 | `2` | `3` | `2 <= 3` | `2` (from `a`) | `1 -> 1 -> 2` |
+| 4 | `4` | `3` | `4 > 3` | `3` (from `b`) | `1 -> 1 -> 2 -> 3` |
+| 5 | `4` | `4` | `4 <= 4` | `4` (from `a`) | `1 -> 1 -> 2 -> 3 -> 4` |
+| Exit | `null` | `4` | `a == null` | Attach `b` (`4`) | `1 -> 1 -> 2 -> 3 -> 4 -> 4` |
+
+## Approach 1: Array Extraction and Reconstruction ($O(n + m)$ Space)
+
+Copying both lists into contiguous arrays, running a standard two-pointer array merge, and allocating a new linked list from the merged array executes in $O(n + m)$ time. However, this approach consumes $O(n + m)$ auxiliary space and allocates $n + m$ new nodes, whereas direct pointer splicing achieves the identical ordering in $O(1)$ auxiliary space.
+
+## Approach 2: Sentinel-Node Pointer Merge (Optimal)
 
 ```kotlin
 /**
@@ -141,6 +176,57 @@ def merge_two_lists(list1: ListNode | None, list2: ListNode | None) -> ListNode 
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    next: Option<NodeIndex>,
+}
+
+struct ListArena {
+    nodes: Vec<Node>,
+}
+
+impl ListArena {
+    fn new() -> Self {
+        Self { nodes: Vec::new() }
+    }
+
+    fn alloc(&mut self, val: i32) -> NodeIndex {
+        let idx = self.nodes.len();
+        self.nodes.push(Node { val, next: None });
+        idx
+    }
+
+    fn merge_two_lists(
+        &mut self,
+        mut a: Option<NodeIndex>,
+        mut b: Option<NodeIndex>,
+    ) -> Option<NodeIndex> {
+        let dummy = self.alloc(0);
+        let mut tail = dummy;
+
+        while let (Some(ia), Some(ib)) = (a, b) {
+            if self.nodes[ia].val <= self.nodes[ib].val {
+                self.nodes[tail].next = Some(ia);
+                a = self.nodes[ia].next;
+                tail = ia;
+            } else {
+                self.nodes[tail].next = Some(ib);
+                b = self.nodes[ib].next;
+                tail = ib;
+            }
+        }
+
+        self.nodes[tail].next = a.or(b);
+        self.nodes[dummy].next
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 impl Solution {
     /// @param list1 head of the first sorted list
     /// @param list2 head of the second sorted list
@@ -169,9 +255,9 @@ impl Solution {
 }
 ```
 
-> **Rust note:** the ownership dance (`take()` to extract the remainder before moving) is the price of Rust's memory safety; the algorithm is identical.
+In the boxed-node Rust implementation, calling `take()` detaches the remaining suffix before ownership moves into `tail.next`, preserving strict single-ownership guarantees while executing the identical pointer-splicing algorithm.
 
-## Dry run
+## Dry Run
 
 **Input:** `list1 = 1 -> 2 -> 4`, `list2 = 1 -> 3 -> 4`
 
@@ -186,21 +272,25 @@ b=4 remains -> tail.next = b (the 4)
 Result: dummy.next = 1 -> 1 -> 2 -> 3 -> 4 -> 4 ✓
 ```
 
-Note the equal-value tie (`1 <= 1`) prefers list1 — harmless here, but worth noticing since a stable-merge argument (if the problem ever asks about stability) depends on it.
+When two nodes hold equal keys (such as `1 <= 1`), the non-strict inequality selects the node from `list1` before `list2`. This tie-breaking convention preserves relative input ordering across equal elements, which guarantees merge stability when the routine serves as a subroutine inside merge sort.
 
 ## Complexity
 
-**Time.**
+**Time.** Each iteration of the loop advances either `a` or `b` by one node, so at most $n + m$ comparisons occur before one list is exhausted:
 
 $$
 T(n, m) = O(n + m)
 $$
 
-**Space.** $O(1)$ (nodes are reused, not copied; the dummy is a single sentinel).
+**Space.** Existing nodes are relinked in place and only a single sentinel node and constant pointer state are allocated:
 
-## Variants & follow-ups
+$$
+S(n, m) = O(1)
+$$
 
-- **Merge K Sorted Lists** (`src/main/kotlin/linkedlist/MergeKSortedList.kt` + heap + iterative variants) — pairwise merge this page $k-1$ times ($O(kn^2)$) vs. a heap-based $k$-way merge ($O(nk \log k)$). The repo ships all three; the heap version is the interview answer.
-- **Add Two Numbers** (`src/main/kotlin/linkedlist/AddTwoNumbers.kt`) — same tail-building skeleton, but the "value" is computed (carry) instead of chosen.
-- **Interview follow-up:** "Merge recursively?" `merge(a, b) = a.val <= b.val ? (a.next = merge(a.next, b); a) : (b.next = merge(a, b.next); b)` — elegant, $O(n+m)$ stack. Good to write second.
-- **Interview follow-up:** "Why is appending the remainder by reference safe?" The remaining nodes are already sorted and all larger than the merged tail; they overlap nothing already consumed — attaching the pointer (not copying) is both correct and $O(1)$.
+## Variants and Follow-Ups
+
+- **Merge $k$ Sorted Lists ([`src/main/kotlin/linkedlist/MergeKSortedList.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/MergeKSortedList.kt)):** Iteratively invoking two-way merge $k - 1$ times yields $O(k^2 n)$ time in the worst case, whereas a min-heap or divide-and-conquer pairwise merge reduces total time to $O(nk \log k)$.
+- **Add Two Numbers ([4.7](add-two-numbers.md)):** Employs the same sentinel-and-tail construction loop, computing each output node's value from digit addition and carry propagation rather than selecting an existing input node.
+- **Recursive formulation:** Defining `merge(a, b)` to compare `a.val <= b.val`, recursively assign `a.next = merge(a.next, b)` (or symmetrically for `b`), and return the smaller head expresses the recurrence concisely, at the cost of $O(n + m)$ call-stack space.
+- **Safety of reference splicing:** Because the unconsumed suffix of the non-empty list is already sorted, disjoint from all previously appended nodes, and bounded below by the current tail value, assigning `tail.next` directly to the remaining head is both correct and $O(1)$.

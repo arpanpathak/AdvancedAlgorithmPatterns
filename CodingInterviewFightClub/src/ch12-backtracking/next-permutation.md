@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Rearrange `nums` into the **next lexicographically greater permutation** in place (wrap to the smallest when already maximal).
+Rearrange an integer array `nums` in place into its next lexicographically greater permutation. If the array is already in descending (maximal) order, rearrange it into the lowest possible (ascending) order.
 
-- Constraints: $1 \le n \le 100$; values fit in `Int`.
+- Constraints: $1 \le n \le 100$; elements fit in 32-bit signed integers.
 
 ## Examples
 
@@ -17,23 +17,54 @@ Input:  nums = [3,2,1]   -> Output: [1,2,3]   (already maximal: wrap)
 Input:  nums = [1,1,5]   -> Output: [1,5,1]
 ```
 
-## Intuition — find the first "descent" from the right, then swap and reverse
+<figure>
+<img src="../figures/ch12_next_permutation.svg" alt="Next Permutation diagram"/>
+</figure>
 
-The lexicographic successor has a famous three-step recipe (Narayana-Pandita):
+## Intuition: Locate the Rightmost Ascent, Swap, and Reverse
 
-1. **Find the pivot:** scan right-to-left for the first `nums[i] < nums[i+1]` — the rightmost place where the suffix stops being descending. Everything after the pivot is a *maximal* suffix (descending), which is why the next permutation must touch the pivot.
-2. **Swap with the successor:** in the descending suffix, find the smallest element **greater than the pivot** (right-to-left scan stops at the first hit, since the suffix is descending) and swap them. This makes the prefix *just barely* larger.
-3. **Reverse the suffix:** the suffix was descending (maximal); reversing it makes it ascending (minimal) — the *smallest* arrangement with the new prefix, which is exactly "next".
+Generating all $n!$ permutations in sorted order to locate the successor of `nums` takes $O(n \cdot n!)$ time, which is completely infeasible for $n = 100$. Even sorting the suffix after finding the pivot costs $O(n \log n)$ unnecessary comparisons.
 
-**Why "descending suffix" is the key invariant:** a permutation is maximal within its prefix-suffix split iff the suffix is descending. The first ascent-from-the-right is where the ordering can increase; everything after it must be reset to minimal.
+The mathematical invariant that enables an exact $O(n)$ in-place solution (the **Narayana-Pandita algorithm**) is the **maximal descending-suffix property**: a subarray is already at its lexicographically greatest permutation if and only if its elements are in non-increasing order ($a_k \ge a_{k+1} \ge \dots \ge a_{n-1}$). Therefore, to advance `nums` to its *immediate* lexicographic successor:
 
-**The repo's pivot handling** — `index++` then `pivot = nums[index - 1]`: the loop leaves `index` at the *first element of the descending suffix* (or -1), so `pivot` is `nums[index - 1]` and the suffix to fix is `[index..end]`. Slightly terse; the standard spelling (below) keeps `pivot` directly.
+1. **Locate the pivot:** Scan right to left for the rightmost ascent `nums[i] < nums[i + 1]`. Every suffix strictly to the right of `i` is non-increasing and therefore already maximal; index `i` is the rightmost position that *can* increase.
+2. **Swap with the smallest larger successor:** Scan the non-increasing suffix from right to left for the first element strictly greater than `nums[i]` and swap it with `nums[i]`. Because the suffix is non-increasing, this yields the minimal possible increase at position `i` while *preserving* the non-increasing order of the suffix.
+3. **Reverse the suffix:** Because the suffix after the swap remains non-increasing, reversing it in $O(n)$ time converts it into non-decreasing (minimal) order without sorting.
 
-## Approach 1 — Generate all permutations (n! and wrong direction)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Enumerating permutations to find the successor is factorial — the O(n) three-step is the intended answer.
+Swapping the pivot `nums[i]` with the rightmost element strictly larger than `nums[i]` in the non-increasing suffix preserves the suffix's non-increasing invariant. Reversing `nums[i + 1..n - 1]` therefore sorts the suffix into its minimal arrangement in $O(n)$ time and $O(1)$ auxiliary space.
 
-## Approach 2 — Narayana-Pandita in place (the repo's version, optimal)
+</div>
+
+<figure>
+<img src="../figures/ch12_next_permutation_trace.svg" alt="Next Permutation Narayana-Pandita Pivot, Swap, and Suffix Reversal"/>
+</figure>
+
+Tracing `nums = [1, 3, 5, 4, 2]` through all three phases demonstrates each invariant explicitly:
+
+| Phase | Operation | Array State | Suffix `nums[pivot+1..]` | Invariant Held |
+|-------|-----------|-------------|--------------------------|----------------|
+| Initial | Input | `[1, 3, 5, 4, 2]` | `[5, 4, 2]` (non-increasing) | Rightmost ascent at `pivot = 1` (`3 < 5`) |
+| Step 2 | Find rightmost `> 3` | `[1, 3, 5, 4, 2]` | `swapIdx = 3` (`4`) | Smallest element in suffix strictly greater than `3` |
+| Step 2b | `swap(1, 3)` | `[1, 4, 5, 3, 2]` | `[5, 3, 2]` (still non-increasing) | Prefix `[1, 4]` increased minimally |
+| Step 3 | `reverse(2..4)` | `[1, 4, 2, 3, 5]` | `[2, 3, 5]` (non-decreasing) | Minimal suffix for new prefix -> exact successor |
+
+<div class="callout warn">
+<span class="label">Duplicate and wrap-around traps</span>
+
+Both scans must use strict/non-strict inequalities carefully: the pivot scan skips equal neighbors via `nums[i] >= nums[i + 1]`, and the swap scan skips elements `<= pivot`. Using strict `>` or `<` in the wrong direction fails on arrays with duplicates such as `[1, 1, 5]` or `[1, 5, 1]`. When no ascent exists (`pivot < 0`), the entire array is maximal and reversing `[0..n - 1]` wraps it to the smallest permutation.
+
+</div>
+
+**Index convention in the Kotlin reference:** After the scan loop terminates, `index++` advances `index` to the start of the descending suffix, so `pivot` is `nums[index - 1]` and the suffix to reverse is `[index..end]`. The Java, C++, Python, and Rust listings retain `pivot` directly.
+
+## Approach 1: Exhaustive Permutation Enumeration
+
+Generating all $n!$ permutations to locate the successor requires factorial time. The three-step in-place algorithm solves the problem directly in $O(n)$ time.
+
+## Approach 2: In-Place Narayana-Pandita Algorithm (Optimal)
 
 ```kotlin
 class NextPermutation {
@@ -172,28 +203,25 @@ def next_permutation(nums: list[int]) -> None:
 impl Solution {
     /// @param nums array to advance to its next permutation (in place)
     pub fn next_permutation(nums: &mut Vec<i32>) {
-        let mut pivot = None;
-        for i in (0..nums.len() - 1).rev() {           // find the rightmost ascent
-            if nums[i] < nums[i + 1] { pivot = Some(i); break; }
-        }
-
-        let Some(pivot) = pivot else {                 // maximal: wrap
+        let Some(pivot) = (0..nums.len().saturating_sub(1))
+            .rposition(|i| nums[i] < nums[i + 1])
+        else {
             nums.reverse();
             return;
         };
 
-        let mut swap_idx = nums.len() - 1;
-        while nums[swap_idx] <= nums[pivot] { swap_idx -= 1; }   // smallest larger element
+        let swap_idx = (pivot + 1..nums.len())
+            .rfind(|&i| nums[i] > nums[pivot])
+            .unwrap_or(pivot + 1);
         nums.swap(pivot, swap_idx);
-
-        nums[pivot + 1..].reverse();                   // suffix ascending
+        nums[pivot + 1..].reverse();
     }
 }
 ```
 
-### 1. `NextPermutationShorter.kt` — the generic extension
+### Generic Extension (`NextPermutationShorter.kt`)
 
-[12.10](../ch12-backtracking/next-permutation.md) documents the array version; this file generalizes it to **any `MutableList<T : Comparable<T>>`** as an extension function — and condenses the pivot-scan to a `firstOrNull`:
+Whereas the primary implementation operates on `IntArray`, `NextPermutationShorter.kt` generalizes the algorithm to any `MutableList<T : Comparable<T>>` as a Kotlin extension function and expresses the pivot scan with `firstOrNull`:
 
 ```kotlin
 fun <T : Comparable<T>> MutableList<T>.nextPermutation(): Boolean {
@@ -211,12 +239,11 @@ fun <T : Comparable<T>> MutableList<T>.nextPermutation(): Boolean {
 }
 ```
 
-**What's cool:** `firstOrNull` + `run` folds the "no pivot → reverse and return false" case into the declaration; the `also`-swap is the idiomatic Kotlin swap; and the extension means *any* `MutableList` gets the method — `["a","b","c"]` sorts lexicographically through the same Narayana-Pandita machine as `[1,2,3]`. This is the generic form an interviewer's "make it reusable" follow-up wants.
+Combining `firstOrNull` with `run` handles the maximal wrap-around case inline, and parameterizing over `Comparable<T>` allows the same Narayana-Pandita procedure to advance lists of strings or custom comparable types in lexicographic order.
 
+## Dry Run
 
-## Dry run
-
-**Input:** `nums = [1,2,3]`.
+**Input:** `nums = [1, 2, 3]`.
 
 ```
 pivot scan: i=1: 2 < 3 -> pivot = 1.          (the rightmost ascent)
@@ -226,25 +253,25 @@ reverse suffix from index 2: [2..2] unchanged.
 Output: [1,3,2] ✓
 ```
 
-Now `nums = [3,2,1]`: no `i` with `nums[i] < nums[i+1]` → pivot = -1 → reverse whole array → `[1,2,3]` (the wrap). And `[1,1,5]`: pivot = 1 (`1 < 5`); smallest element > 1 in the suffix — scanning from the right, `5 > 1` → swap(1,2) → `[1,5,1]` ✓.
+For `nums = [3, 2, 1]`, no index satisfies `nums[i] < nums[i + 1]`, so `pivot = -1` and reversing the entire array yields `[1, 2, 3]`. For `nums = [1, 1, 5]`, `pivot = 1` (`1 < 5`), the rightmost element strictly greater than `1` is `5` at index 2, and swapping indices 1 and 2 produces `[1, 5, 1]`.
 
 ## Complexity
 
-**Time.** Linear scans + a reverse:
+**Time.** Two linear scans and one linear suffix reversal:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** In place:
+**Space.** In-place mutation:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Permutations** ([12.2](permutations.md)) — the *iteration* counterpart: `nextPermutation` repeated `n!` times enumerates every ordering in lexicographic order.
-- **Permutations II (Narayana-Pandita)** (`array/Combinatorics/Permutation_II_NarayanPandita.kt`) — the duplicate-safe enumeration: `next` skips repeated values structurally.
-- **Next Greater Element III** (`array/Combinatorics/NextGreaterElement_III.kt`) — the same algorithm on the *digits of a number*.
-- **Interview follow-up:** "Why must the suffix after the pivot be reversed rather than sorted?" The suffix is *descending* (maximal) by construction of the pivot scan — reversing it is a sort, in O(n) instead of O(n log n). The swap makes the prefix minimally larger; the reverse makes the suffix minimally arranged; together they're the exact successor.
+- **Permutations** ([12.2](permutations.md)): Repeatedly invoking `nextPermutation` $n!$ times enumerates all permutations iteratively in lexicographic order.
+- **Permutations II (Narayana-Pandita)** (`array/Combinatorics/Permutation_II_NarayanPandita.kt`): Deduplicates repeated values structurally because the strict inequality `nums[i] < nums[i + 1]` skips identical swaps.
+- **Next Greater Element III** ([12.16](next-greater-element-iii.md)): Applies the same algorithm to the decimal digits of an integer.
+- **Follow-up question:** Why is the suffix after the pivot reversed rather than sorted? By construction of the pivot scan, the suffix is already in non-increasing order, and swapping the pivot with the smallest larger element preserves that ordering. Reversing it therefore sorts the suffix in $O(n)$ time rather than $O(n \log n)$. Together, the minimal prefix increase and minimal suffix arrangement yield the exact lexicographic successor.

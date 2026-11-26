@@ -5,21 +5,33 @@
 
 ## The Problem
 
-The subsequence sum closest to `goal` (|sum − goal| minimal).
+Given an integer array `nums` and an integer `goal`, find a subsequence of `nums` whose sum is as close as possible to `goal`, and return the minimum possible value of $|\text{sum} - \text{goal}|$.
 
-- Constraints: n ≤ 40 (too big for 2^n).
+- Constraints: $1 \le n \le 40$ ($2^{40}$ exceeds practical time limits for direct enumeration).
 
 ## Examples
 
 ```
-Input:  nums = [5,-7,8], goal = 0   -> Output: 0   (5 + (-7) + 8 = 6? no — 5-7 = -2? |−2| = 2... 
-  Actually the answer is 0 via the empty subset? |0−0| = 0? The closest is 5? |5|? no goal is 0:
-  sums: 0 (diff 0)? |0-0|=0 ✓ -> 0
+Input:  nums = [5, -7, 8], goal = 0
+Output: 0   (the empty subsequence has sum 0, giving |0 - 0| = 0)
 ```
 
-## Intuition — enumerate both halves; bisect the complements
+<figure>
+<img src="../figures/ch12_closest_subsequence_sum.svg" alt="Closest Subsequence Sum diagram"/>
+</figure>
 
-Split nums in half; generate all subset sums per half; for each left sum, binary search the right sum nearest `goal - leftSum`:
+## Intuition: Enumerate Both Halves and Binary Search Complements
+
+Direct subset enumeration over $n = 40$ elements requires inspecting $2^{40} \approx 1.1 \times 10^{12}$ subsequences, which exceeds practical time limits by several orders of magnitude. Standard subset-sum dynamic programming also fails because element values can be large positive or negative integers (up to $\pm 10^7$), making the reachable sum range far too wide for a DP table.
+
+The mathematical invariant that breaks the $2^n$ barrier is **Meet-in-the-Middle additive decomposition**: split `nums` into two disjoint halves $L = \text{nums}[0..n/2)$ and $R = \text{nums}[n/2..n)$. Every subsequence sum of `nums` equals $l + r$ for some subset sum $l$ of $L$ and some subset sum $r$ of $R$. Because each half has size at most $20$, enumerating all subset sums of $L$ and $R$ independently produces at most $2^{20} \approx 10^6$ sums each. Sorting the right-half sums allows matching every left-half sum `l` against its closest complement `target = goal - l` via binary search in $O(\log 2^{n/2}) = O(n)$ time.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Splitting an $n$-element subset search into two $n/2$-element halves takes the square root of the exponential state space: $O(2^{n/2} \log 2^{n/2})$ instead of $O(2^n)$. For each left-half sum `l`, the optimal right-half partner in the sorted array `right` must lie immediately at or adjacent to the binary-search insertion point `idx` for `goal - l`.
+
+</div>
 
 ```kotlin
 fun generateSubsets(nums: IntArray, start: Int, end: Int): List<Int> {
@@ -51,9 +63,23 @@ for (l in left) {
 return best
 ```
 
-**Why halves?** 2^40 is impossible; 2×2^20 with a bisect is trivial — the [2.42](../ch02-dynamic-programming/partition-array-into-two-arrays.md) trick, repurposed for nearest-sum.
+For `nums = [5, -7, 8]` and `goal = 6`, the table below traces how the two half-sum sets combine via binary search:
 
-## Approach 1 — Meet-in-the-middle (the repo's version, optimal)
+| Left Sum `l` (from `[5]`) | Complement `target = 6 - l` | Sorted `right` (`[-7, 0, 1, 8]`) Insertion `idx` | Neighbors Checked (`idx - 1, idx, idx + 1`) | Best `|6 - (l + r)|` |
+|---------------------------|-----------------------------|---------------------------------------------------|---------------------------------------------|----------------------|
+| `0` | `6` | `3` (before `8`) | `right[2] = 1` (`|6-1|=5`), `right[3] = 8` (`|6-8|=2`) | `2` |
+| `5` | `1` | `2` (exact hit `1`) | `right[1] = 0` (`1`), `right[2] = 1` (`0`), `right[3] = 8` (`7`) | `0` (`5 + 1 = 6`) |
+
+<div class="callout warn">
+<span class="label">Neighbor-inspection trap</span>
+
+When `target = goal - l` is not present in `right`, binary search returns the insertion index `idx` of the first element strictly greater than `target`. The closest element to `target` may be either `right[idx]` (above `target`) or `right[idx - 1]` (below `target`). Checking only `right[idx]` misses closer predecessors whenever `target - right[idx - 1] < right[idx] - target`.
+
+</div>
+
+This follows the meet-in-the-middle technique from [2.42](../ch02-dynamic-programming/partition-array-into-two-arrays.md), adapted to minimize absolute difference.
+
+## Approach 1: Meet-in-the-Middle (Optimal)
 
 ```kotlin
 class ClosestSubsequenceSum {
@@ -231,28 +257,32 @@ def min_abs_difference(nums: list[int], goal: int) -> int:
 ```
 
 ```rust
+use std::collections::HashSet;
+
 impl Solution {
     /// @param nums input array
     /// @param goal target sum
     /// @return     min |subsequence sum - goal|
     pub fn min_abs_difference(nums: Vec<i32>, goal: i32) -> i32 {
-        fn generate(nums: &Vec<i32>, start: usize, end: usize) -> Vec<i32> {
-            let count = end - start;
-            let mut sums = Vec::new();
+        fn generate(slice: &[i32]) -> Vec<i32> {
+            let count = slice.len();
+            let mut sums = Vec::with_capacity(1 << count);
 
-            for mask in 0..(1 << count) {
+            for mask in 0..(1usize << count) {
                 let mut sum = 0;
-                for i in 0..count {
-                    if mask & (1 << i) != 0 { sum += nums[start + i]; }
+                for (i, &val) in slice.iter().enumerate() {
+                    if mask & (1 << i) != 0 {
+                        sum += val;
+                    }
                 }
                 sums.push(sum);
             }
             sums
         }
 
-        let n = nums.len();
-        let left: std::collections::HashSet<i32> = generate(&nums, 0, n / 2).into_iter().collect();
-        let mut right = generate(&nums, n / 2, n);
+        let mid = nums.len() / 2;
+        let left: HashSet<i32> = generate(&nums[..mid]).into_iter().collect();
+        let mut right = generate(&nums[mid..]);
         right.sort_unstable();
 
         let mut best = i32::MAX;
@@ -260,9 +290,9 @@ impl Solution {
             let target = goal - l;
             let idx = right.partition_point(|&x| x < target);
 
-            for &c in [idx.checked_sub(1).unwrap_or(0), idx, (idx + 1).min(right.len())].iter() {
-                if c < right.len() {
-                    best = best.min((goal - (l + right[c])).abs());
+            for c in [idx.saturating_sub(1), idx, (idx + 1).min(right.len())] {
+                if let Some(&r) = right.get(c) {
+                    best = best.min((goal - (l + r)).abs());
                 }
             }
         }
@@ -271,9 +301,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [5,-7,8], goal = 0`.
+**Input:** `nums = [5, -7, 8]`, `goal = 0`.
 
 ```
 left half [5]: sums {0, 5}.  right half [-7,8]: sums {0, -7, 8, 1} sorted [-7,0,1,8].
@@ -283,19 +313,19 @@ Output: 0 ✓
 
 ## Complexity
 
-**Time.** 2^(n/2) log:
+**Time.** Generating each half takes $O(n \cdot 2^{n/2})$ time, and sorting plus binary searching the right half takes $O(2^{n/2} \log 2^{n/2}) = O(n \cdot 2^{n/2})$ time:
 
 $$
 T(n) = O(2^{n/2} \log 2^{n/2})
 $$
 
-**Space.** The sums:
+**Space.** Storing all subset sums for both halves requires:
 
 $$
 S(n) = O(2^{n/2})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Partition Array Into Two Arrays** ([2.42](../ch02-dynamic-programming/partition-array-into-two-arrays.md)) — the same split-and-bisect.
-- **Interview follow-up:** "Why must the halves be deduped/sorted?" The left dedupes (a set) to cut the loop; the right sorts for the bisect — both halves of the meet-in-the-middle contract.
+- **Partition Array Into Two Arrays** ([2.42](../ch02-dynamic-programming/partition-array-into-two-arrays.md)): Applies the same split-and-binary-search structure with subset-size grouping.
+- **Follow-up question:** Why are the two halves deduplicated and sorted differently? Deduplicating the left half via a hash set eliminates redundant binary searches, while sorting the right half enables $O(\log 2^{n/2})$ complement lookup. Both operations support the meet-in-the-middle contract.

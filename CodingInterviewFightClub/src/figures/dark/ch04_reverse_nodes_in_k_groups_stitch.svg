@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 390" width="800" height="390" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Reverse Nodes in k-Groups: Lookahead Probe and Boundary Stitching">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0"/>
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00"/>
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="388" rx="12"/>
+  <text class="title" x="28" y="34">Reverse Nodes in k-Groups: Lookahead Probe and Boundary Stitching</text>
+  <text class="sub" x="28" y="54">Probing k nodes before mutating pointers prevents partial reversal on the trailing group</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66"/>
+  <text class="monob t-blue" x="28" y="90">Block Reversal Anatomy (k = 3 on [1, 2, 3, 4, 5])</text>
+  <rect class="c-gray" x="28" y="106" width="744" height="72" rx="8"/>
+  <text class="monob t-blue" x="44" y="128">Phase 1 (Probe k steps): start = dummy, end advances 3 hops to node 3; save nextGroupStart = 4</text>
+  <rect class="c-gray" x="46" y="138" width="84" height="30" rx="6"/>
+  <text class="monob" x="88" y="158" text-anchor="middle">dummy</text>
+  <line class="w-wire" x1="130" y1="153" x2="162" y2="153" stroke-width="1.8"/>
+  <polygon points="162,153 155,149 157,153 155,157" class="a-wire"/>
+  <rect class="c-blue" x="164" y="138" width="84" height="30" rx="6"/>
+  <text class="monob" x="206" y="158" text-anchor="middle">1</text>
+  <line class="w-wire" x1="248" y1="153" x2="280" y2="153" stroke-width="1.8"/>
+  <polygon points="280,153 273,149 275,153 273,157" class="a-wire"/>
+  <rect class="c-blue" x="282" y="138" width="84" height="30" rx="6"/>
+  <text class="monob" x="324" y="158" text-anchor="middle">2</text>
+  <line class="w-wire" x1="366" y1="153" x2="398" y2="153" stroke-width="1.8"/>
+  <polygon points="398,153 391,149 393,153 391,157" class="a-wire"/>
+  <rect class="c-amber" x="400" y="138" width="84" height="30" rx="6"/>
+  <text class="monob" x="442" y="158" text-anchor="middle">3</text>
+  <line class="w-wire" x1="484" y1="153" x2="516" y2="153" stroke-width="1.8"/>
+  <polygon points="516,153 509,149 511,153 509,157" class="a-wire"/>
+  <rect class="c-teal" x="518" y="138" width="84" height="30" rx="6"/>
+  <text class="monob" x="560" y="158" text-anchor="middle">4</text>
+  <line class="w-wire" x1="602" y1="153" x2="634" y2="153" stroke-width="1.8"/>
+  <polygon points="634,153 627,149 629,153 627,157" class="a-wire"/>
+  <rect class="c-teal" x="636" y="138" width="84" height="30" rx="6"/>
+  <text class="monob" x="678" y="158" text-anchor="middle">5</text>
+  <rect class="c-gray" x="28" y="192" width="744" height="72" rx="8"/>
+  <text class="monob t-green" x="44" y="214">Phase 2 (Reverse &amp; Stitch): start.next = newStart (3);  newEnd (1).next = nextGroupStart (4)</text>
+  <rect class="c-gray" x="46" y="224" width="84" height="30" rx="6"/>
+  <text class="monob" x="88" y="244" text-anchor="middle">dummy</text>
+  <line class="w-green" x1="130" y1="239" x2="162" y2="239" stroke-width="1.8"/>
+  <polygon points="162,239 155,235 157,239 155,243" class="a-green"/>
+  <rect class="c-green" x="164" y="224" width="84" height="30" rx="6"/>
+  <text class="monob" x="206" y="244" text-anchor="middle">3*</text>
+  <line class="w-green" x1="248" y1="239" x2="280" y2="239" stroke-width="1.8"/>
+  <polygon points="280,239 273,235 275,239 273,243" class="a-green"/>
+  <rect class="c-green" x="282" y="224" width="84" height="30" rx="6"/>
+  <text class="monob" x="324" y="244" text-anchor="middle">2*</text>
+  <line class="w-green" x1="366" y1="239" x2="398" y2="239" stroke-width="1.8"/>
+  <polygon points="398,239 391,235 393,239 391,243" class="a-green"/>
+  <rect class="c-green" x="400" y="224" width="84" height="30" rx="6"/>
+  <text class="monob" x="442" y="244" text-anchor="middle">1*</text>
+  <line class="w-green" x1="484" y1="239" x2="516" y2="239" stroke-width="1.8"/>
+  <polygon points="516,239 509,235 511,239 509,243" class="a-green"/>
+  <rect class="c-teal" x="518" y="224" width="84" height="30" rx="6"/>
+  <text class="monob" x="560" y="244" text-anchor="middle">4</text>
+  <line class="w-green" x1="602" y1="239" x2="634" y2="239" stroke-width="1.8"/>
+  <polygon points="634,239 627,235 629,239 627,243" class="a-green"/>
+  <rect class="c-teal" x="636" y="224" width="84" height="30" rx="6"/>
+  <text class="monob" x="678" y="244" text-anchor="middle">5</text>
+  <rect class="c-purple" x="28" y="278" width="744" height="90" rx="9"/>
+  <text class="monob t-purple" x="44" y="302">Phase 3 (Advance &amp; Trailing Guard): start = end = newEnd (node 1)</text>
+  <text class="mono muted" x="44" y="326">Probe 3 steps from node 1: hop 1 -&gt; 4, hop 2 -&gt; 5, hop 3 -&gt; null  (fewer than k nodes remain)</text>
+  <text class="monob t-amber" x="44" y="350">Immediate return dummy.next: tail [4 -&gt; 5] stays untouched with zero rollback work.</text>
+</svg>

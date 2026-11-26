@@ -5,9 +5,9 @@
 
 ## The Problem
 
-There are `n` cities and `n-1` **directed** roads (a tree). Return the **minimum number of roads to reverse** so that every city can reach city 0.
+Given `n` cities connected by `n - 1` **directed** roads whose underlying undirected graph forms a tree, return the **minimum number of road reversals** required so that every city has a directed path to city 0.
 
-- Constraints: $2 \le n \le 5 \times 10^4$; the roads form a tree rooted (directionally) at... well, 0 must become reachable from all.
+- Constraints: $2 \le n \le 5 \times 10^4$; the underlying undirected graph is a tree.
 
 ## Examples
 
@@ -16,24 +16,51 @@ Input:  n = 6, connections = [[0,1],[1,3],[2,3],[4,0],[4,5]]
 Output: 3    (reverse [1,3], [2,3], [4,5] — 0 reaches everything via the tree)
 ```
 
-## Intuition — DFS from 0; every road pointing *away* must be flipped
+<figure>
+<img src="../figures/ch17_reorder_routes_to_make_all_paths_lead_to_city_zero.svg" alt="Reorder Routes To Make All Paths Lead To City Zero diagram"/>
+</figure>
 
-The undirected tree is a tree; direction tells you whether a road points *toward* city 0 or *away* from it. Start DFS at 0:
+## Intuition: Counting Outward-Directed Edges from the Root
 
-- a road `u -> v` used as `u` → `v` (pointing **away** from the root) must be **reversed** — otherwise a city beyond `v` can't reach 0;
-- a road `v -> u` pointing **toward** the root is fine — no flip.
+### Why the Baseline Fails
 
-Implementation trick: store each edge in **both** adjacency lists (the repo stores the whole edge, then checks `from == city` to know which end we're at). The DFS visits the tree once; each time we traverse an edge *away from the root*, count a flip.
+Running a directed DFS from city `0` using only the original road directions stops immediately at any edge pointing toward `0` (or leaves disconnected subtrees unreachable). Conversely, launching a separate search from every city to check whether it reaches `0` costs $\Theta(n^2)$ time and still does not identify which edges to flip.
 
-**Why is every away-edge a forced flip?** The roads form a tree: exactly one path between any city and 0. If any road on that path points away from 0, the path is broken and must be fixed — and flipping that one road fixes it (the tree's uniqueness means no alternative route). So the answer is precisely "how many tree edges point away from 0" — a single DFS count.
+### The Structural Invariant
 
-**Why store the whole edge and check orientation?** The repo's `graph[city].add(edge)` for both endpoints (forward + backward) keeps one edge object; at traversal time `if (from == city)` distinguishes the direction — the "is this edge leaving me?" test. Cleaner than two separate adjacency lists when you need the original orientation.
+Because the $n - 1$ roads form an underlying **tree**, there is a unique simple path between every city and city `0`. Rooting the tree at city `0` classifies every edge uniquely as either pointing **toward** `0` or pointing **away** from `0`. Any edge directed away from `0` blocks every vertex in its lower subtree from reaching `0` and cannot be bypassed, so it must be reversed; any edge already directed toward `0` needs no change.
 
-## Approach 1 — BFS the other way (also correct)
+To traverse the entire tree from `0` while remembering each road's true orientation, store the original `[from, to]` edge in the adjacency lists of both endpoints. When DFS steps from `city` to an unvisited `neighbor`, testing `from == city` immediately reveals whether the road points away from `0` (increment `changes`) or toward `0`.
 
-Reverse every edge conceptually and BFS from 0, counting each original edge used in reverse: same answer, same complexity — the DFS version below is the direct form.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — DFS counting away-edges (the repo's version, optimal)
+In a tree rooted at `0`, every vertex has a unique path to the root. Therefore, the minimum number of edge reversals equals the exact count of directed edges oriented away from `0` during a single $O(n)$ undirected traversal.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Because each edge is added to both endpoints to make the tree traversable, always maintain a `visited` array (or pass `parent`) to avoid oscillating across the same undirected edge infinitely.
+
+</div>
+
+### Intermediate State Progression (`n = 6`, `connections = [[0,1],[1,3],[2,3],[4,0],[4,5]]`)
+
+| DFS Step (`city -> neighbor`) | Original Edge `[from, to]` | Direction Relative to `0` | `from == city`? | `changes` |
+|-------------------------------|----------------------------|---------------------------|-----------------|-----------|
+| `0 -> 1` | `[0, 1]` | away from `0` | yes -> flip | `1` |
+| `1 -> 3` | `[1, 3]` | away from `0` | yes -> flip | `2` |
+| `3 -> 2` | `[2, 3]` | toward `0` | no | `2` |
+| `0 -> 4` | `[4, 0]` | toward `0` | no | `2` |
+| `4 -> 5` | `[4, 5]` | away from `0` | yes -> flip | `3` |
+
+## Approach 1: Breadth-First Search from City Zero
+
+Performing a BFS from city 0 over the same bidirectional adjacency representation and counting outward-pointing edges produces the identical answer in the same $O(n)$ time and space complexity.
+
+## Approach 2: Depth-First Search Counting Away-Edges (Optimal)
 
 ```kotlin
 class ReorderRoutesToMakeAllPathsLeadToCityZero {
@@ -234,17 +261,17 @@ dfs(0):
 Output: 3 ✓
 ```
 
-The orientation test `from == city` is the whole trick: at city 3, the edge `[2->3]` has `from = 2 ≠ 3`, meaning it points *toward* the root — no flip. Every away-edge (`0->1`, `1->3`, `4->5`) is counted exactly once, and the tree's uniqueness guarantees each is necessary.
+The orientation test `from == city` cleanly distinguishes edge directions during traversal: at city 3, the incident edge `[2 -> 3]` has `from = 2 != 3`, indicating that it already points toward root 0 and needs no reversal. Every outward-pointing edge (`0 -> 1`, `1 -> 3`, and `4 -> 5`) is counted exactly once, and the uniqueness of tree paths guarantees that each reversal is required.
 
 ## Complexity
 
-**Time.** One DFS over the tree:
+**Time.** A single depth-first traversal visits each of the $n$ vertices and $n - 1$ edges once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The adjacency storage:
+**Space.** Storing the bidirectional adjacency lists, `visited` array, and recursion stack requires linear space:
 
 $$
 S(n) = O(n)
@@ -252,6 +279,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Minimum Edges To Reverse To Reach Destination** — the weighted version: each reversed edge costs 1 (0-1 BFS) instead of being free-forced by the tree structure.
-- **Evaluate Division** ([17.7](evaluate-division.md)) — the same "edges carry extra meaning (direction/weight)" traversal, with products instead of flips.
-- **Interview follow-up:** "Why is the answer just a count of away-edges?" The roads form a tree, so each city has exactly one path to 0 — and that path needs every edge pointing toward 0. An edge pointing away from 0 on any such path breaks exactly that path, and flipping it fixes it. The tree structure makes the count both necessary and sufficient.
+- **Minimum Edges to Reverse to Reach Destination:** generalizes this idea to arbitrary directed graphs by assigning weight 0 to original edges and weight 1 to reversed edges, then solving via 0-1 BFS.
+- **Evaluate Division** ([17.7](evaluate-division.md)): applies the same bidirectional traversal over directed edges carrying orientation-dependent semantics (multiplicative ratios and their reciprocals instead of reversal costs).
+- **Interview follow-up:** When asked why counting outward edges suffices, explain that because the road network is a tree, every city has a unique simple path to city 0, and every edge along that path must be oriented toward city 0. Any outward edge disconnects its entire subtree from city 0, and reversing it restores connectivity, making the count both necessary and sufficient.

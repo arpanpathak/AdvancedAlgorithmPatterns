@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given an `image` (2-D grid of pixel colors), a starting cell `(sr, sc)`, and a `color`: change the starting cell and **every connected cell with the same original color** to the new color.
+Given a two-dimensional pixel grid `image`, a starting coordinate `(sr, sc)`, and a target `color`, replace the color of `(sr, sc)` and every 4-directionally connected cell sharing the same original color with `color`.
 
-- Constraints: $m, n \le 50$; colors fit in `Int`.
+- Constraints: $m, n \le 50$; color values fit within a 32-bit signed integer (`Int`).
 
 ## Examples
 
@@ -16,9 +16,44 @@ Input:  image = [[1,1,1],[1,1,0],[1,0,1]], sr = 1, sc = 1, color = 2
 Output: [[2,2,2],[2,2,0],[2,0,1]]
 ```
 
-## Intuition — the canonical grid traversal
+<figure>
+<img src="../figures/ch06_flood_fill.svg" alt="Flood Fill diagram"/>
+</figure>
 
-Flood fill *is* BFS/DFS on a grid: the starting cell is the seed; its 4-directional neighbors are the frontier; a neighbor is visited only if it has the **same original color** (the "connectivity" condition). The repo's DFS:
+## Intuition: Canonical Grid Traversal
+
+**Why repeated grid scans fail.** Expanding a painted region by repeatedly scanning the entire $m \times n$ matrix for cells of `startColor` adjacent to newly painted cells performs $O(m \cdot n)$ work per wave. On a serpentine path of length $m \cdot n$, propagating the color cell by cell requires $O(m \cdot n)$ full scans, degrading total runtime to $O((m \cdot n)^2)$. Conversely, initiating a graph traversal without marking visited cells causes adjacent cells of identical color to revisit one another indefinitely.
+
+**Structural invariant.** The matrix defines an implicit undirected graph whose vertices are cells `(r, c)` with `image[r][c] == startColor` and whose edges connect 4-directionally adjacent pairs. Whenever `color != startColor`, overwriting `image[r][c] = color` upon entering `(r, c)` strictly decreases the count of cells satisfying `image[r][c] == startColor`. Consequently, in-place recoloring enforces a permanent visited invariant: every cell in the connected component of `(sr, sc)` is painted and expanded once.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Replacing `image[r][c]` with `color` upon entry acts simultaneously as the output mutation and the visited marker. Because a recolored cell no longer satisfies `image[r][c] == startColor`, DFS or BFS visits every reachable cell once in $O(m \cdot n)$ time without an auxiliary visited matrix.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+If `startColor == color`, writing `image[r][c] = color` leaves the entry predicate `image[r][c] == startColor` true. Neighboring cells immediately recurse back into `(r, c)`, causing infinite recursion and stack overflow. Guarding with `if (startColor == color) return image` prior to traversal is mandatory.
+
+</div>
+
+**State progression on `image = [[1,1,1],[1,1,0],[1,0,1]]`, `sr = 1`, `sc = 1`, `color = 2`.** With `startColor = 1`, the table below tracks each cell painted during recursive DFS (visiting neighbors in order down, up, right, left):
+
+| Step | Active Call | Condition Check | Painted Cell | Grid State (`row0 / row1 / row2`) |
+| --- | --- | --- | --- | --- |
+| 1 | `dfs(1, 1)` | `image[1][1] == 1` | `(1, 1) -> 2` | `[1,1,1] / [1,2,0] / [1,0,1]` |
+| 2 | `dfs(2, 1)` | `image[2][1] == 0 != 1` | None (return) | `[1,1,1] / [1,2,0] / [1,0,1]` |
+| 3 | `dfs(0, 1)` | `image[0][1] == 1` | `(0, 1) -> 2` | `[1,2,1] / [1,2,0] / [1,0,1]` |
+| 4 | `dfs(0, 2)` | `image[0][2] == 1` | `(0, 2) -> 2` | `[1,2,2] / [1,2,0] / [1,0,1]` |
+| 5 | `dfs(0, 0)` | `image[0][0] == 1` | `(0, 0) -> 2` | `[2,2,2] / [1,2,0] / [1,0,1]` |
+| 6 | `dfs(1, 0)` | `image[1][0] == 1` | `(1, 0) -> 2` | `[2,2,2] / [2,2,0] / [1,0,1]` |
+| 7 | `dfs(2, 0)` | `image[2][0] == 1` | `(2, 0) -> 2` | `[2,2,2] / [2,2,0] / [2,0,1]` |
+| 8 | Remaining calls | Out of bounds or `!= 1` | None (unwind) | `[2,2,2] / [2,2,0] / [2,0,1]` |
+
+The recursive DFS formulation operates as follows:
 
 ```
 dfs(r, c):
@@ -27,17 +62,17 @@ dfs(r, c):
     dfs(r+1, c); dfs(r-1, c); dfs(r, c+1); dfs(r, c-1)
 ```
 
-**Why capture `startColor` before mutating?** Once painted, a cell's color changes — the connectivity test must compare against the *original* color, saved before the loop. (And the `startColor == color` early return avoids an infinite re-paint loop.)
+**Preserving the original color.** Mutating a cell alters its stored value, so `startColor` must be recorded prior to traversal to evaluate the connectivity predicate accurately. Checking `startColor == color` before starting traversal prevents infinite recursion when the target color matches the original color.
 
-**Grid vs graph:** this is the [6.1](word-ladder.md)/[6.2](clone-graph.md) BFS/DFS machinery with implicit neighbors (the 4 offsets) instead of an adjacency list. The `visited`-equivalence is "painted" — a painted cell is never re-queued because its color no longer matches `startColor`.
+**Implicit grid representation.** This traversal uses the same graph exploration mechanism as [6.1](word-ladder.md) and [6.2](clone-graph.md), substituting an explicit adjacency list with four constant coordinate offsets: `(+1, 0)`, `(-1, 0)`, `(0, +1)`, and `(0, -1)`. In-place recoloring acts as the visited set, because a recolored cell no longer satisfies `image[r][c] == startColor` and is therefore never visited again.
 
-**The 4-directional offsets** — `(+1,0), (-1,0), (0,+1), (0,-1)` — are the grid's "edges". BFS (queue) and DFS (recursion/stack) both work; DFS is the shortest code, BFS the "paint outward in rings" intuition. This is also the engine behind [17.7](../ch17-advanced-graphs/evaluate-division.md)'s grid cousins and every island-counting problem.
+Both BFS (using a queue to expand in concentric layers) and DFS (using recursion or an explicit stack) achieve optimal time complexity. This four-directional grid traversal also forms the foundation for connected-component problems and region-counting algorithms throughout the chapter, as well as related graph problems such as [17.7](../ch17-advanced-graphs/evaluate-division.md).
 
-## Approach 1 — BFS with a queue (also optimal)
+## Approach 1: Breadth-First Search (Optimal)
 
-Seed the queue, paint-and-enqueue same-color neighbors: O(mn), the "spread in rings" view of the same algorithm.
+Initialize a queue with `(sr, sc)`, recolor the starting cell, and iteratively dequeue cells while recoloring and enqueuing all 4-directionally adjacent cells whose value equals `startColor`. This approach explores the connected region level by level in $O(m \cdot n)$ time and $O(m \cdot n)$ space.
 
-## Approach 2 — Recursive DFS (the repo's version, optimal)
+## Approach 2: Recursive Depth-First Search (Optimal)
 
 ```kotlin
 class FloodFill {
@@ -179,44 +214,44 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `image = [[1,1,1],[1,1,0],[1,0,1]]`, `sr = 1, sc = 1, color = 2`. `startColor = 1`.
+**Input:** `image = [[1,1,1],[1,1,0],[1,0,1]]`, `sr = 1, sc = 1, color = 2`, with `startColor = 1`.
 
 ```
-dfs(1,1): paint -> 2.
-  dfs(2,1): [1][0]? wait — row 2, col 1 = image[2][1] = 0 != 1 -> return.
+dfs(1,1): image[1][1] = 1 -> paint 2.
+  dfs(2,1): image[2][1] = 0 != 1 -> return.
   dfs(0,1): image[0][1] = 1 -> paint 2.
-    dfs(1,1): already 2 != 1 -> return.  dfs(-1,1): out of bounds.
-    dfs(0,0): paint 2.  dfs(0,2): paint 2.
-      (0,2)'s neighbors: (0,3) oob, (1,2): image[1][2] = 0 -> return; (-1,2) oob; (0,1) painted.
-    dfs(1,0): image[1][0] = 1 -> paint 2.
-      neighbors: (2,0): image[2][0] = 1 -> paint 2.
-        (2,0)'s neighbors: (3,0) oob, (1,0) painted, (2,-1) oob, (2,1) 0 -> return.
-      (1,-1) oob, (1,1) painted, (0,0) painted.
-    ... the region {all 1s connected to (1,1)} becomes 2.
+    dfs(1,1): already 2 != 1 -> return.
+    dfs(-1,1): out of bounds -> return.
+    dfs(0,2): image[0][2] = 1 -> paint 2 (neighbors (1,2)=0, (0,1)=2, others out of bounds).
+    dfs(0,0): image[0][0] = 1 -> paint 2.
+      dfs(1,0): image[1][0] = 1 -> paint 2.
+        dfs(2,0): image[2][0] = 1 -> paint 2 (neighbors (1,0)=2, (2,1)=0, others out of bounds).
+  dfs(1,2): image[1][2] = 0 != 1 -> return.
+  dfs(1,0): already 2 != 1 -> return.
 
-Output: [[2,2,2],[2,2,0],[2,0,1]] ✓
+Output: [[2,2,2],[2,2,0],[2,0,1]]
 ```
 
-The painted-2 cells act as the visited set: once a cell becomes 2, the `!= startColor` test rejects re-visits — no separate `visited` array needed. The `0`s stay untouched because they never matched the start color.
+Recolored cells (value `2`) serve as the visited markers: once a cell is updated, the `image[r][c] != startColor` guard prevents re-entry without allocating a separate `visited` matrix. Cells with value `0`, as well as the disconnected `1` at `(2, 2)`, remain unchanged.
 
 ## Complexity
 
-**Time.** Each cell visited at most once:
+**Time.** Each cell is visited at most once and inspected a constant number of times:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** Recursion depth (worst case the whole grid):
+**Space.** The recursion call stack reaches at most the total number of cells in the grid in the worst case:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Number Of Islands / island-perimeter family** (`grid/`) — the same 4-directional DFS counting regions instead of painting them.
-- **Max Area Of Island / Making A Large Island** (`grid/MakingALargeIsland_AnotherApproach.kt`) — flood fill as a building block for region stats.
-- **Interview follow-up:** "Why does painting double as the visited set?" The connectivity test is `image[r][c] == startColor`; a painted cell no longer matches, so it can never be enqueued/recursed again. The mutation *is* the bookkeeping — which is also why the `startColor == color` early return matters (else painting wouldn't change the test and the recursion would loop).
+- **Number of Islands and Island Perimeter (`grid/`):** Apply the same 4-directional DFS to count connected components or boundary edges rather than mutating colors.
+- **Max Area of Island and Making a Large Island (`grid/MakingALargeIsland_AnotherApproach.kt`):** Extend flood fill to compute connected-component statistics and assign component identifiers.
+- **In-place visitation invariant:** Because the connectivity condition requires `image[r][c] == startColor`, recoloring a cell to `color` (when `color != startColor`) permanently disqualifies it from future visits. This invariant requires the initial `startColor == color` guard; without it, recoloring would leave the predicate satisfied and cause non-terminating recursion.

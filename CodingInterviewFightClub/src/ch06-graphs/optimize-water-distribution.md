@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Min cost to give every house water — via pipes (edges) or a well (per-house cost).
+Given `n` houses in a village, each house `i` can obtain water either by digging a well directly inside the house at cost `wells[i - 1]` or by connecting to another watered house through a bidirectional pipe `[u, v, cost]` in `pipes`. Return the minimum total cost required to supply water to all `n` houses.
 
-- Constraints: n ≤ 10⁴.
+- Constraints: $n \le 10^4$.
 
 ## Examples
 
@@ -15,9 +15,41 @@ Min cost to give every house water — via pipes (edges) or a well (per-house co
 Input:  n = 3, wells = [1,2,2], pipes = [[1,2,1],[2,3,1]]   -> Output: 3
 ```
 
-## Intuition — the wells become a virtual node 0 with edges of well-cost
+<figure>
+<img src="../figures/ch06_optimize_water_distribution.svg" alt="Optimize Water Distribution In A Village diagram"/>
+</figure>
 
-The [6.6](min-cost-to-connect-all-points.md) Prim: add node 0 connected to every house with the well cost — the MST over n+1 nodes picks wells or pipes:
+## Intuition: Modeling Wells with a Virtual Source Vertex
+
+Standard minimum spanning tree algorithms operate solely on edge weights, whereas this problem couples *vertex costs* (digging a well inside house `i` at cost `wells[i - 1]`) with *edge costs* (connecting two houses via a pipe). Selecting the single cheapest well and running an MST over pipes fails whenever the village graph is disconnected or when digging a second well in an isolated cluster is cheaper than laying a costly connecting pipe. Conversely, enumerating all $2^n - 1$ non-empty subsets of well locations and computing a minimum spanning forest for each subset requires exponential time, which is intractable for $n \le 10^4$.
+
+Vertex costs and edge costs unify cleanly into a single minimum spanning tree problem ([Section 6.6](min-cost-to-connect-all-points.md)) by introducing a **virtual vertex `0`** representing the groundwater source. Adding an edge `(0, i)` with weight `wells[i - 1]` for every house `i` reduces the task to finding an MST over all `n + 1` vertices.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+**Virtual super-source bijection:** Every valid water-supply configuration (a forest of pipes where each connected component has at least one well) corresponds in a cost-preserving bijection to a spanning tree of the augmented $(n + 1)$-vertex graph rooted at virtual vertex `0`, where each component's chosen well becomes the unique edge linking that component to `0`. Running Prim's algorithm from vertex `0` therefore selects the globally optimal mix of wells and pipes in $O((n + e) \log n)$ time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two implementation details require care: (1) adding only outgoing edges `0 -> i` from the virtual vertex works because Prim's algorithm starts at `0`, marking `0` visited immediately so incoming edges to `0` are never needed (starting Prim's at any house `1..n` would require undirected virtual edges); (2) checking `if (visited[node]) continue` after popping from the min-heap is mandatory because multiple candidate edges to the same house (both its well edge from `0` and incident pipe edges) may sit in the priority queue simultaneously.
+
+</div>
+
+Tracing Prim's algorithm on `n = 3, wells = [1, 2, 2], pipes = [[1, 2, 1], [2, 3, 1]]` shows how the virtual edges compete directly with pipes in the min-heap:
+
+| Step | Popped `(node, cost)` | Already Visited? | Newly Pushed Edges | `visited` Set | `totalCost` |
+| :--- | :---: | :---: | :--- | :--- | :---: |
+| 1 | `(0, 0)` | No | `(1, 1)`, `(2, 2)`, `(3, 2)` | `{0}` | 0 |
+| 2 | `(1, 1)` (well at 1) | No | `(2, 1)` (pipe `1-2`) | `{0, 1}` | 1 |
+| 3 | `(2, 1)` (pipe `1-2`) | No | `(3, 1)` (pipe `2-3`) | `{0, 1, 2}` | 2 |
+| 4 | `(3, 1)` (pipe `2-3`) | No | None (neighbors visited) | `{0, 1, 2, 3}` | 3 |
+| 5 | `(2, 2)`, `(3, 2)` | Yes (skipped) | None | `{0, 1, 2, 3}` | 3 |
+
+The graph construction feeds directly into Prim's priority-queue loop:
 
 ```kotlin
 val graph = List(n + 1) { mutableListOf<Edge>() }
@@ -27,7 +59,7 @@ pipes.forEach { (u, v, cost) -> graph[u].add(Edge(v, cost)); graph[v].add(Edge(u
 // Prim's with pq
 ```
 
-## Approach 1 — Prim + virtual node (the repo's version, optimal)
+## Approach 1: Prim's Algorithm with a Virtual Vertex (Optimal)
 
 ```kotlin
 class OptimizeWaterDistributionInAVillage {
@@ -251,19 +283,19 @@ total = 0+1+1+1 = 3 ✓  (pipe 1-2, pipe 2-3, well at 1)
 
 ## Complexity
 
-**Time.** Prim's:
+**Time.** Prim's algorithm with a binary heap over $n + 1$ vertices and $n + e$ edges runs in:
 
 $$
 T(n, e) = O((n + e) \log n)
 $$
 
-**Space.** Graph + PQ:
+**Space.** Storing the adjacency list, visited array, and priority queue requires:
 
 $$
 S(n, e) = O(n + e)
 $$
 
-## Variants & follow-ups
+## Variants & Follow-Ups
 
-- **Min Cost To Connect All Points** ([6.6](min-cost-to-connect-all-points.md)) — the MST engine.
-- **Interview follow-up:** "Why the virtual node?" A well is just an edge from a super-source — the problem becomes a plain MST; the virtual node makes the choice well-vs-pipe automatic.
+- **Min Cost To Connect All Points** ([6.6](min-cost-to-connect-all-points.md)): Minimum spanning tree construction on a dense geometric graph.
+- **Modeling question:** *Why does introducing a virtual vertex solve the well-versus-pipe tradeoff?* Representing each well as an edge from super-source `0` to house `i` converts vertex weights into edge weights. Any spanning tree of the augmented $(n + 1)$-vertex graph connects every house to `0` through at least one well edge and zero or more pipe edges, so a minimum spanning tree automatically selects the optimal combination of wells and pipes.

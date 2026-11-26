@@ -1,13 +1,13 @@
 # 5.7 Construct Binary Tree From Preorder And Inorder
 
 > **Source:** [`src/main/kotlin/tree/ConstructBinaryTreeFromPreorderAndInOrderTraversal.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/ConstructBinaryTreeFromPreorderAndInOrderTraversal.kt)
-> **Pattern:** recursive range rebuild with an index map · **Core page**
+> **Pattern:** recursive range reconstruction with an index map · **Core page**
 
 ## The Problem
 
-Given the `preorder` and `inorder` traversals of a binary tree (distinct values), rebuild the tree.
+Given the `preorder` and `inorder` traversals of a binary tree containing distinct integer values, reconstruct and return the binary tree.
 
-- Constraints: $1 \le n \le 3000$; values distinct.
+- Constraints: $1 \le n \le 3000$; all values are distinct.
 
 ## Examples
 
@@ -16,24 +16,58 @@ preorder = [3,9,20,15,7], inorder = [9,3,15,20,7]
 Output: 3 (left 9, right 20 (left 15, right 7))
 ```
 
-## Intuition — the two traversals disagree in exactly the right way
+<figure>
+<img src="../figures/ch05_construct_binary_tree_from_preorder_and_inorder.svg" alt="Construct Binary Tree From Preorder And Inorder diagram"/>
+</figure>
 
-The pair of traversals is self-describing:
+## Intuition: Complementary Information in the Two Traversals
 
-- **preorder** gives the roots in order: `preorder[0]` is the root, then the root of the left subtree, etc. — the *preorder index always points at the next root*.
-- **inorder** partitions each subtree: the root's index in `inorder` splits the array into the **left subtree range** and **right subtree range**.
+**Why the baseline fails.** Reconstructing the tree by slicing `preorder` and `inorder` into new subarrays and scanning `inorder` linearly to locate each root incurs $O(n)$ work per node. On a skewed tree of height $n$, the recurrence $T(n) = T(n - 1) + O(n)$ degrades to $\Theta(n^2)$ time and $\Theta(n^2)$ allocation overhead from repeated array copying.
 
-The recursion: take the next preorder value as the root; look up its inorder index `mid`; recurse `build(left, mid - 1)` for the left child and `build(mid + 1, right)` for the right child. A shared `rootIndex` into preorder advances with every node built — no position math needed, because preorder visits nodes in exactly the order the recursion needs them.
+**Structural invariant.** Together, the two traversals uniquely determine the tree structure:
 
-**Why is the inorder index map the whole trick?** Without it, finding `mid` is an O(n) scan per node → O(n²). The repo precomputes `value -> inorder index` once — O(1) per lookup, O(n) total.
+- **`preorder`** supplies subtree roots in visitation order (`[root, left..., right...]`). A monotonically advancing `rootIndex` pointer identifies the next root to instantiate.
+- **`inorder`** partitions each subtree (`[left..., root, right...]`). Locating the root value at index `mid` in `inorder` divides the active range `[left, right]` into the left subtree range `[left, mid - 1]` and the right subtree range `[mid + 1, right]`.
 
-**Why "left subtree first"?** The recursion consumes preorder left-to-right: root, then all of the left subtree (its nodes are the next ones in preorder), then the right subtree. The `left > right` base case terminates each branch exactly when its range empties.
+Two invariants hold simultaneously on every recursive call `build(left, right)`:
+1. If `left > right`, the inorder interval is empty and represents a null child.
+2. Otherwise, `preorder[rootIndex]` is the exact root of the subtree occupying `inorder[left..right]`. Because the left subtree call `build(left, mid - 1)` executes completely before the right subtree call `build(mid + 1, right)`, the shared cursor `rootIndex` advances past all `mid - left` nodes of the left subtree before the right subtree begins. This eliminates explicit preorder slice boundaries while consuming `preorder` in exact sequential order.
 
-## Approach 1 — Re-scan inorder per node (O(n^2))
+**Role of the inorder index map.** Precomputing a `value -> inorder index` hash map reduces every split lookup from $O(n)$ linear search to $O(1)$ expected time, yielding $O(n)$ total time.
 
-Linear search for `mid` at every level: correct, quadratic on skewed trees.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Precomputed index map + range recursion (the repo's version, optimal)
+Precompute a `value -> inorder index` hash map for $O(1)$ split lookups, and pair a single monotonically advancing `preorder` cursor with `[left, right]` inorder bounds. Recursing left before right keeps the cursor synchronized with the active subtree without slicing arrays, reducing total time from $O(n^2)$ to $O(n)$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Subtle Trap</span>
+
+Recursion order is mandatory: constructing `node.right` before `node.left` desynchronizes `rootIndex` because `preorder` places all left-subtree roots ahead of right-subtree roots. Furthermore, all node values must be distinct, since duplicates break the bijection in the index map and make `mid` ambiguous. In languages with unsigned array indices (such as Rust), computing `mid - 1` when `mid == 0` underflows `usize`, so signed `isize` bounds are required for the `left > right` base case.
+
+</div>
+
+<figure>
+<img src="../figures/ch05_construct_binary_tree_from_preorder_and_inorder_trace.svg" alt="Construct Binary Tree preorder cursor and inorder partitioning trace"/>
+</figure>
+
+**Intermediate state progression** on `preorder = [3, 9, 20, 15, 7]`, `inorder = [9, 3, 15, 20, 7]`:
+
+| Step | Call `(left, right)` | `rootIndex` (Before -> After) | `rootVal` | `mid` | Left Range | Right Range |
+| ---: | :--- | :--- | ---: | ---: | :--- | :--- |
+| 1 | `build(0, 4)` | `0 -> 1` | `3` | `1` | `[0, 0]` | `[2, 4]` |
+| 2 | `build(0, 0)` | `1 -> 2` | `9` | `0` | `[0, -1]` (null) | `[1, 0]` (null) |
+| 3 | `build(2, 4)` | `2 -> 3` | `20` | `3` | `[2, 2]` | `[4, 4]` |
+| 4 | `build(2, 2)` | `3 -> 4` | `15` | `2` | `[2, 1]` (null) | `[3, 2]` (null) |
+| 5 | `build(4, 4)` | `4 -> 5` | `7` | `4` | `[4, 3]` (null) | `[5, 4]` (null) |
+
+## Approach 1: Linear Scan in Inorder
+
+Scanning `inorder` linearly at each recursive call to locate `mid` is correct, but degrades to $O(n^2)$ time when the tree is skewed.
+
+## Approach 2: Precomputed Index Map with Range Recursion (Optimal)
 
 ```kotlin
 class ConstructBinaryTreeFromPreorderAndInOrderTraversal {
@@ -76,7 +110,7 @@ public class ConstructBinaryTreeFromPreorderAndInorder {
     /**
      * @param preorder preorder traversal (roots first)
      * @param inorder  inorder traversal (left, root, right)
-     * @return        the rebuilt tree
+     * @return         the rebuilt tree
      */
     public TreeNode buildTree(int[] preorder, int[] inorder) {
         for (int i = 0; i < inorder.length; i++) index.put(inorder[i], i);
@@ -119,7 +153,7 @@ public:
     /**
      * @param preorder preorder traversal (roots first)
      * @param inorder  inorder traversal (left, root, right)
-     * @return        the rebuilt tree
+     * @return         the rebuilt tree
      */
     TreeNode* buildTree(std::vector<int>& preorder, std::vector<int>& inorder) {
         for (int i = 0; i < (int)inorder.size(); i++) index[inorder[i]] = i;
@@ -155,6 +189,75 @@ def build_tree(preorder: list[int], inorder: list[int]) -> Optional["TreeNode"]:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+use std::collections::HashMap;
+
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    pub fn build_tree(preorder: &[i32], inorder: &[i32]) -> (Self, Option<NodeIndex>) {
+        let index: HashMap<i32, isize> = inorder
+            .iter()
+            .enumerate()
+            .map(|(i, &v)| (v, i as isize))
+            .collect();
+
+        let mut arena = Self {
+            nodes: Vec::with_capacity(preorder.len()),
+        };
+        let mut root_idx = 0;
+        let root = arena.build(
+            preorder,
+            &index,
+            &mut root_idx,
+            0,
+            preorder.len() as isize - 1,
+        );
+        (arena, root)
+    }
+
+    fn build(
+        &mut self,
+        pre: &[i32],
+        index: &HashMap<i32, isize>,
+        root_idx: &mut usize,
+        left: isize,
+        right: isize,
+    ) -> Option<NodeIndex> {
+        if left > right {
+            return None;
+        }
+
+        let root_val = pre[*root_idx];
+        *root_idx += 1;
+        let mid = index[&root_val];
+
+        let left_child = self.build(pre, index, root_idx, left, mid - 1);
+        let right_child = self.build(pre, index, root_idx, mid + 1, right);
+
+        let id = self.nodes.len();
+        self.nodes.push(Node {
+            val: root_val,
+            left: left_child,
+            right: right_child,
+        });
+        Some(id)
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -162,31 +265,46 @@ use std::rc::Rc;
 impl Solution {
     /// @param preorder preorder traversal (roots first)
     /// @param inorder  inorder traversal (left, root, right)
-    /// @return        the rebuilt tree
+    /// @return         the rebuilt tree
     pub fn build_tree(preorder: Vec<i32>, inorder: Vec<i32>) -> Option<Rc<RefCell<TreeNode>>> {
-        let index: HashMap<i32, usize> = inorder.iter().enumerate()
-            .map(|(i, &v)| (v, i)).collect();
-        let mut root_idx = 0;
+        fn build(
+            pre: &[i32],
+            index: &HashMap<i32, isize>,
+            root_idx: &mut usize,
+            left: isize,
+            right: isize,
+        ) -> Option<Rc<RefCell<TreeNode>>> {
+            if left > right {
+                return None;
+            }
 
-        fn build(pre: &Vec<i32>, index: &HashMap<i32, usize>, root_idx: &mut usize,
-                 left: usize, right: usize) -> Option<Rc<RefCell<TreeNode>>> {
-            if left > right { return None; }        // empty range: no subtree
-            let root_val = pre[*root_idx];          // next preorder value is this root
+            let root_val = pre[*root_idx];
             *root_idx += 1;
             let mid = index[&root_val];
+
+            let left_child = build(pre, index, root_idx, left, mid - 1);
+            let right_child = build(pre, index, root_idx, mid + 1, right);
+
             Some(Rc::new(RefCell::new(TreeNode {
                 val: root_val,
-                left: build(pre, index, root_idx, left, mid - 1),
-                right: build(pre, index, root_idx, mid + 1, right),
+                left: left_child,
+                right: right_child,
             })))
         }
 
-        build(&preorder, &index, &mut root_idx, 0, preorder.len() - 1)
+        let index: HashMap<i32, isize> = inorder
+            .iter()
+            .enumerate()
+            .map(|(i, &v)| (v, i as isize))
+            .collect();
+        let mut root_idx = 0;
+
+        build(&preorder, &index, &mut root_idx, 0, preorder.len() as isize - 1)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `preorder = [3,9,20,15,7]`, `inorder = [9,3,15,20,7]`.
 
@@ -202,28 +320,28 @@ build(0,4): rootVal = preorder[0] = 3.  rootIndex=1.  mid = 1.
            right = build(4, 4): rootVal = preorder[4] = 7.  rootIndex=5.  mid=4.
                     left = build(4,3) null.  right = build(5,4) null.  -> node 7.
 
-Tree:  3 (left 9, right 20 (left 15, right 7)) ✓
+Tree:  3 (left 9, right 20 (left 15, right 7))
 ```
 
-The shared `rootIndex` is the silent hero: it advances exactly once per node in preorder order, and the recursion's left-first consumption matches it perfectly — no index arithmetic on preorder is ever needed.
+The shared `rootIndex` advances once per node in preorder sequence. Because the recursion constructs the left subtree before the right subtree, `preorder[rootIndex]` aligns with each recursive call without requiring explicit preorder slice bounds.
 
 ## Complexity
 
-**Time.** Each node built once, O(1) index lookups:
+**Time.** Each node is constructed once with $O(1)$ expected index lookup:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The index map + recursion depth:
+**Space.** The index map stores $n$ entries and the recursion stack uses $O(h)$ space:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Construct From Preorder And Postorder** (`tree/` variants) — postorder gives *roots last*; the same range split with the roles mirrored.
-- **Serialize And Deserialize** ([5.5](serialize-and-deserialize-binary-tree.md)) — the reverse direction: a single traversal plus sentinels instead of two traversals.
-- **Construct Binary Tree From String / From Preorder** (`tree/ConstructBinaryTreeFromString.kt`) — rebuild from a serialized string, the same recursion over a shared index.
-- **Interview follow-up:** "Why must the values be distinct?" The `value -> inorder index` map is a bijection — duplicate values would make `mid` ambiguous and the left/right split ill-defined. Distinctness is the precondition that turns the two traversals into a unique tree.
+- **Construct Binary Tree from Inorder and Postorder Traversal:** postorder yields roots from right to left; the same range partitioning applies, constructing the right subtree before the left subtree while decrementing the postorder index.
+- **Serialize and Deserialize Binary Tree** ([Section 5.5](serialize-and-deserialize-binary-tree.md)): reconstructs a tree from a single traversal augmented with null sentinels rather than two traversals.
+- **Construct Binary Tree from String** (`tree/ConstructBinaryTreeFromString.kt`): parses a parenthesized tree representation using the same shared-index recursive descent pattern.
+- **Necessity of distinct values:** the `value -> inorder index` map relies on a bijection between node values and inorder positions. Duplicate values make `mid` ambiguous and leave the left-right partition ill-defined, so distinctness is required for a unique reconstruction.

@@ -1,24 +1,30 @@
 # 5.23 Construct Quad Tree
 
-> **Source**: [`src/main/kotlin/geo/quadtree/ConstructQuadTree.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/geo/quadtree/ConstructQuadTree.kt)
-> **Pattern**: recursive quadrant split · **Core page**
+> **Source:** [`src/main/kotlin/geo/quadtree/ConstructQuadTree.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/geo/quadtree/ConstructQuadTree.kt)
+> **Pattern:** recursive quadrant split · **Core page**
 
 ## The Problem
 
-Build the quad-tree of an n×n grid (n a power of 2): each node is uniform or splits into four quadrants.
+Given an $n \times n$ binary grid where $n$ is a power of $2$, construct its quad-tree representation. Each node represents a square subgrid: if all cells in the subgrid hold the same value, the node is a leaf storing that value; otherwise, it is an internal node partitioned into four equal quadrants (`topLeft`, `topRight`, `bottomLeft`, `bottomRight`).
 
-- Constraints: n ≤ 64, power of 2.
+- Constraints: $1 \le n \le 64$, with $n = 2^k$ for some integer $k \ge 0$.
 
 ## Examples
 
 ```
 Input:  grid = [[0,1],[1,0]]
-Output: a root split into four leaf quadrants (0,1,1,0)
+Output: a root split into four leaf quadrants (0, 1, 1, 0)
 ```
 
-## Intuition — uniform? leaf. Else split into four quadrants
+<figure>
+<img src="../figures/ch05_construct_quad_tree.svg" alt="Construct Quad Tree diagram"/>
+</figure>
 
-`buildTree(grid, row, col, size)` checks uniformity; if mixed, recurse on the four quadrants of half the size:
+## Intuition: Uniformity Test and Four-Way Decomposition
+
+**Why the baseline fails.** Explicitly copying the $n \times n$ grid into four newly allocated $(n / 2) \times (n / 2)$ submatrices at each recursive step duplicates all $n^2$ cells across $\log_2 n$ recursion levels, incurring $\Theta(n^2 \log n)$ heap memory allocations and cache-unfriendly copying. Moreover, unconditionally subdividing every region down to $1 \times 1$ cells before merging allocates up to $\frac{4n^2 - 1}{3}$ nodes even when large blocks of the grid are homogeneous.
+
+**Structural invariant.** Because $n = 2^k$, every square region at recursion depth $d$ has exact side length $s = n / 2^d$ and is uniquely addressed in-place by its top-left coordinate and side length `(row, col, size)`. If all $s^2$ entries in $[row, row + s) \times [col, col + s)$ equal `grid[row][col]`, the region collapses immediately to a single leaf node; otherwise, setting `half = size / 2` partitions the square into four disjoint congruent quadrants:
 
 ```kotlin
 fun construct(grid: Array<IntArray>): Node? {
@@ -41,11 +47,35 @@ fun buildTree(grid, row, col, size): Node {
 }
 ```
 
-**Why the `(row, col, size)` frame?** Each recursion describes a square by its top-left corner and side length — the quadrant split is `(row, col+half)`, `(row+half, col)`, etc. The [5.5](construct-binary-tree-from-preorder-and-inorder.md) reconstruction discipline with coordinates.
+**Coordinate-frame representation.** Representing a subgrid by `(row, col, size)` avoids copying submatrices. The four quadrants begin at `(row, col)`, `(row, col + half)`, `(row + half, col)`, and `(row + half, col + half)`, extending the range-based reconstruction pattern from [Section 5.7](construct-binary-tree-from-preorder-and-inorder.md) to two dimensions.
 
-**Why `isUniform` first?** The tree is built top-down: a uniform square is a leaf; a mixed one splits. The repo's `isUniform` uses an early-exit scan (no allocation).
+**Top-down uniformity check.** Checking `isUniform` before recursing terminates immediately on homogeneous regions without allocating child nodes, using an early-exit scan with zero auxiliary allocation.
 
-## Approach 1 — Recursive quadrant split (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Address every subgrid in-place using `(row, col, size)` and run a short-circuiting uniformity check before subdividing. Uniform squares terminate as leaf nodes immediately, while heterogeneous squares split cleanly into four quadrants of side `size / 2` with no submatrix copying.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+When `size == 1`, a $1 \times 1$ subgrid is trivially uniform and must return a leaf node (`isLeaf = true`) so `half = size / 2 = 0` is never recursed upon. For leaf nodes, `val` must reflect `grid[row][col] == 1` and all four child pointers must remain `null`; for internal nodes (`isLeaf = false`), the problem allows `val` to be either `true` or `false`.
+
+</div>
+
+**Intermediate state progression** on `grid = [[0, 1], [1, 0]]`:
+
+| Step | Call `(row, col, size)` | Cells Inspected | Uniform? | Node Created |
+| ---: | :--- | :--- | :--- | :--- |
+| 1 | `buildTree(0, 0, 2)` | `(0,0)=0, (0,1)=1` | No (early exit) | Internal (`isLeaf=false`), split `half=1` |
+| 2 | `buildTree(0, 0, 1)` | `(0,0)=0` | Yes | `topLeft`: Leaf (`val=false, isLeaf=true`) |
+| 3 | `buildTree(0, 1, 1)` | `(0,1)=1` | Yes | `topRight`: Leaf (`val=true, isLeaf=true`) |
+| 4 | `buildTree(1, 0, 1)` | `(1,0)=1` | Yes | `bottomLeft`: Leaf (`val=true, isLeaf=true`) |
+| 5 | `buildTree(1, 1, 1)` | `(1,1)=0` | Yes | `bottomRight`: Leaf (`val=false, isLeaf=true`) |
+
+## Approach 1: Recursive Quadrant Split (Optimal)
 
 ```kotlin
 class ConstructQuadTree {
@@ -100,6 +130,15 @@ public class ConstructQuadTree {
         public Node topLeft, topRight, bottomLeft, bottomRight;
 
         public Node(boolean val, boolean isLeaf) { this.val = val; this.isLeaf = isLeaf; }
+
+        public Node(boolean val, boolean isLeaf, Node tl, Node tr, Node bl, Node br) {
+            this.val = val;
+            this.isLeaf = isLeaf;
+            this.topLeft = tl;
+            this.topRight = tr;
+            this.bottomLeft = bl;
+            this.bottomRight = br;
+        }
     }
 
     private boolean uniform(int[][] grid, int row, int col, int size) {
@@ -202,28 +241,110 @@ def construct(grid: list[list[int]]) -> "Node":
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct QuadNode {
+    val: bool,
+    is_leaf: bool,
+    top_left: Option<NodeIndex>,
+    top_right: Option<NodeIndex>,
+    bottom_left: Option<NodeIndex>,
+    bottom_right: Option<NodeIndex>,
+}
+
+struct QuadArena {
+    nodes: Vec<QuadNode>,
+}
+
+impl QuadArena {
+    pub fn construct(grid: &[Vec<i32>]) -> (Self, Option<NodeIndex>) {
+        if grid.is_empty() {
+            return (Self { nodes: Vec::new() }, None);
+        }
+
+        let mut arena = Self { nodes: Vec::new() };
+        let root = arena.build(grid, 0, 0, grid.len());
+        (arena, Some(root))
+    }
+
+    fn is_uniform(grid: &[Vec<i32>], row: usize, col: usize, size: usize) -> bool {
+        let first = grid[row][col];
+        (row..row + size).all(|r| (col..col + size).all(|c| grid[r][c] == first))
+    }
+
+    fn build(&mut self, grid: &[Vec<i32>], row: usize, col: usize, size: usize) -> NodeIndex {
+        if Self::is_uniform(grid, row, col, size) {
+            return self.push(QuadNode {
+                val: grid[row][col] == 1,
+                is_leaf: true,
+                top_left: None,
+                top_right: None,
+                bottom_left: None,
+                bottom_right: None,
+            });
+        }
+
+        let h = size / 2;
+        let top_left = Some(self.build(grid, row, col, h));
+        let top_right = Some(self.build(grid, row, col + h, h));
+        let bottom_left = Some(self.build(grid, row + h, col, h));
+        let bottom_right = Some(self.build(grid, row + h, col + h, h));
+
+        self.push(QuadNode {
+            val: true,
+            is_leaf: false,
+            top_left,
+            top_right,
+            bottom_left,
+            bottom_right,
+        })
+    }
+
+    fn push(&mut self, node: QuadNode) -> NodeIndex {
+        let id = self.nodes.len();
+        self.nodes.push(node);
+        id
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
+use std::cell::RefCell;
+use std::rc::Rc;
+
 impl Solution {
     /// @param grid n x n grid (n a power of 2)
     /// @return     quad-tree root
     pub fn construct(grid: Vec<Vec<i32>>) -> Option<Rc<RefCell<Node>>> {
-        fn uniform(grid: &Vec<Vec<i32>>, row: usize, col: usize, size: usize) -> bool {
+        fn is_uniform(grid: &[Vec<i32>], row: usize, col: usize, size: usize) -> bool {
             let first = grid[row][col];
             (row..row + size).all(|r| (col..col + size).all(|c| grid[r][c] == first))
         }
 
-        fn build(grid: &Vec<Vec<i32>>, row: usize, col: usize, size: usize) -> Option<Rc<RefCell<Node>>> {
-            if uniform(grid, row, col, size) {
-                return Some(Rc::new(RefCell::new(Node::new(grid[row][col] == 1, true))));
+        fn build(
+            grid: &[Vec<i32>],
+            row: usize,
+            col: usize,
+            size: usize,
+        ) -> Option<Rc<RefCell<Node>>> {
+            if is_uniform(grid, row, col, size) {
+                return Some(Rc::new(RefCell::new(Node::new(
+                    grid[row][col] == 1,
+                    true,
+                ))));
             }
 
             let h = size / 2;
             let node = Rc::new(RefCell::new(Node::new(true, false)));
-            let mut n = node.borrow_mut();
-            n.top_left = build(grid, row, col, h);
-            n.top_right = build(grid, row, col + h, h);
-            n.bottom_left = build(grid, row + h, col, h);
-            n.bottom_right = build(grid, row + h, col + h, h);
-            drop(n);
+            {
+                let mut n = node.borrow_mut();
+                n.top_left = build(grid, row, col, h);
+                n.top_right = build(grid, row, col + h, h);
+                n.bottom_left = build(grid, row + h, col, h);
+                n.bottom_right = build(grid, row + h, col + h, h);
+            }
             Some(node)
         }
 
@@ -232,32 +353,34 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `grid = [[0,1],[1,0]]` (2×2, half = 1).
+**Input:** `grid = [[0,1],[1,0]]` ($2 \times 2$, `half = 1`).
 
 ```
-build(0,0,2): uniform? (0,0)=0, (0,1)=1 -> no.  split:
-  TL build(0,0,1): uniform (just 0) -> leaf 0.
-  TR build(0,1,1): leaf 1.  BL build(1,0,1): leaf 1.  BR build(1,1,1): leaf 0.
-root: val=true, isLeaf=false, quadrants [0,1,1,0] ✓
+build(0,0,2): uniform? (0,0)=0, (0,1)=1 -> false. split:
+  TL build(0,0,1): uniform (0) -> leaf 0.
+  TR build(0,1,1): uniform (1) -> leaf 1.
+  BL build(1,0,1): uniform (1) -> leaf 1.
+  BR build(1,1,1): uniform (0) -> leaf 0.
+root: val=true, isLeaf=false, quadrants [0,1,1,0]
 ```
 
 ## Complexity
 
-**Time.** Each cell scanned in uniformity checks (amortized O(n²)):
+**Time.** Scanning cells at each level yields $O(n^2 \log n)$ in the worst case with top-down uniformity checks (and $O(n^2)$ with a bottom-up merge or 2D prefix sums):
 
 $$
-T(n) = O(n^2)
+T(n) = O(n^2 \log n) \quad (\text{or } O(n^2) \text{ bottom-up})
 $$
 
-**Space.** The tree:
+**Space.** The constructed quad-tree contains at most $O(n^2)$ nodes, and the recursion depth is $O(\log n)$:
 
 $$
 S(n) = O(n^2)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **The Skyline Problem** ([7.8](../ch07-heaps/the-skyline-problem.md)) — the divide-and-conquer sweep sibling.
-- **Interview follow-up:** "Why power-of-2?" The four-way split needs equal halves — a non-power-of-2 size breaks the recursive halving. The problem guarantees it; the `(row, col, size)` frame keeps the split arithmetic exact.
+- **The Skyline Problem** ([Section 7.8](../ch07-heaps/the-skyline-problem.md)): applies a related divide-and-conquer spatial decomposition.
+- **Power-of-two precondition:** the four-way split divides `size` by $2$ at every level until reaching $1 \times 1$ cells. Any non-power-of-two dimension cannot be halved evenly into four congruent square quadrants; the problem guarantees $n = 2^k$, keeping the `(row, col, size)` arithmetic exact.

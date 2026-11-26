@@ -5,15 +5,15 @@
 
 ## The Problem
 
-There are `numCourses` courses labeled `0..numCourses-1`. You're given `prerequisites[i] = [course, preReq]`, meaning `preReq` must be taken *before* `course`. Return any valid ordering of all courses, or an **empty array** if it's impossible (a cycle exists).
+Given `numCourses` courses labeled `0` through `numCourses - 1` and an array `prerequisites` where `prerequisites[i] = [course, preReq]` indicates that `preReq` must be completed before `course`, return any valid ordering of all courses. Return an **empty array** if no valid ordering exists (that is, if the prerequisite graph contains a cycle).
 
-- Constraints: $1 \le numCourses \le 2000$; no duplicate prerequisites.
+- Constraints: $1 \le numCourses \le 2000$; no duplicate prerequisite pairs.
 
 ## Examples
 
 ```
 Input:  numCourses = 4, prerequisites = [[1,0],[2,0],[3,1],[3,2]]
-Output: [0,1,2,3] or [0,2,1,3]        (0 before 1&2, 1&2 before 3 — both valid)
+Output: [0,1,2,3] or [0,2,1,3]        (0 before 1&2, 1&2 before 3 -- both valid)
 
 Input:  numCourses = 2, prerequisites = [[1,0]]
 Output: [0,1]
@@ -22,25 +22,57 @@ Input:  numCourses = 2, prerequisites = [[0,1],[1,0]]     (cycle)
 Output: []
 ```
 
-## Intuition — "who has nothing pending?" is a queue
+<figure>
+<img src="../figures/ch06_course_schedule_ii.svg" alt="Course Schedule II diagram"/>
+</figure>
 
-Model courses as a **directed graph**: edge `preReq -> course` ("prereq unlocks course"). A valid ordering is a **topological order** — every edge points *forward* in the output. A topological order exists iff the graph is a DAG, so this one problem asks two things at once: *find the order* and *detect the cycle*.
+## Intuition: Queueing Zero-In-Degree Vertices
 
-**Kahn's algorithm** is the BFS-flavored engine:
+Courses and prerequisites form a **directed graph** with an edge `preReq -> course` representing each dependency. A valid course schedule is a **topological ordering** in which every directed edge points forward. A brute-force baseline that tests permutations of all courses takes $O(V! \cdot E)$ time. A repeated-scan baseline that searches all $V$ vertices on every iteration to locate an unscheduled course with no unsatisfied prerequisites still takes $O(V^2 + V \cdot E)$ time because it rescans vertices whose prerequisite counts did not change.
 
-1. Compute `inDegree` for every vertex (number of edges pointing at it).
-2. Any vertex with `inDegree == 0` has no remaining prerequisites — it's *ready*. Seed a queue with all of them.
-3. Pop a ready vertex, append it to the result, and "unlock" its outgoing edges: decrement each neighbor's `inDegree`; the moment one hits `0`, enqueue it.
+**Kahn's algorithm** eliminates repeated scanning by maintaining an explicit `inDegree` count for every vertex and a FIFO queue of vertices whose `inDegree` has reached zero:
 
-The result accumulates exactly one topological order. At the end, if we processed **fewer than `numCourses`** vertices, some cycle never had an in-degree-0 member — return `[]`. That single comparison is the entire cycle detector.
+1. Compute `inDegree` for every vertex (the number of incoming prerequisite edges).
+2. Seed a queue with all vertices whose `inDegree == 0`, as these courses have no unsatisfied prerequisites.
+3. Repeatedly dequeue a ready vertex, append it to the output, and decrement the `inDegree` of each outgoing neighbor; enqueue any neighbor whose `inDegree` reaches `0`.
 
-**Why is the output a valid order?** Every vertex enters the result only after all its *prerequisites* were already popped (that's what `inDegree == 0` means at pop time). So every edge `preReq -> course` has `preReq` earlier in the result. Invariant held, no extra proof needed.
+This procedure preserves a strict dependency invariant: **a vertex enters the queue if and only if every one of its prerequisites has already been dequeued and appended to `result`**. By induction on the number of vertices, a finite directed graph is a directed acyclic graph (DAG) if and only if all $V$ vertices eventually reach `inDegree == 0`. Consequently, checking `result.size == numCourses` after the queue empties is both necessary and sufficient for cycle detection.
 
-## Approach 1 — DFS with 3-color marking
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Mark each vertex white/gray/black while DFS-ing; a gray back-edge means a cycle; append on finishing. $O(V+E)$ — correct, but the bookkeeping (three states, "is this gray?") is fiddlier than Kahn's and the code says less about *why* it works.
+Decoupling adjacency storage (`preReq -> course`) from unsatisfied dependency counts (`inDegree[course]`) reduces topological sorting to a linear-time frontier peel. Completing a vertex updates only its direct outgoing neighbors, so each vertex is enqueued at most once and each directed edge is inspected at most once, yielding $O(V + E)$ total work.
 
-## Approach 2 — Kahn's algorithm (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Reversing the directed edge orientation (`course -> preReq` instead of `preReq -> course`) inverts the graph and emits courses in reverse dependency order. In addition, omitting the final cardinality check `result.size == numCourses` returns an incomplete partial schedule when a cycle exists instead of the required empty array `[]`.
+
+</div>
+
+Tracing `numCourses = 4` with `prerequisites = [[1,0],[2,0],[3,1],[3,2]]` shows how the zero-in-degree frontier unlocks dependent courses step by step:
+
+| Step | Event / Dequeued Course | `inDegree` `[0, 1, 2, 3]` | Queue After Step | `result` |
+| :--- | :--- | :--- | :--- | :--- |
+| Init | Seed vertices with `inDegree == 0` | `[0, 1, 1, 2]` | `[0]` | `[]` |
+| 1 | Dequeue `0`; decrement `1`, `2` | `[0, 0, 0, 2]` | `[1, 2]` | `[0]` |
+| 2 | Dequeue `1`; decrement `3` (`2 -> 1`) | `[0, 0, 0, 1]` | `[2]` | `[0, 1]` |
+| 3 | Dequeue `2`; decrement `3` (`1 -> 0`) | `[0, 0, 0, 0]` | `[3]` | `[0, 1, 2]` |
+| 4 | Dequeue `3`; no outgoing edges | `[0, 0, 0, 0]` | `[]` | `[0, 1, 2, 3]` |
+
+<figure>
+<img src="../figures/ch06_course_schedule_ii_trace.svg" alt="Course Schedule II Kahn's Algorithm Trace"/>
+</figure>
+
+If fewer than `numCourses` vertices are emitted when the queue empties, the remaining vertices participate in or depend on a directed cycle, and the algorithm returns `[]`.
+
+## Approach 1: Three-Color DFS
+
+Depth-first search with white, gray, and black vertex states detects cycles via back-edges to gray vertices and appends vertices in reverse post-order in $O(V + E)$ time. Kahn's algorithm achieves the same asymptotic complexity while making the dependency-satisfaction invariant explicit.
+
+## Approach 2: Kahn's Algorithm (Optimal)
 
 ```kotlin
 class CourseSchedule_II_BFS {
@@ -224,7 +256,7 @@ impl Solution {
 }
 ```
 
-### The full `AlienDictionary_BFS.kt` — the BFS twin of [6.8](../ch06-graphs/alien-dictionary.md)
+### Reference Implementation: `AlienDictionary_BFS.kt` (BFS Counterpart of [6.8](../ch06-graphs/alien-dictionary.md))
 
 ```kotlin
 class AlienDictionary_BFS {
@@ -281,10 +313,9 @@ class AlienDictionary_BFS {
 }
 ```
 
-vs [6.8](../ch06-graphs/alien-dictionary.md)'s three-state DFS — this is the **Kahn's BFS twin**: same edges, opposite traversal, and the cycle test is `result.length == inDegree.size` instead of a `VISITING` flag. The filter-seed is the one-line signature of the BFS family.
+Compared with the three-state DFS in [6.8](../ch06-graphs/alien-dictionary.md), this **Kahn's BFS counterpart** builds the same directed edges while using an in-degree map and a queue, replacing the `VISITING` recursion state with the final length check `result.length == inDegree.size`.
 
-
-## Dry run
+## Dry Run
 
 **Input:** `numCourses = 4`, `prerequisites = [[1,0],[2,0],[3,1],[3,2]]`
 
@@ -305,26 +336,26 @@ queue: []
 result.size == 4 == numCourses -> return [0,1,2,3] ✓   (valid: every prereq precedes its course)
 ```
 
-With `prerequisites = [[0,1],[1,0]]`: both in-degrees are 1, the queue starts empty, `result` stays empty, `0 != 2` → return `[]`. The cycle detector is literally "did we run out of ready vertices?"
+For `prerequisites = [[0,1],[1,0]]`, both vertices start with in-degree `1`, the queue initializes empty, `result` remains empty, and `0 != 2` triggers returning `[]`.
 
 ## Complexity
 
-**Time.** Each vertex dequeued once; each edge examined once (when its source is popped):
+**Time.** Each vertex is dequeued at most once and each directed edge is examined at most once:
 
 $$
 T(V, E) = O(V + E)
 $$
 
-**Space.** Graph, in-degree array, queue, result:
+**Space.** The adjacency list, in-degree array, queue, and output array require linear space:
 
 $$
 S(V, E) = O(V + E)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Course Schedule I** (`src/main/kotlin/graph/`) — the same engine minus the output: just return whether `result.size == numCourses`.
-- **Parallel Courses** (`src/main/kotlin/graph/dp/ParallelCourses_II.kt`) — topological order with *levels*: Kahn's queue processes one level at a time (the fence from [5.2](../ch05-trees/binary-tree-level-order-traversal.md)); minimum semesters = number of levels.
-- **Alien Dictionary** — topological sort where the graph is *derived*: compare adjacent words to infer letter precedence edges, then Kahn's.
-- **DFS variant** (`src/main/kotlin/graph/topological_sort/`) — 3-color marking with finish-time appending; same $O(V+E)$, different flavor. The repo ships both.
-- **Interview follow-up:** "Why is the empty result the *only* failure signal?" A DAG with $V$ vertices always lets Kahn's process all $V$ (every vertex eventually has all prerequisites popped). Only a cycle — where every member has a prerequisite inside the cycle — strands vertices at in-degree ≥ 1 forever. So `count == V` ⟺ no cycle. One comparison, complete answer.
+- **Course Schedule I** ([`src/main/kotlin/graph/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/graph/)): uses the identical algorithm but returns a boolean indicating whether `result.size == numCourses`.
+- **Parallel Courses** ([`src/main/kotlin/graph/dp/ParallelCourses_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/graph/dp/ParallelCourses_II.kt)): processes Kahn's queue level by level (using the level boundary from [5.2](../ch05-trees/binary-tree-level-order-traversal.md)), where the number of BFS levels equals the minimum number of semesters.
+- **Alien Dictionary** ([6.8](alien-dictionary.md)): derives precedence edges from adjacent sorted words before running topological sort.
+- **DFS variant** ([`src/main/kotlin/graph/topological_sort/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/graph/topological_sort/)): uses three-color marking with post-order emission in $O(V + E)$ time.
+- **Design question:** *Why is comparing the emitted count against $V$ both necessary and sufficient for cycle detection?* Every finite DAG contains at least one vertex of in-degree zero, so by induction Kahn's algorithm processes all $V$ vertices when no cycle exists. Conversely, every vertex on a directed cycle has an incoming edge from another cycle member, keeping its in-degree at least `1` permanently. Hence `count == V` holds if and only if the graph is acyclic.

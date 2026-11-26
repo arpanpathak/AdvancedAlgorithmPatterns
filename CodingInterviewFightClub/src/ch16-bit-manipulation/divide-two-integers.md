@@ -5,9 +5,9 @@
 
 ## The Problem
 
-`divide(dividend, divisor)` — integer division **without `*`, `/`, `%`**, truncated toward zero.
+Implement `divide(dividend, divisor)` to perform integer division **without `*`, `/`, or `%`**, truncating the quotient toward zero.
 
-- Constraints: results fit in 32-bit; divisor ≠ 0.
+- Constraints: inputs and outputs are 32-bit signed integers; `divisor != 0`. If the quotient overflows the 32-bit signed range $[-2^{31}, 2^{31} - 1]$, clamp the result to the nearest bound.
 
 ## Examples
 
@@ -17,9 +17,54 @@ Input:  dividend = 7, divisor = -3   -> Output: -2
 Input:  dividend = -2147483648, divisor = -1 -> Output: 2147483647 (clamped)
 ```
 
-## Intuition — subtract doubling multiples, like long division in binary
+<figure>
+<img src="../figures/ch16_divide_two_integers.svg" alt="Divide Two Integers diagram"/>
+</figure>
 
-`quotient` is the sum of powers of 2. For each step, find the **largest `multiple = divisor × 2^k`** that fits in the remainder, subtract it, and add `2^k` to the quotient — repeated doubling, the inverse of binary exponentiation ([16.8](pow-x-n.md)):
+## Intuition: Subtracting Doubling Multiples
+
+### Why the Baseline Fails
+
+Repeatedly subtracting `|divisor|` from `|dividend|` while incrementing a counter performs $\lfloor |\text{dividend}| / |\text{divisor}| \rfloor$ iterations. When `dividend = -2147483648` and `divisor = 1`, this linear baseline executes $2^{31}$ subtractions, exceeding time limits by orders of magnitude.
+
+### The Mathematical Invariant
+
+Any non-negative integer quotient $q = \lfloor D / d \rfloor$ admits a unique binary expansion $q = \sum_{k} b_k 2^k$, which implies:
+
+$$
+D \;=\; d \cdot q + r \;=\; \sum_{k : b_k = 1} (d \cdot 2^k) + r, \qquad 0 \le r < d
+$$
+
+Instead of subtracting $d$ one copy at a time, each outer iteration identifies the largest shifted multiple $d \cdot 2^k \le \text{rem}$ by left-shifting `tempDivisor` and `multiple` in lockstep until the next doubling would exceed `rem`. Subtracting $d \cdot 2^k$ removes at least half of the remaining dividend on every outer iteration, so at most $\lfloor \log_2 q \rfloor + 1 \le 31$ outer iterations execute. This binary long division is the exact additive inverse of binary exponentiation ([16.8](pow-x-n.md)).
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Doubling the divisor via left shifts (`tempDivisor << 1`) discovers the set bits of the quotient from most significant bit to least significant bit without using `*`, `/`, or `%`. Because each outer round removes more than half of the remaining dividend, total runtime drops from $O(q)$ to $O(\log^2 q)$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Signed 32-bit division has one unique overflow case: `Int.MIN_VALUE / -1 = +2^31`, which exceeds `Int.MAX_VALUE` ($2^{31} - 1$) and must be clamped before arithmetic begins. Additionally, calling `abs(Int.MIN_VALUE)` in 32-bit signed arithmetic overflows back to `Int.MIN_VALUE`; widening both operands to 64-bit signed integers (`Long` / `i64` / `long long`) before taking absolute values eliminates both magnitude overflow and shift overflow in `tempDivisor << 1`.
+
+</div>
+
+### Intermediate State Progression (`dividend = 43`, `divisor = 3`)
+
+| Outer Round | Remaining `dvd` | Inner Doubling Sequence (`tempDivisor`) | Largest Fit ($3 \cdot 2^k$) | Added `multiple` ($2^k$) | New `dvd` | Accumulated `quotient` |
+|-------------|-----------------|-----------------------------------------|-----------------------------|--------------------------|-----------|------------------------|
+| 1 | `43` | `3 -> 6 -> 12 -> 24` (`48 > 43`) | `24` ($3 \cdot 8$) | `8` (`1000`) | `19` | `8` (`1000`) |
+| 2 | `19` | `3 -> 6 -> 12` (`24 > 19`) | `12` ($3 \cdot 4$) | `4` (`0100`) | `7` | `12` (`1100`) |
+| 3 | `7` | `3 -> 6` (`12 > 7`) | `6` ($3 \cdot 2$) | `2` (`0010`) | `1` | `14` (`1110`) |
+| Stop | `1 < 3` | - | - | - | `1` | `14` |
+
+<figure>
+<img src="../figures/ch16_divide_two_integers_trace.svg" alt="Divide Two Integers doubling-multiples binary long division trace"/>
+</figure>
+
+The core doubling loop translates this decomposition directly into code:
 
 ```kotlin
 if (dividend == Int.MIN_VALUE && divisor == -1) return Int.MAX_VALUE   // overflow
@@ -47,15 +92,15 @@ while (dividendL >= divisorL) {
 return (sign * quotient).toInt()
 ```
 
-**Why `Long` and the `MIN / -1` guard?** `abs(Int.MIN_VALUE)` overflows; the `toLong()` cast fixes the abs, and the `MIN / -1` case (result = 2³¹) is the only overflow — clamped to `MAX`.
+**Overflow handling with `Long` and the `MIN / -1` guard:** Taking the absolute value of `Int.MIN_VALUE` overflows a 32-bit signed integer. Widening to 64-bit `Long` prevents overflow during magnitude conversion, and the initial check handles the sole overflow case (`-2^{31} / -1 = 2^{31}`), clamping it to `Int.MAX_VALUE`.
 
-**Why the inner doubling loop?** Each outer iteration removes the largest `divisor·2^k ≤ remainder`; the inner loop doubles until the next multiple would exceed. The quotient accumulates the `2^k`s — this is long division, reading the binary digits of the quotient.
+**Role of the inner doubling loop:** Each outer iteration removes the largest term $\text{divisor} \cdot 2^k \le \text{remainder}$. The inner loop shifts the divisor left until the next doubling would exceed the remainder, while shifting `multiple` in lockstep to record the corresponding bit $2^k$ of the quotient.
 
-## Approach 1 — Repeated subtraction (O(quotient))
+## Approach 1: Repeated Subtraction ($O(\text{quotient})$)
 
-Subtract divisor until negative: correct, quadratic worst case.
+Subtracting the divisor repeatedly until the remainder is smaller than the divisor is straightforward, but it runs in linear time relative to the quotient value, which is $O(2^{31})$ in the worst case.
 
-## Approach 2 — Doubling multiples (the repo's version, optimal)
+## Approach 2: Doubling Multiples (Optimal)
 
 ```kotlin
 class DivideTwoIntegers {
@@ -189,7 +234,9 @@ impl Solution {
     /// @param divisor  denominator (nonzero)
     /// @return         truncated quotient
     pub fn divide(dividend: i32, divisor: i32) -> i32 {
-        if dividend == i32::MIN && divisor == -1 { return i32::MAX; }
+        if dividend == i32::MIN && divisor == -1 {
+            return i32::MAX;
+        }
 
         let sign = if (dividend < 0) ^ (divisor < 0) { -1 } else { 1 };
         let mut dvd = (dividend as i64).abs();
@@ -211,7 +258,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `dividend = 10, divisor = 3`.
 
@@ -228,23 +275,23 @@ outer: 1 >= 3? no.
 Output: 3 ✓   (10 / 3 truncated)
 ```
 
-The binary digits of the quotient: 10 = 6 + 3 + 1 → 2 + 1 = 3. Each outer iteration subtracts the largest `3·2^k` fitting the remainder; the inner doubling finds k. Negative case `7 / -3`: sign −1, same magnitudes → 2 → −2 ✓. `MIN / -1` clamps to MAX before any arithmetic.
+This decomposes the dividend into binary multiples of the divisor: $10 = 6 + 3 + 1$, yielding a quotient of $2 + 1 = 3$. For the signed case `7 / -3`, the sign is $-1$ and the same magnitude procedure yields $2$, producing $-2$. The edge case `INT_MIN / -1` clamps to `INT_MAX` before arithmetic begins.
 
 ## Complexity
 
-**Time.** O(log dividend) doublings per step:
+**Time.** Up to $O(\log |\text{dividend}|)$ outer iterations, each performing up to $O(\log |\text{dividend}|)$ doublings:
 
 $$
 T = O(\log^2 \text{dividend})
 $$
 
-**Space.** Scalars:
+**Space.** Constant scalar variables:
 
 $$
 S = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Pow(x, n)** ([16.8](pow-x-n.md)) — the doubling inverse; same bit-level machinery.
-- **Interview follow-up:** "Why must the inner loop double the *divisor*, not the quotient?" The quotient's bits are discovered from the largest multiple fitting the remainder — doubling the divisor finds that multiple; the matching power of 2 is the quotient's bit. This is long division in base 2: subtract, shift, repeat.
+- **Pow(x, n)** ([16.8](pow-x-n.md)): The multiplicative inverse using the same binary doubling structure.
+- **Interview follow-up:** "Why must the inner loop double the *divisor*, rather than the quotient?" The binary digits of the quotient are discovered from most significant to least significant by locating the largest multiple of the divisor that fits within the remaining dividend. Doubling the divisor identifies that multiple, while the synchronized power of two records the corresponding bit of the quotient.

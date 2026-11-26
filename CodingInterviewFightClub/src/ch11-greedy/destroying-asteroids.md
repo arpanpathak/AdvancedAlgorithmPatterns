@@ -1,25 +1,56 @@
 # 11.13 Destroying Asteroids
 
 > **Source:** [`src/main/kotlin/greedy/DestroyingAsteroids.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/greedy/DestroyingAsteroids.kt)
-> **Pattern:** sort + accumulate · **Core page**
+> **Pattern:** sort and accumulate · **Core page**
 
 ## The Problem
 
-Starting with `mass`, destroy asteroids in any order: an asteroid ≤ current mass is destroyed and adds its mass; if none can be destroyed, fail.
+Given an initial planet mass `mass` and an array `asteroids` of positive integer masses, the planet may collide with the asteroids in any order. Whenever the planet collides with an asteroid whose mass is less than or equal to the planet's current mass, the asteroid is destroyed and its mass is added to the planet. If an asteroid's mass exceeds the current mass, the planet is destroyed. Determine whether an ordering exists that destroys all asteroids.
 
-- Constraints: asteroids ≤ 10⁵; mass fits in `Long`.
+- Constraints: up to $10^5$ asteroids; the accumulated mass fits within a 64-bit signed integer (`Long`).
 
 ## Examples
 
 ```
-Input:  mass = 10, asteroids = [3,9,19,5,21]   -> Output: true   (small to large: 10→13→22→41→62)
-Input:  mass = 5,  asteroids = [4,4,9,16]      -> Output: false  (5→9→13→22: can't take 16... wait 22 >= 16 ✓ -> true? no: 5+4=9, +4=13, +9=22, +16=38 -> true)
+Input:  mass = 10, asteroids = [3, 9, 19, 5, 21]  -> Output: true   (sorted order: 10 -> 13 -> 18 -> 27 -> 46 -> 67)
+Input:  mass = 3,  asteroids = [3, 9, 2]          -> Output: false  (sorted order: 3 -> 5 -> 8 < 9)
 ```
-Let me re-check: `mass = 5, asteroids = [4,4,9,16]`: take 4 (9), take 4 (13), take 9 (22), take 16 (38) → true. A false case: `mass = 3, asteroids = [3,9,2]`: take 3 (6), take 2 (8), can't take 9 → false? Wait 6+2=8 < 9 → false ✓.
 
-## Intuition — eat the smallest first; the mass only grows
+<figure>
+<img src="../figures/ch11_destroying_asteroids.svg" alt="Destroying Asteroids diagram"/>
+</figure>
 
-The greedy is forced: to maximize future ability, consume the **smallest** asteroid you can — every choice that works leaves you with at least as much mass as any other order:
+## Intuition: Consume the Smallest Asteroid First
+
+Exhaustively testing collision permutations requires $O(n!)$ time and is intractable for $n = 10^5$. Because every valid collision *strictly increases* the planet's mass, the planet never loses capability by absorbing a smaller asteroid earlier.
+
+By a standard exchange argument, suppose some valid ordering contains an adjacent inversion where a heavier asteroid $a$ precedes a lighter asteroid $b$ ($a > b$). Before colliding with $a$, the planet's mass $M$ already satisfies $M \ge a > b$, so the planet can safely absorb $b$ first (reaching $M + b > a$) and then absorb $a$ (reaching $M + a + b$), leaving the mass available for all subsequent asteroids unchanged. Repeating this adjacent swap transforms any valid ordering into non-decreasing sorted order without breaking feasibility.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Sort `asteroids` in non-decreasing order and accumulate their masses into `currentMass`. Because ascending order minimizes the threshold faced at every step while maximizing absorbed mass from all lighter asteroids, it is universally dominant: all asteroids can be destroyed if and only if ascending order succeeds without encountering `asteroidMass > currentMass`.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Widen `currentMass` to a 64-bit signed integer (`Long` / `long` / `long long` / `i64`) before the loop. With up to $10^5$ asteroids each of mass up to $10^5$, the accumulated mass can reach $10^{10}$, which overflows a 32-bit signed `Int` and causes false failures.
+
+</div>
+
+Tracing `mass = 10`, `asteroids = [3, 9, 19, 5, 21]` after sorting to `[3, 5, 9, 19, 21]` illustrates the monotone mass progression:
+
+| Step | Sorted Asteroid | `currentMass` Before | Check (`asteroid <= currentMass`) | `currentMass` After |
+| --- | --- | --- | --- | --- |
+| 1 | 3 | 10 | $3 \le 10$ (pass) | 13 |
+| 2 | 5 | 13 | $5 \le 13$ (pass) | 18 |
+| 3 | 9 | 18 | $9 \le 18$ (pass) | 27 |
+| 4 | 19 | 27 | $19 \le 27$ (pass) | 46 |
+| 5 | 21 | 46 | $21 \le 46$ (pass) | 67 |
+
+The greedy choice is forced. To maximize future capability, the planet should consume the **smallest** remaining asteroid at every step, because every valid collision strictly increases the planet's mass:
 
 ```kotlin
 var currentMass = mass.toLong()
@@ -32,15 +63,15 @@ for (asteroidMass in asteroids) {
 return true
 ```
 
-**Why sorting is the greedy?** The [11.0](pattern-primer.md) exchange argument: if an order works, sorting it ascending also works — each step's mass is ≥ the unsorted order's mass at that point (you've eaten no heavier asteroids earlier). So ascending is the *most permissive* order; if it fails, all orders fail.
+**Why sorting establishes optimality.** By the [11.0](pattern-primer.md) exchange argument, if any ordering destroys all asteroids, sorting the array in ascending order also succeeds. After $k$ collisions, the ascending order has absorbed the $k$ smallest asteroids, and at each step its remaining unabsorbed threshold is the smallest available. If an ordering contains an inversion where a heavier asteroid precedes a lighter one, swapping them cannot reduce the planet's mass before any later collision and only makes the earlier collision easier. Thus ascending order is the most permissive order; if it fails at some element, every ordering fails.
 
-**Why `toLong()`?** `mass` grows by up to 10⁵ × 10⁵ — the running total overflows `Int`. The Long cast is the [1.x](../ch01-binary-search/pattern-primer.md) hygiene.
+**Why widen to `Long`?** The accumulated mass can grow by up to $10^5 \times 10^5 = 10^{10}$, which overflows a 32-bit signed `Int`. Promoting `mass` to a 64-bit integer once at the start prevents overflow across all subsequent additions (following the integer-hygiene convention from [1.x](../ch01-binary-search/pattern-primer.md)).
 
-## Approach 1 — Try all orders (exponential)
+## Approach 1: Exhaustive Permutation Search (Exponential)
 
-Permutation search: correct, absurd.
+Testing all $n!$ collision orders is correct but intractable for $n$ up to $10^5$.
 
-## Approach 2 — Sort and eat (the repo's version, optimal)
+## Approach 2: Sort and Accumulate (Optimal)
 
 ```kotlin
 class DestroyingAsteroids {
@@ -129,11 +160,13 @@ impl Solution {
     /// @param asteroids asteroid masses
     /// @return          true iff all can be destroyed
     pub fn asteroids_destroyed(mass: i32, mut asteroids: Vec<i32>) -> bool {
-        let mut current: i64 = mass as i64;
+        let mut current = mass as i64;
         asteroids.sort_unstable();
 
         for a in asteroids {
-            if a as i64 > current { return false; }
+            if a as i64 > current {
+                return false;
+            }
             current += a as i64;
         }
         true
@@ -141,7 +174,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Reading the Code: Execution Mechanics
 
 ```kotlin
 var currentMass = mass.toLong()
@@ -153,51 +186,53 @@ for (asteroidMass in asteroids) {
 return true
 ```
 
-Think of it as Pac-Man: your ship can only eat what's smaller than or equal to it, and every meal makes it bigger. The question is whether an eating order exists that clears the whole belt — and the answer is to **always eat the smallest thing in sight**.
+The planet can absorb only asteroids with mass less than or equal to its current mass, and each absorption strictly increases its capacity. Sorting puts the smallest requirement first at every step.
 
-- **`asteroids.sort()` is the greedy in one call.** Eating ascending guarantees that at every step we face the *easiest possible* asteroid. Why is this safe? Exchange argument: if *any* ordering works, the ascending ordering works too — because after `k` steps, ascending order has consumed the `k` smallest asteroids, so its mass is at least as large as any other order's mass at that point. A bigger mass can only make the next asteroid easier to eat. So ascending is the "most permissive" order.
-- **`asteroidMass > currentMass` is the stuck test.** If even the smallest remaining asteroid is too big, no order can help — every other asteroid is even bigger, and mass never decreases. Fail immediately.
-- **`currentMass += asteroidMass` is the growth rule.** Successfully eating an asteroid adds its full mass to ours. Since mass only grows, the check `asteroidMass > currentMass` is a *monotone* condition — once we pass an asteroid, the threshold for the next one is only higher.
-- **Why `toLong()`?** The running total can reach `10⁵ × 10⁵ = 10¹⁰`, which overflows a 32-bit `Int`. Widening once at the start keeps every subsequent `+=` safe.
+- **`asteroids.sort()` encodes the entire greedy strategy.** Processing elements in non-decreasing order guarantees that at every step the algorithm faces the smallest remaining requirement. By the exchange argument, if any ordering succeeds, ascending order succeeds as well, making ascending order the most permissive schedule.
+- **`asteroidMass > currentMass` is the termination test.** If the smallest remaining asteroid exceeds `currentMass`, every remaining asteroid also exceeds `currentMass`, and mass cannot increase without an absorption. Returning `false` immediately is exact.
+- **`currentMass += asteroidMass` is the monotone growth rule.** Absorbing an asteroid adds its full mass to `currentMass`. Because mass is monotonically non-decreasing, passing an asteroid raises the threshold for all subsequent elements.
+- **Widening with `toLong()` avoids 32-bit overflow.** The cumulative sum can reach $10^5 \times 10^5 = 10^{10}$, exceeding the 32-bit signed integer limit. Widening once before the loop keeps every subsequent addition exact.
 
-Trace `mass = 10, [3,9,19,5,21]`: sorted `[3,5,9,19,21]`; mass goes 10 → 13 → 18 → 27 → 46 → 67; every asteroid was ≤ current mass → `true` ✓.
+For `mass = 10` and `asteroids = [3, 9, 19, 5, 21]`, the sorted sequence is `[3, 5, 9, 19, 21]`. The running mass progresses as `10 -> 13 -> 18 -> 27 -> 46 -> 67`, satisfying `asteroidMass <= currentMass` at each step and returning `true`.
 
-## Dry run
+## Dry Run
 
-**Input:** `mass = 10`, `asteroids = [3,9,19,5,21]`.
+**Input:** `mass = 10`, `asteroids = [3, 9, 19, 5, 21]`.
 
 ```
-sorted: [3,5,9,19,21].  current = 10
-3: 3 <= 10 -> current = 13
-5: 5 <= 13 -> current = 18
-9: 9 <= 18 -> current = 27
+sorted: [3, 5, 9, 19, 21],  current = 10
+3:  3 <= 10 -> current = 13
+5:  5 <= 13 -> current = 18
+9:  9 <= 18 -> current = 27
 19: 19 <= 27 -> current = 46
 21: 21 <= 46 -> current = 67
 
-Output: true ✓
+Output: true
 
-Input: mass = 3, asteroids = [3,9,2]: sorted [2,3,9].  current=3.
-2 -> 5.  3 -> 8.  9 > 8 -> false ✓
+Input: mass = 3, asteroids = [3, 9, 2]: sorted [2, 3, 9],  current = 3
+2: 2 <= 3 -> current = 5
+3: 3 <= 5 -> current = 8
+9: 9 > 8  -> return false
 ```
 
-The exchange argument in action: eating 2 then 3 (instead of 3 then 2) yields 8 — the maximal mass before facing 9. Any other order reaches ≤ 8 there, so failing on ascending order proves no order works. The mass monotone-increases, so the "stuck" test is one comparison per step.
+The second trace illustrates the exchange argument directly: absorbing `2` and `3` yields `8`, which is the maximum mass achievable before confronting `9`. Because no ordering can exceed `8` prior to `9`, failure in ascending order proves that no valid ordering exists.
 
 ## Complexity
 
-**Time.** Sort dominates:
+**Time.** Sorting dominates the single linear scan:
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** In-place sort:
+**Space.** Sorting in place uses constant auxiliary space (excluding the sorting algorithm's internal stack):
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Can Place Flowers** ([11.12](can-place-flowers.md)) — the same "local greedy is globally optimal" proof shape.
-- **Minimum Time To Make Rope Colorful** (`array/greedy/MinimumTimeToMakeRopeColorful.kt`) — the adjacent-conflict greedy with costs.
-- **Interview follow-up:** "Why is ascending the only order to test?" If *some* order succeeds, the ascending order succeeds too — at every step its mass is ≥ any other order's (it has eaten no heavier asteroid earlier). So ascending is the *most likely* to succeed; failure there is decisive. This "sort = the greedy champion" argument is the [11.0](pattern-primer.md) core.
+- **Can Place Flowers** ([11.12](can-place-flowers.md)): another problem whose optimality follows from a local exchange argument.
+- **Minimum Time To Make Rope Colorful** (`array/greedy/MinimumTimeToMakeRopeColorful.kt`): an adjacent-conflict greedy problem with weighted removal costs.
+- **Interview follow-up:** "Why is ascending order the only order that needs to be tested?" If any ordering succeeds, the ascending ordering succeeds as well, because at every step it faces the smallest remaining threshold while having absorbed all smaller elements. Failure in ascending order is therefore decisive, following the core sorting-as-greedy argument in [11.0](pattern-primer.md).

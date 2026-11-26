@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The **shortest** string that has both strings as subsequences (return it).
+Given two strings `X` and `Y` of lengths $m$ and $n$, construct and return the shortest string $S$ that contains both `X` and `Y` as subsequences. If multiple shortest common supersequences exist, any valid one may be returned.
 
-- Constraints: lengths ≤ 1000.
+- Constraints: $1 \le m, n \le 1000$, consisting of lowercase English letters.
 
 ## Examples
 
@@ -15,9 +15,47 @@ The **shortest** string that has both strings as subsequences (return it).
 Input:  X = "abac", Y = "cab"   -> Output: "cabac" (length 5)
 ```
 
-## Intuition — the LCS [2.3](longest-common-subsequence.md) table, then merge around it
+<figure>
+<img src="../figures/ch02_shortest_common_supersequence.svg" alt="Shortest Common Supersequence diagram"/>
+</figure>
 
-A supersequence needs each char once per string; sharing the **LCS** chars saves the most. Build the LCS table, then backtrace — take the LCS chars once, the rest in order:
+## Intuition: Merging Around the Longest Common Subsequence
+
+An exhaustive search that branches on emitting the next character from `X` or `Y` whenever they differ explores $O(2^{m + n})$ merge sequences, which grows exponentially for $m, n \le 1000$. A greedy heuristic that merges characters as soon as the front of `X` appears anywhere ahead in `Y` also fails. Consider `X = "xab"` and `Y = "abx"`: greedily matching `X[0] = 'x'` with `Y[2] = 'x'` forces emitting `"ab"` from `Y`, then `'x'`, then `"ab"` from `X`, producing `"abxab"` (length 5), whereas merging the shared subsequence `"ab"` produces `"xabx"` (length 4).
+
+Any common supersequence $S$ of `X` and `Y` must include every character of `X` in order and every character of `Y` in order. A character in $S$ can simultaneously serve both strings if and only if it belongs to a common subsequence of `X` and `Y`. Consequently, minimizing $|S|$ is equivalent to maximizing the number of shared characters, which is precisely the length of the [Longest Common Subsequence](longest-common-subsequence.md) ($\text{LCS}(X, Y)$):
+
+$$
+|\text{SCS}(X, Y)| = |X| + |Y| - |\text{LCS}(X, Y)|
+$$
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Every character in the longest common subsequence is emitted once instead of twice during the merge. Computing the $(m + 1) \times (n + 1)$ LCS table determines the optimal alignment length, and backtracking from <code>(m, n)</code> to <code>(0, 0)</code> emits each shared LCS character once on a diagonal step and each unshared character on an upward or leftward step.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Unlike scalar LCS length computation, constructing the supersequence string requires retaining the full $\Theta(mn)$ table so backtracking can inspect <code>dp[i - 1][j]</code> and <code>dp[i][j - 1]</code>; rolling-row compression discards the path information. In addition, once the main backtracking loop terminates (<code>i == 0</code> or <code>j == 0</code>), two draining loops must append all remaining prefix characters of whichever string is not yet exhausted, and the accumulated buffer must be reversed because backtracking walks from suffix to prefix.
+
+</div>
+
+### Backtracking State Progression
+
+For `X = "abac"` ($m = 4$) and `Y = "cab"` ($n = 3$), the LCS table yields `dp[4][3] = 2` (LCS `"ab"`), and the pointer pair `(i, j)` walks backward from `(4, 3)` to `(0, 0)` as follows:
+
+| Step | State `(i, j)` | Characters `X[i-1]`, `Y[j-1]` | Neighbor Comparison | Emitted Char | Next State | Buffer (reversed at end) |
+|---|---|---|---|---|---|---|
+| 1 | `(4, 3)` | `'c'`, `'b'` | `dp[3][3]=2 > dp[4][2]=1` (move up) | `'c'` | `(3, 3)` | `"c"` |
+| 2 | `(3, 3)` | `'a'`, `'b'` | `dp[2][3]=2 > dp[3][2]=1` (move up) | `'a'` | `(2, 3)` | `"ca"` |
+| 3 | `(2, 3)` | `'b'`, `'b'` | Equal (diagonal LCS match) | `'b'` | `(1, 2)` | `"cab"` |
+| 4 | `(1, 2)` | `'a'`, `'a'` | Equal (diagonal LCS match) | `'a'` | `(0, 1)` | `"caba"` |
+| 5 | `(0, 1)` | `i == 0`, drain `Y[0]='c'` | Prefix drain (`j > 0`) | `'c'` | `(0, 0)` | `"cabac"` |
+
+First, compute the standard $(m + 1) \times (n + 1)$ LCS dynamic programming table $\text{dp}[i][j] = |\text{LCS}(X[0..i-1], Y[0..j-1])|$. Then reconstruct a concrete witness by backtracking from $(m, n)$ to $(0, 0)$:
 
 ```kotlin
 val dp = Array(m + 1) { IntArray(n + 1) }
@@ -39,9 +77,14 @@ while (j > 0) { scs.append(Y[j - 1]); j-- }
 return scs.reverse().toString()
 ```
 
-**Why the `when` backtrace?** The table's construction decides the order: equal chars (LCS) appended once and move diagonally; otherwise append from the side with the larger dp. The result is the SCS — the [2.24](delete-operations-for-two-strings.md) LCS machinery with a string output.
+**Correctness of the Backtracking Rules.** At state $(i, j)$ with $i > 0$ and $j > 0$, three mutually exclusive transitions preserve the optimal LCS alignment:
+1. When `X[i - 1] == Y[j - 1]`, the shared character belongs to an optimal LCS; emit it once and step diagonally to $(i - 1, j - 1)$.
+2. When the characters differ and `dp[i - 1][j] > dp[i][j - 1]`, the optimal LCS for $(i, j)$ does not use `X[i - 1]`; emit `X[i - 1]` and step up to $(i - 1, j)$.
+3. Otherwise, emit `Y[j - 1]` and step left to $(i, j - 1)$.
 
-## Approach 1 — LCS table + backtrace (the repo's version, optimal)
+Once either index reaches $0$, append the remaining prefix characters of the other string. Because characters are emitted from the ends of `X` and `Y` backward toward index $0$, reversing the accumulated buffer yields a valid shortest common supersequence. This extends the LCS table machinery of [Delete Operation for Two Strings](delete-operations-for-two-strings.md) from scalar distance computation to constructive string synthesis.
+
+## Approach 1: LCS Table Construction and Backtracking (Optimal)
 
 ```kotlin
 class ShortestCommonSupersequence {
@@ -206,42 +249,50 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `X = "abac", Y = "cab"`.
+**Input:** `X = "abac"` ($m = 4$), `Y = "cab"` ($n = 3$).
 
 ```
-LCS = "ab"? no — "abac" vs "cab": LCS is "ab" (a-b) length 2.
-dp backtrace:
-  (4,3): 'c'=='b'? no.  dp[3][3]=2 > dp[4][2]=2? no -> take Y[2]='b'.  j=2.  scs "b"
-  (4,2): 'c'=='a'? no.  dp[3][2]=1 > dp[4][1]=1? no -> take Y[1]='a'.  j=1.  "ba"
-  (4,1): 'c'=='c'? yes -> take 'c'.  i=3, j=0.  "bac"
-  j=0, i=3: drain X[2..0] = "a","b","a" -> "baca b a" ... append X[2]='a', X[1]='b', X[0]='a' -> "bacaba"
-  reverse -> "abacab"?  Length 6, but the expected SCS of "abac"+"cab" is 5 ("cabac" or "abacb"?)...
+LCS table dp[i][j] (rows: "" a b a c, cols: "" c a b):
+      ""  c  a  b
+  ""   0  0  0  0
+  a    0  0  1  1
+  b    0  0  1  2
+  a    0  0  1  2
+  c    0  1  1  2
 
-correct LCS: "abac" vs "cab" — common subsequences: "ab" (len 2), "ac"? a-c: positions 0,2 in X, c-a? 
-"cab": c,a,b.  "ac": a(0),c(2) vs c(0),a(1) -> no.  "ab": a(0),b(1) vs a(1),b(2) -> yes len 2.
-So SCS length = 4 + 3 - 2 = 5.  One valid SCS: "cabac"?  check: "abac" in "cabac"? c-a-b-a-c: a(1),b(2),a(3),c(4) yes.  "cab" yes.  ✓
-The backtrace gives ONE valid SCS (length 5).  The exact string depends on tie-breaks — 
-"cabac" via the (1,1) choice: take 'a' from both first... any valid backtrace yields length m+n-LCS.
+Backtrace from (4, 3):
+  (4, 3): X[3]='c' != Y[2]='b'; dp[3][3]=2 > dp[4][2]=1 -> append 'c', move to (3, 3)
+  (3, 3): X[2]='a' != Y[2]='b'; dp[2][3]=2 > dp[3][2]=1 -> append 'a', move to (2, 3)
+  (2, 3): X[1]='b' == Y[2]='b'                          -> append 'b', move to (1, 2)
+  (1, 2): X[0]='a' == Y[1]='a'                          -> append 'a', move to (0, 1)
+  i == 0, j == 1: drain Y[0]='c'                        -> append 'c', move to (0, 0)
+
+Accumulated buffer: "cabac" (reversed: "cabac")
+Verification: "abac" is a subsequence of "cabac" (indices 1, 2, 3, 4);
+              "cab"  is a subsequence of "cabac" (indices 0, 1, 2).
+Length: 4 + 3 - 2 = 5.
 ```
+
+Each diagonal step consumes one character from both `X` and `Y` simultaneously, reducing the total emitted length by $1$ relative to concatenation. Because the LCS `"ab"` has length $2$, exactly two diagonal steps occur, guaranteeing an output length of $m + n - 2 = 5$.
 
 ## Complexity
 
-**Time.** LCS table + backtrace:
+**Time.** Filling the $(m + 1) \times (n + 1)$ LCS table takes $O(m \cdot n)$ time, and backtracking visits at most $m + n$ cells:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** The table:
+**Space.** Retaining the full table for backtracking requires $O(m \cdot n)$ auxiliary space:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Longest Common Subsequence** ([2.3](longest-common-subsequence.md)) — the length-only ancestor.
-- **Delete Operations** ([2.24](delete-operations-for-two-strings.md)) — the same table, deletions instead of merges.
-- **Interview follow-up:** "Why does the SCS length = m+n−LCS?" The LCS chars are the only ones both strings need once — every other char appears in exactly one string. Merging around the LCS realizes that bound; the backtrace builds the witness.
+- **Longest Common Subsequence ([2.3](longest-common-subsequence.md)):** Computes the underlying table length without string reconstruction, permitting $O(\min(m, n))$ space compression.
+- **Delete Operation for Two Strings ([2.24](delete-operations-for-two-strings.md)):** Uses the same LCS identity to compute the minimum edit distance under deletions only, equal to $m + n - 2 \cdot |\text{LCS}(X, Y)|$.
+- **Proof of the Length Identity $|\text{SCS}| = m + n - |\text{LCS}|$:** Any common supersequence of length $L$ partitions its $L$ positions into characters matched to `X` only, characters matched to `Y` only, and $k$ characters matched to both `X` and `Y`. Those $k$ shared positions form a common subsequence of `X` and `Y`, so $k \le |\text{LCS}|$ and $L = m + n - k \ge m + n - |\text{LCS}|$. Backtracking along an optimal LCS achieves equality, establishing both lower and upper bounds.

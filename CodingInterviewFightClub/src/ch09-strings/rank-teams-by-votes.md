@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Rank teams by votes: each vote ranks all teams; compare position counts, then alphabetical.
+Given an array of strings `votes` in which each ballot ranks all participating teams, return the final team order. Teams are ordered by the highest count of first-place votes; ties are broken by second-place votes, continuing through all positions, and finally alphabetically by team letter.
 
-- Constraints: votes ≤ 1000; teams ≤ 26.
+- Constraints: number of votes $v \le 1000$; number of teams $n \le 26$.
 
 ## Examples
 
@@ -16,9 +16,45 @@ Input:  votes = ["ABC","ACB","ABC","ACB","ACB"]   -> Output: "ACB"
 Input:  votes = ["WXYZ","XYZW"]                   -> Output: "XWYZ"
 ```
 
-## Intuition — each team gets a position-count vector; sort by it
+<figure>
+<img src="../figures/ch09_rank_teams_by_votes.svg" alt="Rank Teams By Votes diagram"/>
+</figure>
 
-`map[team][pos]` = how many votes placed the team at `pos`. Sort teams by the vectors lexicographically (descending), then by name:
+## Intuition: Position-Count Vectors and Lexicographic Sorting
+
+### Why Scalar Scoring and Repeated Ballot Scans Fail
+
+A naive scoring baseline attempts to assign a single scalar score to each team using positional weights, such as $\sum_{p=0}^{n-1} w_p \cdot F[c][p]$. To guarantee that a single vote at rank $p$ outweighs all possible votes at ranks $p + 1, \dots, n - 1$, each weight must satisfy $w_p > v \cdot w_{p+1}$, requiring weights up to $(v + 1)^{n-1} \le 1001^{25} \approx 10^{75}$, which overflows 64-bit integers. A second baseline avoids precomputing a table and scans all $v$ ballots inside the sort comparator; each comparison then takes $O(v \cdot n)$ time, inflating sorting cost to $O(v \cdot n^2 \log n)$.
+
+### Position-Frequency Vector Invariant
+
+Every ballot is a permutation of the same $n \le 26$ participating teams. Precomputing a frequency matrix `map[team][pos]` compresses all $v$ ballots into one vector $\mathbf{v}(c) \in \mathbb{Z}_{\ge 0}^n$ per team in $O(v \cdot n)$ time. The ranking rules define a strict total order $\prec$ on teams: team $a$ precedes team $b$ if and only if at the smallest position $p \in \{0, \dots, n - 1\}$ where $F[a][p] \ne F[b][p]$, $F[a][p] > F[b][p]$; if all $n$ coordinates are equal, $a < b$ alphabetically. Because this relation is irreflexive, asymmetric, and transitive, sorting with a lexicographic vector comparator produces the unique valid ranking.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Pre-aggregating ballot counts into an $n$-element vector per team separates vote counting ($O(v \cdot n)$) from comparison sorting ($O(n^2 \log n)$ with $n \le 26$), avoiding arbitrary-precision weights while preserving exact tiebreaking at every rank.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Pitfall</span>
+
+Fixed `26 x n` arrays (used in the Java and C++ implementations) contain all-zero rows for letters that never appeared in `votes`; filtering with a `present` mask or initializing the candidate list from `votes[0]` prevents absent teams from entering the result. Pay attention to comparator signs as well: position counts sort in descending order (`count[b][i] - count[a][i]`), whereas the final character tiebreaker sorts in ascending alphabetical order (`a - b`).
+
+</div>
+
+### Step-by-Step State Progression
+
+Tracing `votes = ["WXYZ", "XYZW"]` ($n = 4$):
+
+| Stage | Team `W` Vector | Team `X` Vector | Team `Y` Vector | Team `Z` Vector | Observation |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| After `"WXYZ"` | `[1, 0, 0, 0]` | `[0, 1, 0, 0]` | `[0, 0, 1, 0]` | `[0, 0, 0, 1]` | One count per rank |
+| After `"XYZW"` | `[1, 0, 0, 1]` | `[1, 1, 0, 0]` | `[0, 1, 1, 0]` | `[0, 0, 1, 1]` | `W` and `X` tie at rank `0` |
+| Comparator sort | `X` (`[1,1,0,0]`) | `W` (`[1,0,0,1]`) | `Y` (`[0,1,1,0]`) | `Z` (`[0,0,1,1]`) | `X` beats `W` at rank `1`; `Y` beats `Z` at rank `1` |
+
+Joining the sorted team letters yields `"XWYZ"`.
 
 ```kotlin
 val map = mutableMapOf<Char, IntArray>()
@@ -38,9 +74,9 @@ return map.keys.toList().sortedWith { a, b ->
 }.joinToString("")
 ```
 
-**Why the vector?** "More first-place votes wins" generalizes: compare first-place counts, then second, ... — the vector comparison IS the rule. Ties resolve alphabetically.
+**Why represent each team as a vector?** The ranking rule compares first-place counts, then second-place counts, and so forth until a difference appears. This specification corresponds directly to descending lexicographic comparison on the position-frequency vectors, followed by alphabetical ordering on identical vectors.
 
-## Approach 1 — Vector sort (the repo's version, optimal)
+## Approach 1: Position-Vector Sort (Optimal)
 
 ```kotlin
 class RankTeamsByVote {
@@ -164,38 +200,34 @@ def rank_teams(votes: list[str]) -> str:
         for i, ch in enumerate(vote):
             counts[ch][i] += 1
 
-    return "".join(sorted(counts, key=lambda ch: (-counts[ch][i] for i in range(n)) and ch))
+    return "".join(sorted(counts, key=lambda ch: ([-c for c in counts[ch]], ch)))
 ```
 
 ```rust
+use std::collections::HashMap;
+
 impl Solution {
     /// @param votes ranked votes
     /// @return      final team order
     pub fn rank_teams(votes: Vec<String>) -> String {
         let n = votes[0].len();
-        let mut counts: std::collections::HashMap<char, Vec<i32>> = std::collections::HashMap::new();
+        let mut counts: HashMap<char, Vec<i32>> = HashMap::new();
 
         for vote in &votes {
             for (i, ch) in vote.chars().enumerate() {
-                counts.entry(ch).or_insert(vec![0; n])[i] += 1;
+                counts.entry(ch).or_insert_with(|| vec![0; n])[i] += 1;
             }
         }
 
-        let mut teams: Vec<char> = counts.keys().copied().collect();
-        teams.sort_by(|&a, &b| {
-            let (va, vb) = (&counts[&a], &counts[&b]);
-            for i in 0..n {
-                if va[i] != vb[i] { return vb[i].cmp(&va[i]); }
-            }
-            a.cmp(&b)
-        });
+        let mut teams: Vec<char> = counts.keys().map(|&k| k).collect();
+        teams.sort_by(|a, b| counts[b].cmp(&counts[a]).then_with(|| a.cmp(b)));
 
         teams.into_iter().collect()
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `votes = ["ABC","ACB","ABC","ACB","ACB"]`.
 
@@ -207,18 +239,18 @@ Output: "ACB" ✓
 
 ## Complexity
 
-**Time.** Votes × sort:
+**Time.** Tallying $v$ ballots of length $n$ takes $O(v \cdot n)$, and sorting $n$ teams with $O(n)$ vector comparisons takes $O(n^2 \log n)$ (with $n \le 26$ bounded by a constant, the vote scan dominates):
 
 $$
 T(v, n) = O(v \cdot n + n \log n)
 $$
 
-**Space.** The counts:
+**Space.** Storing the frequency table for at most 26 teams across $n$ positions requires:
 
 $$
 S = O(26 \cdot n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why is the vector comparison the whole rule?" The voting rule "more early-position votes wins, then alphabetically" IS lexicographic comparison of the count vectors — first-place counts decide, then second, etc. The sort comparator encodes the rule verbatim.
+- **Interview follow-up:** *Why does lexicographic vector comparison capture the complete specification?* The voting rule prioritizes higher counts at earlier positions and falls back to alphabetical order on complete ties. Comparing the frequency vectors from index `0` to `n - 1` encodes this total order directly in the sort comparator.

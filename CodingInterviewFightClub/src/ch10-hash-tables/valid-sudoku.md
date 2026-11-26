@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Determine whether a `9 x 9` Sudoku board is **valid** — each row, each column, and each of the nine `3 x 3` sub-boxes contains the digits `1-9` with **no duplicates** (empty cells `'.'` are ignored; the board need not be solvable).
+Determine whether a $9 \times 9$ Sudoku board is **valid**: each row, each column, and each of the nine $3 \times 3$ sub-boxes must contain the digits `1` to `9` with **no duplicates**. Empty cells (`'.'`) are ignored, and the board does not need to be solvable.
 
-- Constraints: fixed `9 x 9` board.
+- Constraints: fixed $9 \times 9$ board.
 
 ## Examples
 
@@ -23,25 +23,55 @@ Input:  board = [["5","3",".",".","7",".",".",".","."],
                  [".",".",".",".","8",".",".","7","9"]]
 Output: true
 
-Input:  same board, but the first row is ["8","3",...]  (8 twice in column 0)
+Input:  same board, but cell (0, 0) is "8" instead of "5"  (two '8's in column 0)
 Output: false
 ```
 
-## Intuition — one cell, three duplicate checks
+<figure>
+<img src="../figures/ch10_valid_sudoku.svg" alt="Valid Sudoku diagram"/>
+</figure>
 
-Every filled cell belongs to exactly one row, one column, and one `3x3` sub-box. The rule "no duplicates in a row/column/box" becomes, per cell: *"is this digit already present in my row, my column, or my box?"* — three `Set.add` calls.
+## Intuition: One Cell Sweep with Three Constraint Sets
 
-**The data layout:** nine row sets, nine column sets, and nine sub-box sets indexed by `(i/3, j/3)`. The classic off-by-one trap is the sub-box index: `i/3` and `j/3` both in `0..2` — that's the whole "which box am I in" question, and `board[i/3][j/3]` style mistakes are the classic bug. The repo indexes subgrids as a 2-D array of sets to make it explicit.
+Running independent validation loops for rows, columns, and $3 \times 3$ sub-boxes traverses the board three separate times and duplicates boundary-indexing logic across three passes. Checking pairs of cells within each constraint domain without auxiliary state would require $O(N^3)$ comparisons on a generalized $N \times N$ Sudoku board.
 
-**Why `Set.add` returning `false` is the check:** `add` returns `false` exactly when the element was already present — one call performs "is it there?" + "insert it" together. A `if (!rows[i].add(num)) return false` pattern is the whole algorithm per constraint.
+Every filled cell $(i, j)$ on a $9 \times 9$ board belongs to exactly three constraint domains: row $i$, column $j$, and sub-box $(\lfloor i / 3 \rfloor, \lfloor j / 3 \rfloor)$ (equivalently, flattened box index $3 \lfloor i / 3 \rfloor + \lfloor j / 3 \rfloor$). A board is valid if and only if each non-empty digit `c` at $(i, j)$ is absent from all three corresponding sets at the moment $(i, j)$ is visited during a single row-major sweep.
 
-**Why not count digits instead?** Counting per row/col/box works but needs a separate loop per constraint (27 passes). The three-set version checks all constraints *in a single cell sweep* — one pass over the board.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Brute force: validate rows, then columns, then boxes
+Each cell $(i, j)$ projects onto a unique triple of constraint sets: `rows[i]`, `cols[j]`, and `subgrids[i / 3][j / 3]`. Because `Set.add` (or `HashSet::insert`) tests membership and inserts atomically, a single pass over the $81$ cells validates all $27$ Sudoku constraints and terminates immediately on the first duplicate.
 
-Three separate passes with `int[10]` counters: correct, $O(81)$, but three times the code and none of the "one sweep" elegance.
+</div>
 
-## Approach 2 — Three sets per cell (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Empty cells and integer-division box indexing</span>
+
+Empty placeholders (`'.'`) must be skipped before any set insertion; inserting `'.'` would trigger a false duplicate upon encountering a second empty cell in the same row, column, or box. When flattening sub-box indices to `0..8`, parenthesizing `(i / 3) * 3 + j / 3` is mandatory because integer division truncates `i / 3` before multiplying by `3`.
+
+</div>
+
+Tracing the first four non-empty cells of Example 1, followed by the invalid variant where `(0, 0)` holds `'8'`, illustrates both successful accumulation and early termination:
+
+| Cell `(i, j)` | Digit `c` | Box `(i/3, j/3)` | `rows[i]` (after) | `cols[j]` (after) | `subgrid` (after) | Status |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `(0, 0)` | `'5'` | `(0, 0)` | `{'5'}` | `{'5'}` | `{'5'}` | valid |
+| `(0, 1)` | `'3'` | `(0, 0)` | `{'5', '3'}` | `{'3'}` | `{'5', '3'}` | valid |
+| `(0, 4)` | `'7'` | `(0, 1)` | `{'5', '3', '7'}` | `{'7'}` | `{'7'}` | valid |
+| `(1, 0)` | `'6'` | `(0, 0)` | `{'6'}` | `{'5', '6'}` | `{'5', '3', '6'}` | valid |
+| `(3, 0)` (if `(0,0)='8'`) | `'8'` | `(1, 0)` | `{'8'}` | `'8'` already in `cols[0]` | `-` | return `false` |
+
+**Data layout and sub-box indexing.** The algorithm maintains nine row sets, nine column sets, and nine sub-box sets indexed either as a two-dimensional pair `(i / 3, j / 3)` (with both coordinates in `0..2`) or flattened to `(i / 3) * 3 + j / 3` (in `0..8`). Indexing sub-boxes as a 2-D array of sets makes the coordinate mapping explicit and prevents off-by-one indexing errors.
+
+**Combined check-and-insert via `Set.add`.** `Set.add` (or `HashSet::insert` in Rust) returns `false` when the element is already present, performing membership testing and insertion in one operation. Thus `if (!rows[i].add(num)) return false` expresses each constraint check directly.
+
+**Advantage over separate counting passes.** Counting digits with a fixed array per row, column, and box requires separate loops for each constraint family. Maintaining three collections of sets validates all 27 constraints in a single sweep over the 81 cells.
+
+## Approach 1: Separate Validation Passes for Rows, Columns, and Boxes
+
+Validate all nine rows, then all nine columns, and finally all nine $3 \times 3$ sub-boxes using `int[10]` counters. This approach is correct and runs in $O(81) = O(1)$ time, but duplicates traversal logic across three separate passes.
+
+## Approach 2: Three Sets per Cell in One Sweep (Optimal)
 
 ```kotlin
 class ValidSudoku {
@@ -171,19 +201,21 @@ use std::collections::HashSet;
 
 impl Solution {
     /// @param board 9x9 Sudoku board with '.' for empty cells
-    /// @return       true iff no row, column, or 3x3 box contains duplicates
+    /// @return      true iff no row, column, or 3x3 box contains duplicates
     pub fn is_valid_sudoku(board: Vec<Vec<char>>) -> bool {
-        let mut rows: Vec<HashSet<char>> = (0..9).map(|_| HashSet::new()).collect();
-        let mut cols: Vec<HashSet<char>> = (0..9).map(|_| HashSet::new()).collect();
-        let mut boxes: Vec<HashSet<char>> = (0..9).map(|_| HashSet::new()).collect();
+        let mut rows = vec![HashSet::new(); 9];
+        let mut cols = vec![HashSet::new(); 9];
+        let mut boxes = vec![HashSet::new(); 9];
 
         for i in 0..9 {
             for j in 0..9 {
                 let c = board[i][j];
-                if c == '.' { continue; }
+                if c == '.' {
+                    continue;
+                }
 
-                let box = (i / 3) * 3 + j / 3;      // 0..8 box index
-                if !rows[i].insert(c) || !cols[j].insert(c) || !boxes[box].insert(c) {
+                let box_idx = (i / 3) * 3 + j / 3;  // 0..8 box index
+                if !rows[i].insert(c) || !cols[j].insert(c) || !boxes[box_idx].insert(c) {
                     return false;
                 }
             }
@@ -193,9 +225,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the standard solved-valid board. Trace the first two rows' cells that matter:
+**Input:** The valid board from Example 1, tracing the non-empty cells of the first two rows:
 
 ```
 row 0: '5' -> rows[0]={5}, cols[0]={5}, box0={5}
@@ -207,25 +239,25 @@ row 1: '6' -> rows[1]={6}, cols[0]={5,6}, box0={5,3,6}
 ... every add succeeds -> true ✓
 ```
 
-The corrupted variant (first row starts `["8","3",...]`): at `(0,0)` row 0 gets `8`, but later `(1,1)` is also `8` in *column 0* — wait, in the standard board row 1 col 1 is `'6'`. The classic invalid case is putting `8` at `(0,0)` AND having `8` elsewhere in column 0 — when the second `8` is scanned, `cols[0].add('8')` returns `false` → the whole check returns `false`. One cell, three constraints, and the box index `(i/3)*3 + j/3` is the only arithmetic on the page.
+In the invalid variant where cell `(0, 0)` is `'8'`, scanning `(0, 0)` inserts `'8'` into `cols[0]`. When the scan later reaches `(3, 0)`, which also holds `'8'`, `cols[0].add('8')` returns `false` and the validation terminates immediately with `false`.
 
 ## Complexity
 
-**Time.** The board is fixed at 81 cells:
+**Time.** The board has a fixed size of $81$ cells:
 
 $$
 T = O(81) = O(1)
 $$
 
-**Space.** At most 9 entries per set, 27 sets:
+**Space.** At most $9$ entries per set across $27$ sets:
 
 $$
 S = O(9 \cdot 9) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Sudoku Solver** (`src/main/kotlin/`) — backtracking over the same row/col/box sets; validity becomes a `canPlace(digit, i, j)` check against three sets. This page is the checker that solver calls millions of times.
-- **N-Queens** (`src/main/kotlin/array/backtracking/NQueen.kt`) — the same "one cell, three constraint sets" shape: rows, diagonals, anti-diagonals instead of rows/cols/boxes.
-- **Equal Row And Column Pairs** (`src/main/kotlin/array/hashtable/EqualRowAndColumnPairs.kt`) — canonicalizing rows/columns into map keys (the [9.2](../ch09-strings/group-anagrams.md) move) to count matches.
-- **Interview follow-up:** "Why not use a `int[10]` per row/col/box?" Counting works — but checking "no count exceeds 1" needs a post-scan per constraint, while `Set.add`'s boolean does the check *during* the single cell sweep. Same asymptotics (the board is constant-size anyway); the sets are simply the tighter expression.
+- **Sudoku Solver** (`src/main/kotlin/`): performs backtracking using the same row, column, and sub-box sets (or bitmasks) to test candidate placements in $O(1)$ time.
+- **N-Queens** ([`src/main/kotlin/array/backtracking/NQueen.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/backtracking/NQueen.kt)): applies the same three-constraint-set structure to columns, main diagonals (`row - col`), and anti-diagonals (`row + col`).
+- **Equal Row And Column Pairs** ([`src/main/kotlin/array/hashtable/EqualRowAndColumnPairs.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/hashtable/EqualRowAndColumnPairs.kt)): canonicalizes rows and columns into hash-map keys, as in [9.2](../ch09-strings/group-anagrams.md), to count matching pairs.
+- **Interview follow-up:** "Why use sets instead of `int[10]` frequency arrays per row, column, and box?" Both approaches have identical $O(1)$ asymptotic complexity on a fixed $9 \times 9$ board. Using `Set.add` (or fixed boolean/bitmask arrays) checks and records membership in a single operation during one sweep without requiring a separate verification pass.

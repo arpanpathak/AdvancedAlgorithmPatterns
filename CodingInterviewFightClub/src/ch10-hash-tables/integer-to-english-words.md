@@ -17,12 +17,45 @@ Input:  num = 1234567    -> Output: "One Million Two Hundred Thirty Four Thousan
 Input:  num = 0          -> Output: "Zero"
 ```
 
-## Intuition — every 1000-block repeats the same ≤999 converter
+<figure>
+<img src="../figures/ch10_integer_to_english_words.svg" alt="Integer To English Words diagram"/>
+</figure>
 
-English groups digits in thousands: `num = 123 | 456 | 789` → "123 Million 456 Thousand 789". So:
+## Intuition: Repeating the Three-Digit Converter Across Scale Blocks
 
-1. **The `dfs(num)` helper** converts any `num < 1000` — "X Hundred YZ" with the `lessThan20` / `tens` tables;
-2. **The main loop** peels `num % 1000` blocks, tagging each with `Thousand / Million / Billion`.
+A direct digit-by-digit positional translation breaks down on English number names at two lexical boundaries. First, integers in $[11, 19]$ have irregular atomic names (`"Eleven"` through `"Nineteen"`) rather than regular decade-plus-unit compositions. Second, zero digits are silent and must suppress both their word and their scale suffix so that `1,000,000` omits `"Thousand"` rather than emitting `"Zero Thousand"`. A flat digit-level state machine therefore accumulates brittle look-ahead branches across decade and scale boundaries.
+
+The structural invariant that resolves this irregularity is the base-$1000$ positional expansion of any non-negative integer $n$:
+
+$$
+n = \sum_{i=0}^{k} b_i \cdot 1000^i, \quad 0 \le b_i < 1000.
+$$
+
+Every non-zero three-digit coefficient $b_i$ follows the exact same lexical grammar, differing only by its scale suffix `thousands[i]` (`""`, `"Thousand"`, `"Million"`, or `"Billion"`). Within a single block $b_i < 1000$, the domain partitions into three disjoint intervals: $[1, 19]$ handled by direct lookup in `lessThan20`, $[20, 99]$ composed from `tens[b / 10]` and `lessThan20[b % 10]`, and $[100, 999]$ composed recursively as `lessThan20[b / 100]` followed by `"Hundred"` and `dfs(b % 100)`.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Base-$1000$ radix decomposition factors English numeral generation into two orthogonal layers: a bounded recursive helper `dfs(b)` that verbalizes any three-digit block $0 \le b < 1000$ using `lessThan20` and `tens`, and an outer loop that peels `n % 1000` blocks and labels each non-zero block with `thousands[i]`.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+The loop invariant treats every zero block as silent (`""`), so `num == 0` must be intercepted upfront to return `"Zero"`. Likewise, omitting the `n % 1000 != 0` guard emits spurious scale names on inputs with empty middle tiers (such as `1,000,567`), and omitting `.trim()` leaves trailing spaces whenever a block remainder is zero (such as `20` or `100`).
+
+</div>
+
+Tracing `num = 1,000,567` shows how the outer loop extracts blocks least-significant-first, skips the empty thousand tier, and prepends formatted segments to restore reading order:
+
+| Step | `n` (before) | `i` | `b = n % 1000` | `dfs(b)` | `thousands[i]` | `result` (after prepend) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `1000567` | `0` | `567` | `"Five Hundred Sixty Seven"` | `""` | `"Five Hundred Sixty Seven  "` |
+| 2 | `1000` | `1` | `0` | *(skipped)* | `"Thousand"` | `"Five Hundred Sixty Seven  "` |
+| 3 | `1` | `2` | `1` | `"One"` | `"Million"` | `"One Million Five Hundred Sixty Seven  "` |
+
+Calling `.trim()` after the loop produces `"One Million Five Hundred Sixty Seven"`.
 
 ```kotlin
 private val lessThan20 = arrayOf("", "One", ..., "Nineteen")
@@ -50,11 +83,11 @@ fun dfs(num: Int): String = when {
 }
 ```
 
-**Why `result.insert(0, ...)`?** The loop peels blocks least-significant-first (`% 1000`), but English reads most-significant-first — inserting at the front assembles the string in the right order without a final reversal. The `n % 1000 != 0` guard skips empty blocks ("1,000,000" needs no "Zero Thousand").
+**Why `result.insert(0, ...)` is used.** The arithmetic loop extracts three-digit blocks from least significant to most significant via `% 1000`, whereas English prose orders blocks from most significant to least significant. Prepending each formatted block assembles the output in the correct order without a final reversal pass. The guard `n % 1000 != 0` omits empty blocks so that `1,000,000` does not emit `"Zero Thousand"`.
 
-**Why is `num < 20` special?** 11–19 are irregular words ("Eleven", not "Ten One") — a table entry instead of composition. The `tens` table handles 20–90; `Hundred` composition handles the top.
+**Why `num < 20` requires a dedicated table.** Integers from 11 to 19 have irregular English names (such as `"Eleven"` rather than `"Ten One"`) and therefore require direct table lookup instead of tens-plus-units composition. The `tens` table covers multiples of ten from 20 to 90, and recursive `"Hundred"` composition handles values from 100 to 999.
 
-## Approach 1 — Iterate with `% 1000` blocks (the repo's version, optimal)
+## Approach 1: Iterative Extraction of 1000-Blocks (Reference Implementation, Optimal)
 
 ```kotlin
 class IntegerToEnglishWords {
@@ -217,42 +250,52 @@ impl Solution {
     /// @param num non-negative integer
     /// @return    English words representation
     pub fn number_to_words(num: i32) -> String {
-        const LESS20: [&str; 20] = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven",
-            "Eight", "Nine", "Ten", "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen",
-            "Sixteen", "Seventeen", "Eighteen", "Nineteen"];
-        const TENS: [&str; 10] = ["", "", "Twenty", "Thirty", "Forty", "Fifty",
-            "Sixty", "Seventy", "Eighty", "Ninety"];
+        const LESS20: [&str; 20] = [
+            "", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "Nine", "Ten",
+            "Eleven", "Twelve", "Thirteen", "Fourteen", "Fifteen", "Sixteen", "Seventeen",
+            "Eighteen", "Nineteen",
+        ];
+        const TENS: [&str; 10] = [
+            "", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety",
+        ];
         const THOUSANDS: [&str; 4] = ["", "Thousand", "Million", "Billion"];
 
-        fn dfs(n: i32, less20: &[&str; 20], tens: &[&str; 10]) -> String {
-            if n == 0 { return String::new(); }
-            if n < 20 { return less20[n as usize].to_string(); }
-            if n < 100 {
-                return format!("{} {}", tens[(n / 10) as usize], less20[(n % 10) as usize]).trim().to_string();
+        fn dfs(n: i32) -> String {
+            match n {
+                0 => String::new(),
+                1..=19 => LESS20[n as usize].to_string(),
+                20..=99 => format!("{} {}", TENS[(n / 10) as usize], LESS20[(n % 10) as usize])
+                    .trim()
+                    .to_string(),
+                _ => format!("{} Hundred {}", LESS20[(n / 100) as usize], dfs(n % 100))
+                    .trim()
+                    .to_string(),
             }
-            format!("{} Hundred {}", less20[(n / 100) as usize], dfs(n % 100, less20, tens))
-                .trim().to_string()
         }
 
-        if num == 0 { return "Zero".to_string(); }
+        if num == 0 {
+            return "Zero".to_string();
+        }
 
-        let mut result = String::new();
-        let mut n = num;
-        let mut i = 0;
+        let mut parts = Vec::new();
+        let (mut n, mut i) = (num, 0);
         while n > 0 {
             if n % 1000 != 0 {
-                result = format!("{} {} {}", dfs(n % 1000, &LESS20, &TENS), THOUSANDS[i], result)
-                    .trim().to_string();
+                let block = format!("{} {}", dfs(n % 1000), THOUSANDS[i])
+                    .trim()
+                    .to_string();
+                parts.push(block);
             }
             n /= 1000;
             i += 1;
         }
-        result
+        parts.reverse();
+        parts.join(" ")
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `num = 1234567`.
 
@@ -267,24 +310,24 @@ block 9:    n % 1000 = 1   -> dfs(1) = "One".                          insert "O
 result.trim() = "One Million Two Hundred Thirty Four Thousand Five Hundred Sixty Seven" ✓
 ```
 
-The `insert(0, ...)` front-assembly is the whole ordering trick: blocks are peeled least-significant-first, but each `insert(0)` places them most-significant-first — "One Million" lands at the front, "567" at the back. The `n % 1000 != 0` guard skips the middle "000" block in numbers like 1,000,123.
+Prepending via `insert(0, ...)` reconciles the arithmetic extraction order with the reading order: blocks are peeled least-significant-first, yet each prepended block lands ahead of all less-significant blocks, placing `"One Million"` at the front and `"Five Hundred Sixty Seven"` at the end. The `n % 1000 != 0` guard skips empty middle blocks such as the `"000"` group in `1,000,123`.
 
 ## Complexity
 
-**Time.** Four blocks max, O(1) each:
+**Time.** A 32-bit signed integer has at most four 1000-blocks, and each block requires bounded constant work:
 
 $$
 T = O(1)
 $$
 
-**Space.** The result string:
+**Space.** The recursion depth is at most 3 and the output string length is bounded by a constant:
 
 $$
 S = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Roman To Integer / Integer To Roman** ([10.7](roman-to-integer.md), `hashtable/IntegerToRoman.kt`) — the numeral-conversion family this page's table-driven recursion joins.
-- **Valid Number** (`string/ValidNumber.kt`) — the parsing inverse: decide if a string is a number.
-- **Interview follow-up:** "Why three tables?" `lessThan20` covers the irregular teens; `tens` covers 20–90 compositions; `thousands` tags the blocks. The recursion's base cases map 1:1 to the tables — the table sizes *are* the English grammar.
+- **Roman To Integer / Integer To Roman** ([10.7](roman-to-integer.md), `hashtable/IntegerToRoman.kt`): members of the same table-driven numeral-conversion family.
+- **Valid Number** (`string/ValidNumber.kt`): the inverse parsing problem, deciding whether an input string represents a valid numeric literal.
+- **Interview follow-up:** "Why are three separate tables used?" The `lessThan20` table encodes irregular names from 1 to 19, `tens` encodes decade prefixes from 20 to 90, and `thousands` labels the base-1000 scale tiers. The base cases of `dfs` map one-to-one onto these tables, reflecting the lexical structure of English number names.

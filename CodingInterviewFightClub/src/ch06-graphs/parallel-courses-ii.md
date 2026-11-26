@@ -1,13 +1,13 @@
 # 6.24 Parallel Courses II
 
-> **Source**: [`src/main/kotlin/google/SemesterScheduler.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/google/SemesterScheduler.kt) (+ `CourseWithSemesterConstraint.kt`, `MinimumTimeToFinishBuildByKWorkers.kt` — the greedy-fails note)
+> **Source**: [`src/main/kotlin/google/SemesterScheduler.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/google/SemesterScheduler.kt) (with `CourseWithSemesterConstraint.kt` and `MinimumTimeToFinishBuildByKWorkers.kt`)
 > **Pattern**: bitmask DP over taken courses · **Core page**
 
 ## The Problem
 
-n courses with prerequisites; take **at most k per semester**. Min semesters.
+Given `n` courses labeled `1` through `n`, a list of prerequisite pairs `dependencies`, and a per-semester limit `k` (at most `k` courses may be taken in any single semester), return the minimum number of semesters required to complete all courses.
 
-- Constraints: n ≤ 15 (bitmask!), k ≤ n.
+- Constraints: $n \le 15$ (tractable for bitmask dynamic programming); $1 \le k \le n$.
 
 ## Examples
 
@@ -16,9 +16,53 @@ Input:  n = 4, dependencies = [[2,1],[3,1],[1,4]], k = 2
 Output: 3   (sem 1: 2,3; sem 2: 1; sem 3: 4)
 ```
 
-## Intuition — the state is a bitmask of finished courses; pick any valid subset ≤ k
+<figure>
+<img src="../figures/ch06_parallel_courses_ii.svg" alt="Parallel Courses II diagram"/>
+</figure>
 
-With n ≤ 15, the finished set fits in an `Int`/`Long`. DP over masks: `minSemesters(finished)` = 1 + min over all valid next subsets:
+## Intuition: Bitmask Dynamic Programming over Completed Courses
+
+### Why Greedy Scheduling Fails
+
+A standard topological sort such as Kahn's algorithm processes courses layer by layer, which is optimal when semester capacity is unbounded. Once at most `k` courses may be taken per semester, selecting an arbitrary subset of `k` eligible courses (or prioritizing solely by immediate out-degree or critical-path height) can fail on general directed acyclic graphs (DAGs). Deferring a course that unlocks a long downstream chain can extend the total schedule by one or more semesters. Indeed, precedence-constrained scheduling on $k$ identical processors is NP-hard in general (as noted in `MinimumTimeToFinishBuildByKWorkers.kt`), and unmemoized backtracking over semester sequences recomputes the same completed-course subsets along exponentially many orderings.
+
+### Structural Invariant
+
+The minimum number of remaining semesters depends exclusively on the set $S \subseteq \{0, \dots, n - 1\}$ of completed courses, not on the specific semester partition by which $S$ was reached. Because $n \le 15$, each subset $S$ fits inside a single $n$-bit integer mask `finished`. Let $A(S) = \{i \notin S : \text{prereqs}[i] \subseteq S\}$ denote the set of currently eligible courses.
+
+- If $|A(S)| \le k$, taking every course in $A(S)$ immediately is provably optimal: an exchange argument shows that deferring an eligible course when semester capacity permits cannot decrease the remaining schedule length.
+- If $|A(S)| > k$, the recurrence evaluates every non-empty subset $T \subseteq A(S)$ of size at most $k$:
+
+$$
+f(S) = 1 + \min_{\substack{T \subseteq A(S) \\ 1 \le |T| \le k}} f(S \cup T), \qquad f(2^n - 1) = 0.
+$$
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Encoding the completed course set as a bitmask `finished` enables $O(1)$ prerequisite checks via `(finished & requirements[i]) == requirements[i]` and direct memoization over at most $2^n$ states. When $|A(S)| > k$, iterating `sub = (sub - 1) & availableMask` enumerates only valid submasks of `availableMask`, bounding total transitions across all states by $\sum_{S} 2^{n - |S|} = 3^n$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Input course labels are 1-indexed (`1` to `n`), so every prerequisite pair `[pre, course]` must be shifted to 0-based bit positions `pre - 1` and `course - 1`. In addition, computing `availableMask` must verify both `(finished & (1 << i)) == 0` and `(finished & prereqs[i]) == prereqs[i]`; omitting the first guard would re-select already completed courses and cause infinite recursion.
+
+</div>
+
+### Intermediate State Progression
+
+For `n = 4, dependencies = [[2,1],[3,1],[1,4]], k = 2`, mapping course $c$ to bit $c - 1$ gives `requirements = [0110, 0000, 0000, 0001]` (binary, bit 3 down to bit 0):
+
+| Step | `finished` (binary) | Completed Courses | `availableMask` (binary) | Eligible Courses | `possibleCount` vs. `k = 2` | Transition | `minSemesters` |
+|---|---|---|---|---|---|---|---|
+| 1 | `0000` | $\emptyset$ | `0110` | $\{2, 3\}$ | $2 \le 2$ | Take $\{2, 3\} \to$ `0110` | $1 + f(\text{0110}) = 3$ |
+| 2 | `0110` | $\{2, 3\}$ | `0001` | $\{1\}$ | $1 \le 2$ | Take $\{1\} \to$ `0111` | $1 + f(\text{0111}) = 2$ |
+| 3 | `0111` | $\{1, 2, 3\}$ | `1000` | $\{4\}$ | $1 \le 2$ | Take $\{4\} \to$ `1111` | $1 + f(\text{1111}) = 1$ |
+| 4 | `1111` | $\{1, 2, 3, 4\}$ | `0000` | $\emptyset$ | Base case | `finished == allFinished` | $0$ |
+
+The memoized top-down recurrence follows directly from this bitmask transition structure:
 
 ```kotlin
 val allFinished = (1L shl n) - 1
@@ -48,15 +92,15 @@ fun minSemesters(finished: Long): Int = cache.getOrPut(finished) {
 }
 ```
 
-**Why bitmask?** "Which courses are done" is the complete state — a `Long` bitmask makes it hashable and O(1)-comparable. The [17.4](../ch17-advanced-graphs/travelling-salesman-held-karp.md) bitmask-DP discipline ([ch17](../ch17-advanced-graphs/pattern-primer.md) style).
+**Bitmask state representation:** The set of completed courses completely determines which prerequisites are satisfied and which courses remain. Encoding this set as a bitmask enables $O(1)$ state transitions and direct memoization, following the bitmask dynamic programming pattern used in [Section 17.4](../ch17-advanced-graphs/travelling-salesman-held-karp.md) (see also [Chapter 17](../ch17-advanced-graphs/pattern-primer.md)).
 
-**Why enumerate subsets when `availableCount > k`?** The semester cap forces a choice of *which* available courses to take — the optimal subset isn't greedy (taking the most is NOT always best — that's the repo's `MinimumTimeToFinishBuildByKWorkers` comment: "greedy BFS won't work, NP-complete DP required").
+**Submask enumeration when `possibleCount > k`:** When more than `k` courses are simultaneously eligible, selecting an arbitrary subset of size `k` is not guaranteed to be optimal. Precedence-constrained scheduling with $k$ identical processors is NP-hard in general (as noted in `MinimumTimeToFinishBuildByKWorkers.kt`), so the algorithm enumerates subsets of `availableMask` using the standard `sub = (sub - 1) & availableMask` iteration.
 
-## Approach 1 — Greedy BFS per semester (wrong!)
+## Approach 1: Greedy Breadth-First Search per Semester (Suboptimal)
 
-Take any k available each round: fails — the repo's own `minTime` notes it.
+Selecting any `k` eligible courses (or prioritizing solely by immediate out-degree) fails on general DAGs because deferring a course on a long critical chain can increase the total number of semesters.
 
-## Approach 2 — Bitmask DP (the repo's `SemesterScheduler`, optimal)
+## Approach 2: Bitmask Dynamic Programming (`SemesterScheduler`, Optimal)
 
 ```kotlin
 class SemesterScheduler(val n: Int, val k: Int, val requirements: LongArray) {
@@ -312,24 +356,24 @@ solve({2,3,1}): available = {4}.  take: 1 + solve(all) = 1.
 total: 3 ✓
 ```
 
-The `availableCount <= k` shortcut (take everything) is the DP's easy branch; the hard branch enumerates submasks when the cap binds. The repo's `MinimumTimeToFinishBuildByKWorkers` is the same problem with the greedy-fails warning — the submask enumeration is the NP-hard core.
+When `availableCount <= k`, taking all eligible courses immediately is always optimal and avoids submask enumeration. When the semester capacity binds (`availableCount > k`), enumerating submasks of size at most `k` resolves the precedence-constrained scheduling tradeoff, which is the NP-hard core also documented in `MinimumTimeToFinishBuildByKWorkers.kt`.
 
 ## Complexity
 
-**Time.** 2ⁿ masks × submask enumeration:
+**Time.** Summing submask enumerations over all $2^n$ bitmasks yields at most $3^n$ transitions (since each element is either already finished, chosen in the current semester, or deferred):
 
 $$
 T(n) = O(3^n)
 $$
 
-**Space.** The memo:
+**Space.** Storing the memoization table over all reachable bitmasks requires:
 
 $$
 S(n) = O(2^n)
 $$
 
-## Variants & follow-ups
+## Variants & Follow-Ups
 
-- **Course Schedule II** ([6.3](course-schedule-ii.md)) — the no-cap Kahn's ancestor.
-- **Travelling Salesman** ([17.4](../ch17-advanced-graphs/travelling-salesman-held-karp.md)) — the bitmask-DP state idiom shared.
-- **Interview follow-up:** "Why is greedy wrong here?" Taking the *most* available courses can strand a critical prerequisite chain (the repo's comment: "greedy BFS won't work"). The subset enumeration explores the actual tradeoff — which available courses to defer — the NP-hard part the bitmask makes feasible at n ≤ 15.
+- **Course Schedule II** ([6.3](course-schedule-ii.md)): Topological ordering without a per-semester capacity constraint, solvable in linear time with Kahn's algorithm.
+- **Travelling Salesman (Held-Karp)** ([17.4](../ch17-advanced-graphs/travelling-salesman-held-karp.md)): Uses the same bitmask dynamic programming state representation over vertex subsets.
+- **Correctness question:** *Why does greedy scheduling fail?* Selecting courses by local criteria (such as arbitrary order or immediate out-degree) can delay a vertex that unlocks a long prerequisite chain. Enumerating subsets of size at most `k` explores every feasible scheduling choice, making exact optimization tractable for $n \le 15$.

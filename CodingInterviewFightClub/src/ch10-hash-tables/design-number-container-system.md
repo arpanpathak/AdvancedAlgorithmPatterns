@@ -1,13 +1,16 @@
 # 10.31 Design Number Container System
 
-> **Source**: [`src/main/kotlin/hashtable/DesignANumberContainerSystem.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/hashtable/DesignANumberContainerSystem.kt)
-> **Pattern**: index→number + number→sorted-indices · **Core page**
+> **Source:** [`src/main/kotlin/hashtable/DesignANumberContainerSystem.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/hashtable/DesignANumberContainerSystem.kt)
+> **Pattern:** dual map (index-to-number and number-to-sorted-indices) · **Core page**
 
 ## The Problem
 
-`change(index, number)` and `find(number)` → the smallest index holding it.
+Design a number container system supporting two operations:
 
-- Constraints: ≤ 2×10⁵ calls.
+- `change(index, number)`: inserts or replaces the value stored at `index` with `number`.
+- `find(number)`: returns the smallest index currently storing `number`, or `-1` if no index stores `number`.
+
+- Constraints: at most $2 \times 10^5$ calls.
 
 ## Examples
 
@@ -17,7 +20,43 @@
 -> [null,null,1,null,-1]
 ```
 
-## Intuition — two maps: index→number, number→sorted set of indices
+<figure>
+<img src="../figures/ch10_design_number_container_system.svg" alt="Design Number Container System diagram"/>
+</figure>
+
+## Intuition: Dual Maps with Ordered Index Sets
+
+Using a single map `indexToNumber` makes `change(index, number)` run in $O(1)$ time, but forces `find(number)` to scan every populated index to locate the minimum matching position, costing $\Theta(n)$ per query and $\Theta(n^2)$ across $2 \times 10^5$ operations. Conversely, maintaining only an inverted map `numberToIndices` (mapping each number to an ordered set of indices) answers `find(number)` in $O(1)$ or $O(\log n)$ time, but cannot efficiently execute an overwrite `change(index, newNumber)` because the previous number stored at `index` is unknown without scanning every bucket in `numberToIndices`.
+
+Efficiently supporting both operations requires a **bidirectional index** composed of two synchronized structures:
+
+1. `indexToNumber: Map<Int, Int>` maps each populated index to its current value in $O(1)$ expected time, allowing `change` to locate the evicted value `previousNumber` immediately.
+2. `numberToIndices: Map<Int, SortedSet<Int>>` maps each value to a balanced ordered set of indices currently holding that value, allowing removal of an overwritten index and insertion of the new index in $O(\log n)$ time while exposing the smallest index via `first()` in $O(\log n)$ (or $O(1)$ with a cached minimum pointer).
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Synchronizing a forward hash map (`index -> number`) with an inverted hash map of balanced ordered sets (`number -> SortedSet<index>`) maintains the exact bijection invariant: `indexToNumber[i] == v` if and only if `i in numberToIndices[v]`. Every `change` removes `i` from its old set and inserts it into its new set in $O(\log n)$ time, while `find(v)` reads the minimum element of `numberToIndices[v]`.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Empty-set checks and Python ordered sets</span>
+
+When the last index holding a value `old` is overwritten, `numberToIndices[old]` becomes an empty set unless explicitly deleted from the map. Calling `first()` on an empty ordered set throws an exception; `find(number)` must therefore check both key absence and emptiness (for example, `firstOrNull() ?: -1`). Additionally, Python's standard library lacks a balanced tree set, so using an unordered `set` with `min(s)` degrades `find` to $O(n)$; in production Python, use either `sortedcontainers.SortedSet` or a min-heap paired with lazy deletion verified against `index_to_number`.
+
+</div>
+
+**State progression on `change(2, 10)`, `change(1, 10)`, `find(10)`, `change(1, 20)`, `find(10)`, `find(20)`:**
+
+| Operation | Prior value at `index` | `indexToNumber` | `numberToIndices` | Return |
+| :--- | :---: | :--- | :--- | :---: |
+| `change(2, 10)` | absent | `{2: 10}` | `{10: {2}}` | N/A |
+| `change(1, 10)` | absent | `{1: 10, 2: 10}` | `{10: {1, 2}}` | N/A |
+| `find(10)` | N/A | `{1: 10, 2: 10}` | `{10: {1, 2}}` | `1` |
+| `change(1, 20)` | `10` | `{1: 20, 2: 10}` | `{10: {2}, 20: {1}}` | N/A |
+| `find(10)` | N/A | `{1: 20, 2: 10}` | `{10: {2}, 20: {1}}` | `2` |
+| `find(20)` | N/A | `{1: 20, 2: 10}` | `{10: {2}, 20: {1}}` | `1` |
 
 ```kotlin
 private val numberToIndices: MutableMap<Int, SortedSet<Int>> = mutableMapOf()
@@ -35,7 +74,7 @@ fun change(index: Int, number: Int) {
 fun find(number: Int): Int = numberToIndices[number]?.firstOrNull() ?: -1
 ```
 
-## Approach 1 — Dual maps (the repo's version, optimal)
+## Approach 1: Dual Maps with Balanced Ordered Sets (Optimal)
 
 ```kotlin
 class DesignANumberContainerSystem {
@@ -153,7 +192,7 @@ class NumberContainers:
 ```
 
 ```rust
-use std::collections::{HashMap, BTreeSet};
+use std::collections::{BTreeSet, HashMap};
 
 struct NumberContainers {
     index_to_number: HashMap<i32, i32>,
@@ -162,35 +201,37 @@ struct NumberContainers {
 
 impl NumberContainers {
     fn new() -> Self {
-        Self { index_to_number: HashMap::new(), number_to_indices: HashMap::new() }
+        Self {
+            index_to_number: HashMap::new(),
+            number_to_indices: HashMap::new(),
+        }
     }
 
     /// @param index  position
     /// @param number new value
     fn change(&mut self, index: i32, number: i32) {
-        if let Some(&old) = self.index_to_number.get(&index) {
+        if let Some(old) = self.index_to_number.insert(index, number) {
             if let Some(set) = self.number_to_indices.get_mut(&old) {
                 set.remove(&index);
             }
         }
-
-        self.index_to_number.insert(index, number);
         self.number_to_indices.entry(number).or_default().insert(index);
     }
 
     /// @param number search value
     /// @return       smallest index holding it or -1
     fn find(&self, number: i32) -> i32 {
-        self.number_to_indices.get(&number)
-            .and_then(|s| s.first().copied())
+        self.number_to_indices
+            .get(&number)
+            .and_then(|s| s.first().map(|&v| v))
             .unwrap_or(-1)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example.
+**Input:** the example sequence.
 
 ```
 change(1,10): index 1 -> 10.  find(10): {1} -> 1 ✓.
@@ -199,18 +240,18 @@ change(1,20): remove 1 from 10's set.  find(10): empty -> -1 ✓.
 
 ## Complexity
 
-**Time.** O(log n) per op:
+**Time.** Logarithmic time per update and lookup in the ordered index set:
 
 $$
 T = O(\log n)
 $$
 
-**Space.** Two maps:
+**Space.** Proportional to the number of distinct populated indices across both maps:
 
 $$
 S = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why the sorted set?" `find` needs the *smallest* index — a sorted structure keeps the min at the front without a scan.
+- **Choice of ordered structure:** Because `find` requires the minimum index, an ordered set (`TreeSet`, `std::set`, `BTreeSet`) maintains the smallest element at the front in $O(\log n)$ time per modification without linear scanning. A min-heap with lazy deletion offers an alternative with $O(\log n)$ amortized complexity when standard library ordered sets are unavailable (as in Python's standard library).

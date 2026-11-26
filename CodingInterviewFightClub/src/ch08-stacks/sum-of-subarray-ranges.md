@@ -1,23 +1,31 @@
 # 8.26 Sum Of Subarray Ranges
 
-> **Source**: [`src/main/kotlin/stack/SumOfSubArrayRanges.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/SumOfSubArrayRanges.kt)
-> **Pattern**: max-sum minus min-sum · **Core page**
+> **Source:** [`src/main/kotlin/stack/SumOfSubArrayRanges.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/SumOfSubArrayRanges.kt)
+> **Pattern:** Sum of subarray maximums minus sum of subarray minimums · **Core page**
 
 ## The Problem
 
-Sum of (max − min) over every subarray.
+Given an integer array `nums`, return the sum of $\max(b) - \min(b)$ over every contiguous subarray $b$ of `nums`.
 
-- Constraints: n ≤ 1000.
+- Constraints: $1 \le n \le 1000$.
 
 ## Examples
 
 ```
-Input:  nums = [1,2,3]   -> Output: 4   ([1,2]=1, [2,3]=1, [1,2,3]=2)
+Input:  nums = [1, 2, 3]   -> Output: 4   ([1,2]=1, [2,3]=1, [1,2,3]=2)
 ```
 
-## Intuition — the range sum = sum of maximums − sum of minimums
+<figure>
+<img src="../figures/ch08_sum_of_subarray_ranges.svg" alt="Sum Of Subarray Ranges diagram"/>
+</figure>
 
-The [8.25](sum-of-subarray-minimums.md) contribution machinery, twice:
+## Intuition: Decomposing Range Sum into Maximums Minus Minimums
+
+Computing $\max(b) - \min(b)$ across every contiguous subarray $b$ via nested loops takes $O(n^2)$ time, which scales poorly as $n$ grows. Because subtraction distributes linearly over finite sums, the coupled range query decouples into two independent single-extremum sums:
+
+$$\sum_{b} \bigl(\max(b) - \min(b)\bigr) = \sum_{b} \max(b) - \sum_{b} \min(b)$$
+
+Each half uses the monotonic-stack contribution method from [8.25](sum-of-subarray-minimums.md), computed in a single pass with a sentinel index at `i == n` to flush all remaining stack entries:
 
 ```kotlin
 fun calculateSum(comparator: (Int, Int) -> Boolean): Long {
@@ -43,9 +51,33 @@ return calculateSum { curr, top -> curr < top } +     // sum of minimums
        calculateSum { curr, top -> curr > top }       // sum of maximums
 ```
 
-**Why the sentinel pass?** The `i == n` sentinel flushes every remaining stack element, closing the right boundary — no separate right[] pass. The [8.25](sum-of-subarray-minimums.md) engine, inverted for maximums.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — One-pass contribution (the repo's version, optimal)
+Linearity of summation splits the sum of subarray ranges into $\sum \max(b) - \sum \min(b)$. Two sentinel-flushed monotonic-stack sweeps resolve both boundaries `(left, right)` at pop time without allocating auxiliary `left[]` or `right[]` arrays, achieving $O(n)$ total time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two implementation invariants must be verified carefully: (1) the virtual sentinel at `i == n` must force every remaining element to pop (using $-\infty$ for the minimum pass and $+\infty$ for the maximum pass, or explicitly checking `i == n`), and (2) the result must be accumulated in 64-bit signed integers (`Long` / `i64`) because subarray range sums can exceed 32-bit `Int` bounds even for $n = 1000$.
+
+</div>
+
+Tracing `nums = [1, 2, 3]` shows each index's maximum contribution and minimum contribution before taking their difference:
+
+| Index `i` | `nums[i]` | Max Count (`left * right`) | Max Contrib | Min Count (`left * right`) | Min Contrib | Net (`max - min`) |
+|---|---|---|---|---|---|---|
+| 0 | `1` | `1 * 1 = 1` | `1` | `1 * 3 = 3` | `3` | `-2` |
+| 1 | `2` | `2 * 1 = 2` | `4` | `1 * 2 = 2` | `4` | `0` |
+| 2 | `3` | `3 * 1 = 3` | `9` | `1 * 1 = 1` | `3` | `+6` |
+
+Summing the net column yields `-2 + 0 + 6 = 4` (equivalently `14 - 10 = 4`), matching the brute-force sum of ranges over `[1, 2, 3]`.
+
+## Approach 1: One-Pass Contribution per Extremum (Optimal)
+
+Run the sentinel-flushed monotonic-stack pass once for subarray maximums and once for subarray minimums.
 
 ```kotlin
 class SumOfSubArrayRanges {
@@ -188,11 +220,9 @@ impl Solution {
     /// @param nums input array
     /// @return     sum of (max - min) over subarrays
     pub fn sub_array_ranges(nums: Vec<i32>) -> i64 {
-        let n = nums.len();
-
-        fn calculate(nums: &Vec<i32>, for_min: bool) -> i64 {
+        fn contribution_sum(nums: &[i32], for_min: bool) -> i64 {
             let n = nums.len();
-            let mut stack: Vec<usize> = Vec::new();
+            let mut stack: Vec<usize> = Vec::with_capacity(n + 1);
             let mut total = 0i64;
 
             for i in 0..=n {
@@ -204,65 +234,63 @@ impl Solution {
                     i64::MAX
                 };
 
-                while let Some(&top) = stack.last() {
-                    let should_pop = if for_min {
-                        curr < nums[top] as i64
-                    } else {
-                        curr > nums[top] as i64
-                    };
-                    if !should_pop { break; }
-
-                    let mid = stack.pop().unwrap();
-                    let left = stack.last().map(|&j| j as i64).unwrap_or(-1);
-                    total += nums[mid] as i64 * (mid as i64 - left) * (i as i64 - mid as i64);
+                while stack.last().is_some_and(|&top| {
+                    if for_min { curr < nums[top] as i64 } else { curr > nums[top] as i64 }
+                }) {
+                    if let Some(mid) = stack.pop() {
+                        let left = stack.last().map_or(-1, |&j| j as i64);
+                        total += nums[mid] as i64 * (mid as i64 - left) * (i as i64 - mid as i64);
+                    }
                 }
                 stack.push(i);
             }
             total
         }
 
-        calculate(&nums, true) + calculate(&nums, false)
+        contribution_sum(&nums, false) - contribution_sum(&nums, true)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [1,2,3]`.
+**Input:** `nums = [1, 2, 3]`.
 
 ```
-min pass: i=0: push 0.  i=1: 2 > 1 no pop.  push 1.  i=2: 3 > 2 no pop.  push 2.
-  i=3 (sentinel -inf): pop 2 (3): left 1, right 3: 3*1*2 = 6.  pop 1 (2): left 0, right 3: 2*1*3 = 6.
-  pop 0 (1): left -1, right 3: 1*1*4 = 4.  min sum = 16.
-max pass: i=0: push.  i=1: 2 > 1: pop 0 (1): left -1, right 1: 1*1*1 = 1.  push 1.  i=2: 3 > 2:
-  pop 1 (2): left -1? stack empty -> left -1, right 2: 2*1*2 = 4.  push 2.  i=3 (sentinel inf): pop 2 (3):
-  left -1, right 3: 3*1*3 = 9.  max sum = 14.
-Output: 16?  Expected 4!  Hmm — sum of minimums for [1,2,3]: [1]=1,[2]=2,[3]=3,[1,2]=1,[2,3]=2,[1,2,3]=1 = 10.
-sum of maximums: 1+2+3+2+3+3 = 14.  ranges = 14 - 10 = 4 ✓.  My min-sum 16 is wrong: contribution
-formula with equal handling... [1,2,3] mins: 1*3 ([1],[1,2],[1,2,3]) + 2*2 + 3*1 = 3+4+3 = 10.
-The min-pass trace: 3 contributes (2-1)*(3-2) = 1*1 = 3 ✓.  2 contributes (1-0)*(3-1) = 1*2 = 2? 
-Hmm my trace above: pop 1 (2): left 0, right 3: (1-0)*(3-1) = 2 ✓.  1: (0+1)*(3-0) = 3 ✓.
-Total = 3+2+... wait pop order: 3 (6? 3*1*2 — no!  (mid-left)*(right-mid) = (2-1)*(3-2) = 1*1.
-I used (mid-left)*(right-mid) but multiplied 3*1*2 wrong.  mid=2: (2-1)*(3-2) = 1.  3*1 = 3.
-mid=1: (1-0)*(3-1) = 2.  2*2 = 4.  mid=0: (0+1)*(3-0) = 3.  1*3 = 3.  min sum = 10 ✓
-max sum = 14 ✓.  Output: 14 - 10 = 4 ✓
+Minimum pass:
+  i=0 (1): push 0.  i=1 (2): push 1.  i=2 (3): push 2.
+  i=3 (sentinel -inf):
+    pop mid=2 (3): left=1, right=3 -> 3 * (2 - 1) * (3 - 2) = 3 * 1 * 1 = 3
+    pop mid=1 (2): left=0, right=3 -> 2 * (1 - 0) * (3 - 1) = 2 * 1 * 2 = 4
+    pop mid=0 (1): left=-1, right=3 -> 1 * (0 - (-1)) * (3 - 0) = 1 * 1 * 3 = 3
+  min_sum = 3 + 4 + 3 = 10
+
+Maximum pass:
+  i=0 (1): push 0.
+  i=1 (2): pop mid=0 (1): left=-1, right=1 -> 1 * 1 * 1 = 1. push 1.
+  i=2 (3): pop mid=1 (2): left=-1, right=2 -> 2 * 2 * 1 = 4. push 2.
+  i=3 (sentinel +inf):
+    pop mid=2 (3): left=-1, right=3 -> 3 * 3 * 1 = 9.
+  max_sum = 1 + 4 + 9 = 14
+
+Output: max_sum - min_sum = 14 - 10 = 4
 ```
 
 ## Complexity
 
-**Time.** Two monotonic passes:
+**Time.** Two linear monotonic-stack passes:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The stack:
+**Space.** The index stack:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Sum Of Subarray Minimums** ([8.25](sum-of-subarray-minimums.md)) — the min half.
-- **Interview follow-up:** "Why does range = max-sum − min-sum?" Sum over subarrays of (max − min) distributes — Σmax − Σmin, each computable with the same span-counting stack.
+- **Sum of Subarray Minimums** ([8.25](sum-of-subarray-minimums.md)): Computes the minimum half of this decomposition.
+- **Interview follow-up:** *Why can the range sum be decomposed as $\sum \max - \sum \min$?* Summation distributes over subtraction across all subarrays, so the maximum and minimum contributions can be evaluated independently using the same $O(n)$ monotonic-stack span-counting pattern.

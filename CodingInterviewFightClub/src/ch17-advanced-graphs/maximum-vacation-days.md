@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Max vacation days over `k` weeks: each week stay in a city (or fly along flights) and collect `days[city][week]`; start at city 0.
+Given an adjacency matrix `flights` among $c$ cities and a matrix `days[city][week]` representing the vacation days available in each city during each of $w$ weeks, compute the maximum total vacation days obtainable starting from city 0. At the beginning of each week, the traveler may either remain in the current city or take a direct flight to an adjacent city, and then collects the vacation days for the chosen city in that week.
 
-- Constraints: cities ≤ 100; weeks ≤ 20.
+- Constraints: $c \le 100$ cities; $w \le 20$ weeks.
 
 ## Examples
 
@@ -16,7 +16,25 @@ Input:  flights = [[0,1,1],[1,0,1],[1,1,0]], days = [[1,3,1],[6,0,3],[3,3,3]]
 Output: 12
 ```
 
-## Intuition — dp[city][week] = best days ending in city at week; relax from the previous week
+<figure>
+<img src="../figures/ch17_maximum_vacation_days.svg" alt="Maximum Vacation Days diagram"/>
+</figure>
+
+## Intuition: Dynamic Programming Over City-Week States
+
+### Why the Baseline Fails
+
+Enumerating every valid city sequence over $w$ weeks explores up to $c^w$ paths ($100^{20}$ in the worst case). Two itineraries that arrive at the same `city` at the start of the same `week` face the exact same remaining future choices, so re-exploring `(city, week)` along different histories wastes exponential work.
+
+### The Structural Invariant
+
+Because `week` increments strictly by 1 at every transition, the `(city, week)` pairs form a layered **directed acyclic graph (DAG)**. Defining `solve(city, week)` as the maximum vacation days collectable from `week` through `numWeeks - 1` starting in `city`, the optimal substructure transitions over every reachable `next` city (`city == next` or `flights[city][next] == 1`):
+
+$$
+\text{solve}(\text{city}, w) = \max_{\text{next} \in \{\text{city}\} \cup N(\text{city})} \bigl(\text{days}[\text{next}][w] + \text{solve}(\text{next}, w + 1)\bigr)
+$$
+
+Memoizing on `(city, week)` evaluates each of the $c \cdot w$ states once, with $O(c)$ transitions per state for $O(c^2 w)$ total time.
 
 ```kotlin
 data class State(val city: Int, val week: Int)
@@ -38,7 +56,29 @@ fun solve(city: Int, week: Int): Int = cache.getOrPut(State(city, week)) {
 return solve(0, 0)
 ```
 
-## Approach 1 — Memoized week DP (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Viewing the time-expanded flight graph as a layered DAG of `(city, week)` states guarantees acyclicity even when `flights` contains directed cycles. Longest-path computation on this DAG reduces to $O(c^2 w)$ memoized dynamic programming.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Always include the stay-in-place transition `city == next` even when `flights[city][city] == 0`. Furthermore, remember that the traveler flies at the *start* of week `w` and collects `days[next][w]` in the destination city rather than `days[city][w]`.
+
+</div>
+
+### Intermediate State Progression (`flights = K3`, `days = [[1,3,1], [6,0,3], [3,3,3]]`)
+
+| State `(city, week)` | Candidate `next` (`days[next][week] + solve(next, w+1)`) | Best Value |
+|----------------------|----------------------------------------------------------|------------|
+| `(any, 2)` | `0: 1`, `1: 3`, `2: 3` | `3` |
+| `(any, 1)` | `0: 3 + 3 = 6`, `1: 0 + 3 = 3`, `2: 3 + 3 = 6` | `6` |
+| `(0, 0)` | `0: 1 + 6 = 7`, `1: 6 + 6 = 12`, `2: 3 + 6 = 9` | `12` (`0 -> 1 -> 2 -> 2`) |
+
+## Approach 1: Memoized Week-by-Week Dynamic Programming (Optimal)
 
 ```kotlin
 class MaximumVacationDays {
@@ -223,4 +263,4 @@ $$
 
 ## Variants & follow-ups
 
-- **Interview follow-up:** "Why the stay-or-fly union in the relax loop?" `city == next` covers staying (the identity edge) — one loop handles both without special cases.
+- **Interview follow-up:** When asked why the transition loop unifies staying and flying under the condition `city == next || flights[city][next] == 1`, note that treating `city == next` as an implicit self-loop allows a single relaxation loop to evaluate both remaining in place and taking a flight uniformly, avoiding duplicated transition logic and special cases.

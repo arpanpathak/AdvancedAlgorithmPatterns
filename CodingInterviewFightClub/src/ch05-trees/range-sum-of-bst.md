@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Sum of node values in `[low, high]` — the BST structure prunes the walk.
+Given the root of a binary search tree (BST) and two integers `low` and `high`, return the sum of values of all nodes with a value in the inclusive range `[low, high]`.
 
-- Constraints: n ≤ 2×10⁴.
+- Constraints: $1 \le n \le 2 \times 10^4$; all node values are unique.
 
 ## Examples
 
@@ -15,9 +15,39 @@ Sum of node values in `[low, high]` — the BST structure prunes the walk.
 Input:  root = [10,5,15,3,7,null,18], low = 7, high = 15   -> Output: 32 (10+7+15)
 ```
 
-## Intuition — skip subtrees the range can't contain
+<figure>
+<img src="../figures/ch05_range_sum_of_bst.svg" alt="Range Sum Of BST diagram"/>
+</figure>
 
-Inorder visits sorted values; the BST property prunes harder — a node < low means its *left* subtree is all < low (skip it); a node > high means the *right* subtree is all > high:
+## Intuition: Pruning Out-of-Range Subtrees
+
+An unpruned depth-first or breadth-first traversal inspects all $n$ nodes and tests membership in `[low, high]` at each visit. Although correct, this baseline always incurs $\Theta(n)$ work even when the query interval contains $k \ll n$ keys in a balanced tree, wasting time exploring subtrees that are provably disjoint from `[low, high]`.
+
+In a BST with unique keys, every node $u$ partitions its descendants into two open intervals: every key $x$ in `u.left` satisfies $x < \text{val}(u)$, and every key $y$ in `u.right` satisfies $y > \text{val}(u)$. Consequently, if $\text{val}(u) \le \text{low}$, the entire left subtree lies strictly below `low` and cannot intersect `[low, high]`. Symmetrically, if $\text{val}(u) \ge \text{high}$, the entire right subtree lies strictly above `high` and can be pruned without visiting any of its nodes.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Guarding recursive descent with the two strict inequalities `node.val > low` (for `node.left`) and `node.val < high` (for `node.right`) confines the traversal to the two root-to-boundary search paths and the $k$ in-range nodes, reducing time complexity from $\Theta(n)$ to $O(h + k)$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The strict guards `node.val > low` and `node.val < high` depend directly on the unique-key guarantee of the problem statement. When $\text{val}(u) = \text{low}$, uniqueness ensures that every key in `u.left` is strictly less than `low`. In BST variants that permit duplicate keys in the left or right subtree, pruning on equality would omit duplicate boundary keys, requiring the corresponding guard to relax to `>=` or `<=`.
+
+</div>
+
+Tracing `root = [10,5,15,3,7,null,18]` with `low = 7` and `high = 15` in exact in-order execution sequence shows nodes `3` and `18` being pruned before recursion enters them:
+
+| Step | Active Node | Left Guard (`val > 7`) | In `[7, 15]` | Right Guard (`val < 15`) | Running `sum` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `10` (enter) | `10 > 7` (recurse `5`) | Deferred (in-order) | Deferred | `0` |
+| 2 | `5` | `5 > 7` false (prune `3`) | No | `5 < 15` (recurse `7`) | `0` |
+| 3 | `7` | `7 > 7` false (prune `null`) | Yes (`+7`) | `7 < 15` (recurse `null`) | `7` |
+| 4 | `10` (resume) | Completed | Yes (`+10`) | `10 < 15` (recurse `15`) | `17` |
+| 5 | `15` | `15 > 7` (recurse `null`) | Yes (`+15`) | `15 < 15` false (prune `18`) | `32` |
 
 ```kotlin
 fun dfs(node: TreeNode?) {
@@ -29,13 +59,15 @@ fun dfs(node: TreeNode?) {
 }
 ```
 
-**Why the conditional recursions?** A node ≤ low: its left subtree is entirely ≤ low — skipping it is *provably* safe (BST ordering). The two guards cut the visited set to the range's neighborhood.
+**Correctness of the conditional guards:** Because keys in a BST are unique, a node with $\text{val} \le \text{low}$ guarantees that its entire left subtree contains values strictly below `low`. The two strict inequality guards restrict the traversal strictly to the neighborhood of `[low, high]`.
 
-## Approach 1 — Full traversal
+## Approach 1: Full Traversal
 
-Visit every node, add in-range: O(n) — correct, ignores the BST.
+Visiting every node and summing values that fall within `[low, high]` produces the correct result in $O(n)$ time, but ignores the BST ordering property.
 
-## Approach 2 — Pruned traversal (the repo's version, optimal)
+## Approach 2: Pruned Traversal (Optimal)
+
+Guarding each recursive call against `low` and `high` eliminates subtrees that cannot contain in-range keys.
 
 ```kotlin
 class RangeSumOfBST {
@@ -142,8 +174,46 @@ def range_sum_bst(root: Optional["TreeNode"], low: int, high: int) -> int:
 ```
 
 ```rust
-use std::rc::Rc;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    pub fn range_sum_bst(&self, root: Option<NodeIndex>, low: i32, high: i32) -> i32 {
+        let Some(idx) = root else {
+            return 0;
+        };
+        let node = &self.nodes[idx];
+        let mut sum = if node.val >= low && node.val <= high {
+            node.val
+        } else {
+            0
+        };
+
+        if node.val > low {
+            sum += self.range_sum_bst(node.left, low, high);
+        }
+        if node.val < high {
+            sum += self.range_sum_bst(node.right, low, high);
+        }
+        sum
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
+use std::rc::Rc;
 
 impl Solution {
     /// @param root BST root
@@ -151,55 +221,58 @@ impl Solution {
     /// @param high range upper bound
     /// @return     sum of values in [low, high]
     pub fn range_sum_bst(root: Option<Rc<RefCell<TreeNode>>>, low: i32, high: i32) -> i32 {
-        fn dfs(node: Option<Rc<RefCell<TreeNode>>>, low: i32, high: i32) -> i32 {
-            match node {
-                None => 0,
-                Some(n) => {
-                    let val = n.borrow().val;
-                    let mut sum = if val >= low && val <= high { val } else { 0 };
-                    if val > low { sum += dfs(n.borrow().left.clone(), low, high); }
-                    if val < high { sum += dfs(n.borrow().right.clone(), low, high); }
-                    sum
-                }
-            }
+        let Some(node) = root else {
+            return 0;
+        };
+        let borrowed = node.borrow();
+        let val = borrowed.val;
+        let left = borrowed.left.clone();
+        let right = borrowed.right.clone();
+        drop(borrowed);
+
+        let mut sum = if val >= low && val <= high { val } else { 0 };
+        if val > low {
+            sum += Self::range_sum_bst(left, low, high);
         }
-        dfs(root, low, high)
+        if val < high {
+            sum += Self::range_sum_bst(right, low, high);
+        }
+        sum
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `root = [10,5,15,3,7,null,18]`, `low = 7, high = 15`.
 
 ```
-dfs(10): val > 7 -> left.  in range -> +10.  val < 15 -> right.
-  dfs(5): val > 7? no -> skip left (3 and under are all < 7).  not in range.  val < 15 -> right.
-    dfs(7): val > 7? no (equal: left subtree all < 7... equal means left may have 7s? strictly
-            a left value < 7, so skip is safe... actually val > low uses >, so 7 > 7 false -> skip
-            left.  hmm the guard should be >= for correctness with equal values; with BST no dups
-            typically, 7 > 7 false skips the left which contains values < 7 — correct).
-            in range -> +7.
-  dfs(15): in range -> +15.  val < 15? no -> skip right (18 > 15... wait 18 > high=15 so skip ✓).
+dfs(10): 10 > 7 -> recurse left.  10 in [7,15] -> +10.  10 < 15 -> recurse right.
+  dfs(5): 5 > 7 is false -> prune left (node 3 and its descendants are < 5 < 7).
+          5 not in [7,15].  5 < 15 -> recurse right.
+    dfs(7): 7 > 7 is false -> prune left (strictly < 7 in a unique-key BST).
+            7 in [7,15] -> +7.  7 < 15 -> recurse right (null).
+  dfs(15): 15 > 7 -> recurse left (null).  15 in [7,15] -> +15.
+           15 < 15 is false -> prune right (node 18 > 15).
 
-Output: 10 + 7 + 15 = 32 ✓
+Output: 10 + 7 + 15 = 32
 ```
 
 ## Complexity
 
-**Time.** Range-neighborhood only:
+**Time.** Only the root-to-boundary paths and the $k$ in-range nodes are visited:
 
 $$
-T(n) = O(h + k) \quad (k \text{ = in-range nodes})
+T(n) = O(h + k) \quad (k = \text{number of in-range nodes})
 $$
 
-**Space.** Recursion:
+**Space.** The recursion stack depth is bounded by the tree height $h$:
 
 $$
 S(n) = O(h)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Binary Search Tree Iterator** ([18.12](../ch18-design-caches/bst-iterator.md)) — the streaming inorder sibling.
-- **Interview follow-up:** "Why are the guards safe?" A BST node's left subtree holds values *strictly less* than the node — if the node ≤ low, the whole left subtree is out of range, and the `if (val > low)` guard skips it. The symmetric right guard uses `< high`. The pruning is exact, not heuristic.
+- **Binary Search Tree Iterator** ([18.12](../ch18-design-caches/bst-iterator.md)): Streaming in-order traversal over a BST.
+- **Follow-up question:** *Why are the strict inequality guards (`val > low` and `val < high`) exact?* In a BST with unique keys, every key in the left subtree of a node is strictly smaller than that node's value. Consequently, whenever `val <= low`, the entire left subtree lies below `low` and can be pruned without missing any valid key. The symmetric argument justifies pruning the right subtree whenever `val >= high`. If duplicate keys were permitted in the left or right subtree, the corresponding guard would be relaxed to `>=` or `<=`.

@@ -5,46 +5,78 @@
 
 ## The Problem
 
-Given a non-empty array `nums` of positive integers, can you partition it into two subsets with **equal sums**?
+Given a non-empty array `nums` of positive integers, determine whether `nums` can be partitioned into two subsets with equal sums.
 
-- Constraints: $1 \le n \le 200$, $1 \le nums[i] \le 100$ → total sum ≤ 20,000.
+- Constraints: $1 \le n \le 200$, $1 \le \text{nums}[i] \le 100$ (total sum $\le 20{,}000$).
 
 ## Examples
 
 ```
-Input:  nums = [1, 5, 11, 5]   -> true   (partition {1,5,5} and {11}; both sum to 11)
+Input:  nums = [1, 5, 11, 5]   -> true   (partition {1, 5, 5} and {11}; both sum to 11)
 Input:  nums = [1, 2, 3, 5]    -> false  (total 11 is odd, impossible)
 Input:  nums = [1, 2, 5]       -> false  (even total 8, but no subset sums to 4)
 ```
 
-## Intuition — reduce to subset-sum
+<figure>
+<img src="../figures/ch02_partition_equal_subset_sum.svg" alt="Partition Equal Subset Sum diagram"/>
+</figure>
 
-Two observations collapse the problem:
+## Intuition: Reduce to Subset-Sum
 
-1. **The target is forced.** If the total sum $S$ is odd, an equal split is impossible → `false` immediately. Otherwise both halves must sum to $S/2$.
-2. **The question becomes:** does *any* subset of `nums` sum to exactly $S/2$? (The other half is whatever's left — automatically $S/2$.)
+### Why Exhaustive Search and Greedy Balancing Fail
 
-That's **subset-sum**, which is 0/1 knapsack with `value == weight` and a boolean question. State:
+Evaluating all $2^n$ subsets requires exponential time and is intractable at the constraint limit $n = 200$ ($2^{200} > 10^{60}$).
+
+A greedy balancing strategy that sorts `nums` in descending order and assigns each number to whichever partition currently has the smaller sum also fails. Consider `nums = [3, 3, 3, 4, 5]`, whose total sum is $18$ (target $9$). Sorted descending as `[5, 4, 3, 3, 3]`, greedy assignment places `5` in $A$ ($A = 5$), `4` in $B$ ($B = 4$), `3` in $B$ ($B = 7$), `3` in $A$ ($A = 8$), and `3` in $B$ ($B = 10$), producing the imbalanced split $(8, 10)$. The valid equal partition is $\{5, 4\}$ and $\{3, 3, 3\}$, both summing to $9$. Because local balance decisions cannot be undone when smaller elements arrive, global state tracking is required.
+
+### Algebraic Reduction and Optimal Substructure
+
+Two structural observations reduce equal partitioning directly to 0/1 knapsack reachability:
+
+1. **The target sum is fixed.** If the total sum $S = \sum_{i=0}^{n-1} \text{nums}[i]$ is odd, no integer split into two equal halves exists and the answer is immediately `false`. Otherwise, both subsets must sum to $T = S / 2$.
+2. **A single subset determines both halves.** It suffices to decide whether *any* subset of `nums` sums to $T$; the complementary elements automatically sum to $S - T = T$.
+
+This is the **subset-sum** problem, equivalent to 0/1 knapsack where every item's value equals its weight and the objective is boolean reachability. In the 2-D formulation, let $dp[i][s]$ indicate whether some subset of the first $i$ elements sums to $s$:
 
 $$
-dp[s] = \text{can some subset of the items seen so far sum to exactly } s
+dp[i][s] = dp[i - 1][s] \;\lor\; dp[i - 1][s - x_i]
 $$
 
-Recurrence (per item `x`, descending over sums — the 0/1 discipline from [2.4](zero-one-knapsack.md)):
+Because row $i$ depends solely on row $i - 1$, compressing to a 1-D boolean array `dp[0..target]` and iterating $s$ in **descending** order from `target` down to $x$ preserves 0/1 semantics (following the discipline developed in [2.4](zero-one-knapsack.md)):
 
 $$
 dp[s] = dp[s] \;\lor\; dp[s - x]
 $$
 
-meaning "reachable before (skip x)" or "reachable by taking x (from state s−x)". Base: `dp[0] = true` (empty subset sums to 0). Answer: `dp[target]`.
+Here $dp[s]$ represents skipping $x$, and $dp[s - x]$ represents including $x$. The base case is `dp[0] = true` (the empty subset sums to 0), and the answer is `dp[target]`.
 
-**Why descending?** Exactly the 0/1 argument: reading `dp[s - x]` in descending order guarantees it reflects *previous* items only, so each number is used at most once. The dry run below shows the catastrophic result of ascending order.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+Equal subset partitioning is algebraically identical to 0/1 subset-sum reachability for target <code>T = S / 2</code>. Sweeping the boolean reachability array from <code>T</code> down to <code>x</code> guarantees that <code>dp[s - x]</code> reflects only items strictly before <code>x</code>, preventing a single element from contributing to a sum more than once.
+</div>
 
-## Approach 1 — Brute force
+### State Progression Table
 
-Enumerate all $2^n$ subsets, check sums. $2^{200}$ — astronomically impossible. DP is the *only* reasonable answer.
+For `nums = [1, 5, 11, 5]`, the total sum is $S = 22$ and the target is $T = 11$. The boolean array `dp[0..11]` evolves one item at a time (`T` = true, `F` = false):
 
-## Approach 2 — Top-down memoized DFS (the repo's first version)
+| Step | Element `x` | `0` | `1` | `2` | `3` | `4` | `5` | `6` | `7` | `8` | `9` | `10` | `11` | Newly Reachable Sums |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Init | none | **T** | F | F | F | F | F | F | F | F | F | F | F | `{0}` |
+| 1 | `1` | T | **T** | F | F | F | F | F | F | F | F | F | F | `{1}` |
+| 2 | `5` | T | T | F | F | F | **T** | **T** | F | F | F | F | F | `{5, 6}` |
+| 3 | `11` | T | T | F | F | F | T | T | F | F | F | F | **T** | `{11}` (target reached) |
+| 4 | `5` | T | T | F | F | F | T | T | F | F | F | **T** | T | `{10}` (`5 + 5`) |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+Three edge conditions govern correctness: (1) check <code>sum % 2 != 0</code> before allocating the table to reject odd totals in <code>O(n)</code> time; (2) initialize <code>dp[0] = true</code> so that the first element <code>x</code> can transition <code>dp[x]</code> from <code>dp[0]</code> (omitting this leaves the entire table <code>false</code>); and (3) loop <code>s</code> down to <code>num</code> so that elements exceeding <code>target</code> execute zero iterations rather than indexing negatively into <code>dp[s - num]</code>.
+</div>
+
+## Approach 1: Exhaustive Search
+
+Enumerating all $2^n$ subsets and summing each requires $O(2^n)$ time, which is infeasible for $n = 200$. Dynamic programming exploits the bounded sum $S \le 20{,}000$ to achieve pseudo-polynomial time.
+
+## Approach 2: Top-Down Memoized DFS
 
 ```kotlin
 /**
@@ -77,7 +109,7 @@ fun canPartition(nums: IntArray): Boolean {
 }
 ```
 
-## Approach 3 — Bottom-up boolean knapsack (optimal)
+## Approach 3: Bottom-Up Boolean Knapsack (Optimal)
 
 ```kotlin
 /**
@@ -184,13 +216,12 @@ impl Solution {
         }
         let target = (sum / 2) as usize;
         let mut dp = vec![false; target + 1];
-        dp[0] = true;                                    // empty subset sums to 0
+        dp[0] = true;
 
         for num in nums {
-            let mut s = target;
-            while s >= num as usize {                    // descending: 0/1 semantics
-                dp[s] = dp[s] || dp[s - num as usize];
-                s -= 1;
+            let num = num as usize;
+            for s in (num..=target).rev() {              // descending: 0/1 semantics
+                dp[s] = dp[s] || dp[s - num];
             }
         }
         dp[target]
@@ -198,7 +229,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1, 5, 11, 5]`. `sum = 22`, `target = 11`.
 
@@ -207,42 +238,42 @@ dp (booleans over sums 0..11):
 initial:        T F F F F F F F F F F F
 after 1:        T T F F F F F F F F F F      (1 reachable)
 after 5:        T T F F F F T T F F F F      (5 and 6 reachable)
-after 11:       T T F F F F T T F F F T      (11 reachable!)
-after 5 (2nd):  T T F F F T T T T T T T      (5,6,7,8,10,11 all reachable)
-Answer: dp[11] = true ✓  (subset {11}, or {1,5,5})
+after 11:       T T F F F F T T F F F T      (11 reachable)
+after 5 (2nd):  T T F F F T T T T T T T      (5, 6, 7, 8, 10, 11 reachable)
+Answer: dp[11] = true  (subset {11}, or {1, 5, 5})
 ```
 
-Trace the interesting update (second `5`, `s = 10`):
+Trace of the update for the second `5` at `s = 10`:
 
 ```
-s=10: dp[10] = dp[10] || dp[5] = false || true -> true   ({5,5} — the two 5s, each used once)
+s=10: dp[10] = dp[10] || dp[5] = false || true -> true   ({5, 5}: both 5s used once)
 ```
 
-**Now the "why descending" demonstration** — `nums = [1, 5]`, `sum = 6`, `target = 3`:
+**Comparison of descending and ascending iteration** for `nums = [1, 5]`, `sum = 6`, `target = 3`:
 
-| loop order | after item 1 (x=1) | after item 5 | dp[3] |
+| Loop Order | After Item 1 ($x = 1$) | After Item 5 | `dp[3]` |
 |---|---|---|---|
-| descending | s=3: dp[3]\|\|dp[2]=F; s=2: dp[2]\|\|dp[1]=F; s=1: dp[1]\|\|dp[0]=**T** | s=3: dp[3]\|\|dp[-2] → stays **F** | **false ✓** |
-| ascending  | s=1: dp[1]=T; s=2: dp[2]=dp[1]=**T**; s=3: dp[3]=dp[2]=**T** ← the single `1` used 3 times! | … | **true ✗** |
+| Descending | `s=3: F; s=2: F; s=1: T` | `s=3`: skipped ($3 < 5$) | **false** |
+| Ascending | `s=1: T; s=2: T; s=3: T` (item `1` reused three times) | `s=3`: skipped | **true** (incorrect) |
 
-In ascending order, item `1` "reaches" sum 3 by stacking itself three times — a subset sum that doesn't exist with 0/1 semantics. Descending order prevents the self-stack, exactly as in [2.4](zero-one-knapsack.md).
+In ascending order, item `1` reaches sum 3 by reusing itself three times, violating 0/1 semantics. Descending order prevents self-reuse, matching the invariant established in [2.4](zero-one-knapsack.md).
 
 ## Complexity
 
-**Time.** One pass per item over the sum axis:
+**Time.** One pass over the sum axis per item:
 
 $$
 T(n, S) = O\!\left(n \cdot \frac{S}{2}\right) = O(nS)
 $$
 
-With $n = 200$, $S = 20{,}000$: $\approx 2 \times 10^6$ operations.
+With $n = 200$ and $S = 20{,}000$, this executes at most $2 \times 10^6$ operations.
 
-**Space.** $O(S/2)$ for the boolean array (or $O(nS/2)$ for the memoized version).
+**Space.** $O(S / 2)$ for the one-dimensional boolean array (or $O(nS / 2)$ for the top-down memoized table).
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **[2.4](zero-one-knapsack.md)** — the general value-maximizing knapsack this reduces from.
-- **Target Sum** (`src/main/kotlin/array/dp/TargetSum.kt`) — "count subsets reaching a signed target": a one-line transform to subset-sum counting.
-- **Partition Array Into Two Arrays To Minimize Sum Difference** (`src/main/kotlin/array/dp/`) — the *minimization* twin: find the reachable sum closest to $S/2$.
-- **Interview follow-up:** "Why can we ignore values > target?" They can never be part of a subset summing to ≤ target; skipping them is free (the `s >= num` loop bound already handles it).
-- **Interview follow-up:** "This is a *decision* problem; is there a bitset trick?" Yes — `dp |= dp << num` on a bitset of length $S/2$ gives $O(nS/64)$ word-level parallelism. Naming it shows depth, but only after the plain DP is solid.
+- **[2.4 Zero-One Knapsack](zero-one-knapsack.md):** the general value-maximizing formulation from which subset-sum reduces.
+- **Target Sum** ([`src/main/kotlin/array/dp/TargetSum.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/dp/TargetSum.kt)): counts subsets reaching a signed target via a direct algebraic reduction to subset-sum counting.
+- **Partition Array Into Two Arrays To Minimize Sum Difference** ([2.42](partition-array-into-two-arrays.md)): the minimization variant that finds the reachable sum closest to $S / 2$.
+- **Follow-up question:** Why can elements greater than `target` be ignored? Because all elements are positive, no element exceeding `target` can belong to a subset summing to `target`. The inner loop bound `s >= num` skips such elements automatically.
+- **Follow-up question:** Can bit-level parallelism accelerate this decision problem? Representing `dp` as a bitset of length $S / 2$ replaces the inner loop with `dp |= dp << num`, reducing the running time to $O(nS / w)$ for machine word width $w$.

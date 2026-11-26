@@ -1,8 +1,10 @@
 # Summary
 
-[Foreword](foreword.md)
+[Cover](cover.md)
 
-[The Multi-Lingual Disciplinary Constitution](coding-standards.md)
+[Preface](preface.md)
+
+[Engineering and Implementation Standards](coding-standards.md)
 
 [Introduction](intro/introduction.md)
 

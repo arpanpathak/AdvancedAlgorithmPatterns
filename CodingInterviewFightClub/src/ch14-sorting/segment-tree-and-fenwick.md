@@ -3,22 +3,64 @@
 > **Sources:** [`src/main/kotlin/tree/segment/SegmentTree.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/segment/SegmentTree.kt) · `tree/segment/IterativeSegmentTree.kt` · `DynamicSegmentTree.kt` · `tree/fenwick/FenwickTree.kt` · `tree/fenwick/RangeSumQueryMutable.kt` · `RangeSumQuery2dMutable.kt`
 > **Pattern:** the O(log n) range-sum engines · **Core page**
 
-## The Problem (the structure)
+## The Problem
 
-Support **point updates** and **range-sum queries** on an array in O(log n): the backbone of [14.9](count-of-smaller-numbers-after-self.md), [7.8](../ch07-heaps/the-skyline-problem.md)'s sweep, and every "range with mutations" problem.
+Support **point updates** and **range-sum queries** on a mutable array in $O(\log n)$ time per operation. These two structures form the computational backbone for order-statistics counting in [14.9](count-of-smaller-numbers-after-self.md), sweep-line intervals related to [7.8](../ch07-heaps/the-skyline-problem.md), and dynamic range-aggregation problems in general.
 
-## The two structures
+<figure>
+<img src="../figures/ch14_segment_tree_and_fenwick.svg" alt="Range Query Structures: Segment Tree & Fenwick Tree diagram"/>
+</figure>
 
-| | Segment Tree | Fenwick Tree (BIT) |
+## Intuition: Hierarchical Interval Decomposition
+
+A plain array supports $O(1)$ point updates but requires $O(n)$ range-sum queries. Conversely, a static prefix-sum array supports $O(1)$ range queries but requires $O(n)$ time to rebuild suffixes after any single point update. Under mixed workloads of $q$ updates and queries, both baselines degrade to $O(q \cdot n)$.
+
+Hierarchical range structures resolve this tension by caching partial aggregates over **dyadic (power-of-two) or recursively halved intervals** so that every element belongs to only $O(\log n)$ cached intervals and every query decomposes into at most $O(\log n)$ disjoint intervals:
+
+- **Fenwick Tree (Binary Indexed Tree):** Stores a 1-based array where `tree[i]` aggregates the half-open suffix `(i - lsb(i), i]` of length `lsb(i) = i & -i` (the lowest set bit of `i` in two's-complement arithmetic). Updating index `i` climbs to covering ancestors via `i += i & -i`, while querying prefix `[1..i]` strips disjoint blocks via `i -= i & -i`.
+- **Segment Tree:** Explicitly partitions `[0..n - 1]` into a binary tree of intervals `[left, mid]` and `[mid + 1, right]`. Any query `[ql, qr]` resolves through three cases: disjoint (return identity `0`), fully covered (return `tree[node]`), or partial overlap (recurse on both children).
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Both structures balance update fan-out and query fan-in at $O(\log n)$ by representing intervals hierarchically. The Fenwick tree encodes that hierarchy implicitly inside the binary representation of 1-based indices for invertible operations (addition, XOR), whereas the segment tree materializes the full interval tree to support arbitrary associative operations (min, max) and lazy range updates.
+
+</div>
+
+<figure>
+<img src="../figures/ch14_segment_tree_and_fenwick_trace.svg" alt="Fenwick Tree Bitwise Responsibility Spans and O(log n) Jumps"/>
+</figure>
+
+For an 8-element Fenwick tree, each index's lowest set bit determines its covered interval and traversal hops:
+
+| 1-Based Index `i` | Binary | `lsb = i & -i` | Covered Span `(i - lsb, i]` | Next Update (`i + lsb`) | Next Query (`i - lsb`) |
+|-------------------|--------|----------------|-----------------------------|-------------------------|------------------------|
+| `1` | `0001` | `1` | `[1..1]` | `2` | `0` (stop) |
+| `2` | `0010` | `2` | `[1..2]` | `4` | `0` (stop) |
+| `3` | `0011` | `1` | `[3..3]` | `4` | `2` |
+| `4` | `0100` | `4` | `[1..4]` | `8` | `0` (stop) |
+| `6` | `0110` | `2` | `[5..6]` | `8` | `4` |
+| `7` | `0111` | `1` | `[7..7]` | `8` | `6` |
+
+<div class="callout warn">
+<span class="label">Indexing and array-sizing traps</span>
+
+A Fenwick tree **must be 1-indexed**: calling `update(0, delta)` triggers an infinite loop because `0 & -0 == 0` never advances `i`. For a recursive Segment Tree over arbitrary $n$ (not necessarily a power of two), indexing children at `2 * node + 1` and `2 * node + 2` can reach indices above $2n$; always allocate `4 * n` slots to avoid out-of-bounds writes.
+
+</div>
+
+## Structural Comparison
+
+| Property | Segment Tree | Fenwick Tree (BIT) |
 |---|---|---|
-| Idea | binary tree over intervals; each node = a range's sum | binary-indexed array; `i += i & -i` walks ancestors |
-| Build | O(n) | O(n) (or O(n log n) naive) |
-| Range query | O(log n) (any interval) | O(log n) prefix-sum, range = prefix(r) − prefix(l−1) |
-| Point update | O(log n) | O(log n) |
-| Code size | ~40 lines (with lazy ~60) | ~15 lines |
-| When | range *updates* (lazy), min/max, dynamic | pure point-update + prefix queries |
+| Core representation | Binary tree over intervals; each node stores an interval aggregate | Binary-indexed array; `i += i & -i` traverses covering ancestors |
+| Build time | $O(n)$ | $O(n)$ (or $O(n \log n)$ via repeated updates) |
+| Range query | $O(\log n)$ (arbitrary interval $[l, r]$) | $O(\log n)$ prefix sum; range $[l, r] = \text{prefix}(r) - \text{prefix}(l - 1)$ |
+| Point update | $O(\log n)$ | $O(\log n)$ |
+| Implementation size | Roughly 40 lines (about 60 with lazy propagation) | Roughly 15 lines |
+| Primary use case | Range *updates* (lazy propagation), min/max, non-invertible operations | Point updates with invertible prefix queries |
 
-## The Fenwick (15 lines — the repo's `FenwickTree.kt`)
+## Fenwick Tree (Repository `FenwickTree.kt`)
 
 ```kotlin
 class FenwickTree(private val size: Int) {
@@ -44,9 +86,9 @@ class FenwickTree(private val size: Int) {
 }
 ```
 
-**Why `i and -i`?** `i & -i` isolates the lowest set bit — the Fenwick's "how many elements this node covers" marker. Adding it moves to the next covering node; subtracting moves to the parent. The whole structure is that one bit trick.
+**Bitwise mechanics of `i and -i`.** In two's-complement arithmetic, `i & -i` isolates the lowest set bit of `i`, which determines the length of the contiguous interval covered by `tree[i]`. Adding `i & -i` advances to the next ancestor whose interval covers index `i` during an update, whereas subtracting `i & -i` strips the covered block to move toward the next disjoint prefix segment during a query.
 
-## The Segment Tree (the repo's `SegmentTree.kt` shape)
+## Segment Tree (Repository `SegmentTree.kt`)
 
 ```kotlin
 class SegmentTree(private val arr: IntArray) {
@@ -85,25 +127,21 @@ class SegmentTree(private val arr: IntArray) {
 }
 ```
 
-**Why `4n` nodes?** The worst-case tree for n leaves (non-power-of-two) needs < 4n storage — the safe upper bound. The repo sizes it to the next power of two (`2*pow2 - 1`); `4n` is the simpler equivalent.
+**Array sizing (`4n` nodes).** For an arbitrary input length $n$ (including non-powers of two), a complete binary tree indexed by `2 * node + 1` and `2 * node + 2` requires strictly fewer than $4n$ slots in the worst case. Sizing the backing array to $4n$ provides a safe, uniform upper bound equivalent to allocating $2 \cdot 2^{\lceil \log_2 n \rceil} - 1$ entries.
 
-**The lazy-extension** (the repo's `SegmentTree.kt` full form) adds a `lazy` array for **range updates**: a node's pending delta is stored, applied when visited — the "deferred work" idea that makes range-update O(log n). The 2-D variant (`RangeSumQuery2dMutable.kt`) nests the structure per row/col.
+**Lazy propagation and 2-D extensions.** The full `SegmentTree.kt` implementation uses the `lazy` array to support **range updates** in $O(\log n)$: a pending delta is recorded at an internal node and pushed down to its children only when a subsequent traversal visits that subtree. The two-dimensional variant (`RangeSumQuery2dMutable.kt`) nests Fenwick or segment trees across rows and columns to answer mutable submatrix queries.
 
 ## Complexity
 
-| Op | Segment Tree | Fenwick |
+| Operation | Segment Tree | Fenwick Tree |
 |---|---|---|
 | Build | $O(n)$ | $O(n)$ |
 | Point update | $O(\log n)$ | $O(\log n)$ |
-| Range query | $O(\log n)$ | $O(\log n)$ (2 prefix sums) |
-| Range update | $O(\log n)$ (lazy) | — (needs the trickier BIT-of-BIT) |
+| Range query | $O(\log n)$ | $O(\log n)$ (two prefix sums) |
+| Range update | $O(\log n)$ (with lazy propagation) | Not directly supported (requires a dual-BIT formulation) |
 | Space | $O(n)$ | $O(n)$ |
 
-## Variants & follow-ups
-
-- **Count Of Smaller Numbers After Self** ([14.9](count-of-smaller-numbers-after-self.md)) — the Fenwick's signature application.
-- **Rectangle Area II** — the segment tree in a sweep ([7.8](../ch07-heaps/the-skyline-problem.md) family; the repo's `RectangleArea_II_SegmentTree.kt`).
-- **Interview follow-up:** "Fenwick or segment tree?" Fenwick when the operation is invertible (sum, xor) and queries are prefixes — 15 lines, faster constants. Segment tree when you need range *updates*, min/max, or non-invertible ops — more code, more power. Name the operation's properties first; the structure follows.
+## Additional Implementations (Python and Rust)
 
 ```python
 class FenwickTree:
@@ -178,13 +216,13 @@ impl FenwickTree {
 }
 
 // Segment tree: same shape as the Kotlin version (4n array, recursive build/query).
-// The query's three cases — no overlap (0), full cover (tree[node]),
-// partial (recurse both children) — are the whole design.
+// The query's three cases: no overlap (0), full cover (tree[node]),
+// and partial overlap (recurse both children) form the entire design.
 ```
 
-## Dry run (Fenwick)
+## Dry Run (Fenwick Tree)
 
-**Input:** `nums = [1,3,5]`, build with updates: `update(1,1), update(2,3), update(3,5)`.
+**Input:** `nums = [1,3,5]`, constructed via updates `update(1,1)`, `update(2,3)`, and `update(3,5)`.
 
 ```
 tree after updates:
@@ -197,10 +235,12 @@ query(2) [sum of 1..2]: i=2: tree[2] = 4.  -> 4 ✓
 range [2..3] = query(3) - query(1) = 9 - 1 = 8 ✓   (3 + 5)
 ```
 
-The bit trick in action: `tree[2]` covers indices 1–2 (its lowest set bit is 2), `tree[3]` covers index 3 alone, `tree[4]` would cover 1–4. Prefix sums walk the covering chain; range sums subtract two prefixes. The segment tree answers `query(2,3)` directly in O(log n) via its overlap cases.
+In this trace, `tree[2]` aggregates indices $1$ through $2$ (since its lowest set bit is $2$), `tree[3]` aggregates index $3$ alone, and `tree[4]` would aggregate indices $1$ through $4$. Prefix queries sum along the disjoint covering chain, while arbitrary range sums subtract two prefix queries. By contrast, a segment tree evaluates `query(2, 3)` directly in $O(\log n)$ through its three interval-overlap cases (disjoint, full cover, and partial split).
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Count Of Smaller Numbers After Self** ([14.9](count-of-smaller-numbers-after-self.md)) — the Fenwick as an ordered-statistics counter.
-- **Range Sum Query Mutable / 2-D** (`tree/fenwick/RangeSumQueryMutable.kt`, `RangeSumQuery2dMutable.kt`) — the repo's LeetCode 307/308 implementations.
-- **Interview follow-up:** "When is the segment tree's lazy array mandatory?" When updates are *ranges* (add v to [l, r]) — naively touching every leaf is O(n). Lazy defers a node's pending delta until a query forces it down: O(log n) updates, O(log n) queries, and the "defer work until needed" idea shows up across the whole book ([7.3](../ch07-heaps/sliding-window-median.md)'s lazy deletion, [18.3](../ch18-design-caches/peeking-iterator.md)'s lazy advance).
+- **Count Of Smaller Numbers After Self** ([14.9](count-of-smaller-numbers-after-self.md)): Applies the Fenwick tree as a dynamic order-statistics counter over compressed ranks.
+- **Rectangle Area II** (`RectangleArea_II_SegmentTree.kt`): Uses a segment tree inside a sweep-line algorithm (related to the skyline family in [7.8](../ch07-heaps/the-skyline-problem.md)).
+- **Range Sum Query Mutable / 2-D** (`tree/fenwick/RangeSumQueryMutable.kt`, `RangeSumQuery2dMutable.kt`): Repository implementations of one-dimensional and two-dimensional mutable range sums.
+- **Follow-up question 1:** *How should one choose between a Fenwick tree and a segment tree?* A Fenwick tree is preferable when the binary operation is invertible (such as addition or bitwise XOR) and queries decompose into prefixes, offering concise code and smaller constant factors. A segment tree is required for non-invertible operations (such as range minimum or maximum), dynamic sparse coordinate spaces, or $O(\log n)$ range updates.
+- **Follow-up question 2:** *When is the segment tree's `lazy` array necessary?* Whenever updates modify an entire interval $[l, r]$ (such as adding a constant $v$ to every element in $[l, r]$), eagerly updating each leaf degrades to $O(n)$ per operation. Lazy propagation defers pending deltas at internal nodes until a subsequent query or update descends into their children, preserving $O(\log n)$ complexity for both range updates and range queries. This deferred-work principle also appears in lazy heap deletion ([7.3](../ch07-heaps/sliding-window-median.md)) and lazy iterator advancement ([18.3](../ch18-design-caches/peeking-iterator.md)).

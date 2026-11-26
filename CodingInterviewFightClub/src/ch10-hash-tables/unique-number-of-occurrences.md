@@ -5,27 +5,60 @@
 
 ## The Problem
 
-Return `true` if the **number of occurrences** of each value in `arr` is itself unique (no two values appear the same number of times).
+Given an integer array `arr`, return `true` if the **number of occurrences** of each distinct value in `arr` is unique (no two distinct values appear the same number of times), and `false` otherwise.
 
-- Constraints: $1 \le n \le 1000$; values fit in `Int`.
+- Constraints: $1 \le n \le 1000$; values fit in a 32-bit signed integer.
 
 ## Examples
 
 ```
-Input:  arr = [1,2,2,1,1,3]   -> Output: true   (counts 3, 2, 1 — all distinct)
+Input:  arr = [1,2,2,1,1,3]   -> Output: true   (counts 3, 2, 1 -- all distinct)
 Input:  arr = [1,2]           -> Output: false  (both appear once)
 ```
 
-## Intuition — count everything, then ask "are the counts distinct?"
+<figure>
+<img src="../figures/ch10_unique_number_of_occurrences.svg" alt="Unique Number Of Occurrences diagram"/>
+</figure>
 
-Two steps, each one idiom:
+## Intuition: Frequency Counting and Set-Cardinality Comparison
 
-1. **Count** — `map[num] = map.getOrPut(num) { 0 } + 1` (the counting one-liner from [10.12](rank-transform-of-an-array.md));
-2. **Distinctness** — `map.values.toSet().size == map.size`: if any two counts collide, the set shrinks below the map's size.
+Counting the multiplicity of each element by rescanning the input array for every index requires $\Theta(n^2)$ time. Sorting the array groups equal values in $O(n \log n)$ time, after which sorting the resulting frequency list detects duplicate counts in $O(k \log k)$ time (where $k$ is the number of distinct values), still exceeding the linear $O(n)$ bound achievable with hashing.
 
-**Why is the set-size comparison the whole test?** A `Set` contains each element once. `values` has one entry per *distinct value*; `toSet()` dedupes the *counts*. If all counts are unique, both sizes are equal; any repeat count shrinks the set. No loop, no second map.
+Let $D$ denote the finite set of distinct values in `arr`, and let $f : D \to \mathbb{Z}^+$ map each value $v \in D$ to its occurrence count. The problem asks whether $f$ is injective (one-to-one). For any finite domain $D$, a function $f$ is injective if and only if the cardinality of its image equals the cardinality of its domain:
 
-## Approach 1 — Frequency map + set (the repo's version, optimal)
+$$|f(D)| = |D|$$
+
+Computing $f$ with a hash map gives $|D| = \text{map.size}$, and inserting all frequency values into a hash set gives $|f(D)|$, deciding injectivity in $O(n)$ expected time.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+On a finite set $D$ of distinct array elements, the frequency mapping $f : D \to \mathbb{Z}^+$ is injective if and only if $|f(D)| = |D|$. Building a frequency map followed by a set-cardinality comparison (`map.values.toSet().size == map.size`) decides uniqueness in $O(n)$ expected time without sorting.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Constant offset invariance in Kotlin</span>
+
+In the Kotlin implementation below, `map.getOrPut(num) { 1 } + 1` initializes each entry with an additive shift of $+1$, storing $\text{count} + 1$ rather than $\text{count}$. Because the translation $c \mapsto c + 1$ is a bijection on $\mathbb{Z}$, injectivity is preserved and the cardinality test `map.values.toSet().size == map.size` produces the exact same Boolean result.
+
+</div>
+
+Comparing the positive example `arr = [1, 2, 2, 1, 1, 3]` with the collision example `arr = [1, 2]` shows how cardinality contraction detects duplicate counts:
+
+| Input `arr` | Frequency map `map` | Domain size $|D|$ | Frequency set $f(D)$ | Image size $|f(D)|$ | Result |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `[1, 2, 2, 1, 1, 3]` | `{1: 3, 2: 2, 3: 1}` | `3` | `{3, 2, 1}` | `3` | `true` ($3 = 3$) |
+| `[1, 2]` | `{1: 1, 2: 1}` | `2` | `{1}` | `1` | `false` ($1 < 2$) |
+
+The solution decomposes into two steps:
+
+1. **Count occurrences:** Build a frequency map `value -> count`, as in the counting pattern from [10.12](rank-transform-of-an-array.md).
+2. **Verify distinctness:** Insert all frequency values into a set and test `map.values.toSet().size == map.size`.
+
+**Why comparing set size to map size suffices.** The map contains one frequency entry per distinct value in `arr`. Converting those frequencies to a `Set` deduplicates any repeated counts. The set cardinality equals the map size if and only if every frequency is distinct; any collision reduces the set size strictly below the map size.
+
+## Approach 1: Frequency Map and Set (Optimal)
 
 ```kotlin
 class UniqueNumberOfOccurences {
@@ -102,21 +135,23 @@ impl Solution {
     /// @param arr input array
     /// @return    true iff every frequency occurs exactly once
     pub fn unique_occurrences(arr: Vec<i32>) -> bool {
-        let mut count: HashMap<i32, i32> = HashMap::new();
-        for num in arr { *count.entry(num).or_insert(0) += 1; }
+        let mut count = HashMap::new();
+        for num in arr {
+            *count.entry(num).or_insert(0) += 1;
+        }
 
-        let freq: HashSet<i32> = count.values().copied().collect();
+        let freq: HashSet<i32> = count.values().map(|&v| v).collect();
         freq.len() == count.len()
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `arr = [1,2,2,1,1,3]`.
 
 ```
-counts: 1 -> 3, 2 -> 2, 3 -> 1.   (the getOrPut one-liner builds this)
+counts: 1 -> 3, 2 -> 2, 3 -> 1.
 values = [3,2,1].  toSet() = {3,2,1} (size 3).  map size = 3.
 
 3 == 3 -> true ✓
@@ -125,24 +160,24 @@ Input: arr = [1,2]: counts 1 -> 1, 2 -> 1.  values = [1,1].  toSet() = {1} (size
 1 != 2 -> false ✓
 ```
 
-The set-size comparison is the whole logic: in the true case every count is a different number, so dedupe changes nothing; in the false case the repeated count collapses the set. No loops beyond the initial counting pass.
+When all counts are distinct, deduplication preserves the cardinality; when two values share a count, the set contracts and the equality test returns `false`.
 
 ## Complexity
 
-**Time.** One counting pass:
+**Time.** One pass to build the frequency map and one pass over its values to populate the set:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The count map + set:
+**Space.** The frequency map and the frequency set:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Rank Transform Of An Array** ([10.12](rank-transform-of-an-array.md)) — the same count-map family; rank sharing instead of count distinctness.
-- **Degree Of An Array** (`array/hashtable/DegreeOfAnArray.kt`) — the frequency map with first/last positions attached.
-- **Interview follow-up:** "Why compare set-size to map-size instead of a second loop?" `values.toSet().size == map.size` IS the distinctness check — a set's cardinality equals its source size exactly when no elements repeat. It's the declarative form of "no two counts are equal."
+- **Rank Transform Of An Array** ([10.12](rank-transform-of-an-array.md)): belongs to the same value-mapping family, assigning shared ranks instead of checking count uniqueness.
+- **Degree Of An Array** (`array/hashtable/DegreeOfAnArray.kt`): augments the frequency map with first and last occurrence indices.
+- **Interview follow-up:** "Why compare set size to map size instead of writing an explicit duplicate-check loop?" A set's cardinality equals the length of its source collection if and only if no elements repeat, making `values.toSet().size == map.size` a direct declarative test for uniqueness.

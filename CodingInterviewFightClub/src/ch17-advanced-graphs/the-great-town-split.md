@@ -5,9 +5,9 @@
 
 ## The Problem
 
-A tree of N regions with populations. Remove **one edge** to split it into two parts with populations as **close as possible** — return the minimum difference.
+Given an undirected tree of $N$ regions, where each region has an associated population weight, remove **exactly one edge** to partition the tree into two connected components whose total populations are as **close as possible**. Return the minimum achievable absolute difference between the two component sums.
 
-- Constraints: N ≤ 10⁵.
+- Constraints: $N \le 10^5$; populations fit in 64-bit integers.
 
 ## Examples
 
@@ -16,9 +16,25 @@ Input:  a star tree with total population 100 and one branch of 40
 Output: 20   (cut that branch: |40 - 60| = 20)
 ```
 
-## Intuition — each edge's cut size is its subtree's sum
+<figure>
+<img src="../figures/ch17_the_great_town_split.svg" alt="The Great Town Split (Tree Edge Cut) diagram"/>
+</figure>
 
-Removing the edge above a subtree isolates that subtree — the two parts have sums `subtreeSum` and `total - subtreeSum`. A post-order computes every subtree sum; the answer is `min |total - 2*subtreeSum|`:
+## Intuition: Evaluating Every Edge Cut via Post-Order Subtree Sums
+
+### Why the Baseline Fails
+
+Deleting each of the $N - 1$ tree edges one by one and running BFS or DFS to sum the two resulting components costs $\Theta(N^2)$ time. At $N = 10^5$, this quadratic recomputation exceeds linear-time limits.
+
+### The Structural Invariant
+
+Rooting the undirected tree arbitrarily at vertex `0` establishes a bijection between the $N - 1$ edges and the $N - 1$ non-root vertices: cutting the parent edge immediately above vertex `v` splits the tree into `v`'s subtree (with sum `sum`) and the complement (with sum `total - sum`). The absolute population difference across that cut simplifies to:
+
+$$
+\bigl|(\text{total} - \text{sum}) - \text{sum}\bigr| = \bigl|\text{total} - 2 \cdot \text{sum}\bigr|
+$$
+
+A single post-order DFS computes every subtree sum bottom-up in $O(N)$ time (following the aggregation pattern in [5.4](../ch05-trees/binary-tree-maximum-path-sum.md) and [5.10](../ch05-trees/diameter-of-binary-tree.md)) and tracks the minimum cut difference:
 
 ```kotlin
 fun dfs(node: Int): Long {
@@ -33,15 +49,34 @@ fun dfs(node: Int): Long {
 }
 ```
 
-**Why `total - 2*sum`?** The difference between the two parts is `|sum - (total - sum)| = |2*sum - total|` — one formula per edge. The [5.4](../ch05-trees/binary-tree-maximum-path-sum.md) post-order sum-return, with a global best.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why post-order?** A subtree's sum needs its children's sums first — the recursion computes bottom-up, testing the cut *above* each node as it returns. The [5.10](../ch05-trees/diameter-of-binary-tree.md) post-order discipline.
+Precomputing `total = pops.sum()` turns every candidate edge cut into an $O(1)$ formula `abs(total - 2 * subtreeSum)`. One post-order DFS evaluates all $N - 1$ cuts simultaneously without ever mutating the tree.
 
-## Approach 1 — For each edge, BFS both sides (O(N²))
+</div>
 
-Cut and count: correct, slow.
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-## Approach 2 — Post-order subtree sums (the repo's version, optimal)
+Use 64-bit signed integers (`Long` in Kotlin/Java, `long long` in C++, `i64` in Rust) for `total`, `sum`, and `2 * sum`. Multiplying a 32-bit population sum by `2` overflows `Int` even when individual vertex weights are moderate. Also skip evaluating the root's own `sum == total` as an edge cut (guard with `parent != -1`), since the root has no parent edge to sever.
+
+</div>
+
+### Intermediate State Progression (Star Tree Rooted at `0`, `pops = [20, 40, 25, 15]`, `total = 100`)
+
+| Post-Order `node` | Subtree `sum` | Complement `100 - sum` | Cut Difference `\|100 - 2 * sum\|` | Global `minDiff` |
+|-------------------|---------------|------------------------|------------------------------------|------------------|
+| `1` (leaf) | `40` | `60` | `\|100 - 80\| = 20` | `20` |
+| `2` (leaf) | `25` | `75` | `\|100 - 50\| = 50` | `20` |
+| `3` (leaf) | `15` | `85` | `\|100 - 30\| = 70` | `20` |
+| `0` (root) | `100` | - (no parent edge) | skipped (`parent == -1`) | `20` |
+
+## Approach 1: Exhaustive Edge Removal with Traversal ($O(N^2)$)
+
+Temporarily removing each of the $N - 1$ edges and running a BFS or DFS to sum the resulting components is correct but takes quadratic time, which is infeasible for $N = 10^5$.
+
+## Approach 2: Post-Order Subtree Sums (Optimal)
 
 ```kotlin
 class MInDifferenceBetweenTotalSums {
@@ -267,17 +302,17 @@ dfs(0): sum = 20 + 40 + 40 = 100.  no cut above root.
 Output: 20 ✓
 ```
 
-Each non-root node's return tests the edge *above* it — one candidate per edge. The `parent != -1` guard skips the root's phantom edge. The formula `|total - 2*sum|` is the whole insight: one subtree sum per edge, O(N) total.
+Each non-root vertex evaluates the edge connecting it to its parent upon returning from recursion, ensuring every tree edge is tested exactly once. The `parent != -1` guard excludes the root vertex because there is no edge above the root. Computing $|\text{total} - 2 \cdot \text{sum}|$ per vertex reduces the entire problem to a single $O(N)$ post-order traversal.
 
 ## Complexity
 
-**Time.** One DFS:
+**Time.** A single depth-first traversal visits each vertex and edge once:
 
 $$
 T(N) = O(N)
 $$
 
-**Space.** Children + recursion:
+**Space.** Storing the adjacency lists and the recursion stack requires linear space:
 
 $$
 S(N) = O(N)
@@ -285,6 +320,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Maximum Product Of Splitted Binary Tree** (`tree/`) — the binary-tree twin of this cut (product instead of difference).
-- **Binary Tree Maximum Path Sum** ([5.4](../ch05-trees/binary-tree-maximum-path-sum.md)) — the post-order sum-return engine.
-- **Interview follow-up:** "Why does the post-order test the cut on return?" A node's subtree sum is complete only after its children return — the cut above the node is evaluable exactly then. The `parent` parameter distinguishes tree edges from the root's phantom cut.
+- **Maximum Product of Splitted Binary Tree** (`tree/`): applies the identical post-order subtree-sum cut evaluation, maximizing $\text{sum} \cdot (\text{total} - \text{sum})$ rather than minimizing $|\text{total} - 2 \cdot \text{sum}|$.
+- **Binary Tree Maximum Path Sum** ([5.4](../ch05-trees/binary-tree-maximum-path-sum.md)): uses the same post-order bottom-up return with a global optimum tracker.
+- **Interview follow-up:** When asked why the cut is evaluated upon returning from recursion, note that a vertex's subtree sum is complete only after all descendant calls return. At that exact moment, the cut above the vertex can be scored in $O(1)$ time, and the `parent != -1` check prevents treating the root as having an incident parent edge.

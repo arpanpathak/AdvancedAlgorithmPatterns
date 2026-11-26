@@ -5,9 +5,9 @@
 
 ## The Problem
 
-A binary string of length n **not** among `nums` (n given strings).
+Given an array `nums` containing $n$ distinct binary strings, each of length $n$, return any binary string of length $n$ that does not appear in `nums`. If multiple valid strings exist, any one of them is acceptable.
 
-- Constraints: n ≤ 16.
+- Constraints: $1 \le n \le 16$; every string in `nums` has length $n$ and consists exclusively of `'0'` and `'1'`.
 
 ## Examples
 
@@ -16,9 +16,29 @@ Input:  nums = ["01","10"]   -> Output: "00"  (or "11")
 Input:  nums = ["00","01"]   -> Output: "10"  (or "11")
 ```
 
-## Intuition — the diagonal: flip the i-th char of the i-th string
+<figure>
+<img src="../figures/ch10_find_unique_binary_string.svg" alt="Find Unique Binary String diagram"/>
+</figure>
 
-There are 2ⁿ strings but only n given — the **diagonalization** builds one guaranteed-missing string: `result[i] = flip(nums[i][i])`:
+## Intuition: Cantor Diagonalization
+
+A search-based baseline inserts all $n$ input strings into a hash set and enumerates candidate binary strings of length $n$ until an absent string is located. Even when integer iteration stops after at most $n + 1$ probes, hashing or parsing all $n$ strings of length $n$ still incurs $\Omega(n^2)$ time and $\Omega(n^2)$ auxiliary space, while unpruned backtracking explores up to $O(2^n)$ branches. Both strategies pay to inspect all $n^2$ input characters even though excluding $n$ strings requires distinguishing each string at only a single coordinate.
+
+Although there are $2^n$ binary strings of length $n$, only $n$ of them appear in `nums`. Viewing `nums` as an $n \times n$ binary matrix $A$ with entries $A_{i,j} = \text{nums}[i][j]$, Cantor's diagonalization argument constructs a guaranteed-missing string directly in linear time by inverting the $i$-th character of the $i$-th input string, setting `result[i] = flip(nums[i][i])`:
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Defining $\text{result}[i] = \neg \text{nums}[i][i]$ for $0 \le i < n$ enforces the diagonal separation invariant: for every index $k \in [0, n)$, $\text{result}[k] \neq \text{nums}[k][k]$, so `result` cannot equal `nums[k]`. Constructing a witness directly from the $n$ diagonal entries avoids hash tables and candidate search, achieving $O(n)$ time while reading only $n$ of the $n^2$ input characters.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Dimension precondition</span>
+
+Cantor diagonalization depends strictly on the square input guarantee: there are exactly $n$ strings, each of length $n$. If an input contained $m > n$ strings of length $n$, flipping $n$ diagonal positions would guarantee separation from only the first $n$ strings, leaving the remaining $m - n$ strings unconstrained and requiring hash-set or trie-based search instead.
+
+</div>
 
 ```kotlin
 val n = nums.size
@@ -30,13 +50,21 @@ for (i in 0 until n) {
 return sb.toString()
 ```
 
-**Why is it guaranteed unique?** If `result` equaled `nums[k]`, then at position k: `result[k] = flip(nums[k][k]) ≠ nums[k][k]` — contradiction. The [12.x](../ch12-backtracking/pattern-primer.md) enumeration-proof pattern without any search.
+The uniqueness guarantee follows by contradiction. Suppose the constructed string `result` were equal to `nums[k]` for some index $0 \le k < n$. Comparing both strings at character index $k$ yields `result[k] = flip(nums[k][k]) != nums[k][k]`, which contradicts their assumed equality. Because `result` differs from every string in `nums` in at least one index, it cannot belong to `nums`. This eliminates the need for hash-set membership tests or backtracking enumeration (compare [12.x](../ch12-backtracking/pattern-primer.md)).
 
-## Approach 1 — Set membership + brute force (backtracking)
+The table below traces the diagonal construction on `nums = ["111", "011", "001"]`:
 
-Generate candidates until one isn't in the set: correct, heavier.
+| Step `i` | `nums[i]` | Diagonal bit `nums[i][i]` | Complement bit | `result` prefix | Input strings separated |
+|---|---|---|---|---|---|
+| `0` | `"111"` | `'1'` | `'0'` | `"0"` | `{"111"}` |
+| `1` | `"011"` | `'1'` | `'0'` | `"00"` | `{"111", "011"}` |
+| `2` | `"001"` | `'1'` | `'0'` | `"000"` | `{"111", "011", "001"}` |
 
-## Approach 2 — Cantor diagonal (the repo's version, optimal)
+## Approach 1: Hash-Set Membership with Backtracking
+
+One baseline inserts all $n$ input strings (or their integer encodings) into a hash set and enumerates candidate binary strings of length $n$ via backtracking or integer iteration until a candidate absent from the set is encountered. Because at most $n$ candidates can be rejected before an absent string is found, scanning integers from $0$ to $n$ takes $O(n^2)$ time to convert and hash strings, while unpruned backtracking explores up to $O(2^n)$ states. Both variants require auxiliary hash-table storage and unnecessary work compared to direct construction.
+
+## Approach 2: Cantor Diagonal Construction (Optimal)
 
 ```kotlin
 class FindUniqueBinaryString {
@@ -116,7 +144,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Reading the Code: Detailed Walkthrough
 
 ```kotlin
 val n = nums.size
@@ -127,15 +155,13 @@ for (i in 0 until n) {
 return sb.toString()
 ```
 
-This is **Cantor's diagonal argument** from set theory, smuggled into a LeetCode problem. The setup: there are `n` given strings, each of length `n` — imagine them stacked as rows of a grid. We're going to read down the *diagonal* of that grid (position 0 of row 0, position 1 of row 1, …) and then **flip every character we read**.
+This implementation translates **Cantor's diagonal argument** from set theory directly into an $O(n)$ algorithm. Viewing the $n$ input strings of length $n$ as the rows of an $n \times n$ binary matrix, the loop traverses the main diagonal from `(0, 0)` to `(n - 1, n - 1)` and complements every bit encountered.
 
-- **`nums[i][i]` walks the diagonal.** The `i`-th row, `i`-th column — a different character from every string. Each given string contributes exactly one character to the diagonal.
-- **The flip (`'0'` → `'1'`, `'1'` → `'0'`) is the guarantee.** Our result disagrees with `nums[0]` at position 0, disagrees with `nums[1]` at position 1, and in general **disagrees with `nums[k]` at position `k`** — because position `k` of the result is the *flip* of `nums[k][k]`. A string that differs from every given string at one specific position cannot be equal to any of them.
-- **Why does this feel like cheating?** There are $2^n$ possible strings and only `n` are forbidden — almost all strings are valid answers. The diagonal version doesn't search for one; it *constructs* one in O(n) time with a guarantee. The brute-force alternative (enumerate $2^n$ candidates, check membership) is correct but needlessly exponential.
+The expression `nums[i][i]` samples exactly one character from each input string at a distinct column index: row `i`, column `i`. Complementing that character (`'0'` to `'1'` and `'1'` to `'0'`) establishes a formal invariant: the output string disagrees with `nums[0]` at position 0, with `nums[1]` at position 1, and in general with `nums[k]` at position `k` for every $0 \le k < n$. A string that disagrees with every member of a set at a designated coordinate cannot equal any element of that set.
 
-Trace `nums = ["01","10"]`: `i=0`: `nums[0][0]='0'` → flip → `'1'`; `i=1`: `nums[1][1]='0'` → flip → `'1'` → result `"11"` ✓, which is indeed absent from the input.
+The efficiency of the method stems from constructive existence rather than search. Because $2^n > n$ for all $n \ge 1$, the vast majority of length-$n$ binary strings are valid answers; diagonalization constructs a valid witness deterministically in $O(n)$ time without allocating a hash set or enumerating candidates. Tracing `nums = ["01", "10"]`, iteration `i = 0` reads `nums[0][0] = '0'` and appends `'1'`, and iteration `i = 1` reads `nums[1][1] = '0'` and appends `'1'`, producing `"11"`, which is absent from the input.
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = ["01","10"]`.
 
@@ -146,18 +172,18 @@ Output: "11" ✓  (not in {"01","10"})
 
 ## Complexity
 
-**Time.** n flips:
+**Time.** The loop executes $n$ constant-time character inspections and buffer appends:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The result:
+**Space.** Aside from the output string buffer of length $n$, the algorithm uses $O(1)$ auxiliary memory:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why does the diagonal always work?" The pigeonhole principle: n strings can't cover 2ⁿ — but the diagonal goes further, *constructing* the missing one by disagreeing with each given string at its own diagonal position (Cantor's argument).
+**Mathematical justification (interview follow-up).** An interviewer may ask why the diagonal construction is unconditionally valid. The pigeonhole principle guarantees only that an absent string exists, since $n$ strings cannot cover all $2^n$ binary sequences of length $n$. Cantor's diagonal argument strengthens this existential fact into an explicit $O(n)$ construction by forcing the output to contradict each input string `nums[i]` at coordinate `i`, thereby certifying exclusion from the entire input set without inspecting the remaining $n^2 - n$ off-diagonal characters.

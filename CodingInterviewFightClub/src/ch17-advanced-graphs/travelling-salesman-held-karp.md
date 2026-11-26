@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a `distanceMatrix` between `cityCount` cities, find the minimum-cost **Hamiltonian cycle**: visit every city exactly once and return to the start.
+Given a `distanceMatrix` among `cityCount` cities, compute the minimum-cost **Hamiltonian cycle**: a tour that starts at a designated city, visits every other city exactly once, and returns to the starting city.
 
-- Constraints: small `n` (the DP is $O(n^2 2^n)$); distances non-negative.
+- Constraints: small $n$ (the Held-Karp dynamic program runs in $O(n^2 \cdot 2^n)$ time); all edge weights are non-negative.
 
 ## Examples
 
@@ -17,31 +17,66 @@ distanceMatrix (3 cities):
 Optimal tour: 0 -> 1 -> 2 -> 0 = 10 + 35 + 15 = 60
 ```
 
-## Intuition — there are $n!$ tours but only $2^n$ subsets
+<figure>
+<img src="../figures/ch17_travelling_salesman_held_karp.svg" alt="Travelling Salesman (Held-Karp) diagram"/>
+</figure>
 
-The brute force tries every ordering ($n!$). **Held-Karp** observes that two partial tours *ending at the same city with the same visited set* are indistinguishable for the future — only the cheapest one matters. The state:
+## Intuition: Collapsing $n!$ Permutations into $n \cdot 2^n$ Subset States
+
+### Why the Baseline Fails
+
+Exhaustive search evaluates all $(n - 1)!$ permutations of cities starting from `startCity`. For $n = 15$, $(15 - 1)! = 87{,}178{,}291{,}200$ tours, which exceeds practical time limits by orders of magnitude. Most of that work is redundant because different orderings of the same prefix of visited cities share identical remaining subproblems.
+
+### The Structural Invariant
+
+The **Held-Karp algorithm** exploits optimal substructure over vertex subsets. Any two partial paths that have visited the exact same subset of cities `mask` and end at the same vertex `c` face the exact same set of remaining unvisited cities, so only the cheaper prefix can belong to an optimal tour. This defines the dynamic programming state:
 
 $$
-\text{cost}[\text{mask}][c] = \text{min cost to have visited exactly the cities in mask, ending at } c
+\text{cost}[\text{mask}][c] = \min \text{ cost to visit exactly the cities in } \text{mask} \text{ and end at } c
 $$
 
-Transitions: from `cost[before][p]`, visit an unvisited city `c`:
+To extend a partial path to city `c`, the recurrence takes the minimum over all valid predecessors `p` in `before = mask xor (1 shl c)`:
 
 $$
-\text{cost}[\text{before} \cup \{c\}][c] = \min(\dots,\; \text{cost}[\text{before}][p] + d[p][c])
+\text{cost}[\text{mask}][c] = \min_{p \in \text{before}} \bigl(\text{cost}[\text{before}][p] + d[p][c]\bigr)
 $$
 
-**The mask-as-set** is the [16.0](../ch16-bit-manipulation/pattern-primer.md) bitmask: `1 shl city` marks membership; `mask xor (1 shl c)` = "the set before adding c". The repo's loops: for each mask, for each current city, for each previous city — filling `cost[mask][current]` from `cost[mask-without-current][previous]`.
+Encoding subsets as bitmasks (as introduced in [16.0](../ch16-bit-manipulation/pattern-primer.md)) turns set membership and element removal into $O(1)$ bitwise operations. Iterating `mask` in ascending integer order from `1` to `(1 shl n) - 1` guarantees that every strictly smaller subset `before < mask` is finalized before `mask` is evaluated.
 
-**Why does the subset structure beat the permutation structure?** Permutations: $n!$. Subsets-with-an-endpoint: $n \cdot 2^n$ states, each with $n$ transitions → $O(n^2 2^n)$. The reduction is the whole point — memoization over "what's visited + where we are" collapses the factorial.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**The return leg:** after visiting all cities, add the distance from the final city back to `startCity` — the repo's final loop minimizes `cost[allVisited][final] + d[final][start]`. The tour closes the cycle.
+Collapsing internal visit order into an unordered subset bitmask reduces the state space from $O(n!)$ permutations to $n \cdot 2^n$ `(mask, endpoint)` states. Evaluating up to $n$ predecessors per state yields $O(n^2 \cdot 2^n)$ time and $O(n \cdot 2^n)$ space, making exact TSP tractable up to $n \approx 20$.
 
-## Approach 1 — Brute force all permutations (O(n!))
+</div>
 
-Enumerate every ordering: correct, dies at $n \ge 12$.
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-## Approach 2 — Held-Karp bitmask DP (the repo's version, optimal)
+Use a bounded sentinel such as `INF = 1_000_000_000` rather than `Int.MAX_VALUE` when initializing `cost[][]`. Adding `distanceMatrix[previousCity][currentCity]` to `Int.MAX_VALUE` overflows signed 32-bit integers into negative numbers and corrupts the `totalCost < cost[mask][currentCity]` comparison.
+
+</div>
+
+### Intermediate State Progression (`3` Cities: `d(0,1)=10`, `d(0,2)=15`, `d(1,2)=35`)
+
+| `visitedSoFar` (binary) | Subset | `currentCity` | `visitedBefore` | Best `previousCity` | `cost[mask][c]` |
+|-------------------------|--------|---------------|-----------------|---------------------|-----------------|
+| `001` (1) | `{0}` | `0` | - | base | `0` |
+| `011` (3) | `{0, 1}` | `1` | `001` | `0` (`0 + 10`) | `10` |
+| `101` (5) | `{0, 2}` | `2` | `001` | `0` (`0 + 15`) | `15` |
+| `111` (7) | `{0, 1, 2}` | `1` | `101` | `2` (`15 + 35`) | `50` |
+| `111` (7) | `{0, 1, 2}` | `2` | `011` | `1` (`10 + 35`) | `45` |
+| Close cycle | `{0, 1, 2} -> 0` | `0` | `111` | `2` (`45 + 15 = 60`) or `1` (`50 + 10 = 60`) | `60` |
+
+<figure>
+<img src="../figures/ch17_travelling_salesman_held_karp_trace.svg" alt="Travelling Salesman Held-Karp subset bitmask transition lattice"/>
+</figure>
+
+## Approach 1: Brute-Force Permutation Enumeration ($O(n!)$)
+
+Evaluating every permutation of the remaining $n - 1$ cities is exact but becomes computationally intractable around $n \ge 12$.
+
+## Approach 2: Held-Karp Bitmask Dynamic Programming (Optimal)
 
 ```kotlin
 class TSPHeldKarpSolver(private val distanceMatrix: Array<IntArray>, private val cityCount: Int) {
@@ -257,15 +292,15 @@ impl Solution {
 ```
 
 > **Sources:** [`src/main/kotlin/graph/tsp/TravellingSalesPersonTopDownDP.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/graph/tsp/TravellingSalesPersonTopDownDP.kt) · `TravellingSalesmanRecursiveDP.kt` · `TravellingSalesPersonTopDownDP.kt` · `TravellingSalespersonProblemBruteforceMatrix.kt` · `TSPHelpKarp.kt`
-> **Pattern:** variant gallery — top-down vs [17.4](../ch17-advanced-graphs/travelling-salesman-held-karp.md)'s bottom-up Held-Karp
+> **Pattern:** Variant gallery: top-down memoization compared with bottom-up Held-Karp
 
-### The problem (recap)
+### Problem Recap
 
-The TSP: visit every city exactly once and return home, minimizing total distance. [17.4](../ch17-advanced-graphs/travelling-salesman-held-karp.md) documents the **bottom-up Held-Karp** table. The repo also ships a **top-down functional** family — and this one is a joy to read: the whole DP is a single expression.
+The Travelling Salesman Problem seeks the shortest Hamiltonian cycle visiting every city once and returning to the origin. Alongside the bottom-up Held-Karp table above, the repository includes a family of top-down recursive implementations that express the same bitmask recurrence directly as memoized search.
 
-### The star: `TravellingSalesPersonTopDownDP.kt`
+### Top-Down Functional Implementation: `TravellingSalesPersonTopDownDP.kt`
 
-The entire algorithm is a `getOrPut` memoized recursion with bitmask helper extensions:
+The entire recurrence can be written as a single `getOrPut` memoized expression supported by concise bitmask extension functions:
 
 ```kotlin
 class TravellingSalesmanTopDownDP {
@@ -301,16 +336,11 @@ class TravellingSalesmanTopDownDP {
 }
 ```
 
-**What makes it cool:**
+Several design details make this top-down formulation clean and self-documenting. Representing `(visitedCitiesBitmask, currentCity)` as a `data class` provides structural equality and hashing without tuple boilerplate. Defining `isNotVisited` and `visitCity` as `Int` extension functions replaces raw bitwise masks `(mask and (1 shl v)) == 0` with domain-level predicates. Finally, `getOrPut` combines lookup and insertion around a single `when` expression covering both the full-mask base case and the `minOfOrNull` transition over unvisited cities, starting from `tspDfs(0.visitCity(0), 0)`.
 
-- **The state is a `data class`** — `(bitmask, currentCity)` as a value type, hashed by the map. No `Pair` fumbling.
-- **Bitmask helpers read like prose** — `isNotVisited` / `visitCity` as `Int` extensions turn `(mask and (1 shl v)) == 0` into `visitedCitiesBitmask.isNotVisited(nextCity)`.
-- **The recurrence is one expression** — `getOrPut` memoizes *and* returns; the `when` has the base case and the minimize-all-unvisited-cities case in the same breath. `minOfOrNull` + `?: Int.MAX_VALUE` handles "no unvisited city" without a loop.
-- **Start state reads as intent** — `tspDfs(0.visitCity(0), 0)` = "home visited, at home". The bitmask starts at `1` (bit 0 set).
+### Explicit Memoization Variant: `TravellingSalesmanRecursiveDP.kt`
 
-### The sibling: `TravellingSalesmanRecursiveDP.kt`
-
-The same algorithm with explicit `memo.containsKey` bookkeeping and `memo[state] = it` caching:
+The sibling implementation expresses the exact same recurrence using explicit `memo.containsKey` checks and `also { memo[state] = it }` storage:
 
 ```kotlin
 class TravellingSalesmanRecursiveDP {
@@ -340,11 +370,11 @@ class TravellingSalesmanRecursiveDP {
 }
 ```
 
-**Why both?** The `RecursiveDP` version is the *pedagogical* spelling — explicit cache check, explicit `also { memo[state] = it }` — perfect for walking through in an interview. The `TopDownDP` version is the *production* spelling — `getOrPut` folds the check-and-store into one call. Same `O(n²·2ⁿ)` algorithm, two dialects, and the repo keeps both so you can see the refactor.
+Both implementations share the same $O(n^2 \cdot 2^n)$ asymptotic complexity. `TravellingSalesmanRecursiveDP` separates cache lookup, recursion, and insertion explicitly for clarity during live derivation, whereas `TravellingSalesmanTopDownDP` consolidates lookup and insertion into `getOrPut` for concise production code.
 
-### The path-reconstructing bonus: `TSPSolver`
+### Tour Reconstruction Variant: `TSPSolver`
 
-The same file even includes the version that recovers the **route**, not just the cost — a second `nextCity[mask to u]` memo records the best successor, and `reconstructPath()` walks it back from the start:
+To recover the optimal city sequence in addition to its minimum cost, `TSPSolver` maintains a parallel `nextCity` table keyed by the same `(mask, u)` state to record the optimal successor at each decision point, followed by a linear-time `reconstructPath()` walk from `(1, 0)`:
 
 ```kotlin
 class TSPSolver(private val dist: Array<IntArray>) {
@@ -393,16 +423,16 @@ class TSPSolver(private val dist: Array<IntArray>) {
 }
 ```
 
-The cost memo and the path memo are the **same state key** — one map answers "how much?", the other "which way?" — the standard "DP with reconstruction" trick ([2.2](../ch02-dynamic-programming/minimum-edit-distance.md) style) applied to bitmask DP.
+Both the cost cache and the successor table share the identical `(mask, u)` state key: one records the optimal subproblem value while the other records the optimal transition, applying the standard DP reconstruction pattern from [2.2](../ch02-dynamic-programming/minimum-edit-distance.md) to bitmask dynamic programming.
 
-### Bottom-up vs top-down, in one table
+### Bottom-Up Versus Top-Down Comparison
 
-| | [17.4](../ch17-advanced-graphs/travelling-salesman-held-karp.md) Held-Karp (bottom-up) | This page (top-down) |
+| Criterion | Bottom-Up Held-Karp | Top-Down Memoized Recursion |
 |---|---|---|
-| Direction | fill `dp[mask][city]` by growing masks | recurse from `(1, 0)`, memoize |
-| Unreachable states | table cells with no path | never visited by construction (`filter isNotVisited`) |
-| Readability | table fills are subtle (submask iteration) | recursion mirrors the decision "which city next?" |
-| Interview fit | "I know the canonical form" | "here's the brute force, memoized" — easier to derive live |
+| Evaluation order | Fill `dp[mask][city]` in increasing mask order | Recurse from `(1, 0)` and memoize on demand |
+| Unreachable states | Allocated in the table and skipped via guards | Never generated due to `isNotVisited` filtering |
+| Readability | Requires careful bitmask iteration order | Directly mirrors the recursive choice of next city |
+| Interview utility | Canonical iterative dynamic programming form | Straightforward to derive directly from brute-force recursion |
 
 
 ## Dry run
@@ -428,17 +458,17 @@ close the cycle: full=111.
 Output: 60 ✓   (0 -> 1 -> 2 -> 0, or 0 -> 2 -> 1 -> 0)
 ```
 
-The DP's shape in miniature: every mask is filled only from `mask-minus-one-city`, and only the *cheapest* way to reach each `(mask, city)` survives — the other routes to the same state are provably dominated. Two different tours collapsing to the same state is exactly the factorial→subset compression.
+This trace illustrates the subset compression in miniature: every mask is computed strictly from subsets with one fewer city, and only the minimum-cost path reaching each `(mask, city)` state is retained because all costlier permutations reaching the same state are provably dominated.
 
 ## Complexity
 
-**Time.** $n \cdot 2^n$ states × $n$ transitions:
+**Time.** There are $n \cdot 2^n$ states, each evaluated over at most $n$ predecessor transitions:
 
 $$
 T(n) = O(n^2 \cdot 2^n)
 $$
 
-**Space.** The cost table:
+**Space.** Storing the `cost` (and optional `cameFrom`) tables requires exponential space in $n$:
 
 $$
 S(n) = O(n \cdot 2^n)
@@ -446,6 +476,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Shortest Path Visiting All Nodes** ([17.5](shortest-path-visiting-all-nodes.md)) — the same mask-as-state idea, but *unweighted BFS* over states instead of DP.
-- **TSP variants** (`src/main/kotlin/graph/tsp/`) — brute-force matrix, recursive DP, and top-down versions of the same problem; `TravellingSalesmanRecursiveDP.kt` is the memoized DFS flavor.
-- **Interview follow-up:** "Why do only subsets matter, not orders?" A partial tour's future depends only on (visited set, current city) — the *order* of the visited cities is irrelevant to what comes next, so all orders with the same (mask, end) are collapsed to their minimum. That's the entire reduction: $n!$ orders → $n \cdot 2^n$ states.
+- **Shortest Path Visiting All Nodes** ([17.5](shortest-path-visiting-all-nodes.md)): uses the same bitmask state representation, solving the unweighted revisit-allowed variant with multi-source BFS rather than dynamic programming.
+- **TSP repository variants** ([`src/main/kotlin/graph/tsp/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/graph/tsp/)): include the brute-force matrix baseline, bottom-up Held-Karp, and top-down memoized implementations (`TravellingSalesmanRecursiveDP.kt` and `TravellingSalesPersonTopDownDP.kt`).
+- **Interview follow-up:** When asked why only subsets matter rather than full visit orderings, explain that the remaining cost of completing a partial tour depends solely on the set of already-visited cities and the current city. Because the internal order in which earlier cities were visited cannot affect future edge validity or costs, all permutations sharing the same `(mask, current)` state collapse to their single minimum cost, reducing $n!$ orderings to $n \cdot 2^n$ states.

@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given an array of strings, return the **longest common prefix** shared by all of them (or `""` if none).
+Given an array of strings, return the **longest common prefix** shared by all strings in the array, or `""` if no common prefix exists.
 
 - Constraints: $1 \le n \le 200$; $0 \le L \le 200$; lowercase letters.
 
@@ -17,21 +17,43 @@ Input:  strs = ["dog","racecar","car"]      -> Output: ""   (no common first let
 Input:  strs = ["", "a"]                    -> Output: ""   (empty string short-circuits)
 ```
 
-## Intuition — a prefix is shared *position by position*
+<figure>
+<img src="../figures/ch09_longest_common_prefix.svg" alt="Longest Common Prefix diagram"/>
+</figure>
 
-A prefix is the *longest* prefix of all strings, which means: it must be a prefix of **every** string, so its first character must equal every string's first character, its second must equal every string's second, and so on. The prefix stops at the first position where *any* string differs — or where *any* string runs out.
+## Intuition: Position-by-Position Comparison
 
-**The vertical scan** (the repo's version): use the first string as the reference. For each position `i` in it, compare `strs[0][i]` against every other string's character at `i`. The first mismatch (or a string shorter than `i`) ends the prefix. This reads characters *column by column* — vertical — and stops at the earliest disagreement.
+Sorting all $n$ strings lexicographically and computing the common prefix of only the first and last strings is correct, yet sorting performs $O(n \log n)$ string comparisons of length up to $L$, costing $O(n \cdot L \log n)$ time. A horizontal scan that iteratively trims `prefix = LCP(prefix, strs[j])` improves the worst case to $O(n \cdot L)$, but it can inspect up to $O(n \cdot L)$ characters across identical prefixes before encountering an empty or mismatching string at the end of the array.
 
-**Why stop early?** The common prefix can only shrink as you inspect more strings; the moment one string disagrees, no longer prefix can exist. The vertical scan exploits this by stopping at the *first* bad column, whereas a horizontal scan (compare whole strings pairwise) may do wasted work on strings that already agree for a long prefix.
+The structural invariant that enables optimal early stopping is that the longest common prefix length $p$ is the smallest column index $i \ge 0$ for which at least one string `strs[j]` either terminates ($i \ge |\text{strs}[j]|$) or differs from the reference character ($\text{strs}[j][i] \neq \text{strs}[0][i]$). Examining characters vertically (column by column for $i = 0, 1, \dots$) verifies column $i$ across all $n$ strings before ever inspecting column $i + 1$, guaranteeing that the scan halts at the exact first disagreement and inspects at most $O(n \cdot (p + 1))$ characters.
 
-**Why `i >= strs[j].length` is a separate condition?** A shorter string ends the prefix even if all characters so far matched — its entire length is the most it can share.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Horizontal scan (pairwise reduce)
+Scanning column by column with `strs[0]` as the reference finds the earliest column $i = p$ where any string ends or disagrees. Work is bounded by $O(n \cdot (p + 1))$ character comparisons and $O(1)$ auxiliary space, stopping immediately when the shared prefix is short.
 
-`prefix = LCP(prefix, strs[i])` for each word, trimming the prefix down each time: $O(n \cdot L)$ with a smaller constant — but it can re-scan characters the vertical version skipped.
+</div>
 
-## Approach 2 — Vertical scan (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Always evaluate `i >= strs[j].length` before accessing `strs[j][i]`. When `strs[0]` is longer than a later string (for example, `["flower", "fl"]`), every character up to the shorter length matches, so omitting the length guard triggers an index-out-of-bounds error at `i = 2`.
+
+</div>
+
+The following table traces the vertical column scan on `strs = ["flower", "flow", "flight"]`:
+
+| Column `i` | Reference `strs[0][i]` | `strs[1][i]` (`"flow"`) | `strs[2][i]` (`"flight"`) | Column agrees | Action |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `0` | `'f'` | `'f'` (match) | `'f'` (match) | Yes | Advance to `i = 1` |
+| `1` | `'l'` | `'l'` (match) | `'l'` (match) | Yes | Advance to `i = 2` |
+| `2` | `'o'` | `'o'` (match) | `'i'` (mismatch) | No | Return `strs[0].substring(0, 2)` = `"fl"` |
+
+## Approach 1: Horizontal Scan (Pairwise Reduction)
+
+Computing `prefix = LCP(prefix, strs[i])` iteratively trims the prefix across all strings. This takes $O(n \cdot L)$ time in the worst case, though it can inspect characters beyond the final common prefix length when shorter or differing strings appear late in the array.
+
+## Approach 2: Vertical Scan (Optimal)
 
 ```kotlin
 class LongestCommonPrefix {
@@ -127,24 +149,21 @@ impl Solution {
     /// @param strs array of strings
     /// @return     longest prefix shared by all of them, "" if none
     pub fn longest_common_prefix(strs: Vec<String>) -> String {
-        if strs.is_empty() { return String::new(); }
+        let Some(first) = strs.first() else {
+            return String::new();
+        };
 
-        let first = strs[0].as_bytes();
-        for i in 0..first.len() {
-            let c = first[i];
-            for word in &strs[1..] {
-                let b = word.as_bytes();
-                if i >= b.len() || b[i] != c {
-                    return strs[0][..i].to_string();    // first disagreement ends the prefix
-                }
+        for (i, &c) in first.as_bytes().iter().enumerate() {
+            if strs[1..].iter().any(|w| w.as_bytes().get(i) != Some(&c)) {
+                return first[..i].to_string();
             }
         }
-        strs[0].clone()
+        first.clone()
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `strs = ["flower","flow","flight"]`.
 
@@ -156,25 +175,25 @@ i=1 'l': 'l' == "flow"[1] 'l'? yes.    'l' == "flight"[1] 'l'? yes.  prefix "fl"
 i=2 'o': 'o' == "flow"[2] 'o'? yes.    'o' == "flight"[2] 'i'? NO -> return "fl" ✓
 ```
 
-The second example fails at the very first column: `"dog"` vs `"racecar"` — `'d' != 'r'` at `i=0`, so the scan returns `""` after comparing a single character. Early stopping is why the vertical scan rarely touches all $n \cdot L$ characters: it stops at the *shortest* common prefix in the data.
+The second example terminates at the first column: comparing `"dog"` with `"racecar"` finds `'d' != 'r'` at `i = 0`, returning `""` after a single comparison. Because of early stopping, the vertical scan inspects only $O(n \cdot p)$ characters, where $p$ is the length of the resulting common prefix.
 
 ## Complexity
 
-**Time.** Worst case every column of every string (e.g., all strings identical):
+**Time.** Worst case when all strings are identical and every column is checked:
 
 $$
 T(n, L) = O(n \cdot L)
 $$
 
-**Space.** Only the answer substring:
+**Space.** Constant auxiliary space beyond the output substring:
 
 $$
 S(n, L) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Sorting-based shortcut** — sort the strings and compare only the *first and last*: identical prefixes force identical first/last; $O(nL \log n)$ but a famous one-liner.
-- **Trie version** (`src/main/kotlin/trie/`) — build a trie of all strings; the longest common prefix is the longest path from the root with a single child. The "structured" answer when the interviewer asks for a data-structure approach.
-- **Merge String Alternatively / Apply Substitutions** (`src/main/kotlin/string/MergeStringAlternatively.kt`) — zipper-style string building; the same "positional comparison" spirit.
-- **Interview follow-up:** "Horizontal vs vertical?" Horizontal (pairwise reduce) never revisits a *whole* string that fully matched, but it can re-check early characters of later strings. Vertical stops at the first disagreement — which is the entire prefix, so it does minimal work when the prefix is short. At $L \le 200$ the difference is noise; state both, implement vertical.
+- **Sorting-based approach:** Sorting the array lexicographically guarantees that the longest common prefix of all strings equals the longest common prefix of the first and last strings. This runs in $O(nL \log n)$ time.
+- **Trie approach** ([`src/main/kotlin/trie/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/trie/)): Inserting all strings into a trie reduces the problem to walking from the root while each node has exactly one child and does not mark the end of a word.
+- **Merge Strings Alternately** ([`src/main/kotlin/string/MergeStringAlternatively.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/MergeStringAlternatively.kt)): uses the same index-aligned traversal across multiple strings.
+- **Interview follow-up:** "How do horizontal and vertical scans compare?" A horizontal scan performs pairwise prefix reduction and can re-examine long prefixes before reaching a short string at the end of the array. A vertical scan stops at the first mismatching column, minimizing work when the common prefix is short. Both share the same $O(n \cdot L)$ worst-case bound.

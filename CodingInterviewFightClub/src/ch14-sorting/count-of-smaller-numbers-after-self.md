@@ -5,9 +5,9 @@
 
 ## The Problem
 
-For each `nums[i]`, count how many later elements are **strictly smaller**.
+Given an integer array `nums`, compute for each index `i` the count of elements to the right of `i` ($j > i$) that are **strictly smaller** than `nums[i]`.
 
-- Constraints: $1 \le n \le 10^5$; values fit in `Int`.
+- Constraints: $1 \le n \le 10^5$; values fit in 32-bit signed integers (`Int`).
 
 ## Examples
 
@@ -16,30 +16,47 @@ Input:  nums = [5,2,6,1]   -> Output: [2,1,1,0]
 Input:  nums = [-1,-1]     -> Output: [0,0]
 ```
 
-## Intuition — scan right-to-left; the Fenwick counts *seen* values
+<figure>
+<img src="../figures/ch14_count_of_smaller_numbers_after_self.svg" alt="Count Of Smaller Numbers After Self diagram"/>
+</figure>
 
-Process `nums` from the right. When visiting `nums[i]`, every already-seen (right-of-i) smaller value is `query(rank - 1)` — a Fenwick **prefix sum over value-ranks**:
+## Intuition: Right-to-Left Traversal with a Rank-Indexed Fenwick Tree
 
-```
-1. Coordinate-compress values to ranks (1..k)     # the map key, since values can be huge/negative
-2. bit = FenwickTree(k)
-3. for i in lastIndex downTo 0:
-       r = rankMap[nums[i]]
-       res[i] = bit.query(r - 1)    # how many seen ranks are < r
-       bit.update(r, 1)             # now nums[i] is seen
-```
+Scanning every suffix `j > i` with nested loops takes $O(n^2)$ time because each position `i` re-scans elements to its right from scratch. To break the quadratic barrier, we need a dynamic frequency structure that answers "how many elements to the right of `i` are strictly smaller than `nums[i]`?" in $O(\log n)$ time.
 
-**Why right-to-left?** The answer for `i` only depends on *later* elements — scanning backward makes "later" = "already inserted into the BIT". The [6.x](../ch06-graphs/pattern-primer.md) "process in the direction that makes the query trivially answerable" lesson.
+Three structural invariants combine to achieve $O(n \log n)$ time:
+1. **Right-to-left sweep:** Processing indices from `n - 1` down to `0` guarantees that when visiting index `i`, the auxiliary frequency structure contains **exact membership of the suffix** `nums[i + 1..n - 1]`, with zero elements from the prefix `nums[0..i]`.
+2. **Coordinate compression (rank transform):** Input values may be negative or span $[-10^9, 10^9]$, whereas a Fenwick tree ([14.8](segment-tree-and-fenwick.md)) requires dense 1-based indices in $[1, k]$. Mapping each unique sorted value to its 1-based rank $r \in [1, k]$ ($k \le n$) preserves strict ordering while bounding the tree size to $O(n)$ (as in [10.12](../ch10-hash-tables/rank-transform-of-an-array.md)).
+3. **Prefix query at `r - 1`:** Querying `bit.query(r - 1)` sums frequencies over all seen ranks in $[1, r - 1]$, counting strictly smaller elements to the right in $O(\log n)$ time before inserting `r` via `bit.update(r, 1)`.
 
-**Why coordinate compression?** The Fenwick's indices must be 1..k, but values span `Int`. Ranking (`rankMap[num]` = 1-based position in the sorted unique values, the [10.12](../ch10-hash-tables/rank-transform-of-an-array.md) trick) maps any value into a dense index.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why `query(r - 1)`?** Strictly smaller = ranks below `r` — the prefix sum excludes the value itself (ties don't count). The BIT's prefix-sum operation is exactly "how many seen values are ≤ this rank".
+Sweeping right to left turns the spatial constraint "$j > i$" into the temporal invariant "already inserted into the Fenwick tree." Coordinate compression maps arbitrary integer values onto 1-based ranks `[1..k]`, reducing each element's answer to one prefix sum `query(r - 1)` and one point increment `update(r, 1)`.
 
-## Approach 1 — Nested loops (O(n²))
+</div>
 
-For each i, scan j > i counting smaller: correct, quadratic.
+For `nums = [5, 2, 6, 1]`, sorted unique values `[1, 2, 5, 6]` map to ranks `{1: 1, 2: 2, 5: 3, 6: 4}`:
 
-## Approach 2 — Fenwick with compression (the repo's version, optimal)
+| Step | Index `i` | `nums[i]` | Rank `r` | Seen Ranks Before Step | `query(r - 1)` | Action | `res[i]` |
+|------|-----------|-----------|----------|------------------------|----------------|--------|----------|
+| `1` | `3` | `1` | `1` | `{}` | `query(0) = 0` | `update(1, +1)` | `0` |
+| `2` | `2` | `6` | `4` | `{1}` | `query(3) = 1` | `update(4, +1)` | `1` |
+| `3` | `1` | `2` | `2` | `{1, 4}` | `query(1) = 1` | `update(2, +1)` | `1` |
+| `4` | `0` | `5` | `3` | `{1, 2, 4}` | `query(2) = 2` | `update(3, +1)` | `2` |
+
+<div class="callout warn">
+<span class="label">Strict inequality and 1-based rank boundary</span>
+
+Always query `bit.query(r - 1)` rather than `bit.query(r)`: querying `r` would include duplicate occurrences of `nums[i]` already seen to the right (returning `[1, 0]` instead of `[0, 0]` on `[-1, -1]`). Because ranks start at `1`, `r - 1` is always non-negative (`0` when `r == 1`), and `bit.query(0)` terminates immediately returning `0`.
+
+</div>
+
+## Approach 1: Nested Loops ($O(n^2)$)
+
+For each index `i`, scanning all indices $j > i$ and incrementing a counter whenever `nums[j] < nums[i]` is straightforward and correct, but its $O(n^2)$ running time exceeds time limits for $n = 10^5$.
+
+## Approach 2: Coordinate Compression with Fenwick Tree (Repository Version, Optimal)
 
 ```kotlin
 class CountOfSmallerNumberAfterSelf {
@@ -237,7 +254,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [5,2,6,1]`.
 
@@ -252,25 +269,25 @@ i=0 (5): r=3.  query(2): tree[2] = 2.  res[0]=2.  update(3,1): tree[3]=1
 Output: [2,1,1,0] ✓
 ```
 
-The right-to-left scan is the whole story: at `6`, the BIT already holds `{1}` (from the right side) — `query(3)` counts ranks < 4 → 1. At `5`, the BIT holds `{1,2,6}` — `query(2)` counts ranks < 3 → 2. Each `update(r, 1)` inserts the just-processed value for the next (more-left) positions. Ties: `[-1,-1]` → rank 1 for both; `query(0) = 0` each → `[0,0]` ✓.
+During the reverse scan, when visiting `6` at index $2$, the BIT already contains `{1}`, so `query(3)` counts seen ranks strictly below $4$ and returns $1$. When visiting `5` at index $0$, the BIT holds `{1, 2, 6}`, so `query(2)` counts seen ranks strictly below $3$ and returns $2$. Each subsequent `update(r, 1)` records the current element for all positions further left. For duplicate inputs such as `[-1, -1]`, both elements map to rank $1$, so `query(0)` yields $0$ at both positions, returning `[0, 0]`.
 
 ## Complexity
 
-**Time.** O(log n) per element:
+**Time.** Sorting for compression requires $O(n \log n)$, and each of the $n$ elements performs one prefix query and one point update in $O(\log n)$:
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** Compression + BIT:
+**Space.** Storing the rank map, Fenwick array, and result array requires linear space:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Segment Tree & Fenwick** ([14.8](segment-tree-and-fenwick.md)) — the engine page.
-- **Rank Transform** ([10.12](../ch10-hash-tables/rank-transform-of-an-array.md)) — the compression step standalone.
-- **Merge Sort** ([14.1](merge-sort.md)) — the divide-and-conquer twin (count during merge).
-- **Interview follow-up:** "Why is this O(n log n) and not O(n log V)?" The compression bounds the BIT to `k ≤ n` indices — the log is over *distinct values*, not the value range. Without compression, `nums[i]` up to 10⁹ would need a 10⁹-sized tree; the rank map is what makes it feasible.
+- **Segment Tree and Fenwick Tree** ([14.8](segment-tree-and-fenwick.md)): Presents the underlying Binary Indexed Tree and Segment Tree structures in detail.
+- **Rank Transform of an Array** ([10.12](../ch10-hash-tables/rank-transform-of-an-array.md)): Isolates the coordinate-compression step as a standalone problem.
+- **Merge Sort** ([14.1](merge-sort.md)): Provides an alternative divide-and-conquer solution that counts right-side smaller elements while merging sorted halves.
+- **Follow-up question:** *Why is the complexity $O(n \log n)$ rather than $O(n \log V)$, where $V$ is the value range?* Coordinate compression restricts the Fenwick tree to $k \le n$ indices, so the logarithmic factor depends on the number of distinct input elements rather than the magnitude of the integer domain. Without compression, input values up to $10^9$ would demand an infeasible $10^9$-element array.

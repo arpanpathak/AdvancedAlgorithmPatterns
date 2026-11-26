@@ -1,13 +1,13 @@
 # 10.1 Two Sum
 
-> **Source:** the repo's sibling is [`src/main/kotlin/array/twopointer/TwoSum_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/twopointer/TwoSum_II.kt) (the *sorted* variant, covered as [3.1](../ch03-arrays/two-sum-ii.md)); this page is the classic *unsorted* hash-map version.
+> **Source:** The sorted two-pointer variant appears in [`src/main/kotlin/array/twopointer/TwoSum_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/twopointer/TwoSum_II.kt) (covered in [3.1](../ch03-arrays/two-sum-ii.md)); this page addresses the unsorted hash-map version.
 > **Pattern:** complement lookup · **Core page**
 
 ## The Problem
 
-Given an array of integers `nums` and a target `target`, return the **indices** of the two numbers that add up to `target`. Exactly one solution exists; you may not use the same element twice.
+Given an array of integers `nums` and an integer `target`, return the **indices** of the two elements that sum to `target`. Exactly one solution exists, and the same element may not be used twice.
 
-- Constraints: $2 \le n \le 10^4$; $-10^9 \le nums[i], target \le 10^9$.
+- Constraints: $2 \le n \le 10^4$; $-10^9 \le \text{nums}[i], \text{target} \le 10^9$.
 
 ## Examples
 
@@ -16,25 +16,53 @@ Input:  nums = [2,7,11,15], target = 9
 Output: [0,1]        (2 + 7 = 9)
 
 Input:  nums = [3,2,4], target = 6
-Output: [1,2]        (2 + 4, NOT [0,0] — can't reuse the same 3)
+Output: [1,2]        (2 + 4, not [0,0] because index 0 cannot be reused)
 ```
 
-## Intuition — "does my complement exist already?"
+<figure>
+<img src="../figures/ch10_two_sum.svg" alt="Two Sum diagram"/>
+</figure>
 
-For each element `x`, the partner it needs is `target - x`. The naive way finds that partner by scanning the rest of the array — $O(n^2)$. The hash-map move: **remember every value you've already seen, keyed by value, mapped to its index.** Then for each `x`, one lookup answers "have I already passed my complement?":
+## Intuition: One-Pass Complement Lookup
 
-- if `target - x` is in the map → the pair is `(map[target - x], current)` — done;
-- otherwise, store `x -> i` and move on.
+Testing every unordered pair of indices $(j, i)$ with $j < i$ performs $\Theta(n^2)$ comparisons. Sorting the array to apply a two-pointer scan lowers the runtime to $O(n \log n)$, yet reorders elements and discards their original positions unless auxiliary `(value, originalIndex)` tuples are allocated, still falling short of linear time.
 
-**Why does "already seen" suffice?** Every pair consists of a *later* element and an *earlier* one. When the later element is processed, its complement is already in the map — so every pair is found exactly when its second element is visited. No need to look ahead.
+Every valid solution consists of two distinct indices $j < i$ satisfying $\text{nums}[j] + \text{nums}[i] = \text{target}$, or equivalently $\text{nums}[j] = \text{target} - \text{nums}[i]$. Maintaining a hash map `seen` that maps each previously visited value at indices $0 \dots i - 1$ to its index reduces the search for the partner of `nums[i]` to a single $O(1)$ expected-time lookup:
 
-**Why this beats sorting + two pointers here?** Sorting destroys the original indices (the answer needs them). [3.1](../ch03-arrays/two-sum-ii.md) works only when the input is *already sorted*. The map version works on unsorted input and returns original indices — which is why it's the answer for the classic statement of this problem.
+- If `target - x` is present in `seen`, the answer is `(seen[target - x], i)`.
+- Otherwise, record `x -> i` and advance to the next index.
 
-## Approach 1 — Nested loops (too slow)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-For each pair, check the sum: $O(n^2)$ time, $O(1)$ space. The first thing to reject.
+Each valid pair has an earlier index $j$ and a later index $i$ ($j < i$). By storing every element from $0 \dots i - 1$ in `seen` (`value -> index`), the scan discovers the unique partner `nums[j] = target - nums[i]` in $O(1)$ expected time upon reaching $i$, eliminating both nested loops and sorting.
 
-## Approach 2 — One-pass complement lookup (optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Self-pairing prevention</span>
+
+Querying `seen` for `target - nums[i]` must precede inserting `nums[i] -> i`. Inserting first allows any element satisfying $2 \cdot \text{nums}[i] = \text{target}$ (such as `nums[0] = 3` when `target = 6`) to match itself and return the invalid pair `[i, i]`.
+
+</div>
+
+Tracing `nums = [3, 2, 4]` with `target = 6` demonstrates how lookup-before-insert avoids `[0, 0]` and locates `[1, 2]`:
+
+| Index $i$ | `nums[i]` | `complement = target - nums[i]` | `complement` in `seen`? | Action / `seen` (after step) |
+| :--- | :--- | :--- | :--- | :--- |
+| `0` | `3` | `3` | No | Insert `3 -> 0`; `seen = {3: 0}` |
+| `1` | `2` | `4` | No | Insert `2 -> 1`; `seen = {3: 0, 2: 1}` |
+| `2` | `4` | `2` | Yes (`j = 1`) | Return `[1, 2]` |
+
+**Why checking previously visited elements suffices.** Every valid pair consists of an earlier index $j$ and a later index $i$ ($j < i$). When the scan reaches index $i$, `nums[j]` has already been inserted into the map, so every valid pair is detected upon visiting its second element without looking ahead.
+
+**Why a hash map is preferred over sorting and two pointers.** Sorting permutes the array and discards the original indices required in the output. The two-pointer approach in [3.1](../ch03-arrays/two-sum-ii.md) applies when the input is already sorted. For unsorted input where original indices must be returned, the hash map preserves positions in $O(n)$ time.
+
+## Approach 1: Nested Loops ($O(n^2)$)
+
+Inspect every pair $(i, j)$ with $i < j$ and test whether `nums[i] + nums[j] == target`. This method uses $O(1)$ auxiliary space, but requires $O(n^2)$ time.
+
+## Approach 2: One-Pass Complement Lookup (Optimal)
 
 ```kotlin
 /**
@@ -129,7 +157,7 @@ impl Solution {
     /// @param target desired sum
     /// @return       indices of the two elements summing to target
     pub fn two_sum(nums: Vec<i32>, target: i32) -> Vec<i32> {
-        let mut seen: HashMap<i32, usize> = HashMap::new();   // value -> index
+        let mut seen = HashMap::with_capacity(nums.len());   // value -> index
 
         for (i, &num) in nums.iter().enumerate() {
             let complement = target - num;
@@ -143,7 +171,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [3,2,4]`, `target = 6`.
 
@@ -154,25 +182,25 @@ i=1 (2): complement = 4.       4 in seen? no.  store 2 -> 1.  seen={3:0, 2:1}
 i=2 (4): complement = 2.       2 in seen? YES at index 1 -> return [1,2] ✓
 ```
 
-The trap this exposes: the *element itself* is not the partner — `3 + 3` would need the same index twice, which the "store after checking" order forbids. Checking the complement *before* storing the current value is what prevents `[0,0]`.
+Checking `seen` *before* inserting `nums[i]` prevents an element from pairing with itself: at `i = 0`, `3 + 3 = 6`, but index `0` is not yet in `seen`, which rules out the invalid pair `[0, 0]`.
 
 ## Complexity
 
-**Time.** One pass, $O(1)$ map ops per element:
+**Time.** One pass with $O(1)$ expected hash-map operations per element:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** At most one entry per distinct value:
+**Space.** At most one entry per distinct element:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Two Sum II (Sorted)** ([3.1](../ch03-arrays/two-sum-ii.md), repo `array/twopointer/TwoSum_II.kt`) — sorted input: two pointers, $O(1)$ space. Choosing between the two pages *based on whether the input is sorted* is the one-sentence interview answer.
-- **Three Sum** ([3.2](../ch03-arrays/three-sum.md)) — sort + two pointers on the *pair* sum; the map-based "complement of the complement" for k-sums explodes combinatorially, which is why the sorted version wins there.
-- **Contains Duplicate II** ([10.2](contains-duplicate-ii.md)) — the same map, but the *distance* becomes the question instead of the pair itself.
-- **Interview follow-up:** "Why not sort and binary search?" Sorting reorders the array, losing the original indices the answer must return — and $O(n)$ with a map beats $O(n \log n)$ with a sort anyway. The map is both faster *and* preserves position.
+- **Two Sum II (Sorted)** ([3.1](../ch03-arrays/two-sum-ii.md), `array/twopointer/TwoSum_II.kt`): sorted input allows two pointers in $O(1)$ auxiliary space. Selecting between two pointers and a hash map depends directly on whether the input is sorted.
+- **Three Sum** ([3.2](../ch03-arrays/three-sum.md)): sorts the array and applies two pointers to find the inner pair, simplifying duplicate elimination for $k$-sum generalizations.
+- **Contains Duplicate II** ([10.2](contains-duplicate-ii.md)): uses the same `value -> index` map to test index distance rather than target sum.
+- **Interview follow-up:** "Why avoid sorting and binary search?" Sorting reorders elements and requires extra bookkeeping to recover original indices, while still taking $O(n \log n)$ time. The hash map preserves original indices directly and achieves $O(n)$ expected time.

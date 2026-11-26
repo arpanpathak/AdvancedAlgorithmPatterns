@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Implement `pow(x, n)` computing `xⁿ` — in **O(log n) time** (n can be negative; `Int.MIN_VALUE` overflows `-n`).
+Implement `pow(x, n)` to compute $x^n$ in **$O(\log |n|)$ time**, handling negative exponents and 32-bit signed integer boundary cases (including `n = Int.MIN_VALUE`, where `-n` overflows a 32-bit signed integer).
 
-- Constraints: $-2^{31} \le n \le 2^{31}-1$; x is a double.
+- Constraints: $-2^{31} \le n \le 2^{31}-1$; $x$ is a 64-bit floating-point number.
 
 ## Examples
 
@@ -17,15 +17,54 @@ Input:  x = 2.1, n = 3    -> Output: 9.26100
 Input:  x = 2.0, n = -2   -> Output: 0.25
 ```
 
-## Intuition — halve the exponent, square the base: the [16.0](pattern-primer.md) identity
+<figure>
+<img src="../figures/ch16_pow_x_n.svg" alt="Pow(x, n) diagram"/>
+</figure>
 
-The exponent's binary representation tells the story: `x¹⁰ = x⁸ · x²` — exactly the bits of 10 (`1010`). **Binary exponentiation** squares the base and halves the exponent, multiplying in the base whenever the exponent is odd:
+## Intuition: Binary Exponentiation
+
+### Why the Baseline Fails
+
+Multiplying `result` by `x` in a linear loop $|n|$ times requires $\Theta(|n|)$ floating-point multiplications. When $n = 2^{31} - 1$ (over two billion), the linear baseline performs billions of sequential multiplications and times out.
+
+### The Mathematical Invariant
+
+Writing a non-negative exponent $n$ in binary as $n = \sum_{k=0}^{m} b_k 2^k$ (with $b_k \in \{0, 1\}$) decomposes $x^n$ into a product of at most $\lfloor \log_2 n \rfloor + 1$ repeated squares of $x$:
 
 $$
-x^n = \begin{cases} (x^{n/2})^2 & n \text{ even} \\ x \cdot (x^{n/2})^2 & n \text{ odd} \end{cases}
+x^n \;=\; \prod_{k : b_k = 1} x^{2^k}, \qquad x^n = \begin{cases} (x^{n/2})^2 & n \text{ even} \\ x \cdot (x^{n/2})^2 & n \text{ odd} \end{cases}
 $$
 
-The repo ships both spellings — recursive and iterative — in one file:
+Iterative **binary exponentiation** (exponentiation by squaring) maintains the loop invariant $\text{result} \cdot \text{base}^{\text{exp}} = x^{|n|}$. In each step, if `exp` is odd (meaning bit $k$ of the original exponent is 1), `result` is multiplied by `base` ($x^{2^k}$); afterward, `base` is squared to $x^{2^{k+1}}$ and `exp` is halved. When `exp` reaches 0, $\text{base}^0 = 1$, so `result` equals the exact power $x^{|n|}$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Each iteration halves the exponent and squares the base, preserving the invariant $\text{result} \cdot \text{base}^{\text{exp}} = x^n$. Because a 32-bit exponent has at most 31 magnitude bits, the loop completes in at most 32 iterations regardless of how large $|n|$ is.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+When `n == Int.MIN_VALUE` ($-2^{31}$), negating `n` in 32-bit signed arithmetic overflows back to $-2^{31}$ because $+2^{31}$ exceeds `Int.MAX_VALUE` ($2^{31} - 1$). Widening `n` to a 64-bit signed integer (`Long` / `i64` / `long long`) *before* testing `exponent < 0` and negating prevents infinite recursion or silent wraparound.
+
+</div>
+
+### Intermediate State Progression (`x = 2.0`, `n = 10`, binary `1010`)
+
+| Bit (`k`) | `exp` (binary) | `exp % 2` | `base` ($x^{2^k}$) | Action | Updated `result` | Invariant ($\text{result} \cdot \text{base}^{\text{exp}}$) |
+|-----------|----------------|-----------|--------------------|--------|------------------|------------------------------------------------------------|
+| 0 | `10` (`1010`) | `0` (even) | `2.0` ($2^1$) | Square `base`, halve `exp` | `1.0` | $1 \cdot 4^5 = 1024$ |
+| 1 | `5` (`101`) | `1` (odd) | `4.0` ($2^2$) | `result *= 4.0`, square `base`, halve `exp` | `4.0` | $4 \cdot 16^2 = 1024$ |
+| 2 | `2` (`10`) | `0` (even) | `16.0` ($2^4$) | Square `base`, halve `exp` | `4.0` | $4 \cdot 256^1 = 1024$ |
+| 3 | `1` (`1`) | `1` (odd) | `256.0` ($2^8$) | `result *= 256.0`, square `base`, halve `exp` | `1024.0` | $1024 \cdot 65536^0 = 1024$ |
+
+<figure>
+<img src="../figures/ch16_pow_x_n_trace.svg" alt="Pow(x, n) bit-driven exponentiation by squaring trace"/>
+</figure>
+
+The reference implementation provides both recursive and iterative formulations:
 
 ```kotlin
 class pow {
@@ -58,15 +97,15 @@ class pow {
 }
 ```
 
-**Why `Long` and not `Int`?** `n = Int.MIN_VALUE` makes `-n` overflow back to `Int.MIN_VALUE` — the infinite-loop/1.0 bug. Converting to `Long` first gives `-n` the full 64-bit range. This is the [1.x](../ch01-binary-search/pattern-primer.md)-style overflow hygiene that interviewers check for.
+**Preventing 32-bit overflow with `Long`:** When `n == Int.MIN_VALUE` ($-2^{31}$), negating `n` in 32-bit signed arithmetic overflows back to `Int.MIN_VALUE`, causing incorrect termination or infinite recursion. Widening `n` to 64-bit `Long` before negation avoids overflow, following the same boundary hygiene discussed in [Chapter 1](../ch01-binary-search/pattern-primer.md).
 
-**Why negative exponent = reciprocal?** `x⁻ⁿ = 1/xⁿ` — one inversion handles the whole sign case, then the same binary exponentiation runs.
+**Handling negative exponents:** By the identity $x^{-n} = (1/x)^n$, inverting the base and negating the exponent once reduces negative exponents to the non-negative case.
 
-## Approach 1 — Loop n times (O(n))
+## Approach 1: Linear Multiplication ($O(|n|)$)
 
-`for (i in 1..n) result *= x`: correct, linear — and obviously not what 10⁹ exponents want.
+Multiplying `result` by `x` in a loop $|n|$ times is correct, but it is too slow when $|n|$ approaches $2^{31}$.
 
-## Approach 2 — Binary exponentiation (the repo's version, optimal)
+## Approach 2: Iterative Binary Exponentiation (Optimal)
 
 ```kotlin
 fun myPow(x: Double, n: Int): Double {
@@ -158,12 +197,17 @@ impl Solution {
     pub fn my_pow(x: f64, n: i32) -> f64 {
         let mut base = x;
         let mut exp = n as i64;                // i64: i32::MIN safe
-        if exp < 0 { base = 1.0 / base; exp = -exp; }
+        if exp < 0 {
+            base = 1.0 / base;
+            exp = -exp;
+        }
 
         let mut result = 1.0;
         while exp > 0 {
-            if exp % 2 == 1 { result *= base; }   // this bit is set
-            base *= base;                         // square for the next bit
+            if exp % 2 == 1 {
+                result *= base;                // this bit is set
+            }
+            base *= base;                      // square for the next bit
             exp /= 2;
         }
         result
@@ -171,7 +215,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `x = 2.0`, `n = 10` (binary `1010`).
 
@@ -186,24 +230,24 @@ exp=1  (odd):  result = 4 * 256 = 1024.  base = 65536.  exp = 0
 Output: 1024.0 ✓
 ```
 
-The bit-reading is visible: 10 = 8 + 2, and the result multiplies in the base at exactly the bit-positions set in the exponent (the `4` at the `2²`-bit and `256` at the `2³`-bit → `4 × 256 = 1024`). Negative case: `x=2, n=-2` → base becomes 0.5, exp 2 → `0.5² = 0.25` ✓.
+The bit decomposition is directly visible: $10 = 8 + 2$, and `result` incorporates `base` at the set bit positions ($4 = 2^2$ and $256 = 2^8$), yielding $4 \times 256 = 1024$. For the negative case $x = 2.0, n = -2$, inverting the base gives $0.5$ and $\text{exp} = 2$, producing $0.5^2 = 0.25$.
 
 ## Complexity
 
-**Time.** Halving the exponent each step:
+**Time.** Halving the exponent on each iteration yields logarithmic time:
 
 $$
-T(n) = O(\log n)
+T(n) = O(\log |n|)
 $$
 
-**Space.** A few scalars:
+**Space.** Constant scalar state for the iterative version:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Reverse Bits** ([16.2](reverse-bits.md)) — the same bit-by-bit machine, reading bits instead of exponents.
-- **Matrix Exponentiation** — the linear-recurrence upgrade: the same halving, with matrix multiplication as `base *= base` (Fibonacci in O(log n)).
-- **Interview follow-up:** "Why does the iterative version need `exp % 2 == 1` before squaring?" Each iteration processes one bit of the exponent, least-significant first: `result` absorbs the base iff that bit is 1; then the base squares to represent the *next* bit's place value. The order (check bit, square, halve) is the whole algorithm — swap the square and the check and you get `x^(n/2)` instead of `x^n`.
+- **Reverse Bits** ([16.2](reverse-bits.md)): Processes an integer bit by bit using the same shift-and-inspect loop structure.
+- **Matrix Exponentiation:** Applies identical exponentiation by squaring to square matrices, computing $n$-th terms of linear recurrences (such as Fibonacci numbers) in $O(\log n)$ matrix multiplications.
+- **Interview follow-up:** "Why must the iterative algorithm check `exp % 2 == 1` before squaring `base`?" Each iteration corresponds to a specific bit $k$ of the exponent, where `base` holds $x^{2^k}$. Testing the parity first multiplies `result` by $x^{2^k}$ if bit $k$ is set, and squaring afterward prepares $x^{2^{k+1}}$ for the next bit. Reversing those two statements would multiply by $x^{2^{k+1}}$ instead of $x^{2^k}$, computing $x^{2n}$ rather than $x^n$.

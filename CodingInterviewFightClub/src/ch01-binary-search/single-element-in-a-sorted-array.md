@@ -1,13 +1,13 @@
 # 1.19 Single Element In A Sorted Array
 
 > **Source:** [`src/main/kotlin/binarysearch/SingleElementInASortedArray.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/binarysearch/SingleElementInASortedArray.kt)
-> **Pattern:** parity-based search · **Gym page**
+> **Pattern:** parity-based search · **Practice page**
 
 ## The Problem
 
-You are given a **sorted** array where every element appears **exactly twice**, except one element that appears **exactly once**. Find that single element. Must run in $O(\log n)$ and use $O(1)$ space.
+Given a **sorted** array in which every element appears **exactly twice** except for one element that appears **exactly once**, determine the value of that single element. The solution must run in $O(\log n)$ time and $O(1)$ auxiliary space.
 
-- Constraints: $1 \le n \le 10^5$, `n` is odd.
+- Constraints: $1 \le n \le 10^5$, and `n` is odd.
 
 ## Examples
 
@@ -19,9 +19,15 @@ Input:  nums = [3, 3, 7, 7, 10, 11, 11]
 Output: 10
 ```
 
-## Intuition — pairs line up, until they don't
+<figure>
+<img src="../figures/ch01_single_element_in_a_sorted_array.svg" alt="Single Element In A Sorted Array diagram"/>
+</figure>
 
-Before the single element, the array reads as **perfect pairs** starting at even indices:
+## Intuition: Index Parity Shift
+
+A bitwise XOR scan cancels every duplicate pair ($x \oplus x = 0$) in $O(n)$ time and $O(1)$ space, but it ignores the sorted order and cannot break the linear barrier. Achieving $O(\log n)$ time requires finding a monotone structural property that changes exactly once at the lone element.
+
+Prior to the single element, every duplicate pair occupies an `(even, odd)` index pair `(2i, 2i + 1)`:
 
 ```
 index:  0  1  2  3  4  5  6  7  8
@@ -31,7 +37,7 @@ nums:   1  1  2  3  3  4  4  8  8
         first pair that is BROKEN = (index 2, 3) -> the lone element is at index 2
 ```
 
-After the single element, every pair starts at an **odd** index:
+Inserting the single element shifts every subsequent index by one, so every duplicate pair after the single element occupies an `(odd, even)` index pair `(2i + 1, 2i + 2)`:
 
 ```
 index:  0  1  2  3  4  5  6
@@ -39,24 +45,39 @@ nums:   3  3  7  7  10 11 11
                     └──┘  └──┘        (pairs after the lone 10 at index 4)
 ```
 
-So the invariant is: **for every index `i` strictly before the lone element, `nums[2i] == nums[2i+1]`; at and after it, the pair structure is shifted by one.** We can test the "healthy pair" property at any even position `e`:
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-$$
-P(e) = (nums[e] == nums[e+1])
-$$
+Restricting the midpoint to even indices (<code>if (mid % 2 == 1) mid--</code>) creates a strictly anti-monotone predicate <code>P(e) = (nums[e] == nums[e + 1])</code>. Before the unique element, every even index matches its right neighbor (<code>true</code>); at and after the unique element, every even index mismatches its right neighbor (<code>false</code>). Template A locates the first broken even index in <code>O(log n)</code> time.
 
-$P$ is `true` before the single element and `false` from the single element onward — **monotone**! Find the first `false` (Template A), and the answer is `nums[firstFalse * 2]`... more concretely, with the classic trick: force `mid` to be **even**, then:
+</div>
 
-- if `nums[mid] == nums[mid + 1]` → pairs intact at `mid` → lone element is to the **right** → `low = mid + 2`,
-- else → the lone element is at `mid` or to its **left** → `high = mid`.
+Because the unique element must sit at an even index (an even number of paired elements precede it), snapping `mid` down to an even index ensures that `mid` and `mid + 1` always test a candidate pair boundary:
 
-Forcing `mid` even (`if (mid % 2 == 1) mid--`) guarantees we only ever compare the *first* member of a potential pair with its partner. The loop converges to the lone element's position.
+- If `nums[mid] == nums[mid + 1]`, the pair `(mid, mid + 1)` is intact, so the single element lies strictly to the right (`low = mid + 2`).
+- Otherwise, the parity shift occurred at or before `mid`, so the single element lies at `mid` or to the left (`high = mid`).
 
-## Approach 1 — XOR everything
+The table below traces the even-aligned parity search on `nums = [1, 1, 2, 3, 3, 4, 4, 8, 8]`:
 
-`XOR` of all elements: paired values cancel ($x \oplus x = 0$), leaving the lone value. $O(n)$ time, $O(1)$ space. Correct — and the *fastest constant* — but it doesn't use the sorted structure, so the $O(\log n)$ requirement fails.
+| Step | `low` | `high` | Raw `mid` | Even `mid` | `(nums[mid], nums[mid + 1])` | Pair status | Update |
+|---|---|---|---|---|---|---|---|
+| 1 | `0` | `8` | `4` | `4` | `(3, 4)` | Broken (shifted) | `high = 4` |
+| 2 | `0` | `4` | `2` | `2` | `(2, 3)` | Broken (shifted) | `high = 2` |
+| 3 | `0` | `2` | `1` | `0` | `(1, 1)` | Intact | `low = 2` |
+| Done | `2` | `2` | `-` | `-` | `low == high == 2` | Converged | return `nums[2] = 2` |
 
-## Approach 2 — Parity binary search (optimal)
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Both <code>low</code> and <code>high</code> remain even throughout the loop: <code>low</code> starts at <code>0</code> and advances by <code>mid + 2</code> (even), while <code>high</code> starts at <code>n - 1</code> (even because <code>n</code> is odd) and contracts to even <code>mid</code>. Consequently, whenever <code>low &lt; high</code>, we have <code>mid &lt;= high - 2</code>, which guarantees <code>mid + 1 &lt; n</code> and prevents out-of-bounds reads on <code>nums[mid + 1]</code> without extra guards.
+
+</div>
+
+## Approach 1: Bitwise XOR Scan
+
+Computing the bitwise `XOR` of all elements cancels every duplicate pair ($x \oplus x = 0$), leaving the unique value in $O(n)$ time and $O(1)$ space. While this approach has a low constant factor and does not require sorted input, it ignores the sorted order and therefore fails the $O(\log n)$ time requirement.
+
+## Approach 2: Parity Binary Search (Optimal)
 
 ```kotlin
 /**
@@ -168,7 +189,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1, 1, 2, 3, 3, 4, 4, 8, 8]`
 
@@ -179,7 +200,7 @@ low=0  high=2  mid=1  odd -> mid=0 -> compare nums[0]=1 vs nums[1]=1 -> 1 == 1 I
 low=2  high=2  -> return nums[2] = 2 ✓
 ```
 
-Every broken pair tells us the lone element is at `mid` or to its left; every intact pair pushes us right. The parity trick (`mid--` when odd) means we *always* compare the left member of a pair with its partner — without it, comparing `nums[odd]` with `nums[odd+1]` would be comparing *across* a boundary (two different pairs), and the test would be meaningless.
+Each broken pair indicates that the unique element lies at `mid` or to its left; each intact pair advances the lower bound past the pair. Decrementing `mid` when odd guarantees that the comparison evaluates an even index against its partner rather than comparing across adjacent pairs.
 
 **Input:** `nums = [3, 3, 7, 7, 10, 11, 11]`
 
@@ -191,7 +212,7 @@ low=4  high=4  -> return nums[4] = 10 ✓
 
 ## Complexity
 
-**Time.** Each iteration halves the range; the parity fix is $O(1)$:
+**Time.** Each iteration halves the search interval, and the parity adjustment executes in $O(1)$ time:
 
 $$
 T(n) = O(\log n)
@@ -199,9 +220,9 @@ $$
 
 **Space.** $O(1)$.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Find Minimum In Rotated Sorted Array** ([1.5](find-minimum-in-rotated-sorted-array.md)) — same "monotone property on indices" style; here the property is pair health, there it's "which run am I in".
-- **XOR approach** — always mention it as the constant-time-optimization alternative when the array needn't be sorted; interviewers love hearing both.
-- **Interview follow-up:** "Why must `n` be odd?" Because $n = 2t + 1$: `t` pairs plus the lone element. The parity argument (`mid` even ⇒ pair boundary) relies on it.
-- **Interview follow-up:** "Now values can repeat more than twice (e.g. triples)." The pair-parity argument collapses; you'd need a different predicate (compare against `nums[0]` runs) — a good place to *stop* and say "the structure is gone".
+- **Find Minimum In Rotated Sorted Array** ([1.5](find-minimum-in-rotated-sorted-array.md)): applies a similar monotone index predicate; this problem tests pair alignment, whereas rotated-array search tests partition membership.
+- **Bitwise XOR alternative:** relevant when the input array is unsorted, as it achieves $O(n)$ time and $O(1)$ space without sorting.
+- **Follow-up question:** "Why must `n` be odd?" Because $n = 2t + 1$, consisting of `t` duplicate pairs plus one unique element. The even-index pair alignment relies on this structure.
+- **Follow-up question:** "What changes if values may repeat more than twice (for example, triples)?" The fixed-stride pair-parity invariant no longer holds unless every non-unique element shares the exact same multiplicity $k$ (in which case the stride becomes $k$, aligning `mid` to a multiple of $k$). With arbitrary multiplicities, the monotone parity property disappears.

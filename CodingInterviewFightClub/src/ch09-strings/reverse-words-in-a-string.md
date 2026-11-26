@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a string `s`, return the string with its **words in reverse order** — words are maximal runs of non-space characters, separated by one or more spaces. Remove all leading/trailing/multiple spaces; a single space separates the output words.
+Given a string `s`, return a string containing its words in reverse order. A word is defined as a maximal sequence of non-space characters. The returned string must contain no leading or trailing spaces, and words must be separated by a single space.
 
-- Constraints: $1 \le n \le 10^4$; printable ASCII.
+- Constraints: $1 \le n \le 10^4$; printable ASCII characters.
 
 ## Examples
 
@@ -17,24 +17,57 @@ Input:  s = "  hello world  "        -> Output: "world hello"   (spaces trimmed)
 Input:  s = "a good   example"       -> Output: "example good a"
 ```
 
-## Intuition — reverse the *words*, not the characters
+<figure>
+<img src="../figures/ch09_reverse_words_in_a_string.svg" alt="Reverse Words In A String diagram"/>
+</figure>
 
-Two layers of "reverse" get confused here:
+## Intuition: Reverse Word Order Rather Than Characters
 
-1. Reversing the **characters** of the whole string (`"the sky"` -> `"yks eht"`) — wrong.
-2. Reversing the **order of words** (`"the sky"` -> `"sky the"`) — right.
+### Why Naive Character Reversal and Repeated Prepending Fail
 
-The clean decomposition: **tokenize into words, then reverse the token list**. The repo does exactly this: split on spaces, filter the empty tokens (which is how split represents runs of multiple spaces), then reverse the word list with two pointers (the [swap dance from Chapter 3](../ch03-arrays/index.md)), then join with single spaces.
+Two distinct reversal operations arise in string problems:
 
-**Why filter empty tokens?** `"  hello world  ".split(" ")` in Kotlin yields `["", "", "hello", "world", "", ""]` — the extra spaces become empty strings. Filtering them is what removes the leading/trailing/multiple-space noise in one stroke. (Java's `split(" ")` with regex has different behavior — the repo's `.trim()`-free approach relies on this filtering; the alternative idiom is `split("\\s+")`.)
+1. Reversing all characters across the string (`"the sky"` -> `"yks eht"`), which alters spelling.
+2. Reversing the sequence of word tokens (`"the sky"` -> `"sky the"`), which preserves each word intact.
 
-**Why two-pointer reverse instead of `reversed()`?** Either works; the two-pointer swap is the *explicit* version of the same idea and matches the "reverse array in place" lesson from Chapter 3. It also works on lists in any language.
+Reversing the full character sequence alone fails because each word becomes spelled backward. Conversely, scanning words from left to right and prepending each word onto an immutable output string (`result = word + " " + result`) copies all previously accumulated characters on every word. On an input with $\Theta(n)$ single-character words, repeated string concatenation degrades time complexity to $O(n^2)$.
 
-## Approach 1 — Character-level two passes (in-place flavor)
+### Token-Sequence Partition Invariant
 
-Reverse the whole string, then reverse each word individually: $O(n)$ time, $O(1)$ extra space. The classic C-style solution — elegant, but fiddly with spaces. The split version below trades a little memory for clarity.
+Every valid input string partitions uniquely into alternating runs of spaces and maximal non-space substrings (words) $w_0, w_1, \dots, w_{k-1}$. The required output is the exact reversed sequence $w_{k-1}, w_{k-2}, \dots, w_0$ joined by single spaces, with all leading, trailing, and repeated internal spaces eliminated. Tokenizing `s` into its $k$ non-empty words, reversing the list with two converging pointers (as in the in-place array reversal from [Chapter 3](../ch03-arrays/index.md)), and joining once with `" "` guarantees $O(n)$ total work.
 
-## Approach 2 — Split, reverse, join (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Decoupling whitespace normalization (extracting $w_0, \dots, w_{k-1}$) from order reversal reduces the problem to $\lfloor k / 2 \rfloor$ pointer swaps followed by a single linear join, avoiding quadratic string concatenation.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Pitfall</span>
+
+Splitting on a literal single space (`s.split(" ")`) emits empty strings for every leading space, trailing space, and adjacent pair of spaces inside a multi-space run. Omitting the non-empty filter leaves empty tokens in the list, which reintroduce extra spaces when joined. In Java, `s.trim().split("\\s+")` collapses whitespace runs during tokenization, while Rust uses `split_whitespace()`.
+
+</div>
+
+### Step-by-Step State Progression
+
+Tracing `s = "  a   good  example "` through split, filter, two-pointer reversal, and join:
+
+| Stage | Operation | Intermediate State | Notes |
+| :--- | :--- | :--- | :--- |
+| 1 | `s.split(" ")` | `["", "", "a", "", "", "good", "", "example", ""]` | Literal delimiter emits empty tokens |
+| 2 | `filter { it.isNotEmpty() }` | `["a", "good", "example"]` | `k = 3`, `start = 0`, `end = 2` |
+| 3 | Swap `words[0]` and `words[2]` | `["example", "good", "a"]` | `start = 1`, `end = 1` -> loop ends |
+| 4 | `joinToString(" ")` | `"example good a"` | Single space between adjacent words |
+
+**Why use an explicit two-pointer reversal instead of `reversed()`?** Both produce identical results in linear time. The explicit two-pointer loop demonstrates in-place reversal over a mutable sequence without allocating a second reversed list.
+
+## Approach 1: Two-Pass In-Place Character Reversal
+
+Reversing the entire character buffer and then reversing each individual word achieves $O(n)$ time and $O(1)$ auxiliary space in languages with mutable strings (such as C++). Compressing redundant whitespace in place requires careful index bookkeeping. The token-based approach below trades $O(n)$ auxiliary memory for simpler control flow.
+
+## Approach 2: Split, Reverse, and Join (Optimal)
 
 ```kotlin
 class ReverseWordsInString {
@@ -127,9 +160,9 @@ impl Solution {
 }
 ```
 
-### 4. `ReverseWordsInString.kt` — split, filter, swap
+### Reference Kotlin Variant: `ReverseWordsInString.kt` (Split, Filter, Swap)
 
-[9.6](../ch09-strings/reverse-words-in-a-string.md) documents the two-pointer word reversal; this file is the **split-filter-swap** flavor:
+This section highlights the split-filter-swap structure in [9.6](../ch09-strings/reverse-words-in-a-string.md):
 
 ```kotlin
 class ReverseWordsInString {
@@ -147,12 +180,11 @@ class ReverseWordsInString {
 }
 ```
 
-**What's cool:** `split(" ").filter { it.isNotEmpty() }` handles the multi-space case declaratively (the [9.6](../ch09-strings/reverse-words-in-a-string.md) scanner's whitespace-skip in one filter); the `also`-swap is Kotlin's idiomatic exchange; `joinToString` rebuilds. Different machinery, same O(n).
+**Implementation notes:** The pipeline `split(" ").filter { it.isNotEmpty() }` handles multiple consecutive spaces declaratively, replacing manual whitespace skipping. The `also` scope function performs an idiomatic Kotlin element exchange without a temporary variable, and `joinToString` reconstructs the single-spaced result in $O(n)$ time.
 
+## Dry Run
 
-## Dry run
-
-**Input:** `s = "a good   example"` (three spaces between "good" and "example").
+**Input:** `s = "a good   example"` (three spaces between `"good"` and `"example"`).
 
 ```
 split(" "):  ["a", "good", "", "", "example"]
@@ -162,25 +194,25 @@ two-pointer reverse:
 join with single spaces: "example good a" ✓
 ```
 
-The three spaces became two empty tokens, which the filter dropped — that single `filter { it.isNotEmpty() }` handles both the multiple-space runs and the leading/trailing spaces in `"  hello world  "` (whose split yields `["", "", "hello", "world", "", ""]` → filtered to `["hello","world"]` → `"world hello"`).
+The three consecutive spaces produce two empty tokens, which `filter { it.isNotEmpty() }` removes. The same filter eliminates leading and trailing spaces in `"  hello world  "`, reducing `["", "", "hello", "world", "", ""]` to `["hello", "world"]` and yielding `"world hello"`.
 
 ## Complexity
 
-**Time.** Split, filter, reverse, join — each $O(n)$:
+**Time.** Splitting, filtering, reversing, and joining each traverse the characters or tokens linearly:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The token list:
+**Space.** Storing the list of word tokens and the output string requires linear space:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Reverse Words In A String III** — reverse the *characters within each word* but keep word order: the same split, with each token reversed instead of the list.
-- **In-place character version** — reverse the whole string, then reverse each word: $O(1)$ extra space. Mention it as the memory-optimal alternative when the interviewer bans extra arrays.
-- **Validate IP Address** ([9.7](validate-ip-address.md)) — the same "split into segments" step, used for validation instead of reordering.
-- **Interview follow-up:** "Why does `split(" ")` produce empty strings?" Because `" "` is a literal delimiter: every occurrence splits, so consecutive delimiters yield empty tokens (and leading/trailing ones do too). That behavior is exactly what makes the filter line necessary — and exactly what `split("\\s+")` (regex) or `split_whitespace()` (Rust) fold into a single step.
+- **Reverse Words In A String III:** Reverse the characters within each word while preserving word order by reversing each token individually rather than reversing the token list.
+- **In-place character reversal:** Reverse the full character buffer and then reverse each word in place for $O(1)$ auxiliary space when mutable character arrays are permitted.
+- **Validate IP Address** ([9.7](validate-ip-address.md)): applies delimiter-based splitting to validate fixed-format segments rather than reordering them.
+- **Interview follow-up:** *Why does `split(" ")` emit empty strings?* Because `" "` acts as a literal single-character delimiter, adjacent delimiters and boundary spaces produce empty substrings. Filtering empty tokens resolves this behavior explicitly, whereas `split("\\s+")` in Java or `split_whitespace()` in Rust collapse whitespace runs during tokenization.

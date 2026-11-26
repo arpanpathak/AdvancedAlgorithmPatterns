@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The perimeter of a single island (4-connected 1s in a 0/1 grid).
+Given an $m \times n$ binary grid containing a single 4-directionally connected island of `1`s surrounded by `0`s (water), compute the total perimeter of the island.
 
-- Constraints: m, n ≤ 100; one island.
+- Constraints: $m, n \le 100$; the grid contains exactly one connected island with no internal lakes.
 
 ## Examples
 
@@ -16,9 +16,43 @@ Input:  grid = [[0,1,0,0],[1,1,1,0],[0,1,0,0],[1,1,0,0]]
 Output: 16
 ```
 
-## Intuition — every land cell contributes its exposed sides
+<figure>
+<img src="../figures/ch06_island_perimeter.svg" alt="Island Perimeter diagram"/>
+</figure>
 
-For each 1, add 1 for each side that's out-of-bounds or water:
+## Intuition: Counting Exposed Edges
+
+**Why full graph traversal is unnecessary.** Locating the first land cell and running DFS or BFS across the island computes the correct perimeter, but it requires $O(m \cdot n)$ auxiliary memory for a visited matrix and recursion stack (or queue). Because the grid contains a single island and perimeter is a purely local edge property, graph connectivity bookkeeping adds space overhead without reducing time complexity.
+
+**Structural invariant.** Every land cell $(r, c)$ has four unit-length sides. A side lies on the island's perimeter if and only if the orthogonal neighbor across that side either lies outside the grid boundaries or contains water (`0`). Every internal edge shared by two adjacent land cells has neither side exposed, so summing exposed sides over all land cells evaluates the exact global identity $\text{perimeter} = 4 \cdot |\text{land}| - 2 \cdot |\text{shared edges}|$ in a single row-major scan.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Perimeter decomposes additively across individual land cells: each land cell contributes the number of its four orthogonal directions that face water (`0`) or the grid boundary. A single nested loop computes the exact perimeter in $O(m \cdot n)$ time and $O(1)$ auxiliary space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Dereferencing `grid[r - 1][c]`, `grid[r + 1][c]`, `grid[r][c - 1]`, or `grid[r][c + 1]` without short-circuit boundary guards raises an out-of-bounds error whenever a land cell touches the matrix border. Each directional predicate must test the boundary condition (`r == 0`, `r == m - 1`, `c == 0`, `c == n - 1`) before indexing the neighbor.
+
+</div>
+
+**State progression on `grid = [[0,1,0,0],[1,1,1,0],[0,1,0,0],[1,1,0,0]]`.** The table below records the four directional checks for every land cell encountered in row-major order:
+
+| Land Cell `(r, c)` | Top | Bottom | Left | Right | Exposed Sides | Running `perimeter` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `(0, 1)` | Border (`+1`) | Land (`0`) | Water (`+1`) | Water (`+1`) | `3` | `3` |
+| `(1, 0)` | Water (`+1`) | Water (`+1`) | Border (`+1`) | Land (`0`) | `3` | `6` |
+| `(1, 1)` | Land (`0`) | Land (`0`) | Land (`0`) | Land (`0`) | `0` | `6` |
+| `(1, 2)` | Water (`+1`) | Water (`+1`) | Land (`0`) | Water (`+1`) | `3` | `9` |
+| `(2, 1)` | Land (`0`) | Land (`0`) | Water (`+1`) | Water (`+1`) | `2` | `11` |
+| `(3, 0)` | Water (`+1`) | Border (`+1`) | Border (`+1`) | Land (`0`) | `3` | `14` |
+| `(3, 1)` | Land (`0`) | Border (`+1`) | Land (`0`) | Water (`+1`) | `2` | `16` |
+
+Each land cell (`1`) therefore evaluates its four unit sides directly:
 
 ```kotlin
 if (cell == 1) {
@@ -31,13 +65,13 @@ if (cell == 1) {
 }
 ```
 
-**Why the boundary `||` elvis?** The grid edges have no neighbor — treated as water (exposed). The [3.x](../ch03-arrays/pattern-primer.md) boundary-safe idiom.
+**Short-circuit boundary guards.** Grid borders have no neighbor outside the matrix and are treated as exposed water edges. Checking `r == 0`, `r == m - 1`, `c == 0`, or `c == n - 1` before indexing into `grid` prevents out-of-bounds access using the boundary-safe idiom from [Chapter 3](../ch03-arrays/pattern-primer.md).
 
-## Approach 1 — Perimeter = 4·land − 2·shared (count adjacent pairs)
+## Approach 1: Shared-Edge Subtraction ($4 \cdot \text{land} - 2 \cdot \text{shared}$)
 
-Alternative formula: 4 per cell, subtract 2 for each shared edge: same O(mn).
+Alternatively, add $4$ for each land cell and subtract $2$ for every pair of orthogonally adjacent land cells (for example, by checking only the top and left neighbors during a row-major scan). This yields the same $O(m \cdot n)$ time and $O(1)$ auxiliary space complexity.
 
-## Approach 2 — Exposed-edge count (the repo's version, optimal)
+## Approach 2: Direct Exposed-Edge Count (Optimal)
 
 ```kotlin
 class IslandPerimeter {
@@ -162,36 +196,36 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the 4×4 example.
+**Input:** `grid = [[0,1,0,0],[1,1,1,0],[0,1,0,0],[1,1,0,0]]`.
 
 ```
-(0,1): top: r==0 ✓.  left: grid[0][0]=0 ✓.  right: grid[0][2]=0 ✓.  bottom: grid[1][1]=1 ✗.  -> +3
-(1,0): top 0 ✓.  left r==... c==0 ✓.  bottom 1 ✗.  right 1 ✗.  -> +2
-(1,1): top 1 ✗.  left 1 ✗.  right 1 ✗.  bottom 1 ✗.  -> +0
-(1,2): top 0 ✓.  bottom 1 ✗.  left 1 ✗.  right 0 ✓.  -> +2
-(2,1): top 1 ✗.  bottom 1 ✗.  left 0 ✓.  right 0 ✓.  -> +2
-(3,0): top 1 ✗.  bottom r==3 ✓.  left c==0 ✓.  right 1 ✗.  -> +2
-(3,1): top 1 ✗.  bottom ✓.  left 1 ✗.  right 0 ✓.  -> +2
-... continuing the full scan totals 16 ✓
+(0,1): top (r==0), left (0), right (0) exposed; bottom (1) shared -> +3
+(1,0): top (0), left (c==0), bottom (0) exposed; right (1) shared -> +3
+(1,1): top (1), left (1), right (1), bottom (1) all shared         -> +0
+(1,2): top (0), right (0), bottom (0) exposed; left (1) shared     -> +3
+(2,1): left (0), right (0) exposed; top (1), bottom (1) shared     -> +2
+(3,0): top (0), bottom (r==3), left (c==0) exposed; right (1)      -> +3
+(3,1): bottom (r==3), right (0) exposed; top (1), left (1) shared  -> +2
+Total perimeter: 3 + 3 + 0 + 3 + 2 + 3 + 2 = 16
 ```
 
 ## Complexity
 
-**Time.** Grid scan:
+**Time.** The algorithm performs a single pass over all grid cells, executing four constant-time neighbor checks per land cell:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** Constants:
+**Space.** Only a scalar accumulator and loop indices are maintained:
 
 $$
 S(m, n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Max Area Of Island** ([6.17](max-area-of-island.md)) — the area twin of this perimeter count.
-- **Interview follow-up:** "Why is per-cell edge counting equivalent to the 4·land − 2·pairs formula?" Each land cell contributes 4 sides; every shared edge hides 2 sides (one per cell). Counting exposed sides directly avoids the double pass — same result, one scan.
+- **Max Area of Island ([6.17](max-area-of-island.md)):** Computes the maximum connected land area rather than boundary perimeter.
+- **Equivalence to $4 \cdot \text{land} - 2 \cdot \text{shared}$:** Each land cell initially accounts for four edges, and every internal edge shared between two adjacent land cells removes two exposed sides (one from each cell). Counting exposed sides directly evaluates the same quantity in a single scan without tracking visited cells or running a graph traversal.

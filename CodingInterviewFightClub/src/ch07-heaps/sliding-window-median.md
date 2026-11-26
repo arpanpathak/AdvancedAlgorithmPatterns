@@ -22,24 +22,50 @@ Output: [1, -1, -1, 3, 5, 6]
         window [3,6,7]   -> median 6
 ```
 
-## Intuition — the hard part is removal
+<figure>
+<img src="../figures/ch07_sliding_window_median.svg" alt="Sliding Window Median diagram"/>
+</figure>
 
-The two-heap median structure from [7.2](find-median-from-data-stream.md) gives the median of a *static* set. Here the set **changes every step**: one element enters, one leaves. Adding is the same as before — but **removing an arbitrary element from a heap is the enemy** (the [primer's second reflex](pattern-primer.md)): a heap only pops its root efficiently, and the leaving element is usually buried somewhere inside.
+## Intuition: Maintaining a Dynamic Partition Under Arbitrary Deletions
 
-Two honest options:
+The dual-heap data structure from [7.2](find-median-from-data-stream.md) computes the running median of an append-only stream. In the sliding-window variant, each window advance inserts one incoming element `nums[i]` and removes one departing element `nums[i - k]`. Copying and sorting each of the $n - k + 1$ windows costs $O((n - k + 1) k \log k)$ time, while calling `PriorityQueue.remove(x)` directly scans the backing array linearly in $O(k)$ time per step, degrading to $O(n \cdot k)$ when $k = \Theta(n)$.
 
-1. **Direct removal** — `heap.remove(x)` scans the heap's internal array to find `x`, then re-heapifies: $O(k)$ per removal, $O(n \cdot k)$ total. Correct and simple; fine for small windows. (This is what the repo's code does.)
-2. **Lazy deletion** — never remove eagerly at all. Keep a `TreeMap` (or `HashMap`) counter of elements *marked dead*: when an element leaves the window, just increment its dead-count. The heaps stay as-is. Before *peeking* at a root, loop: while the root is marked dead, pop it and decrement the count. Dead elements cost a little memory until they surface — but every heap operation stays $O(\log k)$.
+A binary heap supports $O(\log k)$ deletion only at its root, whereas the departing element `nums[i - k]` typically resides in the interior of either `maxHeap` or `minHeap`. **Lazy deletion** resolves this structural limitation by decoupling logical membership from physical eviction. Instead of locating and deleting an interior node immediately, the algorithm records the departed value in an auxiliary frequency map `deadCount[x] += 1` and updates the logical balance between the two heaps. Expired entries remain buried in the heaps until they rise to a root, where a `prune()` loop discards them in $O(\log k)$ amortized time.
 
-The window flow per step: `add(new)` -> `mark dead(old)` -> `prune()` (flush dead roots) -> **`balance()` again** (pruning can unbalance the halves!) -> `getMedian()`.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why a counter and not a `Set` of dead values?** Two windows may contain equal values from different positions; removing by value would kill both copies. The counter records *multiplicities*, so marking "one copy" dead decrements instead of erasing both.
+**Logical-balance and root-pruning invariant:** Track logical (live) element counts across the two halves so that $|\text{lower}_{\text{live}}| - |\text{upper}_{\text{live}}| \in \{0, 1\}$, and call `prune()` on each heap before reading its root. Because every element is inserted once and physically popped at most once across the entire array, total pruning work is bounded by $O(n \log k)$ regardless of how many expired entries temporarily accumulate inside the heaps.
 
-## Approach 1 — Sort every window
+</div>
 
-For each of the $n-k+1$ windows, copy, sort, take the middle: $O((n-k+1) \cdot k \log k)$. Correct, and the interview answer *not* to give at $k = 10^5$.
+<div class="callout warn">
+<span class="label">Warning</span>
 
-## Approach 2 — Dual heaps with direct removal (the repo's version)
+Two subtle bugs frequently corrupt sliding-window median implementations: (1) storing expired values in a `Set` instead of a multiplicity map (`Map<T, Int>`) erroneously discards live duplicate copies of a value when one copy departs; and (2) computing `(maxHeap.peek() + minHeap.peek()) / 2.0` in 32-bit integer arithmetic overflows when `nums[i]` reaches $\pm 2^{31} - 1$. Always store multiplicity counts in `deadCount` and promote both roots to `Double` (or 64-bit `Long`/`i64`) before averaging.
+
+</div>
+
+Tracing the lazy-deletion state on `nums = [1, 3, -1, -3, 5, 3]` with `k = 3` shows how expired values (marked with `*`) remain inert until they surface at a root:
+
+| Window | In / Out | `maxHeap` (lower) | `minHeap` (upper) | `deadCount` | Root Pruning | Median |
+| :--- | :---: | :--- | :--- | :--- | :--- | :---: |
+| `[1, 3, -1]` | `+1, +3, -1` | `[1, -1]` | `[3]` | `{}` | None | `1.0` |
+| `[3, -1, -3]` | `+-3 / -1` | `[-1, -3]` | `[3, 1*]` | `{1: 1}` | `1*` buried in `minHeap` | `-1.0` |
+| `[-1, -3, 5]` | `+5 / -3` | `[-1, -3]` | `[5]` | `{}` | Prune `1*`, `3*` from `minHeap` | `-1.0` |
+| `[-3, 5, 3]` | `+3 / --1` | `[3, -3]` | `[5]` | `{}` | Prune `-1*` from `maxHeap` | `3.0` |
+
+<figure>
+<img src="../figures/ch07_sliding_window_median_trace.svg" alt="Sliding Window Median Dual-Heap Lazy Deletion Trace"/>
+</figure>
+
+Each slide executes five deterministic steps: insert the incoming element, mark the outgoing element in `deadCount`, adjust the logical balance between the two halves, prune any logically deleted roots from both heaps, and read the median from the live roots.
+
+## Approach 1: Sorting Each Window (Baseline)
+
+Copying each of the $n - k + 1$ windows, sorting its $k$ elements, and reading the middle index requires $O((n - k + 1) \cdot k \log k)$ time. While correct, this baseline exceeds time limits when $k$ approaches $10^5$.
+
+## Approach 2: Dual Heaps With Direct Removal (Repository Baseline)
 
 ```kotlin
 import java.util.*
@@ -101,9 +127,9 @@ class SlidingWindowMedian {
 }
 ```
 
-> **Repo note — the honest complexity story:** `PriorityQueue.remove(x)` is a *linear scan* ($O(k)$), so the direct version costs $O(n \cdot k)$ worst case — fine for the small `k` it targets, but it would not pass LeetCode's $k = 10^5$ limits. The `delayedRemoval` TreeMap field the repo declares is exactly the **lazy deletion** mechanism that fixes this; it's wired up properly below.
+> **Complexity note on the repository baseline:** Because `PriorityQueue.remove(x)` performs a linear scan in $O(k)$ time, direct removal runs in $O(n \cdot k)$ worst-case time, which is unsuitable for $k = 10^5$. The `delayedRemoval` `TreeMap` field declared in the class above corresponds to the **lazy deletion** counter implemented in Approach 3 to achieve $O(n \log k)$ time.
 
-## Approach 3 — Dual heaps with lazy deletion (the O(n log k) fix)
+## Approach 3: Dual Heaps With Lazy Deletion (Optimal $O(n \log k)$)
 
 ```kotlin
 class SlidingWindowMedianLazy {
@@ -388,13 +414,13 @@ impl Solution {
 ```
 
 > **Source:** [`src/main/kotlin/tree/SlidingWindowMedianTreeSet.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/SlidingWindowMedianTreeSet.kt)
-> **Pattern:** variant gallery — index-based TreeSets vs [7.3](../ch07-heaps/sliding-window-median.md)'s lazy-deletion heaps
+> **Pattern:** Balanced BST variant (index-ordered `TreeSet` pair vs. lazy-deletion heaps)
 
-### The problem (recap)
+### Approach 4: Dual Balanced Trees Ordered by Value and Index
 
-For every window of size `k` in `nums`, find the median. [7.3](../ch07-heaps/sliding-window-median.md) solves it with two heaps + lazy deletion. This file solves it with **two TreeSets ordered by (value, index)** — a genuinely different data structure with the same O(n log k) bound.
+An alternative $O(n \log k)$ design replaces the two binary heaps with **two balanced binary search trees (`TreeSet`) ordered lexicographically by `(value, index)`**. Unlike binary heaps, balanced search trees support exact $O(\log k)$ deletion of arbitrary elements without lazy-deletion bookkeeping.
 
-### The implementation
+### Implementation
 
 ```kotlin
 class SlidingWindowMedianTreeSet {
@@ -427,26 +453,22 @@ class SlidingWindowMedianTreeSet {
 }
 ```
 
-**What makes it cool:**
+Storing array indices rather than raw values in both `TreeSet` instances resolves duplicate collisions structurally. Because the comparator compares `nums[a]` against `nums[b]` and breaks ties by index `a.compareTo(b)`, two occurrences of the same value at distinct indices remain distinct tree entries. Consequently, `remove(leavingIndex)` deletes the exact departing element in $O(\log k)$ time with no stale entries and no pruning pass, while `lower.last()` and `upper.first()` expose the median endpoints directly. The sole precondition is that `nums` remains immutable during the scan so that the comparator's ordering relation stays consistent.
 
-- **Indices, not values, in the sets.** The comparator is `(value, index)` — so *duplicates never collide*. Two `3`s at indices 5 and 9 are distinct TreeSet entries, ordered by index. The heap version's [7.3](../ch07-heaps/sliding-window-median.md) lazy-deletion counter (the `counts` map) exists precisely to work around duplicate ambiguity; the TreeSet comparator eliminates the problem structurally.
-- **`lower.last()` / `upper.first()` are the medians** — a balanced pair of TreeSets gives both middle elements in O(1) reads; each add/remove is O(log k).
-- **Removal is exact** — `remove(leavingIndex)` targets the precise entry; no stale entries accumulate, no prune-then-rebalance pass. The price: the comparator reads `nums[a]`/`nums[b]` — the array must be stable (it is; only the window slides).
+### Comparison: Dual Heaps vs. Dual Balanced Trees
 
-### TreeSet vs two-heaps, in one table
-
-| | [7.3](../ch07-heaps/sliding-window-median.md) two-heaps + lazy deletion | This page: two TreeSets |
+| Dimension | Dual Heaps + Lazy Deletion | Dual `TreeSet` (Value, Index) |
 |---|---|---|
-| Duplicates | `counts` map + prune + rebalance | comparator `(value, index)` — none needed |
-| Removal | mark-dead, lazy prune | exact `remove(index)` |
-| Median read | `maxHeap.peek()/minHeap.peek()` (after balance) | `lower.last()/upper.first()` |
-| Extra state | `counts`, `toBeRemoved` tracking | just the two sets + removalQueue |
-| Code size | ~40 lines of bookkeeping | ~20 lines + comparator |
-| Rare quirk | stale entries must be flushed before peek | comparator closure over `nums` |
+| Duplicate handling | Multiplicity map + prune + rebalance | Total order `(value, index)` comparator |
+| Eviction | Mark logically dead, prune at roots | Exact `remove(index)` in $O(\log k)$ |
+| Median query | `maxHeap.peek()` / `minHeap.peek()` | `lower.last()` / `upper.first()` |
+| Auxiliary state | Deferred-deletion counter map | Two balanced trees + index tracking |
+| Implementation footprint | Approximately 40 lines of bookkeeping | Approximately 20 lines + comparator |
+| Operational caveat | Stale roots must be pruned before peek | Comparator closes over immutable `nums` |
 
-**When to reach for TreeSet:** when the language has a balanced tree (Java `TreeSet`, C++ `set`/`multiset`) and the problem involves *duplicates* — the index-based comparator is the cleanest duplicate-handling trick in the book. When the language only has heaps (Python's `heapq`), the lazy-deletion heap version ([7.3](../ch07-heaps/sliding-window-median.md)) is the portable answer.
+When the target language provides a standard balanced tree (such as Java/Kotlin `TreeSet` or C++ `std::multiset`), the index-keyed comparator offers a concise and exact eviction mechanism. When the standard library provides only a binary heap (such as Python's `heapq`), the lazy-deletion dual-heap architecture remains the portable solution.
 
-### Dry run
+### TreeSet Dry Run
 
 **Input:** `nums = [1,3,-1,-3,5,3,6,7]`, `k = 3`.
 
@@ -461,12 +483,11 @@ window [3,6,7]: median 6.  -> 6.0
 Output: [1.0,-1.0,-1.0,3.0,5.0,6.0] ✓
 ```
 
-The `(value, index)` ordering matters in `[3,5,3]`: the two `3`s are distinct entries, and the sliding eviction removes exactly the *leaving index* — no ambiguity about which `3` to drop.
+In the window `[-3, 5, 3]`, the `(value, index)` total order keeps duplicate values distinct so that eviction removes the exact departing index without ambiguity.
 
+## Dry Run (Dual Heaps With Lazy Deletion)
 
-## Dry run
-
-**Input:** `nums = [1,3,-1,-3,5,3,6,7]`, `k = 3`. (`L` = lower/max-heap, `U` = upper/min-heap, dead values in `{}`.)
+**Input:** `nums = [1,3,-1,-3,5,3,6,7]`, `k = 3`. (`L` denotes the lower max-heap, `U` denotes the upper min-heap, and logically deleted values are shown in `{}`.)
 
 ```
 i=0, add 1:  L empty -> L=[1].                              no removal, window not full
@@ -507,27 +528,26 @@ i=7, add 7:  7 <= 5? no -> U=[6,7].   L=[3,5], U=[6,7]
 Output: [1, -1, -1, 3, 5, 6] ✓
 ```
 
-The line worth staring at is `i=5`: after the dead `-1` is pruned from the *lower* heap, the halves are `L=[-3]`, `U=[3,5]` — unbalanced. The second `balance()` moves `3` down, and *then* the median is right. Skipping that rebalance is the classic bug in this problem.
+Step `i = 5` illustrates why rebalancing after pruning is mandatory. Once the logically deleted value `-1` is popped from `L`, the effective heap sizes shift to `|L| = 1` and `|U| = 2`, violating the partition invariant $|L| \in \{|U|, |U| + 1\}$. The subsequent `balance()` transfers `3` from `U` to `L`, restoring the invariant before the median is read. Omitting this post-prune rebalance is a common implementation defect.
 
 ## Complexity
 
-**Time.** Each element is pushed once, popped at most once, and marked dead once; prune pops each dead element exactly once in total:
+**Time.** Each of the $n$ input elements is inserted once, transferred at most a constant number of times, marked deleted once, and pruned at most once. Because each heap operation takes $O(\log k)$ time (or $O(\log n)$ in the worst case if stale entries accumulate before surfacing):
 
 $$
 T(n, k) = O(n \log k)
 $$
 
-(The repo's direct-removal variant instead costs $O(n \cdot k)$, since `PriorityQueue.remove` is a linear scan.)
+(The direct-removal baseline instead requires $O(n \cdot k)$ time due to linear scans in `PriorityQueue.remove`.)
 
-**Space.** Both heaps hold live + dead elements; the counter holds dead values:
+**Space.** Both heaps store live and logically deleted entries simultaneously, and the counter map tracks pending deletions:
 
 $$
 S(n, k) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Finding M K Average** (`src/main/kotlin/heap/FindingMKAverage.kt`) — *three* heaps (lowest k, middle window, largest k) with the same lazy-deletion discipline; the median is the "k=0" special case.
-- **Dual Balanced Heap** (`src/main/kotlin/heap/DualBalancedHeap.kt`) — the repo's alternate take on the same two-heap structure.
-- **Sliding Window Maximum** — the *max* version of this problem; a deque (monotonic queue) does it in $O(n)$ total, which is the classic "why is a deque better here?" comparison.
-- **Interview follow-up:** "Why rebalance *after* pruning and not before?" Pruning removes dead roots — which can shrink one half enough to violate the ±1 invariant. If you only balanced at `add` time, the median would read a stale, lopsided structure. The two `balance()` calls are not redundant; they guard different events (insertion vs. eviction).
+**Finding MK Average** ([`src/main/kotlin/heap/FindingMKAverage.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/heap/FindingMKAverage.kt)) generalizes this architecture to *three* balanced partitions (the smallest $k$ elements, the middle window, and the largest $k$ elements) governed by the same lazy-deletion discipline; the sliding median corresponds to the special case where the middle partition contains one or two elements. **Dual Balanced Heap** ([`src/main/kotlin/heap/DualBalancedHeap.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/heap/DualBalancedHeap.kt)) encapsulates the same two-heap invariant as a reusable container.
+
+By contrast, **Sliding Window Maximum** queries an extremum rather than a middle order statistic and therefore admits an $O(n)$ monotonic-deque solution. A frequent interview question asks why `balance()` is invoked after `prune()` rather than solely after insertion. Because pruning removes logically deleted roots and shrinks one half unpredictably, balancing only on insertion allows eviction to break the $\pm 1$ size invariant; the two balancing steps guard distinct state transitions (insertion and logical eviction).

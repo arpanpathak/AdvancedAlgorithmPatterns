@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given a positive integer `n`, return the **smallest number ≥ n whose binary representation has all bits set** (of the form $2^k - 1$).
+Given a positive integer `n`, return the **smallest integer $\ge n$ whose binary representation contains only set bits** (an integer of the form $2^k - 1$).
 
 - Constraints: $1 \le n \le 10^9$.
 
@@ -17,11 +17,25 @@ Input:  n = 10  (1010) -> Output: 15  (1111)
 Input:  n = 7   (111)  -> Output: 7   (already all set)
 ```
 
-## Intuition — find the MSB position, then fill everything below it
+<figure>
+<img src="../figures/ch16_smallest_number_with_all_set_bits.svg" alt="Smallest Number With All Set Bits diagram"/>
+</figure>
 
-The all-set numbers are $1, 3, 7, 15, \ldots = 2^k - 1$. For a given `n`, the smallest all-set number ≥ `n` is: **take `n`'s most significant bit position `k`, and return `2^k - 1`** — unless `n` is itself of that form.
+## Intuition: Locating the Most Significant Bit and Filling Lower Positions
 
-The repo's loop finds the msb:
+### Why the Baseline Fails
+
+Incrementing `n` by 1 until `(n & (n + 1)) == 0` tests every intermediate integer between `n` and the next Mersenne number $2^k - 1$. When $n = 2^{k-1}$ (for example, $n = 2^{29}$), the baseline performs $2^{29} - 1$ iterations, running in $O(n)$ time instead of logarithmic time.
+
+### The Mathematical Invariant
+
+Integers whose binary representations consist exclusively of set bits form the strict sequence $2^k - 1$ ($1, 3, 7, 15, 31, \dots$). Any positive integer $n$ with binary bit-length $k = \lfloor \log_2 n \rfloor + 1$ lies in the half-open interval:
+
+$$
+2^{k-1} - 1 \;<\; 2^{k-1} \;\le\; n \;\le\; 2^k - 1
+$$
+
+Because $2^{k-1} - 1 < n$ and $n \le 2^k - 1$, the smallest all-ones integer at or above $n$ is uniquely determined by $k$ alone and equals $2^k - 1$, independent of which internal bits of $n$ are 0 or 1.
 
 ```
 var msb = 0
@@ -29,17 +43,39 @@ while (1 shl msb <= n) msb++     # msb ends as the position above n's top bit
 return (1 shl msb) - 1
 ```
 
-The loop stops when `2^msb > n`, so `2^msb - 1 >= n` and `2^(msb-1) - 1 < n` — the result is the smallest all-set number ≥ n. **Why is `2^msb - 1` always ≥ n?** `n` has at most `msb` bits, so `n < 2^msb`, hence `n <= 2^msb - 1`. And `2^(msb-1) - 1` (all set with one fewer bit) is `< n` by the loop condition — so the result is minimal.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**The edge case** `n <= 1` → `1` (the loop would also handle it, but the repo short-circuits).
+Scanning powers of two until $2^{\text{msb}} > n$ locates the exact binary bit-length `msb` of `n` in $O(\log n)$ shifts. Evaluating `(1 << msb) - 1` borrows across all `msb` trailing zeros to construct the exact all-ones mask $2^{\text{msb}} - 1$.
 
-**The `1 shl msb - 1` precedence note:** in Kotlin, `shl` binds tighter than `-`, so `1 shl msb - 1` = `(1 shl msb) - 1` — the all-ones mask with `msb` low bits set. The [16.0](pattern-primer.md) identity `(1 << k) - 1` strikes again.
+</div>
 
-## Approach 1 — Increment and check (O(answer - n))
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-Walk up until the number is all-set: correct, but can take up to $2^k$ steps.
+When $n$ approaches $2^{30}$ (within $1 \le n \le 10^9$), the final shift `1 << 30` still fits in a 32-bit signed integer, whereas `1 << 31` would overflow into `Int.MIN_VALUE`. For inputs up to $2^{31} - 1$, widening the shift operand to 64-bit (`1i64 << msb` in Rust or `1L << msb` in Java/Kotlin) prevents signed shift overflow.
 
-## Approach 2 — msb -> all-ones (the repo's version, optimal)
+</div>
+
+### Intermediate State Progression (`n = 10`, binary `1010`)
+
+| Iteration | `msb` | `1 << msb` | `1 << msb <= 10`? | Action |
+|-----------|-------|------------|-------------------|--------|
+| 0 | `0` | `1` (`00001`) | Yes | Increment `msb` to 1 |
+| 1 | `1` | `2` (`00010`) | Yes | Increment `msb` to 2 |
+| 2 | `2` | `4` (`00100`) | Yes | Increment `msb` to 3 |
+| 3 | `3` | `8` (`01000`) | Yes | Increment `msb` to 4 |
+| 4 | `4` | `16` (`10000`) | No | Exit loop; return `16 - 1 = 15` (`1111`) |
+
+**Base case (`n <= 1`):** Returning `1` handles the trivial input explicitly (although the loop also produces `1` for `n = 1`).
+
+**Bit-mask construction:** Using the shift identity from [16.0](pattern-primer.md), `(1 shl msb) - 1` produces a mask with the lowest `msb` bits set to 1. Explicit parentheses ensure clarity across languages with differing operator precedence between shifts and subtraction.
+
+## Approach 1: Linear Increment ($O(\text{answer} - n)$)
+
+Incrementing `n` until `(n and (n + 1)) == 0` is correct, but it may require up to $O(n)$ iterations in the worst case.
+
+## Approach 2: Bit-Length Scan to All-Ones Mask (Optimal)
 
 ```kotlin
 class SmallestNumberWithAllSetBits {
@@ -117,16 +153,20 @@ impl Solution {
     /// @param n positive integer
     /// @return  smallest number >= n whose bits are all set
     pub fn smallest_number(n: i32) -> i32 {
-        if n <= 1 { return 1; }
+        if n <= 1 {
+            return 1;
+        }
 
         let mut msb = 0u32;
-        while (1i64 << msb) <= n as i64 { msb += 1; }   // position above n's top bit
-        (1i64 << msb) as i32 - 1                        // all bits set up to that position
+        while (1i64 << msb) <= n as i64 {
+            msb += 1;                   // position above n's top bit
+        }
+        ((1i64 << msb) - 1) as i32      // all bits set up to that position
     }
 }
 ```
 
-## Reading the code — what's actually happening
+## Step-by-Step Analysis
 
 ```kotlin
 var msb = 0
@@ -136,16 +176,14 @@ while (1 shl msb <= n) {
 return (1 shl msb) - 1
 ```
 
-- **`msb` counts bit positions, starting at 0.** Each loop iteration asks "is `2^msb` still ≤ `n`?" — i.e., "does `n` still reach this high?" The loop keeps climbing while the answer is yes.
-- **The loop exits one *above* `n`'s top bit.** For `n = 5 = 101₂`: `1 ≤ 5` (msb=1), `2 ≤ 5` (msb=2), `4 ≤ 5` (msb=3), `8 ≤ 5`? No — stop. `msb = 3`, meaning `n` occupies at most bits 0..2 and `2³ = 8` is the first power of two strictly above `n`.
-- **`(1 shl msb) - 1` turns "one past the top" into "all ones up to the top".** `1 << 3 = 1000₂`; subtracting 1 borrows through the three zeros → `0111₂ = 7`. That's the all-set number with exactly as many bits as `n` needs. And it's *minimal*: the all-set number with one fewer bit, `2² - 1 = 3`, failed the loop condition (`4 ≤ 5` was true, so the loop kept going past it) — meaning `3 < n`. Nothing smaller than `7` can be both ≥ `5` and all-set.
-- **The edge case `n <= 1` → `1`** short-circuits the trivial input; the loop would also terminate correctly there, but the guard makes the intent explicit.
+- **Bit-position counter (`msb`):** Starting at 0, each iteration checks whether $2^{\text{msb}} \le n$, advancing until it exceeds `n`.
+- **Loop termination:** For $n = 5 = 101_2$, the powers $1, 2, 4$ satisfy $\le 5$, while $2^3 = 8 > 5$. The loop exits with `msb = 3`, identifying the exact bit-length of `n`.
+- **All-ones mask (`(1 shl msb) - 1`):** Shifting 1 left by 3 produces $1000_2 = 8$; subtracting 1 borrows through all three trailing zeros to yield $0111_2 = 7$. Because the previous all-ones number $2^2 - 1 = 3$ is strictly less than 5, 7 is the minimal valid answer.
+- **Explicit base case (`n <= 1`):** Immediately returns 1 for trivial inputs.
 
-The whole method is one idea: **"find the bit-length of `n`, then return the number made of that many 1s."** The loop is just a hand-rolled way of measuring bit-length.
+## Dry Run
 
-## Dry run
-
-**Input:** `n = 5` (binary 101).
+**Input:** `n = 5` (binary `101`).
 
 ```
 msb = 0: 1 << 0 = 1 <= 5 -> msb=1
@@ -155,24 +193,24 @@ msb = 0: 1 << 0 = 1 <= 5 -> msb=1
 return (1 << 3) - 1 = 8 - 1 = 7 ✓   (111)
 ```
 
-Now `n = 7` (111): the loop runs `1,2,4 <= 7` then `8 <= 7?` no → `msb = 3` → `8 - 1 = 7` ✓ — already all-set, the answer is itself. The minimality argument: `2^2 - 1 = 3 < 5`, so nothing with fewer bits can work; `2^3 - 1 = 7 >= 5` is the first all-set number at or above `n`.
+For $n = 7 = 111_2$, the loop checks $1, 2, 4 \le 7$ and stops at $8 > 7$, giving `msb = 3` and returning $8 - 1 = 7$ (unchanged because all bits are already set).
 
 ## Complexity
 
-**Time.** One shift per bit:
+**Time.** One shift per bit of `n`:
 
 $$
 T(n) = O(\log n)
 $$
 
-**Space.** Constant:
+**Space.** Constant scalar state:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Power Of Two** — `n > 0 && (n & (n-1)) == 0`: the same msb thinking, inverted (exactly one bit set).
-- **Number Of Steps To Reduce A Number In Binary Representation To One** (`src/main/kotlin/bitset/`) — binary-string manipulation with the same bit-level mindset.
-- **Interview follow-up:** "Why is the result `2^msb - 1` and not something involving `n`'s own bits?" All-set numbers form the ladder $1, 3, 7, 15, \ldots$; `n` sits strictly between two rungs, and the upper rung is determined entirely by its bit-length. The msb scan finds the rung in $O(\log n)$ — the bit-length *is* the answer.
+- **Power Of Two** ([16.13](power-of-two.md)): Tests the complementary condition in which exactly one bit is set ($n > 0$ and $(n \mathbin{\&} (n - 1)) == 0$).
+- **Number Of Steps To Reduce A Number In Binary Representation To One** ([16.10](number-of-steps-to-reduce-a-number-in-binary.md)): Applies carry-aware bit scanning to binary strings.
+- **Interview follow-up:** "Why does the answer depend only on the bit-length of `n` rather than its individual zero bits?" Numbers with all bits set form the sequence $2^k - 1$ ($1, 3, 7, 15, \dots$). Every $k$-bit integer $n$ satisfies $2^{k-1} - 1 < n \le 2^k - 1$, so the smallest all-ones integer at or above $n$ is uniquely determined by $k = \lfloor \log_2 n \rfloor + 1$.

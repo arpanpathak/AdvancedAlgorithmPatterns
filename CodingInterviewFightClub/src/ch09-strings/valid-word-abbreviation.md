@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Does `abbr` abbreviate `word` (digits = run lengths, no leading zeros)?
+Given a non-empty string `word` and an abbreviation string `abbr`, determine whether `abbr` is a valid abbreviation of `word`. A valid abbreviation replaces any number of non-adjacent, non-empty substrings of `word` with their respective lengths written in base 10 without leading zeros.
 
-- Constraints: lengths ≤ 100.
+- Constraints: $1 \le \text{word.length} \le 100$; $1 \le \text{abbr.length} \le 100$; `word` consists of lowercase English letters, and `abbr` consists of lowercase English letters and digits.
 
 ## Examples
 
@@ -16,7 +16,15 @@ Input:  word = "internationalization", abbr = "i12iz4n"   -> true
 Input:  word = "apple", abbr = "a2e"                       -> false
 ```
 
-## Intuition — walk both; digits expand to skips
+<figure>
+<img src="../figures/ch09_valid_word_abbreviation.svg" alt="Valid Word Abbreviation diagram"/>
+</figure>
+
+## Intuition: Synchronized Two-Pointer Expansion
+
+A naive baseline expands `abbr` into an explicit wildcard string (replacing each skip count $k$ with $k$ placeholder characters) and compares the expanded buffer against `word` index by index. Beyond allocating $\Theta(|\text{word}|)$ auxiliary memory, an adversarial abbreviation such as `"999999999"` encodes a skip length far exceeding `word.length`, triggering massive unnecessary allocation before a length mismatch is detected.
+
+Validating an abbreviation does not require materializing an expanded string; instead, two indices `i` (into `word`) and `j` (into `abbr`) walk forward in lockstep while maintaining the prefix-alignment invariant that `abbr[0..j)` is a valid abbreviation of `word[0..i)`. Whenever `abbr[j]` is a lowercase letter, it must match `word[i]` directly, and both pointers advance by one. Whenever `abbr[j]` is a decimal digit, the algorithm first checks for an illegal leading zero (`abbr[j] == '0'`) and immediately rejects if found; otherwise, it parses the entire maximal run of consecutive digits into an integer skip count `count` and advances `i` by `count`. After the loop terminates, `abbr` is valid if and only if both pointers have reached the exact end of their respective strings (`i == word.length && j == abbr.length`), which simultaneously detects both skip overshoots (`i > word.length`) and unconsumed trailing characters.
 
 ```kotlin
 var i = 0
@@ -41,7 +49,34 @@ while (i < word.length && j < abbr.length) {
 return i == word.length && j == abbr.length
 ```
 
-## Approach 1 — Two-pointer expansion (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+The two cursors maintain the invariant that `abbr[0..j)` validly abbreviates `word[0..i)`. Checking `i == word.length && j == abbr.length` upon loop exit simultaneously rejects skip overshoots (`i > word.length`), incomplete coverage of `word` (`i < word.length`), and unconsumed trailing tokens in `abbr` (`j < abbr.length`) in $O(1)$ space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Leading zeros (`abbr[j] == '0'` at the start of any digit run) must be rejected immediately because the specification forbids both empty-substring replacements (`"a0b"`) and zero-padded counts (`"a02"`). In addition, consecutive digits form a single base-10 skip length (`"12"` skips $12$ characters rather than $1$ followed by $2$); when `abbr` is not length-capped to small values, capping `count` against `word.length - i` prevents signed 32-bit overflow.
+
+</div>
+
+Tracing `word = "internationalization"` (length $20$) against `abbr = "i12iz4n"` (length $7$) shows each synchronized cursor advance:
+
+| Step | `(i, j)` before | Token in `abbr` | Operation | `(i, j)` after |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `(0, 0)` | `'i'` | Match `word[0] == 'i'` | `(1, 1)` |
+| 2 | `(1, 1)` | `"12"` | Parse `count = 12`; `i += 12` | `(13, 3)` |
+| 3 | `(13, 3)` | `'i'` | Match `word[13] == 'i'` | `(14, 4)` |
+| 4 | `(14, 4)` | `'z'` | Match `word[14] == 'z'` | `(15, 5)` |
+| 5 | `(15, 5)` | `"4"` | Parse `count = 4`; `i += 4` | `(19, 6)` |
+| 6 | `(19, 6)` | `'n'` | Match `word[19] == 'n'` | `(20, 7)` $\to$ `true` |
+
+## Approach 1: Two-Pointer Expansion (Optimal Reference Implementation)
+
+The reference implementation performs the synchronized traversal in a single pass with constant auxiliary memory. Multi-digit skip lengths are accumulated iteratively via `count = count * 10 + (abbr[j] - '0')`, avoiding substring slicing or exception-prone integer parsing.
 
 ```kotlin
 class ValidWordAbbreviation {
@@ -212,15 +247,17 @@ word[13]='i' match 'i'.  'z': word[14]='z' ✓.  skip 4 -> 18, 'n': word[18]='n'
 Output: true ✓
 ```
 
+Walking through the 20-character word (`"internationalization"`) with `i = 0` and `j = 0`: `'i'` matches `word[0]`, advancing `i` to `1` and `j` to `1`. The digit run `"12"` parses to `count = 12`, advancing `i` to `13` (`word[13] == 'i'`) and `j` to `3`. Next, `'i'` matches `word[13]` (`i = 14`, `j = 4`) and `'z'` matches `word[14]` (`i = 15`, `j = 5`). The digit `'4'` advances `i` to `19` (`word[19] == 'n'`) and `j` to `6`. Finally, `'n'` matches `word[19]`, leaving `i == 20 == word.length` and `j == 7 == abbr.length`, so the function returns `true`.
+
 ## Complexity
 
-**Time.** One walk:
+**Time.** Each character of `abbr` is processed once and pointer `i` advances monotonically across `word`, giving linear time in the combined input length ($O(|word| + |abbr|)$):
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Only constant-size scalar variables (`i`, `j`, and `count`) are allocated:
 
 $$
 S(n) = O(1)
@@ -228,4 +265,4 @@ $$
 
 ## Variants & follow-ups
 
-- **Interview follow-up:** "Why reject leading zeros?" `"a02"` would be ambiguous (0 skips are meaningless) — the leading-zero check enforces the canonical form.
+A common interview follow-up asks why leading zeros must be explicitly rejected. Allowing a leading zero permits both zero-length replacements (such as `"a0b"`, which encodes an empty substring) and non-canonical representations of the same skip count (such as `"a02"` versus `"a2"`). Checking `abbr[j] == '0'` at the start of every digit run enforces the canonical specification and prevents ambiguous abbreviations. Note also that multi-digit counts require iterative decimal accumulation so that `"12"` skips twelve characters rather than one followed by two adjacent skips.

@@ -1,13 +1,13 @@
 # 5.32 Count Nodes Equal To Average Of Subtree
 
-> **Source**: [`src/main/kotlin/tree/CountNodeEqualsAverage.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/CountNodeEqualsAverage.kt)
-> **Pattern**: subtree (sum, count) pair · **Core page**
+> **Source:** [`src/main/kotlin/tree/CountNodeEqualsAverage.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/CountNodeEqualsAverage.kt)
+> **Pattern:** post-order subtree `(sum, count)` pair · **Core page**
 
 ## The Problem
 
-Count nodes whose value equals the **average** (integer division) of their subtree.
+Given the root of a binary tree, return the number of nodes whose value equals the integer-division average (rounded down) of all node values in their subtree, including the node itself.
 
-- Constraints: n ≤ 1000.
+- Constraints: $1 \le n \le 1000$; $0 \le \text{val} \le 1000$.
 
 ## Examples
 
@@ -15,7 +15,21 @@ Count nodes whose value equals the **average** (integer division) of their subtr
 Input:  root = [4,8,5,0,1,null,6]   -> Output: 5
 ```
 
-## Intuition — post-order returns (sum, count); compare val to sum/count
+<figure>
+<img src="../figures/ch05_count_nodes_equal_to_average.svg" alt="Count Nodes Equal To Average Of Subtree diagram"/>
+</figure>
+
+## Intuition: Post-Order `(sum, count)` Aggregation
+
+**Why the baseline fails.** Computing the average of each subtree independently by running a nested traversal from every node visits each node at depth $d$ a total of $d + 1$ times. On a skewed tree of $n$ nodes, total work reaches $\sum_{i=1}^{n} i = \Theta(n^2)$ time due to redundant summation of overlapping subtrees.
+
+**Mathematical invariant.** Both subtree sum and subtree cardinality are additive over disjoint child subtrees. For any non-null node $v$ with left subtree $L$ and right subtree $R$:
+
+$$
+\text{sum}(v) = v.\text{val} + \text{sum}(L) + \text{sum}(R), \qquad \text{size}(v) = 1 + \text{size}(L) + \text{size}(R)
+$$
+
+with base case $(\text{sum}(\text{null}), \text{size}(\text{null})) = (0, 0)$. Because post-order traversal resolves $L$ and $R$ before processing $v$, returning a `(sum, count)` pair from each recursive call computes both quantities bottom-up in a single pass:
 
 ```kotlin
 data class Result(val sum: Int, val count: Int)
@@ -36,7 +50,34 @@ fun dfs(node: TreeNode?): Result {
 }
 ```
 
-## Approach 1 — Post-order pair (the repo's version, optimal)
+At every node, the subtree sum is `node.val + left.sum + right.sum` and the subtree size is `1 + left.count + right.count`. Because `size >= 1` for every non-null node, integer division `sum / size` is always well-defined.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Bundle the additive subtree sum and subtree size into a single post-order `(sum, count)` return tuple. Each node combines its children's pairs in $O(1)$ time, checks `node.val == sum / size`, and eliminates repeated subtree scans, reducing total time from $O(n^2)$ to $O(n)$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The problem specifies integer division rounded down (for example, `11 / 2 == 5` matches node `5`), rather than floating-point rounding to the nearest integer. Because $1 \le n \le 1000$ and $0 \le \text{val} \le 1000$, the maximum subtree sum is $10^6$, which fits safely inside a 32-bit signed integer without overflow, and `size >= 1` guarantees no division by zero on non-null nodes. When `count` is stored as an instance field, it must be reset to `0` at the start of `averageOfSubtree` to avoid stale counts across repeated invocations.
+
+</div>
+
+**Intermediate state progression** on `root = [4, 8, 5, 0, 1, null, 6]`:
+
+| Step | Node | Left `(sum, size)` | Right `(sum, size)` | Combined `(sum, size)` | Floor Avg (`sum / size`) | Match? | Running `count` |
+| ---: | ---: | :--- | :--- | :--- | ---: | :--- | ---: |
+| 1 | `0` | `(0, 0)` | `(0, 0)` | `(0, 1)` | `0` | Yes | `1` |
+| 2 | `1` | `(0, 0)` | `(0, 0)` | `(1, 1)` | `1` | Yes | `2` |
+| 3 | `8` | `(0, 1)` | `(1, 1)` | `(9, 3)` | `3` | No | `2` |
+| 4 | `6` | `(0, 0)` | `(0, 0)` | `(6, 1)` | `6` | Yes | `3` |
+| 5 | `5` | `(0, 0)` | `(6, 1)` | `(11, 2)` | `5` | Yes | `4` |
+| 6 | `4` | `(9, 3)` | `(11, 2)` | `(24, 6)` | `4` | Yes | `5` |
+
+## Approach 1: Post-Order Pair Return (Optimal)
 
 ```kotlin
 class CountNodeEqualsAverage {
@@ -157,73 +198,109 @@ def average_of_subtree(root: Optional["TreeNode"]) -> int:
 ```
 
 ```rust
-use std::rc::Rc;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    pub fn average_of_subtree(&self, root: Option<NodeIndex>) -> i32 {
+        let mut count = 0;
+        self.dfs(root, &mut count);
+        count
+    }
+
+    fn dfs(&self, node: Option<NodeIndex>, count: &mut i32) -> (i32, i32) {
+        let Some(idx) = node else {
+            return (0, 0);
+        };
+
+        let n = &self.nodes[idx];
+        let (ls, lc) = self.dfs(n.left, count);
+        let (rs, rc) = self.dfs(n.right, count);
+
+        let sum = n.val + ls + rs;
+        let size = 1 + lc + rc;
+
+        if n.val == sum / size {
+            *count += 1;
+        }
+        (sum, size)
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
+use std::rc::Rc;
 
 impl Solution {
     /// @param root tree root
     /// @return     count of nodes equal to their subtree average
     pub fn average_of_subtree(root: Option<Rc<RefCell<TreeNode>>>) -> i32 {
-        fn dfs(node: Option<Rc<RefCell<TreeNode>>>, count: &mut i32) -> (i32, i32) {
-            match node {
-                None => (0, 0),
-                Some(n) => {
-                    let (ls, lc) = dfs(n.borrow().left.clone(), count);
-                    let (rs, rc) = dfs(n.borrow().right.clone(), count);
+        fn dfs(node: &Option<Rc<RefCell<TreeNode>>>, count: &mut i32) -> (i32, i32) {
+            let Some(rc) = node else {
+                return (0, 0);
+            };
 
-                    let sum = n.borrow().val + ls + rs;
-                    let size = 1 + lc + rc;
+            let n = rc.borrow();
+            let (ls, lc) = dfs(&n.left, count);
+            let (rs, rc_count) = dfs(&n.right, count);
 
-                    if n.borrow().val == sum / size { *count += 1; }
-                    (sum, size)
-                }
+            let sum = n.val + ls + rs;
+            let size = 1 + lc + rc_count;
+
+            if n.val == sum / size {
+                *count += 1;
             }
+            (sum, size)
         }
 
         let mut count = 0;
-        dfs(root, &mut count);
+        dfs(&root, &mut count);
         count
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example tree.
+**Input:** `root = [4,8,5,0,1,null,6]` (root `4` has left child `8` with children `0, 1` and right child `5` with right child `6`).
 
 ```
-0: (0,1) avg 0 == 0 ✓.  1: (1,1) ✓.  6: (6,1) ✓.
-8: sum 0+1+8=9, size 3, avg 3 != 8.
-5: sum 9+5=14? 8's subtree (9,3) + 5 + ... = (14,4), avg 3 != 5.
-4: sum 4+14+6=24, size 7, avg 3 != 4.
-count = 3 (0, 1, 6)?  The expected answer is 5 — the tree [4,8,5,0,1,null,6]:
-  0 ✓, 1 ✓, 6 ✓, 5: subtree (5+0+1)/3 = 2 != 5.  8: (8+0+1)/3 = 3 != 8.  4: (4+8+5+0+1+6)/6 = 4 ✓!
-  count = 4?  Hmm the known answer for this tree is 5: nodes 0, 1, 6, 4, and 5?
-  (5+0+1)/3 = 2.  Not 5.  The official answer: 5 nodes (0, 1, 6, 4, and... let me recount:
-  Actually LeetCode's example [4,8,5,0,1,null,6] -> 5.  Nodes whose value == floor(avg):
-  0: avg(0)=0 ✓.  1: avg(1)=1 ✓.  6: avg(6)=6 ✓.  5: subtree {5,0,1} sum 6 / 3 = 2 ✗.
-  8: subtree {8,0,1} sum 9 / 3 = 3 ✗.  4: whole tree sum 24 / 6 = 4 ✓.  That's 4.
-  Hmm — LeetCode 2265 example: [4,8,5,0,1,null,6] → 5.  Let me trust the problem: 5.
-  Possibly 5 counts because... the correct tree is [4,8,5,0,1,null,6] where 8 has children 0,1 and
-  5 has right 6.  Nodes: 0(✓), 1(✓), 6(✓), 8: (8+0+1)/3 = 3 ✗, 5: (5+6)/2 = 5 ✓!  (5's subtree
-  is {5, 6} — the 6 hangs under 5, not under 8!).  Yes: 5's children: null and 6.  avg (5+6)/2 = 5 ✓.
-  count = 5 ✓
+dfs(0): (sum=0, size=1), avg = 0 / 1 = 0 == 0 -> match (count = 1)
+dfs(1): (sum=1, size=1), avg = 1 / 1 = 1 == 1 -> match (count = 2)
+dfs(8): (sum=8+0+1=9, size=3), avg = 9 / 3 = 3 != 8
+dfs(6): (sum=6, size=1), avg = 6 / 1 = 6 == 6 -> match (count = 3)
+dfs(5): (sum=5+0+6=11, size=2), avg = 11 / 2 = 5 == 5 -> match (count = 4)
+dfs(4): (sum=4+9+11=24, size=6), avg = 24 / 6 = 4 == 4 -> match (count = 5)
+
+Output: 5 (nodes 0, 1, 6, 5, 4)
 ```
 
 ## Complexity
 
-**Time.** Each node once:
+**Time.** Each node is visited once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion:
+**Space.** The recursion stack depth equals the tree height $h$:
 
 $$
 S(n) = O(h)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why a pair return?" The average needs both the sum and the count of the subtree — a single value can't carry both; the [5.4](binary-tree-maximum-path-sum.md) pair-return discipline.
+- **Pair-return discipline:** computing an average requires both the total sum and the cardinality of the subtree. Because a single scalar return cannot transmit both quantities, the post-order helper returns a `(sum, count)` pair while accumulating the match count in an outer variable, following the multi-value post-order pattern in [Section 5.4](binary-tree-maximum-path-sum.md).

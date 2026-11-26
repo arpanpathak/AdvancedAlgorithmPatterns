@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 960 400" width="960" height="400" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Chapter 04: Linked Lists">
+  <style>
+    .sans { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, sans-serif; }
+    .mono { font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+  </style>
+  <rect x="0.5" y="0.5" width="959" height="399" rx="14" fill="#F7F9FC" stroke="#D0DAE6" stroke-width="1"/>
+  <line x1="40" y1="1" x2="40" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="80" y1="1" x2="80" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="120" y1="1" x2="120" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="160" y1="1" x2="160" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="200" y1="1" x2="200" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="240" y1="1" x2="240" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="280" y1="1" x2="280" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="320" y1="1" x2="320" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="360" y1="1" x2="360" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="400" y1="1" x2="400" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="440" y1="1" x2="440" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="480" y1="1" x2="480" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="520" y1="1" x2="520" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="560" y1="1" x2="560" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="600" y1="1" x2="600" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="640" y1="1" x2="640" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="680" y1="1" x2="680" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="720" y1="1" x2="720" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="760" y1="1" x2="760" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="800" y1="1" x2="800" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="840" y1="1" x2="840" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="880" y1="1" x2="880" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="920" y1="1" x2="920" y2="399" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="40" x2="959" y2="40" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="80" x2="959" y2="80" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="120" x2="959" y2="120" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="160" x2="959" y2="160" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="200" x2="959" y2="200" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="240" x2="959" y2="240" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="280" x2="959" y2="280" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="320" x2="959" y2="320" stroke="#E3EAF4" stroke-width="0.75"/>
+  <line x1="1" y1="360" x2="959" y2="360" stroke="#E3EAF4" stroke-width="0.75"/>
+  <rect x="44" y="42" width="124" height="30" rx="15" fill="#DCE9FD" stroke="#1A5FC4" stroke-width="1.2"/>
+  <text x="106" y="62" text-anchor="middle" class="mono" font-size="13" font-weight="700" fill="#1A5FC4">CHAPTER 04</text>
+  <text x="44" y="136" class="sans" font-size="38" font-weight="800" fill="#161B26" letter-spacing="-0.8">Linked Lists</text>
+  <line x1="44" y1="186" x2="140" y2="186" stroke="#0E7168" stroke-width="3"/>
+  <text x="44" y="218" class="sans" font-size="16" fill="#526075">Pointer manipulation and</text>
+  <text x="44" y="242" class="sans" font-size="16" fill="#526075">contiguous arena indexing</text>
+  <rect x="440" y="36" width="484" height="328" rx="14" fill="#FFFFFF" stroke="#D0DAE6" stroke-width="1.2"/>
+  <text x="472" y="78" class="mono" font-size="13" font-weight="700" fill="#CC5328">Heap Nodes (Box / Pointer)</text>
+  <rect x="472" y="94" width="76" height="42" rx="8" fill="#FBE3DA" stroke="#CC5328" stroke-width="1.4"/>
+  <text x="510" y="120" text-anchor="middle" class="mono" font-size="13" fill="#161B26">v:2 | •</text>
+  <line x1="548" y1="115" x2="580" y2="115" stroke="#CC5328" stroke-width="2"/>
+  <rect x="580" y="94" width="76" height="42" rx="8" fill="#FBE3DA" stroke="#CC5328" stroke-width="1.4"/>
+  <text x="618" y="120" text-anchor="middle" class="mono" font-size="13" fill="#161B26">v:4 | •</text>
+  <line x1="656" y1="115" x2="688" y2="115" stroke="#CC5328" stroke-width="2"/>
+  <rect x="688" y="94" width="76" height="42" rx="8" fill="#FBE3DA" stroke="#CC5328" stroke-width="1.4"/>
+  <text x="726" y="120" text-anchor="middle" class="mono" font-size="13" fill="#161B26">v:6 | •</text>
+  <line x1="764" y1="115" x2="796" y2="115" stroke="#CC5328" stroke-width="2"/>
+  <rect x="796" y="94" width="76" height="42" rx="8" fill="#FBE3DA" stroke="#CC5328" stroke-width="1.4"/>
+  <text x="834" y="120" text-anchor="middle" class="mono" font-size="13" fill="#161B26">v:8 | •</text>
+  <text x="472" y="198" class="mono" font-size="13" font-weight="700" fill="#0E7168">Idiomatic Arena (Vec&lt;Node&gt; + Option&lt;usize&gt;)</text>
+  <rect x="472" y="214" width="102" height="58" rx="8" fill="#D3EFEA" stroke="#0E7168" stroke-width="1.4"/>
+  <text x="523" y="238" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#0E7168">idx 0</text>
+  <text x="523" y="259" text-anchor="middle" class="mono" font-size="12" fill="#161B26">next: 1</text>
+  <rect x="580" y="214" width="102" height="58" rx="8" fill="#D3EFEA" stroke="#0E7168" stroke-width="1.4"/>
+  <text x="631" y="238" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#0E7168">idx 1</text>
+  <text x="631" y="259" text-anchor="middle" class="mono" font-size="12" fill="#161B26">next: 2</text>
+  <rect x="688" y="214" width="102" height="58" rx="8" fill="#D3EFEA" stroke="#0E7168" stroke-width="1.4"/>
+  <text x="739" y="238" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#0E7168">idx 2</text>
+  <text x="739" y="259" text-anchor="middle" class="mono" font-size="12" fill="#161B26">next: 3</text>
+  <rect x="796" y="214" width="102" height="58" rx="8" fill="#D3EFEA" stroke="#0E7168" stroke-width="1.4"/>
+  <text x="847" y="238" text-anchor="middle" class="mono" font-size="12" font-weight="700" fill="#0E7168">idx 3</text>
+  <text x="847" y="259" text-anchor="middle" class="mono" font-size="12" fill="#161B26">next: None</text>
+  <text x="682" y="322" text-anchor="middle" class="mono" font-size="13" fill="#526075">Contiguous cache lines, zero Rc&lt;RefCell&gt; overhead</text>
+</svg>

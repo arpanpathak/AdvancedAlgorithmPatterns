@@ -1,13 +1,13 @@
 # 2.22 Interleaving String
 
 > **Source:** [`src/main/kotlin/string/dynamic_programming/InterleavingString.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/dynamic_programming/InterleavingString.kt)
-> **Pattern:** (i, j) matching DP · **Core page**
+> **Pattern:** $(i, j)$ prefix-matching dynamic programming · **Core page**
 
 ## The Problem
 
-Is `s3` formed by **interleaving** `s1` and `s2` (both's orders preserved, characters interleaved)?
+Given three strings `s1`, `s2`, and `s3`, determine whether `s3` can be formed by **interleaving** `s1` and `s2` such that the relative character order of both `s1` and `s2` is preserved.
 
-- Constraints: lengths ≤ 100 each.
+- Constraints: lengths of `s1` and `s2` are at most $100$; length of `s3` is at most $200$.
 
 ## Examples
 
@@ -16,9 +16,15 @@ Input:  s1 = "aabcc", s2 = "dbbca", s3 = "aadbbcbcac"  -> Output: true
 Input:  s1 = "aabcc", s2 = "dbbca", s3 = "aadbbbaccc"  -> Output: false
 ```
 
-## Intuition — the state is (how much of s1 used, how much of s2 used)
+<figure>
+<img src="../figures/ch02_interleaving_string.svg" alt="Interleaving String diagram"/>
+</figure>
 
-`s3[i + j]` must be matched by either `s1[i]` or `s2[j]` — a two-source merge decision:
+## Intuition: Two-Source Merge State
+
+An exhaustive recursive search that branches whenever both `s1[i]` and `s2[j]` match `s3[i + j]` explores up to $O(2^{m + n})$ paths in the worst case (for instance, when `s1`, `s2`, and `s3` consist of repeated identical characters). A greedy single-pass strategy that resolves ties by always consuming from `s1` first also fails. Consider `s1 = "ab"`, `s2 = "ac"`, and `s3 = "acab"`: at `k = 0`, both `s1[0]` and `s2[0]` match `'a'`. Consuming `s1[0]` leaves remaining strings `"b"` and `"ac"` to form `"cab"`, which immediately fails at `'c'`, whereas consuming `s2[0]` followed by `s2[1]` (`'c'`) and then `s1` (`"ab"`) succeeds.
+
+At any point where `i` characters of `s1` and `j` characters of `s2` have been consumed, the next target character `s3[i + j]` must match either `s1[i]` or `s2[j]`:
 
 ```
 dfs(i, j):   i+j == len(s3) -> true (all consumed)
@@ -27,17 +33,43 @@ dfs(i, j):   i+j == len(s3) -> true (all consumed)
              memoize on (i, j)
 ```
 
-**Why `(i, j)` and not an index into s3?** `s3`'s position is *derived*: `k = i + j`. Two pointers into the sources fully describe the state — the classic two-sequence DP ([2.2](minimum-edit-distance.md), [2.19](longest-increasing-subsequence.md) family) with a single merged target.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why the length check first?** `|s1| + |s2| != |s3|` can never interleave — the cheap reject before any DP.
+The target index $k = i + j$ is functionally determined by the counts of characters already consumed from <code>s1</code> and <code>s2</code>. Therefore, the boolean reachability state <code>(i, j)</code> is minimal and sufficient, collapsing the exponential decision tree into at most $(m + 1)(n + 1)$ grid states where every valid interleaving corresponds to a monotone down-and-right path from <code>(0, 0)</code> to <code>(m, n)</code>.
 
-**Why memoize?** The same `(i, j)` is reached via different merge orders (`s1 then s2` vs `s2 then s1` at the same prefix) — the [2.0](pattern-primer.md) overlapping-subproblems signature. `memo[i to j] = result` collapses the exponential recursion to O(m·n).
+</div>
 
-## Approach 1 — Brute force all merge orders (exponential)
+**Why `(i, j)` suffices without a third index.** The position in `s3` is fully determined by the relation `k = i + j`. Two indices into the source strings completely specify the subproblem, placing this problem in the two-sequence dynamic programming family alongside [Section 2.2](minimum-edit-distance.md) and [Section 2.19](longest-increasing-subsequence.md).
 
-Try every interleaving: correct, combinatorial blow-up.
+**Length precondition.** If $|s_1| + |s_2| \neq |s_3|$, no valid interleaving exists. Checking this invariant upfront avoids unnecessary recursion.
 
-## Approach 2 — Memoized (i, j) matching (the repo's version, optimal)
+**Overlapping subproblems.** Distinct merge sequences can arrive at the same `(i, j)` pair (for example, consuming a character from `s1` followed by `s2`, versus `s2` followed by `s1`, when both match the same prefix of `s3`). As discussed in [Section 2.0](pattern-primer.md), caching each state in `memo[i to j]` collapses the exponential recursion tree into $O(m \cdot n)$ distinct subproblems.
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Failing to verify <code>s1.length + s2.length == s3.length</code> upfront allows out-of-bounds reads on <code>s3[i + j]</code> or false positives when <code>s3</code> has trailing unmatched characters. Both <code>s1</code> and <code>s2</code> may also be empty: when both are empty and <code>s3</code> is empty, <code>(0, 0)</code> satisfies the base case immediately and returns <code>true</code>. Inside each recursive step, bounds guards <code>i &lt; s1.length</code> and <code>j &lt; s2.length</code> must precede character comparisons.
+
+</div>
+
+### Reachability Grid Progression
+
+For `s1 = "ab"`, `s2 = "ac"`, and `s3 = "acab"`, each cell `(i, j)` records whether the prefix `s3[0 .. i + j)` can be formed by interleaving `s1[0..i)` and `s2[0..j)`:
+
+| `i` (`s1` prefix) | `j = 0` (`""`) | `j = 1` (`"a"`) | `j = 2` (`"ac"`) | Transition Note |
+|---|---|---|---|---|
+| `0` (`""`) | **T** (`""`) | **T** (`"a"` via `s2[0]`) | **T** (`"ac"` via `s2[1]`) | Top row consumes only `s2` |
+| `1` (`"a"`) | **T** (`"a"` via `s1[0]`) | **F** (`s3[1]='c'`) | **T** (`"aca"` via `s1[0]`) | `(1,0)` dead-ends; `(0,2) -> (1,2)` succeeds |
+| `2` (`"ab"`) | **F** (`s3[1]='c'`) | **F** | **T** (`"acab"` via `s1[1]`) | `(1,2) -> (2,2)` completes valid interleaving |
+
+The path `(0, 0) -> (0, 1) -> (0, 2) -> (1, 2) -> (2, 2)` confirms that `"acab"` is a valid interleaving, while the dead-end at `(1, 0)` illustrates why memoized exploration over both branches is necessary.
+
+## Approach 1: Exhaustive Search (Exponential)
+
+Enumerating every possible interleaving order produces the correct answer, but the branching factor yields exponential worst-case time complexity.
+
+## Approach 2: Memoized `(i, j)` Matching (Optimal)
 
 ```kotlin
 class InterleavingString {
@@ -108,6 +140,7 @@ public class InterleavingString {
 ```
 
 ```cpp
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -173,19 +206,31 @@ impl Solution {
     /// @param s3 target interleaved string
     /// @return   true iff s3 interleaves s1 and s2
     pub fn is_interleave(s1: String, s2: String, s3: String) -> bool {
-        if s1.len() + s2.len() != s3.len() { return false; }
+        if s1.len() + s2.len() != s3.len() {
+            return false;
+        }
 
         let (b1, b2, b3) = (s1.as_bytes(), s2.as_bytes(), s3.as_bytes());
-        let mut memo: HashMap<(usize, usize), bool> = HashMap::new();
+        let mut memo = HashMap::new();
 
-        fn dfs(b1: &[u8], b2: &[u8], b3: &[u8], i: usize, j: usize,
-               memo: &mut HashMap<(usize, usize), bool>) -> bool {
-            if i == b1.len() && j == b2.len() { return true; }
-            if let Some(&v) = memo.get(&(i, j)) { return v; }
+        fn dfs(
+            b1: &[u8],
+            b2: &[u8],
+            b3: &[u8],
+            i: usize,
+            j: usize,
+            memo: &mut HashMap<(usize, usize), bool>,
+        ) -> bool {
+            if i == b1.len() && j == b2.len() {
+                return true;
+            }
+            if let Some(&cached) = memo.get(&(i, j)) {
+                return cached;
+            }
 
             let k = i + j;
             let ok = (i < b1.len() && b1[i] == b3[k] && dfs(b1, b2, b3, i + 1, j, memo))
-                  || (j < b2.len() && b2[j] == b3[k] && dfs(b1, b2, b3, i, j + 1, memo));
+                || (j < b2.len() && b2[j] == b3[k] && dfs(b1, b2, b3, i, j + 1, memo));
             memo.insert((i, j), ok);
             ok
         }
@@ -195,9 +240,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `s1 = "aabcc"`, `s2 = "dbbca"`, `s3 = "aadbbcbcac"` → true.
+**Input:** `s1 = "aabcc"`, `s2 = "dbbca"`, `s3 = "aadbbcbcac"` (expected: `true`).
 
 ```
 dfs(0,0): k=0.  s1[0]='a' == s3[0]='a' -> dfs(1,0)
@@ -209,30 +254,30 @@ dfs(2,3): k=5.  s1[2]='b' == s3[5]='c'? no.  s2[3]='c' == 'c' -> dfs(2,4)
 dfs(2,4): k=6.  s1[2]='b' == s3[6]='b' -> dfs(3,4)
 dfs(3,4): k=7.  s1[3]='c' == s3[7]='c' -> dfs(4,4)
 dfs(4,4): k=8.  s1[4]='c' == s3[8]='a'? no.  s2[4]='a' == 'a' -> dfs(4,5)
-dfs(4,5): k=9.  s1[4]='c' == s3[9]='c' -> dfs(5,5) -> true ✓
+dfs(4,5): k=9.  s1[4]='c' == s3[9]='c' -> dfs(5,5) -> true
 
-s3 = "aadbbbaccc": the second 'b' at index 4 can't be matched when s2 is exhausted at index 3
-                   and s1's next is 'c' -> dfs paths fail at (2,3)/... -> false ✓
+s3 = "aadbbbaccc": the second 'b' at index 4 cannot be matched once s2 is exhausted at index 3
+                   and the next character in s1 is 'c' -> dfs paths fail at (2,3) -> false
 ```
 
-The merge-order decisions are visible: `a a` from s1, then `d b b c` from s2, then `b c a c` alternating — every step is one source matching the next `s3` char. The memo catches the same `(i,j)` reached via different orders — the recursion tree's overlapping subtrees collapse.
+The merge decisions trace out `a a` from `s1`, then `d b b c` from `s2`, and finally `b c a c` alternating between both sources. Whenever two distinct merge paths reach the same `(i, j)` pair, the memoization cache returns the stored result immediately, pruning redundant subtrees.
 
 ## Complexity
 
-**Time.** States (i, j) × O(1):
+**Time.** Each state `(i, j)` is evaluated at most once with $O(1)$ work per state:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** The memo:
+**Space.** The memoization table and recursion stack require at most:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Edit Distance** ([2.2](minimum-edit-distance.md)) — the two-sequence DP sibling with edit costs.
-- **Word Break** ([13.2](../ch13-tries/word-break.md)) — the single-sequence matching DP.
-- **Interview follow-up:** "Why is `k = i + j` free?" The total consumed is always `i + j` characters — s3's position is determined, not chosen. That's what makes `(i, j)` a complete state; a third index would be redundant and a third dimension would be a bug.
+- **Minimum Edit Distance** ([Section 2.2](minimum-edit-distance.md)): A related two-sequence dynamic programming formulation with explicit insertion, deletion, and substitution costs.
+- **Word Break** ([Section 13.2](../ch13-tries/word-break.md)): A single-sequence prefix-matching dynamic programming formulation.
+- **Interview follow-up:** "Why is `k = i + j` derived rather than stored as a third state dimension?" Because every step consumes one character from either `s1` or `s2`, the total number of consumed characters is always `i + j`. The index in `s3` is therefore functionally determined by `(i, j)`, making a third state dimension redundant.

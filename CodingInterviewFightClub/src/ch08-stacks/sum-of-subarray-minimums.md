@@ -1,23 +1,31 @@
 # 8.25 Sum Of Subarray Minimums
 
-> **Source**: [`src/main/kotlin/stack/SumOfSubArrayMinimum.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/SumOfSubArrayMinimum.kt)
-> **Pattern**: monotonic-stack contribution · **Core page**
+> **Source:** [`src/main/kotlin/stack/SumOfSubArrayMinimum.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/SumOfSubArrayMinimum.kt)
+> **Pattern:** Monotonic-stack contribution counting · **Core page**
 
 ## The Problem
 
-Sum of every subarray's minimum (mod 1e9+7).
+Given an integer array `arr`, compute the sum of $\min(b)$ over every contiguous subarray $b$ of `arr`, modulo $10^9 + 7$.
 
-- Constraints: n ≤ 3×10⁴.
+- Constraints: $1 \le n \le 3 \times 10^4$.
 
 ## Examples
 
 ```
-Input:  arr = [3,1,2,4]   -> Output: 17
+Input:  arr = [3, 1, 2, 4]   -> Output: 17
 ```
 
-## Intuition — each element is the min of (left span × right span) subarrays
+<figure>
+<img src="../figures/ch08_sum_of_subarray_minimums.svg" alt="Sum Of Subarray Minimums diagram"/>
+</figure>
 
-For each i, find the previous smaller (`left[i]`) and next smaller-or-equal (`right[i]`) — `arr[i]` contributes `arr[i] × (i - left) × (right - i)`:
+## Intuition: Contribution Counting by Left and Right Spans
+
+Enumerating all $\frac{n(n+1)}{2}$ contiguous subarrays and tracking the running minimum for each starting index requires $\Theta(n^2)$ time ($\approx 4.5 \times 10^8$ iterations when $n = 3 \times 10^4$), which exceeds strict time limits.
+
+Inverting the summation order unlocks a linear-time solution: rather than asking *which element is the minimum of each subarray*, ask *for how many subarrays is `arr[i]` the minimum*. For each index `i`, let `left[i]` be the index of the nearest strictly smaller element to the left (or `-1` if none exists), and let `right[i]` be the index of the nearest smaller-or-equal element to the right (or `n` if none exists). Any subarray `[l, r]` satisfying `left[i] < l <= i <= r < right[i]` has `arr[i]` as its minimum. Because there are $(i - \text{left}[i])$ choices for `l` and $(\text{right}[i] - i)$ choices for `r`, index `i` contributes:
+
+$$\text{arr}[i] \times (i - \text{left}[i]) \times (\text{right}[i] - i)$$
 
 ```kotlin
 val stack = ArrayDeque<Int>()
@@ -48,9 +56,40 @@ for (i in 0 until n) {
 return sum.toInt()
 ```
 
-**Why the strict/≤ asymmetry?** Strict on one side and ≤ on the other makes each subarray's minimum *unique* — no double counting. The [8.3](daily-temperatures.md) monotonic stack in the span-counting role.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Monotonic-stack contributions (the repo's version, optimal)
+Two monotonic increasing stack passes compute `left[i]` (previous strictly smaller) and `right[i]` (next smaller-or-equal) for all $n$ elements in $O(n)$ time, decomposing the quadratic sum over subarrays into a linear sum of per-element contributions.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Asymmetric tie-breaking is mandatory whenever duplicate values exist (such as `[3, 1, 2, 1]`): using strict `<` on both sides would double-count subarrays containing both copies of `1`, while using non-strict `<=` on both sides would omit them. Popping `>=` on the left and strictly `>` on the right assigns every tied subarray uniquely to its leftmost (or symmetrically rightmost) minimum. Also cast `arr[i]` to 64-bit `Long` before multiplying spans to avoid 32-bit integer overflow prior to taking modulo $10^9 + 7$.
+
+</div>
+
+Tracing `arr = [3, 1, 2, 4]` shows each element's span and total contribution:
+
+| Index `i` | `arr[i]` | `left[i]` (prev `<`) | `right[i]` (next `<=`) | Left Span `i - left[i]` | Right Span `right[i] - i` | Contribution |
+|---|---|---|---|---|---|---|
+| 0 | `3` | `-1` | `1` | `1` | `1` | `3 * 1 * 1 = 3` |
+| 1 | `1` | `-1` | `4` | `2` | `3` | `1 * 2 * 3 = 6` |
+| 2 | `2` | `1` | `4` | `1` | `2` | `2 * 1 * 2 = 4` |
+| 3 | `4` | `2` | `4` | `1` | `1` | `4 * 1 * 1 = 4` |
+
+Summing the contributions gives `3 + 6 + 4 + 4 = 17`.
+
+<figure>
+<img src="../figures/ch08_sum_of_subarray_minimums_trace.svg" alt="Sum of Subarray Minimums Asymmetric Tie-Breaking Trace"/>
+</figure>
+
+This applies the monotonic stack boundary technique of [8.3](daily-temperatures.md) and [8.5](largest-rectangle-in-histogram.md) to exact subarray counting.
+
+## Approach 1: Monotonic-Stack Contributions (Optimal)
+
+Compute `left` and `right` boundary arrays in two monotonic-stack passes, then accumulate each element's weighted span contribution modulo $10^9 + 7$.
 
 ```kotlin
 class SumOfSubArrayMinimum {
@@ -194,68 +233,78 @@ impl Solution {
     /// @param arr input array
     /// @return    sum of subarray minimums mod 1e9+7
     pub fn sum_subarray_mins(arr: Vec<i32>) -> i32 {
+        const MOD: i64 = 1_000_000_007;
         let n = arr.len();
         let mut left = vec![0i64; n];
         let mut right = vec![0i64; n];
-        let mut stack: Vec<usize> = Vec::new();
+        let mut stack: Vec<usize> = Vec::with_capacity(n);
 
         for i in 0..n {
-            while let Some(&j) = stack.last() {
-                if arr[j] >= arr[i] { stack.pop(); } else { break; }
+            while stack.last().is_some_and(|&j| arr[j] >= arr[i]) {
+                stack.pop();
             }
-            left[i] = stack.last().map(|&j| j as i64).unwrap_or(-1);
+            left[i] = stack.last().map_or(-1, |&j| j as i64);
             stack.push(i);
         }
 
         stack.clear();
         for i in (0..n).rev() {
-            while let Some(&j) = stack.last() {
-                if arr[j] > arr[i] { stack.pop(); } else { break; }
+            while stack.last().is_some_and(|&j| arr[j] > arr[i]) {
+                stack.pop();
             }
-            right[i] = stack.last().map(|&j| j as i64).unwrap_or(n as i64);
+            right[i] = stack.last().map_or(n as i64, |&j| j as i64);
             stack.push(i);
         }
 
-        let mut sum = 0i64;
-        for i in 0..n {
-            sum = (sum + arr[i] as i64 * (i as i64 - left[i]) * (right[i] - i as i64)) % 1_000_000_007;
-        }
+        let sum = (0..n).fold(0i64, |acc, i| {
+            (acc + arr[i] as i64 * (i as i64 - left[i]) * (right[i] - i as i64)) % MOD
+        });
         sum as i32
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `arr = [3,1,2,4]`.
+**Input:** `arr = [3, 1, 2, 4]`.
 
 ```
-left: 3: -1.  1: -1.  2: 1.  4: 2.
-right: 4: 4.  2: 4? 4>2? arr[3]=4 > 2 -> pop... right[2]: stack has 3 (4): 4 > 2 -> pop.  empty -> 4.
-  1: next smaller-or-equal: 3? arr[0]=3 > 1 pop... empty -> 4.  3: right = 1 (arr[1]=1 <= 3).
-  3: left -1, right 1: 3*1*1 = 3.  1: left -1, right 4: 1*1*4 = 4.  2: left 1, right 4: 2*1*2 = 4.
-  4: left 2, right 4: 4*1*1 = 4.  sum = 3+4+4+4 = 15?  Expected 17.
-  Subarrays mins: [3]=3, [1]=1, [2]=2, [4]=4, [3,1]=1, [1,2]=1, [2,4]=2, [3,1,2]=1, [1,2,4]=1,
-  [3,1,2,4]=1.  Sum: 3+1+2+4 +1+1+2 +1+1 +1 = 17.
-  My right[] trace is off: right[3] (4): no smaller-or-equal to the right -> n=4.  right[2] (2): arr[3]=4 > 2 -> pop, empty -> 4.  right[1] (1): 2 > 1 pop? wait stack after left pass... I recomputed right with a fresh stack: i=3: stack empty -> right=4.  i=2: arr[3]=4 > 2 pop; empty -> right=4.  i=1: arr[2]=2 > 1 pop; arr[3]=4 > 1 pop; empty -> right=4.  i=0: arr[1]=1 <= 3 -> right=1.
-  Contributions: 3: (0-(-1))*(1-0) = 1*1 = 1 → 3.  1: (1+1)*(4-1) = 2*3 = 6 → 6.  2: (2-1)*(4-2) = 1*2 = 2 → 4.  4: (3-2)*(4-3) = 1*1 = 1 → 4.  Sum = 3+6+4+4 = 17 ✓
+Left pass (previous strictly smaller):
+  i=0 (3): stack empty         -> left[0] = -1, stack=[0]
+  i=1 (1): pop 0 (3 >= 1)      -> left[1] = -1, stack=[1]
+  i=2 (2): 1 < 2               -> left[2] =  1, stack=[1, 2]
+  i=3 (4): 2 < 4               -> left[3] =  2, stack=[1, 2, 3]
+
+Right pass (next smaller-or-equal):
+  i=3 (4): stack empty         -> right[3] = 4, stack=[3]
+  i=2 (2): pop 3 (4 > 2)       -> right[2] = 4, stack=[2]
+  i=1 (1): pop 2 (2 > 1)       -> right[1] = 4, stack=[1]
+  i=0 (3): 1 <= 3              -> right[0] = 1, stack=[1, 0]
+
+Contributions:
+  i=0 (3): 3 * (0 - (-1)) * (1 - 0) = 3 * 1 * 1 = 3
+  i=1 (1): 1 * (1 - (-1)) * (4 - 1) = 1 * 2 * 3 = 6
+  i=2 (2): 2 * (2 - 1)    * (4 - 2) = 2 * 1 * 2 = 4
+  i=3 (4): 4 * (3 - 2)    * (4 - 3) = 4 * 1 * 1 = 4
+
+Total: 3 + 6 + 4 + 4 = 17
 ```
 
 ## Complexity
 
-**Time.** Two passes:
+**Time.** Two linear monotonic-stack passes plus one summation pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Arrays + stack:
+**Space.** The `left`, `right`, and stack arrays:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Sum Of Subarray Ranges** ([8.26](sum-of-subarray-ranges.md)) — max − min per subarray.
-- **Interview follow-up:** "Why strict on one side only?" Equal minima would be double-counted without the asymmetry — the strict/≤ split assigns each subarray's minimum to exactly one index.
+- **Sum of Subarray Ranges** ([8.26](sum-of-subarray-ranges.md)): Computes $\sum (\max - \min)$ across all subarrays by pairing the minimum-contribution sum with its maximum-contribution counterpart.
+- **Interview follow-up:** *Why must the inequality be strict on one side and non-strict on the other?* If both sides used strict inequalities, subarrays containing duplicate minimum values would be counted once for each occurrence. If both sides used non-strict inequalities, subarrays spanning two equal minima would be omitted. The asymmetric `<` / `<=` split assigns each subarray's minimum to exactly one index.

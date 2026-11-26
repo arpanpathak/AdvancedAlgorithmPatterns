@@ -1,0 +1,134 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 410" width="800" height="410" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Longest Consecutive Sequence: Start-Node Filtering and O(n) Chains">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #1B1F27; }
+    .paper { fill: #FFFFFF; }
+    .frame { fill: #FFFFFF; stroke: #DCE0E7; stroke-width: 1.2; }
+    .card { fill: #FFFFFF; }
+    .hair { stroke: #DCE0E7; stroke-width: 1.2; fill: none; }
+    .muted { fill: #566070; }
+    .ink { fill: #1B1F27; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #566070; }
+    .c-blue { fill: #E6EFFD; }
+    .m-blue { fill: #C7DBFA; }
+    .a-blue { fill: #1A5FC4; }
+    .t-blue { fill: #1A5FC4; }
+    .w-blue { stroke: #1A5FC4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #1A5FC4; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #1A5FC4; stroke-width: 1.4; }
+    .c-green { fill: #E2F4E7; }
+    .m-green { fill: #BEE5C9; }
+    .a-green { fill: #1B7A3A; }
+    .t-green { fill: #1B7A3A; }
+    .w-green { stroke: #1B7A3A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #1B7A3A; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #1B7A3A; stroke-width: 1.4; }
+    .c-amber { fill: #FFF1D9; }
+    .m-amber { fill: #FFDDA1; }
+    .a-amber { fill: #9A5600; }
+    .t-amber { fill: #9A5600; }
+    .w-amber { stroke: #9A5600; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #9A5600; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #9A5600; stroke-width: 1.4; }
+    .c-red { fill: #FDE8E4; }
+    .m-red { fill: #F8C8BF; }
+    .a-red { fill: #BF3620; }
+    .t-red { fill: #BF3620; }
+    .w-red { stroke: #BF3620; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #BF3620; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #BF3620; stroke-width: 1.4; }
+    .c-purple { fill: #EFE9FC; }
+    .m-purple { fill: #D9CDF8; }
+    .a-purple { fill: #6240C4; }
+    .t-purple { fill: #6240C4; }
+    .w-purple { stroke: #6240C4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #6240C4; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #6240C4; stroke-width: 1.4; }
+    .c-teal { fill: #DDF3F1; }
+    .m-teal { fill: #B3E3DE; }
+    .a-teal { fill: #0E7168; }
+    .t-teal { fill: #0E7168; }
+    .w-teal { stroke: #0E7168; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #0E7168; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #0E7168; stroke-width: 1.4; }
+    .c-gray { fill: #EEF0F4; }
+    .m-gray { fill: #D9DDE5; }
+    .a-gray { fill: #566070; }
+    .t-gray { fill: #566070; }
+    .w-gray { stroke: #566070; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #566070; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #566070; stroke-width: 1.4; }
+    .c-wire { fill: #EEF0F4; }
+    .m-wire { fill: #D9DDE5; }
+    .a-wire { fill: #5B6676; }
+    .t-wire { fill: #5B6676; }
+    .w-wire { stroke: #5B6676; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #5B6676; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #5B6676; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="408" rx="12" />
+  <text class="title" x="28" y="34">Longest Consecutive Sequence: Start-Node Filtering and O(n) Chains</text>
+  <text class="sub" x="28" y="54">Skipping non-starts (x - 1 in set) ensures disjoint forward walks across {100, 4, 200, 1, 3, 2}</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="92">1. Input HashSet: {100, 4, 200, 1, 3, 2} (Start-Node Filter: x - 1 not in set)</text>
+  <rect class="c-green" x="28" y="106" width="114" height="58" rx="8" />
+  <text class="monob" x="85" y="130" text-anchor="middle">x = 100</text>
+  <text class="small t-green" x="85" y="150" text-anchor="middle">99 absent -&gt; START</text>
+  <rect class="c-gray" x="154" y="106" width="114" height="58" rx="8" />
+  <text class="monob" x="211" y="130" text-anchor="middle">x = 4</text>
+  <text class="small muted" x="211" y="164.5" text-anchor="middle">3 present -&gt; SKIP</text>
+  <rect class="c-green" x="280" y="106" width="114" height="58" rx="8" />
+  <text class="monob" x="337" y="130" text-anchor="middle">x = 200</text>
+  <text class="small t-green" x="337" y="150" text-anchor="middle">199 absent -&gt; START</text>
+  <rect class="c-green" x="406" y="106" width="114" height="58" rx="8" />
+  <text class="monob" x="463" y="130" text-anchor="middle">x = 1</text>
+  <text class="small t-green" x="463" y="164.5" text-anchor="middle">0 absent -&gt; START</text>
+  <rect class="c-gray" x="532" y="106" width="114" height="58" rx="8" />
+  <text class="monob" x="589" y="130" text-anchor="middle">x = 3</text>
+  <text class="small muted" x="589" y="150" text-anchor="middle">2 present -&gt; SKIP</text>
+  <rect class="c-gray" x="658" y="106" width="114" height="58" rx="8" />
+  <text class="monob" x="715" y="130" text-anchor="middle">x = 2</text>
+  <text class="small muted" x="715" y="164.5" text-anchor="middle">1 present -&gt; SKIP</text>
+  <text class="monob t-purple" x="28" y="196">2. Forward Chain Expansions (Only Three Chains Initiated)</text>
+  <text class="monob t-green" x="28" y="232">Start x = 1:</text>
+  <rect class="c-green" x="152" y="212" width="68" height="32" rx="7" />
+  <text class="monob" x="186" y="233" text-anchor="middle">1</text>
+  <line x1="220.0" y1="228.0" x2="249.5" y2="228.0" class="w-green" stroke-width="1.8" />
+  <polygon points="256.0,228.0 247.5,231.6 249.9,228.0 247.5,224.4" class="a-green" />
+  <rect class="c-green" x="256" y="212" width="68" height="32" rx="7" />
+  <text class="monob" x="290" y="233" text-anchor="middle">2</text>
+  <line x1="324.0" y1="228.0" x2="353.5" y2="228.0" class="w-green" stroke-width="1.8" />
+  <polygon points="360.0,228.0 351.5,231.6 353.9,228.0 351.5,224.4" class="a-green" />
+  <rect class="c-green" x="360" y="212" width="68" height="32" rx="7" />
+  <text class="monob" x="394" y="233" text-anchor="middle">3</text>
+  <line x1="428.0" y1="228.0" x2="457.5" y2="228.0" class="w-green" stroke-width="1.8" />
+  <polygon points="464.0,228.0 455.5,231.6 457.9,228.0 455.5,224.4" class="a-green" />
+  <rect class="c-green" x="464" y="212" width="68" height="32" rx="7" />
+  <text class="monob" x="498" y="233" text-anchor="middle">4</text>
+  <text class="small t-green" x="572" y="233" font-size="12.2">5 absent -&gt; length = 4 (best)</text>
+  <text class="monob t-blue" x="28" y="280">Start x = 100:</text>
+  <rect class="c-blue" x="152" y="260" width="68" height="32" rx="7" />
+  <text class="monob" x="186" y="281" text-anchor="middle">100</text>
+  <text class="small muted" x="238" y="281">101 absent -&gt; length = 1</text>
+  <text class="monob t-teal" x="28" y="328">Start x = 200:</text>
+  <rect class="c-teal" x="152" y="308" width="68" height="32" rx="7" />
+  <text class="monob" x="186" y="329" text-anchor="middle">200</text>
+  <text class="small muted" x="238" y="329">201 absent -&gt; length = 1</text>
+  <rect class="c-gray" x="28" y="356" width="744" height="40" rx="8" />
+  <text class="mono muted" x="44" y="381" font-size="12.2">Amortized O(n): each value is tested once in the outer loop and at most once in the inner while loop.</text>
+</svg>

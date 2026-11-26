@@ -1,13 +1,13 @@
 # 8.15 Exclusive Time Of Functions
 
 > **Source:** [`src/main/kotlin/stack/ExclusiveTimeOfFunctions.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/ExclusiveTimeOfFunctions.kt)
-> **Pattern:** interval accounting with a stack · **Core page**
+> **Pattern:** Call-stack interval accounting · **Core page**
 
 ## The Problem
 
-Each log `"id:start/end:time"`; compute each function's **exclusive** execution time.
+Given `n` functions running on a single-threaded CPU and a list of execution logs formatted as `"id:start:timestamp"` or `"id:end:timestamp"`, compute the **exclusive** execution time of each function (excluding time spent in nested callees).
 
-- Constraints: logs sorted by time; ids < n ≤ 100.
+- Constraints: logs are ordered chronologically by timestamp; function identifiers satisfy $0 \le \text{id} < n \le 100$.
 
 ## Examples
 
@@ -16,9 +16,15 @@ Input:  n = 2, logs = ["0:start:0","1:start:2","1:end:5","0:end:6"]
 Output: [3,4]   (fn 0: [0,2) + [5,6] = 3; fn 1: [2,5] = 4)
 ```
 
-## Intuition — a stack of running functions; intervals subtract
+<figure>
+<img src="../figures/ch08_exclusive_time_of_functions.svg" alt="Exclusive Time Of Functions diagram"/>
+</figure>
 
-The stack holds *currently running* functions. On `start`, the previous top's interval (from `prevTime` to now) is credited to it, then the new function pushes. On `end`, the top's interval (inclusive!) is credited and it pops:
+## Intuition: Track Active Functions on a Stack and Account for Intervals
+
+Computing each function's total duration as `end - start + 1` and attempting to subtract overlapping intervals after sorting fails because functions can be recursive or invoke one another across multiple disjoint time slices; resolving pairwise interval containment without simulating nesting order degrades to $O(L^2)$ time and miscounts self-recursive calls.
+
+Single-threaded CPU execution nests strictly in LIFO order: the most recently started function is the sole function running on the CPU at any instant. A stack of active function identifiers paired with a time cursor `prevTime` (the start of the current unaccounted slice) resolves every log event in $O(1)$ time. When a `start` event arrives, the currently active function at the stack top has executed over the half-open interval `[prevTime, timestamp)`, so `timestamp - prevTime` is credited to it before pushing the callee and setting `prevTime = timestamp`. When an `end` event arrives, the top function has executed over the closed interval `[prevTime, timestamp]`, so `timestamp - prevTime + 1` is credited to it, the function is popped, and `prevTime` advances to `timestamp + 1`:
 
 ```kotlin
 for (log in logs) {
@@ -42,11 +48,32 @@ for (log in logs) {
 }
 ```
 
-**Why `+1` on end and `+1` on the next start's prevTime?** `start` intervals are half-open `[prev, now)`; `end` intervals are inclusive `[prev, now]`. The `prevTime` bookkeeping encodes both — the classic inclusive-end off-by-one.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why is the stack the right structure?** Functions nest (call stack) — the *most recent* start is the only one running; intervals credit the stack top. The [8.x](../ch08-stacks/pattern-primer.md) nesting contract.
+Every log event partitions the CPU timeline into contiguous disjoint slices assigned exclusively to the function on top of the call stack, accounting for all $L$ events in $O(L)$ time.
 
-## Approach 1 — Simulation with a stack (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+A `start` timestamp marks the *beginning* of its time unit, whereas an `end` timestamp marks the *end* of its time unit. Therefore, a `start` event credits the half-open span `timestamp - prevTime` and sets `prevTime = timestamp`, while an `end` event credits the closed span `timestamp - prevTime + 1` and advances `prevTime = timestamp + 1` so unit `timestamp` is never double-counted.
+
+</div>
+
+Tracing `n = 2`, `logs = ["0:start:0", "1:start:2", "1:end:5", "0:end:6"]` shows the exact slice attribution:
+
+| Event | Active Top Before | Credited Slice | `result` | Stack After | `prevTime` After |
+|---|---|---|---|---|---|
+| `"0:start:0"` | Empty | None | `[0, 0]` | `[0]` | `0` |
+| `"1:start:2"` | `0` | `fn 0 += 2 - 0 = 2` | `[2, 0]` | `[0, 1]` | `2` |
+| `"1:end:5"` | `1` | `fn 1 += 5 - 2 + 1 = 4` | `[2, 4]` | `[0]` | `6` |
+| `"0:end:6"` | `0` | `fn 0 += 6 - 6 + 1 = 1` | `[3, 4]` | `[]` | `7` |
+
+This applies the strict LIFO nesting invariant from [pattern-primer.md](../ch08-stacks/pattern-primer.md) directly to discrete interval accounting.
+
+## Approach 1: Call-Stack Simulation (Optimal)
 
 ```kotlin
 class ExclusiveTimeOfFunctions {
@@ -193,23 +220,23 @@ impl Solution {
     /// @return     exclusive time per function
     pub fn exclusive_time(n: i32, logs: Vec<String>) -> Vec<i32> {
         let mut result = vec![0; n as usize];
-        let mut stack: Vec<i32> = Vec::new();
+        let mut stack: Vec<usize> = Vec::new();
         let mut prev = 0;
 
         for log in &logs {
-            let parts: Vec<&str> = log.split(':').collect();
-            let id: i32 = parts[0].parse().unwrap();
-            let is_start = parts[1] == "start";
-            let time: i32 = parts[2].parse().unwrap();
+            let mut parts = log.split(':');
+            let id: usize = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
+            let is_start = parts.next() == Some("start");
+            let time: i32 = parts.next().and_then(|s| s.parse().ok()).unwrap_or(0);
 
             if is_start {
                 if let Some(&top) = stack.last() {
-                    result[top as usize] += time - prev;
+                    result[top] += time - prev;
                 }
                 stack.push(id);
                 prev = time;
             } else {
-                result[id as usize] += time - prev + 1;
+                result[id] += time - prev + 1;
                 stack.pop();
                 prev = time + 1;
             }
@@ -219,7 +246,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `n = 2, logs = ["0:start:0","1:start:2","1:end:5","0:end:6"]`.
 
@@ -233,23 +260,23 @@ prev=0, stack=[]
 Output: [3,4] ✓
 ```
 
-The interval split is visible: fn 0 gets `[0,2)` = 2 (while fn 1 hadn't started) + `[6,6]` = 1 (its own final unit) = 3; fn 1 gets `[2,5]` = 4. The `prevTime` transitions (`= timestamp` after start, `= timestamp + 1` after end) make each unit counted exactly once.
+Function 0 receives `[0, 2)` (2 units before function 1 starts) plus `[6, 6]` (1 unit after function 1 returns), totaling 3 units. Function 1 receives `[2, 5]`, totaling 4 units. The `prevTime` transitions (`timestamp` after `start` and `timestamp + 1` after `end`) partition the timeline so every discrete time unit is credited to exactly one function.
 
 ## Complexity
 
-**Time.** One pass over logs:
+**Time.** The algorithm performs one pass over all $L$ log entries with $O(1)$ work per entry:
 
 $$
 T(L) = O(L)
 $$
 
-**Space.** The stack:
+**Space.** The call stack stores active frames up to the maximum call depth (at most $O(L)$ in recursive calls, or $O(n)$ without recursion):
 
 $$
 S(L) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Basic Calculator** ([8.11](basic-calculator.md)) — the nesting-stack family with a different payload.
-- **Interview follow-up:** "Why inclusive end but exclusive start?" The logs define `start` as "begins at t" and `end` as "ends at t" — a function running [2,5] owns units 2,3,4,5 (4 units). The `+1` on end and the `+1` on `prevTime` after end are the same inclusive-exclusive convention in two places.
+- **Basic Calculator** ([8.11](basic-calculator.md)): applies the same nested-context stack structure to arithmetic subexpressions.
+- **Interview follow-up:** *Why is `end` inclusive while `start` is exclusive?* In the log specification, `start` at $t$ denotes the start of time unit $t$, and `end` at $t$ denotes the completion of time unit $t$. Thus a function active over `[2, 5]` occupies units 2, 3, 4, and 5 (4 units total). Adding 1 to the duration on `end` and setting `prevTime = timestamp + 1` consistently enforces this boundary convention.

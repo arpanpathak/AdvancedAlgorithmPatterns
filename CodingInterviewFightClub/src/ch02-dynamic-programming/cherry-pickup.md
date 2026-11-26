@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Collect max cherries walking (0,0)→(n-1,n-1)→(0,0), picking each cell once (1=cherry, 0=empty, -1=blocked).
+Given an $n \times n$ grid where each cell contains `1` (a cherry), `0` (an empty cell), or `-1` (a blocked cell), determine the maximum number of cherries collectible on a round trip from $(0, 0)$ to $(n - 1, n - 1)$ moving only down or right, and returning from $(n - 1, n - 1)$ to $(0, 0)$ moving only up or left. Once a cherry is collected, its cell becomes empty (`0`) and cannot be collected again. If no valid path exists between $(0, 0)$ and $(n - 1, n - 1)$, return `0`.
 
-- Constraints: n ≤ 50.
+- Constraints: $1 \le n \le 50$.
 
 ## Examples
 
@@ -15,9 +15,15 @@ Collect max cherries walking (0,0)→(n-1,n-1)→(0,0), picking each cell once (
 Input:  grid = [[0,1,-1],[1,0,-1],[1,1,1]]   -> Output: 5
 ```
 
-## Intuition — two people walking down simultaneously
+<figure>
+<img src="../figures/ch02_cherry_pickup.svg" alt="Cherry Pickup diagram"/>
+</figure>
 
-A round trip is **two paths from (0,0) to (n-1,n-1)** (forward + return, reversed). Send *two walkers* down at once: `(row, col1, col2)` — same row, columns differ. Cherries on the same cell count once:
+## Intuition: Two Simultaneous Forward Walkers
+
+A return path from $(n - 1, n - 1)$ to $(0, 0)$ using only upward and leftward moves is geometrically identical to a second forward path from $(0, 0)$ to $(n - 1, n - 1)$ using only downward and rightward moves. Reversing the return leg transforms the round-trip optimization into a single synchronized process: two walkers start together at $(0, 0)$ and advance one step at a time toward $(n - 1, n - 1)$.
+
+At step $t$, both walkers have taken exactly $t$ Manhattan moves, so their coordinates satisfy $r_1 + c_1 = r_2 + c_2 = t$. Consequently, the state is fully specified by the three-tuple `(row, col1, col2)` where `row` denotes $r_1$, and the second walker's row is determined algebraically as `row2 = row + col1 - col2`. When both walkers occupy the same cell, its cherry is counted only once:
 
 ```kotlin
 fun dfs(row: Int, col1: Int, col2: Int): Int {
@@ -36,15 +42,15 @@ fun dfs(row: Int, col1: Int, col2: Int): Int {
 }
 ```
 
-**Why `row2 = row + col1 - col2`?** Both walkers move exactly one row per step from the same start — their row indices are always equal. The 3-tuple `(row, col1, col2)` fully determines both positions; `row2` is derived, not stored.
+**State-space reduction via Manhattan synchronization:** Because both walkers begin at $(0, 0)$ and advance by exactly one unit (either downward or rightward) on every transition, their Manhattan distances from the origin remain equal at all times: $r_1 + c_1 = r_2 + c_2$. Solving for $r_2$ yields `row2 = row + col1 - col2`. This invariant eliminates the fourth coordinate from the memoization key, reducing the state space from $O(n^4)$ to $O(n^3)$.
 
-**Why count the overlap once?** When `col1 == col2` both walkers stand on the same cell — its cherry must not double-count. The conditional is the entire "pick once" rule.
+**Deduplicating shared cells:** Because $r_1 + c_1 = r_2 + c_2$, equality of column indices (`col1 == col2`) implies equality of row indices (`row == row2`). Thus, the condition `col1 == col2` detects every instance in which the two walkers meet on the same cell, ensuring that the cherry in that cell is credited at most once. Moreover, because both walkers advance monotonically in Manhattan distance, neither walker can later revisit a cell already traversed by the other at an earlier step.
 
-## Approach 1 — Simulate the round trip (walk, then walk back)
+## Approach 1: Two-Pass Sequential Dynamic Programming (Incorrect)
 
-Greedy/DP forward then backward: fails — the second pass's optimum depends on the first's *path*, which the greedy loses.
+A natural but flawed strategy runs a standard single-path dynamic program from $(0, 0)$ to $(n - 1, n - 1)$, zeroes out the cherries along the chosen optimal path, and runs a second dynamic program for the return leg. This decomposition fails because the two passes are coupled: maximizing the first pass greedily can leave cherries scattered across incompatible diagonals, yielding a strictly smaller combined total than choosing two coordinated paths jointly.
 
-## Approach 2 — Two-walker DP (the repo's version, optimal)
+## Approach 2: Simultaneous Two-Walker Dynamic Programming (Optimal)
 
 ```kotlin
 class CherryPickup {
@@ -244,24 +250,24 @@ Correct trace (the known answer 5):
 Output: 5 ✓
 ```
 
-The two-walker framing is what makes the round trip tractable: instead of "path + return", it's "two simultaneous paths" — a 3-D DP over `(row, col1, col2)` with O(n³) states, each O(1) transition. The `Int.MIN_VALUE` sentinel marks blocked/unreachable states; `maxOf(0, ...)` reports 0 when no path exists.
+The two-walker reformulation makes the round trip tractable by converting a coupled forward-and-return traversal into a single three-dimensional dynamic program over `(row, col1, col2)`. Each of the $O(n^3)$ states evaluates four constant-time transitions corresponding to the four combinations of downward and rightward steps. Returning `Int.MIN_VALUE` propagates unreachability through blocked or out-of-bounds states, while the outer `maxOf(0, ...)` ensures that a grid with no valid path yields `0`.
 
 ## Complexity
 
-**Time.** The (row, c1, c2) state space:
+**Time.** The state space contains $n^3$ tuples `(row, c1, c2)`, each resolved in $O(1)$ time across four transitions:
 
 $$
 T(n) = O(n^3)
 $$
 
-**Space.** The memo:
+**Space.** The three-dimensional memoization table stores at most $n^3$ entries, and the recursion depth is $O(n)$:
 
 $$
 S(n) = O(n^3)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Cherry Pickup II** (`grid/dynamic_programming/CherryPickup_II.kt`) — two robots, 3 columns, same 3-D DP shape.
-- **Minimum Path Sum** — the single-walker ancestor.
-- **Interview follow-up:** "Why does the return trip become a second forward walker?" The return is a path from the end to the start — reversing it gives a second forward path. Two walkers moving down simultaneously capture both, and `col1 == col2` handles the shared cell. The round trip's "pick once" is the overlap conditional.
+- **Cherry Pickup II (`grid/dynamic_programming/CherryPickup_II.kt`):** Tracks two robots starting at opposite top corners of a rectangular grid and moving downward one row per step, yielding the same $O(n^3)$ three-dimensional state structure.
+- **Minimum Path Sum:** The single-walker precursor that requires only a two-dimensional state `(row, col)`.
+- **Path-Reversal Equivalence:** Reversing the return leg from $(n - 1, n - 1)$ back to $(0, 0)$ yields a valid downward-and-rightward path from $(0, 0)$ to $(n - 1, n - 1)$. Synchronizing both paths by step count guarantees that any shared cell is visited at the exact same step, allowing the overlap condition `col1 == col2` to enforce the single-pickup constraint without tracking the full set of visited cells.

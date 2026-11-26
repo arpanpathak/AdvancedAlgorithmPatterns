@@ -1,13 +1,13 @@
 # 3.28 Transpose Matrix
 
-> **Source**: [`src/main/kotlin/array/TransposeMatrix.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/TransposeMatrix.kt)
-> **Pattern**: index swap · **Core page**
+> **Source:** [`src/main/kotlin/array/TransposeMatrix.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/TransposeMatrix.kt)
+> **Pattern:** index swap · **Core page**
 
 ## The Problem
 
-Return the matrix transposed (`result[j][i] = matrix[i][j]`).
+Given an $m \times n$ integer matrix `matrix`, return its transpose `result`, defined by `result[j][i] = matrix[i][j]` for all $0 \le i < m$ and $0 \le j < n$.
 
-- Constraints: m, n ≤ 1000.
+- Constraints: $1 \le m, n \le 1000$.
 
 ## Examples
 
@@ -15,7 +15,29 @@ Return the matrix transposed (`result[j][i] = matrix[i][j]`).
 Input:  [[1,2,3],[4,5,6]]   -> Output: [[1,4],[2,5],[3,6]]
 ```
 
-## Intuition — write to the swapped index
+<figure>
+<img src="../figures/ch03_transpose_matrix.svg" alt="Transpose Matrix diagram"/>
+</figure>
+
+## Intuition: Index Swapping into an Output Matrix
+
+For a square $n \times n$ matrix, transposition can be performed in place by swapping `matrix[i][j]` with `matrix[j][i]` across the upper triangle ($i < j$) in $O(1)$ auxiliary space. That strategy fails for general rectangular $m \times n$ matrices ($m \neq n$) because transposition changes the matrix dimensions from $m \times n$ to $n \times m$. For example, in a $2 \times 3$ matrix, entry `(0, 2)` must move to `(2, 0)`, which does not exist in a two-row array.
+
+Matrix transposition is a one-to-one coordinate bijection $(i, j) \mapsto (j, i)$ from the input index domain $[0, m) \times [0, n)$ onto the output index domain $[0, n) \times [0, m)$. Allocating a destination matrix `transposed` of shape `cols x rows` establishes the required geometry upfront. Iterating `i` over `0 until rows` and `j` over `0 until cols` visits every input cell in contiguous row-major order and writes `transposed[j][i] = matrix[i][j]` once per cell.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Transposition maps every cell <code>(i, j)</code> of an m x n matrix to <code>(j, i)</code> in an n x m output matrix. Allocating the swapped dimensions upfront lets a single O(m * n) nested pass relocate every element directly without in-place cycle tracking.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The destination buffer must be allocated as <code>Array(cols) { IntArray(rows) }</code> rather than <code>Array(rows) { IntArray(cols) }</code>. Reversing the dimensions passes on square inputs (m == n) but throws an out-of-bounds error on rectangular inputs, including 1 x n row vectors (which transpose to n x 1 column vectors) and m x 1 column vectors.
+
+</div>
 
 ```kotlin
 val transposed = Array(cols) { IntArray(rows) }
@@ -27,11 +49,26 @@ for (i in matrix.indices) {
 return transposed
 ```
 
-## Approach 1 — In-place rotation (square only)
+### State Progression
 
-The swap trick needs a square matrix; this is the general case.
+Tracing the $2 \times 3$ matrix `[[1, 2, 3], [4, 5, 6]]` (`rows = 2`, `cols = 3`) populates the $3 \times 2$ output matrix cell by cell:
 
-## Approach 2 — Output matrix (the repo's version, optimal)
+| Step | Input `(i, j)` | Value `matrix[i][j]` | Destination `(j, i)` | `transposed` Row Updated |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `(0, 0)` | `1` | `(0, 0)` | Row 0: `[1, _]` |
+| 2 | `(0, 1)` | `2` | `(1, 0)` | Row 1: `[2, _]` |
+| 3 | `(0, 2)` | `3` | `(2, 0)` | Row 2: `[3, _]` |
+| 4 | `(1, 0)` | `4` | `(0, 1)` | Row 0: `[1, 4]` |
+| 5 | `(1, 1)` | `5` | `(1, 1)` | Row 1: `[2, 5]` |
+| 6 | `(1, 2)` | `6` | `(2, 1)` | Row 2: `[3, 6]` |
+
+After all six assignments complete, `transposed` holds `[[1, 4], [2, 5], [3, 6]]`.
+
+## Approach 1: In-Place Transposition (Square Matrices)
+
+Swapping `matrix[i][j]` with `matrix[j][i]` for all $i < j$ transposes a matrix in $O(1)$ auxiliary space, but this technique requires equal row and column dimensions ($m = n$). Because a general rectangular $m \times n$ matrix changes shape to $n \times m$ under transposition, direct pairwise swapping cannot operate within the original array bounds.
+
+## Approach 2: Output Matrix Allocation (Reference Implementation, Optimal)
 
 ```kotlin
 class TransposeMatrix {
@@ -120,7 +157,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Implementation Analysis
 
 ```kotlin
 val rows = matrix.size
@@ -134,16 +171,15 @@ for (i in matrix.indices) {
 return transposed
 ```
 
-Transposition is the "turn the grid on its side" operation: rows become columns, columns become rows. The trick is that **the output's dimensions are swapped** — a 2×3 input becomes a 3×2 output — so we can't just shuffle in place; we allocate a new grid first.
+Transposition exchanges the roles of rows and columns so that every row vector in the input becomes a column vector in the output. Because the dimensions are reversed (a $2 \times 3$ input produces a $3 \times 2$ output), the algorithm allocates a fresh destination matrix before copying entries.
 
-- **`Array(cols) { IntArray(rows) }` allocates the swapped-shape output.** Note the order: the number of output *rows* equals the input's number of *columns* (`cols`), and each output row has `rows` slots. Getting this backwards is the classic off-by-one trap.
-- **The nested loops visit every input cell `(i, j)`.** `i` is the input row, `j` the input column.
-- **`transposed[j][i] = matrix[i][j]` is the one-line heart of the algorithm.** It writes each value into the *mirrored* position: the thing that was at row `i`, column `j` lands at row `j`, column `i`. No computation, no transformation of values — transposition is purely a *relocation* of the same numbers.
-- **Why not in-place?** In-place transposition swaps `matrix[i][j]` with `matrix[j][i]` — but that only works for square matrices, where the two indices stay inside the same grid. For a 2×3 input, `matrix[0][2]` has no `matrix[2][0]` to swap with (row 2 doesn't exist). The output buffer sidesteps the problem entirely.
+The allocation `Array(cols) { IntArray(rows) }` establishes the swapped geometry: the number of output rows equals the input column count `cols`, and each output row contains `rows` elements. Reversing these two dimensions is a common indexing defect that causes out-of-bounds failures on non-square inputs. The outer loop iterates over each input row index `i` and the inner loop iterates over each input column index `j`, visiting every cell of the input in row-major order.
 
-Trace `[[1,2,3],[4,5,6]]`: `(0,0)→(0,0)=1`, `(0,1)→(1,0)=2`, `(0,2)→(2,0)=3`, `(1,0)→(0,1)=4`, `(1,1)→(1,1)=5`, `(1,2)→(2,1)=6` → `[[1,4],[2,5],[3,6]]` ✓.
+The assignment `transposed[j][i] = matrix[i][j]` performs the entire transformation. Each element is relocated from position `(i, j)` to its mirrored position `(j, i)` without modifying its numerical value. In-place transposition via pairwise swaps of `matrix[i][j]` and `matrix[j][i]` is restricted to square matrices where both coordinate pairs remain within bounds. For a $2 \times 3$ matrix, entry `matrix[0][2]` has no counterpart `matrix[2][0]` because row $2$ does not exist in the input layout. Allocating the $n \times m$ output buffer eliminates this restriction cleanly.
 
-## Dry run
+Tracing `[[1,2,3],[4,5,6]]` maps `(0,0) -> (0,0) = 1`, `(0,1) -> (1,0) = 2`, `(0,2) -> (2,0) = 3`, `(1,0) -> (0,1) = 4`, `(1,1) -> (1,1) = 5`, and `(1,2) -> (2,1) = 6`, yielding `[[1,4],[2,5],[3,6]]`.
+
+## Dry Run
 
 **Input:** `[[1,2,3],[4,5,6]]`.
 
@@ -154,19 +190,19 @@ Output: [[1,4],[2,5],[3,6]] ✓
 
 ## Complexity
 
-**Time.** Every cell:
+**Time.** The nested loops visit every cell of the $m \times n$ matrix exactly once:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** The output:
+**Space.** The algorithm allocates the $n \times m$ output matrix:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Rotate Image** — the square-matrix rotation using transpose.
-- **Interview follow-up:** "Why can't this be in-place for rectangular matrices?" In-place transposition permutes cells in cycles that depend on m, n — for squares the swap trick works; the general case needs the output buffer (or cycle-following).
+- **Rotate Image:** square-matrix rotation by $90^\circ$ decomposes into an in-place transpose followed by row reversal.
+- **Interview follow-up:** "Why can rectangular matrices not be transposed in place with simple pairwise swaps?" In a flattened row-major representation, in-place rectangular transposition permutes indices along nontrivial disjoint cycles whose lengths depend on $m$ and $n$. While square matrices decompose exclusively into 2-cycles `(i, j) <-> (j, i)`, general rectangular matrices require either an $O(m \cdot n)$ output buffer or explicit cycle-following algorithms.

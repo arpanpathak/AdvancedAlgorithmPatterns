@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a list of unique words of **equal length**, find all **word squares** — an $n \times n$ grid where the $i$-th row equals the $i$-th column (i.e., `square[i][j] == square[j][i]` for all `i, j`).
+Given a list of unique words of **equal length**, return all valid **word squares**: an $n \times n$ character grid in which the $i$-th row equals the $i$-th column (that is, `square[i][j] == square[j][i]` for all $0 \le i, j < n$).
 
-- Constraints: $1 \le$ words ≤ 1000; each word length ≤ 5.
+- Constraints: $1 \le \text{words} \le 1000$; each word has length $\le 5$.
 
 ## Examples
 
@@ -22,21 +22,46 @@ Output: [["ball","area","lead","lady"],
         l a d y      l a d y
 ```
 
-## Intuition — fill row by row, and the *column* tells you the next candidate
+<figure>
+<img src="../figures/ch13_word_squares.svg" alt="Word Squares diagram"/>
+</figure>
 
-A word square is symmetric: when you've chosen rows `0..k-1`, the next row (row `k`) is constrained — its **prefix must equal the k-th column of the already-chosen rows**. Specifically, the prefix of row `k` must match:
+## Intuition: Row-by-Row Backtracking Constrained by Columns
+
+Enumerating all $n$-tuples of dictionary words and verifying symmetry afterward explores $|\text{words}|^n$ grids (up to $1000^5 = 10^{15}$ combinations at maximum constraints), making post-filtering infeasible. Even scanning `words` linearly at each backtracking depth to find candidates matching the required column prefix incurs an $O(|\text{words}| \cdot k)$ scan at every recursive node.
+
+A word square is symmetric across its main diagonal (`square[i][j] == square[j][i]`). Once rows $0 \ldots k - 1$ have been chosen, the symmetry invariant completely determines the first $k$ characters of row $k$: its prefix of length $k$ must equal column $k$ of the already-chosen rows:
 
 $$
 \text{prefix}(k) = \text{square}[0][k] \cdot \text{square}[1][k] \cdots \text{square}[k-1][k]
 $$
 
-So the backtracking step is: build the required prefix from the *columns* of chosen rows, and the only valid candidates for row `k` are words **starting with that prefix**. That's precisely what the trie answers in $O(L)$ — which is why this problem is in the trie chapter.
+At each backtracking step, the algorithm extracts $\text{prefix}(k)$ from column $k$ and restricts candidates for row $k$ strictly to words starting with $\text{prefix}(k)$. Augmenting each trie node with **`wordIndices`** (the list of indices of all input words passing through that node) converts candidate retrieval into an $O(k)$ trie walk followed by direct slice iteration, with zero subtree traversal.
 
-**The trie must be built to answer "which words start with prefix P?"** — the standard trie returns words *under* a node, but listing full words per query is wasteful. The repo's trick: each node stores **`wordIndices`** — the indices of *all* words passing through that node. Then "candidates for prefix P" is `trieNode(P).wordIndices` — a direct list, no subtree DFS.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Diagonal symmetry turns row $k$'s placement constraint into a prefix query of length $k$ formed by column $k$ of rows `0..k - 1`. Storing `wordIndices` at every trie node retrieves the exact set of symmetry-preserving candidates in $O(k)$ time and prunes infeasible branches immediately when any column prefix is absent from the trie.
+
+</div>
+
+<figure>
+<img src="../figures/ch13_word_squares_trace.svg" alt="Word Squares Diagonal Symmetry and Column-to-Prefix Trie Lookup"/>
+</figure>
+
+For `words = ["area", "lead", "wall", "lady", "ball"]`, the state table below traces how column prefixes narrow the search from row `0` to a complete $4 \times 4$ square:
+
+| Depth `k` | Placed Rows `square[0..k-1]` | Column `k` Prefix | `trieNode(prefix).wordIndices` | Candidate Action |
+|-----------|------------------------------|-------------------|--------------------------------|------------------|
+| `1` | `["ball"]` | `"a"` (`ball[1]`) | `[0]` (`"area"`) | Append `"area"`, recurse |
+| `2` | `["ball", "area"]` | `"le"` (`ball[2] + area[2]`) | `[1]` (`"lead"`) | Append `"lead"`, recurse |
+| `3` | `["ball", "area", "lead"]` | `"lad"` (`l + a + d`) | `[3]` (`"lady"`) | Append `"lady"`, recurse |
+| `4` | `["ball", "area", "lead", "lady"]` | base case (`k == n`) | - | Record valid square |
+| `1` | `["area"]` | `"r"` (`area[1]`) | `null` (no `'r'` edge) | Prune immediately |
 
 ```
 backtrack(square):
-    if square.size == n: record (square complete — rows 0..n-1 chosen)
+    if square.size == n: record (square complete: rows 0..n-1 chosen)
     prefix = column square.size of the chosen rows     # from the symmetry
     node = trieNode(prefix); if missing, return        # no word fits: prune
     for idx in node.wordIndices:                       # every word with this prefix
@@ -45,15 +70,20 @@ backtrack(square):
         square.removeLast()
 ```
 
-**Why does checking the prefix *before* choosing prune so hard?** A wrong first row poisons every later row. By requiring row `k` to match the column prefix, each choice is *forced* into the set of words that can possibly complete the square — the tree shrinks from $n^k$ down to the actual square count.
+<div class="callout warn">
+<span class="label">Reuse and copy trap</span>
 
-**The base case is the whole square, not the row count:** `square.size == n` means all rows chosen — and by construction every row matches its column, so the square is valid. No final symmetry check needed; the invariant holds at every step.
+The problem statement permits the same word to appear multiple times in a word square (for example, `["aa", "aa"]` from `["aa"]`), so backtracking must not maintain a `visited` set that excludes already-placed words. Additionally, when `square.size == n`, the algorithm must snapshot a copy (`ArrayList(currentSquare)`) into `result` rather than storing a reference to the mutated working list.
 
-## Approach 1 — Backtracking with prefix scan (O(nL) per candidate check)
+</div>
 
-Check candidates by scanning the whole word list for the prefix each time: correct, but the trie turns that scan into an $O(L)$ walk — the entire point of this page.
+**Invariant-preserving base case:** When `square.size == n`, all $n$ rows have been placed, and because every row matched all preceding columns upon insertion, the matrix is guaranteed symmetric without an additional validation pass.
 
-## Approach 2 — Trie-indexed backtracking (the repo's version, optimal)
+## Approach 1: Backtracking with Linear Prefix Scan ($O(nL)$ per Step)
+
+Scanning the full word array at each backtracking step to find words matching the column prefix is correct but slow. Replacing the scan with an $O(L)$ trie index removes the linear factor per recursive call.
+
+## Approach 2: Trie-Indexed Backtracking (Repository Version, Optimal)
 
 ```kotlin
 class WordSquare {      // repo file name: WorkSquare
@@ -275,60 +305,150 @@ def word_squares(words: list[str]) -> list[list[str]]:
 ```
 
 ```rust
-use std::collections::HashMap;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
 
+#[derive(Default)]
+struct Node {
+    children: [Option<NodeIndex>; 26],
+    word_indices: Vec<usize>,
+}
+
+struct WordSquareTrie {
+    nodes: Vec<Node>,
+}
+
+impl WordSquareTrie {
+    fn new() -> Self {
+        Self { nodes: vec![Node::default()] }
+    }
+
+    fn insert(&mut self, word: &str, word_idx: usize) {
+        let mut current: NodeIndex = 0;
+        for b in word.bytes() {
+            let slot = (b - b'a') as usize;
+            current = match self.nodes[current].children[slot] {
+                Some(next) => next,
+                None => {
+                    let next = self.nodes.len();
+                    self.nodes.push(Node::default());
+                    self.nodes[current].children[slot] = Some(next);
+                    next
+                }
+            };
+            self.nodes[current].word_indices.push(word_idx);
+        }
+    }
+
+    fn candidates(&self, square: &[usize], words: &[&str]) -> Option<&[usize]> {
+        let col = square.len();
+        let mut current: NodeIndex = 0;
+        for &row_idx in square {
+            let slot = (words[row_idx].as_bytes()[col] - b'a') as usize;
+            current = self.nodes[current].children[slot]?;
+        }
+        Some(&self.nodes[current].word_indices)
+    }
+}
+
+pub fn word_squares(words: &[&str]) -> Vec<Vec<String>> {
+    if words.is_empty() {
+        return Vec::new();
+    }
+
+    let n = words[0].len();
+    let mut trie = WordSquareTrie::new();
+    for (idx, word) in words.iter().enumerate() {
+        trie.insert(word, idx);
+    }
+
+    fn backtrack(
+        square: &mut Vec<usize>,
+        words: &[&str],
+        n: usize,
+        trie: &WordSquareTrie,
+        result: &mut Vec<Vec<String>>,
+    ) {
+        if square.len() == n {
+            result.push(square.iter().map(|&i| words[i].to_string()).collect());
+            return;
+        }
+
+        let Some(candidates) = trie.candidates(square, words) else {
+            return;
+        };
+        for &idx in candidates {
+            square.push(idx);
+            backtrack(square, words, n, trie, result);
+            square.pop();
+        }
+    }
+
+    let mut result = Vec::new();
+    let mut square = Vec::with_capacity(n);
+    for idx in 0..words.len() {
+        square.push(idx);
+        backtrack(&mut square, words, n, &trie, &mut result);
+        square.pop();
+    }
+    result
+}
+```
+
+```rust
+// LeetCode Rust Signature
 impl Solution {
-    /// @param words unique words of equal length
-    /// @return      all word squares
     pub fn word_squares(words: Vec<String>) -> Vec<Vec<String>> {
         let n = words[0].len();
-        // trie: node id -> (char -> child id), plus word-end marker '#' -> indices list
-        let mut trie: HashMap<usize, HashMap<u8, usize>> = HashMap::new();
-        let mut ends: HashMap<usize, Vec<usize>> = HashMap::new();
-        let mut nodes = 1usize;
+        let mut nodes = vec![([None::<usize>; 26], Vec::<usize>::new())];
 
-        for (idx, w) in words.iter().enumerate() {
-            let mut id = 0usize;
-            for b in w.bytes() {
-                if !trie.contains_key(&id) { trie.insert(id, HashMap::new()); }
-                let next = *trie[&id].entry(b).or_insert_with(|| { nodes += 1; nodes - 1 });
-                id = next;
-                ends.entry(id).or_default().push(idx);     // every prefix-node remembers this word
+        for (idx, word) in words.iter().enumerate() {
+            let mut curr = 0;
+            for b in word.bytes() {
+                let slot = (b - b'a') as usize;
+                if let Some(next) = nodes[curr].0[slot] {
+                    curr = next;
+                } else {
+                    let next = nodes.len();
+                    nodes.push(([None; 26], Vec::new()));
+                    nodes[curr].0[slot] = Some(next);
+                    curr = next;
+                }
+                nodes[curr].1.push(idx);
+            }
+        }
+
+        fn backtrack(
+            square: &mut Vec<usize>,
+            words: &[String],
+            n: usize,
+            nodes: &[([Option<usize>; 26], Vec<usize>)],
+            result: &mut Vec<Vec<String>>,
+        ) {
+            if square.len() == n {
+                result.push(square.iter().map(|&i| words[i].clone()).collect());
+                return;
+            }
+            let col = square.len();
+            let mut curr = 0;
+            for &row_idx in square.iter() {
+                let Some(next) = nodes[curr].0[(words[row_idx].as_bytes()[col] - b'a') as usize] else {
+                    return;
+                };
+                curr = next;
+            }
+            for &idx in &nodes[curr].1 {
+                square.push(idx);
+                backtrack(square, words, n, nodes, result);
+                square.pop();
             }
         }
 
         let mut result = Vec::new();
-        let mut square: Vec<usize> = Vec::new();
-
-        fn backtrack(square: &mut Vec<usize>, words: &Vec<String>, n: usize,
-                     trie: &HashMap<usize, HashMap<u8, usize>>,
-                     ends: &HashMap<usize, Vec<usize>>, result: &mut Vec<Vec<String>>) {
-            if square.len() == n {                         // all rows chosen: a valid square
-                result.push(square.iter().map(|&i| words[i].clone()).collect());
-                return;
-            }
-
-            // the column of chosen rows = required prefix for the next row
-            let mut id = 0usize;
-            let mut ok = true;
-            for &i in square.iter() {
-                match trie.get(&id).and_then(|m| m.get(&words[i].as_bytes()[square.len()])) {
-                    Some(&next) => id = next,
-                    None => { ok = false; break; }
-                }
-            }
-            if !ok { return; }                             // no word fits: prune
-
-            for &idx in ends.get(&id).into_iter().flatten() {
-                square.push(idx);
-                backtrack(square, words, n, trie, ends, result);
-                square.pop();                              // undo
-            }
-        }
-
+        let mut square = Vec::with_capacity(n);
         for i in 0..words.len() {
             square.push(i);
-            backtrack(&mut square, &words, n, &trie, &ends, &mut result);
+            backtrack(&mut square, &words, n, &nodes, &mut result);
             square.pop();
         }
         result
@@ -336,9 +456,9 @@ impl Solution {
 }
 ```
 
-### 4. `WordSquaresShorter.kt` — the trie word-square, compressed
+### Compact Variant: `WordSquaresShorter.kt`
 
-[13.6](../ch13-tries/word-squares.md) documents the full trie + backtracking; `WordSquaresShorter.kt` and `WordSquare.kt` are the same algorithm at different lengths — the short one proves the core is ~30 lines:
+The repository also includes `WordSquaresShorter.kt`, which implements the same trie-indexed backtracking algorithm in roughly 30 lines by folding the trie structure directly into the solver class:
 
 ```kotlin
 // sketch of the shorter shape (WordSquaresShorter.kt)
@@ -346,10 +466,9 @@ impl Solution {
 // place it, recurse, undo. The shorter file merges the trie class into the solution.
 ```
 
-**What's cool:** the pair shows exactly what the [13.6](../ch13-tries/word-squares.md) full page's scaffolding adds over the essential backtracking — useful when an interviewer asks "can you make this shorter?"
+Comparing `WordSquare.kt` and `WordSquaresShorter.kt` separates the reusable trie scaffolding from the core backtracking recurrence.
 
-
-## Dry run
+## Dry Run
 
 **Input:** `words = ["ball","area","lead","lady"]`, `n = 4`.
 
@@ -374,25 +493,25 @@ backtrack(["area"]): prefix = "r" — no word starts with 'r' -> prune immediate
 result: [["ball","area","lead","lady"]] ✓  (plus the "wall" variant if "wall" is in the list)
 ```
 
-The forced-choice structure is the lesson: once `"ball"` is the first row, the second row *must* start with `"a"` (the column), which leaves exactly `"area"` — and so on. Each step is a lookup, not a scan; the trie's `wordIndices` turn "which words match this prefix?" into a $O(1)$-ish list read.
+Once `"ball"` is fixed as row 0, column 1 forces row 1 to begin with `"a"`, leaving only `"area"`; each subsequent column similarly narrows the candidate set. Storing `wordIndices` at each trie node turns candidate retrieval into an $O(L)$ walk followed by a direct slice read.
 
 ## Complexity
 
-**Time.** Trie build $O(n \cdot L)$; search is exponential in the square size but pruned to actual completions:
+**Time.** Constructing the trie takes $O(n \cdot L)$ time; backtracking is exponential in the word length $L$ in the worst case, pruned to valid prefix extensions:
 
 $$
 T = O(n \cdot L + \text{backtracking tree size})
 $$
 
-**Space.** Trie + recursion:
+**Space.** The trie (including stored word indices) and the recursion stack:
 
 $$
 S = O(n \cdot L)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Word Break** ([13.2](word-break.md)) — the trie as an index for *one-dimensional* segmentation; this page is the two-dimensional version of the same idea.
-- **Word Search II / Boggle** — DFS over a board with a trie pruning dictionary membership; the "trie accelerates the search" move again.
-- **Search Suggestion System** ([13.5](search-suggestion-system.md)) — the collection mode; this page is the *index* mode (wordIndices instead of subtree DFS).
-- **Interview follow-up:** "Why does the trie store indices instead of words?" At `wordIndices`-time the candidate list is used inside a hot backtracking loop; storing indices avoids copying/creating `String` objects per query and lets the caller index into the original array. Same data, cheaper access — a micro-decision that matters at $n = 1000$ with $L = 5$ where the tree is wide.
+- **Word Break** ([13.2](word-break.md)): Uses a trie as an index for one-dimensional string segmentation; Word Squares applies the same indexing principle in two dimensions.
+- **Word Search II / Boggle:** Runs depth-first search over a character board while using a trie to prune dictionary membership.
+- **Search Suggestion System** ([13.5](search-suggestion-system.md)): Collects completions via subtree traversal rather than precomputing `wordIndices` per node.
+- **Follow-up question:** *Why store integer indices in `wordIndices` rather than full `String` copies?* The candidate list is accessed inside a tight backtracking loop. Storing integer indices avoids allocating duplicate `String` references across prefix nodes while permitting $O(1)$ indexed access into `words`.

@@ -1,13 +1,13 @@
 # 5.34 Binary Search Tree To Greater Sum Tree
 
 > **Source**: [`src/main/kotlin/graph/bst/BinarySearchTreeToGreaterSumTree.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/graph/bst/BinarySearchTreeToGreaterSumTree.kt)
-> **Pattern**: reverse inorder accumulation · **Core page**
+> **Pattern**: Reverse in-order accumulation · **Core page**
 
 ## The Problem
 
-Replace each node's value with the sum of all values ≥ it.
+Given the root of a binary search tree (BST), transform it in place into a Greater Sum Tree such that every node's original key is replaced by the sum of all keys greater than or equal to it in the tree.
 
-- Constraints: n ≤ 100.
+- Constraints: $1 \le n \le 100$.
 
 ## Examples
 
@@ -16,9 +16,43 @@ Input:  root = [4,1,6,0,2,5,7,null,null,null,3,null,null,null,8]
 Output: [30,36,21,36,35,26,15,null,null,null,33,null,null,null,8]
 ```
 
-## Intuition — reverse inorder (right, node, left) accumulates the running sum
+<figure>
+<img src="../figures/ch05_binary_search_tree_to_greater_sum_tree.svg" alt="Binary Search Tree To Greater Sum Tree diagram"/>
+</figure>
 
-A BST's reverse inorder visits descending values; the running sum IS the "greater sum":
+## Intuition: Reverse In-Order Traversal Accumulates Suffix Sums
+
+A naive baseline visits each node $u$ and performs a full tree scan to sum all keys $v.\text{val} \ge u.\text{val}$, running in $O(n^2)$ time. A second baseline collects all $n$ keys into an auxiliary array via standard ascending in-order traversal, computes suffix sums over the array, and writes the updated keys back in a subsequent pass; while linear in time, it requires $O(n)$ extra heap memory and multiple traversals.
+
+Let $k_1 < k_2 < \dots < k_n$ denote the sorted sequence of distinct keys in the BST. For the $i$-th key $k_i$, the target Greater Sum Tree value is the suffix sum $S_i = \sum_{j=i}^{n} k_j = k_i + S_{i+1}$ with base case $S_{n+1} = 0$. Reversing the standard in-order traversal to `right`, `node`, `left` visits keys in strictly descending order $k_n, k_{n-1}, \dots, k_1$. Consequently, upon arriving at the node holding $k_i$, a single running scalar `sum` already stores $S_{i+1}$; adding $k_i$ to `sum` and writing `sum` into `node.val` establishes $S_i$ in place before descending into the left subtree.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Replacing every BST key with the sum of all greater-or-equal keys is equivalent to computing suffix sums over the sorted key sequence. Traversing in reverse in-order (`right -> node -> left`) visits keys from largest to smallest so a single running accumulator `sum` supplies each node's exact suffix sum in $O(n)$ time and $O(h)$ stack space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Subtle Trap</span>
+
+Updating `sum += node.val` must precede `node.val = sum`; reversing those two statements overwrites the original key before it contributes to the running total. Furthermore, when `sum` is stored as an instance field (as in Java or C++), resetting `sum = 0` at the entry of `bstToGst` prevents accumulated totals from leaking across repeated invocations on the same instance.
+
+</div>
+
+Tracing the reverse in-order walk on `root = [4,1,6,0,2,5,7,null,null,null,3,null,null,null,8]` demonstrates how each node receives its exact suffix sum upon arrival:
+
+| Step | Visited node (original key) | `sum` before | `sum` after (`node.val`) | Next branch |
+| --- | --- | --- | --- | --- |
+| 1 | `8` | `0` | `8` | left (`null`) |
+| 2 | `7` | `8` | `15` | left (`null`) |
+| 3 | `6` | `15` | `21` | left (`5`) |
+| 4 | `5` | `21` | `26` | left (`null`) |
+| 5 | `4` | `26` | `30` | left (`1`) |
+| 6 | `3` | `30` | `33` | left (`null`) |
+| 7 | `2` | `33` | `35` | left (`null`) |
+| 8 | `1` | `35` | `36` | left (`0`) |
+| 9 | `0` | `36` | `36` | left (`null`) |
 
 ```kotlin
 var sum = 0
@@ -34,7 +68,7 @@ fun bstToGst(root: TreeNode?): TreeNode? {
 }
 ```
 
-## Approach 1 — Reverse inorder accumulation (the repo's version, optimal)
+## Approach 1: Reverse In-Order Accumulation (Optimal)
 
 ```kotlin
 class BinarySearchTreeToGreaterSumTree {
@@ -134,22 +168,56 @@ def bst_to_gst(root: Optional["TreeNode"]) -> Optional["TreeNode"]:
 ```
 
 ```rust
-use std::rc::Rc;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    /// Transforms the BST rooted at `root` into a greater-sum tree in place.
+    pub fn bst_to_gst(&mut self, root: Option<NodeIndex>) {
+        let mut running_sum = 0;
+        self.reverse_inorder(root, &mut running_sum);
+    }
+
+    fn reverse_inorder(&mut self, node: Option<NodeIndex>, running_sum: &mut i32) {
+        let Some(idx) = node else { return };
+
+        let right = self.nodes[idx].right;
+        let left = self.nodes[idx].left;
+
+        self.reverse_inorder(right, running_sum);
+        *running_sum += self.nodes[idx].val;
+        self.nodes[idx].val = *running_sum;
+        self.reverse_inorder(left, running_sum);
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
+use std::rc::Rc;
 
 impl Solution {
     /// @param root BST root
     /// @return     greater-sum tree root
     pub fn bst_to_gst(root: Option<Rc<RefCell<TreeNode>>>) -> Option<Rc<RefCell<TreeNode>>> {
         fn dfs(node: Option<Rc<RefCell<TreeNode>>>, sum: &mut i32) {
-            if let Some(n) = node {
-                dfs(n.borrow().right.clone(), sum);
+            let Some(n) = node else { return };
 
-                *sum += n.borrow().val;
-                n.borrow_mut().val = *sum;
-
-                dfs(n.borrow().left.clone(), sum);
-            }
+            dfs(n.borrow().right.clone(), sum);
+            *sum += n.borrow().val;
+            n.borrow_mut().val = *sum;
+            dfs(n.borrow().left.clone(), sum);
         }
 
         dfs(root.clone(), &mut 0);
@@ -158,31 +226,31 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example.
+**Input:** `root = [4,1,6,0,2,5,7,null,null,null,3,null,null,null,8]`.
 
 ```
 reverse inorder: 8 -> sum 8, val 8.  7 -> 15.  6 -> 21.  5 -> 26.  4 -> 30.
 3 -> 33.  2 -> 35.  1 -> 36.  0 -> 36.
-Output matches the expected tree ✓
+Output matches the expected tree
 ```
 
 ## Complexity
 
-**Time.** One walk:
+**Time.** Each node is visited once during the single reverse in-order traversal:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion:
+**Space.** Driven by the recursion stack depth $h$:
 
 $$
 S(n) = O(h)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Binary Tree Inorder Traversal** ([5.7](binary-tree-inorder-traversal-iterative.md)) — the reversed walk.
-- **Interview follow-up:** "Why reverse inorder?" The "sum of all ≥ me" is a suffix of the sorted order — walking descending builds it in one pass with a running total.
+- **Binary Tree Inorder Traversal (Iterative)** ([5.6](binary-tree-inorder-traversal-iterative.md)): Presents the standard ascending in-order traversal and its explicit-stack formulation.
+- **Follow-up question:** Why does reverse in-order traversal suffice? The sum of all keys greater than or equal to a given key corresponds to a suffix sum over the sorted key sequence. Traversing in descending order computes every suffix sum in a single pass using one scalar accumulator.

@@ -5,9 +5,9 @@
 
 ## The Problem
 
-You're apartment-hunting on a street of `B` blocks. Each block is a map of amenities → boolean (does this block have a gym/school/store?). You need a set of **required amenities**. Define the **score** of a block as the *maximum* distance from it to the nearest block providing each required amenity. Find the block with the **minimum score**. Return its index (or `-1` if any required amenity is missing from the street entirely).
+Consider a linear street consisting of `B` consecutive city blocks, where each block is represented as a mapping from amenity names to Boolean values indicating whether that amenity is present on the block (for example, a gym, a school, or a store). Given a list of **required amenities**, the **score** of a candidate block is defined as the *maximum* distance from that block to the nearest block providing each required amenity. The objective is to determine the index of the block that minimizes this maximum distance, returning `-1` if any required amenity is absent from the entire street.
 
-- Constraints: small `B` (≤ 100 in practice), few amenities.
+- Constraints: $B \le 100$ in typical instances, with a small number of distinct amenities per block.
 
 ## Examples
 
@@ -24,22 +24,26 @@ requirements = [gym, school, store]
 Block 3 is optimal: gym at distance 1, school at 0, store at 1 -> score = max(1, 0, 1) = 1.
 ```
 
-## Intuition — turn "nearest distance" into a binary search
+<figure>
+<img src="../figures/ch01_apartment_hunting.svg" alt="Apartment Hunting diagram"/>
+</figure>
 
-The naive plan: for each block and each required amenity, scan all blocks to find the nearest one with that amenity. That's $O(B^2 R)$ — fine for tiny inputs, but the *interesting* refinement is:
+## Intuition: Reformulating Nearest Distance as Binary Search
 
-1. **Precompute, for each amenity, the sorted list of block indices that have it.** (A simple pass over the blocks: $O(B \cdot A)$ where `A` is amenities per block.)
-2. **For a query block `b`, the nearest block with a given amenity is the nearest neighbor of `b` in that sorted list** — found by **binary search** on the list ($O(\log K)$ where $K$ = number of blocks with that amenity), checking the two candidates around `b`'s insertion point.
+A direct all-pairs evaluation inspects every block and every required amenity by scanning the entire street to locate the closest block offering that amenity. This exhaustive strategy runs in $O(B^2 R)$ time, which suffices for small inputs but performs redundant linear scans across repeated queries. A more structured formulation separates indexing from querying in two stages:
 
-Then the score of `b` is the max over all required amenities of these nearest distances: $O(R \log K)$ per block, $O(B R \log K)$ total. The binary search here is the *classic library function* — the same lower-bound idea from [1.18](search-insert-position.md), used as a subroutine.
+1. **Inverted amenity indexing:** In a single linear pass over the street, construct for each amenity a sorted list of block indices where that amenity is present. Because blocks are visited in increasing index order, each list is naturally sorted without additional sorting overhead, requiring $O(B \cdot A)$ time where `A` denotes the number of amenities per block.
+2. **Binary-search nearest-neighbor lookup:** For any candidate block `b` and required amenity, the closest block offering that amenity must be one of the immediate neighbors of `b` in that amenity's sorted index list. A binary search locates the insertion point of `b` in $O(\log K)$ time (where $K$ is the number of blocks providing that amenity), after which examining at most the two elements adjacent to the insertion point yields the exact minimum distance.
 
-The repo also ships a hand-rolled `binarySearch` that returns the *insertion point* as `-(low + 1)` on a miss — the standard C-style convention — which makes the "candidate check" code explicit and self-contained.
+The score of block `b` is then the maximum of these nearest-neighbor distances over all $R$ required amenities, costing $O(R \log K)$ per block and $O(B R \log K)$ overall. The binary search acts as a standard lower-bound subroutine, reusing the same insertion-point principle introduced in [1.18](search-insert-position.md).
 
-## Approach 1 — Brute force (all-pairs scan)
+The accompanying reference implementation also demonstrates the standard insertion-point encoding `-(low + 1)` on an unsuccessful lookup, which makes the left and right candidate distance checks explicit and self-contained.
 
-For each block, for each requirement, scan every block. $O(B^2 R)$. Simple, obviously correct; use it to validate the fast version.
+## Approach 1: Brute Force (All-Pairs Scan)
 
-## Approach 2 — Amenity lists + binary-search nearest neighbor (optimal)
+For each candidate block and each required amenity, scan all `B` blocks to compute the minimum distance to that amenity, and track the block with the smallest maximum distance. This requires $O(B^2 R)$ time and $O(1)$ auxiliary space. While straightforward and useful as a correctness baseline for testing, it fails to exploit the monotonic ordering of block indices.
+
+## Approach 2: Amenity Index Lists with Binary-Search Nearest Neighbor (Optimal)
 
 ```kotlin
 /**
@@ -98,7 +102,7 @@ fun closestDistance(blockIndex: Int, blocksWithAmenity: List<Int>): Int {
 }
 ```
 
-> The other languages use their standard library's binary-search-with-insertion-point. Kotlin's `binarySearch` returns `-insertionPoint - 1` on a miss (same convention as Java's `Collections.binarySearch`), which is exactly what `closestDistance` exploits.
+> The implementations in the other languages rely on their respective standard-library binary search routines that report an insertion point. Kotlin's `binarySearch` returns `-insertionPoint - 1` when the key is absent (matching Java's `Collections.binarySearch` convention), which `closestDistance` decodes directly to inspect the two surrounding candidates.
 
 ```java
 import java.util.*;
@@ -300,9 +304,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example blocks above. Step 1 builds the amenity lists:
+**Input:** the example street of five blocks given above. The preprocessing phase constructs the following sorted inverted lists:
 
 ```
 gym    -> [1, 2]
@@ -310,36 +314,36 @@ school -> [0, 2, 3, 4]
 store  -> [4]
 ```
 
-Step 2 scores each block (nearest distances per requirement):
+The scoring phase then computes the nearest-neighbor distance for each block across every required amenity:
 
-| block | gym | school | store | score = max |
+| Block | Gym | School | Store | Score (max) |
 |---|---|---|---|---|
 | 0 | \|0−1\|=1 | 0 | \|0−4\|=4 | **4** |
 | 1 | 0 | \|1−2\|=1 | \|1−4\|=3 | **3** |
 | 2 | 0 | 0 | \|2−4\|=2 | **2** |
-| 3 | \|3−2\|=1 | 0 | \|3−4\|=1 | **1** ← best |
+| 3 | \|3−2\|=1 | 0 | \|3−4\|=1 | **1** (optimal) |
 | 4 | \|4−2\|=2 | 0 | 0 | **2** |
 
-Trace `closestDistance(3, gym = [1, 2])`: binary search for 3 in `[1, 2]` → miss, insertion point 2 → left candidate = `3 − 2 = 1`, no right candidate → 1. ✓
+Tracing `closestDistance(3, gym = [1, 2])`: binary search for `3` in `[1, 2]` reports a miss with insertion point `2`. The left neighbor yields `3 - 2 = 1`, while no right neighbor exists, returning `1`.
 
-Trace `closestDistance(3, store = [4])`: binary search for 3 → miss, insertion point 0 → right candidate = `4 − 3 = 1` → 1. ✓
+Tracing `closestDistance(3, store = [4])`: binary search for `3` in `[4]` reports a miss with insertion point `0`. No left neighbor exists, while the right neighbor yields `4 - 3 = 1`, returning `1`.
 
-Block 3 wins with score 1 — matching the problem's stated answer. The binary search only ever inspects the *two neighbors* of the insertion point, not all blocks.
+Block `3` achieves the minimum score of `1`, matching the expected output. Each lookup inspects only the two elements bracketing the insertion point rather than scanning the entire street.
 
 ## Complexity
 
-**Preprocessing:** $O(B \cdot A)$ to build the amenity lists (`A` amenities per block).
+**Preprocessing:** $O(B \cdot A)$ time to populate the sorted amenity index lists, where `A` is the number of amenities recorded per block.
 
-**Scoring:** for each of $B$ blocks and $R$ requirements, one binary search over a list of size $K$ (max blocks sharing an amenity):
+**Scoring:** For each of the $B$ blocks and $R$ required amenities, one binary search executes over a sorted list of size at most $K$ (the maximum number of blocks providing any single amenity):
 
 $$
 T(B, R) = O(B \cdot R \cdot \log K), \qquad S = O(B \cdot A)
 $$
 
-With $B = 100$, that's ~100 × 3 × 7 ≈ 2100 operations — vs 30,000 for the brute force — and the gap widens as the street grows.
+For $B = 100$ and $R = 3$, the scoring phase performs roughly $100 \times 3 \times 7 \approx 2{,}100$ operations compared to $30{,}000$ for the all-pairs scan, and the relative speedup increases as the street length grows.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Best Time To Buy And Sell Stock** (same "min over blocks" pattern? no — the *nearest-neighbor* idea recurs in range-query problems, e.g. finding the closest greater element).
-- **Interview follow-up:** "Solve it in $O(B \cdot R)$ with two passes." For each amenity, do a left-to-right pass recording "distance to nearest on the left" and a right-to-left pass for "nearest on the right"; then `score[b] = max over amenities of min(left[b], right[b])`. This *removes* the log factor and is the "optimal" answer interviewers often expect — the binary search version trades a pass for an index structure. Both are worth narrating.
-- **Interview follow-up:** "What if requirements are huge?" Precompute `nearest[i][amenity]` for *all* amenities in the two-pass way; queries then become $O(1)$ per block-amenity pair. The binary search version wins when only a small subset of amenities is queried.
+- **Nearest-neighbor range queries:** The pattern of precomputing sorted position lists and locating adjacent elements via binary search generalizes to one-dimensional proximity and successor/predecessor queries, such as finding the closest occurrence of a target value or the nearest greater element in a static array.
+- **Linear-time two-pass optimization ($O(B \cdot R)$):** For each required amenity, a left-to-right pass can record the distance to the nearest occurrence at or to the left of each block, followed by a right-to-left pass recording the distance to the nearest occurrence at or to the right. The block score is then `max` over all required amenities of `min(left[b], right[b])`. This eliminates the $\log K$ factor at the cost of performing full sweeps over the street, whereas the binary-search formulation trades that pass for a reusable inverted index.
+- **Large requirement sets and repeated queries:** When the set of required amenities is large or multiple query subsets must be answered against the same street, precomputing `nearest[b][amenity]` for every amenity via the two-pass method reduces individual distance lookups to $O(1)$ time. Conversely, the binary-search index is advantageous when only a small fraction of all available amenities is queried.

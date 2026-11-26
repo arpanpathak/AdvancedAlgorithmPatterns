@@ -1,44 +1,84 @@
 # 4.5 Linked List Cycle II
 
 > **Source:** [`src/main/kotlin/linkedlist/LinkedListCycle_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/LinkedListCycle_II.kt)
-> **Pattern:** Floyd's with entry-point math · **Gym page — the "prove the math" favorite**
+> **Pattern:** Floyd's cycle detection with entry-point congruence · **Core page**
 
 ## The Problem
 
-Like [4.2](linked-list-cycle.md), but now also return the node where the cycle **begins**. If there is no cycle, return `null`. $O(1)$ space.
+Given the head of a singly linked list, return the node where the cycle begins, or `null` if no cycle exists. The algorithm must use $O(1)$ auxiliary space and leave the list unmodified.
+
+- **Constraints:** $0 \le n \le 10^4$.
 
 ## Examples
 
 ```
-Input:  3 -> 2 -> 0 -> -4 ─┐
-             ↑______________┘     (cycle starts at the node with value 2)
-Output: the node with value 2
+Input:  3 -> 2 -> 0 -> -4 -+
+             ^_____________|     (cycle starts at node 2)
+Output: node with value 2
 ```
 
-## Intuition — one more lap reveals the entry
+<figure>
+<img src="../figures/ch04_linked_list_cycle_ii.svg" alt="Linked List Cycle II diagram"/>
+</figure>
 
-Floyd's meeting ([4.2](linked-list-cycle.md)) finds *some* node in the cycle. The entry-point question is: **why does walking from the head and from the meeting point at equal speed meet at the cycle's start?**
+## Intuition: Modular Arithmetic Recovers the Cycle Entry
 
-Set up the notation: the non-cycle prefix has length $a$; the meeting point is $b$ nodes into the cycle (so the meeting point is $b$ steps after the entry, walking forward); the cycle has length $L$.
+A hash-set baseline records every visited node reference and returns the first address seen twice, which works in $O(n)$ time but violates the $O(1)$ auxiliary-space constraint. Phase 1 of Floyd's algorithm ([4.2](linked-list-cycle.md)) detects a collision inside the cycle in $O(1)$ space, yet the collision node is generally an arbitrary point inside the cycle rather than the entry node itself. Phase 2 recovers the exact entry node by placing one pointer (`entry`) at `head`, keeping `slow` at the Phase 1 meeting node, and advancing both by one step per iteration until they collide.
 
-At the meeting, the tortoise has walked $a + b$ steps (it entered the cycle once and walked $b$ more). The hare walked $2(a+b)$ (twice as fast). The hare's path is also `a` (to the entry) plus some integer number $q$ of full laps plus $b$: $a + qL + b$. Equating:
+Let $a$ denote the number of edges from `head` to the cycle entry, $b$ the number of edges from the cycle entry to the Phase 1 meeting point, and $L$ the length of the cycle. At the moment of collision:
+
+- `slow` has traversed $a + b$ edges.
+- `fast` has traversed $2(a + b)$ edges, which also equals $a + qL + b$ for some positive integer $q \ge 1$ representing full laps around the cycle.
+
+Equating the two expressions for the distance covered by `fast`:
 
 $$
-2(a + b) = a + qL + b \quad\Longrightarrow\quad a + b = qL
+2(a + b) = a + qL + b \quad\Longrightarrow\quad a + b = qL \quad\Longrightarrow\quad a = (q - 1)L + (L - b)
 $$
 
-So $a + b$ is an exact multiple of $L$. Now the key observation:
+<figure>
+<img src="../figures/ch04_linked_list_cycle_ii_proof.svg" alt="Linked List Cycle II Floyd congruence and Phase 2 convergence diagram"/>
+</figure>
 
-- A pointer starting at the **head** needs exactly $a$ steps to reach the entry.
-- A pointer starting at the **meeting point** walks $a \bmod L$ steps to reach some node; but $a \equiv L - b \pmod L$ (from $a + b \equiv 0$), and walking $L - b$ steps forward from a point $b$ steps into the cycle lands **exactly on the entry**.
+Because $a \equiv L - b \pmod{L}$, advancing both pointers by $a$ single-step hops yields an exact synchronization:
 
-Both pointers reach the cycle's start after exactly $a$ steps. Walk them in lockstep (1 step each); their first collision is the answer.
+- Advancing `entry` $a$ steps from `head` reaches the cycle entry.
+- Advancing `slow` $a$ steps from the meeting point (offset $b$ past the entry) moves $L - b$ steps to complete the current lap and reach the cycle entry, followed by $q - 1$ complete laps of length $L$, landing back on the exact same cycle entry node.
 
-## Approach 1 — Hash set
+Because `entry` is strictly outside the cycle for its first $a - 1$ steps while `slow` remains inside the cycle, their very first collision is guaranteed to occur at step $a$, at the cycle entry.
 
-Store every visited node; the first node seen twice is the entry. $O(n)$ time, $O(n)$ space — fails the $O(1)$-space requirement.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Floyd + entry-point walk (optimal)
+Equating the tortoise and hare distances gives $a + b = qL$, or $a = (q - 1)L + (L - b)$. Walking one pointer from `head` and the other from the Phase 1 meeting node at equal speed forces both to arrive at the cycle entry after exactly $a$ steps, using $O(1)$ auxiliary space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Self-Loop and Acyclic Exit Check</span>
+
+Verify `fast == null || fast.next == null` immediately after Phase 1 before entering Phase 2; otherwise an acyclic list would fall through into an infinite or null-dereferencing Phase 2 loop. When $a = 0$ (the cycle begins at `head` itself), `slow` and `entry` already point to `head` at the start of Phase 2, so the `while (entry != slow)` loop executes zero iterations and returns `head` immediately.
+
+</div>
+
+### State Progression
+
+Tracing `3 -> 2 -> 0 -> -4 -> (back to 2)` ($a = 1$, $L = 3$, entry is node `2`):
+
+| Phase | Step | Pointer 1 | Pointer 2 | Condition |
+| :--- | :--- | :--- | :--- | :--- |
+| Phase 1 | Init | `slow = 3` | `fast = 3` | Start tortoise and hare |
+| Phase 1 | 1 | `slow = 2` | `fast = 0` | `slow != fast` |
+| Phase 1 | 2 | `slow = 0` | `fast = 2` | `slow != fast` |
+| Phase 1 | 3 | `slow = -4` | `fast = -4` | Collision at `-4` ($b = 2$, $a + b = 3 = 1 \cdot L$) |
+| Phase 2 | Init | `entry = 3` | `slow = -4` | Reset `entry` to `head` |
+| Phase 2 | 1 | `entry = 2` | `slow = 2` | Collision at `2` -> return cycle entry `2` |
+
+## Approach 1: Hash Set
+
+Store every visited node reference in a hash set; the first node encountered twice is the cycle entry. This requires $O(n)$ time and $O(n)$ space, failing the $O(1)$-space requirement.
+
+## Approach 2: Floyd's Two-Phase Algorithm (Optimal)
 
 ```kotlin
 /**
@@ -151,61 +191,121 @@ def detect_cycle(head: ListNode | None) -> ListNode | None:
 ```
 
 ```rust
-use std::collections::HashSet;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
 
-impl Solution {
-    /// @param head the head of the linked list
-    /// @return     the node where the cycle begins, or None if there is no cycle
-    pub fn detect_cycle(head: Option<Box<ListNode>>) -> Option<Box<ListNode>> {
-        // The O(1)-space two-pointer version needs raw-pointer gymnastics in Rust;
-        // the readable HashSet version below is the pragmatic fallback.
-        let mut seen: HashSet<*const ListNode> = HashSet::new();
-        let mut cur = head.as_ref();
-        while let Some(node) = cur {
-            let ptr = node.as_ref() as *const ListNode;
-            if !seen.insert(ptr) {
-                return Some(node.clone());
+struct Node {
+    val: i32,
+    next: Option<NodeIndex>,
+}
+
+struct ListArena {
+    nodes: Vec<Node>,
+}
+
+impl ListArena {
+    fn detect_cycle(&self, head: Option<NodeIndex>) -> Option<NodeIndex> {
+        let mut slow = head;
+        let mut fast = head;
+
+        // Phase 1: find a meeting point inside the cycle
+        loop {
+            let f = fast?;
+            let f_next = self.nodes[f].next?;
+            slow = slow.and_then(|s| self.nodes[s].next);
+            fast = self.nodes[f_next].next;
+
+            if slow == fast {
+                break;
             }
-            cur = node.next.as_ref();
         }
-        None
+
+        // Phase 2: advance head and meeting pointers in lockstep to the entry
+        let mut entry = head;
+        while entry != slow {
+            entry = entry.and_then(|e| self.nodes[e].next);
+            slow = slow.and_then(|s| self.nodes[s].next);
+        }
+
+        entry
     }
 }
 ```
 
-> **Rust note:** the canonical two-pointer phase requires raw pointers (see [4.2](linked-list-cycle.md) for the detection-only version). When the entry node must be *returned*, the HashSet version shown above is the standard readable Rust tradeoff — name it honestly if asked about space.
+```rust
+// LeetCode Rust Signature
+use std::cell::RefCell;
+use std::rc::Rc;
 
-## Dry run
+impl Solution {
+    /// @param head the head of the linked list
+    /// @return     the node where the cycle begins, or None if there is no cycle
+    pub fn detect_cycle(
+        head: Option<Rc<RefCell<ListNode>>>,
+    ) -> Option<Rc<RefCell<ListNode>>> {
+        let same = |a: &Option<Rc<RefCell<ListNode>>>, b: &Option<Rc<RefCell<ListNode>>>| {
+            matches!((a, b), (Some(x), Some(y)) if Rc::ptr_eq(x, y))
+        };
 
-**Input:** `3 -> 2 -> 0 -> -4`, with `-4.next = 2`. So `a = 1` (one node before the cycle), entry = the `2`, cycle length `L = 3`.
+        let mut slow = head.clone();
+        let mut fast = head.clone();
+
+        loop {
+            let f = fast?;
+            let f_next = f.borrow().next.clone()?;
+            slow = slow.and_then(|s| s.borrow().next.clone());
+            fast = f_next.borrow().next.clone();
+
+            if same(&slow, &fast) {
+                break;
+            }
+        }
+
+        let mut entry = head;
+        while !same(&entry, &slow) {
+            entry = entry.and_then(|e| e.borrow().next.clone());
+            slow = slow.and_then(|s| s.borrow().next.clone());
+        }
+
+        entry
+    }
+}
+```
+
+## Dry Run
+
+**Input:** `3 -> 2 -> 0 -> -4` with `-4.next = 2`. Here $a = 1$, entry is node `2`, and cycle length is $L = 3$.
 
 ```
 Phase 1 (Floyd):
-slow=3 fast=3
-step 1: slow=2, fast=0
-step 2: slow=0, fast=-4
-step 3: slow=-4, fast=-4   -> meet at -4. Tortoise traveled 3 steps = a + b, so b = 2.
+  step 0: slow = 3,  fast = 3
+  step 1: slow = 2,  fast = 0
+  step 2: slow = 0,  fast = -4
+  step 3: slow = -4, fast = -4 -> meet at -4 (slow traveled 3 = a + b, so b = 2)
 
 Phase 2 (entry walk):
-entry=3, slow=-4
-  entry=2, slow=2   -> entry == slow -> return the 2 ✓
+  start:  entry = 3, slow = -4
+  step 1: entry = 2, slow = 2  -> entry == slow -> return node 2
 ```
 
-Verify the math: `a + b = 1 + 2 = 3 = qL` with `q = 1` ✓. And `L − b = 1 = a`, so walking `a = 1` step from the meeting point (-4 → 2) lands on the same node as walking `a = 1` step from the head (3 → 2) — the entry. The lockstep walk found it in one step.
+Checking the congruence: $a + b = 1 + 2 = 3 = 1 \cdot L$, and $L - b = 1 = a$. Advancing $1$ step from `head` (`3 -> 2`) and $1$ step from the meeting point (`-4 -> 2`) both reach node `2`.
 
 ## Complexity
 
-**Time.** Phase 1 is $O(n_0 + L)$; phase 2 walks at most $a$ steps:
+**Time.** Phase 1 runs in $O(a + L)$ steps and Phase 2 traverses $a$ steps:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** $O(1)$ (two pointers).
+**Space.** Constant storage for pointer references:
 
-## Variants & follow-ups
+$$
+S(n) = O(1)
+$$
 
-- **[4.2](linked-list-cycle.md)** — detection only; this page adds the entry-point phase.
-- **Intersection of Two Linked Lists** (`src/main/kotlin/linkedlist/IntersectionOfTwoLinkedList.kt`) — the same "two walks meet at a common node" idea in a different shape.
-- **Interview follow-up:** "Why does the entry walk terminate?" Phase 2 pointers are both *inside-or-before* the cycle; they meet within at most $a$ steps (both reach the entry exactly then), so no infinite loop.
-- **Interview follow-up:** "Does the meeting point matter for phase 2?" Any meeting point works — the congruence holds for whatever `b` the race produced. That's why the algorithm is deterministic despite the "arbitrary" meeting.
+## Variants and Follow-Ups
+
+- **Linked List Cycle ([4.2](linked-list-cycle.md)):** Performs Phase 1 only to determine cycle existence.
+- **Find The Duplicate Number ([4.6](find-the-duplicate-number.md)):** Applies this exact two-phase algorithm to an implicit functional graph over an integer array.
+- **Independence of meeting point:** The congruence $a + b = qL$ holds regardless of which node inside the cycle Phase 1 selects, so Phase 2 deterministically terminates at the cycle entry in exactly $a$ steps.

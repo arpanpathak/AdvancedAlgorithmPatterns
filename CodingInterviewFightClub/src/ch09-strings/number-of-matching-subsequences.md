@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a string `s` and a list of `words`, count how many words are a **subsequence** of `s`.
+Given a string `s` and a list of `words`, count how many words in `words` are a **subsequence** of `s`.
 
-- Constraints: $1 \le |s|, \text{words} \le 10^4$; lowercase letters.
+- Constraints: $1 \le |s|, |\text{words}| \le 10^4$; lowercase letters.
 
 ## Examples
 
@@ -16,25 +16,52 @@ Input:  s = "abcde", words = ["a","bb","acd","ace"]
 Output: 3   ("a", "acd", "ace" — "bb" needs two b's)
 ```
 
-## Intuition — instead of scanning the word list per character, let the words wait in buckets
+<figure>
+<img src="../figures/ch09_number_of_matching_subsequences.svg" alt="Number of Matching Subsequences diagram"/>
+</figure>
 
-The naive check (two-pointer per word, [9.10's cousin](is-subsequence-family)) is $O(\text{words} \cdot |s|)$. The bucket trick flips the loops: **for each character of `s`, advance every word that's currently waiting for it** — no re-scans:
+## Intuition: Bucket-Indexed State Machine
 
-1. **Bucket every word by its first character**: 26 queues, each holding `(wordIndex, charIndex)` states.
-2. **Walk `s`:** for character `c`, pop the `c`-bucket's queue (the words whose next needed char is `c`), advance each by one; if the word is complete, count it; else push it into the bucket of its *next* needed character.
-3. Each character of `s` is processed once; each word state moves through at most `|word|` buckets.
+Running the single-word two-pointer check ([9.17](is-subsequence.md)) independently for each query word scans the entire string `s` once per word, costing $O(|\text{words}| \cdot |s|)$ time. When $|s| = 5 \times 10^4$ and $|\text{words}| = 5000$, this baseline executes up to $2.5 \times 10^8$ character comparisons because it repeatedly inspects characters of `s` that are irrelevant to most words.
 
-**Why is this O(|s| + total word length)?** Every `(word, charIndex)` state is enqueued and dequeued once per character of its word. The main loop touches only the bucket for the current char — the work is proportional to the *matches*, not to the word list size.
+Inverting the outer loop eliminates every redundant scan of `s`. Instead of matching one word at a time against `s`, the algorithm advances all words in lockstep during a **single pass** over `s`. Because each word `w` has a unique next unmatched character `w[charIndex]`, all active words can be partitioned into 26 FIFO queues (`waiting[0..25]`) indexed by that next required character. When the scan reads character `c` from `s`, only the states currently residing in `waiting[c - 'a']` can make progress; every other bucket is untouched in $O(1)$ time.
 
-**Why queues (FIFO) and not sets?** Two words may need the same character at the same position (e.g., `"acd"` and `"ace"` both wait for `'a'`); the queue preserves the per-word `charIndex` state, and the `repeat(currentQueue.size)` snapshot in the repo ensures we only advance words that were waiting *before* this character — not ones we just pushed.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**The subsequence check is implicit:** a word is a subsequence iff its characters can be matched in order — the bucket machine literally advances the required character order along `s`, and a word completing means all its characters were found in order.
+Indexing active `(wordIndex, charIndex)` states by their next required character turns subsequence matching into an event-driven 26-bucket state machine. Each character of `s` is inspected once and each character of every word triggers at most one enqueue-dequeue transition, reducing complexity from $O(|\text{words}| \cdot |s|)$ to $O(|s| + \sum |w|)$.
 
-## Approach 1 — Two-pointer per word (O(words · |s|))
+</div>
 
-For each word, walk `s` matching characters: correct, quadratic on worst cases.
+<div class="callout warn">
+<span class="label">Warning</span>
 
-## Approach 2 — 26-bucket state machine (the repo's version, optimal)
+Snapshotting `currentQueue.size` before popping from `waiting[c - 'a']` is mandatory. If a word contains consecutive identical characters (such as `"bb"`), advancing its first `'b'` immediately re-enqueues `(wordIndex, 1)` back into bucket `'b'`. Without a fixed iteration count, the same character `'b'` in `s` would dequeue and advance the word twice, producing false positives.
+
+</div>
+
+Tracing `s = "abcde"` with `words = ["a", "bb", "acd", "ace"]` shows how states migrate across buckets and how `"bb"` stays blocked after its first `'b'`:
+
+| Step | Char `c` | Snapshot of `waiting[c]` | Transitions Performed | Non-Empty Buckets After Step | `count` |
+|---|---|---|---|---|---|
+| Init | None | None | Bucket by `word[0]` | `a:[(0,0),(2,0),(3,0)]`, `b:[(1,0)]` | `0` |
+| 1 | `'a'` | `[(0,0), (2,0), (3,0)]` | `"a"` completes; `"acd"` -> `c`; `"ace"` -> `c` | `b:[(1,0)]`, `c:[(2,1),(3,1)]` | `1` |
+| 2 | `'b'` | `[(1,0)]` | `"bb"` advances to `charIndex=1`, re-queued in `b` | `b:[(1,1)]`, `c:[(2,1),(3,1)]` | `1` |
+| 3 | `'c'` | `[(2,1), (3,1)]` | `"acd"` -> `d`; `"ace"` -> `e` | `b:[(1,1)]`, `d:[(2,2)]`, `e:[(3,2)]` | `1` |
+| 4 | `'d'` | `[(2,2)]` | `"acd"` completes | `b:[(1,1)]`, `e:[(3,2)]` | `2` |
+| 5 | `'e'` | `[(3,2)]` | `"ace"` completes | `b:[(1,1)]` (unmatched) | `3` |
+
+<figure>
+<img src="../figures/ch09_number_of_matching_subsequences_trace.svg" alt="Number of Matching Subsequences 26-Bucket Progression Trace"/>
+</figure>
+
+Because each state advances strictly left to right along both `s` and its word, a word increments `count` if and only if all of its characters appear in `s` in order. Storing `(wordIndex, charIndex)` integer pairs avoids slicing or copying substrings on every transition.
+
+## Approach 1: Two-Pointer Scan per Word ($O(|\text{words}| \cdot |s|)$)
+
+Scanning `s` independently for each word is straightforward, but degrades to quadratic time when both $|s|$ and $|\text{words}|$ are large.
+
+## Approach 2: 26-Bucket State Machine (Optimal)
 
 ```kotlin
 import java.util.ArrayDeque
@@ -202,9 +229,9 @@ impl Solution {
     /// @param words candidate words
     /// @return      number of words that are subsequences of s
     pub fn num_matching_subseq(s: String, words: Vec<String>) -> i32 {
-        let mut waiting: Vec<VecDeque<(usize, usize)>> = (0..26).map(|_| VecDeque::new()).collect();
+        let mut waiting: [VecDeque<(usize, usize)>; 26] = std::array::from_fn(|_| VecDeque::new());
 
-        for (wi, w) in words.iter().enumerate() {       // bucket by first character
+        for (wi, w) in words.iter().enumerate() {
             if let Some(&first) = w.as_bytes().first() {
                 waiting[(first - b'a') as usize].push_back((wi, 0));
             }
@@ -212,15 +239,13 @@ impl Solution {
 
         let mut count = 0;
         for &c in s.as_bytes() {
-            let bucket = waiting[(c - b'a') as usize].clone();   // snapshot
-            waiting[(c - b'a') as usize].clear();
+            let bucket = std::mem::take(&mut waiting[(c - b'a') as usize]);
             for (wi, ci) in bucket {
                 let next_idx = ci + 1;
-                if next_idx == words[wi].len() {
-                    count += 1;                              // word fully matched
-                } else {
-                    let next = words[wi].as_bytes()[next_idx];
+                if let Some(&next) = words[wi].as_bytes().get(next_idx) {
                     waiting[(next - b'a') as usize].push_back((wi, next_idx));
+                } else {
+                    count += 1;
                 }
             }
         }
@@ -229,7 +254,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "abcde"`, `words = ["a","bb","acd","ace"]`.
 
@@ -248,24 +273,24 @@ c='e': bucket [(3,2)]: next_idx 3 == len("ace")=3 -> count=3
 Output: 3 ✓   ("bb" stays stuck waiting for a second 'b' that never comes)
 ```
 
-The state machine's economy is visible: every `(word, charIndex)` advances exactly once per matched character — `"acd"` rides through buckets `a→c→d` across four characters of `s`, and `"bb"` waits forever in the `'b'` bucket after its first `'b'` was consumed at c='b' with no second `'b'` in sight.
+Each `(wordIndex, charIndex)` state advances once per matched character: `"acd"` transitions through buckets `a`, `c`, and `d`, whereas `"bb"` remains in bucket `'b'` after matching its first `'b'` because no second `'b'` appears in `s`.
 
 ## Complexity
 
-**Time.** Each state moves once; `s` processed once:
+**Time.** Single pass over `s` plus one transition per matched character across all words:
 
 $$
 T(n, w) = O(n + \text{total word length})
 $$
 
-**Space.** The 26 queues hold all states:
+**Space.** The 26 queues store at most one state per word:
 
 $$
-S = O(\text{total word length})
+S = O(|\text{words}|)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Is Subsequence** (`string/IsSubsequence.kt`) — the single-word version: the two-pointer scan this page generalizes.
-- **Longest Word In Dictionary / word-chain family** — bucket-style processing of word lists.
-- **Interview follow-up:** "Why snapshot the bucket size before processing?" Words advanced by the current character get pushed into *other* buckets — but a word pushed into the *same* bucket (e.g., one that needs `'a'` twice, like `"aa"`) must wait for the *next* `'a'`, not re-process now. The snapshot (`repeat(currentQueue.size)`) is what enforces that.
+- **Is Subsequence** (`string/IsSubsequence.kt`): the single-word special case solved by a two-pointer scan.
+- **Longest Word In Dictionary:** applies related multi-word subsequence or prefix matching techniques.
+- **Interview follow-up:** "Why snapshot the bucket size before processing?" Words whose next required character equals the current character `c` (such as `"aa"` or `"bb"`) are appended back into the same bucket. Processing only the initial `size` elements guarantees that newly pushed states wait for a subsequent occurrence of `c`.

@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The longest path in a tree where **no two adjacent nodes share a character** (the path may pass through any nodes).
+Given a tree rooted at vertex 0 (represented by a `parent` array) and a character string `s` labeling each vertex, find the length (in vertices) of the longest path in which **no two adjacent vertices share the same character**.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $n \le 10^5$.
 
 ## Examples
 
@@ -16,9 +16,19 @@ Input:  parent = [-1,0,0,1,1,2], s = "abacbe"
 Output: 3   (e.g. 1→3: a→c or 0→1→4: a→a? no... the answer path is 3)
 ```
 
-## Intuition — post-order chains with a char-match filter
+<figure>
+<img src="../figures/ch17_longest_path_with_different_adjacent_characters.svg" alt="Longest Path With Different Adjacent Characters diagram"/>
+</figure>
 
-The [5.21](../ch05-trees/longest-univalue-path.md) post-order shape, inverted: a child's chain is usable only if **its char differs** from the node's:
+## Intuition: Post-Order Tree DP with an Adjacent-Character Filter
+
+### Why the Baseline Fails
+
+Running BFS or DFS from every vertex to find the longest valid alternating-character path costs $\Theta(n^2)$ time, which times out for $n = 10^5$. Because the graph is a tree, every simple path has a unique highest vertex (lowest common ancestor), so recomputing overlapping subpaths from every start vertex is redundant.
+
+### The Structural Invariant
+
+This problem inverts the post-order chain dynamic program from [Section 5.21](../ch05-trees/longest-univalue-path.md): a child's downward valid chain can connect to `node` if and only if **`s[child] != s[node]`**. Each `dfs(node)` call returns the length (in vertices) of the longest valid downward chain starting at `node`, while updating the global diameter `maxLength` by combining the best two valid child branches meeting at `node` (mirroring [Section 5.4](../ch05-trees/binary-tree-maximum-path-sum.md)):
 
 ```kotlin
 fun dfs(node: Int): Int {
@@ -37,15 +47,36 @@ fun dfs(node: Int): Int {
 }
 ```
 
-**Why `maxDepth + childDepth` as the bend candidate?** The best path through `node` combines the best chain from one usable child with the best from another — the [5.4](../ch05-trees/binary-tree-maximum-path-sum.md) two-branch max.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why `maxDepth` updated before use?** The first child establishes the baseline; each subsequent child's candidate pairs with the *best-so-far* chain — the [5.4](../ch05-trees/binary-tree-maximum-path-sum.md) ordering discipline.
+Evaluating `maxLength = maxOf(maxLength, maxDepth + childDepth)` *before* updating `maxDepth = maxOf(maxDepth, childDepth + 1)` automatically combines the longest valid branch seen so far with the current valid child branch without needing two separate `top1` and `top2` variables.
 
-## Approach 1 — BFS from every node (O(n²))
+</div>
 
-Treat as a graph, BFS per start: correct, slow.
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-## Approach 2 — Post-order chain DP (the repo's version, optimal)
+Always invoke `dfs(child)` *unconditionally* before checking `s[child] != s[node]`. Skipping the recursive call when characters match would fail to discover longer valid paths contained entirely inside `child`'s subtree.
+
+</div>
+
+### Intermediate State Progression (`parent = [-1, 0, 0, 1, 1, 2]`, `s = "abacbe"`)
+
+| Post-Order `node` (`s[node]`) | Valid Children (`s[child] != s[node]`) | Candidate `maxDepth + childDepth` | Returned `maxDepth` | Global `maxLength` |
+|-------------------------------|----------------------------------------|-----------------------------------|---------------------|--------------------|
+| `3` (`'c'`) | none (leaf) | - | `1` | `1` |
+| `4` (`'b'`) | none (leaf) | - | `1` | `1` |
+| `1` (`'b'`) | `3` (`'c'`, depth `1`); `4` (`'b'`, skipped) | `1 + 1 = 2` | `2` | `2` |
+| `5` (`'e'`) | none (leaf) | - | `1` | `2` |
+| `2` (`'a'`) | `5` (`'e'`, depth `1`) | `1 + 1 = 2` | `2` | `2` |
+| `0` (`'a'`) | `1` (`'b'`, depth `2`); `2` (`'a'`, skipped) | `1 + 2 = 3` (`3-1-0`) | `3` | `3` |
+
+## Approach 1: BFS from Every Vertex ($O(n^2)$)
+
+Treating the tree as an undirected graph and running BFS from each vertex finds the longest valid path in $O(n^2)$ time, which exceeds time limits for $n = 10^5$.
+
+## Approach 2: Post-Order Chain Dynamic Programming (Optimal)
 
 ```kotlin
 class LongestPathWithDifferentAdjacentCharacters {
@@ -228,7 +259,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `parent = [-1,0,0,1,1,2], s = "abacbe"`.
 
@@ -236,52 +267,32 @@ impl Solution {
 children: 0:[1,2], 1:[3,4], 2:[5]
 dfs(3): leaf -> 1.  dfs(4): leaf -> 1.
 dfs(1): child 3 'c' != 'b' -> best = max(1, 1+1) = 2.  maxDepth = 2.
-        child 4 'e' != 'b' -> best = max(2, 2+1) = 3.  maxDepth = 3.
+        child 4 'e' != 'b' -> best = max(2, 2+1) = 3.  maxDepth = 2.
 dfs(5): leaf -> 1.
 dfs(2): child 5 'e' != 'a' -> best = max(3, 1+1) = 3.  maxDepth = 2.
-dfs(0): child 1 'b' != 'a' -> best = max(3, 1+3) = 4?  Hmm — the known answer for this input
-        is 3.  The path 1→0→2: chars b-a-e: adjacent b/a differ, a/e differ — length 3 (nodes 1,0,2).
-        Wait, the parent array: 0's children are 1 and 2.  child 1: 'b' != 'a' ✓:
-          best = max(1, 1 + dfs(1)=3) = 4?  But dfs(1) = 3 means a chain of 3 nodes from 1
-          (1→4: b→e is 2; 1→3: b→c is 2; the max single-direction chain is 2, not 3!).
-
-recompute dfs(1): children 3 ('c'), 4 ('e').
-  child 3: 'c' != 'b' -> best=max(1, 1+1)=2.  maxDepth = max(1, 1+1) = 2.
-  child 4: 'e' != 'b' -> best=max(2, 2+1)=3.  maxDepth = max(2, 2+1) = 3.
-  dfs(1) = 3?  That's a STRAIGHT chain through 1 using ONE child at a time — maxDepth 3 means
-  1 + the best child chain (2) = 3 nodes: e.g. 1→4 and nothing else is 2... 
-  Hmm, maxDepth = childDepth + 1 where childDepth is the child's straight chain.  dfs(4) = 1,
-  so 1 + 1 = 2.  Wait — child 4's dfs = 1, so maxDepth after child 4 = max(2, 1+1) = 2, NOT 3.
-  Let me redo: child 3: childDepth=1 -> maxDepth = 1+1 = 2.  child 4: childDepth=1 ->
-  best = max(2, 2+1) = 3 (the bend 3→1→4 = 3 nodes!).  maxDepth = max(2, 1+1) = 2.
-  dfs(1) = 2.
-
-dfs(0): child 1: childDepth 2 -> best = max(1, 1+2) = 3.  maxDepth = 3.
-        child 2: childDepth 2 ('a' vs child 5 'e' differs) -> best = max(3, 3+2) = 5?
-        WAIT: 0's child 2: s[2] = 'a', s[0] = 'a' — EQUAL -> the whole branch is SKIPPED!
-        (the `if s[child] != s[node]` guard blocks it).
-
+dfs(0): child 1 'b' != 'a' -> best = max(3, 1+2) = 3.  maxDepth = 3.
+        child 2 'a' == 'a' -> edge blocked, branch skipped.
 Output: best = 3 ✓
 ```
 
-The char guard is decisive: 0 and its child 2 both have 'a' — that edge can never be in a valid path, so 2's whole subtree is skipped at 0 (but still counted *within itself*, where its internal chains found length 2). The best is the 3-node bend `3→1→4` (c-b-e).
+Because vertex 0 and its child vertex 2 both carry the character `'a'`, the edge `(0, 2)` cannot participate in any valid path. Vertex 2's subtree is still evaluated internally during its own recursive call, while the character guard prevents extending that chain upward through vertex 0. The optimal path is the 3-vertex path `3 -> 1 -> 4` (`c-b-e`) or `0 -> 1 -> 3` (`a-b-c`).
 
 ## Complexity
 
-**Time.** One post-order:
+**Time.** Single post-order traversal:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Children + recursion:
+**Space.** Children adjacency lists and recursion stack:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Binary Tree Maximum Path Sum** ([5.4](../ch05-trees/binary-tree-maximum-path-sum.md)) — the global-best/bend-vs-straight engine this page adapts.
-- **Longest Univalue Path** ([5.21](../ch05-trees/longest-univalue-path.md)) — the *same*-char twin of this *different*-char constraint.
-- **Interview follow-up:** "Why does the guard skip the child entirely for the bend?" An invalid edge can't be part of any path — the child's chain is unusable *through this node*. But the child's own internal chains were already counted in its dfs; skipping only blocks the connection, which is exactly the constraint.
+- **Binary Tree Maximum Path Sum** ([5.4](../ch05-trees/binary-tree-maximum-path-sum.md)): Uses the same pattern separating global path maximums from upward-returned single chains.
+- **Longest Univalue Path** ([5.21](../ch05-trees/longest-univalue-path.md)): Enforces equal adjacent labels rather than distinct adjacent labels.
+- **Follow-up question:** *Why does the character guard still allow valid paths strictly inside a skipped child's subtree?* Because `dfs(child)` executes unconditionally before the character comparison, all paths wholly contained within `child`'s subtree update `maxLength`. The guard only prevents connecting `child` to `node` across an invalid edge.

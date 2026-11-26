@@ -1,13 +1,13 @@
 # 5.27 Unique Binary Search Trees
 
-> **Source**: [`src/main/kotlin/tree/bst/UniqueBinarySearchTrees.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/bst/UniqueBinarySearchTrees.kt)
-> **Pattern**: Catalan DP · **Core page**
+> **Source:** [`src/main/kotlin/tree/bst/UniqueBinarySearchTrees.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/bst/UniqueBinarySearchTrees.kt)
+> **Pattern:** Catalan dynamic programming · **Core page**
 
 ## The Problem
 
-The number of BSTs with nodes 1..n.
+Given an integer `n`, return the number of structurally unique binary search trees (BSTs) that store the values `1` through `n`.
 
-- Constraints: n ≤ 19.
+- Constraints: $1 \le n \le 19$.
 
 ## Examples
 
@@ -15,9 +15,45 @@ The number of BSTs with nodes 1..n.
 Input:  n = 3   -> Output: 5
 ```
 
-## Intuition — each root splits the nodes; counts multiply
+<figure>
+<img src="../figures/ch05_unique_binary_search_trees.svg" alt="Unique Binary Search Trees diagram"/>
+</figure>
 
-With root `r`: `r-1` nodes left, `n-r` right. `dp[n] = Σ dp[r-1] * dp[n-r]` — the Catalan recurrence:
+## Intuition: Root Partitioning and Multiplicative Independence
+
+Explicitly constructing all unique BSTs (as in [5.28](unique-binary-search-trees-ii.md)) or evaluating the naive unmemoized recurrence $f(n) = \sum_{r=1}^{n} f(r - 1) \cdot f(n - r)$ incurs exponential time $\Omega(C_n) = \Omega(4^n / n^{3/2})$. At the upper constraint $n = 19$, $C_{19} = 1{,}767{,}263{,}190$, rendering explicit tree generation or uncached recursion computationally infeasible.
+
+When constructing a BST from $n$ distinct sorted keys $1 \dots n$, choosing value $r$ as the root forces the $r - 1$ smaller keys into the left subtree and the $n - r$ larger keys into the right subtree. Because the count of structurally unique BSTs depends only on the number of keys rather than their specific values, the total count satisfies the Catalan recurrence:
+
+$$
+dp[n] = \sum_{r=1}^{n} dp[r - 1] \cdot dp[n - r]
+$$
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Any two sets of $k$ distinct totally ordered keys are order-isomorphic and admit the exact same number of structurally unique BSTs. Consequently, the state collapses from a 2D interval `[start, end]` to a single integer cardinality `nodes`, reducing the problem to a 1D bottom-up convolution $dp[k] = \sum_{r=1}^{k} dp[r - 1] \cdot dp[k - r]$ computable in $O(n^2)$ time and $O(n)$ space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Both `dp[0] = 1` and `dp[1] = 1` are required base cases. Setting `dp[0] = 0` would collapse every product `dp[r - 1] * dp[nodes - r]` with an empty left or right subtree to zero; `dp[0] = 1` represents the single valid empty subtree and acts as the multiplicative identity. In addition, $C_{19} = 1{,}767{,}263{,}190$ fits inside a signed 32-bit integer (`Int.MAX_VALUE` $= 2{,}147{,}483{,}647$), whereas $C_{20} = 6{,}564{,}120{,}420$ overflows 32-bit signed arithmetic and requires 64-bit integers.
+
+</div>
+
+The table below traces the bottom-up dynamic programming table progression for `n = 3`:
+
+| Step | `nodes` | Candidate `root` | Left Size `root - 1` | Right Size `nodes - root` | Term `dp[L] * dp[R]` | `dp[nodes]` |
+|---|---|---|---|---|---|---|
+| 1 | `0` | base case | 0 | 0 | 1 | `1` |
+| 2 | `1` | base case | 0 | 0 | 1 | `1` |
+| 3 | `2` | `1` | `0` (`dp[0]=1`) | `1` (`dp[1]=1`) | `1 * 1 = 1` | `1` |
+| 4 | `2` | `2` | `1` (`dp[1]=1`) | `0` (`dp[0]=1`) | `1 * 1 = 1` | `2` |
+| 5 | `3` | `1` | `0` (`dp[0]=1`) | `2` (`dp[2]=2`) | `1 * 2 = 2` | `2` |
+| 6 | `3` | `2` | `1` (`dp[1]=1`) | `1` (`dp[1]=1`) | `1 * 1 = 1` | `3` |
+| 7 | `3` | `3` | `2` (`dp[2]=2`) | `0` (`dp[0]=1`) | `2 * 1 = 2` | `5` |
 
 ```kotlin
 val dp = IntArray(n + 1).apply { this[0] = 1; this[1] = 1 }
@@ -30,9 +66,9 @@ for (nodes in 2..n) {
 return dp[n]
 ```
 
-**Why the product?** Each left BST combines with each right BST — independent choices multiply. The [2.0](../ch02-dynamic-programming/pattern-primer.md) partition DP, over root positions.
+For a fixed root $r$, any valid left subtree can be paired independently with any valid right subtree, so the subtree counts multiply. This is an instance of the partition dynamic programming pattern introduced in [2.0](../ch02-dynamic-programming/pattern-primer.md), partitioned over candidate root positions.
 
-## Approach 1 — Catalan DP (the repo's version, optimal)
+## Approach 1: Catalan Dynamic Programming (Optimal)
 
 ```kotlin
 class UniqueBinarySearchTrees {
@@ -91,7 +127,7 @@ public:
                 dp[nodes] += dp[root - 1] * dp[nodes - root];
             }
         }
-        return (int)dp[n];
+        return static_cast<int>(dp[n]);
     }
 };
 ```
@@ -132,7 +168,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Reading the Code
 
 ```kotlin
 val dp = IntArray(n + 1).apply { this[0] = 1; this[1] = 1 }
@@ -144,39 +180,40 @@ for (nodes in 2..n) {
 return dp[n]
 ```
 
-The key question: when you build a BST from `nodes` sorted values (1…`nodes`), **every value is a candidate root**. Fix one root `r`, and the structure is forced: all `r-1` smaller values must live in the left subtree (they're all less than `r`, and BST order requires them left), and all `nodes - r` larger values live in the right subtree.
+When building a BST from `nodes` sorted values (`1` through `nodes`), every value is a candidate root. Fixing a root `r` determines the partition uniquely: the `r - 1` smaller values form the left subtree, and the `nodes - r` larger values form the right subtree.
 
-- **`dp[0] = 1` and `dp[1] = 1` are the trivial bases.** An empty tree (0 nodes) is one valid structure; a single-node tree is one valid structure. Everything else is built from these.
-- **The inner loop sums over every possible root.** `dp[root - 1]` counts the BSTs you can make from the left-side values; `dp[nodes - root]` counts those from the right-side values. For a *fixed* root, any left structure combines with any right structure — so the count for that root is the **product**. Summing over all roots gives `dp[nodes]`.
-- **Why does `dp[2]` come out as 2?** Root 1: left is empty (`dp[0]=1`), right has one value (`dp[1]=1`) → 1·1 = 1 tree. Root 2: mirror → 1. Total 2 — a chain with 1 at top or a chain with 2 at top. Correct.
-- **`dp[3]` = 5 by the same sum:** root 1 → `dp[0]·dp[2] = 2`, root 2 → `dp[1]·dp[1] = 1`, root 3 → `dp[2]·dp[0] = 2`; total 5. This recurrence `C(n) = Σ C(i)·C(n-1-i)` *is* the Catalan number sequence — the same numbers count balanced parentheses and polygon triangulations, which is why interviewers love asking it.
+- **Base cases (`dp[0] = 1` and `dp[1] = 1`):** An empty tree (0 nodes) has one valid structure, and a single-node tree has one valid structure. All larger subproblems build from these two values.
+- **Inner summation over roots:** `dp[root - 1]` gives the number of structurally unique left subtrees, and `dp[nodes - root]` gives the number of structurally unique right subtrees. Because the two choices are independent, their product yields the count for a fixed root, and summing across all roots gives `dp[nodes]`.
+- **Verification for `dp[2]`:** Choosing root `1` yields `dp[0] * dp[1] = 1`, and choosing root `2` yields `dp[1] * dp[0] = 1`, giving `dp[2] = 2`.
+- **Verification for `dp[3]`:** Root `1` contributes `dp[0] * dp[2] = 2`, root `2` contributes `dp[1] * dp[1] = 1`, and root `3` contributes `dp[2] * dp[0] = 2`, summing to `5`. This recurrence $C_n = \sum_{i=0}^{n-1} C_i C_{n-1-i}$ defines the Catalan numbers, which also enumerate balanced parenthesis strings and convex polygon triangulations.
 
-## Dry run
+## Dry Run
 
 **Input:** `n = 3`.
 
 ```
-dp[0]=1, dp[1]=1.
-nodes=2: root 1: dp[0]*dp[1]=1.  root 2: dp[1]*dp[0]=1.  dp[2]=2.
-nodes=3: root 1: dp[0]*dp[2]=2.  root 2: dp[1]*dp[1]=1.  root 3: dp[2]*dp[0]=2.  dp[3]=5.
-Output: 5 ✓
+dp[0] = 1, dp[1] = 1.
+nodes = 2: root 1 -> dp[0] * dp[1] = 1; root 2 -> dp[1] * dp[0] = 1; dp[2] = 2.
+nodes = 3: root 1 -> dp[0] * dp[2] = 2; root 2 -> dp[1] * dp[1] = 1; root 3 -> dp[2] * dp[0] = 2; dp[3] = 5.
+Output: 5
 ```
 
 ## Complexity
 
-**Time.** O(n²):
+**Time.** Two nested loops over $1 \dots n$:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** The DP:
+**Space.** One-dimensional dynamic programming table of size $n + 1$:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Unique Binary Search Trees II** ([5.28](unique-binary-search-trees-ii.md)) — generate the trees.
-- **Interview follow-up:** "Why is this the Catalan number?" The recurrence `C(n) = Σ C(i)C(n-1-i)` IS Catalan — the same DP appears in balanced parentheses ([12.4](../ch12-backtracking/generate-parentheses.md)) and polygon triangulation. One DP, many problems.
+- **Unique Binary Search Trees II** ([5.28](unique-binary-search-trees-ii.md)): constructs and returns all $C_n$ trees explicitly.
+- **Closed-form $O(n)$ computation:** using the identity $C_{k+1} = C_k \cdot \frac{2(2k + 1)}{k + 2}$, the $n$-th Catalan number can be computed in $O(n)$ time and $O(1)$ space.
+- **Interview follow-up:** *Why does this recurrence produce the Catalan numbers?* The convolution $C_n = \sum_{i=0}^{n-1} C_i C_{n-1-i}$ is the defining recurrence of the Catalan sequence, appearing across isomorphic combinatorial structures such as balanced parentheses ([12.4](../ch12-backtracking/generate-parentheses.md)) and polygon triangulations.

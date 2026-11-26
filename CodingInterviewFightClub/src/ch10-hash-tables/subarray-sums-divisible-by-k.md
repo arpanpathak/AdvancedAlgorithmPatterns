@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `nums` and `k`, count the **number of contiguous subarrays** whose sum is divisible by `k`.
+Given an integer array `nums` and a positive integer `k`, return the **number of contiguous subarrays** whose sum is divisible by `k`.
 
-- Constraints: $1 \le n \le 3 \times 10^4$; values may be **negative**; $1 \le k \le 10^4$.
+- Constraints: $1 \le n \le 3 \times 10^4$; elements may be **negative**; $1 \le k \le 10^4$.
 
 ## Examples
 
@@ -16,31 +16,73 @@ Input:  nums = [4,5,0,-2,-3,1], k = 5   -> Output: 7
 Input:  nums = [5], k = 9               -> Output: 0
 ```
 
-## Intuition — same as [10.8](subarray-sum-equals-k.md), with *remainders* instead of exact sums
+<figure>
+<img src="../figures/ch10_subarray_sums_divisible_by_k.svg" alt="Subarray Sums Divisible By K diagram"/>
+</figure>
 
-`sum(i..j) % k == 0 ⟺ prefix[j] % k == prefix[i-1] % k`. So count pairs of prefix sums with **equal remainders** — the frequency map keyed by `prefix % k` instead of the raw prefix:
+## Intuition: Counting Congruent Prefix-Sum Remainders
+
+Testing all $\Theta(n^2)$ pairs of endpoints $(l, r)$ for divisibility by $k$ is too slow for $n = 3 \times 10^4$. Sliding-window methods fail for two independent reasons: negative elements break sum monotonicity, and divisibility by $k$ is non-monotonic under interval expansion or contraction.
+
+This problem generalizes [10.8](subarray-sum-equals-k.md) from exact prefix sums to modular congruence classes. Let $P[0] = 0$ and $P[r] = \sum_{m=0}^{r-1} \text{nums}[m]$. The subarray sum $P[r] - P[l]$ is divisible by $k$ if and only if the two prefix sums are congruent modulo $k$:
+
+$$k \mid (P[r] - P[l]) \iff P[r] \equiv P[l] \pmod k$$
+
+This equivalence partitions all prefix sums into at most $k$ residue classes represented by canonical remainders in $\{0, 1, \dots, k - 1\}$. Whenever $P[r]$ lands in residue class `rem`, every earlier prefix already recorded in `rem` pairs with $P[r]$ to form a valid subarray ending at index $r - 1$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Two prefix sums bound a subarray divisible by $k$ if and only if they share the same canonical remainder modulo $k$. Seeding `remFreq` with `{0: 1}` accounts for the empty prefix $P[0] \equiv 0 \pmod k$, and accumulating `remFreq[rem]` before incrementing it counts every valid subarray in $O(n)$ time and $O(\min(n, k))$ space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Negative remainders under truncated division</span>
+
+In Java, Kotlin, C++, and Rust, the `%` operator computes truncated remainder and retains the sign of the dividend (for example, `-1 % 5 == -1`). Without normalization, $-1$ and $4$ hash to separate buckets even though $-1 \equiv 4 \pmod 5$. Mapping every prefix sum into $[0, k)$ via `Math.floorMod(sum, k)`, `sum.rem_euclid(k)`, or `((sum % k) + k) % k` collapses each congruence class onto a single key.
+
+</div>
+
+Tracing `nums = [4, 5, 0, -2, -3, 1]` with `k = 5` demonstrates how each revisit of a residue class adds all earlier prefixes in that class:
+
+| Index $j$ | `num` | Running `sum` | Canonical `rem` | `remFreq[rem]` (before) | `count` | `remFreq` (after update) |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Init | `-` | `0` | `0` | `-` | `0` | `{0: 1}` |
+| `0` | `4` | `4` | `4` | `0` | `0` | `{0: 1, 4: 1}` |
+| `1` | `5` | `9` | `4` | `1` | `1` | `{0: 1, 4: 2}` |
+| `2` | `0` | `9` | `4` | `2` | `3` | `{0: 1, 4: 3}` |
+| `3` | `-2` | `7` | `2` | `0` | `3` | `{0: 1, 4: 3, 2: 1}` |
+| `4` | `-3` | `4` | `4` | `3` | `6` | `{0: 1, 4: 4, 2: 1}` |
+| `5` | `1` | `5` | `0` | `1` | `7` | `{0: 2, 4: 4, 2: 1}` |
+
+<figure>
+<img src="../figures/ch10_subarray_sums_divisible_by_k_trace.svg" alt="Subarray Sums Divisible By K: Canonical Remainders and Congruence Classes"/>
+</figure>
+
+A single pass keyed by the normalized remainder computes the exact count:
 
 ```
 remFreq = {0: 1}              # the empty prefix (remainder 0)
 sum = 0; count = 0
 for num in nums:
     sum += num
-    rem = Math.floorMod(sum, k)          # NOT sum % k!
+    rem = Math.floorMod(sum, k)          # normalized to [0, k)
     count += remFreq[rem]                # earlier prefixes with the same remainder
     remFreq[rem]++
 ```
 
-**Why `floorMod` and not `%`?** Kotlin/Java's `%` returns a *negative* remainder for negative sums (`-1 % 5 == -1`) — but remainders must live in `[0, k)`, because `-1` and `4` are the *same* residue class mod 5. `Math.floorMod(-1, 5) == 4` normalizes them. This is the page's central gotcha — every language must use its floor-mod (`%` in Python/Rust is already floored; Java/Kotlin/C++ need the explicit fix).
+**Normalizing negative remainders.** In Java, Kotlin, C++, and Rust, the `%` operator yields a negative remainder when the dividend is negative (for example, `-1 % 5 == -1`). However, $-1$ and $4$ belong to the same residue class modulo $5$ and must map to the same key in $[0, k)$. Java and Kotlin provide `Math.floorMod(sum, k)`, Rust provides `sum.rem_euclid(k)`, C++ computes `((sum % k) + k) % k`, and Python's `%` operator already returns a non-negative remainder for positive $k$.
 
-**Why does "same remainder" ⟺ "difference divisible by k"?** `a ≡ b (mod k)` iff `k | (a - b)` — and the subarray sum is exactly a difference of prefix sums. The map counts earlier prefixes with the matching residue; each one forms a valid subarray ending here.
+**Equivalence of matching remainders and divisibility.** By modular arithmetic, $a \equiv b \pmod k$ if and only if $k \mid (a - b)$. Since every subarray sum is a difference of two prefix sums, each earlier prefix sharing the current remainder forms a valid subarray ending at the current index.
 
-**The `{0: 1}` seed** — the empty prefix has remainder 0, so a prefix that's itself divisible by k (`rem == 0`) counts as "one subarray from index 0".
+**Seeding `{0: 1}`.** The empty prefix has remainder $0$. Seeding the map with `{0: 1}` ensures that any prefix sum already divisible by $k$ (`rem == 0`) is counted as a valid subarray starting at index $0$.
 
-## Approach 1 — All subarrays (O(n^2))
+## Approach 1: Enumerate All Subarrays ($O(n^2)$)
 
-Sum every window, check `% k`: correct, quadratic.
+Sum every subarray $(i, j)$ and test whether the sum is divisible by $k$. This approach is correct and uses $O(1)$ space, but requires $O(n^2)$ time.
 
-## Approach 2 — Remainder-frequency map (the repo's version, optimal)
+## Approach 2: Remainder-Frequency Map (Optimal)
 
 ```kotlin
 class SubArraySumsDivisibleByK {
@@ -82,7 +124,7 @@ public class SubarraySumsDivisibleByK {
         int sum = 0, count = 0;
         for (int num : nums) {
             sum += num;
-            int rem = Math.floorMod(sum, k);         // normalize negative remainders!
+            int rem = Math.floorMod(sum, k);         // normalize negative remainders
             count += freq.getOrDefault(rem, 0);
             freq.merge(rem, 1, Integer::sum);
         }
@@ -109,7 +151,7 @@ public:
         int sum = 0, count = 0;
         for (int num : nums) {
             sum += num;
-            int rem = ((sum % k) + k) % k;           // normalize negative remainders!
+            int rem = ((sum % k) + k) % k;           // normalize negative remainders
             count += freq[rem];
             freq[rem]++;
         }
@@ -145,14 +187,13 @@ impl Solution {
     /// @param k    divisor
     /// @return     number of contiguous subarrays with sum divisible by k
     pub fn subarrays_div_by_k(nums: Vec<i32>, k: i32) -> i32 {
-        let mut freq: HashMap<i32, i32> = HashMap::new();
-        freq.insert(0, 1);                   // the empty prefix (remainder 0)
-
+        let mut freq = HashMap::from([(0, 1)]);   // the empty prefix (remainder 0)
         let (mut count, mut total) = (0, 0);
+
         for num in nums {
             total += num;
-            let rem = total.rem_euclid(k);   // Rust's euclid modulo: non-negative
-            count += *freq.get(&rem).unwrap_or(&0);
+            let rem = total.rem_euclid(k);        // Euclidean remainder in [0, k)
+            count += freq.get(&rem).map_or(0, |&c| c);
             *freq.entry(rem).or_insert(0) += 1;
         }
         count
@@ -160,7 +201,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [4,5,0,-2,-3,1]`, `k = 5`.
 
@@ -176,25 +217,25 @@ num=1:  sum=5.  rem=0.               count += freq[0]=1 -> 7.  freq[0]=2
 Output: 7 ✓
 ```
 
-The `floorMod` in action: at `sum = -1` (if it appeared), `floorMod(-1, 5) = 4` — *not* `-1` — so it joins the residue-4 family where the true divisible-pairs live. The trace shows the counting: each new prefix with remainder `r` pairs with *every* earlier prefix that had `r` — three earlier `4`s at `num=0` contribute 3 windows, and the final `rem=0` pairs with the seeded empty prefix.
+If a prefix sum reaches `-1`, `floorMod(-1, 5)` evaluates to `4` rather than `-1`, placing it in the residue-4 bucket alongside congruent positive sums. Each new prefix with remainder $r$ pairs with every earlier prefix having remainder $r$: three earlier occurrences of remainder $4$ at `num = -3` contribute $3$ subarrays, and the final `rem = 0` pairs with the seeded empty prefix.
 
 ## Complexity
 
-**Time.** One pass with O(1) map ops:
+**Time.** One pass with $O(1)$ expected map operations per element:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The remainder map:
+**Space.** The remainder frequency map holds at most $\min(n + 1, k)$ entries:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Subarray Sum Equals K** ([10.8](subarray-sum-equals-k.md)) — exact-sum sibling; this page swaps the key from `sum` to `sum % k`.
-- **Continuous Subarray Sum** (`array/prefixsum/ContinuousSubarraySum.kt`) — "exists a length-≥2 subarray divisible by k": store *first* occurrence indices instead of counts.
-- **Make Sum Divisible By P** (`google/`) — remove the *shortest* subarray to fix divisibility: the remainder map tracking earliest positions.
-- **Interview follow-up:** "Why is `%` on negatives a bug here?" `-1 % 5 == -1` in JVM/C++ — a different bucket than `4`, even though `-1 ≡ 4 (mod 5)`. `floorMod` (or `((x % k) + k) % k`) folds both into `[0, k)`, which is the *only* domain where "same remainder ⟺ difference divisible by k" holds.
+- **Subarray Sum Equals K** ([10.8](subarray-sum-equals-k.md)): exact-sum counterpart; this problem replaces the key `sum` with `sum mod k`.
+- **Continuous Subarray Sum** (`array/prefixsum/ContinuousSubarraySum.kt`): tests whether a subarray of length at least $2$ has a sum divisible by $k$ by storing the *earliest* index of each remainder rather than counts.
+- **Make Sum Divisible By P** (`google/`): finds the *shortest* subarray to remove so the remaining sum is divisible by $p$, tracking the latest position of each remainder.
+- **Interview follow-up:** "Why does raw `%` fail on negative prefix sums?" In Java, Kotlin, C++, and Rust, `-1 % 5` evaluates to `-1`, which hashes to a different bucket than `4` even though $-1 \equiv 4 \pmod 5$. Normalizing into $[0, k)$ with `floorMod`, `rem_euclid`, or `((x % k) + k) % k` guarantees that congruent prefix sums share a single key.

@@ -5,20 +5,30 @@
 
 ## The Problem
 
-Given `s1` and `s2`, return `true` if `s2` contains a **permutation of `s1`** as a substring.
+Given two lowercase English strings `s1` and `s2`, return `true` if `s2` contains any **permutation of `s1`** as a contiguous substring, and `false` otherwise.
 
-- Constraints: $1 \le n, m \le 10^4$; lowercase letters.
+- Constraints: $1 \le n, m \le 10^4$; lowercase English letters.
 
 ## Examples
 
 ```
-Input:  s1 = "ab", s2 = "eidbaooo"   -> Output: true   (the window "ba" at index 2)
+Input:  s1 = "ab", s2 = "eidbaooo"   -> Output: true   (the window "ba" at index 3)
 Input:  s1 = "ab", s2 = "eidboaoo"   -> Output: false
 ```
 
-## Intuition — a permutation of `s1` is any window of length `|s1|` with matching letter counts
+<figure>
+<img src="../figures/ch15_permutation_in_string.svg" alt="Permutation In String diagram"/>
+</figure>
 
-"Permutation" is the anagram relation — [9.1](../ch09-strings/valid-anagram.md) said it: same multiset of letters. So the question becomes: **does any fixed-size window of `s2` (length `|s1|`) have the same frequency array as `s1`?** That's the [15.4](maximum-average-subarray.md) fixed-size window machinery with a frequency-array comparison instead of a sum:
+## Intuition: Fixed-Size Frequency Comparison
+
+### Why the Baseline Fails
+
+Generating all permutations of `s1` and searching `s2` requires $O(|s_1|! \cdot |s_2|)$ time. Even sorting each length-$|s_1|$ substring of `s2` independently costs $O(|s_2| \cdot |s_1| \log |s_1|)$ time because adjacent windows share $|s_1| - 1$ characters whose frequencies are needlessly recomputed from scratch.
+
+### The Structural Invariant
+
+As established in [9.1](../ch09-strings/valid-anagram.md), two strings are permutations (anagrams) of one another if and only if they have identical character frequency vectors. Because every permutation of `s1` has length exactly $m = |s_1|$, the problem reduces to testing **whether any fixed-length window of width $m$ in `s2` matches the 26-element frequency vector of `s1`**. This adapts the fixed-size window from [15.4](maximum-average-subarray.md), replacing the running sum with a 26-slot frequency array:
 
 ```
 targetFreq = count(s1); windowFreq = zeros(26)
@@ -29,17 +39,39 @@ for i in s2.indices:
 return false
 ```
 
-**Why the fixed size?** Any permutation has exactly `|s1|` characters — so the window never shrinks or grows; the left pointer is arithmetic (`i - s1.length`), the same add-left/remove-right rhythm as [15.4](maximum-average-subarray.md).
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why compare the whole 26-array?** `targetFreq.contentEquals(windowFreq)` — an O(26) comparison per window = O(26·n) total, fine at these constraints. (The `formed`-counter optimization from [15.2](minimum-window-substring.md) makes it O(26 + n) — same family, and a natural follow-up.)
+Order is irrelevant inside a permutation; only character multiplicities matter. Updating a 26-element frequency vector with one increment (`s2[i]`) and one decrement (`s2[i - m]`) per step keeps the window histogram exact in $O(1)$ time, and comparing two 26-element arrays takes constant $O(26)$ time per position, yielding $O(n + m)$ total time.
 
-**The `i >= s1.length` off-by-one:** the remove happens only after the window has grown past size `|s1|` — keeping `windowFreq` exactly the current `|s1|`-length window.
+</div>
 
-## Approach 1 — Generate all permutations (n! dead end)
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-Enumeration explodes; the counting-window is the point.
+Eviction begins at `i >= s1.length` (0-indexed), not `i >= s1.length - 1`. At `i = m - 1`, the window has reached exactly `m` characters for the first time and nothing should be evicted yet. At `i = m`, adding `s2[m]` temporarily brings the count to `m + 1`, so decrementing `s2[i - m]` restores the window to `[1..m]` before the equality comparison.
 
-## Approach 2 — Fixed-size frequency window (the repo's version, optimal)
+</div>
+
+### Intermediate State Progression (`s1 = "ab"`, `s2 = "eidbaooo"`)
+
+`targetFreq = {a:1, b:1}`, $m = 2$.
+
+| `i` | Entering `s2[i]` | Evicted (`i >= 2`) | Active Window | `windowFreq` (non-zero) | Matches `targetFreq`? |
+|-----|------------------|--------------------|---------------|-------------------------|-----------------------|
+| 0 | `'e'` | none | `"e"` | `{e:1}` | no |
+| 1 | `'i'` | none | `"ei"` | `{e:1, i:1}` | no |
+| 2 | `'d'` | `s2[0] = 'e'` | `"id"` | `{d:1, i:1}` | no |
+| 3 | `'b'` | `s2[1] = 'i'` | `"db"` | `{b:1, d:1}` | no |
+| 4 | `'a'` | `s2[2] = 'd'` | `"ba"` | `{a:1, b:1}` | yes -> return `true` |
+
+**Alphabet-size scaling:** Comparing two fixed arrays of length 26 takes $O(26)$ time per position, yielding $O(26n) = O(n)$ total time. For larger alphabets (such as Unicode), maintaining a `matches` counter as in [15.2](minimum-window-substring.md) reduces each comparison to $O(1)$.
+
+## Approach 1: Generating All Permutations ($O(|s_1|! \cdot |s_2|)$)
+
+Enumerating every permutation of `s1` and searching `s2` grows factorially with $|s_1|$ and is intractable beyond tiny inputs.
+
+## Approach 2: Fixed-Size Frequency Window (Optimal)
 
 ```kotlin
 class PermutationsInString {
@@ -148,27 +180,31 @@ impl Solution {
     /// @param s2 the string to search
     /// @return   true iff s2 has a window that is a permutation of s1
     pub fn check_inclusion(s1: String, s2: String) -> bool {
-        let b1 = s1.as_bytes();
-        let b2 = s2.as_bytes();
-        if b2.len() < b1.len() { return false; }
+        let (b1, b2) = (s1.as_bytes(), s2.as_bytes());
+        if b2.len() < b1.len() {
+            return false;
+        }
 
-        let mut target = [0i32; 26];
-        let mut window = [0i32; 26];
-        for &b in b1 { target[(b - b'a') as usize] += 1; }
+        let (mut target, mut window) = ([0i32; 26], [0i32; 26]);
+        for &b in b1 {
+            target[(b - b'a') as usize] += 1;
+        }
 
-        for i in 0..b2.len() {
-            window[(b2[i] - b'a') as usize] += 1;
+        for (i, &b) in b2.iter().enumerate() {
+            window[(b - b'a') as usize] += 1;
             if i >= b1.len() {
-                window[(b2[i - b1.len()] - b'a') as usize] -= 1;   // leave the window
+                window[(b2[i - b1.len()] - b'a') as usize] -= 1;
             }
-            if window == target { return true; }                   // anagram window found
+            if window == target {
+                return true;
+            }
         }
         false
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s1 = "ab"`, `s2 = "eidbaooo"`.
 
@@ -184,25 +220,25 @@ i=4 'a': window=[d,b,a].  remove s2[2]='d' -> [b,a].  == target ✓  (window "ba
 Output: true ✓
 ```
 
-The window stays exactly `|s1|` long the whole time: the remove at `i - s1.length` fires only once the window is full, and the comparison at each step checks the *current* window. "ba" (indices 3-4) is a permutation of "ab" — the frequency arrays are equal even though the letters are swapped.
+Once `i >= 2`, every entering character is paired with the eviction of `s2[i - 2]`, keeping `window` synchronized with the active length-2 substring. At `i = 4`, the window `"ba"` matches `target` and the algorithm returns `true`.
 
 ## Complexity
 
-**Time.** O(n) windows × O(26) comparison:
+**Time.** One pass over `s1` and `s2`, performing an $O(26)$ comparison at each position in `s2`:
 
 $$
-T(n, m) = O(26n) = O(n)
+T(n, m) = O(m + 26n) = O(n + m)
 $$
 
-**Space.** Two frequency arrays:
+**Space.** Two fixed 26-element arrays:
 
 $$
 S = O(26) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Find All Anagrams In A String** (`string/sliding_window/FindAllAnagrams.kt`) — the same window, but *collecting* every start index instead of returning a boolean.
-- **Minimum Window Substring** ([15.2](minimum-window-substring.md)) — the variable-size cousin: coverage instead of exact equality, with the `formed` counter.
-- **Valid Anagram** ([9.1](../ch09-strings/valid-anagram.md)) — the static (single-window) version of the same frequency comparison.
-- **Interview follow-up:** "Why is this O(n) rather than O(n·|s1|)?" The window slides by add-left/remove-right — O(1) per step — and the comparison is a fixed 26-slot array equality. No substring is ever *built*; the frequency arrays are the entire state. (The `formed`-counter upgrade from [15.2](minimum-window-substring.md) can push the comparison to O(1) too.)
+- **Find All Anagrams In A String** ([15.11](find-all-anagrams.md)): collects all matching start indices instead of returning on the first match.
+- **Minimum Window Substring** ([15.2](minimum-window-substring.md)): generalizes from exact fixed-size equality to variable-size coverage using a `formed` counter.
+- **Valid Anagram** ([9.1](../ch09-strings/valid-anagram.md)): the static single-window frequency equality check.
+- **Optimization note:** Because no substrings are materialized and each slide performs one increment and one decrement, the runtime is linear in $|s_2|$. Tracking the count of matching character slots eliminates the 26-element comparison on each step.

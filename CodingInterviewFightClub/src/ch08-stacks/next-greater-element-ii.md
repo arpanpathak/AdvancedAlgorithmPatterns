@@ -1,11 +1,11 @@
 # 8.4 Next Greater Element II
 
 > **Source:** [`src/main/kotlin/stack/NextGreaterElement_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/NextGreaterElement_II.kt)
-> **Pattern:** circular monotonic stack · **Core page**
+> **Pattern:** Circular monotonic stack · **Core page**
 
 ## The Problem
 
-Given a circular integer array `nums` (the last element's next is the first), return an array where `answer[i]` is the **next greater element** for `nums[i]` — the first value strictly greater than it when scanning forward (wrapping around), or `-1` if none exists.
+Given a circular integer array `nums` (where the successor of the last element is the first element), return an array where `answer[i]` is the **next greater element** for `nums[i]`: the first value strictly greater than `nums[i]` when scanning forward with wrap-around, or `-1` if no such value exists.
 
 - Constraints: $1 \le n \le 10^4$; $-10^9 \le nums[i] \le 10^9$.
 
@@ -19,24 +19,51 @@ Input:  nums = [1,2,3,4,3]
 Output: [2,3,4,-1,4] (the last 3 wraps to the first 4)
 ```
 
-## Intuition — the circle is a doubled array, swept once
+<figure>
+<img src="../figures/ch08_next_greater_element_ii.svg" alt="Next Greater Element II diagram"/>
+</figure>
 
-The circular twist breaks the plain [8.3](daily-temperatures.md) monotonic sweep in one way: an element can find its next greater **after wrapping past the end**. Two standard fixes:
+## Intuition: Model the Circle as a Doubled Array Swept Once
 
-1. **Doubled array** — conceptually concatenate `nums` with itself and sweep `2n` positions, storing only the first `n` results.
-2. **Modulo indexing** — sweep `i in 0 until 2*n`, index the array with `i % n`, and only push indices from the *first* pass (`i < n`) onto the stack.
+Scanning forward modulo $n$ from each index $i$ independently requires up to $n$ steps per element, yielding $O(n^2)$ time on strictly decreasing arrays. Circular wrap-around extends the linear monotonic sweep from [8.3](daily-temperatures.md) in one respect: an element may find its next greater value **after wrapping past the end of the array**. Because any element's next greater value lies at most $n - 1$ steps ahead in circular order, unrolling the array once to length $2n$ exposes every possible circular successor in a single left-to-right pass.
 
-Both are the same idea; the repo uses modulo. The monotonic logic is unchanged from [8.3](daily-temperatures.md): while the current value beats the stack top, the top's next greater is the current value — pop and record.
+Two equivalent formulations handle this wrap-around:
 
-**Why does pushing only `i < n` work?** During the second pass, every element of the stack (all from the first pass) can still be resolved by a wrapped-around element. But an index from the second pass must never be pushed — it would only be resolved by a *third* pass, and the answer would be wrong (or the loop would never terminate). One push per element, `2n` resolution opportunities: every element either finds its greater in the first pass, finds it in the wrap-around pass, or stays on the stack with `-1`.
+1. **Doubled array:** Conceptually concatenate `nums` with itself and sweep $2n$ positions, recording results only for the first $n$ indices.
+2. **Modulo indexing:** Sweep `i` from `0` to `2 * n - 1`, read `nums[i % n]`, and push indices onto the stack only during the *first* pass (`i < n`).
 
-**"Strictly greater"** means `>` (not `>=`) in the while condition — equal values do *not* resolve each other, matching the problem statement.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — For each element, scan forward with wrap (too slow)
+Sweeping `i` across `0 until 2 * n` with modulo indexing `i % n` simulates a doubled array in $O(1)$ extra input space, while restricting pushes to `i < n` ensures every index enters the decreasing stack once and is resolved either on the first pass or during wrap-around.
 
-For each `i`, walk up to `n` steps (mod `n`) until a greater value: $O(n^2)$ worst case (e.g., strictly decreasing arrays).
+</div>
 
-## Approach 2 — Circular monotonic stack (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two boundary rules are mandatory: first, the comparison must be strict (`nums[stack.last()] < cur`) so equal values do *not* resolve one another; second, pushing indices during the second pass (`i >= n`) must be omitted, because second-pass entries would duplicate first-pass indices and could overwrite or remain unresolved unnecessarily.
+
+</div>
+
+Tracing `nums = [1, 2, 1]` across `i = 0..5` ($2n = 6$ steps) demonstrates how index `2` resolves upon wrap-around:
+
+| Step `i` | `idx = i % 3` | `nums[idx]` | Pops & Writes | Stack After Step | `result` |
+|---|---|---|---|---|---|
+| 0 | 0 | 1 | None | `[0]` (pushed) | `[-1, -1, -1]` |
+| 1 | 1 | 2 | Pop `0`: `res[0] = 2` | `[1]` (pushed) | `[2, -1, -1]` |
+| 2 | 2 | 1 | None (`2 >= 1`) | `[1, 2]` (pushed) | `[2, -1, -1]` |
+| 3 | 0 | 1 | None (`1 >= 1`) | `[1, 2]` (no push) | `[2, -1, -1]` |
+| 4 | 1 | 2 | Pop `2`: `res[2] = 2` | `[1]` (no push) | `[2, -1, 2]` |
+| 5 | 2 | 1 | None (`2 >= 1`) | `[1]` (remains `-1`) | `[2, -1, 2]` |
+
+The reference implementation uses modulo indexing to avoid allocating a doubled copy, preserving $O(n)$ time and $O(n)$ auxiliary space.
+
+## Approach 1: Linear Scan With Wrap per Element
+
+For each index `i`, scan up to $n$ positions forward modulo $n$ until a strictly greater value appears. This requires $O(n^2)$ time in the worst case, such as on a strictly decreasing array.
+
+## Approach 2: Circular Monotonic Stack (Reference Implementation, Optimal)
 
 ```kotlin
 class NextGreaterElement_II {
@@ -153,12 +180,14 @@ impl Solution {
         for i in 0..2 * n {
             let cur = nums[i % n];
             while let Some(&idx) = stack.last() {
-                if nums[idx] >= cur { break; }
-                result[idx] = cur;               // current index is the next greater
+                if nums[idx] >= cur {
+                    break;
+                }
+                result[idx] = cur;
                 stack.pop();
             }
             if i < n {
-                stack.push(i % n);               // push only first-pass indices
+                stack.push(i); // push only first-pass indices
             }
         }
         result
@@ -166,9 +195,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [1,2,3,4,3]`.
+**Input:** `nums = [1, 2, 3, 4, 3]`.
 
 ```
 result = [-1,-1,-1,-1,-1], stack = []
@@ -187,25 +216,25 @@ i=9 (3): 3 > 4? no.                                   stack=[3]
 result = [2,3,4,-1,4] ✓   (index 3 = 4 has no greater — even wrapped; the others resolved)
 ```
 
-The wrap moment is i=8: the element at index 4 (value 3) finally sees the *first* 4 from the second pass — distance doesn't matter, only value — so `result[4]=4`. Meanwhile index 3 (the 4 itself) stays on the stack forever: nothing is strictly greater than 4, so it keeps its `-1`.
+Wrap-around resolution occurs at `i = 8`: the element at index 4 (value `3`) encounters the `4` from the second pass, setting `result[4] = 4`. Index 3 (value `4`) remains on the stack because no element in the array is strictly greater than `4`, so it retains `-1`.
 
 ## Complexity
 
-**Time.** Each index pushed once; the stack pops each element at most once across `2n` iterations:
+**Time.** Each index is pushed once and popped at most once across $2n$ iterations:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The stack and result:
+**Space.** The stack and output array each require linear space:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Next Greater Element I** (`src/main/kotlin/stack/NextGreaterElement_I.kt`) — the *non-circular* version with a subset query: sweep once, record `value -> next greater` in a map, answer the query list. The "circular" flag is literally the only difference from this page.
-- **Daily Temperatures** ([8.3](daily-temperatures.md)) — distances instead of values, no wrap: the same while-pop skeleton.
-- **Next Smaller Element** — mirror the comparator (`>` instead of `<`); everything else is identical. Saying "flip the comparison" is the 5-second answer.
-- **Interview follow-up:** "Why is one push per element enough even with a doubled sweep?" Because the second pass exists *only* to resolve leftover indices from the first. Pushing second-pass indices would create answers that depend on a third pass — an infinite loop or wrong values. The `i < n` guard is what keeps the sweep linear.
+- **Next Greater Element I** ([`src/main/kotlin/stack/NextGreaterElement_I.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/NextGreaterElement_I.kt)): The *non-circular* variant with subset queries. A single sweep records each `value -> next greater` mapping in a hash table to answer the query list.
+- **Daily Temperatures** ([8.3](daily-temperatures.md)): Records index distances rather than values and omits wrap-around, sharing the same while-pop structure.
+- **Next Smaller Element:** Reversing the comparison operator (`>` instead of `<`) solves the symmetric problem without changing any other logic.
+- **Interview follow-up:** "Why is one push per element sufficient during a doubled sweep?" The second pass exists *only* to resolve leftover indices from the first pass. Pushing second-pass indices would introduce entries that depend on a third pass, breaking termination or correctness. The `i < n` guard preserves linear time.

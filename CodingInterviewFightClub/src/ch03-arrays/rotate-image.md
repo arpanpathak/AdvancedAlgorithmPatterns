@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Rotate an `n × n` matrix **90° clockwise**, **in place** ($O(1)$ extra space).
+Given an $n \times n$ two-dimensional integer matrix, rotate the matrix by 90 degrees clockwise in place using $O(1)$ auxiliary space.
 
 - Constraints: $1 \le n \le 20$.
 
@@ -29,33 +29,62 @@ Output: [[15, 13, 2, 5],
          [16, 7, 10, 11]]
 ```
 
-## Intuition — a 90° rotation is two cheap operations
+<figure>
+<img src="../figures/ch03_rotate_image.svg" alt="Rotate Image diagram"/>
+</figure>
 
-Rotating by 90° clockwise is the composition of two *easy* operations:
+## Intuition: Decomposing a 90-Degree Rotation into Two Reflections
 
-1. **Transpose** (mirror across the main diagonal): `matrix[i][j] <-> matrix[j][i]`.
-2. **Reverse each row** (mirror across the vertical axis).
+Rotating an $n \times n$ matrix directly by allocating a second $n \times n$ grid and copying `rotated[j][n - 1 - i] = matrix[i][j]` is straightforward and executes in $O(n^2)$ time, but consumes $O(n^2)$ auxiliary memory and violates the in-place requirement. Performing the rotation in place via direct four-way cyclic ring swaps avoids extra memory, yet couples four coordinate expressions (`(r, c)`, `(c, n - 1 - r)`, `(n - 1 - r, n - 1 - c)`, `(n - 1 - c, r)`) inside nested ring-boundary loops that are sensitive to off-by-one errors.
 
-Why does this compose correctly? Track a cell `(i, j)`:
+A cleaner in-place decomposition comes from elementary Euclidean geometry: every rigid rotation in the plane equals the composition of two reflections. For a 90-degree clockwise rotation of an $n \times n$ matrix, those two reflections are:
+
+1. **Transpose** (reflection across the main diagonal): exchange `matrix[i][j]` with `matrix[j][i]`.
+2. **Horizontal row reversal** (reflection across the vertical center axis): reverse the elements within every row independently.
+
+Tracking the coordinates of an arbitrary cell $(i, j)$ demonstrates the exact equivalence of this two-stage transformation:
 
 $$
 (i, j) \xrightarrow{\text{transpose}} (j, i) \xrightarrow{\text{reverse row}} (j, n-1-i)
 $$
 
-And the target of a 90° clockwise rotation is exactly $(j, n-1-i)$ — the row index becomes the old column, the column index becomes $n-1$ minus the old row. (Check: the top-right corner `(0, n-1)` must move to the bottom-right `(n-1, n-1)`; the formula gives `(n-1, n-1-0) = (n-1, n-1)` ✓.)
+<figure>
+<img src="../figures/ch03_rotate_image_steps.svg" alt="Rotate Image transpose and row-reversal stages diagram"/>
+</figure>
 
-Both operations are trivially in-place:
+Under a 90-degree clockwise rotation, row $i$ becomes column $n - 1 - i$ while column $j$ becomes row $j$, so the destination of cell $(i, j)$ is precisely $(j, n - 1 - i)$. As a concrete boundary verification, the top-right corner $(0, n - 1)$ must map to the bottom-right corner $(n - 1, n - 1)$, and the composition indeed yields $(n - 1, n - 1 - 0) = (n - 1, n - 1)$.
 
-- Transpose visits the upper triangle (`j >= i`), swapping with the lower triangle.
-- Row reversal is the two-pointer swap from [3.1](two-sum-ii.md) on each row.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why this beats the "rotate four cells" loop:** the four-way swap version (moving each element through 4 positions) is harder to get right (ring/offset bookkeeping); the two-step version is each step individually obvious, and the composition argument proves correctness. Interviews love hearing the composition *before* the code.
+Composing matrix transposition $T(i, j) = (j, i)$ with horizontal row reversal $R(r, c) = (r, n - 1 - c)$ produces $(R \circ T)(i, j) = (j, n - 1 - i)$, achieving an exact 90-degree clockwise rotation in $O(n^2)$ time and $O(1)$ space using two independent in-place passes.
 
-## Approach 1 — Extra matrix
+</div>
 
-Copy to a new matrix and read rotated: `rotated[j][n-1-i] = matrix[i][j]`. $O(n^2)$ time, $O(n^2)$ space — fails the in-place requirement.
+Both reflections execute in place with transparent index bounds. The transpose iterates over the upper triangle ($j \ge i$) so that each off-diagonal pair is exchanged once rather than twice, and the row reversal applies the converging two-pointer swap from [3.1](two-sum-ii.md) to each row independently.
 
-## Approach 2 — Transpose + reverse (optimal)
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+During transposition, the inner loop must start at <code>j = i</code> (or <code>j = i + 1</code>), never at <code>j = 0</code>. Starting <code>j</code> at <code>0</code> swaps every off-diagonal pair twice (once at <code>(i, j)</code> and again at <code>(j, i)</code>), restoring the original matrix before row reversal begins. For $n = 1$, both stages perform zero off-diagonal or cross-row swaps and leave the single element unchanged.
+
+</div>
+
+Tracing the coordinate evolution of the $3 \times 3$ matrix `[[1, 2, 3], [4, 5, 6], [7, 8, 9]]` across both stages illustrates how every element reaches its rotated coordinate:
+
+| Stage | Operation | Active Swaps / Pairs | Matrix Rows After Stage | Tracked Cell `3` |
+| :---: | :--- | :--- | :--- | :---: |
+| `0` | initial matrix | none | `[1,2,3]`, `[4,5,6]`, `[7,8,9]` | `(0, 2)` |
+| `1` | transpose (`j >= i`) | `(0,1)<->(1,0)`, `(0,2)<->(2,0)`, `(1,2)<->(2,1)` | `[1,4,7]`, `[2,5,8]`, `[3,6,9]` | `(2, 0)` |
+| `2` | reverse each row | `(0,0)<->(0,2)`, `(1,0)<->(1,2)`, `(2,0)<->(2,2)` | `[7,4,1]`, `[8,5,2]`, `[9,6,3]` | `(2, 2)` |
+
+Because every cell moves through two involutions (operations that are their own inverse), neither stage requires auxiliary matrix storage.
+
+## Approach 1: Auxiliary Matrix ($O(n^2)$ Space)
+
+Allocating a second $n \times n$ matrix and writing `rotated[j][n - 1 - i] = matrix[i][j]` for every cell completes in $O(n^2)$ time. Because it requires $O(n^2)$ extra memory, it fails the in-place requirement.
+
+## Approach 2: Transpose and Reverse (Reference Implementation, Optimal)
 
 ```kotlin
 /**
@@ -180,7 +209,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `matrix = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]`
 
@@ -197,22 +226,26 @@ Step 2 — reverse each row:
       [3, 6, 9]        [9, 6, 3]   ✓
 ```
 
-Verify one cell through the composition: `(0, 2)` = 3 → transpose → `(2, 0)` = 3 → reverse row 2 → `(2, 2)` = 3. Target of the rotation: `(0,2)` must go to `(2, n-1-0) = (2, 2)` ✓ — the corner landed exactly where the problem's output shows it.
+Tracing an individual element confirms the coordinate map: the value `3` starts at `(0, 2)`, moves to `(2, 0)` during the transpose, and moves to `(2, 2)` when row 2 is reversed. Under a 90-degree clockwise rotation on a $3 \times 3$ grid, `(0, 2)` maps to `(2, 3 - 1 - 0) = (2, 2)`, matching the final output.
 
 ## Complexity
 
-**Time.** Transpose visits $\frac{n(n-1)}{2}$ upper-triangle cells, reversal visits $\frac{n^2}{2}$ positions:
+**Time.** The transpose visits $\frac{n(n-1)}{2}$ upper-triangle pairs, and row reversal visits $\frac{n^2}{2}$ pairs across all rows:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** $O(1)$ — pure in-place swaps.
+**Space.** All modifications are performed via in-place swaps using constant auxiliary state:
 
-## Variants & follow-ups
+$$
+S(n) = O(1)
+$$
 
-- **Spiral Matrix** ([3.7](spiral-matrix.md)) — the reading counterpart; boundary peeling instead of two mirrors.
-- **Rotate Image (counter-clockwise)** — transpose + reverse *columns* (mirror across the horizontal axis). Same composition trick, one changed step.
-- **Rotate Array** (`src/main/kotlin/array/twopointer/RotateArray.kt`) — the 1D cousin; reverse-three-times is the same "decompose into simple mirrors" philosophy.
-- **Interview follow-up:** "Prove the composition." Row-reversal maps `(r, c) -> (r, n-1-c)`; transpose maps `(r, c) -> (c, r)`. Composing: `(r, c) -> (c, n-1-r)`, which is the definition of a 90° clockwise rotation — every cell lands where it must.
-- **Interview follow-up:** "Rotate by 180°?" Reverse every row AND reverse the rows' order — or equivalently, swap `(i,j)` with `(n-1-i, n-1-j)` for the upper-left quadrant.
+## Variants and Follow-Ups
+
+- **Spiral Matrix** ([3.7](spiral-matrix.md)): traverses a two-dimensional grid by peeling concentric boundaries rather than composing reflections.
+- **Rotate Image (Counter-Clockwise):** composing a transpose with column reversal (reflection across the horizontal axis) rotates the matrix by 90 degrees counter-clockwise using the same two-step structure.
+- **Rotate Array** ([3.13](rotate-array.md)): the one-dimensional analogue, where three reversals decompose a cyclic shift into elementary reflections.
+- **Interview follow-up:** "Prove the composition formally." Transposition defines the bijection $T(r, c) = (c, r)$, and row reversal defines $R(r, c) = (r, n - 1 - c)$. Their composition $(R \circ T)(r, c) = (c, n - 1 - r)$ matches the exact coordinate transformation of a 90-degree clockwise rotation for every cell $(r, c)$.
+- **Interview follow-up:** "How can a matrix be rotated by 180 degrees in place?" Reversing every row and then reversing the vertical order of the rows achieves a 180-degree rotation, which is equivalent to swapping $(i, j)$ with $(n - 1 - i, n - 1 - j)$ across the first half of the matrix.

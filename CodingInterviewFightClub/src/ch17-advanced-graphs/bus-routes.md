@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `routes[i]` (the stops bus `i` visits), the fewest **buses** to ride from `source` to `target` (stops are shared between buses).
+Given an array `routes`, where `routes[i]` lists the stops visited by bus `i`, compute the minimum number of **buses** required to travel from `source` to `target` (stops may be shared across multiple bus routes). Return `-1` if `target` is unreachable.
 
-- Constraints: $1 \le$ stops; up to 10⁵ stops.
+- Constraints: $1 \le$ stops; up to $10^5$ distinct stops.
 
 ## Examples
 
@@ -16,36 +16,50 @@ Input:  routes = [[1,2,7],[3,6,7]], source = 1, target = 6
 Output: 2   (bus 0 to stop 7, then bus 1 to stop 6)
 ```
 
-## Intuition — the graph's nodes are *buses*, not stops
+<figure>
+<img src="../figures/ch17_bus_routes.svg" alt="Bus Routes diagram"/>
+</figure>
 
-Riding bus 0 then bus 1 = an edge between buses that share a stop. So build **stop → list of buses** passing through it, then BFS over buses:
+## Intuition: Modeling Buses as the Cost Unit
 
-```
-graph: stop -> [buses through it]
-visitedBuses = set; visitedStops = set
-queue: (source, 0)
-while queue not empty:
-    (stop, count) = poll
-    if stop == target: return count
-    for bus in graph[stop]:
-        if bus not visited:
-            visitedBuses.add(bus)
-            for stop in routes[bus]:
-                if stop not visitedStops:
-                    queue.offer((stop, count + 1))
-                    visitedStops.add(stop)
-return -1
-```
+### Why the Baseline Fails
 
-**Why the two visited sets?** `visitedBuses` prevents re-riding a bus (infinite loop via shared stops); `visitedStops` prevents re-enqueueing a stop from another bus at a worse-or-equal count. The `(stop, busCount)` state is the [6.1](../ch06-graphs/word-ladder.md) BFS with a payload.
+Building a standard stop-to-stop graph where adjacent stops on a route are connected by edges optimizes the wrong objective: BFS minimizes the number of *stops* traversed rather than the number of *buses* boarded. Furthermore, connecting every pair of stops on a single route of length $L$ creates $\Theta(L^2)$ edges, blowing up memory and time when long routes contain thousands of stops.
 
-**Why is "fewest buses" not "fewest stops"?** The cost is per *bus boarded* — riding a bus through 10 stops costs 1. The BFS counts bus-boards, which is exactly the `busCount + 1` when moving to a new bus's stops.
+### The Structural Invariant
 
-## Approach 1 — BFS over stops (wrong cost)
+The objective counts **bus boardings**: once a passenger boards bus `b`, every stop in `routes[b]` becomes reachable at the same bus count `count + 1`. Constructing an inverted index `stop -> [buses serving stop]` models a two-layer bipartite graph between stops and buses. Running BFS from `(source, 0)` expands each unvisited bus at most once and enqueues all of its unvisited stops at depth `count + 1`, matching the layered BFS structure from [Section 6.1](../ch06-graphs/word-ladder.md).
 
-Stop-to-stop BFS counts *stops*, not buses — the classic mis-modeling.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Stop→bus BFS (the repo's version, optimal)
+Maintaining two distinct visited sets (`visitedBuses` and `visitedStops`) guarantees linear traversal over the total route-stop incidence size $\sum_i |\text{routes}[i]|$. Every bus route is expanded at most once, and every stop is enqueued at most once at its minimum bus-boarding distance.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Handle `source == target` upfront by returning `0` before consulting the stop-to-bus map. If `source == target` does not appear in any bus route, omitting this early guard incorrectly returns `-1` instead of `0`.
+
+</div>
+
+### Intermediate State Progression (`routes = [[1,2,7], [3,6,7]]`, `source = 1`, `target = 6`)
+
+| Step | Popped `(stop, count)` | Newly Boarded Buses | Enqueued `(stop, count + 1)` | `visitedBuses` |
+|------|------------------------|---------------------|------------------------------|----------------|
+| Init | - | - | `(1, 0)` | `{}` |
+| 1 | `(1, 0)` | bus `0` (`[1,2,7]`) | `(2, 1)`, `(7, 1)` | `{0}` |
+| 2 | `(2, 1)` | none (`0` visited) | none | `{0}` |
+| 3 | `(7, 1)` | bus `1` (`[3,6,7]`) | `(3, 2)`, `(6, 2)` | `{0, 1}` |
+| 4 | `(3, 2)` | none (`1` visited) | none | `{0, 1}` |
+| 5 | `(6, 2)` | `stop == target` -> return `2` | - | `{0, 1}` |
+
+## Approach 1: Stop-to-Stop BFS (Incorrect Cost Model)
+
+A standard BFS connecting adjacent stops counts individual stop transitions rather than bus boardings, violating the problem objective.
+
+## Approach 2: Stop-to-Bus Two-Layer BFS (Optimal)
 
 ```kotlin
 import java.util.*
@@ -277,7 +291,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `routes = [[1,2,7],[3,6,7]]`, `source = 1`, `target = 6`.
 
@@ -294,24 +308,24 @@ poll (3,2): buses [1] visited.
 poll (6,2): == target -> return 2 ✓
 ```
 
-The two layers are explicit: stop 7 is the *transfer* where bus 0's stops end and bus 1's stops begin — the BFS hops buses there (`busCount` 1 → 2). Re-enqueueing stop 7 from bus 1 is prevented by `visitedStops`, and re-riding bus 0 by `visitedBuses` — both guards are needed for the O(stops + buses) bound.
+The two-layer structure is evident at stop 7, which serves as the transfer point between bus 0 and bus 1, incrementing `busCount` from 1 to 2. `visitedStops` prevents re-enqueueing stop 7 from bus 1, and `visitedBuses` prevents re-examining bus 0; both guards are necessary to maintain the $O(B \cdot S)$ bound.
 
 ## Complexity
 
-**Time.** Each bus and each stop processed once:
+**Time.** Each bus route and its stops are processed at most once:
 
 $$
 T(B, S) = O(B \cdot S)
 $$
 
-**Space.** Graph + queues:
+**Space.** The inverted stop-to-bus map and BFS structures:
 
 $$
 S(B, S) = O(B \cdot S)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Word Ladder** ([6.1](../ch06-graphs/word-ladder.md)) — the same "layer" BFS with adjacency-lists over words.
-- **Minimum Genetic Mutations** ([17.13](minimum-genetic-mutations.md)) — the compact sibling: 4-neighbor generation instead of route tables.
-- **Interview follow-up:** "Why are the graph's nodes buses and not stops?" The cost unit is *buses boarded* — an edge exists between any two buses sharing a stop, and riding a bus through its stops is free. Modeling stops as nodes counts stops (wrong); modeling buses as nodes counts boards (right). Naming the cost unit is the whole problem.
+- **Word Ladder** ([6.1](../ch06-graphs/word-ladder.md)): Uses the same layered BFS over implicit adjacency lists of words.
+- **Minimum Genetic Mutations** ([17.13](minimum-genetic-mutations.md)): A compact counterpart using 4-character neighbor generation in place of route tables.
+- **Follow-up question:** *Why are buses rather than stops modeled as the primary graph transitions?* The unit of cost is a single bus boarding: an edge connects any two buses sharing a stop, while traveling along stops of the same bus incurs zero additional cost. Modeling stops as vertices measures stop count rather than transfers; identifying the exact cost unit determines the correct graph abstraction.

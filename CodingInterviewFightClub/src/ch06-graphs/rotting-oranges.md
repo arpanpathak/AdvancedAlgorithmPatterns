@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a grid (`0` empty, `1` fresh, `2` rotten), each minute every fresh orange adjacent (4-directional) to a rotten one rots. Return the **minutes until no fresh orange remains**, or `-1`.
+Given an $m \times n$ grid where `0` denotes an empty cell, `1` denotes a fresh orange, and `2` denotes a rotten orange, every fresh orange 4-directionally adjacent to a rotten orange becomes rotten after each minute. Return the minimum number of minutes until no fresh orange remains, or `-1` if at least one fresh orange can never rot.
 
-- Constraints: $1 \le m, n \le 10$; values 0/1/2.
+- Constraints: $1 \le m, n \le 10$; cell values are `0`, `1`, or `2`.
 
 ## Examples
 
@@ -16,9 +16,48 @@ Input:  grid = [[2,1,1],[1,1,0],[0,1,1]]   -> Output: 4
 Input:  grid = [[2,1,1],[0,1,1],[1,0,1]]   -> Output: -1   (the corner orange is unreachable)
 ```
 
-## Intuition — seed ALL rotten oranges, BFS one "minute" per level
+<figure>
+<img src="../figures/ch06_rotting_oranges.svg" alt="Rotting Oranges diagram"/>
+</figure>
 
-Single-source BFS from [6.10](flood-fill.md) generalizes: every rotten orange is a source, and one BFS *level* = one minute. The fencing trick from [5.2](../ch05-trees/binary-tree-level-order-traversal.md) — `repeat(queue.size)` per level — is the minute counter:
+## Intuition: Seed Every Rotten Orange and Expand One Minute per BFS Level
+
+### Why Baseline Approaches Fail
+
+Simulating decay minute by minute via full-grid scans (copying the grid each round so newly rotted cells do not propagate within the same minute) requires $O(T \cdot m \cdot n)$ time, where the elapsed time $T$ can reach $\Theta(m \cdot n)$ along a winding corridor, degrading to $O(m^2 n^2)$. Running an independent breadth-first search from each initially rotten cell and taking the per-cell minimum distance similarly degrades to $O(R \cdot m \cdot n)$ when $R$ cells start rotten. Depth-first search cannot determine shortest simultaneous arrival times without repeatedly relaxing already-visited cells.
+
+### Structural Invariant
+
+Seeding a single FIFO queue with every initially rotten orange at distance $0$ is equivalent to running a standard single-source BFS from a virtual supersource connected by zero-weight edges to every initial `2`. By the level-order invariant of BFS, every cell dequeued during level $t$ lies at shortest-path distance exactly $t$ from its nearest initially rotten source. Consequently, the minimum time until all reachable fresh oranges rot equals the maximum BFS level reached, and all fresh oranges rot if and only if the count of remaining fresh oranges drops to $0$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Single-source BFS from [6.10](flood-fill.md) generalizes to concurrent propagation by enqueuing all initial sources at $t = 0$ and fencing each minute with `repeat(queue.size)`, as in [5.2](../ch05-trees/binary-tree-level-order-traversal.md). Marking `grid[nr][nc] = 2` at enqueue time guarantees each cell enters the queue at most once.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Two boundary conditions require explicit handling. First, if `remainingFreshCount == 0` before BFS begins, return `0` immediately; otherwise, an input with no rotten oranges and no fresh oranges would skip the loop and return `minutes - 1 = -1`. Second, when the final wave of rotten oranges is dequeued, it produces no new neighbors yet still executes `minutes++`, so the elapsed time is `minutes - 1`.
+
+</div>
+
+### Intermediate State Progression
+
+Tracing `grid = [[2,1,1],[1,1,0],[0,1,1]]` (6 initial fresh oranges):
+
+| Level | Queue Snapshot (Start of Level) | Newly Rotted Cells | `remainingFreshCount` (End) | `minutes` (After Increment) |
+|---|---|---|---|---|
+| Seed | `[(0,0)]` | None | `6` | `0` |
+| 0 | `[(0,0)]` | `(0,1), (1,0)` | `4` | `1` |
+| 1 | `[(0,1), (1,0)]` | `(0,2), (1,1)` | `2` | `2` |
+| 2 | `[(0,2), (1,1)]` | `(2,1)` | `1` | `3` |
+| 3 | `[(2,1)]` | `(2,2)` | `0` | `4` |
+| 4 | `[(2,2)]` | None (queue drains) | `0` | `5` (returns `5 - 1 = 4`) |
+
+The level-fenced multi-source BFS structure is concise:
 
 ```
 queue = all cells == 2; freshCount = count of 1s
@@ -31,17 +70,17 @@ while queue not empty and freshCount > 0:
 return freshCount == 0 ? minutes : -1
 ```
 
-**Why seed all sources?** Rotting spreads from *every* rotten orange simultaneously — multi-source BFS. The single `queue` with all initial sources keeps each level's spread in sync, so `minutes` counts real elapsed time, not per-source hops.
+**Why enqueue all sources initially?** Decay propagates from every rotten orange simultaneously. Seeding one shared queue with all initial sources keeps every wavefront synchronized on the same clock, so the level depth equals the true elapsed time rather than a single-source distance.
 
-**Why count fresh oranges?** `-1` detection: if a fresh orange is unreachable (separated by walls), the BFS ends with `freshCount > 0`. Tracking the count during rotting avoids a final grid scan and doubles as the loop's early exit (`freshCount == 0` → no need to spread further).
+**Why track the count of fresh oranges?** Detecting the `-1` outcome requires knowing whether any fresh orange remains unreachable after the queue empties. Maintaining `remainingFreshCount` incrementally avoids a post-traversal grid scan and supports an immediate `0` return when the input contains no fresh oranges.
 
-**Why `repeat(queue.size)` before polling?** The queue holds this minute's frontier *plus* next minute's additions; the snapshot ensures all current-minute rots spread before counting a new minute. Same fence as [5.2](../ch05-trees/binary-tree-level-order-traversal.md) and [6.1](word-ladder.md)'s level counting.
+**Why snapshot `queue.size` before polling?** At the start of each iteration, the queue contains the current minute's frontier; polling and enqueueing neighbors appends cells belonging to the next minute. Recording the current queue length separates the two frontiers, matching the level-fencing pattern in [5.2](../ch05-trees/binary-tree-level-order-traversal.md) and [6.1](word-ladder.md).
 
-## Approach 1 — Time-DP per cell (O(mn) per minute)
+## Approach 1: Iterative Grid Simulation ($O(\text{minutes} \cdot mn)$)
 
-Repeatedly scan and rot neighbors until stable: correct, $O(\text{minutes} \cdot mn)$.
+Repeatedly scan the entire grid and mark fresh neighbors of rotten cells for the next time step until no further changes occur. This simulation is correct but requires $O(\text{minutes} \cdot mn)$ time.
 
-## Approach 2 — Multi-source BFS (the repo's version, optimal)
+## Approach 2: Multi-Source BFS (Reference Implementation, Optimal)
 
 ```kotlin
 class RottingOranges {
@@ -260,9 +299,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `grid = [[2,1,1],[1,1,0],[0,1,1]]` — 6 fresh oranges.
+**Input:** `grid = [[2,1,1],[1,1,0],[0,1,1]]` (6 fresh oranges).
 
 ```
 seed: queue = [(0,0)], fresh = 6.
@@ -275,25 +314,25 @@ minute 5: process (2,2)      -> no fresh neighbors.  queue drains.
 minutes = 5 -> return 5 - 1 = 4 ✓
 ```
 
-The `minutes - 1` is the off-by-one truth: the loop's final pass processes a frontier with *nothing left to rot* (minute 5), so the real elapsed time is one less than the level count. The `fresh == 0` guard is what distinguishes "done" (4) from "stuck" — the `-1` case: a wall-separated fresh orange leaves `fresh > 0` when the queue drains.
+The final `minutes - 1` adjustment accounts for the trailing iteration: the last pass dequeues the final frontier whose cells have no remaining fresh neighbors (minute 5), so the actual elapsed time is one less than the total number of loop iterations. Checking `fresh == 0` distinguishes complete propagation (`4`) from an unreachable fresh orange separated by empty cells (`-1`).
 
 ## Complexity
 
-**Time.** Each cell visited once:
+**Time.** Each cell is enqueued and processed at most once:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** The queue:
+**Space.** The BFS queue holds at most all cells of the grid:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Flood Fill** ([6.10](flood-fill.md)) — single-source sibling; the `repeat(queue.size)` level fence is the only addition here.
-- **Walls And Gates** ([17.11](../ch17-advanced-graphs/walls-and-gates.md)) — the same multi-source BFS writing *distances* instead of minutes.
-- **Shortest Path In Grid With Obstacles Elimination** (`grid/a_star/`) — BFS with state (row, col, remaining-eliminations).
-- **Interview follow-up:** "Why seed every rotten orange at once?" Rotting spreads in parallel from all sources; a per-source BFS would overcount minutes (a cell reached by source A at minute 2 might be re-reached by source B at minute 1). One shared queue with level-fencing keeps all frontiers synchronized on the same clock.
+- **Flood Fill** ([6.10](flood-fill.md)): the single-source counterpart without level fencing.
+- **Walls And Gates** ([17.11](../ch17-advanced-graphs/walls-and-gates.md)): applies the same multi-source BFS to record shortest distances into each empty room.
+- **Shortest Path In Grid With Obstacles Elimination** ([6.31](shortest-path-in-grid-with-obstacles-elimination.md)): extends grid BFS to state tuples `(row, col, remaining_eliminations)`.
+- **Interview follow-up:** "Why enqueue every rotten orange at once?" Decay spreads concurrently from all initial sources; running separate single-source traversals would overcount elapsed time whenever a cell reachable by source A at minute 2 is actually reached by source B at minute 1. A single level-fenced queue keeps all wavefronts synchronized.

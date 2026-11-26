@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Remove balloons so adjacent ones differ — min total removal time.
+Given a string `colors` representing a sequence of balloons and an integer array `neededTime` where `neededTime[i]` is the time required to remove the $i$-th balloon, determine the minimum total removal time such that no two adjacent balloons share the same color.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $1 \le n \le 10^5$.
 
 ## Examples
 
@@ -15,7 +15,43 @@ Remove balloons so adjacent ones differ — min total removal time.
 Input:  colors = "abaac", neededTime = [1,2,3,4,5]   -> Output: 3
 ```
 
-## Intuition — in each same-color run, keep the most expensive, remove the rest
+<figure>
+<img src="../figures/ch11_minimum_time_to_make_rope_colorful.svg" alt="Minimum Time To Make Rope Colorful diagram"/>
+</figure>
+
+## Intuition: Keep the Most Expensive Balloon in Each Same-Color Run
+
+A general dynamic programming formulation that tracks the color of the last retained balloon across all 26 lowercase letters uses $O(26n)$ time and $O(n)$ space. That state space is unnecessary because color conflicts arise exclusively within maximal contiguous runs of identical characters; balloons in distinct runs never interfere with one another.
+
+Decompose `colors` into maximal contiguous runs of identical colors. Within any run $R$ of length $k$, adjacent balloons cannot share a color, so exactly $k - 1$ balloons must be removed and exactly $1$ balloon must survive. Minimizing the removal cost of run $R$ is therefore equivalent to retaining the balloon with the maximum `neededTime` in $R$ and paying the sum of the remaining $k - 1$ costs:
+
+$$\text{cost}(R) = \sum_{j \in R} \text{neededTime}[j] - \max_{j \in R} \text{neededTime}[j]$$
+
+Scanning left to right, whenever `colors[i] == colors[i - 1]`, the cheaper of the two adjacent balloons is removed immediately (`minOf(neededTime[i], neededTime[i - 1])`) and the cost of the surviving balloon is carried forward into `neededTime[i]` (`maxOf(neededTime[i], neededTime[i - 1])`). Across a run of length $k$, this single-pass pairwise elimination accumulates the exact sum of all $k - 1$ non-maximum elements.
+
+Tracing `colors = "abaaac"` with `neededTime = [1, 2, 5, 3, 4, 2]` demonstrates why carrying the survivor's cost forward matters on a run of length $3$:
+
+| Index `i` | `colors[i - 1..i]` | Same color? | Pair `(neededTime[i - 1], neededTime[i])` | Added cost | Updated `neededTime[i]` | Running `minTime` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `1` | `'a'`, `'b'` | No | `(1, 2)` | `0` | `2` | `0` |
+| `2` | `'b'`, `'a'` | No | `(2, 5)` | `0` | `5` | `0` |
+| `3` | `'a'`, `'a'` | Yes | `(5, 3)` | `min(3, 5) = 3` | `max(3, 5) = 5` | `3` |
+| `4` | `'a'`, `'a'` | Yes | `(5, 4)` | `min(4, 5) = 4` | `max(4, 5) = 5` | `7` |
+| `5` | `'a'`, `'c'` | No | `(5, 2)` | `0` | `2` | `7` |
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Every maximal contiguous run $R$ of identical colors must be reduced to a single surviving balloon. Retaining the maximum-cost balloon in each run achieves the strict lower bound $\sum_{j \in R} \text{neededTime}[j] - \max_{j \in R} \text{neededTime}[j]$, which a left-to-right scan computes in $O(n)$ time by removing `min` and propagating `max` forward at every matching adjacent pair.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Omitting the in-place update `neededTime[i] = maxOf(neededTime[i], neededTime[i - 1])` produces wrong answers on runs of length $3$ or more. In the run `[5, 3, 4]`, failing to overwrite `3` with `5` causes the next step to compare `3` against `4` (removing the already-deleted balloon `3` a second time) instead of comparing the surviving balloon `5` against `4`.
+
+</div>
 
 ```kotlin
 var minTime = 0
@@ -29,9 +65,9 @@ for (i in 1 until neededTime.size) {
 return minTime
 ```
 
-**Why the max-carry?** The survivor of a run is its max cost — carrying it forward makes the next comparison against the run's best.
+**Why carry the maximum forward?** The surviving balloon in any contiguous run of identical colors is the one with the largest removal cost. Writing that maximum cost into `neededTime[i]` ensures that the next comparison within the same run evaluates against the current surviving balloon rather than one already removed.
 
-## Approach 1 — Run-max pruning (the repo's version, optimal)
+## Approach 1: Run-Max Pruning (Optimal)
 
 ```kotlin
 class MinimumTimeToMakeRopeColorful {
@@ -123,15 +159,14 @@ impl Solution {
     /// @param colors      balloon colors
     /// @param needed_time removal times
     /// @return            min total removal time
-    pub fn min_cost(colors: String, needed_time: Vec<i32>) -> i32 {
-        let c: Vec<char> = colors.chars().collect();
-        let mut needed = needed_time;
+    pub fn min_cost(colors: String, mut needed_time: Vec<i32>) -> i32 {
+        let bytes = colors.as_bytes();
         let mut total = 0;
 
-        for i in 1..needed.len() {
-            if c[i] == c[i - 1] {
-                total += needed[i].min(needed[i - 1]);
-                needed[i] = needed[i].max(needed[i - 1]);
+        for i in 1..needed_time.len() {
+            if bytes[i] == bytes[i - 1] {
+                total += needed_time[i].min(needed_time[i - 1]);
+                needed_time[i] = needed_time[i].max(needed_time[i - 1]);
             }
         }
         total
@@ -139,7 +174,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Mechanism Analysis
 
 ```kotlin
 var minTime = 0
@@ -152,39 +187,39 @@ for (i in 1 until neededTime.size) {
 return minTime
 ```
 
-Imagine a string of balloons where a "run" is a group of the same color sitting together. The rule says adjacent balloons must differ — so within each run, **all but one balloon must go**. The question is *which one to keep*, and the answer is obvious: keep the most expensive one to remove, delete the rest. That's the whole problem.
+Partition the sequence of balloons into maximal contiguous runs of identical colors. Because adjacent balloons must differ in color, every run of length $k$ requires removing exactly $k - 1$ balloons and retaining exactly one. Minimizing the removal cost within each run therefore reduces to retaining the balloon with the maximum removal time and deleting the remaining $k - 1$ balloons.
 
-- **`colors[i] == colors[i - 1]` detects that we're inside a run.** Consecutive same-colored balloons are the conflict; different colors are already fine and skipped.
-- **`minTime += minOf(neededTime[i], neededTime[i - 1])` removes the cheaper of the two.** Two same-colored neighbors can't both stay — removing the cheaper one is locally optimal, and since runs are processed left to right, this greedily peels off every non-survivor.
-- **`neededTime[i] = maxOf(...)` carries the survivor forward.** After deleting one of the pair, the *other* one is still there — and it might conflict with the *next* balloon if the run continues. By writing the max (the survivor's cost) into `neededTime[i]`, the next iteration compares against the run's champion so far, not a balloon that's already been removed. This is the "running best" trick: one array slot is repurposed as the run's memory.
-- **Why is this optimal?** In a run of `k` balloons, exactly `k - 1` must be deleted, and the cheapest possible choice is to keep the single most expensive one — the greedy removes every balloon except the max of the run, paying `sum - max`, which is the minimum possible.
+- **`colors[i] == colors[i - 1]` detects membership in an active run.** Adjacent elements with distinct colors introduce no conflict and require no action.
+- **`minTime += minOf(neededTime[i], neededTime[i - 1])` removes the cheaper element of the conflicting pair.** Because two adjacent balloons of the same color cannot both remain, discarding the smaller cost is locally optimal; scanning left to right accumulates the cost of every non-surviving element in the run.
+- **`neededTime[i] = maxOf(...)` propagates the surviving cost forward.** After removing the cheaper balloon, the more expensive one remains adjacent to index `i + 1` if the run continues. Storing the running maximum in `neededTime[i]` preserves the survivor's cost in place without auxiliary memory.
+- **Optimality:** In a run of $k$ identical balloons, exactly $k - 1$ removals are mandatory. Removing every balloon except the single maximum-cost element incurs cost $\text{sum} - \max$, which is the strict lower bound for that run.
 
-Trace `colors = "abaac", neededTime = [1,2,3,4,5]`: only the run `a,a` at indices 2–3 conflicts → pay `min(4,3)=3`, keep cost 4 → total 3 ✓.
+Tracing `colors = "abaac"` with `neededTime = [1, 2, 3, 4, 5]`: only the run `a, a` at indices 2 to 3 conflicts, paying `min(4, 3) = 3` and retaining cost `4`, yielding a total cost of `3`.
 
-## Dry run
+## Dry Run
 
 **Input:** `colors = "abaac", neededTime = [1,2,3,4,5]`.
 
 ```
 i=1: b != a.  i=2: a != b.  i=3: a == a: total += min(4,3)=3; needed[3]=4.
 i=4: c != a.
-Output: 3 ✓
+Output: 3
 ```
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One linear pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** In place:
+**Space.** In-place updates:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why keep the max?" The run needs exactly one survivor — the cheapest to remove are everything except the most expensive; the carried max tracks the survivor without extra state.
+- **Interview follow-up:** "Why retain the maximum?" Each contiguous run requires exactly one surviving balloon. Minimizing removal cost means removing all elements except the most expensive one, and propagating the maximum in place tracks that survivor without extra state.

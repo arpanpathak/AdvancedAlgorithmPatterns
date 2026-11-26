@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Capture all `'O'` regions **not connected to the border** — flip them to `'X'`. Border-connected `'O'`s stay.
+Given an $m \times n$ matrix `board` containing `'X'` and `'O'`, capture every `'O'` region that is completely surrounded by `'X'` (that is, not connected to any cell on the four borders of the grid) by flipping all `'O'` cells in those captured regions to `'X'` in place. Any `'O'` cell connected orthogonally to the border remains unchanged.
 
-- Constraints: m, n ≤ 200.
+- Constraints: $1 \le m, n \le 200$.
 
 ## Examples
 
@@ -22,24 +22,50 @@ Output: [["X","X","X","X"],
          ["X","O","X","X"]]   (the corner O survives; it touches the border)
 ```
 
-## Intuition — mark border-connected O's first, flip everything else
+<figure>
+<img src="../figures/ch06_surrounded_regions.svg" alt="Surrounded Regions diagram"/>
+</figure>
 
-"Surrounded" means *not* connected to the border. So flip the question: find all `'O'`s reachable from the border — they survive; every other `'O'` is captured:
+## Intuition: Border-Seeded Reachability and In-Place State Encoding
+
+Testing the capture predicate directly on each interior `'O'` component requires launching a search from every unvisited interior `'O'`, buffering all coordinates belonging to that component, and checking whether any cell touches the grid perimeter before committing to a flip. Without a global visited matrix, overlapping searches re-explore the same components repeatedly and degrade to $O((m \cdot n)^2)$ worst-case time; even with global marking, buffering coordinates per component adds unnecessary bookkeeping and auxiliary storage.
+
+Let $B = \{(r, c) \mid r \in \{0, m - 1\} \text{ or } c \in \{0, n - 1\}\}$ denote the grid perimeter. An `'O'` cell survives if and only if there exists a path of orthogonally adjacent `'O'` cells connecting it to at least one cell in $B$. Inverting the direction of reachability yields an exact equivalence: the set of surviving `'O'` cells is precisely the set of cells reachable via a single multi-source breadth-first search seeded from all `'O'` cells in $B$. Every `'O'` cell not reached by this traversal is strictly enclosed by `'X'` and must be captured.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Inverting the query from interior-to-border to border-to-interior reduces capture detection to a single multi-source BFS from perimeter `'O'` cells. Overwriting reachable survivors with the temporary sentinel `'#'` encodes three disjoint cell states (`'X'`, `'O'`, `'#'`) directly inside `board`, eliminating a separate visited matrix.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Marking a cell with `'#'` only when it is dequeued permits multiple adjacent cells to enqueue the same interior `'O'` coordinate before it is popped, inflating the queue on dense `'O'` regions. Marking `board[nx][ny] = '#'` immediately upon enqueueing enforces the invariant that every cell enters the queue at most once. On grids with $m \le 2$ or $n \le 2$, every cell lies on the perimeter and no cell can be captured.
+
+</div>
+
+Tracing the $4 \times 4$ example grid demonstrates the three-phase progression:
+
+| Phase | Action | Queue Contents | Cells Marked `'#'` | Remaining Interior `'O'` |
+|---|---|---|---|---|
+| 1. Border scan | Inspect perimeter rows `0, 3` and columns `0, 3`; only `(3, 1)` is `'O'` | `[(3, 1)]` | `{}` | `(1,1), (1,2), (2,2)` |
+| 2. BFS pop `(3, 1)` | Mark `board[3][1] = '#'`; check neighbors `(2,1)='X'`, `(3,0)='X'`, `(3,2)='X'` | `[]` | `{(3, 1)}` | `(1,1), (1,2), (2,2)` |
+| 3. Final sweep | Restore `'#' -> 'O'` at `(3, 1)`; flip unmarked `'O' -> 'X'` at `(1,1), (1,2), (2,2)` | `[]` | `{}` | `{}` |
 
 ```
 1. BFS from every border 'O', marking reachable cells '#' (or a visited set)
 2. Second pass: '#' -> 'O' (survive), 'O' -> 'X' (captured), 'X' stays
 ```
 
-**Why border-first?** Checking each interior region's connectivity separately is O(regions × board); the border-seed BFS is a single O(m·n) pass. The `'#'` temporary mark (the repo's choice) is the classic three-state trick — no separate visited set.
+Because the multi-source BFS visits each border-connected cell once and ignores enclosed components entirely, total traversal and restoration work stays linear in the number of grid cells, $O(m \cdot n)$.
 
-**Why the `'#'` sentinel?** The pass order does the flip: after the BFS, `'#'` marks survivors, `'O'` marks captives, `'X'` was never open. A single `when` converts all three in one sweep.
+## Approach 1: Per-Region Interior DFS (Check-Then-Flip)
 
-## Approach 1 — DFS per interior region (check-then-flip)
+An intuitive baseline iterates over every interior `'O'` cell, runs a depth-first search to collect its connected component while checking whether any cell in the component touches the border, and flips the collected cells to `'X'` if none does. Although correct when combined with a global visited matrix, buffering component coordinates requires extra bookkeeping and can degrade to $O(\text{regions} \cdot m \cdot n)$ time if cells are re-explored without global marking.
 
-For each interior O, test connectivity to the border, then flip: correct, O(regions × cells) worst case.
-
-## Approach 2 — Border BFS marking (the repo's version, optimal)
+## Approach 2: Border-Seeded Multi-Source BFS (Optimal)
 
 ```kotlin
 class SurroundedRegionBfs {
@@ -256,9 +282,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the 4×4 example.
+**Input:** the $4 \times 4$ board from the example above.
 
 ```
 Border seeds: (3,1) is the only border 'O'.
@@ -271,24 +297,24 @@ Flip pass: '#' (3,1) -> 'O' survives.  'O' at (1,1),(1,2),(2,2) -> 'X' captured.
 Output: the expected grid ✓
 ```
 
-The flip pass's `when` is the whole outcome: survivors (`'#'`) restore to `'O'`, captives (`'O'`) become `'X'`, and pre-existing `'X'` untouched. The BFS never touches the interior — being unreachable from the border IS the capture condition.
+The final sweep resolves all three cell states in a single pass: border-reachable survivors marked `'#'` are restored to `'O'`, unmarked interior `'O'` cells are flipped to `'X'`, and pre-existing `'X'` cells remain unchanged. Because the BFS never enters isolated interior components, unreachability from the perimeter serves directly as the capture predicate.
 
 ## Complexity
 
-**Time.** Border scan + BFS + flip:
+**Time Complexity.** Scanning the four borders takes $O(m + n)$ time, the multi-source BFS visits each cell and its four neighbors at most once in $O(m \cdot n)$ time, and the final restoration sweep runs in $O(m \cdot n)$ time:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** The queue:
+**Space Complexity.** In the worst case (a grid filled entirely with `'O'` cells), the BFS queue holds up to $O(m \cdot n)$ cell coordinates while the grid itself is modified in place:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Rotting Oranges** ([6.14](rotting-oranges.md)) — the multi-source BFS sibling (all rotten seeds at once).
-- **Number Of Islands** (`grid/NumberOfIslands.kt`) — the same grid-DSF/BFS machinery counting components.
-- **Interview follow-up:** "Why the `'#'` intermediate mark?" The problem needs a three-way distinction — survivor, captive, wall — during the BFS. `'#'` holds the survivor state in-place; without it you'd need a separate visited set and a second board scan to know which O's to keep. The temporary token collapses both into the grid itself.
+- **Rotting Oranges ([6.14](rotting-oranges.md)):** Uses the same multi-source BFS pattern, seeding the queue with all initially rotten oranges simultaneously to compute minimum propagation time.
+- **Number of Islands (`grid/NumberOfIslands.kt`):** Applies the same four-directional grid BFS/DFS machinery with in-place marking to count connected components rather than partition border-connected versus interior regions.
+- **Purpose of the `'#'` Intermediate Sentinel:** During traversal, the algorithm must distinguish among three mutually exclusive states: surviving `'O'` cells, captured `'O'` cells, and original `'X'` walls. Encoding survivors as `'#'` in place removes the need for an auxiliary $m \times n$ visited array and enables the final linear pass to perform both restoration and capture simultaneously. Note that marking `'#'` upon enqueueing rather than upon dequeueing prevents duplicate coordinates from entering the queue on dense `'O'` grids.

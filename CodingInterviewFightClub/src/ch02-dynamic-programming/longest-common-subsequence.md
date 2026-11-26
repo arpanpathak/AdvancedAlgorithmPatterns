@@ -1,11 +1,11 @@
 # 2.3 Longest Common Subsequence
 
-> **Source:** `src/main/kotlin/google/GoogleCheatSheet_II.kt` (the LCS block) · `src/main/kotlin/string/dynamic_programming/`
-> **Pattern:** 2D DP on string prefixes · **Core page**
+> **Source:** [`src/main/kotlin/google/GoogleCheatSheet_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/google/GoogleCheatSheet_II.kt) (the LCS block) · [`src/main/kotlin/string/dynamic_programming/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/string/dynamic_programming/)
+> **Pattern:** 2D dynamic programming on string prefixes · **Core page**
 
 ## The Problem
 
-Given two strings `s` (length $m$) and `t` (length $n$), return the length of the **longest common subsequence** — the longest sequence of characters that appears in *both* strings, in order, **not necessarily contiguously**.
+Given two strings `s` (length $m$) and `t` (length $n$), return the length of their **longest common subsequence**: the longest sequence of characters that appears in *both* strings in the same relative order, **not necessarily contiguously**.
 
 - Constraints: $1 \le m, n \le 10^3$.
 
@@ -18,37 +18,70 @@ s = "abc",   t = "def"    -> 0
 s = "AGGTAB", t = "GXTXAYB" -> 4   ("GTAB")
 ```
 
-## Intuition — "match or skip" on prefixes
+<figure>
+<img src="../figures/ch02_longest_common_subsequence.svg" alt="Longest Common Subsequence diagram"/>
+</figure>
 
-The state is the classic prefix pair:
+## Intuition: Match or Skip on Prefixes
+
+Enumerating all $2^m$ subsequences of `s` and testing each against `t` in $O(n)$ time takes $O(n \cdot 2^m)$ time, which is infeasible for $m \le 10^3$. A greedy left-to-right heuristic that matches each character of `s` to its earliest available occurrence in `t` also fails. Consider `s = "xab"` and `t = "abx"`: greedily matching `s[0] = 'x'` to `t[2] = 'x'` exhausts `t` and yields length 1 (`"x"`), whereas skipping `'x'` yields `"ab"` of length 2. Because skipping a character can unlock longer downstream alignments, all prefix pairs must be evaluated systematically.
+
+Define the dynamic programming state over pairs of prefixes:
 
 $$
 dp[i][j] = \text{length of the LCS of } s[0..i) \text{ and } t[0..j)
 $$
 
-The recurrence comes from a clean case split on the last characters:
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-- **`s[i-1] == t[j-1]`:** this character *can* be the last of the LCS (any LCS of the prefixes can have it appended — matching it is never worse than skipping it, by the exchange argument that appending a common character only helps). So:
+The prefix LCS state satisfies optimal substructure with two mutually exclusive transitions: matching equal endpoints always extends the diagonal subproblem <code>(i - 1, j - 1)</code> by 1, while unequal endpoints cannot both appear at the end of a common subsequence and therefore reduce to the maximum of skipping one trailing character from either string.
+
+</div>
+
+The recurrence partitions cleanly on whether the final characters of the two prefixes match:
+
+- **When `s[i - 1] == t[j - 1]`:** The shared character can be appended to any longest common subsequence of $s[0..i-1)$ and $t[0..j-1)$. By an exchange argument, matching equal endpoints is never inferior to skipping either character:
 
 $$
 dp[i][j] = dp[i-1][j-1] + 1
 $$
 
-- **`s[i-1] != t[j-1]`:** the last characters can't both be in the LCS, so the best is either the LCS of `s[0..i-1)` with `t[0..j)` or of `s[0..i)` with `t[0..j-1)`:
+- **When `s[i - 1] != t[j - 1]`:** The two endpoints cannot both belong to the same common subsequence, so the optimal subsequence must omit at least one of them:
 
 $$
 dp[i][j] = \max(dp[i-1][j], \; dp[i][j-1])
 $$
 
-**Answer:** $dp[m][n]$. Base case: $dp[0][*] = dp[*][0] = 0$ (one string empty ⇒ LCS empty).
+**Answer and base cases.** The final result is $dp[m][n]$. The base cases are $dp[0][*] = dp[*][0] = 0$, since an empty prefix shares only the empty subsequence with any string.
 
-**Why "match" wins on equality:** suppose a best LCS of the prefixes doesn't use `s[i-1]`. Then it's an LCS of $s[0..i-1)$ and $t[0..j)$, length $\le dp[i-1][j-1] + 1$ — but appending the matched character to *some* LCS of $s[0..i-1), t[0..j-1)$ gives length $dp[i-1][j-1] + 1$, which is at least as good. So matching is optimal.
+**Optimality of matching on equality.** Suppose an optimal common subsequence of $s[0..i)$ and $t[0..j)$ does not use `s[i - 1]`. Then it is a common subsequence of $s[0..i-1)$ and $t[0..j)$, whose length is at most $dp[i-1][j-1] + 1$ (since deleting `t[j - 1]` reduces the length by at most 1). Appending the matched character to an optimal common subsequence of $s[0..i-1)$ and $t[0..j-1)$ achieves length $dp[i-1][j-1] + 1$, which is at least as large. Matching on equality is therefore always optimal.
 
-## Approach 1 — Brute force
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
 
-Enumerate all $2^m$ subsequences of `s` and check containment in `t`. Exponential — this is the textbook "DP is the only way" problem.
+Table indices <code>i</code> and <code>j</code> represent prefix lengths in <code>0..m</code> and <code>0..n</code>, whereas string characters are 0-indexed at <code>s[i - 1]</code> and <code>t[j - 1]</code>. Off-by-one indexing errors arise when reading <code>s[i]</code> instead of <code>s[i - 1]</code>. Furthermore, unlike Longest Common Substring, mismatches propagate <code>max(dp[i - 1][j], dp[i][j - 1])</code> rather than resetting to <code>0</code>, so <code>dp[i][j]</code> is monotonically non-decreasing across every row and column.
 
-## Approach 2 — Bottom-up DP (optimal)
+</div>
+
+### State Progression Table
+
+For `s = "abcde"` and `t = "ace"`, the table evolves row by row as follows:
+
+| Row `i` (`s[i-1]`) | `""` (`j=0`) | `a` (`j=1`) | `c` (`j=2`) | `e` (`j=3`) | Key Row Event |
+|---|---|---|---|---|---|
+| `0` (`""`) | 0 | 0 | 0 | 0 | Empty prefix base case |
+| `1` (`a`) | 0 | **1** | 1 | 1 | Match `'a'` at `(1,1)`; value 1 propagates right |
+| `2` (`b`) | 0 | 1 | 1 | 1 | No matches; row copies prior best values |
+| `3` (`c`) | 0 | 1 | **2** | 2 | Match `'c'` at `(3,2)` extends `dp[2][1]=1` to `2` |
+| `4` (`d`) | 0 | 1 | 2 | 2 | No matches; row retains best values |
+| `5` (`e`) | 0 | 1 | 2 | **3** | Match `'e'` at `(5,3)` extends `dp[4][2]=2` to `3` |
+
+## Approach 1: Exhaustive Subsequence Enumeration
+
+Enumerating all $2^m$ subsequences of `s` and testing each for containment in `t` requires exponential time, making dynamic programming necessary for inputs up to $m, n \le 10^3$.
+
+## Approach 2: Bottom-Up Dynamic Programming (Optimal)
 
 ```kotlin
 /**
@@ -162,9 +195,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `s = "AGGTAB"`, `t = "GXTXAYB"`. The classic worked example. Fill the table:
+**Input:** `s = "AGGTAB"`, `t = "GXTXAYB"`. Filling the dynamic programming table row by row gives:
 
 ```
       ""  G   X   T   X   A   Y   B
@@ -177,7 +210,7 @@ A      0   1   1   2   2   3   3   3
 B      0   1   1   2   2   3   3   4
 ```
 
-Trace the interesting cells:
+Key cell transitions:
 
 ```
 i=1 (A):  j=5: 'A'=='A' -> dp[0][4]+1 = 1          (new match; extends from row 0)
@@ -187,22 +220,22 @@ i=5 (A):  j=5: 'A'=='A' -> dp[4][4]+1 = 2+1 = 3    ("GTA")
 i=6 (B):  j=7: 'B'=='B' -> dp[5][6]+1 = 3+1 = 4    ("GTAB")
 ```
 
-Answer = `dp[6][7]` = **4**. Reading the diagonal back: matches at (1,5)→A, (4,3)→T, (5,5)→A... wait — reconstructing from the table (start at bottom-right, move up-left on matches): B(6,7), then A(5,5), then T(4,3), then G(2,1) → "GTAB" reversed. The path is the reconstruction story — walk it once by hand.
+The final answer is `dp[6][7] = 4`. To reconstruct the subsequence itself, backtrack from `(6, 7)` by stepping diagonally up-left on matching characters and moving to the larger neighbor otherwise: `B` at `(6, 7)`, `A` at `(5, 5)`, `T` at `(4, 3)`, and `G` at `(2, 1)`. Reversing these collected characters produces `"GTAB"`.
 
 ## Complexity
 
-**Time.**
+**Time.** Each of the $m \cdot n$ table entries is computed in constant time:
 
 $$
 T(m, n) = O(mn)
 $$
 
-**Space.** Full table $\Theta(mn)$; rolling to two rows gives $O(n)$ (each cell reads only `dp[i-1][j-1]`, `dp[i-1][j]`, `dp[i][j-1]`).
+**Space.** The full table requires $\Theta(mn)$ space. Because each row depends only on the immediately preceding row (`dp[i - 1][j - 1]`, `dp[i - 1][j]`, and `dp[i][j - 1]`), maintaining two rolling rows reduces auxiliary space to $O(\min(m, n))$ when only the length is needed.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **[2.1](longest-common-substring.md)** — the contiguous twin; compare the two states ("ends exactly at" vs "best prefix pair") out loud in an interview.
-- **[2.2](minimum-edit-distance.md)** — same table, but the "skip" branch becomes three explicit operations with +1 cost.
-- **Delete Operations For Two Strings** (`src/main/kotlin/string/dynamic_programming/DeleteOperationsForTwoStrings.kt`) — `m + n - 2 * LCS`; the LCS is the "keep" set.
-- **Interview follow-up:** "Print the LCS, not just its length." Backtrack from `dp[m][n]`: on a match move diagonally and emit; on unequal cells move to the larger neighbor. $O(m + n)$ after the table.
-- **Interview follow-up:** "Is there a faster-than-$O(mn)$ method?" For *typical* strings, the Hunt–Szymanski algorithm runs in $O((r + n) \log n)$ where $r$ = number of matches — worth naming as the "when the alphabet is small / matches are sparse" variant.
+- **Longest Common Substring** ([Section 2.1](longest-common-substring.md)): The contiguous counterpart, which sharpens the state definition from "best prefix pair" to "longest common substring ending at `(i - 1, j - 1)`".
+- **Minimum Edit Distance** ([Section 2.2](minimum-edit-distance.md)): Uses the same two-dimensional prefix table, replacing the skip branch with three explicit unit-cost edit operations.
+- **Delete Operation for Two Strings** ([`src/main/kotlin/string/dynamic_programming/DeleteOperationsForTwoStrings.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/dynamic_programming/DeleteOperationsForTwoStrings.kt)): Requires `m + n - 2 * LCS` deletions, where the longest common subsequence identifies the characters retained in both strings.
+- **Interview follow-up:** "Reconstruct and return the subsequence itself rather than only its length." Backtrack from `dp[m][n]`: on a character match, record the character and move diagonally to `(i - 1, j - 1)`; on a mismatch, move to the neighbor with the larger table value. Reconstruction runs in $O(m + n)$ time once the table is filled.
+- **Interview follow-up:** "Does a faster algorithm exist for sparse matches?" The Hunt–Szymanski algorithm computes the longest common subsequence in $O((r + n) \log n)$ time, where $r$ is the total number of matching character pairs between `s` and `t`. When $r \ll mn$, this improves substantially over $O(mn)$.

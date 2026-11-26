@@ -1,13 +1,13 @@
 # 3.44 Find Difference Of Two Arrays
 
-> **Source**: [`src/main/kotlin/array/hashtable/FindDifferenceOfTwoArrays.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/hashtable/FindDifferenceOfTwoArrays.kt)
-> **Pattern**: set subtraction · **Core page**
+> **Source:** [`src/main/kotlin/array/hashtable/FindDifferenceOfTwoArrays.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/hashtable/FindDifferenceOfTwoArrays.kt)
+> **Pattern:** set subtraction · **Core page**
 
 ## The Problem
 
-`[values only in nums1, values only in nums2]`.
+Given two 0-indexed integer arrays `nums1` and `nums2`, return a two-element list `[onlyInNums1, onlyInNums2]` where the first list contains all distinct integers present in `nums1` but absent from `nums2`, and the second list contains all distinct integers present in `nums2` but absent from `nums1`.
 
-- Constraints: n, m ≤ 1000.
+- Constraints: $1 \le n, m \le 1000$.
 
 ## Examples
 
@@ -15,7 +15,19 @@
 Input:  nums1 = [1,2,3], nums2 = [2,4,6]   -> Output: [[1,3],[4,6]]
 ```
 
-## Intuition — set difference both ways
+<figure>
+<img src="../figures/ch03_find_difference_of_two_arrays.svg" alt="Find Difference Of Two Arrays diagram"/>
+</figure>
+
+## Intuition: Bidirectional Set Difference
+
+A brute-force baseline iterates over each element of `nums1`, linearly scans `nums2` to test membership, and checks whether the value was already added to the output list, repeating the same nested scan in reverse for `nums2`. That strategy requires $O(n \cdot m)$ time and mixes membership queries with manual deduplication.
+
+Let $S_1 = \{x \mid x \in \text{nums1}\}$ and $S_2 = \{y \mid y \in \text{nums2}\}$ denote the sets of distinct integers in each input array. The specification asks for the ordered pair of asymmetric set differences $(S_1 \setminus S_2,\; S_2 \setminus S_1)$. Materializing `set1` and `set2` as hash sets resolves both subproblems simultaneously: hash-set construction eliminates all duplicate elements in $O(n + m)$ expected time, and each subsequent membership query runs in $O(1)$ expected time. Iterating over the distinct keys of $S_1$ and filtering out keys present in $S_2$ produces $S_1 \setminus S_2$ in $O(|S_1|)$ expected time without duplicates; performing the symmetric pass over $S_2$ against $S_1$ produces $S_2 \setminus S_1$ in $O(|S_2|)$ expected time.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span> Converting both arrays into hash sets $S_1$ and $S_2$ enforces deduplication upfront and reduces membership testing to $O(1)$ expected time, allowing both asymmetric differences $S_1 \setminus S_2$ and $S_2 \setminus S_1$ to be computed in $O(n + m)$ expected time.
+</div>
 
 ```kotlin
 val set1 = nums1.toSet()
@@ -27,7 +39,21 @@ return listOf(
 )
 ```
 
-## Approach 1 — Set subtraction (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Boundary Condition</span> Iterating over the raw input array <code>nums1</code> while checking membership in <code>set2</code> (without deduplicating <code>nums1</code> first) emits duplicate values whenever an element appears multiple times in <code>nums1</code> and zero times in <code>nums2</code> (for instance, <code>nums1 = [1, 2, 3, 3]</code> and <code>nums2 = [1, 1, 2, 2]</code> must return <code>[[3], []]</code> rather than <code>[[3, 3], []]</code>). Converting both inputs to sets before subtracting prevents duplicates and handles disjoint or identical inputs cleanly.
+</div>
+
+Tracing `nums1 = [1, 2, 3, 3]` and `nums2 = [2, 4, 6, 4]` illustrates how set construction collapses duplicates before each asymmetric difference is evaluated:
+
+| Stage | Operation | Input / Elements Inspected | Resulting Collection |
+|---|---|---|---|
+| 1 | Build `set1` | `[1, 2, 3, 3]` | `{1, 2, 3}` |
+| 2 | Build `set2` | `[2, 4, 6, 4]` | `{2, 4, 6}` |
+| 3 | Compute `set1 - set2` | `1` (absent), `2` (in `set2`), `3` (absent) | `[1, 3]` |
+| 4 | Compute `set2 - set1` | `2` (in `set1`), `4` (absent), `6` (absent) | `[4, 6]` |
+| 5 | Combine output | `listOf([1, 3], [4, 6])` | `[[1, 3], [4, 6]]` |
+
+## Approach 1: Set Subtraction (Reference Implementation, Optimal)
 
 ```kotlin
 class FindDifferenceOfTwoArrays {
@@ -116,14 +142,14 @@ impl Solution {
         let s2: HashSet<i32> = nums2.into_iter().collect();
 
         vec![
-            s1.difference(&s2).copied().collect(),
-            s2.difference(&s1).copied().collect(),
+            s1.difference(&s2).map(|&x| x).collect(),
+            s2.difference(&s1).map(|&x| x).collect(),
         ]
     }
 }
 ```
 
-## Reading the code — what's actually happening
+## Detailed Code Analysis
 
 ```kotlin
 val set1 = nums1.toSet()
@@ -131,40 +157,39 @@ val set2 = nums2.toSet()
 return listOf(set1.subtract(set2).toList(), set2.subtract(set1).toList())
 ```
 
-The problem asks for two lists: values **only** in `nums1`, and values **only** in `nums2`. That's literally set difference, in both directions — and the `Set` data structure was built for exactly this.
+The specification requests two collections: distinct integers present exclusively in `nums1`, and distinct integers present exclusively in `nums2`. Formally, if $S_1$ and $S_2$ denote the underlying sets of `nums1` and `nums2`, the required output is the ordered pair $(S_1 \setminus S_2, S_2 \setminus S_1)$.
 
-- **`nums1.toSet()` and `nums2.toSet()` dedupe first.** The problem wants *distinct* values (e.g. `[1,1,2]` should contribute `1` once, not twice). Converting to sets collapses duplicates before any comparison happens — that's why we can't just scan the raw arrays.
-- **`set1.subtract(set2)` keeps what's in `set1` but not in `set2`** — the "only in nums1" answer. Set subtraction is O(1) per element, so the whole operation is linear in the set sizes.
-- **`set2.subtract(set1)` is the mirror image** — "only in nums2". Notice the asymmetry of the problem (there's no requirement that the answers be disjoint from *each other* beyond the obvious), and the two subtractions are independent.
-- **Why is the set approach better than scanning?** A naive double loop would be O(n·m) and would need extra bookkeeping for duplicates. Sets turn both concerns into O(1) lookups and automatic dedup — O(n + m) total.
+Converting both arrays via `nums1.toSet()` and `nums2.toSet()` serves two purposes simultaneously. First, it collapses duplicate occurrences (ensuring that an input such as `[1, 1, 2]` contributes `1` at most once), which prevents duplicate entries from leaking into the output lists. Second, it enables constant expected-time membership testing for each subtraction. Computing `set1.subtract(set2)` retains every element of $S_1$ absent from $S_2$ in $O(|S_1|)$ expected time, while `set2.subtract(set1)` independently computes the symmetric counterpart in $O(|S_2|)$ expected time.
 
-Trace `nums1 = [1,2,3], nums2 = [2,4,6]`: `set1 − set2 = {1,3}`, `set2 − set1 = {4,6}` → `[[1,3],[4,6]]` ✓.
+By contrast, scanning the raw arrays with nested loops requires $O(n \cdot m)$ time and still demands additional deduplication logic to suppress repeated values. Materializing hash sets resolves both membership testing and deduplication in $O(n + m)$ expected time.
 
-## Dry run
+For `nums1 = [1,2,3]` and `nums2 = [2,4,6]`, the differences evaluate to $S_1 \setminus S_2 = \{1, 3\}$ and $S_2 \setminus S_1 = \{4, 6\}$, producing `[[1,3],[4,6]]`.
+
+## Dry Run
 
 **Input:** `nums1 = [1,2,3], nums2 = [2,4,6]`.
 
 ```
 s1 = {1,2,3}, s2 = {2,4,6}.
 only1 = {1,3}, only2 = {4,6}.
-Output: [[1,3],[4,6]] ✓
+Output: [[1,3],[4,6]]
 ```
 
 ## Complexity
 
-**Time.** O(n + m):
+**Time.** Constructing both hash sets and performing two linear-time set subtractions takes $O(n + m)$ expected time:
 
 $$
 T(n, m) = O(n + m)
 $$
 
-**Space.** Two sets:
+**Space.** Storing the two hash sets requires memory proportional to the total number of distinct elements:
 
 $$
 S(n, m) = O(n + m)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Intersection Of Two Arrays** ([10.29](../ch10-hash-tables/intersection-of-two-arrays.md)) — the common-values twin.
-- **Interview follow-up:** "Why sets first?" Duplicates would pollute the difference — sets dedupe before the subtraction, matching the problem's "distinct" requirement.
+- **Intersection Of Two Arrays** ([10.29](../ch10-hash-tables/intersection-of-two-arrays.md)): computes the set intersection $S_1 \cap S_2$ instead of the asymmetric differences.
+- **Interview follow-up:** "Why convert both arrays to sets before computing the difference?" Raw arrays may contain repeated elements that would appear multiple times in the difference if scanned directly; converting to sets enforces the distinctness requirement prior to subtraction.

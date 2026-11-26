@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `nums[i]` (balloon values), burst them one by one; bursting balloon `i` scores `nums[left] * nums[i] * nums[right]` (neighbors at that moment). Maximize total score.
+Given an array `nums` of length $n$ representing balloon values, each balloon must be burst one at a time. Bursting balloon $i$ yields a score of `nums[left] * nums[i] * nums[right]`, where `left` and `right` denote the immediate unburst neighbors of balloon $i$ at the moment it is popped. Out-of-bounds neighbors are treated as having value $1$. The objective is to determine the maximum total score obtainable by bursting all balloons.
 
-- Constraints: $1 \le n \le 300$; values fit in `Int`.
+- Constraints: $1 \le n \le 300$; all intermediate and final scores fit within a 32-bit signed integer.
 
 ## Examples
 
@@ -16,17 +16,55 @@ Input:  nums = [3,1,5,8]   -> Output: 167   (burst order 1, 5, 3, 8)
 Input:  nums = [1,5]       -> Output: 10    (5 + 1·5·1... the padded view: burst 5 then 1)
 ```
 
-## Intuition — think in terms of the *last* balloon, padded with sentinel 1s
+<figure>
+<img src="../figures/ch02_burst_balloons.svg" alt="Burst Balloons diagram"/>
+</figure>
 
-The classic trick: **work backwards**. Define `solve(left, right)` = max coins from bursting all balloons *between* `left` and `right` (exclusive), assuming `left` and `right` are **already-burst sentinels** that stay. Then for the *last* balloon `k` burst in that range, its neighbors are exactly `balloons[left]` and `balloons[right]` — the pad `[1] + nums + [1]` makes the boundary scoring uniform:
+## Intuition: Working Backwards from the Last Balloon with Sentinels
+
+An exhaustive baseline that tries every possible burst order evaluates $n!$ permutations in $O(n! \cdot n)$ time, which becomes intractable well before $n = 15$. Local greedy heuristics also fail because bursting a balloon alters the adjacency of its neighbors and therefore changes future products. For example, on `nums = [3, 5, 8]`, bursting the smallest balloon (`3`) first produces `1*3*5 + 1*5*8 + 1*8*1 = 63`, and bursting the largest balloon (`8`) first produces `5*8*1 + 3*5*1 + 1*3*1 = 58`, whereas bursting the middle balloon (`5`) first yields `3*5*8 + 1*3*8 + 1*8*1 = 152`.
+
+Attempting to decompose the problem recursively by selecting the *first* balloon to burst introduces a structural obstacle: removing an interior element causes its left and right neighbors to become adjacent, coupling the left and right subarrays so that they can no longer be solved independently. Reversing the perspective resolves this coupling. Instead of choosing which balloon bursts first, the recurrence selects which balloon $k$ bursts *last* within a given interval.
+
+<figure>
+<img src="../figures/ch02_burst_balloons_interval.svg" alt="Burst Balloons: Last-Burst Independence Invariant"/>
+</figure>
+
+Padding the input array with unit sentinels on both ends produces $A = [1] + \text{nums} + [1]$ of length $n + 2$. Define $solve(left, right)$ as the maximum number of coins obtainable by bursting all balloons strictly between indices $left$ and $right$, under the invariant that the boundary balloons at $left$ and $right$ remain intact until every interior balloon has been removed. If balloon $k \in (left, right)$ is the final interior balloon to burst, then every balloon in $(left, k)$ and $(k, right)$ has already been eliminated. Consequently, the left and right subproblems are completely independent, and the immediate neighbors of $k$ at the moment it bursts are guaranteed to be $A_{left}$ and $A_{right}$:
 
 $$
 solve(left, right) = \max_{k \in (left, right)} \Big( A_{left} \cdot A_k \cdot A_{right} + solve(left, k) + solve(k, right) \Big)
 $$
 
-**Why "last balloon" and not "first"?** If `k` is burst *last*, the sub-ranges `(left, k)` and `(k, right)` are independent — their balloons are gone before `k` pops, and `k`'s neighbors are the fixed sentinels. Burst-first thinking entangles the ranges; burst-last decomposes them. This is the [2.10](minimum-cost-to-cut-a-stick.md) interval-DP structure with the direction flipped.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**The repo's one-expression form** (`BurstBallonsClean.kt`):
+Fixing the <em>last</em> balloon $k$ to burst inside `[left, right]` acts as a rigid barrier: every balloon to its left bursts while `k` is still present as its right boundary, and every balloon to its right bursts while `k` is still present as its left boundary. When `k` finally bursts, all interior elements are gone, so its neighbors are deterministically `a[left - 1]` and `a[right + 1]`.
+
+</div>
+
+In the closed-interval indexing used by `BurstBallonsClean.kt`, `dp[left][right]` represents the maximum coins from bursting all balloons in the inclusive range `[left, right]` with intact boundaries at `left - 1` and `right + 1`. Tracing `nums = [3, 1, 5, 8]` (padded to `a = [1, 3, 1, 5, 8, 1]`) by increasing window length illustrates how shorter intervals combine into larger ones:
+
+| Length | Interval `[left, right]` | Boundary Pair `(a[left-1], a[right+1])` | Optimal Last `k` | `dp[left][right]` |
+| :---: | :---: | :---: | :---: | :---: |
+| `1` | `[1, 1]` | `(1, 1)` | `k = 1` (`3`) | `1*3*1 = 3` |
+| `1` | `[2, 2]` | `(3, 5)` | `k = 2` (`1`) | `3*1*5 = 15` |
+| `1` | `[3, 3]` | `(1, 8)` | `k = 3` (`5`) | `1*5*8 = 40` |
+| `1` | `[4, 4]` | `(5, 1)` | `k = 4` (`8`) | `5*8*1 = 40` |
+| `2` | `[1, 2]` | `(1, 5)` | `k = 1` (`3`) | `1*3*5 + 0 + 15 = 30` |
+| `2` | `[2, 3]` | `(3, 8)` | `k = 3` (`5`) | `3*5*8 + 15 + 0 = 135` |
+| `2` | `[3, 4]` | `(1, 1)` | `k = 4` (`8`) | `1*8*1 + 40 + 0 = 48` |
+| `3` | `[1, 3]` | `(1, 8)` | `k = 1` (`3`) | `1*3*8 + 0 + 135 = 159` |
+| `4` | `[1, 4]` | `(1, 1)` | `k = 4` (`8`) | `1*8*1 + 159 + 0 = 167` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Three invariants keep the interval recurrence sound: (1) padding `a = [1] + nums + [1]` ensures `left - 1` and `right + 1` remain in bounds for all `1 <= left <= right <= n`; (2) empty intervals with `left > right` must evaluate to `0` (representing zero coins when `k == left` or `k == right`); and (3) bottom-up tabulation must iterate by strictly increasing window length `len = 1..n` so that both strictly shorter subintervals `dp[left][k - 1]` and `dp[k + 1][right]` are finalized before `dp[left][right]` is computed.
+
+</div>
+
+This formulation shares the interval dynamic programming structure of [2.10](minimum-cost-to-cut-a-stick.md), inverted from a first-cut decomposition to a last-burst decomposition. In the closed-interval indexing used by `BurstBallonsClean.kt`, `solve(left, right)` represents bursting all balloons in the inclusive range `[left, right]`, with intact boundary sentinels situated at `left - 1` and `right + 1`:
 
 ```kotlin
 typealias State = Pair<Int, Int>
@@ -48,13 +86,13 @@ fun maxCoins(nums: IntArray): Int {
 }
 ```
 
-**What's cool:** the whole recurrence is a `getOrPut` + `maxOf` (the [19.12-era](../ch02-dynamic-programming/pattern-primer.md) one-expression DP style, now in the main chapter). `solve(1, size - 2)` is "all real balloons, sentinels outside".
+The top-down implementation expresses the entire recurrence through `getOrPut` and `maxOf`, matching the concise single-expression memoization style discussed in [pattern-primer.md](../ch02-dynamic-programming/pattern-primer.md). Invoking `solve(1, ballons.size - 2)` evaluates the full range of original balloons while keeping the sentinel values fixed at indices `0` and `ballons.size - 1`.
 
-## Approach 1 — Brute force burst orders (n!)
+## Approach 1: Brute-Force Burst Permutations
 
-Try every permutation: correct, factorial — the baseline.
+An exhaustive baseline enumerates all $n!$ permutations of burst orders, simulating each removal and tracking the maximum score. While exact, this factorial search requires $O(n! \cdot n)$ time and becomes computationally intractable well before $n = 15$, let alone the constraint limit $n = 300$.
 
-## Approach 2 — Interval DP with sentinels (the repo's clean version, optimal)
+## Approach 2: Interval Dynamic Programming with Sentinels (Optimal)
 
 ```kotlin
 class BurstBallonsClean {
@@ -206,24 +244,24 @@ length-4: dp[1][4] = max(k=1: a0*a1*a5 + dp[2][4] = 1*3*1+48 = 51,
 Output: 167 ✓
 ```
 
-The last-balloon reading of the winning `k=4` (burst 8 last): the 8's neighbors are the sentinels `a[0]` and `a[5]` (both 1) → 8 points, plus the optimal `dp[1][3] = 159` from the remaining three — the ranges decompose exactly because 8 goes last.
+The winning choice $k = 4$ (bursting balloon `8` last) illustrates the decomposition directly. When `8` is the final balloon remaining, its neighbors are the two unit sentinels `a[0]` and `a[5]`, contributing $1 \times 8 \times 1 = 8$ coins. Adding the optimal subproblem value `dp[1][3] = 159` for the three preceding balloons yields the total of $167$. Because `8` is fixed as the last balloon, the left subinterval `[1, 3]` is solved with `a[0] = 1` and `a[4] = 8` acting as its permanent boundary values.
 
 ## Complexity
 
-**Time.** All (left, k, right) triples:
+**Time.** There are $O(n^2)$ subintervals `(left, right)`, and each transition iterates over at most $n$ candidate last balloons `k`:
 
 $$
 T(n) = O(n^3)
 $$
 
-**Space.** The interval table:
+**Space.** Storing the memoization map or two-dimensional interval table requires quadratic space:
 
 $$
 S(n) = O(n^2)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Minimum Cost To Cut A Stick** ([2.10](minimum-cost-to-cut-a-stick.md)) — the interval-DP sibling (min instead of max, cut-first instead of burst-last).
-- **Stone Game** — the zero-sum interval DP (now a section on the [2.10](minimum-cost-to-cut-a-stick.md) page).
-- **Interview follow-up:** "Why pad with 1s?" Without sentinels, the *first* and *last* bursts have only one neighbor — a special case. The `[1] + nums + [1]` pad makes every burst uniformly `left × k × right`, so the recurrence needs no boundary branches.
+- **Minimum Cost to Cut a Stick ([2.10](minimum-cost-to-cut-a-stick.md)):** Shares the exact $O(n^3)$ interval dynamic programming template, minimizing cost over first-cut splits rather than maximizing score over last-burst splits.
+- **Stone Game:** Applies interval dynamic programming to a two-player zero-sum game, covered alongside [2.10](minimum-cost-to-cut-a-stick.md).
+- **Sentinel Padding Rationale:** Without padding `[1] + nums + [1]`, balloons at the array boundaries would require separate conditional branches to handle missing left or right neighbors. Introducing unit sentinels makes every burst follow the uniform product `a[left - 1] * a[k] * a[right + 1]`, eliminating boundary special cases from the recurrence.

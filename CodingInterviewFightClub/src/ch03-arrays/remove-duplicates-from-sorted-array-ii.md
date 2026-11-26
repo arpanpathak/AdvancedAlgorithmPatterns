@@ -1,13 +1,13 @@
 # 3.35 Remove Duplicates From Sorted Array II
 
-> **Source**: [`src/main/kotlin/array/twopointer/RemoveDuplicateElementsFromSortedArray_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/twopointer/RemoveDuplicateElementsFromSortedArray_II.kt)
-> **Pattern**: write-pointer with a run counter · **Core page**
+> **Source:** [`src/main/kotlin/array/twopointer/RemoveDuplicateElementsFromSortedArray_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/twopointer/RemoveDuplicateElementsFromSortedArray_II.kt)
+> **Pattern:** write-pointer with a run counter · **Core page**
 
 ## The Problem
 
-Remove duplicates **in place**, allowing at most **two** of each; return the new length.
+Given a non-decreasing integer array `nums`, remove duplicates in place so that each distinct value appears at most twice, and return the new length of the compacted prefix.
 
-- Constraints: n ≤ 3×10⁴.
+- Constraints: $1 \le n \le 3 \times 10^4$.
 
 ## Examples
 
@@ -15,9 +15,52 @@ Remove duplicates **in place**, allowing at most **two** of each; return the new
 Input:  nums = [1,1,1,2,2,3]   -> Output: 5  ([1,1,2,2,3])
 ```
 
-## Intuition — the [3.18](remove-duplicates-from-sorted-array.md) write pointer with a count
+<figure>
+<img src="../figures/ch03_remove_duplicates_from_sorted_array_ii.svg" alt="Remove Duplicates from Sorted Array II diagram"/>
+</figure>
 
-Track the run length; write a value only if its run ≤ 2:
+## Intuition: Extending the Write Pointer with a Run Counter
+
+Two baseline strategies fail to meet the in-place linear-time specification. Building a frequency map or copying retained elements into a new array runs in $O(n)$ time but allocates $O(n)$ extra memory, violating the $O(1)$ space constraint. Deleting every third or subsequent duplicate in place by shifting all trailing elements left by one slot keeps space at $O(1)$ but degrades to $O(n^2)$ time when long runs of equal values appear near the front of the array.
+
+Because `nums` is sorted in non-decreasing order, all occurrences of any distinct value form a single contiguous run. Building on the read-write pointer compaction from [Section 3.18](remove-duplicates-from-sorted-array.md), the algorithm scans `nums` with a read pointer `i` while maintaining two state variables:
+
+- **`index`**: the last valid index of the compacted prefix `nums[0..index]`, initialized to `0` (since `nums[0]` is always retained as the first occurrence of its value).
+- **`count`**: the length of the current contiguous run ending at `nums[i]`, initialized to `1`.
+
+At each step `i` from `1` to `nums.lastIndex`:
+
+1. **Run length update:** If `nums[i] == nums[i - 1]`, the current run extends and `count` increments by one; otherwise, a new value begins and `count` resets to `1`.
+2. **Count-gated write:** If `count <= 2`, the element `nums[i]` is retained by incrementing `index` and writing `nums[index] = nums[i]`. If `count > 2`, `index` remains unchanged and the surplus duplicate is skipped.
+
+Because `index` increments at most once per step of `i`, the invariant `index <= i` holds throughout the scan. A subtle correctness question arises when `nums[i]` is compared against `nums[i - 1]`: could an earlier write have overwritten `nums[i - 1]`? That can occur only when `index == i - 1`, which implies `index` incremented on step `i - 1` and wrote the exact value `nums[i - 1]` back onto itself. Whenever `index < i - 1`, the write targets an index strictly behind `i - 1`, leaving `nums[i - 1]` untouched. Thus `nums[i - 1]` always holds its original input value when step `i` reads it.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Maintain the loop invariant that after processing index <code>i</code>, the prefix <code>nums[0..index]</code> contains every value from <code>nums[0..i]</code> capped at two occurrences, <code>count</code> equals the true run length of <code>nums[i]</code> in the original input, and <code>index &lt;= i</code> so writes never corrupt <code>nums[i]</code> or <code>nums[i + 1]</code> before they are read.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+When <code>nums</code> has length <code>1</code>, the loop <code>1..nums.lastIndex</code> executes zero iterations and returns <code>index + 1 = 1</code>, retaining the sole element. In languages where an empty array could be passed, guard <code>nums.isEmpty()</code> first (as in the Rust implementation) so <code>index + 1</code> does not return <code>1</code> for an empty input. Finally, because <code>index</code> is the 0-based index of the last retained element, the returned prefix length is <code>index + 1</code>, never <code>index</code>.
+
+</div>
+
+The table below traces `nums = [1, 1, 1, 2, 2, 3]` step by step:
+
+| Step (`i`) | `nums[i]` | `nums[i - 1]` | `count` (after) | `count <= 2`? | `index` (after) | Compacted Prefix `nums[0..index]` |
+| :---: | :---: | :---: | :---: | :---: | :---: | :--- |
+| Init | `1` | - | `1` | retained | `0` | `[1]` |
+| `1` | `1` | `1` | `2` | true (`nums[1] = 1`) | `1` | `[1, 1]` |
+| `2` | `1` | `1` | `3` | false (skip) | `1` | `[1, 1]` |
+| `3` | `2` | `1` | `1` | true (`nums[2] = 2`) | `2` | `[1, 1, 2]` |
+| `4` | `2` | `2` | `2` | true (`nums[3] = 2`) | `3` | `[1, 1, 2, 2]` |
+| `5` | `3` | `2` | `1` | true (`nums[4] = 3`) | `4` | `[1, 1, 2, 2, 3]` |
+
+The count-gated write loop implements this invariant in twelve lines:
 
 ```kotlin
 var index = 0
@@ -34,9 +77,9 @@ for (i in 1..nums.lastIndex) {
 return index + 1
 ```
 
-**Why reset the count on a new value?** The run-length is per-value — a fresh value always gets written (count 1), and only the third+ occurrence of a run is skipped.
+**Why the counter resets on a new value:** Because the array is sorted, equal values are contiguous. Encountering a value distinct from `nums[i - 1]` begins a new run of length `1`, so the first two occurrences of each value are retained and any third or subsequent occurrence is skipped.
 
-## Approach 1 — Count-gated write pointer (the repo's version, optimal)
+## Approach 1: Count-Gated Write Pointer (Optimal)
 
 ```kotlin
 class RemoveDuplicateElementsFromSortedArray_II {
@@ -132,6 +175,9 @@ impl Solution {
     /// @param nums sorted array (mutated)
     /// @return     new length with <= 2 of each value
     pub fn remove_duplicates(nums: &mut Vec<i32>) -> i32 {
+        if nums.is_empty() {
+            return 0;
+        }
         let mut index = 0;
         let mut count = 1;
 
@@ -148,7 +194,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1,1,1,2,2,3]`.
 
@@ -165,19 +211,19 @@ Output: 5, prefix [1,1,2,2,3] ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One linear pass over `nums`:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** In place:
+**Space.** Constant auxiliary space, since all writes occur in place:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Remove Duplicates I** ([3.18](remove-duplicates-from-sorted-array.md)) — the at-most-one ancestor.
-- **Interview follow-up:** "How would you generalize to 'at most k'?" Replace the `count <= 2` gate with `count <= k` — the counter approach scales to any k without changing the structure.
+- **Remove Duplicates from Sorted Array** ([Section 3.18](remove-duplicates-from-sorted-array.md)): The at-most-one special case.
+- **Interview follow-up:** "How can this algorithm be generalized to retain at most $k$ occurrences of each value?" Replace the condition `count <= 2` with `count <= k`. Alternatively, compare `nums[i]` directly against `nums[write - k]` (when `write >= k`), which generalizes to any $k \ge 1$ without an explicit run counter.

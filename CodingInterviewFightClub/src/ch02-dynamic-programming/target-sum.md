@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Assign `+` or `-` before each `nums[i]`; count the ways the expression sums to `target`.
+Given an integer array `nums` and an integer `target`, assign either `+` or `-` before each element `nums[i]` and count the number of distinct sign assignments whose resulting expression evaluates to `target`.
 
-- Constraints: $1 \le n \le 20$; sum fits in `Int`.
+- Constraints: $1 \le n \le 20$; the sum of all elements fits in a 32-bit signed integer.
 
 ## Examples
 
@@ -16,9 +16,19 @@ Input:  nums = [1,1,1,1,1], target = 3   -> Output: 5   (four +1 and one -1: C(5
 Input:  nums = [1], target = 1           -> Output: 1
 ```
 
-## Intuition — the decision is binary (+/−); the state is (index, running sum)
+<figure>
+<img src="../figures/ch02_target_sum.svg" alt="Target Sum diagram"/>
+</figure>
 
-Each number gets a sign — the classic pick-skip recursion with a sign axis:
+## Intuition: binary sign decision with `(index, running sum)` state
+
+### Why Exhaustive Search Fails
+
+Each of the $n$ elements must receive either a `+` or `-` sign, creating $2^n$ distinct expressions. Evaluating every sign assignment independently via unmemoized recursion explores a full binary tree of $2^n$ leaves. Even when $n$ is moderate, many distinct sign prefixes collapse onto the exact same intermediate sum at the same index (for example, `+1 - 1 + 1` and `-1 + 1 + 1` both arrive at `(index = 3, sum = 1)`), causing exponential redundant work.
+
+### Optimal Substructure, Minimal Sufficient State, and Subset-Sum Reduction
+
+Once signs have been assigned to the prefix `nums[0..index - 1]`, the number of valid sign assignments for the suffix `nums[index..n - 1]` depends solely on the accumulated `sum`, independent of which individual signs produced it. This Markov property makes `(index, sum)` the minimal sufficient state:
 
 ```
 ways(index, sum):
@@ -26,15 +36,46 @@ ways(index, sum):
     else             -> ways(index+1, sum + nums[index]) + ways(index+1, sum - nums[index])
 ```
 
-**Why memoize on `(index, sum)`?** The same `(i, sum)` recurs in many sign-assignment paths (`+1-1+1` and `-1+1+1` both reach sum 1 at index 3). The repo keys the cache by `"$index $sum"` — a string key for the pair. The state space is `n × sum-range`, and with n ≤ 20 that's tiny.
+Let $S = \sum_{i=0}^{n-1} \text{nums}[i]$. Every reachable running sum lies within $[-S, +S]$, so there are at most $n \cdot (2S + 1)$ distinct `(index, sum)` states. Caching each state collapses the $O(2^n)$ recursion tree into $O(n \cdot S)$ time.
 
-**The subset-sum transform** (the repo's second method): `sum(P) - sum(N) = target` and `sum(P) + sum(N) = total` ⟹ `sum(P) = (total + target) / 2` — counting subsets reaching that sum is the [2.6](partition-equal-subset-sum.md) engine. Mention it as the "there's a math shortcut" follow-up.
+**Algebraic subset-sum reduction:** Partitioning the elements into positive-signed set $P$ and negative-signed set $N$ gives two simultaneous equations:
 
-## Approach 1 — Brute force all 2^n assignments
+$$
+\text{sum}(P) - \text{sum}(N) = \text{target}, \qquad \text{sum}(P) + \text{sum}(N) = S
+$$
 
-Enumerate every sign combination: correct, exponential (fine at n ≤ 20, memoizable).
+Adding the two equations yields $2 \cdot \text{sum}(P) = S + \text{target}$, or $\text{sum}(P) = (S + \text{target}) / 2$. Counting valid sign assignments is therefore equivalent to counting 0/1 subsets summing to $(S + \text{target}) / 2$, directly paralleling the subset-sum formulation in Partition Equal Subset Sum ([2.6](partition-equal-subset-sum.md)).
 
-## Approach 2 — Memoized (index, sum) (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+Two equivalent DP views solve Target Sum in <code>O(n * S)</code> time: (1) top-down memoization over <code>(index, running sum)</code>, which merges all prefixes sharing the same accumulated total, and (2) bottom-up 0/1 subset-sum counting for target <code>(S + target) / 2</code>, which compresses space to <code>O(S)</code>.
+</div>
+
+### State Progression Table
+
+For `nums = [1, 1, 1, 1, 1]` and `target = 3`, the table below shows the number of distinct sign prefixes reaching each running sum `s` after processing the first `i` elements (`0` entries omitted as `.`):
+
+| Prefix Length `i` | Element | `-5` | `-4` | `-3` | `-2` | `-1` | `0` | `+1` | `+2` | `+3` | `+4` | `+5` |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| 0 | init | . | . | . | . | . | **1** | . | . | . | . | . |
+| 1 | `1` | . | . | . | . | **1** | . | **1** | . | . | . | . |
+| 2 | `1` | . | . | . | **1** | . | **2** | . | **1** | . | . | . |
+| 3 | `1` | . | . | **1** | . | **3** | . | **3** | . | **1** | . | . |
+| 4 | `1` | . | **1** | . | **4** | . | **6** | . | **4** | . | **1** | . |
+| 5 | `1` | **1** | . | **5** | . | **10** | . | **10** | . | **5** | . | **1** |
+
+At `i = 5`, the entry under column `+3` equals `5`, confirming five valid sign assignments. Each row entry `ways[i][s]` is the sum of `ways[i - 1][s - nums[i - 1]]` and `ways[i - 1][s + nums[i - 1]]`.
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+Watch three critical edge cases: (1) zero-valued elements (<code>nums[i] == 0</code>) double the count because <code>+0</code> and <code>-0</code> are distinct sign assignments that both preserve <code>sum</code> (handled automatically by the binary recursion and by running the 0/1 subset-sum loop down to <code>0</code>); (2) intermediate sums can be negative, requiring either a hash map keyed by <code>(index, sum)</code> or a fixed array offset of <code>+S</code>; and (3) in the subset-sum reduction, return <code>0</code> immediately if <code>|target| &gt; S</code> or <code>(S + target) % 2 != 0</code>.
+</div>
+
+## Approach 1: Exhaustive enumeration of all $2^n$ assignments
+
+Evaluating every sign combination without caching runs in $O(2^n)$ time. It is feasible only for small $n$ and serves as the unmemoized base recurrence.
+
+## Approach 2: Memoized `(index, sum)` DP (reference implementation, optimal)
 
 ```kotlin
 class TargetSum {
@@ -148,13 +189,22 @@ impl Solution {
     /// @param target target expression sum
     /// @return       number of +/- assignments reaching target
     pub fn find_target_sum_ways(nums: Vec<i32>, target: i32) -> i32 {
-        fn ways(nums: &[i32], target: i32, i: usize, sum: i32,
-                memo: &mut HashMap<(usize, i32), i32>) -> i32 {
-            if i == nums.len() { return if sum == target { 1 } else { 0 }; }
-            if let Some(&v) = memo.get(&(i, sum)) { return v; }
+        fn ways(
+            nums: &[i32],
+            target: i32,
+            i: usize,
+            sum: i32,
+            memo: &mut HashMap<(usize, i32), i32>,
+        ) -> i32 {
+            if i == nums.len() {
+                return i32::from(sum == target);
+            }
+            if let Some(&v) = memo.get(&(i, sum)) {
+                return v;
+            }
 
             let count = ways(nums, target, i + 1, sum + nums[i], memo)
-                      + ways(nums, target, i + 1, sum - nums[i], memo);
+                + ways(nums, target, i + 1, sum - nums[i], memo);
             memo.insert((i, sum), count);
             count
         }
@@ -177,24 +227,24 @@ The recursion counts C(5,1) = 5 such paths.
 ways(0,0) = 5 ✓
 ```
 
-The memo's saving: `ways(3, 1)` (after `+1-1+1` or `-1+1+1`) is computed once and reused by both parents — the `"$index $sum"` key is exactly the path-summary that makes the 2^n tree collapse to `n × sum-range` states.
+Memoization avoids redundant work: `ways(3, 1)` (reached via both `+1 - 1 + 1` and `-1 + 1 + 1`) is computed once and reused by both parent calls. Keying on `(index, sum)` collapses the $2^n$ recursion tree into at most $n \times S$ distinct states.
 
 ## Complexity
 
-**Time.** States × O(1):
+**Time.** Each `(index, sum)` state is evaluated once in $O(1)$ work:
 
 $$
 T(n, S) = O(n \cdot S)
 $$
 
-**Space.** The memo:
+**Space.** The memoization table and recursion stack store at most $O(n \cdot S)$ entries:
 
 $$
 S(n, S) = O(n \cdot S)
 $$
 
-## Variants & follow-ups
+## Variants and follow-ups
 
-- **Partition Equal Subset Sum** ([2.6](partition-equal-subset-sum.md)) — the subset-sum transform's home: `sum(P) = (total + target)/2`.
-- **Count Ways To Pick K Coins** ([2.14](count-ways-to-pick-k-coins-divisible-by-m.md)) — the same (index, remainder) counting shape.
-- **Interview follow-up:** "When is the subset-sum transform worth it?" When `target` is near `total/2`, the subset-sum DP runs in O(n·total) with a 1-D array — often faster than the 2-D (index, sum) memo. The transform is `sum(P) = (total + target) / 2`; it requires `(total + target)` even and within range.
+- **Partition Equal Subset Sum** ([2.6](partition-equal-subset-sum.md)): the subset-sum formulation corresponding to $\text{sum}(P) = (\text{total} + \text{target}) / 2$.
+- **Count Ways To Pick K Coins** ([2.14](count-ways-to-pick-k-coins-divisible-by-m.md)): shares the `(index, accumulator)` counting recurrence.
+- **Follow-up question:** "When is the subset-sum reduction preferable?" When the sum of all elements is moderate, the subset-sum reduction runs in $O(n \cdot \text{total})$ time with a 1-D array of $O(\text{total})$ space and avoids hash-table overhead. It applies whenever $\text{total} + \text{target}$ is non-negative, even, and satisfies $|\text{target}| \le \text{total}$.

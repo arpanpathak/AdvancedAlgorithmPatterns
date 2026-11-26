@@ -5,9 +5,9 @@
 
 ## The Problem
 
-`add(num)` appends; `getProduct(k)` returns the product of the last k numbers.
+Design a stream data structure supporting two operations: `add(num)` appends an integer to the back of the stream, and `getProduct(k)` returns the product of the last `k` appended integers.
 
-- Constraints: ≤ 4×10⁴ ops; k ≤ length.
+- Constraints: at most $4 \times 10^4$ operations; `k` never exceeds the number of elements added so far; the product of any contiguous suffix fits within a 32-bit signed integer.
 
 ## Examples
 
@@ -17,9 +17,40 @@
 -> [null,null,null,null,null,null,20,40,0,null,32]
 ```
 
-## Intuition — prefix products; a zero resets the window
+<figure>
+<img src="../figures/ch18_product_of_last_k_numbers.svg" alt="Product Of Last K Numbers diagram"/>
+</figure>
 
-The product of the last k = `prefix[len] / prefix[len-k]`. The catch: **zeros** — division breaks. Reset the prefix list at each zero (the zero poisons everything before it):
+## Intuition: Multiplicative Prefix Products with Zero-Reset
+
+Storing every incoming number in an array and multiplying the trailing $k$ elements on each `getProduct(k)` call takes $O(k)$ time per query ($O(nk)$ overall). Using multiplicative prefix products `prefix[len] / prefix[len - k]` reduces queries to $O(1)$, but fails immediately when `0` arrives: multiplying by `0` collapses every subsequent prefix product to `0` and causes division by zero on future queries.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Because any suffix spanning a `0` has product `0`, encountering `add(0)` renders all prior history obsolete. Resetting `prefixProducts` to `[1]` on every zero preserves two invariants simultaneously: every stored prefix product is strictly non-zero (safe as a divisor), and `prefixProducts.size - 1` equals the exact count of non-zero elements since the last zero. Thus `k >= prefixProducts.size` implies the suffix crosses a zero and returns `0` immediately; otherwise `prefixProducts.last() / prefixProducts[size - k - 1]` returns the exact product in $O(1)$ time.
+
+</div>
+
+The state table below traces prefix accumulation and zero-reset on the example sequence:
+
+| Operation | `prefixProducts` | Non-Zero Run Length (`size - 1`) | Return | Reasoning |
+|---|---|---|---|---|
+| `add(3)` | `[1, 3]` | `1` | void | $1 \times 3 = 3$ |
+| `add(0)` | `[1]` | `0` | void | Reset on zero |
+| `add(2)` | `[1, 2]` | `1` | void | $1 \times 2 = 2$ |
+| `add(5)` | `[1, 2, 10]` | `2` | void | $2 \times 5 = 10$ |
+| `add(4)` | `[1, 2, 10, 40]` | `3` | void | $10 \times 4 = 40$ |
+| `getProduct(2)` | `[1, 2, 10, 40]` | `3` | `20` | `40 / prefix[4 - 2 - 1] = 40 / 2` |
+| `getProduct(3)` | `[1, 2, 10, 40]` | `3` | `40` | `40 / prefix[4 - 3 - 1] = 40 / 1` |
+| `getProduct(4)` | `[1, 2, 10, 40]` | `3` | `0` | `4 >= 4` (spans the cleared zero) |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+The zero-crossing condition is `k >= prefixProducts.size` (not `k > prefixProducts.size`), because `prefixProducts` includes the leading sentinel `1`. When `3` non-zero elements have been added since the last zero, `prefixProducts.size` is `4`; `k = 3` is valid (`40 / prefix[0]`), whereas `k = 4` crosses the zero and must return `0`.
+
+</div>
 
 ```kotlin
 private val prefixProducts = mutableListOf(1)
@@ -39,15 +70,13 @@ fun getProduct(k: Int): Int {
 }
 ```
 
-**Why the reset?** Any product crossing a zero is 0 — after a zero, the old prefixes are useless. Clearing makes `prefixProducts.size` the count *since* the last zero; a window longer than that necessarily includes the zero → 0.
+**Why divide prefix products?** Computing `prefix[len] / prefix[len - k]` is the multiplicative analogue of the additive prefix-sum technique in [3.x](../ch03-arrays/pattern-primer.md), reducing each range-product query from $O(k)$ to $O(1)$ time.
 
-**Why division for the window?** `prefix[len] / prefix[len-k]` is the [3.x](../ch03-arrays/pattern-primer.md) prefix-sum idea in multiplicative form — O(1) per query.
+## Approach 1: Direct Suffix Multiplication
 
-## Approach 1 — Store all, multiply per query (O(k))
+Appending every incoming value to a dynamic array and multiplying the trailing $k$ elements on each `getProduct(k)` query is correct and handles zeros without special logic, but requires $O(k)$ time per query ($O(nk)$ worst-case across a sequence of operations).
 
-Sum the last k: correct, slow.
-
-## Approach 2 — Prefix products + zero-reset (the repo's version, optimal)
+## Approach 2: Prefix Products with Zero-Reset (Optimal)
 
 ```kotlin
 class ProductOfLastKNumbers {
@@ -200,17 +229,17 @@ add(8): prefix [1,2,10,40,320].
 getProduct(2): 320 / prefix[3]=40 = 8 -> 8*4 = 32 ✓
 ```
 
-The reset is the whole trick: after the 0, `prefix` holds products *since* the zero — a query spanning beyond that range returns 0 (the zero's poison). Division then works because every stored product is zero-free.
+The zero-reset invariant makes division completely safe: after each `0`, `prefix` stores cumulative products strictly *after* that zero, so every stored entry is guaranteed to be non-zero. Any query whose window length `k` reaches or exceeds `prefix.size` spans the most recent zero and returns `0` without attempting division.
 
 ## Complexity
 
-**Time.** O(1) per op:
+**Time.** Both `add` and `getProduct` execute in constant time (clearing the list on zero is amortized $O(1)$ because each element is cleared at most once):
 
 $$
 T = O(1)
 $$
 
-**Space.** The prefix list:
+**Space.** The prefix array stores at most the number of non-zero elements appended since the last zero:
 
 $$
 S = O(n)
@@ -218,5 +247,5 @@ $$
 
 ## Variants & follow-ups
 
-- **Range Sum Query Immutable** — the prefix-sum ancestor.
-- **Interview follow-up:** "Why can't division handle zeros?" Division requires invertibility — 0 has no inverse. The reset trades history for correctness: products *before* a zero are unrecoverable (always 0 anyway), so discarding them loses nothing.
+- **Range Sum Query - Immutable ([18.18](range-sum-query-2d-immutable.md)):** The additive prefix-sum counterpart, where subtraction replaces division and zero elements require no special reset.
+- **Interview follow-up:** When asked why division cannot handle zeros directly, the reason is algebraic: multiplication over the integers has no multiplicative inverse for $0$. Resetting the prefix array trades discarded history for exactness. Because any product extending across a zero is deterministically $0$, discarding the prefix values prior to that zero loses no information needed for future queries.

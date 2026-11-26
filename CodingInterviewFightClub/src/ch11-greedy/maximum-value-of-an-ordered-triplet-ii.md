@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Max `(nums[i] - nums[j]) * nums[k]` with `i < j < k`.
+Given an integer array `nums`, return the maximum value of `(nums[i] - nums[j]) * nums[k]` over all ordered index triples `i < j < k`. If all such triplet values are negative, return `0`.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $3 \le n \le 10^5$.
 
 ## Examples
 
@@ -16,9 +16,41 @@ Input:  nums = [12,6,1,2,7]   -> Output: 77   ((12-6)*7? no: 12-1=11 *7 = 77)
 Input:  nums = [1,10,3,4,19]  -> Output: 133  ((10-3)*19 = 133)
 ```
 
-## Intuition — maintain the max value and the max difference as k advances
+<figure>
+<img src="../figures/ch11_maximum_value_of_an_ordered_triplet_ii.svg" alt="Maximum Value Of An Ordered Triplet II diagram"/>
+</figure>
 
-For each `k`, the best product is `maxDifference * nums[k]`, where `maxDifference = max(nums[i] - nums[j])` over `i < j < k`. Both roll forward:
+## Intuition: Maintaining Running Maximum and Maximum Difference
+
+Evaluating `(nums[i] - nums[j]) * nums[k]` over all $\binom{n}{3}$ index triples takes $O(n^3)$ time and times out for $n = 10^5$. Fixing the middle index `j` and scanning left for $\max_{i < j} \text{nums}[i]$ and right for $\max_{k > j} \text{nums}[k]$ reduces the runtime to $O(n^2)$, or $O(n)$ time with $O(n)$ auxiliary prefix and suffix arrays.
+
+The auxiliary arrays can be eliminated by composing two nested prefix extremes in a single left-to-right pass. For a fixed third index `k`, maximizing `(nums[i] - nums[j]) * nums[k]` over all `i < j < k` depends only on the largest prior difference `maxDifference = max(nums[i] - nums[j])` with `i < j < k` (since positive `nums[k]` scales the difference monotonically and negative triplet values are clamped to `0`). In turn, updating `maxDifference` when a new element acts as `nums[j]` depends only on the largest prior value `maxValueSoFar = max(nums[i])` with `i < j`. Updating `maxTripletValue`, `maxDifference`, and `maxValueSoFar` in that exact order at each index `k` preserves the strict index ordering `i < j < k` using three scalar variables.
+
+Tracing `nums = [12, 6, 1, 2, 7]`:
+
+| Index `k` | `nums[k]` | `maxDifference * nums[k]` | New `maxTripletValue` | `maxValueSoFar - nums[k]` | New `maxDifference` | New `maxValueSoFar` |
+| --- | --- | --- | --- | --- | --- | --- |
+| `0` | `12` | `0 * 12 = 0` | `0` | `0 - 12 = -12` | `0` | `12` |
+| `1` | `6` | `0 * 6 = 0` | `0` | `12 - 6 = 6` | `6` | `12` |
+| `2` | `1` | `6 * 1 = 6` | `6` | `12 - 1 = 11` | `11` | `12` |
+| `3` | `2` | `11 * 2 = 22` | `22` | `12 - 2 = 10` | `11` | `12` |
+| `4` | `7` | `11 * 7 = 77` | `77` | `12 - 7 = 5` | `11` | `12` |
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Two nested prefix invariants summarize the entire prefix `nums[0..k - 1]`: `maxValueSoFar` tracks $\max_{i < k} \text{nums}[i]$ and `maxDifference` tracks $\max_{i < j < k} (\text{nums}[i] - \text{nums}[j])$. Evaluating `maxDifference * nums[k]` first, then updating `maxDifference`, and finally updating `maxValueSoFar` enforces $i < j < k$ in $O(n)$ time and $O(1)$ space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Two traps cause silent failures: first, with element values up to $10^6$, the product `(nums[i] - nums[j]) * nums[k]` can reach $10^{12}$ and overflow signed 32-bit integers, so all three accumulators and operands must use 64-bit integers (`Long` / `i64`); second, updating `maxDifference` before `maxTripletValue` allows `j == k`, violating the strict inequality `i < j < k`.
+
+</div>
+
+The three-variable state transition runs in one pass:
 
 ```kotlin
 var maxTripletValue: Long = 0
@@ -34,11 +66,13 @@ for (k in 0 until n) {
 return maxTripletValue
 ```
 
-**Why the update order?** At index k: the product uses the difference from *earlier* pairs (before k becomes a j), then k updates both rolling values for future k's. The [11.16](best-time-to-buy-and-sell-stock.md) running-extreme family, stacked twice.
+**Update order invariant.** At index `k`, the candidate product must be evaluated first using `maxDifference` computed strictly from indices prior to `k`. Only afterward does `nums[k]` update `maxDifference` (acting as `nums[j]` for future indices) and then `maxValueSoFar` (acting as `nums[i]` for future pairs). This extends the running-extreme pattern of [11.16](best-time-to-buy-and-sell-stock.md) by composing two nested prefix recurrences.
 
-**Why `Long`?** `(nums[i] - nums[j]) * nums[k]` can exceed `Int` — the Long casts are the [11.0](pattern-primer.md) hygiene.
+**64-bit arithmetic.** Because `(nums[i] - nums[j]) * nums[k]` can exceed the 32-bit signed integer range, intermediate values are widened to 64-bit integers, consistent with the overflow safeguards in [11.0](pattern-primer.md).
 
-## Approach 1 — Running max/difference (the repo's version, optimal)
+## Approach 1: Running Maximum and Maximum Difference (Optimal)
+
+Maintain `maxValueSoFar`, `maxDifference`, and `maxTripletValue` in a single $O(n)$ scan with constant auxiliary space.
 
 ```kotlin
 class MaximumValueOfAnOrderedTriplet_II {
@@ -131,18 +165,18 @@ impl Solution {
     pub fn maximum_triplet_value(nums: Vec<i32>) -> i64 {
         let (mut best, mut max_value, mut max_diff) = (0i64, 0i64, 0i64);
 
-        for k in nums {
-            best = best.max(max_diff * k as i64);
-
-            max_diff = max_diff.max(max_value - k as i64);
-            max_value = max_value.max(k as i64);
+        for x in nums {
+            let val = x as i64;
+            best = best.max(max_diff * val);
+            max_diff = max_diff.max(max_value - val);
+            max_value = max_value.max(val);
         }
         best
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [12,6,1,2,7]`.
 
@@ -156,23 +190,23 @@ k=7:  best = max(22, 11*7) = 77.  maxDiff = max(11, 12-7) = 11.
 Output: 77 ✓  ((12-1)*7)
 ```
 
-The two rolling values encode the *best pair* `(i, j)` for every future k: `maxDifference` is the best `nums[i] - nums[j]` so far. Each k multiplies it, then contributes itself as a potential new j (via the diff update) and i (via the max update).
+The two rolling variables summarize the best prefix pair `(i, j)` for all future elements: `maxDifference` records the maximum `nums[i] - nums[j]` observed prior to `k`. Each element first acts as the multiplier `nums[k]`, then updates `maxDifference` as a candidate `nums[j]`, and finally updates `maxValueSoFar` as a candidate `nums[i]`.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** Single linear pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Three scalars:
+**Space.** Three scalar state variables:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Best Time To Buy And Sell Stock** ([11.16](best-time-to-buy-and-sell-stock.md)) — the running-extreme ancestor.
-- **Interview follow-up:** "Why must the product precede the updates?" At index k, k is the *multiplier* — using it as a j or i would break `i < j < k`. The update order enforces the index ordering.
+- **Best Time To Buy And Sell Stock ([11.16](best-time-to-buy-and-sell-stock.md)):** The single-level running-extreme precursor that tracks one running minimum or maximum.
+- **Ordering of state updates:** Evaluating `maxDifference * nums[k]` before updating `maxDifference` and `maxValueSoFar` enforces the strict index ordering `i < j < k`. Updating `maxDifference` first would permit `j == k`, violating the problem constraint.

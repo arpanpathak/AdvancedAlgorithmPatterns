@@ -1,13 +1,13 @@
 # 6.23 N-Coloring Greedy (Flower Planting)
 
-> **Source:** [`src/main/kotlin/graph/NColoringGreedy.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/graph/NColoringGreedy.kt) (+ `WelshPowellClean.kt` — degree-ordered greedy)
+> **Source:** [`src/main/kotlin/graph/NColoringGreedy.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/graph/NColoringGreedy.kt) (with `WelshPowellClean.kt` for degree-ordered greedy coloring)
 > **Pattern:** greedy vertex coloring · **Core page**
 
 ## The Problem
 
-Color a graph's vertices with ≤ 4 colors so no two adjacent share a color (the flower-planting variant: 4 flowers).
+Given an undirected graph with $n$ vertices and edges `paths`, assign each vertex a color from $\{1, 2, 3, 4\}$ so that no two adjacent vertices share the same color (the flower-planting formulation with four flower types).
 
-- Constraints: n ≤ 10⁴; each vertex ≤ 3 neighbors.
+- Constraints: $n \le 10^4$; each vertex has degree at most $3$.
 
 ## Examples
 
@@ -15,9 +15,39 @@ Color a graph's vertices with ≤ 4 colors so no two adjacent share a color (the
 Input:  n = 3, paths = [[1,2],[2,3],[3,1]]   -> Output: [1,2,3]  (a triangle needs 3 colors)
 ```
 
-## Intuition — every vertex just avoids its neighbors' colors
+<figure>
+<img src="../figures/ch06_n_coloring_greedy.svg" alt="N-Coloring Greedy (Flower Planting) diagram"/>
+</figure>
 
-Greedy coloring: process vertices in order; for each, pick the **first color not used by any neighbor**. With max-degree ≤ 3, 4 colors always suffice:
+## Intuition: Avoiding Neighbor Colors Greedily
+
+Determining whether a general graph admits a $k$-coloring for $k \ge 3$ is NP-complete, and an exhaustive search over all $4^n$ assignments requires exponential time, which is intractable for $n \le 10^4$. On an unrestricted graph, greedy coloring can also fail to find a valid $k$-coloring because an early arbitrary color choice can exhaust all $k$ colors in a later vertex's neighborhood, forcing backtracking.
+
+Here, the maximum-degree constraint $\Delta \le 3$ eliminates backtracking altogether. Greedy vertex coloring iterates through the vertices in sequence and assigns each vertex the **smallest available color not currently assigned to any of its neighbors**.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+**The $\Delta + 1$ pigeonhole invariant:** Because every vertex has degree at most $\Delta = 3$, at most $3$ distinct colors can be occupied by its neighbors at the moment that vertex is processed. With $4 = \Delta + 1$ colors available in $\{1, 2, 3, 4\}$, the pigeonhole principle guarantees that at least one color remains unused at every step, so greedy assignment never requires backtracking in any vertex ordering.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Input edges in `paths` use 1-based vertex identifiers (`1..n`), so every endpoint must be shifted by `- 1` when constructing the 0-indexed adjacency list. In addition, `colors[neighbor] == 0` represents an uncolored neighbor and must be ignored when populating `used[1..4]` so that uncolored vertices do not interfere with valid color availability.
+
+</div>
+
+Tracing the triangle example `n = 3, paths = [[1,2], [2,3], [3,1]]` (shifted to 0-based vertices `0, 1, 2`) demonstrates the single-pass assignment:
+
+| Step | Vertex (`i`) | Adjacent Vertices | Neighbor Colors Used | Smallest Free Color | `colors` After Step |
+| :--- | :---: | :--- | :--- | :---: | :--- |
+| 1 | `0` | `[1, 2]` | `{}` | `1` | `[1, 0, 0]` |
+| 2 | `1` | `[0, 2]` | `{1}` | `2` | `[1, 2, 0]` |
+| 3 | `2` | `[0, 1]` | `{1, 2}` | `3` | `[1, 2, 3]` |
+
+The core loop applies this neighbor-avoidance invariant directly:
 
 ```kotlin
 val colors = IntArray(n)          // 1..4
@@ -28,15 +58,15 @@ for (i in 0 until n) {
 }
 ```
 
-**Why is greedy always correct here?** Each vertex has ≤ 3 neighbors — at most 3 colors are blocked, so one of the 4 is always free. The greedy never needs backtracking; the [11.0](../ch11-greedy/pattern-primer.md) "the local choice always works" shape.
+**Correctness under the degree bound:** Because at least one color in $\{1, 2, 3, 4\}$ remains available at every vertex, local greedy choice is globally sufficient, matching the pattern discussed in [Section 11.0](../ch11-greedy/pattern-primer.md).
 
-**Why does Welsh-Powell sort by degree?** The degree-ordered variant processes high-degree vertices first — the classic optimization that makes greedy coloring *more* effective on general graphs (fewer colors used), though 4 suffices by the degree bound here.
+**Role of degree ordering in Welsh-Powell:** The Welsh-Powell heuristic sorts vertices in descending order of degree before applying greedy coloring. On general graphs, processing high-degree vertices first often reduces the total number of colors used, although under the $\Delta \le 3$ bound an arbitrary vertex ordering already guarantees a valid $4$-coloring.
 
-## Approach 1 — Brute force (4ⁿ)
+## Approach 1: Exhaustive Search ($O(4^n)$)
 
-Try all colorings: correct, absurd.
+Enumerating all $4^n$ color assignments and verifying adjacency constraints produces a valid coloring, but exponential complexity makes it intractable for $n \le 10^4$.
 
-## Approach 2 — Greedy with neighbor-color avoidance (the repo's version, optimal)
+## Approach 2: Greedy Coloring with Neighbor-Color Avoidance (Optimal)
 
 ```kotlin
 class NColoringGreedy {
@@ -204,24 +234,24 @@ i=2: neighbors 0 (1), 1 (2) used.  first free = 3.  colors=[1,2,3]
 Output: [1,2,3] ✓  (a triangle needs exactly 3 colors)
 ```
 
-With each vertex ≤ 3 neighbors, the "first free color" loop is guaranteed to find one in 1..4 — the greedy's correctness is the degree bound, not luck. A path graph `[[1,2],[2,3]]` would color `[1,2,1]` — reusing color 1 when legal (the greedy's defining trait).
+Because every vertex has at most $3$ neighbors, the loop searching for an unused color in `1..4` always succeeds; correctness follows directly from the degree bound ($\Delta + 1 \le 4$). On a path graph `[[1,2],[2,3]]`, the algorithm produces `[1,2,1]`, reusing color `1` whenever adjacency permits.
 
 ## Complexity
 
-**Time.** Each vertex's neighbors:
+**Time.** Building the adjacency list and inspecting each vertex's neighbors visits every vertex and edge a constant number of times:
 
 $$
 T(V, E) = O(V + E)
 $$
 
-**Space.** The graph + colors:
+**Space.** Storing the adjacency list and the color array requires:
 
 $$
 S(V, E) = O(V + E)
 $$
 
-## Variants & follow-ups
+## Variants & Follow-Ups
 
-- **Is Graph Bipartite** ([6.4](is-graph-bipartite.md)) — the 2-color special case (BFS coloring).
-- **Welsh-Powell** (`graph/NColoringGraph.kt`) — degree-ordered greedy for fewer colors.
-- **Interview follow-up:** "Why does the degree bound make greedy exact?" A vertex with ≤ 3 neighbors sees ≤ 3 blocked colors — 4 colors guarantee a free one at every step, so the greedy never fails and no backtracking exists. The bound is the problem's gift; general graph coloring (chromatic number) is NP-hard precisely because this argument breaks.
+- **Is Graph Bipartite** ([6.4](is-graph-bipartite.md)): The $2$-coloring decision problem, solved via breadth-first or depth-first traversal.
+- **Welsh-Powell algorithm** (`graph/NColoringGraph.kt`): Degree-ordered greedy coloring that often uses fewer colors on general graphs.
+- **Correctness question:** *Why does the degree bound make greedy coloring exact here?* Because every vertex has at most $3$ neighbors, at most $3$ colors are forbidden at any step, guaranteeing that at least one of the $4$ colors is available without backtracking. In contrast, determining the minimum chromatic number of an arbitrary graph is NP-hard because the $\Delta + 1$ bound can be much larger than the true chromatic number.

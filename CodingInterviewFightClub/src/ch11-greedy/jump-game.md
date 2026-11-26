@@ -5,36 +5,64 @@
 
 ## The Problem
 
-You start at index 0 of an array `nums` where `nums[i]` is your maximum jump length from `i`. Return `true` if you can reach the **last index**.
+Given an array `nums` of non-negative integers where `nums[i]` denotes the maximum jump length from index `i`, starting at index `0`, return `true` if the **last index** (`n - 1`) is reachable, and `false` otherwise.
 
 - Constraints: $1 \le n \le 10^4$; $0 \le nums[i] \le 10^5$.
 
 ## Examples
 
 ```
-Input:  nums = [2,3,1,1,4]    -> Output: true   (0 -> 1 -> 4, or 0 -> 2 -> 3 -> 4)
-Input:  nums = [3,2,1,0,4]    -> Output: false  (every path dies at the 0 at index 3)
+Input:  nums = [2, 3, 1, 1, 4]  -> Output: true   (0 -> 1 -> 4, or 0 -> 2 -> 3 -> 4)
+Input:  nums = [3, 2, 1, 0, 4]  -> Output: false  (every path stalls at the 0 at index 3)
 ```
 
-## Intuition — "how far can I still reach?" is the only question
+<figure>
+<img src="../figures/ch11_jump_game.svg" alt="Jump Game diagram"/>
+</figure>
 
-The naive DP "can I reach index `i`?" is $O(n^2)$. The greedy realization: **you never need to know *how* you reach a position — only how far the positions you've reached can extend.** All reachable positions form a *contiguous prefix* `[0, maxReach]` (if you can reach `i`, you can reach everything before it), so the whole state is one number:
+## Intuition: Track the Furthest Reachable Frontier
 
-- start with `maxReach = 0`;
-- for each index `i <= maxReach` (only positions you can actually reach), extend `maxReach = max(maxReach, i + nums[i])`;
-- the moment `maxReach >= n - 1`, return `true`.
+A direct dynamic programming formulation that computes a boolean table `reachable[i]` by scanning all predecessors `j < i` with `j + nums[j] >= i` takes $O(n^2)$ time and $O(n)$ space. Similarly, traversing the implicit jump graph via breadth-first or depth-first search inspects up to $O(n^2)$ edges. Both baselines waste work because they track reachability for every index individually rather than exploiting the interval geometry of jumps.
 
-If the loop ever runs out of indices `i <= maxReach` without reaching the end, the frontier is stuck — return `false`.
+The greedy simplification observes that the algorithm does not need to record *how* an index is reached, only how far the set of reachable indices can extend. Because any jump from index $j$ can land at *any* integer position in $[j, j + \text{nums}[j]]$, the reachable set never contains gaps: if index $i$ is reachable via a jump from some $j < i$, every index between $j$ and $i$ is also reachable from $j$. By induction, the reachable set is always a contiguous prefix `[0, maxReach]`, collapsing the entire state to a single scalar:
 
-**Why is the frontier contiguous?** To reach index `i`, you hop through indices `< i`; every hop is to a position between your current position and your jump limit — so reaching `i` implies every index before it was reachable too. No gaps, hence one variable.
+- initialize `maxReach = 0`;
+- for each index `i <= maxReach` (visiting only reachable positions), update `maxReach = max(maxReach, i + nums[i])`;
+- as soon as `maxReach >= n - 1`, return `true`.
 
-**The staying-ahead argument** (the [primer's](pattern-primer.md) proof shape): after processing index `i`, our `maxReach` is ≥ the reachable frontier of *any* strategy that has processed `i` — because we always take the maximum extension. If the greedy frontier stalls, every other strategy's frontier stalls too; if greedy reaches the end, so would... well, greedy *is* the max, so it's optimal. One variable, provably complete.
+If the loop terminates because `i` exceeds `maxReach` before reaching `n - 1`, the frontier has stalled and no further index is reachable; return `false`.
 
-## Approach 1 — DP (O(n^2))
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-`reachable[i] = any reachable j < i with j + nums[j] >= i`: correct, but quadratic and it computes far more than the question needs.
+Because each jump covers a contiguous interval $[j, j + \text{nums}[j]]$, the reachable set is always a gap-free prefix $[0, \text{maxReach}]$. By a staying-ahead invariant, after processing indices $0 \dots i$, `maxReach` equals the maximum index reachable from any position in $[0, i]$, so the greedy frontier reaches $n - 1$ if and only if a valid path exists.
 
-## Approach 2 — Frontier tracking (the repo's version, optimal)
+</div>
+
+The state-progression table below traces the stalled trap case `nums = [3, 2, 1, 0, 4]` (where $n - 1 = 4$):
+
+| Index `i` | `i <= maxReach`? | `nums[i]` | Candidate `i + nums[i]` | Updated `maxReach` | Frontier Status |
+| --- | --- | --- | --- | --- | --- |
+| 0 | Yes ($0 \le 0$) | 3 | 3 | 3 | Below target 4 |
+| 1 | Yes ($1 \le 3$) | 2 | 3 | 3 | Below target 4 |
+| 2 | Yes ($2 \le 3$) | 1 | 3 | 3 | Below target 4 |
+| 3 | Yes ($3 \le 3$) | 0 | 3 | 3 | Stalled at zero barrier |
+| 4 | No ($4 > 3$) | 4 | not evaluated | 3 | Loop exits; return `false` |
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Omitting the `i <= maxReach` guard allows the loop to step past a zero barrier and extend `maxReach` from an unreachable index, producing false positives on inputs such as `[3, 2, 1, 0, 4]`. Also verify the single-element edge case `nums = [0]`: index `0` already satisfies `maxReach >= n - 1` (`0 >= 0`), so the algorithm must return `true`.
+
+</div>
+
+**The staying-ahead argument** (from the [pattern primer](pattern-primer.md)): after scanning indices `0..i`, `maxReach` equals the maximum index reachable from any position in `[0, i]`. No alternative strategy can maintain a larger reachable frontier after processing index `i`. Consequently, if the greedy frontier stalls before `n - 1`, every valid path stalls as well; if any path reaches `n - 1`, the greedy frontier reaches `n - 1`.
+
+## Approach 1: Dynamic Programming ($O(n^2)$)
+
+Evaluating `reachable[i] = any reachable j < i with j + nums[j] >= i` is correct, but its quadratic time complexity performs redundant work by checking every predecessor individually.
+
+## Approach 2: Frontier Tracking (Optimal)
 
 ```kotlin
 class JumpGame {
@@ -119,55 +147,59 @@ impl Solution {
     pub fn can_jump(nums: Vec<i32>) -> bool {
         let mut max_reach = 0usize;
         for (i, &jump) in nums.iter().enumerate() {
-            if i > max_reach { return false; }       // index i is unreachable
+            if i > max_reach {
+                return false;
+            }
             max_reach = max_reach.max(i + jump as usize);
-            if max_reach >= nums.len() - 1 { return true; }
+            if max_reach >= nums.len() - 1 {
+                return true;
+            }
         }
         true
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [2,3,1,1,4]`.
-
-```
-maxReach = 0
-i=0: i <= 0.  maxReach = max(0, 0+2) = 2.   2 >= 4? no.
-i=1: i <= 2.  maxReach = max(2, 1+3) = 4.   4 >= 4? YES -> true ✓
-```
-
-Now the failing case `nums = [3,2,1,0,4]`:
+**Input:** `nums = [2, 3, 1, 1, 4]`.
 
 ```
 maxReach = 0
-i=0: maxReach = max(0, 0+3) = 3.   3 >= 4? no.
-i=1: maxReach = max(3, 1+2) = 3.
-i=2: maxReach = max(3, 2+1) = 3.
-i=3: maxReach = max(3, 3+0) = 3.   3 >= 4? no.
-i=4: i > maxReach (4 > 3) -> the loop condition i <= maxIndex fails -> exit -> false ✓
+i = 0: i <= 0.  maxReach = max(0, 0 + 2) = 2.  2 >= 4? no.
+i = 1: i <= 2.  maxReach = max(2, 1 + 3) = 4.  4 >= 4? yes -> return true
 ```
 
-The second trace is the interesting one: `maxReach` *stalls* at 3 — every reachable index can only extend to 3 — so index 4 is forever outside the frontier. One number, and the whole failure mode is visible.
+**Failing case:** `nums = [3, 2, 1, 0, 4]`.
+
+```
+maxReach = 0
+i = 0: maxReach = max(0, 0 + 3) = 3.  3 >= 4? no.
+i = 1: maxReach = max(3, 1 + 2) = 3.
+i = 2: maxReach = max(3, 2 + 1) = 3.
+i = 3: maxReach = max(3, 3 + 0) = 3.  3 >= 4? no.
+i = 4: i > maxReach (4 > 3) -> loop condition i <= maxIndex fails -> return false
+```
+
+In the second trace, `maxReach` stalls at `3`: every index in `[0, 3]` extends no further than `3`, leaving index `4` permanently outside the reachable frontier.
 
 ## Complexity
 
-**Time.** Single pass:
+**Time.** Single linear pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** One variable:
+**Space.** One scalar variable:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Jump Game II** ([11.2](jump-game-ii.md)) — the same frontier with a *counter*: minimum jumps = number of frontier expansions.
-- **Jump Game III** — reachability with *both* directions (`i ± nums[i]`): the frontier argument breaks (positions are no longer contiguous), so BFS on the implicit graph is the answer — a good "when greedy stops being enough" example.
-- **Frog Jump** (`src/main/kotlin/dynamic_programming/FrogJumpTopDown.kt`) — jump lengths are a *set*, not a max; that turns the greedy max into a full DP over states.
-- **Interview follow-up:** "Why is the frontier always `[0, maxReach]` and not scattered?" Every hop lands *between* the current index and its jump limit, so reaching `i` forces reaching all of `[0, i]`. No gaps means one variable suffices — which is the entire reason this problem is $O(n)$ and not $O(n^2)$.
+- **Jump Game II** ([11.2](jump-game-ii.md)): extends this frontier with a layer counter to compute the minimum number of jumps.
+- **Jump Game III**: permits jumps in both directions (`i ± nums[i]`). Reachable positions are no longer guaranteed to form a contiguous prefix, so the greedy frontier invariant breaks and breadth-first search over the implicit graph is required.
+- **Frog Jump** ([`src/main/kotlin/dynamic_programming/FrogJumpTopDown.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/dynamic_programming/FrogJumpTopDown.kt)): jump lengths depend on the previous step size rather than an upper bound, requiring dynamic programming over `(position, step)` states.
+- **Interview follow-up:** "Why is the reachable set always a contiguous prefix `[0, maxReach]` rather than a scattered subset?" Each jump from $j$ can land on any index up to $j + \text{nums}[j]$, so reaching index $i$ implies that all indices in $[0, i]$ are also reachable. Because no gaps can form, one scalar suffices, reducing the complexity from $O(n^2)$ to $O(n)$.

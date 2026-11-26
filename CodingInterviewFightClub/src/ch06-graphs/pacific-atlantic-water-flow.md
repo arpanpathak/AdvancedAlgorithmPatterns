@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Cells from which water flows to **both** the Pacific (top/left edges) and Atlantic (bottom/right edges); water flows to equal-or-lower neighbors.
+Given an $m \times n$ integer matrix `heights` representing terrain elevations, find all grid coordinates from which rainwater can flow to **both** the Pacific Ocean (touching the top and left borders) and the Atlantic Ocean (touching the bottom and right borders). Water flows from a cell to any four-directionally adjacent cell whose elevation is less than or equal to the current cell's elevation.
 
-- Constraints: m, n ≤ 200.
+- Constraints: $m, n \le 200$.
 
 ## Examples
 
@@ -20,9 +20,43 @@ Input:  heights = [[1,2,2,3,5],
 Output: [[0,4],[1,3],[1,4],[2,2],[3,0],[3,1],[4,0]]
 ```
 
-## Intuition — reverse the flow: BFS *from* each ocean, uphill
+<figure>
+<img src="../figures/ch06_pacific_atlantic_water_flow.svg" alt="Pacific Atlantic Water Flow diagram"/>
+</figure>
 
-"Water flows downhill to an ocean" is hard per-cell. Flip it: **start at each ocean's shore and walk *uphill* (to higher-or-equal neighbors)** — cells reachable from the Pacific shore can drain to the Pacific:
+## Intuition: Reverse-Flow Multi-Source Breadth-First Search
+
+Testing downhill drainage independently from every cell $(r, c)$ runs up to $m \cdot n$ separate traversals, each potentially scanning $O(m \cdot n)$ cells, for an $O((m \cdot n)^2)$ worst-case cost. Attempting to accelerate forward downhill DFS with per-cell memoization introduces a subtle correctness hazard: adjacent cells of equal elevation form bidirectional cycles (flat plateaus), so a cell's reachability can depend on neighbors whose recursive calls are still active on the call stack.
+
+Reversing the direction of traversal eliminates both redundant work and plateau-cycle memoization issues: **seed a multi-source BFS at each ocean's shoreline and traverse *uphill* (to neighbors with greater or equal height)**. Every cell reached from the Pacific shoreline can drain downhill to the Pacific Ocean, and symmetrically for the Atlantic Ocean.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+**Flow-reversal duality:** A downhill path $c_0 \to c_1 \to \dots \to c_k$ satisfying $h(c_0) \ge h(c_1) \ge \dots \ge h(c_k)$ to an ocean shoreline cell $c_k$ exists if and only if the reversed sequence $c_k \to \dots \to c_1 \to c_0$ is a valid uphill path satisfying $h(c_{i-1}) \ge h(c_i)$ from that shoreline to $c_0$. Executing one linear-time $O(m \cdot n)$ multi-source BFS from each ocean and taking the intersection `pacific[r][c] && atlantic[r][c]` visits every cell at most twice.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two conditions are essential for correctness and linear time: (1) the uphill transition predicate must be non-strict (`heights[nr][nc] >= heights[r][c]`) rather than strict (`>`), because water can cross flat plateaus of equal height; (2) `reachable[nr][nc] = true` must be set at *enqueue time* rather than dequeue time so shared neighbors are not pushed into the BFS queue multiple times.
+
+</div>
+
+Tracing both reverse multi-source BFS passes by wavefront on the $5 \times 5$ example grid demonstrates how the two reachable sets expand uphill and intersect:
+
+| Pass / Wave | Newly Reached Cells `(r, c)=height` | Key Uphill Transitions (`>=`) | Cumulative Count |
+| :--- | :--- | :--- | :---: |
+| Pacific Wave 0 | Row `0` and Col `0` (9 shoreline cells) | Seeded directly from Pacific borders | 9 |
+| Pacific Wave 1 | `(1,1)=2`, `(1,2)=3`, `(1,3)=4`, `(2,1)=4`, `(3,1)=7` | `(0,1)->(1,1)`, `(0,2)->(1,2)`, `(0,3)->(1,3)`, `(2,0)->(2,1)`, `(3,0)->(3,1)` | 14 |
+| Pacific Wave 2 | `(1,4)=4`, `(2,2)=5` | `(1,3)->(1,4)`, `(1,2)->(2,2)` | 16 |
+| Atlantic Wave 0 | Row `4` and Col `4` (9 shoreline cells) | Seeded directly from Atlantic borders | 9 |
+| Atlantic Wave 1 | `(1,3)=4`, `(2,3)=3`, `(3,0)=6`, `(3,1)=7`, `(3,2)=1`, `(3,3)=4` | `(1,4)->(1,3)`, `(2,4)->(2,3)`, `(4,0)->(3,0)`, `(4,1)->(3,1)`, `(4,2)->(3,2)`, `(4,3)->(3,3)` | 15 |
+| Atlantic Wave 2 | `(2,2)=5` | `(2,3)->(2,2)` | 16 |
+| Intersection | `(0,4)`, `(1,3)`, `(1,4)`, `(2,2)`, `(3,0)`, `(3,1)`, `(4,0)` | Cells present in both `pacific` and `atlantic` | 7 |
+
+The high-level structure requires two BFS passes followed by a pointwise intersection:
 
 ```
 pacificReachable  = bfs from all top/left edge cells
@@ -30,15 +64,15 @@ atlanticReachable = bfs from all bottom/right edge cells
 answer = cells in both sets
 ```
 
-**Why reverse the direction?** Testing every cell's drainage is O(cells × paths); the shore-seeded BFS is one flood per ocean, O(m·n). The [6.16](surrounded-regions.md) border-seed trick with a slope rule.
+**Advantage of reversing the flow:** Forward traversal from each cell risks repeated exploration across the grid, whereas reverse multi-source BFS performs one linear $O(m \cdot n)$ pass per ocean. This applies the boundary-seeded traversal technique from [Section 6.16](surrounded-regions.md) with an elevation-monotonicity predicate.
 
-**Why "higher-or-equal" going up?** `next.height >= cur.height` reversed = `cur.height >= next.height` downhill — exactly "water flows to equal-or-lower neighbors". The comparison direction is the whole logic.
+**Uphill transition condition:** Moving uphill requires `heights[nr][nc] >= heights[r][c]`, which is the exact converse of the downhill flow rule `heights[r][c] >= heights[nr][nc]`.
 
-## Approach 1 — DFS per cell with memo (check downhill)
+## Approach 1: Per-Cell Depth-First Search with Memoization
 
-For each cell, memoize "can reach Pacific/Atlantic": correct, more bookkeeping.
+Running downhill DFS from each cell with cycle handling and memoization is feasible, but equal-height plateaus create bidirectional edges that complicate memoization and require extra state tracking.
 
-## Approach 2 — Reverse BFS from both shores (the repo's version, optimal)
+## Approach 2: Reverse Breadth-First Search from Both Shorelines (Optimal)
 
 ```kotlin
 import java.util.*
@@ -244,16 +278,16 @@ impl Solution {
     /// @return        cells draining to both oceans
     pub fn pacific_atlantic(heights: Vec<Vec<i32>>) -> Vec<Vec<i32>> {
         let (m, n) = (heights.len(), heights[0].len());
-        let dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)];
 
-        fn bfs(starts: Vec<(usize, usize)>, h: &Vec<Vec<i32>>,
+        fn bfs(starts: Vec<(usize, usize)>, h: &[Vec<i32>],
                m: usize, n: usize) -> Vec<Vec<bool>> {
+            const DIRS: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
             let mut reach = vec![vec![false; n]; m];
             let mut queue = VecDeque::new();
-            for (r, c) in &starts { reach[*r][*c] = true; queue.push_back((*r, *c)); }
+            for &(r, c) in &starts { reach[r][c] = true; queue.push_back((r, c)); }
 
             while let Some((r, c)) = queue.pop_front() {
-                for (dr, dc) in dirs {
+                for (dr, dc) in DIRS {
                     let (nr, nc) = (r as i32 + dr, c as i32 + dc);
                     if nr >= 0 && nr < m as i32 && nc >= 0 && nc < n as i32 {
                         let (ur, uc) = (nr as usize, nc as usize);
@@ -300,24 +334,24 @@ Atlantic BFS: (1,1)=1 -> (0,1)=2 ✓, (1,0)=2 ✓.
 intersection: (0,1) and (1,0) -> [[0,1],[1,0]] ✓
 ```
 
-The reverse flow at work: cell (0,1) (height 2) drains to *both* oceans — its downhill paths are to the Pacific top edge and the Atlantic right edge. The BFS finds it from both shores because climbing from either shore reaches it (`2 >= 2` uphill allowed). Cells (0,0) and (1,1) are valleys reachable from only one side — their `>=` checks fail the other ocean's climb.
+Cell `(0, 1)` (height `2`) drains to both oceans because it lies on both the Pacific top border and the Atlantic right border, and the uphill BFS from each shoreline visits it. Cells `(0, 0)` and `(1, 1)` (height `1`) are local minima reachable from only one ocean because the `>=` condition blocks uphill entry from height `2` down to height `1`.
 
 ## Complexity
 
-**Time.** Two floods:
+**Time.** Two breadth-first traversals visit each cell and its four incident edges at most once:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** Two boolean grids:
+**Space.** Storing the two reachability matrices and the BFS queues requires:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
 
-## Variants & follow-ups
+## Variants & Follow-Ups
 
-- **Surrounded Regions** ([6.16](surrounded-regions.md)) — the same border-seed reverse thinking with a different slope rule (none).
-- **Max Area Of Island** ([6.17](max-area-of-island.md)) — the sink-based sibling.
-- **Interview follow-up:** "Why is reverse flow the right frame?" The forward question ("can this cell reach an ocean?") has m·n starting points. The reverse question ("which cells can an ocean's shore reach uphill?") has O(m+n) starts and one flood — the [6.16](surrounded-regions.md) "start from the answer's boundary" pattern at its most valuable.
+- **Surrounded Regions** ([6.16](surrounded-regions.md)): Uses the same boundary-seeded reverse traversal without an elevation constraint.
+- **Max Area Of Island** ([6.17](max-area-of-island.md)): Computes connected-component sizes on a grid via flood fill.
+- **Design question:** *Why is reverse traversal preferable to forward search?* The forward formulation starts from $m \cdot n$ candidate cells and must resolve cycles across equal-elevation plateaus. The reverse formulation starts from $O(m + n)$ boundary cells and executes two linear-time passes, generalizing the boundary-seeded pattern of [Section 6.16](surrounded-regions.md).

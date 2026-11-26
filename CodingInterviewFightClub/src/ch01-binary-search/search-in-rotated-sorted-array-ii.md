@@ -1,13 +1,13 @@
 # 1.16 Search In Rotated Sorted Array II
 
-> **Source**: [`src/main/kotlin/binarysearch/SearchInRotatedArray_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/binarysearch/SearchInRotatedArray_II.kt)
-> **Pattern**: rotated binary search with duplicates · **Core page**
+> **Source:** [`src/main/kotlin/binarysearch/SearchInRotatedArray_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/binarysearch/SearchInRotatedArray_II.kt)
+> **Pattern:** rotated binary search with duplicates · **Core page**
 
 ## The Problem
 
-Search in a **rotated** array that may contain **duplicates** (return existence).
+Given a non-decreasing array that has been rotated at an unknown pivot and may contain **duplicate** values, determine whether a `target` value exists in the array.
 
-- Constraints: n ≤ 5000.
+- Constraints: $1 \le n \le 5000$.
 
 ## Examples
 
@@ -16,9 +16,22 @@ Input:  nums = [2,5,6,0,0,1,2], target = 0   -> Output: true
 Input:  nums = [2,5,6,0,0,1,2], target = 3   -> Output: false
 ```
 
-## Intuition — the rotated search; when `nums[mid] == nums[left]`, shrink
+<figure>
+<img src="../figures/ch01_search_in_rotated_sorted_array_ii.svg" alt="Search In Rotated Sorted Array II diagram"/>
+</figure>
 
-Duplicates break the rotation detection: `nums[left] == nums[mid]` can't tell which side is sorted. The fix: **narrow the range** (`left++`) and retry:
+## Intuition: Shrinking the Window on Ambiguous Ties
+
+In [1.17](search-in-rotated-sorted-array.md), all elements are distinct, so comparing `nums[left]` with `nums[mid]` always identifies which half of `[left, right]` is monotonically sorted. When **duplicates** are permitted, a single tie `nums[left] == nums[mid]` breaks that guarantee: both `[1, 0, 1, 1, 1]` (pivot in the left half) and `[1, 1, 1, 0, 1]` (pivot in the right half) have `nums[left] == nums[mid] == 1`, making it impossible to determine from the endpoints alone which half contains the rotation cliff.
+
+The resolution relies on a safe elimination invariant. Before inspecting `nums[left]`, the loop already verified that `nums[mid] != target`. Whenever `nums[left] == nums[mid]`, it follows immediately that `nums[left] != target` as well. Incrementing `left` by one therefore discards a provably non-matching duplicate without ever losing `target`, restoring progress until strict inequality separates the two halves again:
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+When <code>nums[mid] != target</code> and <code>nums[left] == nums[mid]</code>, the boundary element <code>nums[left]</code> is guaranteed not to equal <code>target</code>. Advancing <code>left++</code> shrinks the ambiguous prefix safely; once <code>nums[left] != nums[mid]</code> holds again, standard rotated-array halving resumes.
+
+</div>
 
 ```kotlin
 while (left <= right) {
@@ -40,9 +53,22 @@ while (left <= right) {
 return false
 ```
 
-**Why `left++` on the tie?** Equal endpoints make both halves "look sorted" ambiguously — advancing one step removes a duplicate and re-tests. Worst case degrades to O(n) (all duplicates), but typical stays O(log n).
+The table below traces how the ambiguity shrink resolves `nums = [1, 0, 1, 1, 1]` with `target = 0`:
 
-## Approach 1 — Binary search with ambiguity shrink (the repo's version, optimal)
+| Step | `left` | `right` | `mid` | `nums[left]` | `nums[mid]` | Branch taken | Next interval |
+|---|---|---|---|---|---|---|---|
+| 1 | `0` | `4` | `2` | `1` | `1` | Ambiguous tie (`nums[left] == nums[mid]`) | `left = 1` (`[1, 4]`) |
+| 2 | `1` | `4` | `2` | `0` | `1` | Left half `[0, 1]` sorted; `0 in [0..1]` | `right = 1` (`[1, 1]`) |
+| 3 | `1` | `1` | `1` | `0` | `0` | Exact match (`nums[mid] == target`) | return `true` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The worst-case running time degrades to <code>O(n)</code> on adversarial inputs consisting of <code>n - 1</code> identical values and a single distinct element (for example, <code>[1, 1, ..., 1, 0, 1]</code>). This linear lower bound is information-theoretic: without reading every position, no comparison algorithm can distinguish whether the lone <code>0</code> is present.
+
+</div>
+
+## Approach 1: Binary Search with Ambiguity Shrink (Optimal)
 
 ```kotlin
 class SearchInRotatedArray_II {
@@ -174,20 +200,31 @@ impl Solution {
     /// @param target search value
     /// @return       true iff found
     pub fn search(nums: Vec<i32>, target: i32) -> bool {
-        let (mut left, mut right) = (0, nums.len() - 1);
+        if nums.is_empty() {
+            return false;
+        }
+        let (mut left, mut right) = (0usize, nums.len() - 1);
 
         while left <= right {
             let mid = left + (right - left) / 2;
+            if nums[mid] == target {
+                return true;
+            }
 
-            if nums[mid] == target { return true; }
-
-            if nums[left] == nums[mid] { left += 1; }
-            else if nums[left] < nums[mid] {
-                if target >= nums[left] && target <= nums[mid] { right = mid - 1; }
-                else { left = mid + 1; }
+            if nums[left] == nums[mid] {
+                left += 1;
+            } else if nums[left] < nums[mid] {
+                if (nums[left]..=nums[mid]).contains(&target) {
+                    if mid == 0 { break; }
+                    right = mid - 1;
+                } else {
+                    left = mid + 1;
+                }
+            } else if (nums[mid]..=nums[right]).contains(&target) {
+                left = mid + 1;
             } else {
-                if target >= nums[mid] && target <= nums[right] { left = mid + 1; }
-                else { right = mid - 1; }
+                if mid == 0 { break; }
+                right = mid - 1;
             }
         }
         false
@@ -195,7 +232,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [2,5,6,0,0,1,2], target = 0`.
 
@@ -209,19 +246,19 @@ Input: [1,0,1,1,1], target = 0: mid=2 (1).  nums[0]==1 == mid -> left=1.
 
 ## Complexity
 
-**Time.** O(log n) typical, O(n) worst (all duplicates):
+**Time.** $O(\log n)$ on average; $O(n)$ in the worst case (when all elements are identical except possibly one):
 
 $$
-T(n) = O(\log n)
+T_{\text{avg}}(n) = O(\log n), \qquad T_{\text{worst}}(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Constant auxiliary storage:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Search In Rotated Sorted Array** ([1.17](search-in-rotated-sorted-array.md)) — the no-duplicates sibling.
-- **Interview follow-up:** "Why can't duplicates keep it O(log n)?" An adversarial all-equal array forces the `left++` shrink to walk linearly — no comparison can distinguish. The problem accepts the O(n) worst case (existence only).
+- **Search In Rotated Sorted Array ([1.17](search-in-rotated-sorted-array.md)):** The distinct-element variant that guarantees $O(\log n)$ worst-case time.
+- **Interview follow-up:** "Why can duplicates prevent $O(\log n)$ worst-case time?" Consider an array of $n - 1$ copies of `1` and a single `0` placed at an arbitrary index. Any comparison-based algorithm must inspect $\Omega(n)$ positions in the worst case to distinguish whether `0` is present, so the $O(n)$ bound is tight.

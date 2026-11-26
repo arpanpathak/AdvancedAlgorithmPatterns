@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Is the capitalization "correct": all caps, all lower, or Title-case?
+Given a non-empty word consisting of English letters, determine whether its capitalization is valid. Capitalization is valid if and only if one of three cases holds: all letters are uppercase, all letters are lowercase, or only the first letter is uppercase.
 
-- Constraints: n ≤ 100.
+- Constraints: $1 \le n \le 100$; `word` contains uppercase and lowercase English letters only.
 
 ## Examples
 
@@ -16,9 +16,21 @@ Input:  "USA"   -> true.  "leetcode" -> true.  "Google" -> true.
 Input:  "FlaG"  -> false.
 ```
 
-## Intuition — count capitals; three allowed shapes
+<figure>
+<img src="../figures/ch09_detect_capital.svg" alt="Detect Capital diagram"/>
+</figure>
 
-Human languages agree on three "correct" capitalization patterns: **ALL CAPS** (USA), **all lower** (leetcode), and **Title Case** (Google, where only the first letter is capital). Any other shape — "FlaG", "flaG", "gOOgle" — is wrong. So instead of writing three separate scans, we can count the capitals once and then test whether the count matches one of the three allowed shapes:
+## Intuition: Single-Pass Capital Count and Three Valid Shapes
+
+A straightforward baseline compares `word` against three transformed copies (`word.uppercase()`, `word.lowercase()`, and title-cased `word`). Although linear in time, that baseline allocates up to three temporary strings of length $n$ and scans `word` multiple times, raising auxiliary space from $O(1)$ to $O(n)$. Conversely, an index-driven state machine that inspects `word[0]` and `word[1]` to select a mode requires explicit guards for single-character inputs (`n == 1`) and extra mode-transition branches.
+
+A scalar counting invariant collapses all three rules into a single allocation-free pass. Let $U = |\{i \in [0, n) : \text{word}[i] \text{ is uppercase}\}|$. The valid capitalization patterns correspond to three exact conditions on $U$:
+
+1. All letters uppercase: $U = n$.
+2. All letters lowercase: $U = 0$.
+3. Title case: $U = 1$ and $\text{word}[0]$ is uppercase.
+
+Every invalid word either has $1 < U < n$ or has $U = 1$ with $\text{word}[0]$ lowercase. Counting the total number of uppercase letters in one pass and testing this three-way disjunction decides validity directly:
 
 ```kotlin
 var capitals = 0
@@ -29,9 +41,33 @@ return capitals == word.length ||          // ALL caps
        (capitals == 1 && word[0].isUpperCase())   // Title case
 ```
 
-The third condition needs the extra `word[0].isUpperCase()` check because "count equals 1" alone would also accept `"aBc"` — the single capital must be the *first* character to count as Title Case.
+The third condition requires `word[0].isUpperCase()` because `capitals == 1` alone would also accept invalid words such as `"aBc"`. Requiring the sole uppercase letter to occupy index `0` restricts the rule strictly to title case.
 
-## Reading the code — what's actually happening
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+The total uppercase count $U$ together with the case of `word[0]` forms a complete invariant for valid capitalization: a word is valid if and only if $U = n$, $U = 0$, or $(U = 1 \land \text{isUpper}(\text{word}[0]))$, yielding $O(n)$ time and $O(1)$ space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Testing `capitals == 1` without checking `word[0].isUpperCase()` falsely accepts words whose single uppercase letter lies after index `0` (such as `"aBc"` or `"leetCode"`). Single-character inputs require no special guard: `"a"` satisfies `capitals == 0` and `"Z"` satisfies `capitals == word.length`.
+
+</div>
+
+The following table traces the count and predicate evaluation across five representative inputs:
+
+| Input `word` | Length $n$ | `capitals` ($U$) | `word[0].isUpperCase()` | `U == n` | `U == 0` | `U == 1 && upper(0)` | Result |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `"USA"` | `3` | `3` | `true` | `true` | `false` | `false` | `true` |
+| `"leetcode"` | `8` | `0` | `false` | `false` | `true` | `false` | `true` |
+| `"Google"` | `6` | `1` | `true` | `false` | `false` | `true` | `true` |
+| `"FlaG"` | `4` | `2` | `true` | `false` | `false` | `false` | `false` |
+| `"aBc"` | `3` | `1` | `false` | `false` | `false` | `false` | `false` |
+
+## Implementation Walkthrough
 
 ```kotlin
 fun detectCapitalUse(word: String): Boolean {
@@ -45,16 +81,16 @@ fun detectCapitalUse(word: String): Boolean {
 }
 ```
 
-- **The `for` loop is a one-pass census.** It walks the word left to right and tallies every capital letter into `capitals`. No early exit, no position tracking — just a total. For `"Google"` the tally is 1; for `"FlaG"` it's 2; for `"USA"` it's 3.
-- **The three-way return is a shape test on the total.** The beautiful thing about this approach is that the count *completely determines* whether the word is valid — except for one ambiguity, which is why the third clause is more careful than the others:
-  - `capitals == word.length` — every letter is a capital → `"USA"` ✓
-  - `capitals == 0` — no capitals at all → `"leetcode"` ✓
-  - `capitals == 1 && word[0].isUpperCase()` — exactly one capital AND it's the first letter → `"Google"` ✓. The `word[0]` check is what rejects `"aBc"` (one capital, but not first) and `"FlaG"` (two capitals — fails the first two tests too).
-- **Why not check characters one by one?** A sequential "first letter decides the mode, then check the rest" scan is also correct, but it has more moving parts (a `mode` variable, boundary conditions). The count-then-test version is shorter, and the three shapes are literally written in the code — easier to explain, easier to verify.
+- **Single-pass tally.** The `for` loop scans `word` left to right and increments `capitals` for each uppercase character. For `"Google"` the tally is 1, for `"FlaG"` it is 2, and for `"USA"` it is 3.
+- **Three-way disjunction.** The total count determines validity directly across all three cases:
+  - `capitals == word.length`: Every letter is uppercase (`"USA"`).
+  - `capitals == 0`: Every letter is lowercase (`"leetcode"`).
+  - `capitals == 1 && word[0].isUpperCase()`: Exactly one letter is uppercase and it appears at index `0` (`"Google"`). This rejects `"aBc"` (one uppercase letter, not at index `0`) and `"FlaG"` (two uppercase letters, failing all three predicates).
+- **Comparison with state-machine scanning.** Inspecting the first two characters to select an expected case mode and checking the remaining suffix is also $O(n)$, but it introduces branch conditions for single-character inputs and mode transitions. Counting capitals first expresses the specification directly with minimal branching.
 
-For `"FlaG"`: tally = 2 → `2 == 4`? no → `2 == 0`? no → `2 == 1`? no → `false` ✓.
+For `"FlaG"`, the tally is 2: `2 == 4` is false, `2 == 0` is false, and `2 == 1` is false, returning `false`.
 
-## Approach 1 — Count-then-test (the repo's version, optimal)
+## Approach 1: Count-Then-Test (Reference Implementation, Optimal)
 
 ```kotlin
 class DetectCapital {
@@ -130,13 +166,14 @@ impl Solution {
     pub fn detect_capital_use(word: String) -> bool {
         let caps = word.chars().filter(|c| c.is_uppercase()).count();
 
-        caps == word.len() || caps == 0 ||
-            (caps == 1 && word.chars().next().unwrap().is_uppercase())
+        caps == word.len()
+            || caps == 0
+            || (caps == 1 && word.chars().next().is_some_and(char::is_uppercase))
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `"FlaG"`.
 
@@ -147,18 +184,18 @@ Output: false ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One linear scan over `word`:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Constant auxiliary storage for the counter:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why are exactly three shapes allowed?" The rules define: every letter capital, no letter capital, or only the first. Any mix (e.g. first+third) violates all three — the count test is exact.
+- **Interview follow-up:** "Why are the three count conditions both necessary and sufficient?" The problem permits all uppercase (`caps == n`), all lowercase (`caps == 0`), or title case (`caps == 1` with index 0 uppercase). Any mixed-case string with uppercase letters after index 0 either has `1 < caps < n` or has `caps == 1` with a lowercase first character, so the three-way disjunction partitions valid and invalid inputs exactly.

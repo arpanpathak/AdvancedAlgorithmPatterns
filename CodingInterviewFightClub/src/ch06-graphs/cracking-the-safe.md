@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The shortest string containing every k-digit password over digits 0..k-1 as a substring.
+Given two positive integers $n$ and $k$, construct a minimum-length string over the digit alphabet $\{0, 1, \dots, k - 1\}$ such that every possible $n$-digit password appears as a contiguous substring at least once. Because each consecutive window of length $n$ can overlap with its predecessor in $n - 1$ characters, the theoretical lower bound on the length of such a superstring is $k^n + n - 1$.
 
-- Constraints: 1 ≤ k ≤ 10; 1 ≤ n ≤ 10⁴.
+- Constraints: $1 \le k \le 10$; $1 \le n \le 10^4$.
 
 ## Examples
 
@@ -16,9 +16,43 @@ Input:  n = 1, k = 2   -> Output: "01"   (contains "0" and "1")
 Input:  n = 2, k = 2   -> Output: "00110"  ("00","01","11","10")
 ```
 
-## Intuition — de Bruijn sequence: an Eulerian circuit over (n-1)-length states
+<figure>
+<img src="../figures/ch06_cracking_the_safe.svg" alt="Cracking The Safe diagram"/>
+</figure>
 
-Nodes = (n-1)-digit strings; edges = appending a digit (the edge's label IS the new digit). Walking every edge once visits every n-digit password once — the [17.9](../ch17-advanced-graphs/reconstruct-itinerary.md) Hierholzer:
+## Intuition: de Bruijn Sequences as Eulerian Circuits
+
+A direct baseline that concatenates all $k^n$ passwords without overlap produces a string of length $n \cdot k^n$, far above the theoretical minimum $k^n + n - 1$. Conversely, backtracking over arbitrary digit extensions to search for an optimal overlapping string explores up to $k^{k^n}$ candidate sequences in the worst case because greedy choices can trap a walk at a suffix whose $k$ outgoing passwords are all visited while other passwords remain uncovered.
+
+A minimum-length string containing all $k^n$ passwords of length $n$ is a de Bruijn sequence of order $n$ over an alphabet of size $k$. This combinatorial object maps directly to an Eulerian circuit on the directed de Bruijn graph $B(k, n)$. Each vertex in $B(k, n)$ represents an $(n - 1)$-digit string, yielding $k^{n - 1}$ vertices in total. From any vertex $u = s_1 s_2 \dots s_{n - 1}$, there are $k$ outgoing directed edges, one for each digit $d \in \{0, \dots, k - 1\}$. Traversing the edge labeled $d$ forms the $n$-digit password $s_1 s_2 \dots s_{n - 1} d$ and transitions to the successor vertex $v = s_2 \dots s_{n - 1} d$.
+
+Because every vertex has $\text{inDegree}(v) = \text{outDegree}(v) = k$ and any $(n - 1)$-digit vertex can reach any other in at most $n - 1$ digit shifts, $B(k, n)$ is balanced and strongly connected. By Euler's theorem for directed graphs, $B(k, n)$ admits an Eulerian circuit traversing all $k^n$ edges exactly once. Finding this circuit via Hierholzer's algorithm, as developed in [17.9](../ch17-advanced-graphs/reconstruct-itinerary.md), produces an optimal sequence in $O(k^n)$ edge visits without backtracking.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Modeling $(n - 1)$-digit prefixes as vertices and $n$-digit passwords as directed edges reduces minimum-length superstring construction to finding an Eulerian circuit on $B(k, n)$. Emitting each edge digit in post-order splices every side cycle into one continuous tour of $k^n$ edges, and appending the initial $(n - 1)$-zero prefix closes the first window to hit the exact lower bound $k^n + n - 1$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Recording digits in *pre-order* (before the recursive call) breaks Hierholzer's splicing invariant: if the initial walk returns to the start vertex while unvisited side cycles remain elsewhere on the stack, pre-order emission disconnects the tour across the jump. Also check the boundary case $n = 1$, where the starting prefix `"0".repeat(n - 1)` is `""` and the graph reduces to one vertex with $k$ self-loops.
+
+</div>
+
+Tracing `n = 2, k = 2` (starting vertex `"0"`) shows how edge marking and post-order unwinding assemble the optimal 5-character string `"01100"`:
+
+| Step | Active Call | Candidate Edge `nextPassword` | Action | `visited` Set | `result` Buffer |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `dfs("0")` | `"00"` | Unvisited; mark `"00"`, recurse `dfs("0")` | `{"00"}` | `""` |
+| 2 | `dfs("0")` | `"00"`, then `"01"` | `"00"` visited; mark `"01"`, recurse `dfs("1")` | `{"00", "01"}` | `""` |
+| 3 | `dfs("1")` | `"10"` | Unvisited; mark `"10"`, recurse `dfs("0")` | `{"00", "01", "10"}` | `""` |
+| 4 | `dfs("0")` | `"00"`, `"01"` | Both visited; return to `dfs("1")` and append `'0'` | `{"00", "01", "10"}` | `"0"` |
+| 5 | `dfs("1")` | `"11"` | Unvisited; mark `"11"`, recurse `dfs("1")` | `{"00", "01", "10", "11"}` | `"0"` |
+| 6 | `dfs("1")` | `"10"`, `"11"` | Both visited; unwind appending `'1'`, `'1'`, `'0'` | `{"00", "01", "10", "11"}` | `"0110"` |
+| 7 | Finish | None | Concatenate `result + "0"` -> `"01100"` | All 4 edges covered | `"01100"` |
 
 ```kotlin
 val visited = mutableSetOf<String>()
@@ -41,9 +75,9 @@ dfs("0".repeat(n - 1))
 return result.toString() + "0".repeat(n - 1)
 ```
 
-**Why the post-order append?** Hierholzer appends edges on unwinding — the result reversed-chained gives the de Bruijn string; the initial state re-attached at the end closes the cycle.
+**Post-order edge recording.** Hierholzer's algorithm appends each edge label only as the recursive call unwinds. Recording edges in post-order guarantees that side cycles discovered along the traversal are spliced into the main circuit without disconnecting the tour. Because the resulting sequence of $k^n$ edge digits represents the Eulerian circuit in reverse traversal order (which is itself a valid Eulerian circuit on the reversed graph), concatenating the initial $(n - 1)$-zero prefix at the end closes the boundary window and yields a valid de Bruijn string of length $k^n + n - 1$.
 
-## Approach 1 — Hierholzer DFS (the repo's version, optimal)
+## Approach 1: Hierholzer Depth-First Search (Optimal)
 
 ```kotlin
 class CrackingTheSafe {
@@ -206,32 +240,50 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `n = 2, k = 2`.
 
 ```
-start "0".  dfs("0"): i=0: "00" new -> dfs("0"): i=0: "00" seen.  i=1: "01" new -> dfs("1"): "10" new -> dfs("0"): i=0 "00" seen, i=1 "01" seen.  append '0'.  then "11" new -> dfs("1"): "10" seen, "11" seen.  append '1'.  append '1'.  append '1'? 
-The standard trace gives result "1100" + start "0" = "01100"?  The canonical output for (2,2) is "00110".
-Post-order: result = "1100", + "0" -> "11000"?  Hmm — the well-known result is "00110" or "01100"
-depending on digit order — both are valid de Bruijn sequences ✓
+start = "0"
+dfs("0"):
+  i=0: "00" unvisited -> mark "00", call dfs("0")
+    i=0: "00" visited
+    i=1: "01" unvisited -> mark "01", call dfs("1")
+      i=0: "10" unvisited -> mark "10", call dfs("0")
+        i=0: "00" visited; i=1: "01" visited -> return
+      append '0' (result = "0")
+      i=1: "11" unvisited -> mark "11", call dfs("1")
+        i=0: "10" visited; i=1: "11" visited -> return
+      append '1' (result = "01")
+    append '1' (result = "011")
+  append '0' (result = "0110")
+  i=1: "01" visited -> return
+
+Final output: result + start = "0110" + "0" = "01100"
+Substrings of length 2: "01", "11", "10", "00" (all 4 passwords present).
 ```
+
+Both `"00110"` and `"01100"` are optimal de Bruijn sequences of length $k^n + n - 1 = 5$. The specific sequence produced depends on the order in which outgoing digits are explored; iterating digits from $0$ to $k - 1$ with post-order emission produces `"01100"`, whereas iterating from $k - 1$ down to $0$ produces `"00110"`.
 
 ## Complexity
 
-**Time.** k^n passwords:
+**Time.** The graph contains exactly $k^n$ edges, and each edge is traversed once during the depth-first search. Treating string key operations as bounded by the password length, the number of edge visits determines the asymptotic runtime:
 
 $$
 T(n, k) = O(k^n)
 $$
 
-**Space.** The set:
+(When accounting explicitly for constructing and hashing $n$-character strings per edge, the total work is $O(n \cdot k^n)$.)
+
+**Space.** The `visited` set stores all $k^n$ distinct passwords, and the recursion stack reaches depth $O(k^n)$ in the worst case:
 
 $$
 S(n, k) = O(k^n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Reconstruct Itinerary** ([17.9](../ch17-advanced-graphs/reconstruct-itinerary.md)) — the same Hierholzer.
-- **Interview follow-up:** "Why is it Eulerian?" Nodes (n-1)-strings, edges labeled by the appended digit — a walk through every edge prints every n-string exactly once; the Eulerian circuit is the shortest superstring.
+The Eulerian-circuit formulation in this problem is the same algorithmic foundation used in **Reconstruct Itinerary** ([17.9](../ch17-advanced-graphs/reconstruct-itinerary.md)), where flights serve as directed edges and airports serve as vertices, and Hierholzer's post-order unwinding resolves dead-end branches into a single valid tour.
+
+A common theoretical question asks why the password graph is guaranteed to be Eulerian. Every vertex corresponds to an $(n - 1)$-digit string, and every directed edge appends a single digit while discarding the leading digit. Consequently, each vertex has in-degree $k$ (from prepending any of the $k$ digits) and out-degree $k$ (from appending any of the $k$ digits). Furthermore, any $(n - 1)$-digit vertex can reach any other in at most $n - 1$ steps by shifting in the target digits one by one, establishing strong connectivity. Together, balanced degrees and strong connectivity guarantee an Eulerian circuit that visits every $n$-digit password exactly once in a minimum-length superstring.

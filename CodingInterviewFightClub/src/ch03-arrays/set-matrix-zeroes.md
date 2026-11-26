@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given an `m × n` matrix, set entire **rows and columns** containing a `0` to zeroes — in place, **O(1) extra space**.
+Given an $m \times n$ integer matrix, if any element is `0`, set its entire row and column to `0` in place using $O(1)$ auxiliary space.
 
-- Constraints: $1 \le m, n \le 200$; values fit in `Int`.
+- Constraints: $1 \le m, n \le 200$; element values fit in 32-bit signed integers.
 
 ## Examples
 
@@ -16,24 +16,59 @@ Input:  matrix = [[1,1,1],[1,0,1],[1,1,1]]
 Output: [[1,0,1],[0,0,0],[1,0,1]]
 ```
 
-## Intuition — use the first row and first column as the "which rows/cols to zero" memo
+<figure>
+<img src="../figures/ch03_set_matrix_zeroes.svg" alt="Set Matrix Zeroes diagram"/>
+</figure>
 
-The naive approach needs two sets (rows, cols) → O(m + n) space. The O(1) trick: **the matrix itself is the memo**. The first row can record "column j must be zeroed" and the first column "row i must be zeroed":
+## Intuition: Reusing the First Row and Column as In-Place Markers
 
-1. **Snapshot the first row/col** — do they *originally* contain a 0? (They'll be overwritten as markers, so the flags must be saved first.)
-2. **Mark** — for every `matrix[i][j] == 0` with `i, j ≥ 1`, set `matrix[i][0] = 0` (row i is doomed) and `matrix[0][j] = 0` (column j is doomed).
-3. **Zero out** — for `i, j ≥ 1`, if either marker is 0, zero the cell.
-4. **Restore** — using the saved flags, zero the first row / first column if needed.
+Zeroing rows and columns eagerly during a single scan fails because newly written zeroes are indistinguishable from original zeroes, triggering a chain reaction that clears unrelated rows and columns. Recording the coordinates of original zeroes in two external boolean arrays or hash sets resolves that hazard in $O(m \cdot n)$ time, but consumes $O(m + n)$ auxiliary memory and violates the $O(1)$ space constraint. Substituting a sentinel value (such as `-1`) is also invalid because `matrix[i][j]` may span the entire 32-bit signed integer range.
 
-**Why skip the first row/col during marking?** They're the marker lanes — overwriting them while scanning would corrupt the memo. The two saved booleans (`firstRowHasZero`, `firstColHasZero`) are the only extra state, restoring what the lanes sacrificed.
+To achieve $O(1)$ auxiliary space without sentinel collisions, the algorithm repurposes the matrix's own boundary as the two indicator vectors: row `0` (`matrix[0][1..n-1]`) stores whether each column $j$ must be zeroed, and column `0` (`matrix[1..m-1][0]`) stores whether each row $i$ must be zeroed. Because row `0` and column `0` intersect at the corner cell `matrix[0][0]` and also hold original input values that must not be lost when markers are written, their original zero status is captured beforehand in two boolean flags (`firstRowHasZero` and `firstColHasZero`).
 
-**Why is this O(1) space and not "cheating"?** The matrix has O(mn) cells; reusing the boundary as bookkeeping is the same trick as [1.16](../ch01-binary-search/search-in-rotated-sorted-array-ii.md)'s in-place flags and [3.10](product-of-array-except-self.md)'s answer-as-memo.
+<figure>
+<img src="../figures/ch03_set_matrix_zeroes_lanes.svg" alt="Set Matrix Zeroes first-row and first-column marker lanes diagram"/>
+</figure>
 
-## Approach 1 — Row/col sets (O(m + n) space)
+The procedure executes in four distinct phases:
 
-Collect the doomed rows/cols in two sets, then zero: correct, but violates the constraint.
+1. **Snapshot the boundary.** Scan the first row and first column to determine whether either originally contains a `0`, storing the results in `firstRowHasZero` and `firstColHasZero`. Because subsequent marking overwrites cells in these lanes, their original zero status must be preserved first.
+2. **Mark interior zeroes.** Iterate over all interior cells with $i \ge 1$ and $j \ge 1$. Whenever `matrix[i][j] == 0`, set `matrix[i][0] = 0` to flag row $i$ and `matrix[0][j] = 0` to flag column $j$.
+3. **Zero interior cells.** Iterate again over all $i \ge 1$ and $j \ge 1$. If either `matrix[i][0] == 0` or `matrix[0][j] == 0`, set `matrix[i][j] = 0`.
+4. **Apply boundary flags.** If `firstRowHasZero` is true, zero the entire first row; if `firstColHasZero` is true, zero the entire first column.
 
-## Approach 2 — First-row/col markers (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Repurposing row <code>0</code> and column <code>0</code> as in-place indicator lanes encodes all $m + n$ row and column zero flags inside the matrix itself, while two scalar booleans (<code>firstRowHasZero</code> and <code>firstColHasZero</code>) resolve the overlap at corner <code>(0, 0)</code> and isolate boundary cleanup until after all interior cells are processed.
+
+</div>
+
+**Space complexity accounting.** Because the input matrix already occupies $O(m \cdot n)$ memory and is permitted to be mutated in place, repurposing its first row and column as indicator vectors introduces no asymptotic memory overhead. This in-place state-encoding discipline parallels the techniques used in [1.16](../ch01-binary-search/search-in-rotated-sorted-array-ii.md) and the output-array reuse in [3.10](product-of-array-except-self.md).
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Both the marking pass and the interior-zeroing pass must start at <code>i = 1</code> and <code>j = 1</code>. Clearing row <code>0</code> or column <code>0</code> before Phase 3 destroys the column and row markers before interior cells can read them. On a single-row ($m = 1$) or single-column ($n = 1$) matrix, the interior loops are empty and Phase 4 alone zeroes the entire vector whenever a zero is present.
+
+</div>
+
+Tracing the four phases on `matrix = [[1, 1, 1], [1, 0, 1], [1, 1, 1]]` shows how marker propagation remains isolated from the original boundary state:
+
+| Phase | Action | `firstRowHasZero` | `firstColHasZero` | Matrix State |
+| :---: | :--- | :---: | :---: | :--- |
+| `1` | snapshot row `0` and col `0` | `false` | `false` | `[[1,1,1], [1,0,1], [1,1,1]]` |
+| `2` | mark interior zero at `(1, 1)` | `false` | `false` | `[[1,0,1], [0,0,1], [1,1,1]]` |
+| `3` | zero interior cells via markers | `false` | `false` | `[[1,0,1], [0,0,0], [1,0,1]]` |
+| `4` | apply boundary flags (both false) | `false` | `false` | `[[1,0,1], [0,0,0], [1,0,1]]` |
+
+Every zero in the final matrix arises from either an interior marker or an original boundary zero, with no cross-contamination between phases.
+
+## Approach 1: Row and Column Sets ($O(m + n)$ Space)
+
+Collecting the indices of rows and columns containing `0` in two auxiliary sets and then zeroing matching cells in a second pass is straightforward and runs in $O(m \cdot n)$ time, but the $O(m + n)$ auxiliary storage violates the constant-space constraint.
+
+## Approach 2: First-Row and First-Column Markers (Reference Implementation, Optimal)
 
 ```kotlin
 class SetMatrixZeroes {
@@ -182,7 +217,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `matrix = [[1,1,1],[1,0,1],[1,1,1]]`.
 
@@ -200,24 +235,24 @@ restore: both flags false -> nothing.
 matrix = [[1,0,1],[0,0,0],[1,0,1]] ✓
 ```
 
-The marker lanes in action: the single interior 0 at `(1,1)` paints `matrix[1][0]` and `matrix[0][1]`, and the second pass spreads those marks across row 1 and column 1 — without the `firstRow/firstCol` snapshot, the lane's own zeros (which are *marks*, not data) would be misread. The snapshot is the correctness hinge.
+During the marking phase, the single interior `0` at `(1, 1)` writes markers into `matrix[1][0]` and `matrix[0][1]`. The subsequent zeroing pass propagates those marks across row `1` and column `1`. Without the initial `firstRowHasZero` and `firstColHasZero` snapshot, the marker zeroes written into row `0` and column `0` would be indistinguishable from original data zeroes, causing the entire first row and first column to be cleared erroneously.
 
 ## Complexity
 
-**Time.** Three passes:
+**Time.** The boundary snapshot takes $O(m + n)$ time, and the marking and zeroing passes each inspect all $(m - 1)(n - 1)$ interior cells:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** Two booleans:
+**Space.** Only two boolean flags and loop indices are allocated:
 
 $$
 S(m, n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Transpose / Rotate Image** ([3.6](rotate-image.md)) — more in-place matrix surgery; the same "use the structure as the memo" discipline.
-- **Set Matrix Zeroes (O(m+n) sets)** — the simpler first answer: two sets, zero rows/cols; the O(1) upgrade is this page's marker trick.
-- **Interview follow-up:** "Why must the first row/col flags be saved before marking?" The marking pass *writes* into the first row/col — after that, `matrix[0][j]` no longer tells you whether column j was originally doomed. The saved booleans are the original truth, restored at the end.
+- **Rotate Image** ([3.6](rotate-image.md)): another in-place matrix transformation that avoids auxiliary buffers through structural decomposition.
+- **Set Matrix Zeroes ($O(m + n)$ Sets):** the baseline two-set formulation provides a clear correctness reference before optimizing auxiliary storage down to $O(1)$ via boundary markers.
+- **Interview follow-up:** "Why must the first-row and first-column flags be recorded before the marking pass?" The marking pass mutates `matrix[0][j]` and `matrix[i][0]` whenever an interior zero is encountered. Once overwritten, those cells no longer distinguish between an original zero in the first row or column and a marker propagated from the interior; the two saved booleans preserve that original ground truth for the final cleanup phase.

@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a weighted graph (edges may be **negative**) and a `source`, find shortest distances to all vertices — or detect a **negative-weight cycle**.
+Given a weighted directed graph whose edges may carry **negative** weights, along with a `source` vertex, compute the shortest-path distances to all vertices or detect the presence of a **negative-weight cycle**.
 
-- Constraints: small-to-medium graphs; weights fit in `Int`.
+- Constraints: small-to-medium graphs; edge weights fit within 32-bit signed integers (`Int`).
 
 ## Examples
 
@@ -16,25 +16,59 @@ vertices = 4, edges = [(0,1,4), (0,2,5), (1,2,-3), (2,3,4), (3,1,-6)], source = 
 Output: a negative cycle exists (1 -> 2 -> 3 -> 1 = -3 + 4 - 6 = -5)
 ```
 
-## Intuition — relax every edge V-1 times; then one more pass catches negative cycles
+<figure>
+<img src="../figures/ch17_bellman_ford.svg" alt="Bellman-Ford diagram"/>
+</figure>
 
-Dijkstra ([6.5](../ch06-graphs/cheapest-flights-with-k-stops.md)) fails with negative edges — a "shorter later" path can invalidate settled nodes. **Bellman-Ford** takes the other route: no priority queue, just **V-1 full passes of relaxation**:
+## Intuition: $V-1$ Relaxation Passes and Cycle Detection
+
+### Why the Baseline Fails
+
+Dijkstra's algorithm ([6.5](../ch06-graphs/cheapest-flights-with-k-stops.md)) settles each popped vertex permanently under the assumption that extending a longer path can never produce a smaller total distance. A single negative-weight edge breaks that monotonicity invariant: an unsettled path can later drop below a previously settled vertex's distance, causing Dijkstra's algorithm to output incorrect distances or re-enter vertices exponentially many times if re-relaxation is permitted.
+
+### The Structural Invariant
+
+**Bellman-Ford** abandons greedy vertex settlement and instead relaxes every edge in the graph across **$V - 1$ full passes**:
 
 $$
-\text{if } dist[u] + w < dist[v] \text{ then } dist[v] = dist[u] + w
+\text{if } dist[u] \neq \infty \text{ and } dist[u] + w < dist[v] \text{ then } dist[v] \leftarrow dist[u] + w
 $$
 
-**Why V-1 passes?** Any simple path has at most `V - 1` edges. After the k-th pass, every vertex's distance is correct for paths of length ≤ k (induction: the k-th pass fixes all vertices whose shortest path uses exactly k edges). After V-1 passes, all shortest paths are found — for graphs *without* negative cycles.
+By induction on the pass index $k$, after pass $k$, `dist[v]` is bounded above by the weight of the shortest path from `source` to $v$ using at most $k$ edges. Because every simple path in a $V$-vertex graph contains at most $V - 1$ edges, all shortest-path distances converge by the end of pass $V - 1$ whenever no reachable negative-weight cycle exists.
 
-**The V-th pass is the cycle detector:** in a graph with a negative cycle, distances can keep improving forever. One extra pass that still finds a relaxation ⟹ a negative cycle exists — because with no negative cycle, V-1 passes would have converged.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**`Int.MAX_VALUE` guards:** relaxing from an unreachable `u` (`dist[u] == MAX_VALUE`) would overflow — the `dist[u] != Int.MAX_VALUE` check is mandatory hygiene.
+If no negative-weight cycle is reachable from `source`, every shortest path is simple and uses at most $V - 1$ edges, so $V - 1$ passes of global edge relaxation guarantee exact convergence. Any edge that still relaxes on the $V$-th pass proves the existence of a reachable negative-weight cycle.
 
-## Approach 1 — Dijkstra (fails with negatives)
+</div>
 
-The [6.5](../ch06-graphs/cheapest-flights-with-k-stops.md) engine assumes non-negative weights; settled nodes can't be improved.
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-## Approach 2 — V-1 relaxations + cycle check (the repo's version, optimal)
+Always guard every relaxation with `dist[u] != Int.MAX_VALUE`. Evaluating `Int.MAX_VALUE + w` for positive `w` overflows 32-bit signed integers into large negative values, producing phantom relaxations from unreachable vertices.
+
+</div>
+
+### Intermediate State Progression (`V = 4`, `source = 0`)
+
+| Pass | `dist[0]` | `dist[1]` | `dist[2]` | `dist[3]` | Key Relaxations |
+|------|-----------|-----------|-----------|-----------|-----------------|
+| Init | `0` | `INF` | `INF` | `INF` | `dist[0] = 0` |
+| Pass 1 | `0` | `-1` | `1` | `5` | `0->1 (4)`, `1->2 (1)`, `2->3 (5)`, `3->1 (-1)` |
+| Pass 2 | `0` | `-6` | `-4` | `0` | `1->2 (-4)`, `2->3 (0)`, `3->1 (-6)` |
+| Pass 3 (`V-1`) | `0` | `-11` | `-9` | `-5` | `1->2 (-9)`, `2->3 (-5)`, `3->1 (-11)` |
+| Pass 4 (`V`) | `0` | `-11` | `-14` | `-5` | `1->2` still improves (`-14 < -9`) -> negative cycle detected |
+
+<figure>
+<img src="../figures/ch17_bellman_ford_trace.svg" alt="Bellman-Ford pass-by-pass relaxation and negative-cycle detection trace"/>
+</figure>
+
+## Approach 1: Dijkstra's Algorithm (Invalid with Negative Weights)
+
+The priority-queue traversal in [Section 6.5](../ch06-graphs/cheapest-flights-with-k-stops.md) relies on non-negative edge weights so that settled vertices cannot be improved later. Negative edges violate this invariant.
+
+## Approach 2: $V-1$ Relaxations with Cycle Check (Optimal)
 
 ```kotlin
 object BellmanFordAlgorithm {
@@ -175,9 +209,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the repo's example — `vertices = 4`, edges `(0,1,4), (0,2,5), (1,2,-3), (2,3,4), (3,1,-6)`, source 0.
+**Input:** `vertices = 4`, edges `(0,1,4), (0,2,5), (1,2,-3), (2,3,4), (3,1,-6)`, `source = 0`.
 
 ```
 dist = [0, INF, INF, INF]
@@ -193,11 +227,11 @@ pass 4 (the check): (1,2,-3): -11-3=-14 < -9 -> STILL IMPROVING.
 Result: negative cycle detected ✓   (cycle 1->2->3->1 sums to -3+4-6 = -5 < 0)
 ```
 
-The four passes tell the story: distances keep decreasing through pass 3 *and* pass 4 — the signature of a negative cycle, where no number of relaxations can converge. Without the cycle, pass 4 would find nothing to improve (the V-1 bound).
+Across the four passes, distances continue decreasing through both pass 3 and pass 4. This ongoing reduction identifies a negative-weight cycle, where relaxation never converges. In the absence of such a cycle, pass 4 would yield no further improvements because all simple shortest paths are bounded by $V-1$ edges.
 
 ## Complexity
 
-**Time.** V passes × E edges:
+**Time.** $V$ passes over $E$ edges:
 
 $$
 T(V, E) = O(V \cdot E)
@@ -209,8 +243,8 @@ $$
 S(V) = O(V)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Floyd-Warshall** (`graph/dp/FloydWarshallAlgorithm.kt`) — all-pairs shortest paths: the same relaxation idea over a matrix, O(V³).
-- **Cheapest Flights With K Stops** ([6.5](../ch06-graphs/cheapest-flights-with-k-stops.md)) — a *bounded* version of Bellman-Ford (k+1 relaxations) — the "exactly K legs" flavor.
-- **Interview follow-up:** "Why does the extra pass catch negative cycles?" After V-1 passes every *simple* shortest path is settled — paths longer than V-1 edges necessarily repeat a vertex. A V-th-pass improvement can only come from a repeated vertex cycle, and that cycle must have negative total weight (else relaxing around it couldn't improve). Detecting "still improving" ⟺ negative cycle.
+- **Floyd-Warshall** (`graph/dp/FloydWarshallAlgorithm.kt`): All-pairs shortest paths applying the relaxation principle over an adjacency matrix in $O(V^3)$ time.
+- **Cheapest Flights With K Stops** ([6.5](../ch06-graphs/cheapest-flights-with-k-stops.md)): A bounded variant of Bellman-Ford performing $k+1$ relaxation passes to restrict paths to at most $k$ intermediate stops.
+- **Follow-up question:** *Why does the extra pass detect negative cycles?* After $V-1$ passes, every simple shortest path is finalized, since any path with more than $V-1$ edges must repeat a vertex. An improvement on the $V$-th pass therefore implies a walk containing a cycle whose net weight is negative; a non-negative cycle could not reduce the distance. Thus, an improvement on the $V$-th pass occurs if and only if a reachable negative-weight cycle exists.

@@ -1,13 +1,13 @@
 # 5.16 Delete Node In A BST
 
 > **Source:** [`src/main/kotlin/tree/bst/DeleteNodeinABST.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/bst/DeleteNodeinABST.kt)
-> **Pattern:** BST search + successor splice · **Core page**
+> **Pattern:** BST search and successor splice · **Core page**
 
 ## The Problem
 
-Delete `key` from a BST, keeping it a valid BST.
+Given the root of a binary search tree (BST) and a target integer `key`, delete the node with value `key` from the tree and return the root of the resulting valid BST. If `key` is not present, return the tree unchanged.
 
-- Constraints: n ≤ 10⁴.
+- Constraints: $0 \le n \le 10^4$.
 
 ## Examples
 
@@ -16,13 +16,45 @@ Input:  root = [5,3,6,2,4,null,7], key = 3
 Output: [5,4,6,2,null,null,7]   (successor 4 takes 3's place)
 ```
 
-## Intuition — search; then handle 0, 1, or 2 children
+<figure>
+<img src="../figures/ch05_delete_node_in_a_bst.svg" alt="Delete Node In A BST diagram"/>
+</figure>
 
-The BST search recurses left/right. At the target:
+## Intuition: Search and Handle 0, 1, or 2 Children
 
-- **0 children** → return null (the parent drops it);
-- **1 child** → return the child (it replaces the node);
-- **2 children** → replace the value with the **inorder successor** (the min of the right subtree), then delete that successor from the right subtree.
+A naive deletion strategy collects all remaining $n - 1$ keys through an inorder traversal and constructs a fresh binary search tree from scratch. Although this guarantees valid ordering, it traverses every node regardless of tree balance and requires $\Theta(n)$ time and $\Theta(n)$ auxiliary memory even when the target sits near the root. A second naive attempt that promotes one child arbitrarily and re-inserts the orphaned subtree can degrade tree height and still visits the entire relocated subtree.
+
+A binary search tree satisfies the strict ordering invariant $\max(\text{left}(u)) < u.\text{val} < \min(\text{right}(u))$ at every node $u$. Locating `key` therefore follows a single root-to-leaf path of length at most $h$, descending left when `key < root.val` and right when `key > root.val`. Once the target node is reached, three structural cases arise:
+
+- **0 children (leaf):** return `null` so the parent detaches the node.
+- **1 child:** return the non-null child so it replaces the deleted node in the parent link.
+- **2 children:** overwrite the target value with its **inorder successor** $s = \min(\text{right}(u))$, then recursively delete $s$ from the right subtree.
+
+Because $s$ is the minimum key in `u.right`, it satisfies $\max(\text{left}(u)) < s < x$ for every remaining key $x$ in `u.right`. Deleting $s$ from the right subtree reduces strictly to the 0-child or 1-child case because the minimum node of any BST has an empty left child.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Returning the updated subtree root from every recursive call `deleteNode(node, key)` eliminates parent pointers and unifies all three structural cases. In the 2-child case, replacing `node.val` with the inorder successor $s = \min(\text{right}(\text{node}))$ and invoking `deleteNode(node.right, s)` preserves the global BST invariant while bounding total work to $O(h)$ along a single root-to-leaf path.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Deleting the root of the entire tree changes the top-level reference whenever the root has zero or one child, so callers must retain the return value of `deleteNode(root, key)`. If `key` is absent from the tree, the search reaches `null` and returns `null` without mutating ancestor links; omitting the reassignment `root.left = deleteNode(root.left, key)` or `root.right = deleteNode(root.right, key)` prevents child detachment in the 0-child and 1-child cases.
+
+</div>
+
+The table below traces `root = [5,3,6,2,4,null,7]` with `key = 3`:
+
+| Step | Active Call | Comparison / Case | Action Taken | Return Value |
+| --- | --- | --- | --- | --- |
+| 1 | `deleteNode(5, 3)` | `3 < 5` | Descend left into node `3` | Pending `5.left` |
+| 2 | `deleteNode(3, 3)` | `3 == 3`, two children (`2`, `4`) | Compute `minValue(4) = 4`, overwrite node value `3 -> 4` | Pending `4.right` |
+| 3 | `deleteNode(4, 4)` | `4 == 4`, `left == null` | Detach leaf by returning `right` (`null`) | `null` |
+| 4 | Unwind at node `4` | Reattach `right = null` | Subtree rooted at `4` has `left = 2`, `right = null` | Node `4` |
+| 5 | Unwind at node `5` | Reattach `left = 4` | Tree becomes `[5,4,6,2,null,null,7]` | Node `5` |
 
 ```kotlin
 fun deleteNode(root: TreeNode?, key: Int): TreeNode? = when {
@@ -41,11 +73,9 @@ fun deleteNode(root: TreeNode?, key: Int): TreeNode? = when {
 }
 ```
 
-**Why the successor and not just any replacement?** The successor (smallest in the right subtree) is > every left value and < every right value — the only safe swap. Deleting it from the right subtree recurses into the 0/1-child case.
+**Why recursion governs the design.** Each recursive call returns the updated root of its subtree, and the caller assigns that return value back to `left` or `right`. This follows the [5.0](pattern-primer.md) "return the new root" contract without requiring explicit parent pointers.
 
-**Why is recursion the whole design?** Each branch returns the (possibly new) subtree root; the parent's `left`/`right` assignment re-links — the [5.0](pattern-primer.md) "return the new root" contract.
-
-## Approach 1 — Search + successor splice (the repo's version, optimal)
+## Approach 1: Search and Successor Splice (Optimal)
 
 ```kotlin
 class DeleteNodeinABST {
@@ -169,46 +199,114 @@ def delete_node(root: Optional["TreeNode"], key: int) -> Optional["TreeNode"]:
 ```
 
 ```rust
-impl Solution {
-    /// @param root BST root
-    /// @param key  value to delete
-    /// @return     new root
-    pub fn delete_node(root: Option<Rc<RefCell<TreeNode>>>, key: i32) -> Option<Rc<RefCell<TreeNode>>> {
-        fn min_value(mut node: Rc<RefCell<TreeNode>>) -> i32 {
-            while node.borrow().left.is_some() {
-                let left = node.borrow().left.clone().unwrap();
-                node = left;
-            }
-            node.borrow().val
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+pub struct Node {
+    pub val: i32,
+    pub left: Option<NodeIndex>,
+    pub right: Option<NodeIndex>,
+}
+
+pub struct TreeArena {
+    pub nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    /// Deletes `key` from the BST rooted at `root` and returns the new subtree root.
+    pub fn delete_node(&mut self, root: Option<NodeIndex>, key: i32) -> Option<NodeIndex> {
+        let idx = root?;
+        let (val, left, right) = (
+            self.nodes[idx].val,
+            self.nodes[idx].left,
+            self.nodes[idx].right,
+        );
+
+        if key < val {
+            self.nodes[idx].left = self.delete_node(left, key);
+            return Some(idx);
+        }
+        if key > val {
+            self.nodes[idx].right = self.delete_node(right, key);
+            return Some(idx);
         }
 
-        let root = match root {
-            None => return None,
-            Some(r) => r,
+        if left.is_none() {
+            return right;
+        }
+        let Some(right_idx) = right else {
+            return left;
         };
 
-        if key < root.borrow().val {
-            let left = root.borrow().left.clone();
-            root.borrow_mut().left = Self::delete_node(left, key);
-        } else if key > root.borrow().val {
-            let right = root.borrow().right.clone();
-            root.borrow_mut().right = Self::delete_node(right, key);
-        } else if root.borrow().left.is_none() {
-            return root.borrow().right.clone();
-        } else if root.borrow().right.is_none() {
-            return root.borrow().left.clone();
-        } else {
-            let v = min_value(root.borrow().right.clone().unwrap());
-            let right = root.borrow().right.clone();
-            root.borrow_mut().val = v;
-            root.borrow_mut().right = Self::delete_node(right, v);
+        let successor = self.min_value(right_idx);
+        self.nodes[idx].val = successor;
+        self.nodes[idx].right = self.delete_node(Some(right_idx), successor);
+        Some(idx)
+    }
+
+    fn min_value(&self, mut idx: NodeIndex) -> i32 {
+        while let Some(left) = self.nodes[idx].left {
+            idx = left;
         }
-        Some(root)
+        self.nodes[idx].val
     }
 }
 ```
 
-## Dry run
+```rust
+// LeetCode Rust Signature
+use std::cell::RefCell;
+use std::rc::Rc;
+
+impl Solution {
+    /// @param root BST root
+    /// @param key  value to delete
+    /// @return     new root
+    pub fn delete_node(
+        root: Option<Rc<RefCell<TreeNode>>>,
+        key: i32,
+    ) -> Option<Rc<RefCell<TreeNode>>> {
+        fn min_value(mut node: Rc<RefCell<TreeNode>>) -> i32 {
+            loop {
+                let next = node.borrow().left.clone();
+                match next {
+                    Some(left) => node = left,
+                    None => return node.borrow().val,
+                }
+            }
+        }
+
+        let node = root?;
+        let (val, left, right) = {
+            let borrowed = node.borrow();
+            (borrowed.val, borrowed.left.clone(), borrowed.right.clone())
+        };
+
+        if key < val {
+            node.borrow_mut().left = Self::delete_node(left, key);
+            return Some(node);
+        }
+        if key > val {
+            node.borrow_mut().right = Self::delete_node(right, key);
+            return Some(node);
+        }
+
+        if left.is_none() {
+            return right;
+        }
+        let Some(right_node) = right else {
+            return left;
+        };
+
+        let successor = min_value(right_node.clone());
+        node.borrow_mut().val = successor;
+        node.borrow_mut().right = Self::delete_node(Some(right_node), successor);
+        Some(node)
+    }
+}
+```
+
+## Dry Run
 
 **Input:** `root = [5,3,6,2,4,null,7]`, `key = 3`.
 
@@ -223,24 +321,24 @@ left = 4-node.  return 5-node.
 Output: [5,4,6,2,null,null,7] ✓
 ```
 
-The successor (4) moves up into 3's place; the original 4 node (a leaf) is deleted by the recursive call. A leaf deletion returns null; a one-child deletion returns the child — both propagate up through the `left`/`right =` assignments.
+The successor (4) replaces the value 3 in place, and the original node containing 4 (a leaf) is removed by the recursive call. A leaf deletion returns `null`, and a single-child deletion returns that child; both propagate upward through the parent `left` and `right` link assignments.
 
 ## Complexity
 
-**Time.** Height-bound search + successor walk:
+**Time.** The search and successor descent each follow a single root-to-leaf path bounded by the tree height $h$:
 
 $$
 T(n) = O(h)
 $$
 
-**Space.** Recursion:
+**Space.** The recursion call stack grows with the tree height $h$:
 
 $$
 S(n) = O(h)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Insert Into A BST** — the simpler insert twin.
-- **Validate BST / Recover BST** ([5.11](recover-binary-search-tree.md)) — the BST-property family.
-- **Interview follow-up:** "Why the successor instead of the predecessor?" Both work — the successor (right-subtree min) is > all left values and ≤ all right values. The choice is arbitrary; the two-child case *must* replace with one of them to preserve the BST property, and the recursive delete keeps the structure intact.
+- **Insert Into A BST:** the simpler insertion counterpart that follows the same recursive root-return contract.
+- **Validate BST and Recover BST** ([5.11](recover-binary-search-tree.md)): related problems centered on enforcing the BST ordering invariant.
+- **Interview follow-up:** "Why use the inorder successor rather than the inorder predecessor?" Both choices are valid. The successor (minimum of the right subtree) and the predecessor (maximum of the left subtree) each satisfy the ordering bounds relative to both subtrees. The two-child case requires replacing the target with one of these two boundary values, and the recursive deletion removes the duplicate while preserving the BST structure.

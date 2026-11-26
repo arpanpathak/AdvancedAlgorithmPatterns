@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" width="800" height="420" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Generate Parentheses: Catalan Balance-Barrier Pruning Tree">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #1B1F27; }
+    .paper { fill: #FFFFFF; }
+    .frame { fill: #FFFFFF; stroke: #DCE0E7; stroke-width: 1.2; }
+    .card { fill: #FFFFFF; }
+    .hair { stroke: #DCE0E7; stroke-width: 1.2; fill: none; }
+    .muted { fill: #566070; }
+    .ink { fill: #1B1F27; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #566070; }
+    .c-blue { fill: #E6EFFD; }
+    .m-blue { fill: #C7DBFA; }
+    .a-blue { fill: #1A5FC4; }
+    .t-blue { fill: #1A5FC4; }
+    .w-blue { stroke: #1A5FC4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #1A5FC4; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #1A5FC4; stroke-width: 1.4; }
+    .c-green { fill: #E2F4E7; }
+    .m-green { fill: #BEE5C9; }
+    .a-green { fill: #1B7A3A; }
+    .t-green { fill: #1B7A3A; }
+    .w-green { stroke: #1B7A3A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #1B7A3A; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #1B7A3A; stroke-width: 1.4; }
+    .c-amber { fill: #FFF1D9; }
+    .m-amber { fill: #FFDDA1; }
+    .a-amber { fill: #9A5600; }
+    .t-amber { fill: #9A5600; }
+    .w-amber { stroke: #9A5600; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #9A5600; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #9A5600; stroke-width: 1.4; }
+    .c-red { fill: #FDE8E4; }
+    .m-red { fill: #F8C8BF; }
+    .a-red { fill: #BF3620; }
+    .t-red { fill: #BF3620; }
+    .w-red { stroke: #BF3620; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #BF3620; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #BF3620; stroke-width: 1.4; }
+    .c-purple { fill: #EFE9FC; }
+    .m-purple { fill: #D9CDF8; }
+    .a-purple { fill: #6240C4; }
+    .t-purple { fill: #6240C4; }
+    .w-purple { stroke: #6240C4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #6240C4; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #6240C4; stroke-width: 1.4; }
+    .c-teal { fill: #DDF3F1; }
+    .m-teal { fill: #B3E3DE; }
+    .a-teal { fill: #0E7168; }
+    .t-teal { fill: #0E7168; }
+    .w-teal { stroke: #0E7168; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #0E7168; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #0E7168; stroke-width: 1.4; }
+    .c-gray { fill: #EEF0F4; }
+    .m-gray { fill: #D9DDE5; }
+    .a-gray { fill: #566070; }
+    .t-gray { fill: #566070; }
+    .w-gray { stroke: #566070; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #566070; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #566070; stroke-width: 1.4; }
+    .c-wire { fill: #EEF0F4; }
+    .m-wire { fill: #D9DDE5; }
+    .a-wire { fill: #5B6676; }
+    .t-wire { fill: #5B6676; }
+    .w-wire { stroke: #5B6676; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #5B6676; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #5B6676; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="418" rx="12" />
+  <text class="title" x="28" y="34">Generate Parentheses: Catalan Balance-Barrier Pruning Tree</text>
+  <text class="sub" x="28" y="54">Enforcing open &gt; 0 and close &gt; open eliminates every unbalanced prefix before recursion</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="92">Prefix-Balance State Space for n = 2  (State = open_rem, close_rem)</text>
+  <line x1="390.0" y1="156.0" x2="256.4" y2="180.8" class="w-teal" stroke-width="1.8" />
+  <polygon points="250.0,182.0 257.7,176.9 256.0,180.9 259.0,184.0" class="a-teal" />
+  <text class="small t-teal" x="310" y="171" text-anchor="end">open &gt; 0</text>
+  <line x1="390.0" y1="156.0" x2="553.6" y2="181.0" class="w-red" stroke-width="1.8" stroke-dasharray="5 4" />
+  <polygon points="560.0,182.0 551.1,184.2 554.0,181.1 552.1,177.2" class="a-red" />
+  <text class="small t-red" x="485" y="171" text-anchor="start">close &lt;= open</text>
+  <line x1="250.0" y1="224.0" x2="146.3" y2="248.5" class="w-teal" stroke-width="1.8" />
+  <polygon points="140.0,250.0 147.5,244.6 146.0,248.6 149.1,251.5" class="a-teal" />
+  <text class="small t-teal" x="185" y="239" text-anchor="end">+ '('</text>
+  <line x1="250.0" y1="224.0" x2="343.7" y2="248.4" class="w-teal" stroke-width="1.8" />
+  <polygon points="350.0,250.0 340.9,251.3 344.1,248.5 342.7,244.4" class="a-teal" />
+  <text class="small t-teal" x="310" y="239" text-anchor="start">+ ')'</text>
+  <line x1="140.0" y1="292.0" x2="140.0" y2="309.5" class="w-green" stroke-width="1.8" />
+  <polygon points="140.0,316.0 136.4,307.5 140.0,309.9 143.6,307.5" class="a-green" />
+  <text class="small t-green" x="150" y="306" text-anchor="start">+ ')' + ')'</text>
+  <line x1="350.0" y1="292.0" x2="315.6" y2="312.7" class="w-green" stroke-width="1.8" />
+  <polygon points="310.0,316.0 315.5,308.6 315.2,312.9 319.1,314.7" class="a-green" />
+  <text class="small t-green" x="320" y="306" text-anchor="end">+ '(' + ')'</text>
+  <line x1="350.0" y1="292.0" x2="473.6" y2="314.8" class="w-red" stroke-width="1.8" stroke-dasharray="5 4" />
+  <polygon points="480.0,316.0 471.0,318.0 474.0,314.9 472.3,310.9" class="a-red" />
+  <text class="small t-red" x="425" y="306" text-anchor="start">close &lt;= open</text>
+  <rect class="c-blue" x="333" y="114" width="114" height="42" rx="8" />
+  <text class="monob" x="390" y="132" text-anchor="middle">""</text>
+  <text class="small muted" x="390" y="148" text-anchor="middle">(2, 2)</text>
+  <rect class="c-teal" x="193" y="182" width="114" height="42" rx="8" />
+  <text class="monob" x="250" y="200" text-anchor="middle">"("</text>
+  <text class="small muted" x="250" y="216" text-anchor="middle">(1, 2)</text>
+  <rect class="c-red" x="503" y="182" width="114" height="42" rx="8" />
+  <text class="monob" x="560" y="200" text-anchor="middle">")"</text>
+  <text class="small muted" x="560" y="216" text-anchor="middle">PRUNED</text>
+  <rect class="c-teal" x="83" y="250" width="114" height="42" rx="8" />
+  <text class="monob" x="140" y="268" text-anchor="middle">"(("</text>
+  <text class="small muted" x="140" y="284" text-anchor="middle">(0, 2)</text>
+  <rect class="c-teal" x="293" y="250" width="114" height="42" rx="8" />
+  <text class="monob" x="350" y="268" text-anchor="middle">"()"</text>
+  <text class="small muted" x="350" y="284" text-anchor="middle">(1, 1)</text>
+  <rect class="c-green" x="83" y="316" width="114" height="42" rx="8" />
+  <text class="monob" x="140" y="334" text-anchor="middle">"(())"</text>
+  <text class="small muted" x="140" y="350" text-anchor="middle">(0, 0)</text>
+  <rect class="c-green" x="253" y="316" width="114" height="42" rx="8" />
+  <text class="monob" x="310" y="334" text-anchor="middle">"()()"</text>
+  <text class="small muted" x="310" y="350" text-anchor="middle">(0, 0)</text>
+  <rect class="c-red" x="423" y="316" width="114" height="42" rx="8" />
+  <text class="monob" x="480" y="334" text-anchor="middle">"())"</text>
+  <text class="small muted" x="480" y="350" text-anchor="middle">PRUNED</text>
+  <rect class="c-gray" x="568" y="246" width="204" height="104" rx="8" />
+  <text class="monob t-purple" x="582" y="270">Catalan Pruning</text>
+  <text class="small muted" x="582" y="294" font-size="11.6">4^n raw strings (n=8: 65,536)</text>
+  <text class="small muted" x="582" y="314" font-size="12.0">C_n valid paths (n=8: 1,430)</text>
+  <text class="small t-green" x="582" y="336" font-size="12.5">Zero invalid leaves visited</text>
+  <rect class="c-gray" x="28" y="368" width="744" height="36" rx="8" />
+  <text class="mono muted" x="44" y="391" font-size="12.5">Guard close &gt; open enforces placed_close &lt; placed_open at every prefix; red branches never recurse.</text>
+</svg>

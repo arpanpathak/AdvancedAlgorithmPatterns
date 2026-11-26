@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `tickets` (directed flights `[from, to]`), reconstruct an itinerary starting at `"JFK"` that uses **every ticket exactly once**. If multiple valid routes exist, return the **lexicographically smallest**.
+Given a list of directed flight `tickets` represented as `[from, to]` pairs, reconstruct a valid itinerary starting at `"JFK"` that traverses **every ticket exactly once**. When multiple valid itineraries exist, return the **lexicographically smallest** sequence of airport codes.
 
-- Constraints: tickets form a valid Eulerian path (guaranteed reachable).
+- Constraints: the given tickets are guaranteed to form at least one valid Eulerian path starting from `"JFK"`.
 
 ## Examples
 
@@ -19,23 +19,59 @@ Input:  tickets = [["JFK","SFO"],["JFK","ATL"],["SFO","ATL"],["ATL","JFK"],["ATL
 Output: ["JFK","ATL","JFK","SFO","ATL","SFO"]
 ```
 
-## Intuition — "use every edge once" is an **Eulerian path**; Hierholzer builds it by DFS with a *priority queue of destinations*
+<figure>
+<img src="../figures/ch17_reconstruct_itinerary.svg" alt="Reconstruct Itinerary diagram"/>
+</figure>
 
-Each flight is an edge; the itinerary is a walk using every edge exactly once. **Hierholzer's algorithm** finds it in one elegant DFS:
+## Intuition: Lexicographically Smallest Eulerian Path via Hierholzer's Algorithm
 
-1. Build `adj[airport] = min-heap of destinations` (a `PriorityQueue<String>` — the lexicographic requirement is met by always taking the smallest destination).
-2. `dfs(airport)`: while the airport has unused destinations, **poll the smallest** and recurse into it.
-3. **Add the airport to the *front* of the itinerary in post-order** (`addFirst`).
+### Why the Baseline Fails
 
-**Why post-order addFirst?** The naive greedy (always take the smallest edge) can dead-end early — e.g., `JFK → SFO` first at `["JFK","SFO"],["JFK","ATL"],...` would strand ATL. Hierholzer's fix: when DFS returns to a node with leftover edges, the *deferred* node is prepended — the post-order accumulation *is* the backtracking, built into the recursion instead of explicit.
+A greedy pre-order traversal that always takes the lexicographically smallest outgoing ticket fails on dead-end traps. Consider tickets `[["JFK","KUL"], ["JFK","NRT"], ["NRT","JFK"]]`: choosing `"KUL"` before `"NRT"` strands the traversal at `"KUL"` (out-degree 0) while leaving the `"JFK" -> "NRT" -> "JFK"` cycle unused. Fixing this with exhaustive backtracking over all ticket orderings degrades to factorial time on graphs with parallel edges and multiple cycles.
 
-**Why does the min-heap make it lexicographic?** Polling the smallest available destination at every step yields the lexicographically smallest Eulerian path — the greedy order plus the post-order correction is exactly the canonical solution.
+### The Structural Invariant
 
-## Approach 1 — Backtracking over unused tickets (exponential)
+Modeling each airport as a vertex and each ticket as a directed edge casts the problem as constructing a directed **Eulerian path** (a trail using every edge once). **Hierholzer's algorithm** resolves dead ends in a single depth-first traversal without backtracking by combining two invariants:
 
-Try every unused ticket at each step and backtrack on dead ends: correct, factorial on dense tickets.
+1. **Per-vertex min-heap ordering:** Store each airport's outgoing destinations in a min-heap (`PriorityQueue<String>`) and remove each ticket immediately when traversed, ensuring every edge is consumed once in lexicographical order.
+2. **Post-order prepending:** Record an airport at the *front* of `itinerary` (`addFirst`) only after all of its outgoing edges are exhausted.
 
-## Approach 2 — Hierholzer with a priority queue (the repo's version, optimal)
+Because a valid Eulerian path has at most one vertex whose out-degree is less than its in-degree (the true terminal airport), the first vertex to get stuck must be the final destination of the itinerary. Recording it at the tail (via post-order `addFirst`) and unwinding to ancestors that still hold unused tickets splices every side cycle directly ahead of the dead-end suffix.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Hierholzer's post-order deferral turns a potentially exponential backtracking search into an $O(E \log E)$ single-pass traversal: the unique dead-end branch is finalized first at the end of the itinerary, while all remaining cycles are spliced before it as the recursion unwinds.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Remove each outgoing edge from `adj[airport]` *before* recursing (`destinations.poll()`), and loop with `while` rather than `for`. Because the same airport can be revisited multiple times through cycles, iterating over a static list without mutating the heap causes infinite recursion or duplicate ticket usage.
+
+</div>
+
+### Intermediate State Progression (`[["JFK","KUL"], ["JFK","NRT"], ["NRT","JFK"]]`)
+
+| Step | DFS Action | `adj["JFK"]` | `adj["NRT"]` | `itinerary` (front-prepended) |
+|------|------------|--------------|--------------|-------------------------------|
+| 0 | Start `dfs("JFK")` | `["KUL", "NRT"]` | `["JFK"]` | `[]` |
+| 1 | Poll `"KUL"` -> `dfs("KUL")` | `["NRT"]` | `["JFK"]` | `[]` |
+| 2 | `"KUL"` has no outgoing edges -> `addFirst("KUL")` | `["NRT"]` | `["JFK"]` | `["KUL"]` |
+| 3 | Resume `"JFK"`: poll `"NRT"` -> `dfs("NRT")` | `[]` | `["JFK"]` | `["KUL"]` |
+| 4 | Poll `"JFK"` -> `dfs("JFK")` (empty -> `addFirst("JFK")`) | `[]` | `[]` | `["JFK", "KUL"]` |
+| 5 | Unwind `"NRT"` then root `"JFK"` -> `addFirst` | `[]` | `[]` | `["JFK", "NRT", "JFK", "KUL"]` |
+
+<figure>
+<img src="../figures/ch17_reconstruct_itinerary_trace.svg" alt="Reconstruct Itinerary Hierholzer post-order dead-end deferral trace"/>
+</figure>
+
+## Approach 1: Backtracking Over Unused Tickets (Exponential)
+
+Trying every unused outgoing ticket at each airport and backtracking upon reaching a dead end is correct, but its worst-case running time grows factorially on dense graphs with parallel tickets.
+
+## Approach 2: Hierholzer's Algorithm with Priority Queues (Optimal)
 
 ```kotlin
 import java.util.PriorityQueue
@@ -192,8 +228,8 @@ impl Solution {
 }
 ```
 
-> **Sources:** [`src/main/kotlin/graph/euler/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/graph/euler) — `circuit/FindEulerianCircuit.kt`, `circuit/path/ValidArrangementOfPairsRecursive.kt`, `circuit/CrackingTheSafe.kt`, `circuit/path/ReconstructItenary.kt` ([17.9](../ch17-advanced-graphs/reconstruct-itinerary.md) covers the itinerary star)
-> **Pattern:** variant gallery — Hierholzer's algorithm in three costumes
+> **Sources:** [`src/main/kotlin/graph/euler/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/graph/euler): `circuit/FindEulerianCircuit.kt`, `circuit/path/ValidArrangementOfPairsRecursive.kt`, `circuit/CrackingTheSafe.kt`, and `circuit/path/ReconstructItenary.kt` ([17.9](../ch17-advanced-graphs/reconstruct-itinerary.md) covers the primary itinerary problem).
+> **Pattern:** Variant gallery: Hierholzer's algorithm across three classical settings
 
 ### The family map
 
@@ -204,9 +240,9 @@ impl Solution {
 | `CrackingTheSafe.kt` | shortest superstring of all kⁿ passwords | de Bruijn graph: Hierholzer on `n-1`-length prefixes |
 | `ReconstructItenary.kt` | lexicographic itinerary | min-heap destinations ([17.9](../ch17-advanced-graphs/reconstruct-itinerary.md)) |
 
-### 1. `FindEulerianCircuit.kt` — the circuit version
+### 1. `FindEulerianCircuit.kt`: The Eulerian Circuit Variant
 
-The full Hierholzer with an explicit **"all edges used" verification** — the DFS alone can't prove Eulerian-ness; the leftover-edge check does:
+This implementation pairs Hierholzer's traversal with an explicit verification that every edge was consumed. Because DFS alone cannot distinguish a connected Eulerian graph from a disconnected graph with untouched components, the postcondition check confirms global edge coverage:
 
 ```kotlin
 class EulerianCircuit(private val graph: Map<Int, List<Int>>) {
@@ -246,11 +282,11 @@ class EulerianCircuit(private val graph: Map<Int, List<Int>>) {
 }
 ```
 
-**What's cool:** `hasEulerianCircuit()` is the *precondition* (all degrees even), `allEdgesUsed` is the *postcondition* (the DFS consumed everything), and the `circuit.reversed()` is the post-order inversion — the three-part correctness story [17.9](../ch17-advanced-graphs/reconstruct-itinerary.md) tells with prose, told here with checks.
+In this design, `hasEulerianCircuit()` enforces the degree precondition, `allEdgesUsed` validates the connectivity postcondition after DFS completes, and `circuit.reversed()` inverts the post-order vertex sequence into forward traversal order. Together, these three checks formalize the complete correctness argument for Eulerian circuits.
 
-### 2. `ValidArrangementOfPairsRecursive.kt` — finding the right start
+### 2. `ValidArrangementOfPairsRecursive.kt`: Selecting the Directed Start Vertex
 
-The Eulerian *path* (not circuit) needs a start node with `outDegree - inDegree == 1`; the degree map picks it, defaulting to any node:
+For a directed Eulerian *path* rather than a closed circuit, traversal must originate at the unique vertex whose degree balance satisfies $\text{outDegree}(v) - \text{inDegree}(v) = 1$ (or at any vertex with outgoing edges when all balances equal zero). A single pass over the pairs computes these balances:
 
 ```kotlin
 class ValidArrangementOfPairsRecursive {
@@ -285,11 +321,11 @@ class ValidArrangementOfPairsRecursive {
 }
 ```
 
-**What's cool:** the degree map is *one* pass (`+1` for out, `-1` for in); the start-node rule ("outdegree − indegree = 1") is a single `firstOrNull`; and the edges themselves — not just vertices — are the post-order output, so the path is returned as `[u,v]` pairs without reconstruction. The `withDefault { 0 }` makes every node's degree computable without `getOrDefault` noise.
+This variant computes degree imbalances in a single pass (`+1` for outgoing, `-1` for incoming) using `withDefault { 0 }` to avoid verbose default lookups, locates the start vertex via `firstOrNull`, and records directed edges `[u, v]` directly in post-order (which can then be reversed to yield the edge sequence without extra vertex-to-edge reconstruction).
 
-### 3. `CrackingTheSafe.kt` — the de Bruijn spin
+### 3. `CrackingTheSafe.kt`: De Bruijn Sequences via Hierholzer's Algorithm
 
-The shortest string containing every `n`-digit password over `k` digits is an Eulerian path in the de Bruijn graph whose nodes are `(n-1)`-length prefixes:
+Constructing the shortest string containing every $n$-digit password over an alphabet of $k$ digits reduces to finding an Eulerian path in the de Bruijn graph whose vertices are $(n-1)$-length prefixes and whose edges are $n$-digit passwords:
 
 ```kotlin
 class CrackingTheSafe {
@@ -319,7 +355,7 @@ class CrackingTheSafe {
 }
 ```
 
-**What's cool:** the `visited` set *is* the edge-set (each password is an edge from its `n-1` prefix); the post-order `result.append(digit)` is Hierholzer in miniature; and the trailing `+ "0".repeat(n-1)` closes the cyclic superstring — the classic de Bruijn construction that [17.9](../ch17-advanced-graphs/reconstruct-itinerary.md)'s "Eulerian path" chapter promises and this file delivers.
+In this construction, `visited` acts as the consumed-edge set because each $n$-digit password corresponds to a directed edge leaving its $(n-1)$-character prefix. Appending each digit in post-order implements Hierholzer's algorithm directly on the de Bruijn graph, and appending the initial `"0".repeat(n - 1)` prefix closes the cyclic superstring of optimal length $k^n + n - 1$.
 
 ### Dry run (cracking the safe)
 
@@ -336,7 +372,7 @@ The post-order appends build "00110..." and the final +"0" closes it.
 Output: "00110" (or "01100") — length k^n + n - 1 = 5, containing 00, 01, 10, 11 ✓
 ```
 
-Every `(n-1)`-prefix is a node; every password is an edge; the DFS never repeats an edge, and the post-order append + cycle-closing suffix produces the minimal superstring. This is the "why Eulerian paths matter beyond flight itineraries" answer.
+Each $(n-1)$-length prefix forms a vertex and each $n$-digit password forms a directed edge; the DFS traverses every edge once, and the post-order digit emission followed by the closing prefix yields a minimal de Bruijn superstring.
 
 
 ## Dry run
@@ -355,17 +391,17 @@ dfs(JFK): poll ATL (smallest).  dfs(ATL): poll JFK.  dfs(JFK): poll SFO.
 post-order: [SFO, ATL, SFO, JFK, ATL, JFK] -> reversed: [JFK, ATL, JFK, SFO, ATL, SFO] ✓
 ```
 
-The lexicographic trap is visible: the greedy "always smallest" would take `JFK→ATL` first, then `ATL→JFK`, then `JFK→SFO` — exactly the correct route, because the min-heap forces it. A naive `JFK→SFO` first would strand `ATL`; Hierholzer's post-order would still recover it, but the min-heap makes the lexicographic order automatic.
+The min-heap enforces lexicographical selection at every branch: from `JFK`, `ATL` is polled before `SFO`, followed by `ATL -> JFK -> SFO`. Even on inputs where the smallest outgoing edge leads into an early dead end, Hierholzer's post-order deferral places that dead-end branch at the tail of the itinerary while resuming remaining cycles at earlier vertices.
 
 ## Complexity
 
-**Time.** Each edge pushed and popped once:
+**Time.** Each of the $E$ directed edges is inserted into and extracted from a priority queue once:
 
 $$
 T(E) = O(E \log E)
 $$
 
-**Space.** The adjacency heaps + itinerary:
+**Space.** Storing the adjacency heaps, recursion stack, and resulting itinerary requires linear space in the graph size:
 
 $$
 S = O(V + E)
@@ -373,6 +409,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Find Eulerian Circuit / Valid Arrangement Of Pairs** (`graph/euler/circuit/`) — Hierholzer on circuits and its rearrangement cousins; the same post-order DFS.
-- **Cracking The Safe** (`graph/euler/circuit/CrackingTheSafe.kt`) — Eulerian paths applied to de Bruijn sequences; the algorithm behind the "shortest superstring of all PINs" puzzle.
-- **Interview follow-up:** "Why does post-order prepend work where greedy backtracking is exponential?" When DFS exhausts a node's destinations and returns, any *leftover* edges of an ancestor are handled when the ancestor resumes — the prepend puts the deferred node in the right position automatically. Each edge is traversed exactly once, so the "backtracking" costs O(E) instead of factorial — the greedy order plus the structural deferral *is* the optimal route.
+- **Find Eulerian Circuit and Valid Arrangement of Pairs** (`graph/euler/circuit/`): apply the same post-order Hierholzer DFS to closed circuits and general directed Eulerian paths.
+- **Cracking the Safe** (`graph/euler/circuit/CrackingTheSafe.kt`): applies Eulerian path construction to de Bruijn graphs to produce the shortest superstring containing all $k^n$ fixed-length codes.
+- **Interview follow-up:** When asked why post-order prepending succeeds in $O(E \log E)$ time where naive backtracking can take exponential time, note that whenever DFS exhausts all outgoing edges of a vertex and returns, any untraversed edges belonging to an ancestor are explored upon resumption. Prepending each finished vertex places dead-end subpaths in their exact final positions automatically, ensuring every edge is traversed once rather than re-explored across permutations.

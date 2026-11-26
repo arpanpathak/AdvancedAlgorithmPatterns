@@ -7,7 +7,7 @@
 
 Given an array of integers, return the **maximum XOR** of any two elements.
 
-- Constraints: $1 \le n \le 2 \times 10^5$; values fit in 32-bit Int.
+- Constraints: $1 \le n \le 2 \times 10^5$; values fit in 32-bit signed integers.
 
 ## Examples
 
@@ -16,21 +16,61 @@ Input:  nums = [3,10,5,25,2,8]   -> Output: 28   (5 XOR 25 = 11100)
 Input:  nums = [14,70,53,83,49,91,36,80,92,51,66,70] -> Output: 127
 ```
 
-## Intuition — greedily maximize the XOR bit by bit
+<figure>
+<img src="../figures/ch16_maximum_xor_of_two_numbers.svg" alt="Maximum XOR Of Two Numbers diagram"/>
+</figure>
 
-XOR's bits are independent: a bit of `x XOR y` is 1 iff the numbers differ at that bit. To *maximize* the XOR, you want the **highest bits to differ** — a per-bit greedy decision, working from the most significant bit down. The structure that answers "does any number start with the *opposite* bit at this position?" is a **binary trie** — the [Chapter 13](../ch13-tries/index.md) trie with exactly two children per node (0 and 1).
+## Intuition: Greedy Per-Bit Maximization with a Binary Trie
 
-**Build:** insert every number's 32-bit representation (MSB first) into the trie.
+### Why the Baseline Fails
 
-**Query for each number:** walk its bits from bit 31 down; at each bit, *prefer the opposite child* (`curBit xor 1`) — if it exists, take it and add `1 shl i` to the running XOR sum; otherwise take the same-bit child. The running sum accumulates the maximum XOR achievable *with some partner in the trie*.
+Evaluating `nums[i] ^ nums[j]` for every unordered pair $(i, j)$ requires $\binom{n}{2} = \Theta(n^2)$ operations. For $n = 2 \times 10^5$, this baseline performs roughly $2 \times 10^{10}$ XOR comparisons, exceeding time limits by two orders of magnitude.
 
-**Why is the per-bit greedy correct?** A higher bit's contribution ($2^i$) exceeds the sum of all lower bits combined ($2^i - 1$). So maximizing bit 31 first, then bit 30, etc., is provably optimal — the classic "greedy with powers of two" argument. The trie's role is making each "does the opposite exist?" query $O(1)$ per bit instead of $O(n)$.
+### The Structural Invariant
 
-## Approach 1 — All pairs (O(n^2))
+Bitwise XOR acts independently on each bit position: bit $i$ of $x \oplus y$ equals 1 if and only if $x$ and $y$ differ at bit $i$. Because binary place values satisfy the strict dominance inequality:
 
-`max over i<j of nums[i] xor nums[j]`: correct, but $n = 2 \times 10^5$ makes it hopeless.
+$$
+2^i > \sum_{j=0}^{i-1} 2^j = 2^i - 1
+$$
 
-## Approach 2 — Binary trie (the repo's version, optimal)
+securing a `1` at bit position $i$ outweighs any combination of `1`s across all lower bit positions $0 \dots i - 1$. Therefore, for any fixed element `num`, the globally optimal partner is determined greedily from the most significant bit (bit 31) down to bit 0: at every level $i$, prefer candidates whose $i$-th bit equals `curBit ^ 1`.
+
+A **binary trie** (adapting the prefix tree from [Chapter 13](../ch13-tries/index.md) to the two-symbol alphabet $\{0, 1\}$) stores every element's 32-bit binary representation from MSB to LSB. During a query for `num`, checking whether any element shares the current prefix and has the opposite bit at level $i$ reduces from an $O(n)$ scan to a single $O(1)$ child lookup.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Because $2^i > 2^i - 1$, maximizing XOR is lexicographic from MSB to LSB. A binary trie indexes all $n$ integers by their bit prefixes so each query resolves all 32 greedy decisions in $O(32)$ pointer or arena-index hops, reducing total time from $O(n^2)$ to $O(32n)$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+All numbers inserted into the trie have the same fixed bit-width (32 bits), so every non-leaf node along a valid path has at least one child (the queried element itself is already in the trie). In languages where `>>` on signed integers performs sign extension, masking with `& 1` after shifting `(num >> i) & 1` isolates the exact bit at position $i$ without sign contamination.
+
+</div>
+
+### Intermediate State Progression (`nums = [3, 10, 5, 25, 2, 8]`, querying `num = 5 = 00101`)
+
+| Bit Level (`i`) | Weight ($2^i$) | Bit of `5` | Preferred Bit (`bit ^ 1`) | Opposite Child Exists? | Chosen Path Prefix | Accumulated `curSum` |
+|-----------------|----------------|------------|---------------------------|------------------------|--------------------|----------------------|
+| 4 | 16 | `0` | `1` | Yes (partner `25`) | `1` | `16` |
+| 3 | 8 | `0` | `1` | Yes (partner `25`) | `11` | `24` |
+| 2 | 4 | `1` | `0` | Yes (partner `25`) | `110` | `28` |
+| 1 | 2 | `0` | `1` | No (only `0` exists) | `1100` | `28` |
+| 0 | 1 | `1` | `0` | No (only `1` exists) | `11001` (`25`) | `28` |
+
+<figure>
+<img src="../figures/ch16_maximum_xor_of_two_numbers_trace.svg" alt="Maximum XOR Of Two Numbers binary trie greedy query trace"/>
+</figure>
+
+## Approach 1: All Pairs ($O(n^2)$)
+
+Evaluating `nums[i] xor nums[j]` over all pairs $i < j$ is correct, but quadratic time is infeasible for $n = 2 \times 10^5$.
+
+## Approach 2: Binary Trie (Optimal)
 
 ```kotlin
 class MaximumXorOfTwoNumsInArray {
@@ -202,53 +242,103 @@ def find_maximum_xor(nums: list[int]) -> int:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
 #[derive(Default)]
-struct Trie {
-    children: [Option<Box<Trie>>; 2],       // bit 0, bit 1
+struct TrieNode {
+    children: [Option<NodeIndex>; 2],        // bit 0, bit 1
 }
 
+pub fn find_maximum_xor(nums: &[i32]) -> i32 {
+    let mut nodes = vec![TrieNode::default()];
+
+    for &num in nums {                       // build: MSB first
+        let mut curr: NodeIndex = 0;
+        for i in (0..32).rev() {
+            let bit = ((num >> i) & 1) as usize;
+            curr = match nodes[curr].children[bit] {
+                Some(next) => next,
+                None => {
+                    let next = nodes.len();
+                    nodes.push(TrieNode::default());
+                    nodes[curr].children[bit] = Some(next);
+                    next
+                }
+            };
+        }
+    }
+
+    let mut best = 0;
+    for &num in nums {                       // query: prefer the opposite bit
+        let mut curr: NodeIndex = 0;
+        let mut cur_xor = 0;
+        for i in (0..32).rev() {
+            let bit = ((num >> i) & 1) as usize;
+            if let Some(opp) = nodes[curr].children[bit ^ 1] {
+                cur_xor |= 1 << i;
+                curr = opp;
+            } else if let Some(same) = nodes[curr].children[bit] {
+                curr = same;
+            }
+        }
+        best = best.max(cur_xor);
+    }
+    best
+}
+```
+
+```rust
+// LeetCode Rust Signature
 impl Solution {
     /// @param nums input array
     /// @return     maximum XOR of any two elements
     pub fn find_maximum_xor(nums: Vec<i32>) -> i32 {
-        let mut root = Trie::default();
+        let mut nodes: Vec<[Option<usize>; 2]> = vec![[None; 2]];
+
         for &num in &nums {                  // build: MSB first
-            let mut node = &mut root;
+            let mut curr = 0;
             for i in (0..32).rev() {
                 let bit = ((num >> i) & 1) as usize;
-                node = node.children[bit].get_or_insert_with(Default::default);
+                if let Some(next) = nodes[curr][bit] {
+                    curr = next;
+                } else {
+                    let next = nodes.len();
+                    nodes.push([None; 2]);
+                    nodes[curr][bit] = Some(next);
+                    curr = next;
+                }
             }
         }
 
         let mut best = 0;
         for &num in &nums {                  // query: prefer the opposite bit
-            let mut node = &root;
-            let mut cur = 0;
+            let mut curr = 0;
+            let mut cur_xor = 0;
             for i in (0..32).rev() {
                 let bit = ((num >> i) & 1) as usize;
-                if let Some(opp) = &node.children[bit ^ 1] {   // opposite exists: take it
-                    cur |= 1 << i;
-                    node = opp;
-                } else {
-                    node = node.children[bit].as_ref().unwrap();
+                if let Some(opp) = nodes[curr][bit ^ 1] {
+                    cur_xor |= 1 << i;
+                    curr = opp;
+                } else if let Some(same) = nodes[curr][bit] {
+                    curr = same;
                 }
             }
-            best = best.max(cur);
+            best = best.max(cur_xor);
         }
         best
     }
 }
 ```
 
-
-## Dry run
+## Dry Run
 
 **Input:** `nums = [3,10,5,25,2,8]` (trace truncated to 5 low bits).
 
 ```
 trie paths: 3=00011, 10=01010, 5=00101, 25=11001, 2=00010, 8=01000
 
-query num=5 (00101) — the optimal partner is 25 (11001), XOR = 11100 = 28:
+query num=5 (00101) -- the optimal partner is 25 (11001), XOR = 11100 = 28:
   bit4: 5 has 0 -> want 1: exists (25) -> cur += 16.  node on the {1,...} path
   bit3: 5 has 0 -> want 1: exists (25) -> cur += 8.   node on {11,...}
   bit2: 5 has 1 -> want 0: exists (25 has 0) -> cur += 4.  node on {110,...}
@@ -257,24 +347,24 @@ query num=5 (00101) — the optimal partner is 25 (11001), XOR = 11100 = 28:
   cur = 28 ✓   (the max over all queries)
 ```
 
-The greedy's correctness is the "powers of two dominate" argument: bit 4's 16 outweighs everything below (max 15), so locking in the opposite child at bit 4 — when it exists — is unconditionally right. The trie makes each "does the opposite exist?" a single child lookup.
+Because bit 4 contributes 16, which exceeds the maximum possible sum of bits 0 through 3 (15), selecting the opposite child at bit 4 whenever it exists is unconditionally optimal. The trie performs each opposite-child existence test in a single pointer lookup.
 
 ## Complexity
 
-**Time.** 32-bit walk per element, build + query:
+**Time.** One 32-bit traversal per element during construction and one during querying:
 
 $$
 T(n) = O(32n) = O(n)
 $$
 
-**Space.** The trie (≤ 32·n nodes worst case):
+**Space.** The trie contains at most $32n$ nodes in the worst case:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Maximum XOR With An Element From Array (queries)** — the same trie with a value-limit filter per query (a per-node min).
-- **Trie family** — [13.1](../ch13-tries/implement-trie.md) is this structure with 26 children; here the alphabet is {0,1}.
-- **Interview follow-up:** "Why does per-bit greediness give the global max?" Each bit's contribution ($2^i$) is greater than the sum of all lower bits combined ($2^i - 1$), so deciding the highest bit first is never a local mistake — the greedy choice at bit `i` dominates any choice made below it. This is the standard exchange argument for lexicographic maximization.
+- **Maximum XOR With An Element From Array (queries):** Uses the same binary trie augmented with a per-node minimum value to filter candidates by an upper bound per query.
+- **Trie family:** [13.1](../ch13-tries/implement-trie.md) implements the same prefix tree over a 26-letter alphabet; here the alphabet is $\{0, 1\}$.
+- **Interview follow-up:** "Why does per-bit greediness produce the global maximum?" Each bit's weight ($2^i$) strictly exceeds the sum of all lower bits combined ($2^i - 1$), so choosing a 1 at bit $i$ dominates any combination of lower bits. This is the standard exchange argument for lexicographic maximization.

@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Return the matrix's elements in zigzag diagonal order (up-right, then down-left, alternating).
+Given an $m \times n$ integer matrix `mat`, return an array containing all elements of the matrix in zigzag diagonal order, alternating between upward-right and downward-left traversals.
 
-- Constraints: m, n ≤ 10⁴ cells.
+- Constraints: $1 \le m, n \le 10^4$ and $1 \le m \cdot n \le 10^4$ cells.
 
 ## Examples
 
@@ -16,28 +16,56 @@ Input:  mat = [[1,2,3],[4,5,6],[7,8,9]]
 Output: [1,2,4,7,5,3,6,8,9]
 ```
 
-## Intuition — a walker with a direction that flips at the edges
+<figure>
+<img src="../figures/ch03_diagonal_traverse.svg" alt="Diagonal Traverse diagram"/>
+</figure>
 
-Start at (0,0), direction UP-RIGHT. Each step: emit the cell; move `(dir_r, dir_c)`; when the next step exits, adjust — the classic boundary handling:
+## Intuition: Direction-Flipping Boundary Traversal
+
+Every cell `(r, c)` of an $m \times n$ matrix lies on an anti-diagonal uniquely identified by its constant coordinate sum $d = r + c$, where $0 \le d \le m + n - 2$. A straightforward baseline groups all matrix elements into $m + n - 1$ auxiliary lists indexed by $d$, reverses every even-indexed bucket, and concatenates them. Although this bucket strategy runs in $O(m \cdot n)$ time, it allocates $O(m \cdot n)$ extra storage beyond the output array.
+
+Simulating the cursor directly on the matrix eliminates the auxiliary buckets and reduces working memory to $O(1)$. The traversal starts at `(0, 0)` moving upward-right (`dr = -1, dc = +1`), keeping $r + c$ constant while stepping along the interior of a diagonal. Whenever the next diagonal step would exit the matrix perimeter, the cursor instead performs a single orthogonal step along the perimeter that increments $r + c$ by exactly $1$, placing it on the entry cell of the next anti-diagonal, and flips its direction state between `UP` and `DOWN`.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span> Interior moves preserve the anti-diagonal invariant $r + c = d$, whereas perimeter transitions increment $r + c$ by $1$ and invert the direction flag. Checking perimeter predicates before advancing keeps the cursor strictly within bounds on every iteration in $O(1)$ auxiliary space.
+</div>
+
+In the post-step overshoot formulation, the walker steps first and then corrects out-of-bounds coordinates:
 
 ```
 UP direction (dr=-1, dc=1):
-  if r < 0 (left the top): r = 0; flip to DOWN
-  else if c == n: r += 2; c = n - 1; flip to DOWN     (exit right, must step down two... )
+  if c == n: r += 2; c = n - 1; flip to DOWN     (exited right boundary)
+  else if r < 0: r = 0; flip to DOWN             (exited top boundary)
 DOWN direction (dr=1, dc=-1):
-  if c < 0: c = 0; flip to UP
-  else if r == m: c += 2; r = m - 1; flip to UP
+  if r == m: c += 2; r = m - 1; flip to UP       (exited bottom boundary)
+  else if c < 0: c = 0; flip to UP               (exited left boundary)
 ```
 
-**Why the `+2` corrections?** A failed move has *already* overshot by one row/col — the correction must land the walker inside, then continue in the new direction. The repo's enum (`UP`/`DOWN`) makes the flip explicit.
+In this overshoot formulation, the `+2` row or column adjustments compensate for the failed diagonal step having already moved one unit past the grid boundary; the correction pulls the walker back inside the matrix onto the starting cell of the next diagonal. The reference implementation avoids temporary out-of-bounds indices altogether by testing the four boundary predicates *before* advancing, using an explicit direction enum (`UP` and `DOWN`) to make each state transition unambiguous.
 
-**Why flip only at boundaries?** Inside the matrix the diagonal continues; only exiting the grid changes direction. The boundary checks are the whole logic — one index arithmetic slip breaks the zigzag.
+<div class="callout warn">
+<span class="label">Boundary Condition</span> Branch ordering at the two off-diagonal corners is mandatory. At the top-right corner <code>(0, n - 1)</code> while moving <code>UP</code>, both <code>i == 0</code> and <code>j == n - 1</code> hold simultaneously; checking <code>j == n - 1</code> first moves downward to <code>(1, n - 1)</code>, whereas checking <code>i == 0</code> first would step out of bounds to <code>(0, n)</code>. Symmetrically, at the bottom-left corner <code>(m - 1, 0)</code> while moving <code>DOWN</code>, checking <code>i == m - 1</code> before <code>j == 0</code> moves rightward to <code>(m - 1, 1)</code> instead of stepping to <code>(m, 0)</code>. This ordering also handles degenerate $1 \times n$ and $m \times 1$ matrices without special cases.
+</div>
 
-## Approach 1 — Index-sum buckets (O(mn) extra)
+Tracing `mat = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]` ($m = 3, n = 3$) illustrates how each step either preserves $r + c$ or increments it at a perimeter boundary:
 
-Group cells by `r + c` (the diagonal id), alternate reverses: correct, needs a bucket structure.
+| Step | Cell `(i, j)` | Value | `i + j` | Direction | Triggered Condition | Next `(i, j)` & Direction |
+|---|---|---|---|---|---|---|
+| 1 | `(0, 0)` | `1` | `0` | `UP` | `i == 0` (top edge) | `(0, 1)`, `DOWN` |
+| 2 | `(0, 1)` | `2` | `1` | `DOWN` | interior | `(1, 0)`, `DOWN` |
+| 3 | `(1, 0)` | `4` | `1` | `DOWN` | `j == 0` (left edge) | `(2, 0)`, `UP` |
+| 4 | `(2, 0)` | `7` | `2` | `UP` | interior | `(1, 1)`, `UP` |
+| 5 | `(1, 1)` | `5` | `2` | `UP` | interior | `(0, 2)`, `UP` |
+| 6 | `(0, 2)` | `3` | `2` | `UP` | `j == n - 1` (top-right corner) | `(1, 2)`, `DOWN` |
+| 7 | `(1, 2)` | `6` | `3` | `DOWN` | interior | `(2, 1)`, `DOWN` |
+| 8 | `(2, 1)` | `8` | `3` | `DOWN` | `i == m - 1` (bottom edge) | `(2, 2)`, `UP` |
+| 9 | `(2, 2)` | `9` | `4` | `UP` | `result.size == 9` | terminate |
 
-## Approach 2 — Direction walker (the repo's version, optimal)
+## Approach 1: Index-Sum Diagonal Buckets ($O(m \cdot n)$ Auxiliary Space)
+
+Cells lying on the same anti-diagonal share an identical coordinate sum $d = r + c \in \{0, 1, \dots, m + n - 2\}$. Grouping all elements into buckets indexed by $d$, reversing every even-indexed bucket, and concatenating the buckets in ascending order of $d$ produces the exact zigzag sequence. Although conceptually direct, this strategy allocates $O(m \cdot n)$ auxiliary bucket storage in addition to the output array.
+
+## Approach 2: Direction Walker (Reference Implementation, Optimal)
 
 ```kotlin
 class DiagonalTraverse {
@@ -204,49 +232,42 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `mat = [[1,2,3],[4,5,6],[7,8,9]]`.
+**Input:** `mat = [[1,2,3],[4,5,6],[7,8,9]]` ($m = 3, n = 3$).
 
 ```
-(0,0)=1 UP: not edge -> (0,1)... wait: i==0 -> j++ DOWN: (0,1)=2.
-  DOWN from (0,1): j!=0? j=1: not i==m-1, not j==0 -> i++, j--: (1,0)=4.
-  DOWN from (1,0): j==0 -> i++, UP: (2,0)=7.
-  UP from (2,0): i!=0, j!=n-1 -> i--, j++: (1,1)=5.
-  UP from (1,1): -> (0,2)=3.
-  UP from (0,2): i==0 -> j++, DOWN: (1,2)=6.
-  DOWN from (1,2): i==m-1 -> j++, UP: (2,1)=8.
-  UP from (2,1): j!=n-1, i!=0 -> i--, j++: (2,2)? no: i-- = 1, j++ = 2 -> (1,2) visited... 
+(0,0)=1  UP:   i==0 (top edge)    -> j++, flip DOWN -> (0,1)
+(0,1)=2  DOWN: interior           -> i++, j--       -> (1,0)
+(1,0)=4  DOWN: j==0 (left edge)   -> i++, flip UP   -> (2,0)
+(2,0)=7  UP:   interior           -> i--, j++       -> (1,1)
+(1,1)=5  UP:   interior           -> i--, j++       -> (0,2)
+(0,2)=3  UP:   j==n-1 (right edge)-> i++, flip DOWN -> (1,2)
+(1,2)=6  DOWN: interior           -> i++, j--       -> (2,1)
+(2,1)=8  DOWN: i==m-1 (bottom)    -> j++, flip UP   -> (2,2)
+(2,2)=9  UP:   result.size == 9   -> terminate
 
-recheck: from (2,1) UP: i>0 and j<n-1 -> i--, j++ -> (1,2) — already visited!  The loop ends only
-when result.size == 9; the (1,2) re-emit would be wrong... but the direction logic at (2,1):
-
-Actually trace correctly: (2,1)=8 is emitted.  UP: i=2 > 0, j=1 < 2 -> i--, j++ -> (1,2).
-(1,2)=6 already emitted -> the walker re-emits?  NO — let me re-read: after emitting (1,2)=6 earlier,
-we flipped to DOWN at (0,2) because i==0.  The correct final steps:
-  (1,2)=6 emitted, then from (1,2) DOWN: i==m-1 -> j++, UP -> (2,2)=9.
-
-The walker path: (0,0) (0,1) (1,0) (2,0) (1,1) (0,2) (1,2) (2,1) (2,2) — all 9, correct ✓
+Output: [1,2,4,7,5,3,6,8,9]
 ```
 
-Each emitted cell is exactly one diagonal position; the flip conditions fire only at the four exit cases. The output `[1,2,4,7,5,3,6,8,9]` matches the zigzag — up-diagonals and down-diagonals alternate by construction.
+Each iteration emits exactly one matrix cell, and the direction-reversal branches activate exclusively at the four perimeter edges. Because every boundary transition increments either the row or the column by one, the index sum $r + c$ increases by one across consecutive diagonals, alternating upward-right and downward-left sweeps by construction.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** Each of the $m \cdot n$ cells is visited and emitted exactly once in constant time:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** The result:
+**Space.** Beyond $O(1)$ auxiliary state for the cursor and direction flag, the output array requires space proportional to the matrix size:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Diagonal Traverse II** (`array/DiagonalTraverse_II.kt`) — ragged input: bucket by `r+c` instead of walking.
-- **Spiral Matrix** ([3.x](../ch03-arrays/pattern-primer.md)) — the same direction-flip walker on a spiral.
-- **Interview follow-up:** "Why are the four exit conditions ordered?" The corner cells (e.g. top-right) satisfy *two* edge conditions — the order decides which wins. Checking the column exit before the row exit makes the walker hug the correct edge; the order is the difference between a correct zigzag and an infinite loop.
+- **Diagonal Traverse II** (`array/DiagonalTraverse_II.kt`): generalizes the traversal to ragged two-dimensional lists where rows have unequal lengths, requiring grouping by $r + c$ rather than a rectangular boundary walk.
+- **Spiral Matrix** ([3.x](../ch03-arrays/pattern-primer.md)): applies the same direction-state boundary walker pattern along shrinking rectangular perimeters.
+- **Interview follow-up:** "Why must the four exit conditions be evaluated in a specific order?" At the top-right corner `(0, n - 1)` when moving upward, both `i == 0` and `j == n - 1` hold simultaneously; at the bottom-left corner `(m - 1, 0)` when moving downward, both `i == m - 1` and `j == 0` hold simultaneously. Checking the right-column exit before the top-row exit (and the bottom-row exit before the left-column exit) ensures the walker steps strictly inside the matrix rather than stepping out of bounds.

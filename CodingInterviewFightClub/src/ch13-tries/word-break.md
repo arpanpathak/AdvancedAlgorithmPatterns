@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a string `s` and a dictionary `wordDict`, return `true` if `s` can be **segmented** into a space-separated sequence of dictionary words (each word usable any number of times).
+Given a string `s` and a dictionary `wordDict`, return `true` if `s` can be **segmented** into a space-separated sequence of one or more dictionary words, where each dictionary word may be reused any number of times.
 
-- Constraints: $1 \le n \le 300$; $1 \le$ dict size $\le 1000$; lowercase letters.
+- Constraints: $1 \le n \le 300$; $1 \le \text{dict size} \le 1000$; lowercase English letters.
 
 ## Examples
 
@@ -17,27 +17,58 @@ Input:  s = "applepenapple", wordDict = ["apple","pen"] -> Output: true
 Input:  s = "catsandog", wordDict = ["cats","dog","sand","and","cat"] -> Output: false
 ```
 
-## Intuition — "can `s[i..]` be segmented?" is a recursive question
+<figure>
+<img src="../figures/ch13_word_break.svg" alt="Word Break diagram"/>
+</figure>
 
-Define `canSegment(i)` = "the suffix `s[i..]` is segmentable." Then:
+## Intuition: Suffix Segmentation as a Recursive Subproblem
 
-- base case: `canSegment(n) = true` (empty suffix trivially segments);
-- otherwise: `canSegment(i) = true` iff there is some word `w` matching `s[i..]` **and** `canSegment(i + w.length)`.
+Testing every possible split of a string of length $n$ explores up to $2^{n - 1}$ partitions. Even with a hash set over `wordDict`, checking every dictionary word at every index `i` requires $O(n \cdot d \cdot L)$ time, or slicing every substring `s[i..j]` requires hashing $O(n^2)$ substrings of length up to $n$ for $O(n^3)$ character work.
 
-That's the DP structure from [Chapter 2](../ch02-dynamic-programming/index.md) — the "who starts here" recursion. The two implementation choices:
+Define `canSegment(i)` as the predicate indicating whether the suffix `s[i..]` can be segmented into dictionary words. The recurrence is:
 
-1. **Hash set of the dictionary** — for each position, try every dictionary word as a prefix: $O(n \cdot \text{dictSize} \cdot L)$.
-2. **Trie** (the repo's version) — walk the trie from position `i` *character by character*: every `isWord` node hit is a candidate word ending at some `j`, then recurse `canSegment(j+1)`. The trie *prunes* the dictionary scan — a dead character branch stops the walk immediately instead of testing words pointlessly.
+- Base case: `canSegment(n) = true` (the empty suffix is segmented by zero words).
+- Inductive step: `canSegment(i) = true` if and only if there exists a split index `j >= i` such that `s[i..j]` is a dictionary word and `canSegment(j + 1)` is `true`.
 
-**Why memoize?** `canSegment(i)` can be reached from many prefixes (`"cat"` and `"cats"` both lead to position 3 in the example above). Without memoization the recursion is exponential; with a `dp[i]` map it's polynomial — the standard "DFS + memo" pattern.
+Two structural mechanisms combine to reduce this search to $O(n^2)$ worst-case time:
 
-**Why does the trie help?** The inner loop walks `s[j]` through the trie; when `s[j]` has no trie child, `break` — no dictionary word can start at `i` through that path. The trie turns "is this prefix a dictionary word?" into an $O(L)$ walk instead of a scan of 1000 words.
+1. **Trie-guided prefix scanning:** Walking `s[j]` character by character from the trie root tests all dictionary prefixes in lockstep. Whenever `node.endOfWord` holds at index `j`, the recursion queries `canSegment(j + 1)`. As soon as `s[j]` has no outgoing child edge, the inner loop executes `break`, pruning every longer substring `s[i..k]` ($k \ge j$) in $O(1)$ time without allocating or hashing substrings.
+2. **Suffix memoization (`dp[i]`):** Distinct prefix choices (such as `"cat"` followed by `"sand"` versus `"cats"` followed by `"and"`) converge on the identical tail index `i`. Caching `dp[i]` guarantees that each suffix start index is expanded at most once.
 
-## Approach 1 — DP with a hash set
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-`dp[i] = any word w in dict with s.startsWith(w, i) && dp[i + w.length]`: $O(n \cdot d \cdot L)$. Simple, correct — the trie version below is the "make the inner test faster" upgrade.
+The trie converts inner dictionary matching from an $O(d \cdot L)$ scan or $O(n^2)$ substring-hashing loop into a single character-by-character walk that halts on the first absent edge. Combined with memoization on the suffix index `i`, the algorithm evaluates at most $n$ states and performs at most $L_{\max}$ trie transitions per state.
 
-## Approach 2 — Trie + memoized DFS (the repo's version, optimal)
+</div>
+
+<figure>
+<img src="../figures/ch13_word_break_trace.svg" alt="Word Break Trie-Guided Suffix DAG and Memoized Pruning"/>
+</figure>
+
+For `s = "catsandog"` and `wordDict = ["cats", "dog", "sand", "and", "cat"]`, the state table below tracks how two prefix splits converge on index `7` and reuse its cached verdict:
+
+| Call | Suffix `s[i..]` | Matched Prefix(es) | Next Subproblem | Trie / Memo Action | Stored `dp[i]` |
+|------|-----------------|--------------------|-----------------|--------------------|----------------|
+| `canSegment(0)` | `"catsandog"` | `"cat"` (`j = 2`), `"cats"` (`j = 3`) | `canSegment(3)`, `canSegment(4)` | Walk `c -> a -> t -> s` | pending |
+| `canSegment(3)` | `"sandog"` | `"sand"` (`j = 6`) | `canSegment(7)` | Walk `s -> a -> n -> d` | pending |
+| `canSegment(7)` | `"og"` | none | none | Root lacks `'o'` edge -> `break` | `dp[7] = false` |
+| `canSegment(3)` | `"sandog"` | (no longer edge after `'d'`) | none | Missing `'o'` edge -> `break` | `dp[3] = false` |
+| `canSegment(4)` | `"andog"` | `"and"` (`j = 6`) | `canSegment(7)` | **Cache hit:** `dp[7] == false` | `dp[4] = false` |
+| `canSegment(0)` | `"catsandog"` | (no longer edge after `'s'`) | none | Missing `'a'` edge -> `break` | `dp[0] = false` |
+
+<div class="callout warn">
+<span class="label">Traversal trap</span>
+
+When `node.endOfWord` is `true` at index `j` and `canSegment(j + 1)` returns `false`, the loop must continue advancing `j` along the trie rather than breaking early. For example, `"cat"` ends at `j = 2` and fails on `"sandog"`, yet `"cats"` continues one edge deeper to `j = 3` and must still be tested.
+
+</div>
+
+## Approach 1: Dynamic Programming with a Hash Set
+
+Computing `dp[i]` by testing every word `w` in the dictionary (`s.startsWith(w, i) && dp[i + w.length]`) runs in $O(n \cdot d \cdot L)$ time. The trie-indexed approach below optimizes the inner prefix test.
+
+## Approach 2: Trie with Memoized Depth-First Search (Repository Version, Optimal)
 
 ```kotlin
 class WordBreak_I {
@@ -113,8 +144,6 @@ public class WordBreak {
         Map<Integer, Boolean> dp = new HashMap<>();
         dp.put(s.length(), true);                          // empty suffix: yes
 
-        Deque<Integer> stack = new ArrayDeque<>();         // iterative memoized DFS
-        // (recursive version mirrors the Kotlin below; iterative avoids deep stacks)
         return canSegment(0, s, root, dp);
     }
 
@@ -221,56 +250,135 @@ def word_break(s: str, word_dict: list[str]) -> bool:
 ```
 
 ```rust
-use std::collections::HashMap;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
 
+#[derive(Default)]
+struct Node {
+    children: [Option<NodeIndex>; 26],
+    end_of_word: bool,
+}
+
+struct Trie {
+    nodes: Vec<Node>,
+}
+
+impl Trie {
+    fn new() -> Self {
+        Self { nodes: vec![Node::default()] }
+    }
+
+    fn insert(&mut self, word: &str) {
+        let mut current: NodeIndex = 0;
+        for b in word.bytes() {
+            let slot = (b - b'a') as usize;
+            current = match self.nodes[current].children[slot] {
+                Some(next) => next,
+                None => {
+                    let next = self.nodes.len();
+                    self.nodes.push(Node::default());
+                    self.nodes[current].children[slot] = Some(next);
+                    next
+                }
+            };
+        }
+        self.nodes[current].end_of_word = true;
+    }
+
+    fn can_segment(&self, start: usize, bytes: &[u8], memo: &mut [Option<bool>]) -> bool {
+        if start == bytes.len() {
+            return true;
+        }
+        if let Some(cached) = memo[start] {
+            return cached;
+        }
+
+        let mut current: NodeIndex = 0;
+        for j in start..bytes.len() {
+            let slot = (bytes[j] - b'a') as usize;
+            let Some(next) = self.nodes[current].children[slot] else {
+                break;
+            };
+            current = next;
+
+            if self.nodes[current].end_of_word && self.can_segment(j + 1, bytes, memo) {
+                memo[start] = Some(true);
+                return true;
+            }
+        }
+
+        memo[start] = Some(false);
+        false
+    }
+}
+
+pub fn word_break(s: &str, word_dict: &[&str]) -> bool {
+    let mut trie = Trie::new();
+    for word in word_dict {
+        trie.insert(word);
+    }
+
+    let mut memo = vec![None; s.len() + 1];
+    trie.can_segment(0, s.as_bytes(), &mut memo)
+}
+```
+
+```rust
+// LeetCode Rust Signature
 impl Solution {
-    /// @param s        string to segment
-    /// @param word_dict dictionary of allowed words
-    /// @return         true iff s can be split into dictionary words
     pub fn word_break(s: String, word_dict: Vec<String>) -> bool {
-        let bytes = s.as_bytes();
-        // trie as nested maps: node -> (char -> child, "#" -> word end)
-        let mut trie: HashMap<usize, HashMap<u8, usize>> = HashMap::new();
-        let mut nodes = 1;                         // node 0 = root
-        for w in word_dict {
-            let mut id = 0;
-            for b in w.bytes() {
-                if !trie.contains_key(&id) { trie.insert(id, HashMap::new()); }
-                let next = *trie[&id].entry(b).or_insert_with(|| { nodes += 1; nodes - 1 });
-                id = next;
+        let mut nodes = vec![([None::<usize>; 26], false)];
+        for word in &word_dict {
+            let mut curr = 0;
+            for b in word.bytes() {
+                let slot = (b - b'a') as usize;
+                if let Some(next) = nodes[curr].0[slot] {
+                    curr = next;
+                } else {
+                    let next = nodes.len();
+                    nodes.push(([None; 26], false));
+                    nodes[curr].0[slot] = Some(next);
+                    curr = next;
+                }
             }
-            trie.entry(id).or_default().insert(b'#', 0);   // word-end marker
+            nodes[curr].1 = true;
         }
 
-        fn dfs(i: usize, bytes: &[u8], trie: &HashMap<usize, HashMap<u8, usize>>,
-               memo: &mut Vec<Option<bool>>) -> bool {
-            if i == bytes.len() { return true; }        // empty suffix: yes
-            if let Some(v) = memo[i] { return v; }
+        fn dfs(
+            start: usize,
+            bytes: &[u8],
+            nodes: &[([Option<usize>; 26], bool)],
+            memo: &mut [Option<bool>],
+        ) -> bool {
+            if start == bytes.len() {
+                return true;
+            }
+            if let Some(cached) = memo[start] {
+                return cached;
+            }
 
-            let mut id = 0;
-            let mut result = false;
-            for j in i..bytes.len() {
-                match trie.get(&id).and_then(|m| m.get(&bytes[j])) {
-                    None => break,                       // no word can start here
-                    Some(&next) => id = next,
-                }
-                if trie.get(&id).map_or(false, |m| m.contains_key(&b'#'))
-                    && dfs(j + 1, bytes, trie, memo) {
-                    result = true;
+            let mut curr = 0;
+            for j in start..bytes.len() {
+                let Some(next) = nodes[curr].0[(bytes[j] - b'a') as usize] else {
                     break;
+                };
+                curr = next;
+                if nodes[curr].1 && dfs(j + 1, bytes, nodes, memo) {
+                    memo[start] = Some(true);
+                    return true;
                 }
             }
-            memo[i] = Some(result);
-            result
+            memo[start] = Some(false);
+            false
         }
 
-        let mut memo = vec![None; bytes.len() + 1];
-        dfs(0, &bytes, &trie, &mut memo)
+        let mut memo = vec![None; s.len() + 1];
+        dfs(0, s.as_bytes(), &nodes, &mut memo)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "catsandog"`, `wordDict = ["cats","dog","sand","and","cat"]`.
 
@@ -290,27 +398,27 @@ canSegment(0) "catsandog":
 Result: false ✓   (no segmentation covers "og" — the dictionary lacks any word for it)
 ```
 
-The interesting pruning: `canSegment(4)` and `canSegment(7)` are reached from *multiple* parents (via `"cats"`/`"cat"` and `"sand"`/`"and"`) — the memo makes those repeated calls $O(1)$ instead of re-walking. Without it, this tiny example already revisits the same suffixes several times.
+Both `canSegment(4)` and `canSegment(7)` are reached along multiple paths (through `"cats"`/`"cat"` and `"sand"`/`"and"`). Memoization resolves repeated visits to the same suffix in $O(1)$ time instead of re-traversing the trie.
 
 ## Complexity
 
-**Time.** $n$ positions × up to $n$ trie steps each:
+**Time.** Up to $n$ distinct suffix positions, each performing at most $n$ trie transitions:
 
 $$
 T(n, L) = O(n^2)
 $$
 
-(plus $O(\text{dict chars})$ to build the trie).
+(plus $O(\text{dict chars})$ to construct the trie).
 
-**Space.** Trie + memo:
+**Space.** The trie and the memoization table:
 
 $$
 S = O(\text{dict chars} + n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Word Break II** (`src/main/kotlin/string/backtracking/WordBreak_II.kt`) — *enumerate all* segmentations instead of the boolean: same trie walk, but `canSegment` collects sentences (backtracking over the same positions).
-- **Word Squares** ([13.6](word-squares.md)) — the trie as a prefix index driving a backtracking search over *rows* of a square.
-- **Partition Equal Subset Sum / other DP** — the "DFS + memo over positions" skeleton is the same; the trie is the dictionary-specific accelerator.
-- **Interview follow-up:** "Why does the trie beat scanning the dictionary at every position?" A dictionary scan tests each word against `s[i..]` — up to $d$ *prefix tests* per position. The trie walk tests characters once: a mismatch at character `k` kills *all* dictionary words sharing that prefix, which is exactly the shared-prefix pruning tries exist for.
+- **Word Break II** ([13.8](word-break-ii.md)): Enumerates all valid segmentations rather than returning a boolean, using backtracking over the same split positions.
+- **Word Squares** ([13.6](word-squares.md)): Employs a trie as a prefix index driving backtracking over rows of a square matrix.
+- **Partition Equal Subset Sum and related DP problems:** Share the same top-down memoized search structure over index positions, without the dictionary-specific trie index.
+- **Follow-up question:** *Why does a trie outperform scanning the dictionary at each position?* A dictionary scan tests up to $d$ candidate words against `s[i..]` at every index. A trie tests each character of `s[i..]` once: a mismatch at offset `k` prunes all dictionary words sharing that prefix simultaneously.

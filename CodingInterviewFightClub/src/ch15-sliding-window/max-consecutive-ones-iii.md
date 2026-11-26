@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a binary array `nums` and an integer `k`, return the length of the **longest subarray with at most k zeros** (equivalently: you may flip at most k zeros to ones).
+Given a binary array `nums` and an integer `k`, return the length of the **longest contiguous subarray containing at most $k$ zeros** (equivalently, the longest run of `1`s obtainable by flipping at most $k$ zeros to ones).
 
-- Constraints: $1 \le n \le 10^5$; `k` in range.
+- Constraints: $1 \le n \le 10^5$; $0 \le k \le n$.
 
 ## Examples
 
@@ -16,11 +16,19 @@ Input:  nums = [1,1,1,0,0,0,1,1,1,1,0], k = 2   -> Output: 6   ([1,1,1,0,0,1,1,1
 Input:  nums = [0,0,1,1,0,0,1,1,1,0,1,1,0,0,0,1,1,1,1], k = 3 -> Output: 10
 ```
 
-## Intuition — the budget `k` counts zeros in the window
+<figure>
+<img src="../figures/ch15_max_consecutive_ones_iii.svg" alt="Max Consecutive Ones III diagram"/>
+</figure>
 
-Flipping at most k zeros ⟺ the window contains **at most k zeros**. The window template: expand; if the zero-count exceeds k, shrink until it's k again.
+## Intuition: Tracking the Remaining Flip Budget
 
-**The repo's compact version** uses the "budget" directly — `K` starts at `k` and *decrements* on every zero seen:
+### Why the Baseline Fails
+
+Testing every starting index `left` and scanning `right` forward until `k + 1` zeros are encountered takes $O(n^2)$ time in the worst case (for instance, an all-ones array). Each new `left` restarts the zero counter from scratch instead of reusing the zero count already accumulated inside `[left + 1, right]`.
+
+### The Structural Invariant
+
+A subarray can be converted to all `1`s with at most $k$ flips if and only if it contains **at most $k$ zeros**. Because every subarray of a valid subarray also contains at most $k$ zeros, the predicate is monotone under contraction. The compact formulation maintains a remaining budget `K`, initialized to `k` and decremented whenever a `0` enters the window:
 
 ```kotlin
 var K = k
@@ -33,15 +41,40 @@ while (right < nums.size) {
 return right - left
 ```
 
-The `K += 1 - nums[left++]` line is the trick: if the leaving element is a `0`, `1 - 0 = 1` refunds the budget; if it's a `1`, `1 - 1 = 0` no change. One arithmetic line encodes the conditional refund.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why track the budget instead of `maxLen`?** The window never shrinks below its longest valid length — the `right - left` at the end *is* the answer, because `left` only ever moves when the window is over-budget, and `right` only grows. This is the "the window length never decreases, so the final length is the max" flavor — the same trick as [15.3](longest-repeating-character-replacement.md), where `maxLength` is tracked because there the shrink condition differs.
+On every iteration, `right` advances by 1 while `left` advances by at most 1 (only when `K < 0`). Consequently, the window width `right - left` is monotonically non-decreasing: once the window attains its maximum valid width, it glides rightward at that width whenever the budget is negative, so the terminal value `right - left` equals the maximum valid subarray length.
 
-## Approach 1 — For each start, extend to the budget limit (O(n^2))
+</div>
 
-For every `left`, extend `right` while zeros ≤ k: quadratic, and the baseline.
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-## Approach 2 — Budget window with refund (the repo's version, optimal)
+Because the non-shrinking `if` branch shifts `left` by only one position per step, the active window `[left, right)` may temporarily hold more than `k` zeros (`K < 0`) while preserving the best width reached earlier. If the problem requires the actual indices of an optimal subarray rather than only its length, use the explicit `while (remainingK < 0)` loop (`longestOnes1`) so the window invariant holds at every update.
+
+</div>
+
+### Intermediate State Progression (`nums = [1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0]`, `k = 2`)
+
+| `right` (entered) | `nums[right]` | `K` Before Check | `K < 0`? | Evicted `nums[left]` | Updated `[left..right)` | Width |
+|-------------------|---------------|------------------|----------|----------------------|-------------------------|-------|
+| 0..2 | `1, 1, 1` | `2` | no | - | `[0..3)` | 3 |
+| 3 | `0` | `1` | no | - | `[0..4)` | 4 |
+| 4 | `0` | `0` | no | - | `[0..5)` | 5 |
+| 5 | `0` | `-1` | yes | `nums[0] = 1` (`K = -1`) | `[1..6)` | 5 |
+| 6..7 | `1, 1` | `-1` | yes | `nums[1]=1, nums[2]=1` | `[3..8)` | 5 |
+| 8 | `1` | `-1` | yes | `nums[3] = 0` (`K = 0`) | `[4..9)` | 5 |
+| 9 | `1` | `0` | no | - | `[4..10)` | 6 |
+| 10 | `0` | `-1` | yes | `nums[4] = 0` (`K = 0`) | `[5..11)` | 6 |
+
+The statement `K += 1 - nums[left++]` encodes a branchless refund: when the evicted element is `0`, `1 - 0 = 1` restores one unit of budget; when it is `1`, `1 - 1 = 0` leaves the budget unchanged. This mirrors the non-shrinking window invariant in [15.3](longest-repeating-character-replacement.md).
+
+## Approach 1: Exhaustive Extension per Start Index ($O(n^2)$)
+
+For each starting index `left`, extending `right` until the zero count exceeds `k` produces the correct result in quadratic time.
+
+## Approach 2: Non-Shrinking Flip-Budget Window (Optimal)
 
 ```kotlin
 class MaxConsecutiveOnes_III {
@@ -162,24 +195,24 @@ impl Solution {
     /// @param k    flips allowed
     /// @return     longest subarray with at most k zeros
     pub fn longest_ones(nums: Vec<i32>, k: i32) -> i32 {
-        let (mut left, mut right) = (0usize, 0usize);
+        let mut left = 0usize;
         let mut budget = k;
 
-        while right < nums.len() {
-            if nums[right] == 0 { budget -= 1; }   // entering a zero spends the budget
-            right += 1;
-
-            if budget < 0 {                        // over budget: drop the leftmost element
-                if nums[left] == 0 { budget += 1; }    // refund the spent zero
+        for &num in &nums {
+            if num == 0 {
+                budget -= 1;
+            }
+            if budget < 0 {
+                budget += 1 - nums[left];
                 left += 1;
             }
         }
-        (right - left) as i32                      // the window never shrank below the max
+        (nums.len() - left) as i32
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1,1,1,0,0,0,1,1,1,1,0]`, `k = 2`.
 
@@ -199,24 +232,25 @@ right 10 (0): budget=-1 -> nums[4]=0 -> refund, budget=0, left=5.  right=11.
 return 11 - 5 = 6 ✓   (the window [5..11) = [0,1,1,1,1,0], two zeros)
 ```
 
-The refund arithmetic in action: each over-budget step moves `left` past one element — refunding if it was a zero (recovering budget) or not if a one (the zero deficit just shifts right). The window `[left, right)` always has exactly `k` zeros, and because `left` only advances on overshoot, the final length is the max.
+Whenever `budget < 0`, advancing `left` by one element shifts the window rightward without reducing its width. If the evicted element is `0`, the budget recovers by 1; if it is `1`, the budget remains negative until a `0` exits. At termination, `right - left = 11 - 5 = 6` equals the longest valid subarray.
 
 ## Complexity
 
-**Time.** One pass, each pointer moves at most n:
+**Time.** One pass in which each pointer advances at most $n$ times:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constant:
+**Space.** Constant auxiliary state:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Longest Repeating Character Replacement** ([15.3](longest-repeating-character-replacement.md)) — the same budget-window idea over a 26-letter alphabet.
-- **Max Consecutive Ones (I/II)** — the budget is 0 (pure runs) or 1 (one deletion/flip); the same template with `k` fixed.
-- **Interview follow-up:** "Why can the final window length be returned directly, without tracking a max?" The window never shrinks: `right` only grows, and `left` only advances when the window is over-budget — one step per over-budget expansion, so the length `right - left` is non-decreasing and its final value is the maximum. The budget arithmetic (`+= 1 - nums[left++]`) is a conditional refund folded into one line.
+- **Longest Repeating Character Replacement** ([15.3](longest-repeating-character-replacement.md)): extends the same replacement-budget technique to a 26-character alphabet.
+- **Longest Subarray Of 1s After Deleting One Element** ([15.10](longest-subarray-of-ones-after-deleting-one.md)): fixes `k = 1` and subtracts 1 from the window width to account for mandatory deletion.
+- **Max Consecutive Ones (I and II):** special cases with `k = 0` (pure runs) and `k = 1` (at most one flip).
+- **Invariant summary:** Because `right` increments by 1 on every iteration and `left` increments by at most 1 when `budget < 0`, `right - left` never decreases and its terminal value is guaranteed to be the maximum valid length.

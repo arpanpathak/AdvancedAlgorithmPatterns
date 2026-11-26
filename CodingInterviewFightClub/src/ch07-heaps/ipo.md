@@ -5,38 +5,61 @@
 
 ## The Problem
 
-You start with `w` capital and can do at most `k` projects. Project `i` needs `capital[i]` to start and yields `profit[i]`. You may do projects in any order (each once); doing one adds its profit to your capital. Return the maximum capital after at most `k` projects.
+Given an initial capital `w`, a limit of at most `k` distinct projects, and two arrays `profits` and `capital` where project `i` requires at least `capital[i]` to start and yields `profit[i]` upon completion (added directly to current capital), determine the maximum capital achievable after completing at most `k` projects.
 
 - Constraints: $1 \le k \le 10^5$; $0 \le w \le 10^9$; $n \le 10^5$.
 
 ## Examples
 
 ```
-Input:  k = 2, w = 0, profits = [1,2,3], capital = [0,1,1]
-Output: 4   (project 0 needs 0 -> capital 1; project 1 or 2 needs 1 -> capital 3 or 4; max = 4)
+Input:  k = 2, w = 0, profits = [1, 2, 3], capital = [0, 1, 1]
+Output: 4   (project 0 requires 0 -> capital 1; project 2 requires 1 -> capital 4)
 
-Input:  k = 3, w = 0, profits = [1,2,3], capital = [0,1,2]
+Input:  k = 3, w = 0, profits = [1, 2, 3], capital = [0, 1, 2]
 Output: 6   (0 -> 1 -> 2: capital 0 -> 1 -> 3 -> 6)
 ```
 
-## Intuition — "affordability is a gate, profit is a ranking"
+<figure>
+<img src="../figures/ch07_ipo.svg" alt="IPO (Maximize Capital) diagram"/>
+</figure>
 
-At every step you may start **any project you can afford** — so the decision splits cleanly in two:
+## Intuition: affordability as a monotone gate, profit as a dynamic ranking
 
-1. **Which projects are affordable?** A project becomes available the moment `capital <= currentCapital`. Since `currentCapital` only grows, the affordable set only *grows* — sort projects by capital and slide a pointer forward as capital increases. Each project crosses the gate exactly once.
-2. **Among affordable ones, which is best?** The most *profitable*. A **max-heap of profits** of all currently-affordable projects gives it in $O(\log n)$.
+Sorting projects by descending profit alone fails because a high-profit project may require initial capital greater than `w`; cheaper projects must be completed first to unlock it. Conversely, scanning all $n$ projects on each of the $k$ rounds to locate the highest-profit affordable project requires $O(k \cdot n)$ time, which reaches $10^{10}$ operations when $k, n = 10^5$.
 
-The loop: for each of `k` rounds — pour every newly-affordable project into the profit max-heap, then take the heap's root. If the heap is empty, no project is affordable and the remaining rounds are useless — stop.
+Because every project yields non-negative profit (`profits[i] >= 0`), `currentCapital` is monotonically non-decreasing across rounds. Once a project becomes affordable (`capital[i] <= currentCapital`), it remains affordable forever. This monotonicity splits the problem into two decoupled structures:
 
-**Why greedy and why is it optimal?** The decision "do the most profitable affordable project now" looks local, but it's globally optimal: doing *any other* affordable project would leave you with no more capital and remove a project from the pool — it can never unlock more future projects than the most-profitable choice, and its profit is no larger. (A formal exchange argument: swap any optimal solution's first project with the max-profit affordable one — the result is still valid and no worse.)
+1. **Eligibility gate (sorted array + monotone pointer):** Sort all projects once by ascending `capital[i]` and maintain a single pointer `i`. As `currentCapital` increases, advance `i` to admit every newly affordable project exactly once across the entire run.
+2. **Priority ranking (max-heap):** Store the profits of all currently affordable, uncompleted projects in a max-heap so the highest-profit choice is extracted in $O(\log n)$ time.
 
-**The two-structure split is the pattern** — sort handles *feasibility* (a static gate), heap handles *priority* (a dynamic ranking). Whenever a problem says "pick the best among those that qualify, where qualifying grows over time", this is the shape.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Sort by profit, check affordability (wrong!)
+**Greedy exchange and monotone-gate invariant:** At every round, selecting the affordable project with maximum profit strictly dominates every other feasible choice: it maximizes `currentCapital` for all subsequent rounds, which in turn maximizes the superset of projects unlocked by the capital gate. Because the pointer `i` advances monotonically from `0` to `n`, each project is pushed into the max-heap at most once, bounding total work to $O((n + k) \log n)$.
 
-Doing the most profitable project *overall* first is tempting — but the most profitable may be unaffordable until you earn elsewhere. A pure profit sort fails whenever cheap-but-low-profit projects are prerequisites for big ones. The capital gate must come first.
+</div>
 
-## Approach 2 — Capital-sorted pointer + profit max-heap (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Warning</span>
+
+If the max-heap becomes empty before all `k` rounds complete, no remaining project can be afforded with `currentCapital` and no future round can increase capital. Failing to terminate early causes a null dereference or empty-heap exception on `poll()`.
+
+</div>
+
+Tracing `k = 2, w = 0, profits = [1, 2, 3], capital = [0, 1, 1]` (sorted as `[(cap=0, p=1), (cap=1, p=2), (cap=1, p=3)]`) illustrates how the capital gate feeds the profit heap:
+
+| Round | `currentCapital` Start | Pointer `i` Admits | `maxHeap` Before Poll | Selected Profit | `currentCapital` End |
+| :---: | :---: | :--- | :--- | :---: | :---: |
+| 1 | `0` | `(0, 1)` -> `i = 1` | `[1]` | `1` | `1` |
+| 2 | `1` | `(1, 2), (1, 3)` -> `i = 3` | `[3, 2]` | `3` | `4` |
+
+**Structural pattern.** Separating *static feasibility* (sorted array with a monotone pointer) from *dynamic priority* (binary heap) recurs across event-driven scheduling problems whenever the eligible candidate set expands monotonically over time, including [7.7](single-threaded-cpu.md).
+
+## Approach 1: Sort by profit alone (incorrect)
+
+Sorting exclusively by descending profit fails because the highest-profit project may require capital that is initially unavailable; lower-profit projects must often be completed first to unlock it.
+
+## Approach 2: Capital-sorted pointer with profit max-heap (optimal)
 
 ```kotlin
 import java.util.*
@@ -170,7 +193,6 @@ def find_maximized_capital(k: int, w: int, profits: list[int], capital: list[int
 ```
 
 ```rust
-use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
 impl Solution {
@@ -181,22 +203,19 @@ impl Solution {
     /// @return        maximum capital after at most k projects
     pub fn find_maximized_capital(k: i32, w: i32, profits: Vec<i32>, capital: Vec<i32>) -> i32 {
         let mut projects: Vec<(i32, i32)> = capital.into_iter().zip(profits).collect();
-        projects.sort();                            // gate: by capital
+        projects.sort_unstable();
 
-        // BinaryHeap is a max-heap -> max profit on top
         let mut max_heap: BinaryHeap<i32> = BinaryHeap::new();
         let mut current = w;
         let mut i = 0;
 
         for _ in 0..k {
             while i < projects.len() && projects[i].0 <= current {
-                max_heap.push(projects[i].1);       // newly affordable -> heap
+                max_heap.push(projects[i].1);
                 i += 1;
             }
-            match max_heap.pop() {
-                Some(profit) => current += profit,  // most profitable affordable
-                None => break,                      // nothing affordable: stop
-            }
+            let Some(profit) = max_heap.pop() else { break; };
+            current += profit;
         }
         current
     }
@@ -205,43 +224,43 @@ impl Solution {
 
 ## Dry run
 
-**Input:** `k = 2`, `w = 0`, `profits = [1,2,3]`, `capital = [0,1,1]`.
+**Input:** `k = 2`, `w = 0`, `profits = [1, 2, 3]`, `capital = [0, 1, 1]`.
 
 ```
-projects sorted by capital: [(0,1), (1,2), (1,3)]     (capital, profit)
+projects sorted by capital: [(0, 1), (1, 2), (1, 3)]   (capital, profit)
 
-Round 1 (k=1): current=0
-  pour: projects[0].capital 0 <= 0 -> heap={1}, i=1
-        projects[1].capital 1 <= 0? no
-  take max profit 1 -> current = 0 + 1 = 1
+Round 1: current = 0
+  admit: (0, 1) has capital 0 <= 0 -> heap = {1}, i = 1
+         (1, 2) has capital 1 <= 0? no
+  pop max profit 1 -> current = 0 + 1 = 1
 
-Round 2 (k=2): current=1
-  pour: projects[1].capital 1 <= 1 -> heap={2}, i=2
-        projects[2].capital 1 <= 1 -> heap={2,3}, i=3
-  take max profit 3 -> current = 1 + 3 = 4
+Round 2: current = 1
+  admit: (1, 2) has capital 1 <= 1 -> heap = {2}, i = 2
+         (1, 3) has capital 1 <= 1 -> heap = {2, 3}, i = 3
+  pop max profit 3 -> current = 1 + 3 = 4
 
-k exhausted -> return 4 ✓
+k rounds completed -> return 4
 ```
 
-Notice the moment of the design: in round 2, *both* remaining projects became affordable the instant capital hit 1 — the heap then picked the better one (3 over 2) in $O(\log n)$. A profit-first sort would have started with project "3", but it needs capital 1 which did not exist yet — the gate-first order is what makes the heap's choice valid.
+In round 2, both remaining projects cross the affordability threshold when capital reaches 1, and the max-heap selects profit 3 over profit 2 in $O(\log n)$ time.
 
 ## Complexity
 
-**Time.** Each project is sorted once and pushed/popped at most once:
+**Time.** Sorting $n$ projects requires $O(n \log n)$ time; each project is pushed at most once and at most $k$ extractions occur:
 
 $$
 T(n, k) = O(n \log n + k \log n)
 $$
 
-**Space.** The sorted list plus the heap:
+**Space.** The sorted project array and the profit max-heap each require linear space:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and follow-ups
 
-- **Single Threaded CPU** ([7.7](single-threaded-cpu.md)) — the exact same two-phase shape: events sorted by time (the gate), ready queue keyed on processing time (the ranking). Once you see it, it is the same problem wearing a clock.
-- **Course Schedule III / task scheduling with deadlines** — "affordability" becomes "fits before the deadline"; the greedy swaps out the *worst* instead of taking the best.
-- **Meeting Rooms III** ([7.6](meeting-rooms-iii.md)) — the twin structure: *availability* is the gate (a heap of free rooms), *urgency* is the ranking (a heap of busy rooms).
-- **Interview follow-up:** "Why is a heap needed if projects are sorted?" The sorted order is static — it cannot know that new projects became affordable *after* a capital increase mid-loop. The heap is the dynamic "best among the currently unlocked" set; the pointer feeds it. Removing either half breaks the algorithm: without the sort you would scan everything each round ($O(kn)$); without the heap you would re-scan for the max each round.
+- **Single Threaded CPU** ([7.7](single-threaded-cpu.md)): uses the identical two-phase architecture with arrival time as the sorted gate and processing time as the heap key.
+- **Course Schedule III (deadline scheduling):** replaces affordability with a deadline constraint and uses a max-heap to evict the longest duration when a deadline is exceeded.
+- **Meeting Rooms III** ([7.6](meeting-rooms-iii.md)): pairs two heaps to track room availability and earliest release times.
+- **Role of both data structures:** Sorting alone cannot efficiently identify the maximum profit among dynamically unlocked projects without $O(n)$ scans per round ($O(kn)$ total), while a heap alone without sorting cannot admit newly affordable projects without scanning all locked projects. Combining both achieves $O((n + k) \log n)$.

@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The first letter that appears twice (guaranteed to exist).
+Given a string `s` consisting of lowercase English letters, return the first letter whose second occurrence appears earliest when scanning `s` from left to right. The input is guaranteed to contain at least one repeated letter.
 
-- Constraints: n ≤ 1000; lowercase.
+- Constraints: $2 \le n \le 1000$; `s` consists exclusively of lowercase English letters.
 
 ## Examples
 
@@ -15,7 +15,29 @@ The first letter that appears twice (guaranteed to exist).
 Input:  s = "abccbaacz"   -> Output: "c"
 ```
 
-## Intuition — the 26-bit mask; a second occurrence flips the bit back to a seen state
+<figure>
+<img src="../figures/ch10_first_letter_to_appear_twice.svg" alt="First Letter To Appear Twice diagram"/>
+</figure>
+
+## Intuition: 26-Bit Membership Bitmask
+
+A nested-loop baseline that checks, for each index $i$, whether `s[i]` appeared in the prefix `s[0..i-1]` re-scans previously inspected characters repeatedly, incurring $O(n^2)$ comparisons in general (bounded by $O(|\Sigma|^2)$ once a duplicate is forced). Replacing the prefix scan with a `HashSet<Char>` lowers the asymptotic runtime to $O(n)$, but incurs heap allocation, character boxing on managed runtimes, hash evaluation, and bucket probing on every step even though the input alphabet contains only 26 symbols.
+
+Because the alphabet is restricted to 26 lowercase English letters, a single 32-bit integer suffices to represent the exact set $S_i = \{s[0], \dots, s[i - 1]\}$ of previously observed characters. Each letter `ch` maps to a unique bit position `offset = ch - 'a'`, maintaining the invariant that bit $k$ of `bits` is $1$ if and only if character `'a' + k` has appeared at an index strictly less than $i$. Scanning left to right, the algorithm tests whether that bit is already set; the first character whose bit is already active has just completed its second occurrence and is returned immediately:
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Encoding the seen-character set $S_i \subseteq \{0, \dots, 25\}$ in a single 32-bit integer `bits` reduces membership testing to `(bits & (1 << offset)) != 0` and insertion to `bits |= (1 << offset)`. By the pigeonhole principle, the scan terminates within at most 27 iterations in $O(1)$ space with zero heap allocation.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Problem definition and alphabet bounds</span>
+
+The specification asks for the letter whose *second* occurrence appears earliest, not the letter whose *first* occurrence appears earliest. In `"abccbaacz"`, `'a'` appears first at index $0$, yet `'c'` completes its second occurrence at index $3$ ahead of `'b'` (index $4$) and `'a'` (index $5$). In addition, a 32-bit bitmask is valid only when $|\Sigma| \le 32$; broader character sets such as ASCII or Unicode require a 64-bit word, a boolean array, or a hash set.
+
+</div>
 
 ```kotlin
 var bits = 0
@@ -29,7 +51,16 @@ for (ch in s) {
 return ' '
 ```
 
-## Approach 1 — Bitmask (the repo's version, optimal)
+The table below traces the bitmask state progression on `s = "abccbaacz"`:
+
+| Index `i` | `ch` | `offset = ch - 'a'` | `bit = 1 << offset` | `bits & bit != 0` | `bits` after (low 4 bits) | Action |
+|---|---|---|---|---|---|---|
+| `0` | `'a'` | `0` | `0001` | `false` | `0001` | Record `'a'` |
+| `1` | `'b'` | `1` | `0010` | `false` | `0011` | Record `'b'` |
+| `2` | `'c'` | `2` | `0100` | `false` | `0111` | Record `'c'` |
+| `3` | `'c'` | `2` | `0100` | `true` | `0111` | Return `'c'` |
+
+## Approach 1: Bitmask Duplicate Detection (Optimal)
 
 ```kotlin
 class FirstLetterToAppearTwice {
@@ -130,7 +161,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Reading the Code: Detailed Walkthrough
 
 ```kotlin
 var bits = 0
@@ -142,17 +173,15 @@ for (ch in s) {
 return ' '
 ```
 
-The insight: there are only 26 lowercase letters, and an `Int` has 32 bits — so we can encode "have I seen this letter?" as **one bit per letter** and check membership with a single AND. No hash map, no allocation.
+Because the domain contains 26 lowercase English letters and a 32-bit `Int` provides 32 addressable bit positions, the entire membership set fits inside a single machine word without heap allocation or hash-table overhead. Each bit position encodes the Boolean predicate indicating whether its corresponding letter has been observed earlier in the scan.
 
-- **`ch - 'a'` maps each letter to a slot 0–25.** `'a'` → 0, `'b'` → 1, …, `'z'` → 25.
-- **`1 shl (ch - 'a')` builds that letter's "identity card"** — an integer with exactly one bit set, at the letter's slot. For `'c'` that's `1 << 2 = 4` (`...000100`).
-- **`bits and bit != 0` is the "seen before?" test.** `bits` has bit `k` set iff that letter has appeared earlier in the scan. If `bits` already contains our letter's bit, the AND is non-zero → *second* occurrence → return immediately. This is the first-repeated detection.
-- **`bits = bits or bit` records the sighting.** If the letter is new, OR-ing its bit into `bits` marks it as seen for future characters. Duplicates leave `bits` unchanged (the bit was already there) — that's fine, because the very first duplicate triggers the early return.
-- **Why a bitmask and not a set?** A `HashSet<Char>` does the same job, but the mask is a single `Int`: O(1) membership via one CPU instruction, zero heap allocation, and it shows fluency with bit-level tricks (see [ch16](../ch16-bit-manipulation/pattern-primer.md)).
+The offset expression `ch - 'a'` maps each lowercase letter into the contiguous integer range $0$ through $25$, sending `'a'` to $0$, `'b'` to $1$, and `'z'` to $25$. Shifting `1` left by this offset (`1 shl (ch - 'a')`) constructs a one-hot bitmask with a single active bit at the letter's designated slot; for example, `'c'` maps to offset $2$ and yields `1 << 2 = 4` (binary `...000100`).
 
-Trace `"abccbaacz"`: `a` → bit 0 set; `b` → bit 1 set; `c` → bit 2 set; next `c` → `bits and bit2 != 0` → return `'c'` ✓.
+Membership testing reduces to a single bitwise conjunction: `bits and bit != 0`. The accumulator `bits` maintains the invariant that bit $k$ is set if and only if the $k$-th letter has appeared at an earlier index. If the conjunction is non-zero, the current character is encountering its second occurrence, and the function returns immediately. Otherwise, the bitwise disjunction `bits = bits or bit` records the character's first sighting for all subsequent positions. Compared with a `HashSet<Char>`, the bitmask performs membership queries and insertions in single CPU instructions with zero heap allocation (see [ch16](../ch16-bit-manipulation/pattern-primer.md) for broader bit-manipulation techniques).
 
-## Dry run
+Tracing `s = "abccbaacz"`, the first three characters set bit 0 (`'a'`), bit 1 (`'b'`), and bit 2 (`'c'`). At index 3, the second `'c'` tests `bits and (1 << 2)`, which evaluates to non-zero, terminating the scan and returning `'c'`.
+
+## Dry Run
 
 **Input:** `s = "abccbaacz"`.
 
@@ -162,18 +191,18 @@ a: bit0.  b: bit1.  c: bit2.  c: bit2 already -> return 'c' ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** The algorithm performs a single left-to-right pass over the string, executing constant-time bitwise operations per character (and by the pigeonhole principle, terminates within at most 27 iterations):
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** State is confined to a single 32-bit integer register:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why a bitmask instead of a set?" 26 lowercase letters fit in an int — membership is an AND, O(1) with zero allocation.
+**Bitmask versus hash set (interview follow-up).** An interviewer may ask why a bitmask is preferable to a `HashSet<Char>`. Because all 26 lowercase English letters fit comfortably within a 32-bit integer, set membership and insertion reduce to single-cycle bitwise AND and OR instructions with zero dynamic memory allocation and no hashing overhead. If the input alphabet were expanded to arbitrary Unicode characters, a hash set would be required to accommodate the unbounded character domain.

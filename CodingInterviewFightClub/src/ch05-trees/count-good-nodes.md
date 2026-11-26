@@ -1,13 +1,13 @@
 # 5.14 Count Good Nodes In Binary Tree
 
 > **Source:** [`src/main/kotlin/tree/CountGoodNodeInBInaryTree.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/CountGoodNodeInBInaryTree.kt)
-> **Pattern:** DFS carrying the running max · **Core page**
+> **Pattern:** top-down DFS carrying the path maximum · **Core page**
 
 ## The Problem
 
-Count nodes whose value is **≥ every value on the root-to-node path** (a "good" node).
+Given the root of a binary tree, count the number of **good** nodes. A node $X$ is considered good if no node on the path from the root to $X$ has a value strictly greater than $X.\text{val}$ (equivalently, $X.\text{val}$ is greater than or equal to every value on the root-to-$X$ path).
 
-- Constraints: tree size ≤ 10⁵; values fit in `Int`.
+- Constraints: $1 \le n \le 10^5$; node values fit in a 32-bit signed integer.
 
 ## Examples
 
@@ -16,9 +16,21 @@ Input:  root = [3,1,4,3,null,1,5]   -> Output: 4   (nodes 3, 3, 4, 5)
 Input:  root = [3,3,null,4,2]       -> Output: 3
 ```
 
-## Intuition — carry the max-so-far down the path; the node is good iff it's ≥ that
+<figure>
+<img src="../figures/ch05_count_good_nodes.svg" alt="Count Good Nodes In Binary Tree diagram"/>
+</figure>
 
-One number fully encodes the path's history: the maximum seen so far. DFS with `maxSoFar`:
+## Intuition: Propagating the Path Maximum Top-Down
+
+**Why the baseline fails.** Recording the explicit root-to-node ancestor list and rescanning every ancestor to verify goodness takes $O(d)$ work for a node at depth $d$. On a skewed tree of height $n$, total work sums to $\sum_{d=1}^{n} d = \Theta(n^2)$ time because shared root-to-parent prefixes are re-evaluated at every descendant.
+
+**Mathematical invariant.** Let $P(x)$ denote the set of nodes on the path from the root to node $x$. Node $x$ is good if and only if no ancestor exceeds $x.\text{val}$:
+
+$$
+\forall u \in P(x),\; u.\text{val} \le x.\text{val} \iff \max_{u \in P(x)} u.\text{val} \le x.\text{val}
+$$
+
+Because the maximum operator is associative and incremental ($\max(S \cup \{x\}) = \max(\max(S), x)$), a single integer `maxSoFar` summarizes the entire ancestor path without loss of information. A node is good if and only if its value is at least `maxSoFar`:
 
 ```kotlin
 fun dfs(node: TreeNode?, maxSoFar: Int): Int {
@@ -32,15 +44,40 @@ fun dfs(node: TreeNode?, maxSoFar: Int): Int {
 // call: dfs(root, Int.MIN_VALUE)
 ```
 
-**Why is `maxSoFar` enough state?** "Good" depends only on whether the node beats the path's best so far — not on the path itself. The running max is the [5.4](binary-tree-maximum-path-sum.md) "carry state down" idiom (there: the path sum; here: the path max).
+**Why `maxSoFar` is sufficient state.** Goodness depends solely on whether the current node is at least as large as the maximum ancestor value, rather than on the full sequence of ancestors. Passing `maxSoFar` downward applies the top-down state propagation pattern, complementing the bottom-up accumulation in [Section 5.4](binary-tree-maximum-path-sum.md).
 
-**Why `Int.MIN_VALUE` at the root?** The root is always good — no ancestor exists, and `root.val >= MIN_VALUE` always holds. The sentinel makes the base case uniform.
+**Root sentinel.** Initializing `maxSoFar` to `Int.MIN_VALUE` guarantees that `root.val >= Int.MIN_VALUE` holds unconditionally, ensuring the root is counted as good without special-case logic.
 
-## Approach 1 — Collect paths, check each (O(n·h))
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Enumerate every root-to-node path and scan: correct, wasteful.
+The running maximum `maxSoFar` is a lossless $O(1)$ summary of the root-to-parent prefix. Propagating `newMax = max(maxSoFar, node.val)` top-down reduces per-node verification from $O(h)$ to $O(1)$ and total time from $O(n^2)$ to $O(n)$.
 
-## Approach 2 — Running-max DFS (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Two subtle traps arise at the root and on duplicate values. First, initializing `maxSoFar` to `0` fails on trees containing negative values (for example, `root = [-5, -3]` would misclassify both nodes); `Int.MIN_VALUE` (or `root.val`) is required. Second, the predicate must use non-strict comparison `>=` rather than `>`, because a node equal to the prior path maximum (such as the descendant `3` on path `3 -> 1 -> 3`) is good.
+
+</div>
+
+**Intermediate state progression** on `root = [3, 1, 4, 3, null, 1, 5]`:
+
+| Step | Call `(node, maxSoFar)` | Condition (`val >= maxSoFar`) | Good? | `newMax` Passed Down |
+| ---: | :--- | :--- | :--- | ---: |
+| 1 | `dfs(3, MIN)` | `3 >= MIN` | Yes (`+1`) | `3` |
+| 2 | `dfs(1, 3)` | `1 >= 3` | No (`+0`) | `3` |
+| 3 | `dfs(3, 3)` | `3 >= 3` | Yes (`+1`) | `3` |
+| 4 | `dfs(4, 3)` | `4 >= 3` | Yes (`+1`) | `4` |
+| 5 | `dfs(1, 4)` | `1 >= 4` | No (`+0`) | `4` |
+| 6 | `dfs(5, 4)` | `5 >= 4` | Yes (`+1`) | `5` |
+
+## Approach 1: Explicit Path Enumeration
+
+Recording the full root-to-node path for each node and scanning it to test goodness is correct, but requires $O(n \cdot h)$ time and redundant work on shared prefixes.
+
+## Approach 2: Top-Down DFS with Running Maximum (Optimal)
 
 ```kotlin
 class CountGoodNodeInBInaryTree {
@@ -126,32 +163,65 @@ def good_nodes(root: Optional["TreeNode"]) -> int:
 ```
 
 ```rust
-use std::rc::Rc;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    pub fn good_nodes(&self, root: Option<NodeIndex>) -> i32 {
+        self.dfs(root, i32::MIN)
+    }
+
+    fn dfs(&self, node: Option<NodeIndex>, max_so_far: i32) -> i32 {
+        let Some(idx) = node else {
+            return 0;
+        };
+
+        let n = &self.nodes[idx];
+        let new_max = max_so_far.max(n.val);
+        let good = i32::from(n.val >= max_so_far);
+
+        good + self.dfs(n.left, new_max) + self.dfs(n.right, new_max)
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
+use std::rc::Rc;
 
 impl Solution {
     /// @param root tree root
     /// @return     number of good nodes
     pub fn good_nodes(root: Option<Rc<RefCell<TreeNode>>>) -> i32 {
-        fn dfs(node: Option<Rc<RefCell<TreeNode>>>, max_so_far: i32) -> i32 {
-            match node {
-                None => 0,
-                Some(n) => {
-                    let val = n.borrow().val;
-                    let new_max = max_so_far.max(val);
-                    let good = if val >= max_so_far { 1 } else { 0 };
-                    good + dfs(n.borrow().left.clone(), new_max)
-                        + dfs(n.borrow().right.clone(), new_max)
-                }
-            }
+        fn dfs(node: &Option<Rc<RefCell<TreeNode>>>, max_so_far: i32) -> i32 {
+            let Some(rc) = node else {
+                return 0;
+            };
+
+            let n = rc.borrow();
+            let new_max = max_so_far.max(n.val);
+            let good = i32::from(n.val >= max_so_far);
+
+            good + dfs(&n.left, new_max) + dfs(&n.right, new_max)
         }
 
-        dfs(root, i32::MIN)
+        dfs(&root, i32::MIN)
     }
 }
 ```
 
-## Reading the code — what's actually happening
+## Reading the Code
 
 ```kotlin
 private fun dfs(node: TreeNode?, maxSoFar: Int): Int {
@@ -162,16 +232,16 @@ private fun dfs(node: TreeNode?, maxSoFar: Int): Int {
 }
 ```
 
-Think of `maxSoFar` as **the path's running record** — the largest value encountered between the root and where we are right now. Every node's "goodness" is decided by one comparison against that record.
+The parameter `maxSoFar` records the largest value observed along the path from the root to the parent of `node`. Each line enforces one step of the invariant:
 
-- **`node ?: return 0` handles the void.** A null child contributes no nodes and no goodness — return 0 and let the parent add it up.
-- **`newMax = maxOf(maxSoFar, node.val)` updates the record for the children.** If this node sets a new high, the record must reflect it for everything below — a deeper node is compared against *this* maximum, not the stale one. This is why the two recursive calls pass `newMax`, not the original `maxSoFar`.
-- **`good = if (node.val >= maxSoFar) 1 else 0` judges this node against the OLD record.** Note the timing: we compare before updating. A node is good iff it's at least as large as every value that came before it on the path — the record *from the ancestors*, not including itself. (Including itself would make every node trivially good, since `val >= val`.) The `>=` means ties count as good.
-- **`good + dfs(left) + dfs(right)` composes the answer.** This node's verdict plus whatever the two subtrees report. Every node is visited exactly once and contributes exactly 1 or 0 — the sum is the total count of good nodes.
+- **`node ?: return 0`:** a null child contributes `0` good nodes.
+- **`newMax = maxOf(maxSoFar, node.val)`:** updates the running maximum before descending so both subtrees compare their nodes against the maximum that includes the current node.
+- **`good = if (node.val >= maxSoFar) 1 else 0`:** evaluates the current node against the prior path maximum. Using `>=` counts ties as good.
+- **`good + dfs(node.left, newMax) + dfs(node.right, newMax)`:** sums the indicator for the current node with the counts returned by both subtrees.
 
-Trace `[3,1,4,3,null,1,5]`: root `3` (good, record 3) → left `1` (1 < 3, bad, record stays 3) → its child `3` (3 ≥ 3, good) → right `4` (good, record 4) → `1` (bad) → `5` (5 ≥ 4, good). Total: 3 + 4 + 3 + 5 = 4 good nodes ✓.
+On `[3,1,4,3,null,1,5]`: root `3` is good (maximum becomes `3`); left child `1` is not good (`1 < 3`, maximum stays `3`), while its child `3` is good (`3 >= 3`); right child `4` is good (maximum becomes `4`), its left child `1` is not good (`1 < 4`), and its right child `5` is good (`5 >= 4`). The total is `4` good nodes (`3`, `3`, `4`, `5`).
 
-## Dry run
+## Dry Run
 
 **Input:** `root = [3,1,4,3,null,1,5]`.
 
@@ -179,31 +249,31 @@ Trace `[3,1,4,3,null,1,5]`: root `3` (good, record 3) → left `1` (1 < 3, bad, 
 dfs(3, MIN): val 3 >= MIN -> good.  newMax=3.  1 + left + right
   dfs(1, 3): 1 >= 3? no.  newMax=3.  0 + dfs(3, 3)
     dfs(3, 3): 3 >= 3 -> good.  -> 1
-  dfs(4, 3): 4 >= 3 -> good.  newMax=4.  1 + dfs(1, 4)
-    dfs(1, 4): 1 >= 4? no.  newMax=4.  0 + dfs(5, 4)
-      dfs(5, 4): 5 >= 4 -> good.  -> 1
+  dfs(4, 3): 4 >= 3 -> good.  newMax=4.  1 + dfs(1, 4) + dfs(5, 4)
+    dfs(1, 4): 1 >= 4? no.  newMax=4.  -> 0
+    dfs(5, 4): 5 >= 4 -> good.  -> 1
 
-Total: 1 + (0 + 1) + (1 + (0 + 1)) = 1 + 1 + 2 = 4 ✓
+Total: 1 + (0 + 1) + (1 + 0 + 1) = 4
 ```
 
-The running max is the path's memory: node 3 (the left grandchild) is good because its path `3 → 1 → 3` has max 3 — equal counts as good. Node 1 under 4 is bad because the path max is 4. The `>=` comparison and `newMax` propagation are the entire logic — no path storage, O(1) per node.
+The running maximum captures the exact path condition in $O(1)$ space per call: node `3` (left grandchild) is good because the path `3 -> 1 -> 3` has prior maximum `3`, and equality satisfies the threshold. Node `1` under `4` fails because the prior maximum is `4`.
 
 ## Complexity
 
-**Time.** Each node visited once:
+**Time.** Each node is visited once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion depth:
+**Space.** The recursion stack depth equals the tree height $h$:
 
 $$
 S(n) = O(h)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Binary Tree Maximum Path Sum** ([5.4](binary-tree-maximum-path-sum.md)) — the running-value-down DFS family (there: sums).
-- **Path Sum III** ([5.9](path-sum-iii.md)) — the prefix-sum twin with a map.
-- **Interview follow-up:** "Why is `maxSoFar` a complete summary of the path?" "Good" is a *threshold* property: a node is good iff it beats the path maximum, and the maximum is one number. Any other path summary (sum, length) would be the wrong state — naming the invariant is the answer.
+- **Binary Tree Maximum Path Sum** ([Section 5.4](binary-tree-maximum-path-sum.md)): uses bottom-up post-order aggregation rather than top-down path state.
+- **Path Sum III** ([Section 5.9](path-sum-iii.md)): propagates prefix sums down the tree with a frequency map to count target-sum paths.
+- **Sufficiency of `maxSoFar`:** goodness is a threshold property over the root-to-node prefix. Because $\forall u \text{ on path}, u.\text{val} \le x.\text{val} \iff \max_{u \text{ on path}} u.\text{val} \le x.\text{val}$, a single running maximum is a lossless summary of the path.

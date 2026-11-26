@@ -1,13 +1,13 @@
 # 2.4 0/1 Knapsack
 
 > **Source:** [`src/main/kotlin/dynamic_programming/01Knapsack.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/dynamic_programming/01Knapsack.kt)
-> **Pattern:** capacity-state DP · **Core page — the most reusable DP in this book**
+> **Pattern:** capacity-state DP · **Core page: foundational knapsack recurrence**
 
 ## The Problem
 
-Given `n` items, each with a `weight` and a `value`, and a knapsack with `capacity`, pick a subset of items whose total weight ≤ `capacity` maximizing total value. "0/1" means each item is **taken whole or not at all** — no fractions, no repeats.
+Given `n` items, each with an integer `weight` and `value`, and a knapsack of integer `capacity`, select a subset of items whose total weight is at most `capacity` while maximizing total value. The "0/1" constraint specifies that each item is **either selected whole or omitted**, with neither fractional selection nor repetition permitted.
 
-- Constraints: $n$ small (≤ 100 in interviews), `capacity` up to ~$10^4$ (the DP table must fit in memory).
+- Constraints: $n \le 100$ and `capacity` up to approximately $10^4$, so that the DP table fits within memory bounds.
 
 ## Examples
 
@@ -18,28 +18,66 @@ Explanation: take items 2 and 3: weight 20+30=50, value 100+120=220.
              Taking item 1+3 gives 60+120=180 (weight 40, worse); 1+2 gives 160. 220 wins.
 ```
 
-## Intuition — the "take or skip" fork in the road
+<figure>
+<img src="../figures/ch02_zero_one_knapsack.svg" alt="0/1 Knapsack diagram"/>
+</figure>
 
-Walk through the items one at a time. When you meet item `i`, you face exactly two futures — take it or skip it:
+## Intuition: the binary take-or-skip decision
+
+### Why Exhaustive Search and Greedy Selection Fail
+
+Exhaustive enumeration inspects every subset of the $n$ items, requiring $\Theta(2^n)$ evaluations. At $n = 100$, the search space exceeds $10^{30}$ subsets and is computationally infeasible.
+
+A natural alternative is a greedy heuristic that sorts items by value-to-weight ratio $v_i / w_i$ (the exact strategy that solves the fractional knapsack problem). Under the 0/1 integrality constraint, greedy selection fails because choosing a high-density item can leave unusable residual capacity. Consider the first example, `items = [(w=10, v=60), (w=20, v=100), (w=30, v=120)]` with `capacity = 50`. The value densities are $6.0$, $5.0$, and $4.0$. Greedy selection takes item 1 ($w = 10, v = 60$) and item 2 ($w = 20, v = 100$), leaving $20$ units of capacity that cannot accommodate item 3, for a total value of $160$. The optimal 0/1 solution omits the highest-density item 1 and selects items 2 and 3, achieving value $220$.
+
+### Optimal Substructure and Minimal Sufficient State
+
+When items are processed sequentially, decisions made on the first $i$ items affect the remaining items $i + 1, \dots, n$ exclusively through the remaining capacity $c$. Two distinct subsets of the first $i$ items that consume the same weight are indistinguishable to future items, so only the maximum achievable value needs to be retained for each `(i, c)` pair.
+
+Define $dp[i][c]$ as the maximum value achievable using the **first `i` items** with **capacity `c`**. At item `i`, there are exactly two mutually exclusive choices: skip item `i` or take item `i`:
 
 $$
-dp[i][c] = \max\!\big(\underbrace{dp[i-1][c]}_{\text{skip } i}, \underbrace{dp[i-1][c - w_i] + v_i}_{\text{take } i \text{ (if it fits)}}\big)
+dp[i][c] = \max\!\big(\underbrace{dp[i-1][c]}_{\text{skip } i}, \underbrace{dp[i-1][c - w_i] + v_i}_{\text{take } i \text{ (if } w_i \le c\text{)}}\big)
 $$
 
-State: $dp[i][c]$ = max value using the **first `i` items** with **capacity `c`**.
+- **Base cases:** $dp[0][c] = 0$ for all $0 \le c \le W$ (zero items yield zero value) and $dp[i][0] = 0$ for all $0 \le i \le n$ (zero capacity holds no positive-weight item).
+- **Skip:** retain the optimal value achievable with the first `i - 1` items and unchanged capacity `c`.
+- **Take:** expend $w_i$ units of capacity, add $v_i$ to the total value, and add the optimal solution for the first `i - 1` items with the remaining capacity $c - w_i$.
 
-- **Skip:** the best value with the previous items and the same capacity.
-- **Take:** pay `w_i` of capacity, pocket `v_i`, then solve the subproblem with the previous items and the *remaining* capacity `c - w_i`.
+**Why optimal substructure holds:** Any optimal subset of the first `i` items within capacity `c` either excludes item `i` (in which case it must be optimal for the first `i - 1` items and capacity `c`) or includes item `i` (in which case the remaining items must be optimal for the first `i - 1` items and capacity $c - w_i$). No third case exists, so this exhaustive binary decomposition is complete.
 
-**Why optimal substructure holds:** any optimal selection either excludes item `i` (then it's an optimal selection of the first `i-1` items with capacity `c`) or includes it (then the rest is an optimal selection of the first `i-1` items with capacity `c - w_i`). There's no third case. This *exhaustive fork* is the entire algorithm.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+Every entry in row <code>i</code> depends solely on row <code>i - 1</code> at the same column <code>c</code> and the strictly smaller column <code>c - w_i</code>. Collapsing the 2-D table into a single 1-D array of size <code>W + 1</code> preserves 0/1 semantics if and only if the capacity loop sweeps in <em>descending</em> order from <code>W</code> down to <code>w_i</code>, ensuring that <code>dp[c - w_i]</code> still holds the previous row's value when <code>dp[c]</code> is updated.
+</div>
 
-**The 1D trick (the interview gem):** the recurrence only reads row `i-1`. If we keep a single array and iterate capacity **descending**, `dp[c-w]` still holds the *previous item's* value when we read it — because descending order means `c-w < c` was **not yet overwritten** this round. One array, exact same semantics.
+### 1-D Space Compression and Rolling-Array Evolution
 
-## Approach 1 — Brute force
+Because row `i` reads exclusively from row `i - 1`, a single 1-D array suffices when capacity `c` is iterated in **descending** order. Descending order guarantees that when `dp[c]` reads `dp[c - w]`, the lower index `c - w < c` has *not* yet been overwritten during the current item's pass and still holds the value from row `i - 1`. In contrast, sweeping `c` in ascending order overwrites `dp[c - w]` before `dp[c]` reads it, allowing the same item to be added repeatedly (the unbounded knapsack recurrence).
 
-Enumerate all $2^n$ subsets. For $n = 100$: impossible. The "capacity" dimension of the state is what buys polynomial time — at the price of the table.
+<figure>
+<img src="../figures/ch02_knapsack_direction.svg" alt="Rolling-Array Scan Direction: 0/1 vs. Unbounded Knapsack"/>
+</figure>
 
-## Approach 2 — Bottom-up 2D (the reference implementation)
+The table below tracks the rolling 1-D array for `items = [(w=10, v=60), (w=20, v=100), (w=30, v=120)]` and `capacity = 50` (showing capacity multiples of 10):
+
+| Pass | Item `(w, v)` | `dp[0]` | `dp[10]` | `dp[20]` | `dp[30]` | `dp[40]` | `dp[50]` | Key Transition (`c = 50`) |
+|---|---|---|---|---|---|---|---|---|
+| Init | none | 0 | 0 | 0 | 0 | 0 | 0 | Base state (zero items) |
+| Row 1 | `(10, 60)` | 0 | **60** | **60** | **60** | **60** | **60** | `max(0, dp[40]+60) = 60` |
+| Row 2 | `(20, 100)` | 0 | 60 | **100** | **160** | **160** | **160** | `max(60, dp[30]+100) = 160` |
+| Row 3 | `(30, 120)` | 0 | 60 | 100 | 160 | **180** | **220** | `max(160, dp[20]+120) = 220` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+The inner descending loop must terminate at <code>c = w_i</code> rather than <code>0</code> to prevent negative array indexing on <code>dp[c - w_i]</code>. Items with <code>w_i &gt; capacity</code> execute zero iterations and are skipped safely. In addition, the pseudo-polynomial bound <code>O(nW)</code> relies on integer capacity <code>W</code> being moderate; if <code>W</code> reaches <code>10^9</code>, allocating <code>dp[W + 1]</code> exceeds memory limits and requires value-indexed DP or meet-in-the-middle.
+</div>
+
+## Approach 1: Exhaustive enumeration
+
+Evaluating all $2^n$ subsets requires exponential time and is intractable for $n = 100$. Introducing capacity as a state dimension trades table memory for pseudo-polynomial $O(nW)$ time.
+
+## Approach 2: Bottom-up 2-D DP (reference implementation)
 
 ```kotlin
 /**
@@ -69,7 +107,7 @@ fun knapsack2D(items: List<Item>, capacity: Int): Int {
 }
 ```
 
-## Approach 3 — 1D rolling array (space-optimal)
+## Approach 3: 1-D rolling array (space-optimal)
 
 ```kotlin
 /**
@@ -159,11 +197,11 @@ impl Solution {
     pub fn knapsack(weights: Vec<i32>, values: Vec<i32>, capacity: i32) -> i32 {
         let cap = capacity as usize;
         let mut dp = vec![0i32; cap + 1];
-        for (w, v) in weights.iter().zip(values.iter()) {
-            let mut c = cap;
-            while c >= *w as usize {
-                dp[c] = dp[c].max(dp[c - *w as usize] + v);   // descending = 0/1 semantics
-                c -= 1;
+
+        for (&w, &v) in weights.iter().zip(&values) {
+            let w = w as usize;
+            for c in (w..=cap).rev() { // descending = 0/1 semantics
+                dp[c] = dp[c].max(dp[c - w] + v);
             }
         }
         dp[cap]
@@ -175,7 +213,7 @@ impl Solution {
 
 **Input:** `weights = [10, 20, 30]`, `values = [60, 100, 120]`, `capacity = 50`.
 
-1D trace (row after each item; `-` means unreachable-or-unused capacity slot):
+1-D trace (row after processing each item):
 
 ```
 capacity:    0  10  20  30  40  50
@@ -186,7 +224,7 @@ after item3 (w30,v120):  0  60 100 160 180 220
                                             ^ answer = 220
 ```
 
-Trace the interesting updates (item 3, `c = 50`):
+Trace the updates for item 3 (`w = 30, v = 120`):
 
 ```
 c=50: dp[50] = max(dp[50]=160, dp[50-30]+120 = dp[20]+120 = 100+120 = 220) -> 220 ✓
@@ -194,22 +232,22 @@ c=40: dp[40] = max(dp[40]=160, dp[40-30]+120 = dp[10]+120 = 60+120 = 180) -> 180
 c=30: dp[30] = max(dp[30]=160, dp[0]+120 = 120)                            -> 160 (skip wins)
 ```
 
-The descending order is what keeps `dp[20]` at **100** (item-2 row) when item 3 reads it — if we'd gone ascending, item 3 would have overwritten `dp[20]` earlier and `dp[50]` would wrongly become `max(160, dp[20]+120)` with a *contaminated* `dp[20]`.
+Descending iteration preserves `dp[20] = 100` (from the item-2 pass) when item 3 evaluates `c = 50`. Ascending iteration would overwrite lower capacities during the item-3 pass before higher capacities read them, allowing item 3 to be counted multiple times.
 
 ## Complexity
 
-**Time.** One pass per item over the capacity axis:
+**Time.** One pass over the capacity axis per item:
 
 $$
 T(n, W) = O(nW)
 $$
 
-**Space.** 2D: $\Theta(nW)$. 1D rolling: $O(W)$.
+**Space.** 2-D table: $\Theta(nW)$. 1-D rolling array: $O(W)$.
 
-## Variants & follow-ups
+## Variants and follow-ups
 
-- **[2.5](unbounded-knapsack.md)** — the one-line change (ascending loop) that turns "each item once" into "each item unlimited times". Know **why** the loop direction flips the semantics.
-- **[2.6](partition-equal-subset-sum.md)** — 0/1 knapsack with values == weights, asking "can we hit exactly sum/2?" (boolean DP).
-- **Target Sum / Coin Change II** (`src/main/kotlin/array/dp/`) — counting versions of the same capacity state.
-- **Interview follow-up:** "Can you reconstruct which items were taken?" Keep a *choice* table `take[i][c]` (or backtrack through the 2D table): at `dp[i][c]`, if `dp[i][c] != dp[i-1][c]`, item `i` was taken. $O(n)$ reconstruction after the table.
-- **Interview follow-up:** "What if capacity is huge (10^9)?" $O(nW)$ dies; you'd switch to meet-in-the-middle over items ($O(2^{n/2})$) — exactly the tool from [1.22](../ch01-binary-search/../ch12-backtracking/closest-subsequence-sum.md). Naming the failure mode of DP = senior signal.
+- **Unbounded Knapsack** ([2.5](unbounded-knapsack.md)): changing the capacity loop from descending to ascending allows each item to be selected unlimited times.
+- **Partition Equal Subset Sum** ([2.6](partition-equal-subset-sum.md)): 0/1 knapsack with boolean reachability (`values == weights`) testing whether exact sum $\text{total} / 2$ is achievable.
+- **Target Sum / Coin Change II** ([`src/main/kotlin/array/dp/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/array/dp/)): counting variants over the same capacity-state structure.
+- **Follow-up question:** "How can the chosen subset of items be reconstructed?" Retain the 2-D table (or a boolean decision table `take[i][c]`) and backtrack from `(n, capacity)`: whenever `dp[i][c] != dp[i - 1][c]`, item `i` was selected, and backtracking continues from `(i - 1, c - w_i)` in $O(n)$ time.
+- **Follow-up question:** "How does the algorithm behave when `capacity` is as large as $10^9$?" Pseudo-polynomial $O(nW)$ DP becomes infeasible in both time and memory; for moderate $n$ ($n \le 40$), meet-in-the-middle over item halves solves the problem in $O(2^{n/2})$ time, as applied in Closest Subsequence Sum ([1.22](../ch12-backtracking/closest-subsequence-sum.md)).

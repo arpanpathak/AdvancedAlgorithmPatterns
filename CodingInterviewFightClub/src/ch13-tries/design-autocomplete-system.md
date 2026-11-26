@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Design an autocomplete system. Given a history of `sentences` with usage `times`, an `input(c)` stream builds a prefix; for each character, return the **top 3 sentences by hotness** (times used) that start with the current prefix (ties: lexicographically). Inputting `'#'` commits the current sentence (incrementing its hotness) and resets the buffer.
+Design a stateful autocomplete system. Given an initial history of `sentences` with corresponding usage counts `times`, an `input(c)` character stream incrementally constructs a query prefix. For each non-sentinel character, the system must return up to **three sentences with the highest hotness** (historical usage count) that begin with the current prefix, breaking ties lexicographically. Receiving the sentinel character `'#'` commits the accumulated sentence to the history (incrementing its hotness by one) and resets the input buffer.
 
-- Constraints: ≤ 100 sentences; input streams up to $10^4$ characters.
+- Constraints: at most $100$ initial sentences; input streams of up to $10^4$ characters.
 
 ## Examples
 
@@ -19,24 +19,53 @@ input('a')  -> []                                          (nothing starts with 
 input('#')  -> commits "i a" with hotness 1, resets
 ```
 
-## Intuition — the [13.5](search-suggestion-system.md) trie, with *scores* instead of plain words
+<figure>
+<img src="../figures/ch13_design_autocomplete_system.svg" alt="Design Auto Complete System diagram"/>
+</figure>
 
-This is the Search Suggestion System's structure with two upgrades:
+## Intuition: Augmenting the Suggestion Trie with Usage Scores
 
-1. **Scores at word nodes** — each sentence's node carries `hotness` (incremented every time it's committed — the repo's `append` does `hotness += addedHotness`). The prefix walk lands on the node, and the subtree collection gathers `(sentence, hotness)` pairs instead of bare strings.
-2. **Ranking, not lexicographic order** — after collection, `sortedByDescending { hotness }` and `take(3)`. Ties fall to the `TreeMap`-sorted traversal order (lexicographic) — which is why the repo's `TreeMap` children matter again.
+A direct baseline stores a hash map from every prefix string to a sorted list of `(sentence, hotness)` pairs. Because a sentence of length $L$ belongs to $L$ distinct prefix buckets, every commit duplicates the sentence across $L$ lists, consuming $O(n \cdot L^2)$ space and re-sorting up to $L$ buckets on every `'#'` event. Conversely, scanning a flat map of sentences on every keystroke costs $O(n \cdot L)$ character comparisons per character typed.
 
-**The stateful `input`:** the stream is incremental — the system must remember the prefix typed so far (`prefix` StringBuilder) and commit it on `'#'` (`trie.append(sentence)` to bump hotness, then reset). This is a *design* problem: the algorithm is 13.5; the class state is the extra requirement.
+Extending the prefix-trie architecture from [13.5](search-suggestion-system.md) resolves both limitations with two structural additions:
 
-**Why collect-then-rank?** The naive alternative — store `(sentence, hotness)` in a map keyed by prefix — duplicates every sentence under every prefix. The trie keeps one node per shared prefix, and the *collection* phase gathers the (few) candidates on demand. At ≤ 100 sentences, collection cost is trivial; the trie's win is clean structure, not raw speed.
+1. **Per-sentence usage scores at terminal nodes.** Each terminal node stores an integer `hotness` counter alongside `isSentence` that accumulates usage counts whenever a sentence is inserted or committed (`hotness += addedHotness` in `append`). Walking the current prefix to its node isolates matching candidates, and subtree traversal collects `(sentence, hotness)` pairs directly.
+2. **Score-first ranking with lexicographic tie-breaking.** Candidates collected from the prefix subtree are sorted in descending order of `hotness` and truncated to the top three. Storing children in a `TreeMap` (or `BTreeMap` in Rust) visits candidates in lexicographic order, so a stable sort on `hotness` preserves lexicographic tie-breaking automatically (or an explicit secondary comparator `a.0.cmp(&b.0)` enforces it).
 
-**The commit increment** — `'#'` ends a stream with the sentence typed so far; `append(sentence)` walks the trie creating nodes if needed and `hotness += 1`. This is how "the system learns": previously-unseen sentences get a node; seen ones get a hotter score. The repo's `append` takes a `hotness` parameter defaulting to 1, so the initial build can pass `times[i]`.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Hash map of prefix -> sorted sentence lists (also correct)
+The terminal trie node serves as the single canonical record `(isSentence, hotness)` for each sentence, unifying initialization and online commits through one `append(sentence, hotness)` operation. Maintaining a stateful `prefix` buffer (and optional cursor node) separates per-keystroke prefix lookup from sentence commitment on `'#'`.
 
-Maintain `Map<prefix, List<(sentence, hotness)>>`, rebuilt on every commit: correct but stores every sentence under every prefix ($O(L^2)$ space) and needs full re-sorting per query.
+</div>
 
-## Approach 2 — Trie with hotness + rank-on-collect (the repo's version, optimal)
+<figure>
+<img src="../figures/ch13_design_autocomplete_system_trace.svg" alt="Design Autocomplete System Incremental Cursor Ranking and Commit Trace"/>
+</figure>
+
+The state progression below traces the example session across four keystrokes:
+
+| Call | `prefix` Buffer | Subtree Candidates `(sentence, hotness)` | Ranked Output (Top 3) | Trie Mutation |
+|------|-----------------|------------------------------------------|-----------------------|---------------|
+| `input('i')` | `"i"` | `("i love leetcode", 2)`, `("i love you", 5)`, `("ironman", 2)`, `("island", 3)` | `["i love you", "island", "i love leetcode"]` | none |
+| `input(' ')` | `"i "` | `("i love leetcode", 2)`, `("i love you", 5)` | `["i love you", "i love leetcode"]` | none |
+| `input('a')` | `"i a"` | none (missing `'a'` child) | `[]` | none |
+| `input('#')` | `""` (reset) | commit `"i a"` | `[]` | `append("i a", +1)` |
+
+<div class="callout warn">
+<span class="label">Alphabet and state-reset trap</span>
+
+Input sentences contain lowercase letters and **space characters** (`' '`), so a fixed 26-element `[Option<NodeIndex>; 26]` array will index out of bounds on `' '` unless extended to 27 slots (mapping `' '` to slot `26`). Using `TreeMap<Char, TrieNode>` or `BTreeMap<char, NodeIndex>` handles spaces and ASCII ordering cleanly, because `' '` (ASCII 32) sorts before `'a'` (ASCII 97). Additionally, `'#'` must reset both the `prefix` buffer and any cached cursor pointer back to the root.
+
+</div>
+
+**Incremental learning on commit:** Passing `hotness = 1` as the default parameter in `append` unifies initialization and online updates. During construction, each historical sentence is inserted with its initial `times[i]` count. Upon receiving `'#'`, `append(sentence)` walks the trie, allocates nodes for previously unseen sentences, and increments `hotness` by one for both new and existing entries.
+
+## Approach 1: Prefix Hash Map with Per-Prefix Sorted Lists
+
+Maintaining a `Map<prefix, List<(sentence, hotness)>>` and updating or re-sorting affected prefix buckets on every commit produces correct results, but duplicating each sentence under every prefix consumes $O(L^2)$ space per sentence and incurs repeated re-sorting overhead.
+
+## Approach 2: Hotness-Augmented Trie with Subtree Ranking (Repository Version, Optimal)
 
 ```kotlin
 import java.util.*
@@ -300,16 +329,100 @@ class AutocompleteSystem:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+use std::collections::BTreeMap;
+
+type NodeIndex = usize;
+
+#[derive(Default)]
+struct TrieNode {
+    children: BTreeMap<char, NodeIndex>,
+    hotness: i32,
+    is_sentence: bool,
+}
+
+pub struct AutocompleteArena {
+    nodes: Vec<TrieNode>,
+    prefix: String,
+    cursor: Option<NodeIndex>,
+}
+
+impl AutocompleteArena {
+    pub fn new(sentences: &[&str], times: &[i32]) -> Self {
+        let mut sys = Self {
+            nodes: vec![TrieNode::default()],
+            prefix: String::new(),
+            cursor: Some(0),
+        };
+        for (&sentence, &hotness) in sentences.iter().zip(times.iter()) {
+            sys.append(sentence, hotness);
+        }
+        sys
+    }
+
+    fn append(&mut self, word: &str, hotness: i32) {
+        let mut current: NodeIndex = 0;
+        for ch in word.chars() {
+            current = match self.nodes[current].children.get(&ch).map(|&v| v) {
+                Some(next) => next,
+                None => {
+                    let next = self.nodes.len();
+                    self.nodes.push(TrieNode::default());
+                    self.nodes[current].children.insert(ch, next);
+                    next
+                }
+            };
+        }
+        self.nodes[current].hotness += hotness;
+        self.nodes[current].is_sentence = true;
+    }
+
+    fn collect(&self, node: NodeIndex, buf: &mut String, out: &mut Vec<(String, i32)>) {
+        if self.nodes[node].is_sentence {
+            out.push((buf.clone(), self.nodes[node].hotness));
+        }
+        for (&ch, &child) in &self.nodes[node].children {
+            buf.push(ch);
+            self.collect(child, buf, out);
+            buf.pop();
+        }
+    }
+
+    pub fn input(&mut self, c: char) -> Vec<String> {
+        if c == '#' {
+            let committed = std::mem::take(&mut self.prefix);
+            self.append(&committed, 1);
+            self.cursor = Some(0);
+            return Vec::new();
+        }
+
+        self.prefix.push(c);
+        self.cursor = self.cursor.and_then(|node| self.nodes[node].children.get(&c).map(|&v| v));
+
+        let Some(node) = self.cursor else {
+            return Vec::new();
+        };
+
+        let mut candidates = Vec::new();
+        let mut buf = self.prefix.clone();
+        self.collect(node, &mut buf, &mut candidates);
+        candidates.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        candidates.into_iter().take(3).map(|(s, _)| s).collect()
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::collections::BTreeMap;
 
 struct AutocompleteSystem {
     nodes: Vec<BTreeMap<char, usize>>,
-    ends: Vec<(i32, bool)>,      // (hotness, is_sentence) per node
+    ends: Vec<(i32, bool)>,
     prefix: String,
 }
 
 impl AutocompleteSystem {
-    /// @param sentences history sentences  @param times usage counts
     fn new(sentences: Vec<String>, times: Vec<i32>) -> Self {
         let mut sys = AutocompleteSystem {
             nodes: vec![BTreeMap::new()],
@@ -326,33 +439,33 @@ impl AutocompleteSystem {
         let mut id = 0usize;
         for c in word.chars() {
             if !self.nodes[id].contains_key(&c) {
-                self.nodes[id].insert(c, self.nodes.len());
+                let next = self.nodes.len();
+                self.nodes[id].insert(c, next);
                 self.nodes.push(BTreeMap::new());
                 self.ends.push((0, false));
             }
             id = self.nodes[id][&c];
         }
-        self.ends[id].0 += hotness;            // accumulate usage
+        self.ends[id].0 += hotness;
         self.ends[id].1 = true;
     }
 
-    fn collect(&self, id: usize, sentence: &str, out: &mut Vec<(String, i32)>) {
+    fn collect(&self, id: usize, buf: &mut String, out: &mut Vec<(String, i32)>) {
         let (h, is_sentence) = self.ends[id];
-        if is_sentence { out.push((sentence.to_string(), h)); }
+        if is_sentence {
+            out.push((buf.clone(), h));
+        }
         for (&c, &child) in &self.nodes[id] {
-            let mut next = sentence.to_string();
-            next.push(c);
-            self.collect(child, &next, out);
+            buf.push(c);
+            self.collect(child, buf, out);
+            buf.pop();
         }
     }
 
-    /// @param c next typed character ('#' commits and resets)
-    /// @return  top-3 suggestions for the prefix built so far
     fn input(&mut self, c: char) -> Vec<String> {
-        if c == '#' {                          // commit the sentence and reset
-            let s = self.prefix.clone();
+        if c == '#' {
+            let s = std::mem::take(&mut self.prefix);
             self.append(&s, 1);
-            self.prefix.clear();
             return Vec::new();
         }
 
@@ -361,19 +474,20 @@ impl AutocompleteSystem {
         for ch in self.prefix.chars() {
             match self.nodes[id].get(&ch) {
                 Some(&next) => id = next,
-                None => return Vec::new(),     // no sentences with this prefix
+                None => return Vec::new(),
             }
         }
 
         let mut candidates = Vec::new();
-        self.collect(id, &self.prefix, &mut candidates);
-        candidates.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));  // hotness desc, lexicographic
+        let mut buf = self.prefix.clone();
+        self.collect(id, &mut buf, &mut candidates);
+        candidates.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
         candidates.into_iter().take(3).map(|(s, _)| s).collect()
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** the example session.
 
@@ -395,25 +509,25 @@ input('#'):  commit "i a": append("i a", 1) -> new nodes created, hotness 1.  pr
   -> []  ✓
 ```
 
-The commit step is the "learning": `"i a"` was never in the history, but after `'#'` it has a trie path with hotness 1 — so a future `input('i')` + `input(' ')` + `input('a')` stream would rank it (tied at 1, after any hotter matches). The system's state is entirely in the trie.
+The commit operation performs online learning: `"i a"` was absent from the initial history, yet after `'#'` is processed it acquires a trie path with a hotness score of $1$. Consequently, a subsequent query stream of `'i'`, `' '`, and `'a'` will surface `"i a"` among the ranked candidates. All persistent state resides inside the trie.
 
 ## Complexity
 
-**Time.** `input` = walk $O(L)$ + collect $O(\text{matching sentences})$ + sort $O(k \log k)$:
+**Time.** Each `input` call walks the prefix in $O(L)$, traverses the matching subtree in $O(k)$ (where $k$ is the number of matching sentences in the subtree), and sorts those candidates in $O(k \log k)$:
 
 $$
 T_{\text{input}}(L, k) = O(L + k \log k), \quad k \le \text{sentence count}
 $$
 
-**Space.** The trie:
+**Space.** Memory is proportional to the total number of characters stored across all trie paths:
 
 $$
 S = O(\text{total characters})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Search Suggestion System** ([13.5](search-suggestion-system.md)) — this page without hotness: ranking is pure lexicographic, so the TreeMap traversal alone suffices.
-- **AutoCompleteSystemWithHeap** (`src/main/kotlin/trie/AutoCompleteSystemWithHeap.kt`) — the repo's alternative: a heap per prefix-node for the top-k; same ideas, different ranking machinery.
-- **Count Words With A Given Prefix** ([13.4](count-words-with-a-given-prefix.md)) — counts instead of collections; the "score per node" family.
-- **Interview follow-up:** "Why does the commit increment the node's hotness instead of storing a separate count map?" The hotness lives *at the sentence's node* — the same place `isSentence` lives — so collection reads it in $O(1)$ per sentence. A separate `Map<sentence, count>` would duplicate the association and need a join during ranking. The node *is* the sentence's record.
+- **Search Suggestion System** ([13.5](search-suggestion-system.md)): The unweighted counterpart without hotness scores, where pure lexicographic ranking allows the `TreeMap` traversal alone to determine the top three matches.
+- **AutoCompleteSystemWithHeap** ([`src/main/kotlin/trie/AutoCompleteSystemWithHeap.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/trie/AutoCompleteSystemWithHeap.kt)): An alternative repository implementation that maintains a bounded priority queue per prefix node to serve top-$k$ queries without full subtree collection.
+- **Count Words With A Given Prefix** ([13.4](count-words-with-a-given-prefix.md)): Stores aggregate counts rather than sentence collections at trie nodes, belonging to the same per-node metadata family.
+- **Follow-up question:** *Why increment the node's hotness in place instead of maintaining a separate frequency hash map?* Storing `hotness` directly at the terminal node alongside `isSentence` enables $O(1)$ retrieval during subtree collection without hashing the full sentence string or performing a secondary map lookup during ranking. The terminal node serves as the canonical record for its sentence.

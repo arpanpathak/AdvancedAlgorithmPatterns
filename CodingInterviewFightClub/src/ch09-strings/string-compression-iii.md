@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Compress `word` as `char+count` pairs, count **capped at 9** (runs split into chunks).
+Compress a lowercase string `word` into consecutive `count + char` pairs, where each run count is capped at `9`. Runs longer than `9` identical characters are partitioned into chunks of length at most `9`.
 
-- Constraints: n ≤ 2×10⁵; lowercase.
+- Constraints: $n \le 2 \times 10^5$; lowercase English letters.
 
 ## Examples
 
@@ -16,9 +16,46 @@ Input:  word = "abcde"        -> Output: "1a1b1c1d1e"
 Input:  word = "aaaaaaaaaaaaa" -> Output: "9a4a"   (13 a's -> 9 + 4)
 ```
 
-## Intuition — count the run, emit in 9-chunks
+<figure>
+<img src="../figures/ch09_string_compression_iii.svg" alt="String Compression III diagram"/>
+</figure>
 
-The [9.21](string-compression.md) run-length, with the count split into 9-capped digits:
+## Intuition: Run-Length Encoding with a Nine-Character Chunk Bound
+
+### Why Two-Stage Division and Immutable Concatenation Are Inferior
+
+A two-stage baseline first groups `word` into unbounded `(char, totalLength)` runs and then splits each run using integer division (`totalLength / 9` full chunks of `9` followed by a remainder chunk when `totalLength % 9 != 0`). This adds intermediate storage and extra remainder branches. Worse, building the output via repeated concatenation onto an immutable string (`compressed += "$count$ch"`) copies the entire prefix on every emitted pair; on a string with no repeated adjacent letters (such as `"ababab..."`), emitting $n$ chunks degrades time complexity to $O(n^2)$.
+
+### Bounded-Run Monotonic Scan Invariant
+
+This problem modifies the run-length encoding from [String Compression (9.21)](string-compression.md) by bounding each emitted count to a single decimal digit (`1` through `9`). Any maximal contiguous run of length $L \ge 1$ decomposes uniquely into $\lfloor (L - 1) / 9 \rfloor$ chunks of length $9$ followed by one final chunk of length $((L - 1) \bmod 9) + 1 \in [1, 9]$. Enforcing the compound inner guard `i < word.length && word[i] == ch && count < 9` maintains two invariants:
+
+1. Upon exiting the inner loop, `count` equals $\min(9, \text{remaining run length}) \in [1, 9]$, and `i` points to the exact first unconsumed character.
+2. Every outer iteration advances `i` by `count >= 1`, so each character in `word` is inspected at most once across the entire execution.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Adding `count < 9` directly to the inner run-scanning loop unifies multi-chunk splitting and normal run boundaries into a single monotonic $O(n)$ pass over `word`, while appending to a mutable buffer avoids quadratic string copies.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Pitfall</span>
+
+Two boundary cases merit attention. First, when a run length is an exact multiple of `9` (for example, $18$ consecutive `'a'` characters), division-based baselines can emit a spurious `"0a"` chunk unless they guard `remainder > 0`; the `count < 9` loop never produces a zero count because each outer iteration starts only when `i < word.length` and consumes at least one character. Second, the encoded string can expand up to $2n$ characters when adjacent characters are distinct (such as `"abcde"` -> `"1a1b1c1d1e"`).
+
+</div>
+
+### Step-by-Step State Progression
+
+Tracing `word = "aaaaaaaaaaaaabb"` ($13$ occurrences of `'a'` followed by $2$ occurrences of `'b'`, length $15$):
+
+| Outer Iteration | Start `i` | `ch` | Inner Loop Stop Condition | `count` | End `i` | Emitted Chunk | Buffer |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `0` | `'a'` | `count == 9` | `9` | `9` | `"9a"` | `"9a"` |
+| 2 | `9` | `'a'` | `word[13] == 'b' != 'a'` | `4` | `13` | `"4a"` | `"9a4a"` |
+| 3 | `13` | `'b'` | `i == 15 == word.length` | `2` | `15` | `"2b"` | `"9a4a2b"` |
 
 ```kotlin
 while (i < word.length) {
@@ -34,9 +71,9 @@ while (i < word.length) {
 }
 ```
 
-**Why the 9-cap?** The problem's format forbids multi-digit counts — a 13-run becomes `9a4a`. The inner loop stops at 9 and lets the outer loop resume the same char.
+**Why bound the inner loop at 9?** The output encoding permits only single-digit run lengths, so a run of 13 identical characters must be emitted as `"9a4a"`. Terminating the inner loop at `count < 9` leaves the index `i` at the start of the remaining characters in the same run, allowing the outer loop to resume counting automatically.
 
-## Approach 1 — 9-capped run-length (the repo's version, optimal)
+## Approach 1: 9-Capped Run-Length Encoding (Optimal)
 
 ```kotlin
 class StringCompression_II {
@@ -147,30 +184,30 @@ impl Solution {
     /// @param word input string
     /// @return     9-capped run-length encoding
     pub fn compressed_string(word: String) -> String {
-        let bytes: Vec<char> = word.chars().collect();
-        let mut result = String::new();
+        let bytes = word.as_bytes();
+        let mut result = String::with_capacity(bytes.len() * 2);
         let mut i = 0;
 
         while i < bytes.len() {
             let ch = bytes[i];
-            let mut count = 0;
+            let mut count = 0u8;
 
             while i < bytes.len() && bytes[i] == ch && count < 9 {
                 i += 1;
                 count += 1;
             }
 
-            result.push_str(&count.to_string());
-            result.push(ch);
+            result.push((b'0' + count) as char);
+            result.push(ch as char);
         }
         result
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `word = "aaaaaaaaaaaaa"` (13 a's).
+**Input:** `word = "aaaaaaaaaaaaa"` (13 occurrences of `'a'`).
 
 ```
 i=0 'a': count to 9 (i=9).  emit "9a".  outer resumes at i=9.
@@ -180,19 +217,19 @@ Output: "9a4a" ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** The read index `i` advances monotonically through the string in a single linear pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The output:
+**Space.** The compressed output string requires at most $2n$ characters:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **String Compression** ([9.21](string-compression.md)) — the in-place multi-digit ancestor.
-- **Interview follow-up:** "Why does the 9-cap need the outer loop to resume?" The same char's run continues past a 9-chunk — the outer loop restarts the counting at the current position, naturally producing consecutive `9a`/`4a` pairs.
+- **String Compression** ([9.21](string-compression.md)): in-place run-length encoding supporting arbitrary multi-digit counts.
+- **Interview follow-up:** *Why does terminating the inner loop at `count < 9` suffice without special-case division?* When a run exceeds 9 characters, stopping the inner loop leaves `i` at the next uncounted character of the same run. The next iteration of the outer loop resumes from `i`, emitting consecutive chunks such as `"9a"` and `"4a"` uniformly.

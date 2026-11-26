@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Assign each worker a task they can do (difficulty ≤ ability) to maximize total profit.
+Given arrays `difficulty` and `profit` describing available tasks, and an array `worker` describing each worker's maximum difficulty capacity, assign at most one task to each worker such that the task's difficulty does not exceed the worker's ability. Multiple workers may complete the same task. Return the maximum total profit achievable.
 
-- Constraints: tasks, workers ≤ 10⁴.
+- Constraints: number of tasks $T \le 10^4$, number of workers $W \le 10^4$.
 
 ## Examples
 
@@ -16,9 +16,44 @@ Input:  difficulty = [2,4,6,8,10], profit = [10,20,30,40,50], worker = [4,5,6,7]
 Output: 100   (worker 4 → task 2 (20); 5 → 2 (20); 6 → 3 (30); 7 → 3 (30))
 ```
 
-## Intuition — sort tasks by difficulty, walk workers with a running best profit
+<figure>
+<img src="../figures/ch11_max_profit_assigning_work.svg" alt="Max Profit Assigning Work diagram"/>
+</figure>
 
-For each worker (sorted ascending), the best task is the most profitable among all difficulties ≤ ability — a running max as tasks unlock:
+## Intuition: Sorting Tasks and Workers for a Monotone Sweep
+
+Scanning all $T$ tasks for each of the $W$ workers requires $O(W \cdot T)$ time, repeatedly re-examining the same prefix of doable tasks. Because multiple workers may execute the same task, each worker's optimal assignment is completely independent: a worker with ability $a$ should select a task achieving
+
+$$
+\max \{ \text{profit}[i] \mid \text{difficulty}[i] \le a \}
+$$
+
+(or `0` if no task satisfies the threshold). Sorting tasks by `difficulty` ascending and workers by `ability` ascending makes the set of eligible tasks expand monotonically from one worker to the next. A single pointer `taskIndex` advances across `tasks` at most $T$ times in total, while `currentMaxProfit` records the running prefix maximum profit over all unlocked tasks.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Pair and sort tasks by `difficulty` ascending, sort `worker` by ability ascending, and sweep both arrays with a single monotone task pointer. Because every task unlocked for an earlier worker remains eligible for all stronger workers, `currentMaxProfit` maintains the exact optimal profit for the current worker in amortized $O(1)$ time per worker.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Task profit is *not* guaranteed to increase with difficulty: a harder task may yield strictly less profit than an easier one. Updating `currentMaxProfit = maxOf(currentMaxProfit, tasks[taskIndex].profit)` preserves the best profit seen across all unlocked tasks rather than overwriting it with the newest task. Initializing `currentMaxProfit = 0` also handles workers whose ability is strictly below the easiest task's difficulty.
+
+</div>
+
+Tracing a non-monotone instance `tasks = [(2, 30), (4, 20), (6, 50), (8, 40)]` with `worker = [1, 4, 5, 8]` demonstrates both zero-profit workers and non-monotone profits:
+
+| Worker Ability | Newly Unlocked Tasks (`diff <= ability`) | `taskIndex` After | `currentMaxProfit` | Added to `maxProfit` | Running `maxProfit` |
+| --- | --- | --- | --- | --- | --- |
+| 1 | none (`2 > 1`) | 0 | 0 | 0 | 0 |
+| 4 | `(2, 30)`, `(4, 20)` | 2 | $\max(0, 30, 20) = 30$ | 30 | 30 |
+| 5 | none (`6 > 5`) | 2 | 30 | 30 | 60 |
+| 8 | `(6, 50)`, `(8, 40)` | 4 | $\max(30, 50, 40) = 50$ | 50 | **110** |
+
+When workers are processed in non-decreasing order of ability, the set of tasks each worker can perform grows monotonically. If tasks are likewise sorted in non-decreasing order of difficulty, a single pointer can advance through the tasks as worker ability increases, maintaining the highest profit observed among all tasks unlocked so far:
 
 ```kotlin
 val tasks = difficulty.zip(profit).map { Task(it.first, it.second) }.sortedBy { it.difficulty }
@@ -36,13 +71,15 @@ for (ability in worker) {
 return maxProfit
 ```
 
-**Why the running best?** A worker can do *any* unlocked task — the best-so-far is the optimal pick. The monotone sweep (workers ascending, tasks ascending) makes each unlock permanent ([11.0](pattern-primer.md) two-pointer greedy).
+**Correctness of the running maximum.** Because tasks may be repeated across workers, each worker's optimal assignment is independent of other workers' choices: the optimal task for a worker with capacity $a$ is the maximum-profit task with difficulty at most $a$. Since both sequences are sorted ascending, any task unlocked for an earlier worker remains available for every subsequent worker, so the task pointer never moves backward. This follows the two-pointer greedy pattern in [11.0](pattern-primer.md).
 
-## Approach 1 — For each worker, scan all tasks (O(W·T))
+## Approach 1: Exhaustive Scan per Worker
 
-Find the best affordable: correct, slow.
+For each worker, scan all $T$ tasks to find the highest-profit task with difficulty at most the worker's ability. This requires $O(W \cdot T)$ time and $O(1)$ auxiliary space, which is quadratic in the worst case.
 
-## Approach 2 — Sorted sweep (the repo's version, optimal)
+## Approach 2: Sorted Two-Pointer Sweep (Optimal)
+
+Pair each difficulty with its corresponding profit, sort the tasks by difficulty, sort the worker abilities, and sweep both arrays once while tracking the best profit unlocked so far.
 
 ```kotlin
 class MaxProfiAssigningWork {
@@ -163,9 +200,13 @@ impl Solution {
     /// @param profit     task profits
     /// @param worker     worker abilities
     /// @return           max total profit
-    pub fn max_profit_assignment(difficulty: Vec<i32>, profit: Vec<i32>, mut worker: Vec<i32>) -> i32 {
+    pub fn max_profit_assignment(
+        difficulty: Vec<i32>,
+        profit: Vec<i32>,
+        mut worker: Vec<i32>,
+    ) -> i32 {
         let mut tasks: Vec<(i32, i32)> = difficulty.into_iter().zip(profit).collect();
-        tasks.sort();
+        tasks.sort_unstable();
         worker.sort_unstable();
 
         let (mut idx, mut best, mut total) = (0, 0, 0);
@@ -181,7 +222,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `difficulty = [2,4,6,8,10], profit = [10,20,30,40,50], worker = [4,5,6,7]`.
 
@@ -195,22 +236,22 @@ ability 7: no new.  total += 30 = 100.
 Output: 100 ✓
 ```
 
-The while-loop's monotonicity is the efficiency: task unlocks never regress, so each task is examined once across all workers. The `best` carries the optimal affordable profit; each worker adds it.
+The monotonicity of the inner `while` loop guarantees linear sweep time: task index `idx` advances at most $T$ times across the entire execution, so each task is examined once. The variable `best` maintains the maximum attainable profit for the current ability threshold, and each worker adds that value to `total`.
 
 ## Complexity
 
-**Time.** Sorts + sweep:
+**Time.** Sorting both sequences dominates the linear sweep:
 
 $$
 T = O((T + W) \log (T + W))
 $$
 
-**Space.** The task list:
+**Space.** Storing the paired task list requires linear space:
 
 $$
 S = O(T)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why sort both sides?" The sweep needs both tasks and workers ascending so that each unlock is permanent and each worker's best is final. Sorting both is the two-pointer prerequisite; the result is one linear pass.
+- **Why sort both sequences:** Sorting both tasks and workers in ascending order ensures that unlocked tasks remain valid for all subsequent workers, reducing the lookup phase to a single linear pass rather than repeated binary searches or scans.

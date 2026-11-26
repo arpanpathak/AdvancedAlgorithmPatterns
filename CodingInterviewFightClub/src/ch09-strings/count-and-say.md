@@ -5,9 +5,9 @@
 
 ## The Problem
 
-`countAndSay(1) = "1"`; each term **describes the previous**: "one 1" → "11", "two 1s" → "21", etc. Return the n-th term.
+The count-and-say sequence is defined recursively with base case `countAndSay(1) = "1"`. Each subsequent term is the run-length encoding of the preceding term: `"1"` is read as one `1` (`"11"`), `"11"` as two `1`s (`"21"`), and so on. Given a positive integer `n`, return the $n$-th term.
 
-- Constraints: $1 \le n \le 30$; terms can be long.
+- Constraints: $1 \le n \le 30$; intermediate and final strings grow exponentially in length with $n$.
 
 ## Examples
 
@@ -19,9 +19,21 @@
 5: "111221"  (one 1, one 2, two 1s)
 ```
 
-## Intuition — each term is the run-length encoding of the previous
+<figure>
+<img src="../figures/ch09_count_and_say.svg" alt="Count And Say diagram"/>
+</figure>
 
-The transformation is mechanical: scan the current term, count each run of identical digits, emit `count + digit`. Repeat `n - 1` times starting from `"1"`:
+## Intuition: Iterative Run-Length Encoding
+
+Two naive implementation choices degrade runtime or memory usage. First, constructing each next term through repeated immutable string concatenation (`next = next + count + ch`) copies the entire accumulated prefix on every run emission, turning a linear $O(|S_k|)$ scan into $\Theta(|S_k|^2)$ time per pass; because $|S_{30}| = 4{,}462$, quadratic copying performs millions of redundant character transfers. Second, implementing the recurrence recursively holds $n$ call-stack frames and up to $n$ intermediate strings live simultaneously, even though term $S_{k+1}$ depends solely on its immediate predecessor $S_k$.
+
+The structural invariant is that every term $S_k$ decomposes uniquely into maximal contiguous runs of identical digits:
+
+$$
+S_k = d_1^{c_1} d_2^{c_2} \cdots d_m^{c_m}, \qquad d_j \neq d_{j+1}
+$$
+
+The run-length operator maps each maximal run $d_j^{c_j}$ to the pair $\langle c_j, d_j \rangle$. Because $S_1 = \text{"1"}$ contains no digit larger than `'3'` and no run ever exceeds length 3 for $k \ge 1$ (a property established by Conway's cosmological theorem, with asymptotic length growth $\lambda \approx 1.303577$), each pass requires a single linear scan into a mutable buffer, and the geometric sum of all intermediate lengths remains $O(|S_n|)$. Repeating this transformation $n - 1$ times starting from `"1"` yields the $n$-th term:
 
 ```kotlin
 var result = "1"
@@ -38,15 +50,38 @@ repeat(n - 1) {
 return result
 ```
 
-**Why `repeat(n - 1)`?** The first term is given; each iteration produces the next. The `buildString` is the run-length encoder — the [9.x](../ch09-strings/pattern-primer.md) "read the runs, write the counts" idiom in its purest form.
+**Why `repeat(n - 1)`?** Because term 1 (`"1"`) is the initial state, $n - 1$ run-length encoding passes advance the state to term $n$.
 
-**Why the explicit `result.last()` flush?** The loop's `else` emits on *change* — the final run never changes, so it must be flushed after the loop. The off-by-one that makes run-length encoding tests interesting.
+**Why flush `result.last()` after the loop?** The `else` branch emits a run only when a character differs from its predecessor. The final run reaches the end of the string without triggering a transition, so an explicit post-loop flush is required to emit its count and digit.
 
-## Approach 1 — Build the whole sequence (O(n · term))
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Recursive or iterative with a helper: exactly this page; the term length grows ~30% per step.
+Partitioning $S_k$ into maximal equal-digit runs in one left-to-right scan into a mutable string buffer computes $S_{k+1}$ in $O(|S_k|)$ time. Iterating $n - 1$ times retains only the current and next terms in memory, bounding total work by $O(|S_n|)$.
 
-## Approach 2 — Iterative run-length (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Because the loop emits a run only on a boundary where `result[i] != result[i - 1]`, omitting the post-loop flush `append(count).append(result.last())` drops the trailing run on every pass. On the base term `"1"`, the loop range `1 until 1` is empty, so the post-loop flush is the only statement that emits `"11"`.
+
+</div>
+
+The following table traces the term-by-term progression for `n = 5`:
+
+| Pass | Term index $k$ | Input `result` | Maximal runs `(digit, count)` | Emitted next term |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `1 -> 2` | `"1"` | `('1', 1)` | `"11"` |
+| 2 | `2 -> 3` | `"11"` | `('1', 2)` | `"21"` |
+| 3 | `3 -> 4` | `"21"` | `('2', 1)`, `('1', 1)` | `"1211"` |
+| 4 | `4 -> 5` | `"1211"` | `('1', 1)`, `('2', 1)`, `('1', 2)` | `"111221"` |
+
+## Approach 1: Recursive Sequence Generation
+
+A recursive implementation defines `countAndSay(n)` by encoding the result of `countAndSay(n - 1)`. Because the recurrence is strictly linear (each term depends solely on its immediate predecessor), recursion adds $O(n)$ call-stack frames with no algorithmic benefit over iteration.
+
+## Approach 2: Iterative Run-Length Encoding (Reference Implementation, Optimal)
 
 ```kotlin
 class CountAndSay {
@@ -164,23 +199,26 @@ impl Solution {
     /// @param n term index (1-based)
     /// @return  the n-th count-and-say term
     pub fn count_and_say(n: i32) -> String {
-        let mut result = "1".to_string();
+        let mut result = String::from("1");
 
         for _ in 1..n {
+            let bytes = result.as_bytes();
             let mut next = String::new();
-            let chars: Vec<char> = result.chars().collect();
-            let mut count = 1;
+            let mut count = 1usize;
 
-            for i in 1..chars.len() {
-                if chars[i] == chars[i - 1] { count += 1; }
-                else {
+            for i in 1..bytes.len() {
+                if bytes[i] == bytes[i - 1] {
+                    count += 1;
+                } else {
                     next.push_str(&count.to_string());
-                    next.push(chars[i - 1]);
+                    next.push(bytes[i - 1] as char);
                     count = 1;
                 }
             }
-            next.push_str(&count.to_string());       // flush the final run
-            next.push(*chars.last().unwrap());
+            if let Some(&last) = bytes.last() {
+                next.push_str(&count.to_string());
+                next.push(last as char);
+            }
             result = next;
         }
         result
@@ -188,7 +226,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `n = 4`.
 
@@ -201,23 +239,23 @@ step 3: scan "21": i=1: '1' != '2' -> emit "1"+"2" -> count=1.  flush "1"+"1" ->
 Output: "1211" ✓
 ```
 
-Each step is the run-length encoding of the previous term: "21" = one 2 and one 1 → "1211". The flush-after-loop is what emits the *last* run — the `else` branch only fires on a change, so the terminal run needs the explicit `append(count).append(result.last())`.
+Each iteration encodes the runs of the previous term: `"21"` contains one `'2'` followed by one `'1'`, yielding `"1211"`. Because the `else` branch triggers only on a boundary between distinct digits, the post-loop flush is essential to emit the trailing run.
 
 ## Complexity
 
-**Time.** Terms grow ~1.3x per step:
+**Time.** Asymptotically, term lengths grow by Conway's constant $\lambda \approx 1.303577$ per step, so the geometric series of all intermediate lengths is bounded by a constant multiple of the final term length:
 
 $$
 T(n) = O(\text{length of the n-th term})
 $$
 
-**Space.** The current and next term:
+**Space.** Storing the current and next terms simultaneously:
 
 $$
 S = O(\text{term length})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **String Compression** (`string/StringCompression.kt`) — the inverse: encode a string's runs in place.
-- **Interview follow-up:** "Why does the term length grow super-linearly?" Each term roughly 1.3× the previous (the count digit adds ~a third), so the 30th term is ~10⁴ characters — still fine for the loop, but the exponential feel is why the problem caps n at 30.
+- **String Compression** ([9.21](string-compression.md)): Performs run-length encoding in place over a mutable character array.
+- **Interview follow-up:** "Why does the term length grow exponentially, and why is $n$ bounded at 30?" By Conway's cosmological theorem, each term grows by a factor of roughly $1.3036$ over the preceding term. At $n = 30$, the output reaches 4,462 characters, keeping total work tractable while demonstrating why unbounded $n$ quickly exhausts memory.

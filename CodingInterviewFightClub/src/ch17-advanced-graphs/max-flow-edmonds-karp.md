@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a directed graph with edge **capacities**, a `source` and a `sink`, return the **maximum flow** from source to sink — the largest amount that can be pushed through the network while respecting every edge's capacity.
+Given a directed graph with edge **capacities**, a `source` vertex, and a `sink` vertex, compute the **maximum flow** from `source` to `sink`, defined as the largest total quantity that can be routed through the network while respecting every edge capacity and flow conservation at all intermediate vertices.
 
-- Constraints: small-to-medium graphs (the matrix version); capacities positive.
+- Constraints: small-to-medium directed graphs represented as an adjacency capacity matrix, with non-negative capacities.
 
 ## Examples
 
@@ -17,24 +17,58 @@ graph (capacity matrix), source = 0, sink = 3:
 Max flow = 5   (0-1-3 pushes 2, 0-2-3 pushes 2, 0-1-2-3 pushes 1)
 ```
 
-## Intuition — keep finding a path that can still carry flow, then push it
+<figure>
+<img src="../figures/ch17_max_flow_edmonds_karp.svg" alt="Max Flow (Edmonds-Karp) diagram"/>
+</figure>
 
-The **residual graph** encodes what's still possible: `residual[u][v]` = unused capacity forward plus the ability to *undo* flow (`residual[v][u]` grows when flow is pushed `u -> v`). The algorithm:
+## Intuition: Residual Graphs and Shortest Augmenting Paths
 
-1. **Find an augmenting path** (BFS, smallest hop count — that's the Edmonds-Karp specialization) from source to sink through edges with positive residual capacity.
-2. **Compute the bottleneck** — the minimum residual capacity along the path.
-3. **Push it:** subtract the bottleneck on forward edges, *add* it on the reverse edges (the undo).
-4. Repeat until BFS finds no path. The sum of bottlenecks is the max flow.
+### Why the Baseline Fails
 
-**Why are the reverse edges the whole idea?** Without them, the first greedy choice could block a better routing. The reverse edge lets later augmenting paths *cancel* earlier flow — the "undo" that makes the greedy repeated push optimal. This is the [17.0](pattern-primer.md) augmenting-path engine with residual bookkeeping.
+Greedy path augmentation without flow cancellation fails on elementary networks. If an early path pushes flow through an intermediate edge $(1, 2)$ that is needed by two disjoint paths $(0 \to 1 \to 3)$ and $(0 \to 2 \to 3)$, saturating $(1, 2)$ blocks the globally optimal routing unless the algorithm can undo that decision. Even when reverse edges are added, searching for augmenting paths with depth-first search (generic Ford-Fulkerson) can alternate across a tiny bottleneck edge $O(\text{maxflow})$ times on adversarial integer capacities, yielding pseudo-polynomial $O(E \cdot \text{maxflow})$ runtime.
 
-**Why BFS (and not DFS)?** BFS finds the *shortest* augmenting path in hops, which bounds the number of augmentations by $O(VE)$ — that's what turns the generic Ford-Fulkerson into polynomial Edmonds-Karp. (DFS can blow up on bad instances.)
+### The Structural Invariant
 
-## Approach 1 — Ford-Fulkerson with DFS
+The **residual graph** encodes remaining routing potential at every stage. For each directed edge $(u, v)$, `residual[u][v]` stores unused forward capacity, while `residual[v][u]` records flow previously pushed from $u$ to $v$ that may be canceled by routing flow backward along $(v, u)$. **Edmonds-Karp** enforces a shortest-path invariant by selecting augmenting paths with breadth-first search (BFS):
 
-Same residual machinery, DFS paths: correct but can take $O(\text{maxflow})$ augmentations on adversarial inputs.
+1. **Find a shortest augmenting path:** Run BFS from `source` to `sink` using only edges with `residual[u][v] > 0`, selecting a path with the minimum hop count.
+2. **Compute the bottleneck:** Walk `parent[]` from `sink` back to `source` to obtain the minimum residual capacity `minCap` along the path.
+3. **Augment and record reversal:** For every edge $(u, v)$ on the path, decrement `residual[u][v]` by `minCap` and increment `residual[v][u]` by `minCap`.
+4. **Terminate at a saturated cut:** When BFS can no longer reach `sink`, the vertices reachable from `source` form the $S$-side of a minimum $s$-$t$ cut whose total capacity equals the accumulated flow.
 
-## Approach 2 — Edmonds-Karp (BFS) (the repo's version, optimal for this scale)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Selecting shortest augmenting paths via BFS guarantees that the residual hop distance from `source` to every vertex is monotonically non-decreasing across iterations. Every edge becomes a bottleneck (critical edge) at most $O(V)$ times, bounding total augmentations by $O(VE)$ and total runtime by $O(VE^2)$ regardless of edge capacity magnitudes.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Always copy the input capacity matrix into a dedicated `residual` matrix before mutating capacities, and ensure `residual[v][u] += minCap` is executed on every augmentation. Omitting the reverse-edge increment breaks optimality whenever an early path must be partially redirected.
+
+</div>
+
+### Intermediate State Progression (`source = 0`, `sink = 3`)
+
+| BFS Pass | Augmenting Path | Bottleneck `minCap` | Updated Residual Edges (fwd / rev) | Total Flow |
+|----------|-----------------|---------------------|------------------------------------|------------|
+| Init | none | - | `0->1:3, 0->2:2, 1->2:1, 1->3:2, 2->3:3` | `0` |
+| Pass 1 | `0 -> 1 -> 3` | `min(3, 2) = 2` | `0->1:1 (rev 2)`, `1->3:0 (rev 2)` | `2` |
+| Pass 2 | `0 -> 2 -> 3` | `min(2, 3) = 2` | `0->2:0 (rev 2)`, `2->3:1 (rev 2)` | `4` |
+| Pass 3 | `0 -> 1 -> 2 -> 3` | `min(1, 1, 1) = 1` | `0->1:0 (rev 3)`, `1->2:0 (rev 1)`, `2->3:0 (rev 3)` | `5` |
+| Pass 4 | none (`S = {0}`) | `0` (halt) | Cut `(S={0}, T={1,2,3})` has capacity `3 + 2 = 5` | `5` |
+
+<figure>
+<img src="../figures/ch17_max_flow_edmonds_karp_trace.svg" alt="Max Flow Edmonds-Karp BFS augmenting paths and residual updates trace"/>
+</figure>
+
+## Approach 1: Ford-Fulkerson with Depth-First Search
+
+Applying the same residual-graph representation with DFS to locate augmenting paths remains mathematically correct for integer capacities, but its worst-case iteration count scales with the magnitude of the maximum flow rather than strictly with graph dimensions.
+
+## Approach 2: Edmonds-Karp with Breadth-First Search (Optimal for This Scale)
 
 ```kotlin
 fun maxFlowEdmondsKarp(graph: Array<IntArray>, source: Int, sink: Int): Int {
@@ -305,17 +339,17 @@ BFS 4: from 0, no positive-capacity edge remains -> parent[sink] = -1 -> stop.
 Output: 5 ✓
 ```
 
-The third path is the subtle one: the naive first-come routing (`0-1-3` then `0-2-3`) leaves a *middle* path `0-1-2-3` with capacity 1 that only BFS-3 discovers — and the reverse edges (like `1->0:2`) are what let future augmentations correct earlier choices if they ever blocked a better routing. The residual bookkeeping *is* the algorithm.
+The third augmentation illustrates the role of residual tracking: after the two shortest two-hop paths (`0-1-3` and `0-2-3`) consume part of the network capacity, a three-hop path `0-1-2-3` retains a residual capacity of 1 and is discovered during the third BFS iteration. Simultaneously, the populated reverse edges (such as `1->0: 2`) preserve the ability for subsequent iterations to cancel and reroute flow whenever an earlier path blocks a globally optimal assignment.
 
 ## Complexity
 
-**Time.** $O(V)$ augmentations × $O(E)$ BFS each:
+**Time.** At most $O(VE)$ augmenting paths are found, and each BFS over an adjacency list takes $O(E)$ time (or $O(V^2)$ for the adjacency matrix representation shown above):
 
 $$
 T(V, E) = O(VE^2)
 $$
 
-**Space.** The residual matrix:
+**Space.** Storing the residual capacity matrix and BFS auxiliary arrays requires quadratic space in the number of vertices:
 
 $$
 S = O(V^2)
@@ -323,7 +357,7 @@ $$
 
 ## Variants & follow-ups
 
-- **Maximum Bipartite Matching** ([17.2](maximum-bipartite-matching.md)) — the flow engine specialized to assignment problems (or model it as flow with unit capacities).
-- **Min Cut / Max Flow Min Cut Theorem** — the max flow value equals the min cut capacity; the classic interview proof question this algorithm answers implicitly.
-- **Edge-list Edmonds-Karp variants** (`src/main/kotlin/graph/flow_network/EdmondsKarp*.kt`) — the same algorithm over adjacency lists with parallel-edge support.
-- **Interview follow-up:** "Why are reverse edges necessary?" A greedy path selection can use an edge that a better global routing needs elsewhere. The reverse edge gives later augmentations a way to *cancel* that usage — flow pushed `u -> v` can be "unpushed" via `v -> u`. Without reverse edges, the algorithm is not optimal; with them, the residual graph fully describes what's still possible.
+- **Maximum Bipartite Matching** ([17.2](maximum-bipartite-matching.md)): specializes the augmenting-path framework to assignment problems, which can equivalently be modeled as a unit-capacity flow network.
+- **Min Cut and the Max-Flow Min-Cut Theorem:** upon termination, the set of vertices reachable from `source` in the final residual graph defines a minimum $s$-$t$ cut whose total capacity equals the computed maximum flow.
+- **Edge-list Edmonds-Karp variants** (`src/main/kotlin/graph/flow_network/EdmondsKarp*.kt`): implement the same shortest-augmenting-path algorithm over adjacency lists with support for sparse graphs and parallel edges.
+- **Interview follow-up:** When asked why reverse edges are necessary, note that a greedy augmenting path can saturate an edge needed by another path in the optimal flow. Recording reverse capacity allows subsequent iterations to cancel flow pushed along $u \to v$ by routing flow along $v \to u$. Without reverse edges, the algorithm can terminate at a suboptimal blocking flow; with them, the residual graph completely characterizes all feasible augmentations.

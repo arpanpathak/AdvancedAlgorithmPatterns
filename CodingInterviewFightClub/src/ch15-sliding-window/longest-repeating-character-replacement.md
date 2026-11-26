@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a string `s` and an integer `k`, return the length of the longest substring you can get by replacing **at most k characters** with any other characters (i.e., the longest substring that is *almost* one repeated character).
+Given an uppercase English string `s` and an integer `k`, return the length of the longest substring that can be converted into a single repeated character by performing **at most $k$ character replacements**.
 
-- Constraints: $1 \le n \le 10^5$; uppercase letters.
+- Constraints: $1 \le n \le 10^5$; uppercase English letters.
 
 ## Examples
 
@@ -16,28 +16,66 @@ Input:  s = "ABAB", k = 2   -> Output: 4   (replace both B's -> "AAAA")
 Input:  s = "AABABBA", k = 1 -> Output: 4  ("AABA" or "ABBB")
 ```
 
-## Intuition — a window is fixable iff `len - maxCount <= k`
+<figure>
+<img src="../figures/ch15_longest_repeating_character_replacement.svg" alt="Longest Repeating Character Replacement diagram"/>
+</figure>
 
-A window can be made uniform by replacing at most k characters **iff its non-dominant characters number at most k**:
+## Intuition: Validity Condition `len - maxCount <= k`
+
+### Why the Baseline Fails
+
+For each starting index `left`, scanning `right` forward while tracking character frequencies requires $O(n^2)$ time because every new `left` discards the frequency histogram built for the previous start. Even inside a standard sliding window, recomputing the true maximum frequency across all 26 letters whenever `left` advances adds an $O(|\Sigma|)$ scan per contraction.
+
+### The Structural Invariant
+
+A window can be made uniform with at most $k$ replacements **if and only if the number of non-dominant characters does not exceed $k$**:
 
 $$
-\text{window length} - \text{count of the most frequent char} \le k
+\text{window length} - \text{count of the most frequent character} \le k
 $$
 
-The replacements turn every non-dominant character into the dominant one. So the validity condition is one arithmetic test on two running quantities:
+Replacing every non-dominant character with the dominant character minimizes the number of edits. The validity predicate therefore reduces to an arithmetic check on two running quantities:
 
-- `maxCount` — the max frequency *within the current window* (maintained as the window slides);
-- `len = right - left + 1`.
+- `maxCount`: the highest frequency observed for any single character in any window so far;
+- `len = right - left + 1`: the current window length.
 
-**The subtle `maxCount` trick:** the repo *never decreases* `maxCount` when the window shrinks — `maxOf(maxCount, ...)` only grows. That's deliberate: for the *maximum-length* answer, an over-estimate of `maxCount` only makes the window *shorter* (validity is `len - maxCount <= k`; a larger `maxCount` makes the test easier to pass). The classic proof that this is safe: the answer never needs a window longer than the best already found, and stale-high `maxCount` can only reject longer windows, never accept a wrong shorter one... actually the standard argument: since we only care about the max, a monotonic `maxCount` never invalidates a window that the true max would accept — it makes validity *looser*, but the resulting length bound still holds.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**The shrink is `if`, not `while`:** because validity only gets *easier* as the window shrinks (removing characters can't increase `len - maxCount`... hmm — removing a *non-dominant* char lowers `len` by 1 and leaves `maxCount` (or lowers it), so `len - maxCount` shrinks by 1; removing a *dominant* char may lower `maxCount` by 1, keeping `len - maxCount` the same. Either way the test result never flips from invalid to valid... actually it can only improve. So one shrink step per expansion is enough to restore validity — no while needed. This is the "shrink at most once per step" flavor of the window.
+Because the objective is the *maximum* valid length $L^*$, `maxCount` never needs to be decremented when `left` advances. To exceed $L^*$, a future window must reach length $L^* + 1$, which requires a true dominant character frequency strictly greater than the historical `maxCount` (since $(L^* + 1) - \text{maxCount} > k$). A stale `maxCount` can therefore only preserve the current best width $L^*$ and never produce a false larger length.
 
-## Approach 1 — For every start, extend to the limit (O(n^2))
+</div>
 
-For each `left`, extend `right` while the window is fixable: $O(n^2)$.
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-## Approach 2 — Max-count window with single-step shrink (the repo's version, optimal)
+Because `maxCount` is monotonic and the contraction uses a single `if` rather than a `while` loop, the active window `[left, right]` at intermediate steps may temporarily be invalid (for example, `"ABBA"` at `r = 6` with `k = 1`). This invariant is sound exclusively for computing the maximum *length*; if the problem required returning every valid substring, a `while` loop with exact dominant counts would be necessary.
+
+</div>
+
+### Intermediate State Progression (`s = "AABABBA"`, `k = 1`)
+
+| `right` | `s[right]` | Updated `count` | `maxCount` | `len - maxCount > 1`? | Action | Window `[left..right]` | `best` |
+|---------|------------|-----------------|------------|-----------------------|--------|------------------------|--------|
+| 0 | `'A'` | `A:1` | 1 | `1 - 1 = 0 <= 1` | Grow | `"A"` (len 1) | 1 |
+| 1 | `'A'` | `A:2` | 2 | `2 - 2 = 0 <= 1` | Grow | `"AA"` (len 2) | 2 |
+| 2 | `'B'` | `A:2, B:1` | 2 | `3 - 2 = 1 <= 1` | Grow | `"AAB"` (len 3) | 3 |
+| 3 | `'A'` | `A:3, B:1` | 3 | `4 - 3 = 1 <= 1` | Grow | `"AABA"` (len 4) | 4 |
+| 4 | `'B'` | `A:3, B:2` -> `A:2, B:2` | 3 | `5 - 3 = 2 > 1` | Shift `left = 1` | `"ABAB"` (len 4) | 4 |
+| 5 | `'B'` | `A:2, B:3` -> `A:1, B:3` | 3 | `5 - 3 = 2 > 1` | Shift `left = 2` | `"BABB"` (len 4) | 4 |
+| 6 | `'A'` | `A:2, B:3` -> `A:2, B:2` | 3 | `5 - 3 = 2 > 1` | Shift `left = 3` | `"ABBA"` (len 4) | 4 |
+
+<figure>
+<img src="../figures/ch15_longest_repeating_character_replacement_trace.svg" alt="Longest Repeating Character Replacement non-shrinking window trace"/>
+</figure>
+
+**Single-step contraction (`if` rather than `while`):** When `right` advances by one, the window length increases by 1. If the window becomes invalid, shifting `left` forward by one restores the window to its previous maximum length. Because the window length never needs to shrink below the best length already achieved, a single `if` branch suffices to maintain a non-decreasing window size.
+
+## Approach 1: Exhaustive Extension from Every Start ($O(n^2)$)
+
+For each starting index `left`, advance `right` while the substring remains valid under $k$ replacements. This requires $O(n^2)$ time.
+
+## Approach 2: Max-Count Window with Single-Step Contraction (Optimal)
 
 ```kotlin
 class LongestRepeatingCharacterReplacement {
@@ -163,7 +201,7 @@ impl Solution {
             count[c] += 1;
             max_count = max_count.max(count[c]);
 
-            if (right - left + 1) as i32 - max_count > k {   // window not fixable: shrink once
+            if (right - left + 1) as i32 - max_count > k {
                 count[(bytes[left] - b'A') as usize] -= 1;
                 left += 1;
             }
@@ -174,7 +212,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "AABABBA"`, `k = 1`.
 
@@ -195,24 +233,24 @@ right 6 'A': count[A]=1, maxCount=3.  5-3=2 > 1? YES -> shrink:
 Output: 4 ✓
 ```
 
-The single-step shrink is visible: each over-long window loses exactly one character, keeping the window length non-decreasing after the first `k` — that's what guarantees the final `best` is the true maximum. The never-decreasing `maxCount` (stuck at 3 from index 1 on) only makes the validity test *looser* as it goes stale, which never costs us a valid longer window.
+The single-step contraction keeps the window length non-decreasing once it reaches 4: each invalid expansion evicts one character from the left, preserving the best length found so far. Although `maxCount` remains at 3 from index 3 onward, no longer valid window exists, so `best` accurately reports 4.
 
 ## Complexity
 
-**Time.** One pass, O(1) per step:
+**Time.** A single pass with $O(1)$ work per character:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The 26-slot counter:
+**Space.** A fixed 26-element frequency array:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Max Consecutive Ones III** ([15.7](max-consecutive-ones-iii.md)) — the same "fix a window with a budget" idea over binary values.
-- **Longest Continuous Subarray With Absolute Difference <= Limit** (`src/main/kotlin/sliding_window/`) — the budget is a *range* instead of a count; needs a monotonic structure for the window's min and max.
-- **Interview follow-up:** "Why can `maxCount` be allowed to go stale?" We only need the *longest* fixable window. A stale-high `maxCount` makes the validity test easier (never rejecting a window the true max would accept), and any window the test *accepts* with stale `maxCount` is still genuinely fixable by its own true dominant count — so the answer stays correct. The standard trick that turns this from O(n) with a reset into O(n) plain.
+- **Max Consecutive Ones III** ([15.7](max-consecutive-ones-iii.md)): the analogous replacement-budget window over a binary alphabet.
+- **Longest Continuous Subarray With Absolute Difference <= Limit** ([`src/main/kotlin/sliding_window/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/sliding_window/)): replaces the frequency budget with a value-range bound, requiring monotonic deques for the window minimum and maximum.
+- **Design justification:** Allowing `maxCount` to remain monotonic avoids recomputing the maximum across the 26-slot array on every contraction, reducing the per-step cost from $O(|\Sigma|)$ to $O(1)$ without affecting the maximum achievable window length.

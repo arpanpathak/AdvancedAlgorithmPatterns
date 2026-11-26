@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given an $m \times n$ matrix where **each row is sorted left-to-right** and **the first element of each row is greater than the last element of the previous row**, determine whether a `target` is present.
+Given an $m \times n$ matrix where **each row is sorted left to right** and **the first element of each row is greater than the last element of the previous row**, determine whether a `target` value is present.
 
-The two properties together mean the whole matrix, read row by row, is one **globally sorted** sequence of length $mn$.
+Together, these two invariants imply that the matrix, read in row-major order, forms a single **globally sorted** sequence of length $mn$.
 
 - Constraints: $1 \le m, n \le 100$.
 
@@ -24,23 +24,48 @@ target = 13  -> false
 target = 60  -> true
 ```
 
-## Intuition — flatten the matrix without flattening it
+<figure>
+<img src="../figures/ch01_search_a_2d_matrix.svg" alt="Search A 2D Matrix diagram"/>
+</figure>
 
-The killer observation: the matrix is **one sorted array with a $n$-wide stride**. If you number the cells $0..mn-1$ in row-major order, then
+## Intuition: Virtual Row-Major Indexing
+
+An exhaustive scan visits every cell in $O(mn)$ time, while running an independent binary search on each row reduces the cost to $O(m \log n)$. Both baselines underuse the cross-row ordering invariant: because the first element of row $r + 1$ exceeds the last element of row $r$, concatenating the rows end to end produces a single strictly ordered sequence of length $mn$.
+
+Materializing that flattened array in memory would cost $O(mn)$ time and $O(mn)$ auxiliary space, forfeiting any asymptotic gain. Instead, the algorithm treats the matrix as a **virtual one-dimensional array with stride $n$**. Numbering cells from $0$ to $mn - 1$ in row-major order establishes a constant-time bijection between a flat index `idx` and its two-dimensional coordinates:
 
 $$
 \text{row} = \lfloor idx / n \rfloor, \qquad \text{col} = idx \bmod n
 $$
 
-and the sequence `matrix[row][col]` is non-decreasing. So the whole thing is a **plain binary search** (Template B, exact match) over the *virtual* 1D range $[0, mn-1]$, with the array access replaced by the two conversions above.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-The unrolling identity is the entire trick: $\lfloor idx/n \rfloor$ and $idx \bmod n$ are just the quotient and remainder of dividing the flat index by the row width — the standard "row-major" memory layout that every 2D array uses under the hood.
+The row-major mapping <code>idx -&gt; (idx / n, idx % n)</code> is strictly order-preserving on the matrix values. Exact-match binary search (Template B in <a href="pattern-primer.md">1.0</a>) therefore operates directly on the virtual range <code>[0, mn - 1]</code> in <code>O(log(mn))</code> time and <code>O(1)</code> auxiliary space without allocating a flattened copy.
 
-## Approach 1 — Search each row
+</div>
 
-Binary search each row: $O(m \log n)$. Works, but ignores the cross-row ordering — the matrix is *one* sorted sequence, so a single binary search over all $mn$ cells is strictly better.
+The division quotient $\lfloor idx / n \rfloor$ selects the row block of size $n$, and the remainder $idx \bmod n$ selects the column offset within that row. This arithmetic mirrors the physical address calculation performed by compilers for contiguous row-major two-dimensional arrays.
 
-## Approach 2 — Single binary search on the flattened index (optimal)
+| Step | `left` | `right` | `mid` | `(row, col) = (mid / 4, mid % 4)` | `matrix[row][col]` | Comparison vs. `target = 3` | Action |
+|---|---|---|---|---|---|---|---|
+| 1 | `0` | `11` | `5` | `(1, 1)` | `11` | `11 > 3` | `right = 4` |
+| 2 | `0` | `4` | `2` | `(0, 2)` | `5` | `5 > 3` | `right = 1` |
+| 3 | `0` | `1` | `0` | `(0, 0)` | `1` | `1 < 3` | `left = 1` |
+| 4 | `1` | `1` | `1` | `(0, 1)` | `3` | `3 == 3` | return `true` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Guard against empty matrices (<code>m == 0</code> or <code>n == 0</code>) before computing <code>m * n - 1</code> to prevent negative upper bounds or division by zero in <code>mid / n</code>. In unsigned-index languages such as Rust, check <code>mid == 0</code> before assigning <code>right = mid - 1</code> so that searching for a target smaller than <code>matrix[0][0]</code> does not underflow <code>usize</code>.
+
+</div>
+
+## Approach 1: Binary Search Each Row
+
+Running binary search on each row independently takes $O(m \log n)$ time. While correct, this method ignores the cross-row ordering. Exploiting global monotonicity permits a single binary search over all $mn$ cells in $O(\log(mn))$ time.
+
+## Approach 2: Single Binary Search on the Flattened Index (Optimal)
 
 ```kotlin
 /**
@@ -144,6 +169,8 @@ def search_matrix(matrix: list[list[int]], target: int) -> bool:
 ```
 
 ```rust
+use std::cmp::Ordering;
+
 impl Solution {
     /// @param matrix the m x n matrix, rows sorted and first-of-row > last-of-previous-row
     /// @param target the value to find
@@ -157,14 +184,15 @@ impl Solution {
 
         while left <= right {
             let mid = left + (right - left) / 2;
-            let value = matrix[mid / n][mid % n];
-            if value == target {
-                return true;
-            }
-            if value < target {
-                left = mid + 1;
-            } else {
-                right = mid - 1;
+            match matrix[mid / n][mid % n].cmp(&target) {
+                Ordering::Equal => return true,
+                Ordering::Less => left = mid + 1,
+                Ordering::Greater => {
+                    if mid == 0 {
+                        break;
+                    }
+                    right = mid - 1;
+                }
             }
         }
         false
@@ -172,7 +200,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `matrix` as above, `target = 3`. Flattened search space $[0, 11]$:
 
@@ -183,28 +211,28 @@ left=0  right=1   mid=0   idx 0 -> row 0, col 0 -> 1     1  < 3 -> left=1
 left=1  right=1   mid=1   idx 1 -> row 0, col 1 -> 3     3 == 3 -> return true ✓
 ```
 
-The unrolling is easy to verify by hand:
+The index mapping across all twelve cells is shown below:
 
-| flat idx | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
+| Flat `idx` | 0 | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| row (idx/4) | 0 | 0 | 0 | 0 | 1 | 1 | 1 | 1 | 2 | 2 | 2 | 2 |
-| col (idx%4) | 0 | 1 | 2 | 3 | 0 | 1 | 2 | 3 | 0 | 1 | 2 | 3 |
-| value | 1 | 3 | 5 | 7 | 10 | 11 | 16 | 20 | 23 | 30 | 34 | 60 |
+| `row = idx / 4` | 0 | 0 | 0 | 0 | 1 | 1 | 1 | 1 | 2 | 2 | 2 | 2 |
+| `col = idx % 4` | 0 | 1 | 2 | 3 | 0 | 1 | 2 | 3 | 0 | 1 | 2 | 3 |
+| Value | 1 | 3 | 5 | 7 | 10 | 11 | 16 | 20 | 23 | 30 | 34 | 60 |
 
-The `value` row is strictly increasing — it's a 1D sorted array wearing a 2D costume, and the binary search never notices.
+The `Value` row is strictly increasing, confirming that the virtual array satisfies the binary search precondition.
 
 ## Complexity
 
-**Time.** The virtual array has $mn$ cells:
+**Time.** The virtual array contains $mn$ cells:
 
 $$
 T(m, n) = O(\log(mn))
 $$
 
-**Space.** $O(1)$.
+**Space.** $O(1)$ auxiliary space.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Search a 2D Matrix II** (classic sibling) — rows *and* columns are sorted independently, but the cross-row property is gone. Binary search over the whole thing fails; the $O(m + n)$ "staircase search" from the top-right corner is the canonical answer.
-- **Kth Smallest Element in a Sorted Matrix** — uses this unrolling idea *and* a binary-search-on-answer over the value range.
-- **Interview follow-up:** "What if rows are sorted but the first-of-row property doesn't hold?" The global sortedness collapses; you'd fall back to row-by-row binary search ($O(m \log n)$) or the staircase walk ($O(m + n)$).
+- **Search A 2D Matrix II ([1.21](search-a-2d-matrix-ii.md)):** Rows and columns are sorted independently, without the cross-row invariant. Global binary search no longer applies; the $O(m + n)$ staircase search from the bottom-left or top-right corner is the standard solution.
+- **Kth Smallest Element in a Sorted Matrix:** Combines matrix order properties with binary search over the value range.
+- **Interview follow-up:** "What if rows are sorted individually, but the first-element-of-row property does not hold?" Global monotonicity breaks; the algorithm must fall back to row-by-row binary search in $O(m \log n)$ time, or staircase search in $O(m + n)$ time when columns are also sorted.

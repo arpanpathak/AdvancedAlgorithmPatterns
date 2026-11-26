@@ -1,13 +1,13 @@
 # 4.1 Reverse Linked List
 
 > **Source:** [`src/main/kotlin/linkedlist/ReverseLinkedList.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/ReverseLinkedList.kt) · [`ReverseLinkedListIterative.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/ReverseLinkedListIterative.kt)
-> **Pattern:** recursion / pointer rewiring · **Core page — the "hello world" of lists**
+> **Pattern:** Pointer reversal (iterative and recursive) · **Core page**
 
 ## The Problem
 
-Reverse a singly linked list and return the new head.
+Given the head of a singly linked list, reverse the list in place and return the new head.
 
-- Constraints: $0 \le n \le 5000$; nodes have `val` and `next`.
+- **Constraints:** $0 \le n \le 5000$; each node stores an integer `val` and a `next` reference.
 
 ## Examples
 
@@ -19,9 +19,17 @@ Input:  null
 Output: null
 ```
 
-## Intuition — two ways to see the same rewiring
+<figure>
+<img src="../figures/ch04_reverse_linked_list.svg" alt="Reverse Linked List diagram"/>
+</figure>
 
-**Iterative view.** Walk the list, and for each node, flip its `next` to point *backward* instead of forward. The trick is keeping a `prev` pointer so the flip doesn't lose the rest of the list:
+## Intuition: Iterative and Recursive Pointer Rewiring
+
+A baseline approach that copies all node values into an auxiliary stack or array and writes them back in reverse order requires $O(n)$ extra memory and fails whenever callers require true pointer identity reversal rather than value swapping. Reversing a singly linked list in place redirects every `next` pointer to reference its predecessor instead of its successor while never severing reachability of the unprocessed suffix.
+
+Two equivalent formulations accomplish this transformation: an iterative three-pointer sweep and a recursive post-order rewiring.
+
+**Iterative formulation and partition invariant.** Traversing the list from left to right, the algorithm partitions the list into two disjoint sublists at every iteration: `prev` points to the head of the already-reversed prefix (initialized to `null`), and `cur` points to the head of the remaining unreversed suffix (initialized to `head`). Because overwriting `cur.next = prev` destroys the only forward link to the rest of the list, the algorithm first captures `next = cur.next` before flipping the pointer:
 
 ```
 prev <- cur -> next
@@ -29,13 +37,42 @@ prev <- cur -> next
       prev = cur, cur = next   (step)
 ```
 
-After the loop, `prev` is the old tail = the new head.
+When `cur` reaches `null`, the unreversed suffix is empty, every link has been reversed, and `prev` references the original tail, which is the new head.
 
-**Recursive view.** `reverse(head)` returns the reversed list of *everything from `head` onward*, with `head` as the new tail. The "aha": after recursing into `head.next`, the sub-list `head.next -> ... -> tail` is already reversed and its tail is `head.next`... wait — after `reverse(head.next)` returns `newHead`, the *old* `head.next` is now the *last* node of the reversed sub-list, so `head.next.next = head` re-attaches `head` at the end, and `head.next = null` seals it.
+<figure>
+<img src="../figures/ch04_reverse_linked_list_trace.svg" alt="Reverse Linked List three-pointer state progression diagram"/>
+</figure>
 
-Both are the same rewiring; the recursive one hides the loop in the call stack.
+**Recursive formulation.** By induction on list length, `reverseList(head.next)` returns the new head of the reversed suffix spanning from `head.next` to the tail. After that recursive call completes, `head.next` has become the tail of the reversed suffix. Assigning `head.next.next = head` appends `head` to the end of that reversed suffix, and setting `head.next = null` terminates the list and prevents a two-node cycle. Both formulations execute the exact same pointer assignments; the recursive version stores pending nodes on the call stack ($O(n)$ space) instead of using an explicit `prev` variable ($O(1)$ space).
 
-## Approach 1 — Iterative (optimal, no stack)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+In-place reversal maintains a strict two-zone invariant: `prev` heads the reversed prefix and `cur` heads the remaining unreversed suffix. Saving `next = cur.next` before assigning `cur.next = prev` moves the boundary one node rightward in $O(1)$ time without losing access to the suffix.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Cycle and Null-Boundary Trap</span>
+
+In the recursive formulation, omitting `head.next = null` leaves the original head and second node pointing to each other, creating a 2-node cycle at the tail of the reversed list. In both formulations, empty lists (`head == null`) and single-node lists (`head.next == null`) must return `head` immediately without dereferencing `head.next`.
+
+</div>
+
+### State Progression
+
+Tracing the iterative algorithm on `1 -> 2 -> 3 -> null` illustrates the exact transfer of nodes from the suffix to the reversed prefix:
+
+| Iteration | `prev` (before) | `cur` (before) | Saved `next` | Reversed Prefix (`prev` after) | Unreversed Suffix (`cur` after) |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| Init | `null` | `1` | `-` | `null` | `1 -> 2 -> 3 -> null` |
+| 1 | `null` | `1` | `2` | `1 -> null` | `2 -> 3 -> null` |
+| 2 | `1` | `2` | `3` | `2 -> 1 -> null` | `3 -> null` |
+| 3 | `2` | `3` | `null` | `3 -> 2 -> 1 -> null` | `null` (terminate) |
+
+Upon termination, `prev` holds node `3`, giving the reversed chain `3 -> 2 -> 1 -> null`.
+
+## Approach 1: Iterative Reversal (Optimal, $O(1)$ Space)
 
 ```kotlin
 /**
@@ -56,7 +93,7 @@ fun reverseList(head: ListNode?): ListNode? {
 }
 ```
 
-## Approach 2 — Recursive (the repo's version)
+## Approach 2: Recursive Reversal and Multi-Language Implementations
 
 ```kotlin
 /**
@@ -136,6 +173,36 @@ def reverse_list(head: ListNode | None) -> ListNode | None:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    next: Option<NodeIndex>,
+}
+
+struct ListArena {
+    nodes: Vec<Node>,
+}
+
+impl ListArena {
+    fn reverse_list(&mut self, head: Option<NodeIndex>) -> Option<NodeIndex> {
+        let mut prev = None;
+        let mut cur = head;
+
+        while let Some(i) = cur {
+            let next = self.nodes[i].next;
+            self.nodes[i].next = prev;
+            prev = Some(i);
+            cur = next;
+        }
+        prev
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 impl Solution {
     /// @param head the head of the singly linked list
     /// @return     the head of the reversed list
@@ -143,8 +210,8 @@ impl Solution {
         let mut prev = None;
         let mut cur = head;
         while let Some(mut node) = cur {
-            let next = node.next.take();   // save the rest
-            node.next = prev;              // flip backward
+            let next = node.next.take();
+            node.next = prev;
             prev = Some(node);
             cur = next;
         }
@@ -153,50 +220,50 @@ impl Solution {
 }
 ```
 
-> **Rust note:** `Box<ListNode>` forces explicit ownership moves — `node.next.take()` is the idiomatic way to "read then clear" a field, which maps exactly to saving `next` before the flip. The logic is identical to the other four languages.
+> **Ownership note in Rust:** With `Box<ListNode>`, Rust enforces unique ownership of each node. Calling `node.next.take()` moves the successor out of the `Option` and leaves `None` in its place, directly expressing the requirement to preserve the remaining suffix before reassigning `node.next = prev`.
 
-## Dry run
+## Dry Run
 
 **Input:** `1 -> 2 -> 3 -> null`
 
 ```
 Iterative:
-cur=1  next=2  1.next=null  prev=1  cur=2
-cur=2  next=3  2.next=1     prev=2  cur=3
-cur=3  next=null  3.next=2  prev=3  cur=null
-return prev = 3 -> 2 -> 1 -> null ✓
+cur=1  next=2     1.next=null  prev=1  cur=2
+cur=2  next=3     2.next=1     prev=2  cur=3
+cur=3  next=null  3.next=2     prev=3  cur=null
+return prev = 3 -> 2 -> 1 -> null
 ```
 
 ```
 Recursive (call stack):
-reverseList(1) -> reverseList(2) -> reverseList(3) -> base (3.next null) returns 3
+reverseList(1) -> reverseList(2) -> reverseList(3) -> base (3.next == null) returns 3
   back in reverseList(2): head=2, reversedHead=3
-    2.next.next = 2.next.next where 2.next=3 -> 3.next = 2
+    2.next.next = 2  (3.next = 2)
     2.next = null
     return 3
   back in reverseList(1): head=1, reversedHead=3
-    1.next.next = 1.next.next where 1.next=2 -> 2.next = 1
+    1.next.next = 1  (2.next = 1)
     1.next = null
     return 3
-Result: 3 -> 2 -> 1 ✓
+Result: 3 -> 2 -> 1 -> null
 ```
 
-The stack trace shows the recursion "unwinds" the rewiring in reverse order — each frame re-attaches its node at the tail of the already-reversed suffix.
+The recursive trace illustrates how the call stack unwinds from the tail back to the original head, attaching each node to the end of the already-reversed suffix and clearing its outgoing link.
 
 ## Complexity
 
-**Time.**
+**Time.** Both iterative and recursive implementations visit each node once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Iterative $O(1)$; recursive $O(n)$ for the call stack.
+**Space.** The iterative version uses $O(1)$ auxiliary space; the recursive version uses $O(n)$ stack space for the $n$ active call frames.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Reverse Nodes In K Groups** (`src/main/kotlin/linkedlist/ReverseNodesInKGroups.kt`) — reverse a *segment* at a time; the segment-reverse is this page's loop with explicit bounds.
-- **Palindrome Linked List** (`src/main/kotlin/linkedlist/PalindromeLinkedList.kt`) — find the middle (hare), reverse the second half (this page), compare.
-- **Swap Nodes In Pairs** (`src/main/kotlin/linkedlist/SwapNodesInPairs.kt`) — the same rewiring discipline at a smaller granularity.
-- **Interview follow-up:** "Recursive or iterative — which does the interviewer want?" Iterative for $O(1)$ space and no stack risk; recursive for elegance. Say both, write the iterative one.
-- **Interview follow-up:** "Why must we save `next` before the flip?" Because after `cur.next = prev`, the old successor is unreachable — without the saved reference, the rest of the list is lost. This is *the* classic linked-list bug; name it before you're asked.
+- **Reverse Nodes in $k$-Groups ([4.12](reverse-nodes-in-k-groups.md)):** Applies the iterative reversal loop repeatedly to bounded segments of length $k$ and stitches the resulting group boundaries together.
+- **Palindrome Linked List ([4.5](palindrome-linked-list.md)):** Locates the midpoint using fast and slow pointers, reverses the second half in place using this algorithm, and compares both halves element by element.
+- **Swap Nodes in Pairs ([4.11](swap-nodes-in-pairs.md)):** Performs local two-node pointer reversals across adjacent pairs.
+- **Iterative versus recursive trade-off:** The iterative implementation is preferred in production and interviews because it guarantees $O(1)$ auxiliary memory and avoids stack overflow on long lists. The recursive formulation serves as a clean inductive baseline.
+- **Preserving the successor pointer:** Saving `cur.next` prior to executing `cur.next = prev` is essential because overwriting the single outgoing reference severs access to the unreversed suffix.

@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given `a, b, c` counts of `'a','b','c'`, build the **longest possible string** with no three identical characters in a row.
+Given non-negative integers `a`, `b`, and `c` specifying the maximum available counts of `'a'`, `'b'`, and `'c'`, construct the **longest possible string** containing no three identical consecutive characters (`"aaa"`, `"bbb"`, or `"ccc"`).
 
 - Constraints: $0 \le a, b, c \le 100$.
 
@@ -13,38 +13,70 @@ Given `a, b, c` counts of `'a','b','c'`, build the **longest possible string** w
 
 ```
 Input:  a = 1, b = 1, c = 7   -> Output: "ccaccbcc"   (length 8, no "ccc")
-Input:  a = 7, b = 1, c = 0   -> Output: "aabaa"      (length 5, the two b's separate)
+Input:  a = 7, b = 1, c = 0   -> Output: "aabaa"      (length 5)
 ```
 
-## Intuition — always take the most frequent letter, but never three in a row
+<figure>
+<img src="../figures/ch07_longest_happy_string.svg" alt="Longest Happy String diagram"/>
+</figure>
 
-The [11.6](../ch11-greedy/task-scheduler.md)/[11.10](../ch11-greedy/reorganize-string.md) max-heap machine, with a twist: **a letter may appear twice consecutively** (only three is banned). So the greedy is:
+## Intuition: greedy selection with a two-character run cap
+
+Exhaustive backtracking over three character choices per position explores up to $3^{a+b+c}$ states, which explodes exponentially even for $a + b + c = 30$. Conversely, a static round-robin alternation (`"abcabc..."`) wastes separator characters early and leaves large clusters of the dominant character stranded at the end, producing a strictly shorter string.
+
+This problem generalizes the greedy max-heap scheduling pattern of [Task Scheduler](../ch11-greedy/task-scheduler.md) and [Reorganize String](../ch11-greedy/reorganize-string.md) by permitting runs of length up to 2 while prohibiting runs of length 3. To preserve the maximum budget of separator characters for later rounds, the algorithm must always spend the **most frequent remaining character** whenever appending it does not create a forbidden triple.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+**Two-run greedy exchange invariant:** Maintain a max-heap of `(char, remainingCount)` entries. At each position, extract the highest-count character. If appending it would create a third consecutive occurrence (`lastChar == char && lastCount == 2`), temporarily defer it and append one occurrence of the *second-most* frequent character instead, then reinsert the deferred character. Placing the dominant character whenever legal (and spending the highest-count separator only when forced) preserves maximal balance among remaining counts and achieves maximum string length.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Do not push zero-count entries into the max-heap (either initially when `a`, `b`, or `c` is `0`, or after decrementing a count from `1` to `0`). If a zero-count character remains in the heap, the fallback branch can pop it as a phantom separator, corrupting termination and emitting invalid characters. When the blocked dominant character has no non-empty alternative in the heap, termination is exact and immediate.
+
+</div>
+
+Tracing `a = 1, b = 1, c = 7` demonstrates how the max-heap drains `'c'` in pairs separated by singletons `'a'` and `'b'`:
+
+| Step | Popped Top | Trailing Run | Action | Appended | Heap After | Built Prefix |
+| :---: | :---: | :---: | :--- | :---: | :--- | :--- |
+| 1 | `(c, 7)` | `('', 0)` | Append `c`, push `(c, 6)` | `'c'` | `[(c,6),(a,1),(b,1)]` | `"c"` |
+| 2 | `(c, 6)` | `('c', 1)` | Append `c`, push `(c, 5)` | `'c'` | `[(c,5),(a,1),(b,1)]` | `"cc"` |
+| 3 | `(c, 5)` | `('c', 2)` | Blocked -> pop alt `(a, 1)`, reinsert `(c, 5)` | `'a'` | `[(c,5),(b,1)]` | `"cca"` |
+| 4 | `(c, 5)` | `('a', 1)` | Append `c`, push `(c, 4)` | `'c'` | `[(c,4),(b,1)]` | `"ccac"` |
+| 5 | `(c, 4)` | `('c', 1)` | Append `c`, push `(c, 3)` | `'c'` | `[(c,3),(b,1)]` | `"ccacc"` |
+| 6 | `(c, 3)` | `('c', 2)` | Blocked -> pop alt `(b, 1)`, reinsert `(c, 3)` | `'b'` | `[(c,3)]` | `"ccaccb"` |
+| 7..8 | `(c, 3), (c, 2)` | `('b', 1)` -> `('c', 2)` | Append `'c'`, `'c'`; next step blocked with empty heap -> stop | `'c'`, `'c'` | `[(c,1)]` -> stop | `"ccaccbcc"` |
+
+The complete loop follows directly from this transition:
 
 ```
 heap of (letter, count), max by count
-lastChar, lastCount (consecutive run of the last char)
+lastChar, lastCount (consecutive run length of lastChar)
 while heap not empty:
     (char, count) = poll
     if lastChar == char && lastCount == 2:
-        if heap empty: break                    # can't place it: done
-        (altChar, altCount) = poll              # take the second-most frequent instead
-        append altChar; push altChar back with count-1
-        push (char, count) back                 # the blocked char returns
+        if heap empty: break                    # no legal character remains
+        (altChar, altCount) = poll              # select second-most frequent
+        append altChar; push altChar back if altCount > 1
+        push (char, count) back                 # reinsert the temporarily blocked character
         lastChar = altChar; lastCount = 1
     else:
-        append char; push back with count-1
+        append char; push back if count > 1
         if lastChar == char: lastCount++ else { lastChar = char; lastCount = 1 }
 ```
 
-**Why the "second-most frequent" fallback?** When the top letter is already at its 2-run cap, placing it would create "aaa". The next-best letter breaks the run — and the blocked letter goes back into the heap for the next round. This is the [11.10](../ch11-greedy/reorganize-string.md) cooldown logic with `cooldown = 1`-consecutive instead of `k`-apart.
+Because the heap holds at most 3 distinct characters, every push and pop takes $O(\log 3) = O(1)$ time, yielding $O(a + b + c)$ total time.
 
-**Why does the max-heap keep it optimal?** The exchange argument ([11.0](pattern-primer.md)): the most frequent remaining letter should be placed whenever legal — deferring it only makes the tail harder. The "place the second-best" detour is the single exception, forced by the 2-cap.
+## Approach 1: Closed-form frequency construction ($O(n)$)
 
-## Approach 1 — Greedy frequency math (O(n) closed form)
+Constructing the string via explicit case analysis on the sorted counts is $O(n)$ but error-prone compared to the priority-queue formulation.
 
-The counts-based construction (`maxFreq` vs the rest) — correct but fiddly; the heap below is the general engine.
-
-## Approach 2 — Max-heap with the 2-cap fallback (the repo's version, optimal)
+## Approach 2: Max-heap with two-run fallback (optimal)
 
 ```kotlin
 import java.util.*
@@ -127,7 +159,7 @@ public class LongestHappyString {
                 pq.offer(top);                            // the blocked char returns
             } else {
                 sb.append((char) top[0]);
-                pq.offer(new int[]{top[0], top[1] - 1});
+                if (top[1] > 1) pq.offer(new int[]{top[0], top[1] - 1});
                 if (last == (char) top[0]) run++;
                 else { last = (char) top[0]; run = 1; }
             }
@@ -175,7 +207,7 @@ public:
                 pq.push({ch, cnt});                        // the blocked char returns
             } else {
                 result += ch;
-                pq.push({ch, cnt - 1});
+                if (cnt > 1) pq.push({ch, cnt - 1});
                 if (last == ch) run++;
                 else { last = ch; run = 1; }
             }
@@ -227,7 +259,6 @@ def longest_diverse_string(a: int, b: int, c: int) -> str:
 ```
 
 ```rust
-use std::cmp::Reverse;
 use std::collections::BinaryHeap;
 
 impl Solution {
@@ -236,28 +267,25 @@ impl Solution {
     /// @param c count of 'c'
     /// @return  the longest happy string
     pub fn longest_diverse_string(a: i32, b: i32, c: i32) -> String {
-        let mut heap: BinaryHeap<(i32, char)> = BinaryHeap::new();
-        for (cnt, ch) in [(a, 'a'), (b, 'b'), (c, 'c')] {
-            if cnt > 0 { heap.push((cnt, ch)); }
-        }
+        let mut heap: BinaryHeap<(i32, char)> = [(a, 'a'), (b, 'b'), (c, 'c')]
+            .into_iter()
+            .filter(|&(cnt, _)| cnt > 0)
+            .collect();
 
         let mut result = String::new();
         let (mut last, mut run) = (' ', 0);
 
         while let Some((cnt, ch)) = heap.pop() {
             if last == ch && run == 2 {
-                if heap.is_empty() { break; }
-                let (alt_cnt, alt) = heap.pop().unwrap();   // second-most frequent
+                let Some((alt_cnt, alt)) = heap.pop() else { break; };
                 result.push(alt);
-                last = alt;
-                run = 1;
+                (last, run) = (alt, 1);
                 if alt_cnt > 1 { heap.push((alt_cnt - 1, alt)); }
-                heap.push((cnt, ch));                       // the blocked char returns
+                heap.push((cnt, ch));
             } else {
                 result.push(ch);
                 if cnt > 1 { heap.push((cnt - 1, ch)); }
-                if last == ch { run += 1; }
-                else { last = ch; run = 1; }
+                if last == ch { run += 1; } else { (last, run) = (ch, 1); }
             }
         }
         result
@@ -270,36 +298,38 @@ impl Solution {
 **Input:** `a = 1, b = 1, c = 7`.
 
 ```
-heap: c(7), a(1), b(1).  last=' ', run=0
-c(7): not capped -> append 'c'.  push c(6).  last='c', run=1
-c(6): same char, run 1 < 2 -> append 'c'.  push c(5).  last='c', run=2
-c(5): same char, run == 2 -> CAP.  take alt a(1): append 'a'.  push c(5) back.  last='a', run=1
-c(5): not capped -> 'c'.  push c(4).  run on 'c' resets to 1
-c(4): 'c'.  push c(3).  run=2
-c(3): CAP -> alt b(1): append 'b'.  push c(3) back.
-c(3): 'c'.  c(2): 'c'.  c(1): CAP -> heap empty? a,b used... heap has c(1): alt needed, heap empty -> break.
+heap: c(7), a(1), b(1);  last = ' ', run = 0
+pop c(7): run < 2 -> append 'c', push c(6), last = 'c', run = 1
+pop c(6): run < 2 -> append 'c', push c(5), last = 'c', run = 2
+pop c(5): run == 2 (capped) -> pop alt a(1): append 'a', push c(5), last = 'a', run = 1
+pop c(5): run < 2 -> append 'c', push c(4), last = 'c', run = 1
+pop c(4): run < 2 -> append 'c', push c(3), last = 'c', run = 2
+pop c(3): run == 2 (capped) -> pop alt b(1): append 'b', push c(3), last = 'b', run = 1
+pop c(3): append 'c', push c(2), run = 1
+pop c(2): append 'c', push c(1), run = 2
+pop c(1): run == 2 (capped) -> heap empty -> break
 
-result: "ccaccbcc" ✓   (8 chars, no "ccc")
+Output: "ccaccbcc" (length 8, no triple)
 ```
 
-The cap dance in action: after "cc", the third c is *blocked* and the heap's second-best (a, then b) breaks the run. The blocked c returns immediately and resumes — producing the maximal "ccac cbcc" shape. The `run` counter only counts *consecutive* same-char placements; any different char resets it.
+After each pair `"cc"`, the run cap forces a separator (`'a'`, then `'b'`), and the deferred `'c'` immediately re-enters the heap. When only `'c'` remains at run length 2, the loop terminates cleanly.
 
 ## Complexity
 
-**Time.** Each placement O(log 3):
+**Time.** Let $n = a + b + c$. Each appended character incurs $O(\log 3) = O(1)$ heap work:
 
 $$
 T(n) = O(n \log 3) = O(n)
 $$
 
-**Space.** The heap + result:
+**Space.** The heap holds at most 3 entries; the output string requires linear space:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and follow-ups
 
-- **Reorganize String** ([11.10](../ch11-greedy/reorganize-string.md)) — the same heap + cap machine with `cooldown = 1` (no repeats at all).
-- **Task Scheduler** ([11.6](../ch11-greedy/task-scheduler.md)) — the cooldown-window family ancestor.
-- **Interview follow-up:** "Why is the 'second-most frequent' fallback optimal?" Placing the blocked top letter would create the forbidden triple. Any legal placement must use a different letter; the *most frequent* different letter is the best choice by the exchange argument (it leaves the counts most balanced). If none exists, the string is maximal.
+- **Reorganize String** ([11.10](../ch11-greedy/reorganize-string.md)): restricts consecutive runs to length 1 (`cooldown = 1`).
+- **Task Scheduler** ([11.6](../ch11-greedy/task-scheduler.md)): generalizes separation to an arbitrary cooldown window $k$.
+- **Why the second-most frequent fallback is optimal:** When the dominant character is capped, any legal continuation must use a distinct character. Selecting the next most frequent distinct character maximizes remaining diversity and minimizes the risk of stranding a large single-character surplus at the end.

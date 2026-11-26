@@ -1,13 +1,13 @@
 # 10.6 Design HashMap
 
 > **Source:** [`src/main/kotlin/hashtable/DesignHashMap.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/hashtable/DesignHashMap.kt)
-> **Pattern:** open addressing · **Core page**
+> **Pattern:** open addressing and separate chaining · **Core page**
 
 ## The Problem
 
-Design a hash map with `put(key, value)`, `get(key)`, and `remove(key)`, mapping `int` keys to `int` values. Keys are in `[0, 10^6]`; up to $10^4$ calls. All operations should average $O(1)$.
+Design a hash map supporting `put(key, value)`, `get(key)`, and `remove(key)`, mapping integer keys to integer values without using built-in hash table libraries. All operations should run in $O(1)$ average time.
 
-- Constraints: keys are **non-negative** and at most $10^6$.
+- Constraints: keys are **non-negative** and lie in $[0, 10^6]$; at most $10^4$ calls.
 
 ## Examples
 
@@ -22,22 +22,50 @@ map.remove(2);
 map.get(2);   -> -1
 ```
 
-## Intuition — a hash map is an array plus a *decision about collisions*
+<figure>
+<img src="../figures/ch10_design_hash_map.svg" alt="Design HashMap diagram"/>
+</figure>
 
-The simplest possible hash table: an **array** where a key's position is `key % capacity` — the *hash function*. Lookup is then "check that one slot" — $O(1)$ — provided nothing else lives there.
+## Intuition: Array Indexing Coupled with Collision Resolution
 
-The entire design question is **what happens when two different keys hash to the same slot** (a collision). The repo's choice — given the constraint that keys are non-negative and ≤ $10^6$ — is the extreme case: an array of size $10^6 + 1$ indexed *directly* by the key. There are **no collisions possible** because the hash is the identity. That's not a cop-out; it's the textbook open-addressing endpoint where "load factor 0" is achieved by sizing the table to the full key universe.
+Maintaining `(key, value)` entries in an unsorted list or dynamic array forces `get`, `put`, and `remove` to scan up to $n$ entries linearly, costing $\Theta(n)$ per operation and $\Theta(n^2)$ across $n$ calls. Conversely, allocating a direct-address array indexed by the raw key $k$ achieves $O(1)$ worst-case access, but demands $\Theta(U)$ memory where $U$ is the size of the key universe. While $U = 10^6 + 1$ fits in memory for bounded integer keys, direct addressing fails catastrophically for 64-bit integers, strings, or sparse key domains where $U \gg n$.
 
-**The general design (what the interview actually wants):**
+A general hash table bridges this gap by compressing the key universe $U$ into $M$ array slots via a hash function $h(k) = k \bmod M$, where $M$ is chosen to be a prime number to mitigate modular clustering on patterned keys. By the pigeonhole principle, whenever $U > M$, distinct keys can map to the same slot ($h(k_1) = h(k_2)$). Preserving $O(1)$ expected time therefore depends on two coupled invariants: **collision resolution** (keeping colliding entries distinguishable by storing `(key, value)` pairs and comparing `entry.key == key`) and **bounded load factor** $\alpha = n / M$ (limiting the expected number of entries per slot to $O(1)$).
 
-1. **Hash function** — `key % capacity` for ints; pick a prime capacity to spread keys evenly.
-2. **Collision handling — open addressing**: if slot `key % capacity` is taken, probe forward (`+1`, or `+1², +2²...` for quadratic) to the next empty slot. `get`/`remove` walk the same probe sequence until they find the key, an empty slot (key absent), or the table end.
-3. **The `remove` subtlety**: you can't just clear a slot — a probe sequence that passed through it would then terminate early and miss keys stored *after* it. The standard fix: mark removed slots with a tombstone (a special "deleted" value) that `get` skips but `put` reuses. (The repo sidesteps this entirely via the collision-free array.)
-4. **Load factor / resize** — when slots fill, probing degrades; double the table and rehash everything to restore amortized $O(1)$.
+1. **Separate chaining:** Each slot $h(k)$ holds a bucket (linked list or dynamic array) of `(key, value)` pairs. Under simple uniform hashing, the expected bucket length is $\alpha = n / M$, giving $O(1 + \alpha)$ expected time for `put`, `get`, and `remove`.
+2. **Open addressing:** All entries reside directly inside the backing array. When slot $h(k)$ is occupied, insertion probes a deterministic sequence $(h(k) + f(i)) \bmod M$ (for example, linear probing $f(i) = i$) until finding a matching key or an empty slot. Lookups replay the exact same probe sequence.
 
-**Why a "Pair + null-check" at each slot?** When the array is keyed by `key % capacity` (not the raw key), the slot alone doesn't identify the key — you must store the key alongside the value and verify `map[slot].first == key` before trusting the value. The repo's `get` checks exactly this; forgetting it is the classic bug (two keys sharing a slot would return each other's values).
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Direct-indexed array (the repo's version, collision-free for this key range)
+Hashing decouples table memory from the key universe $U$ by mapping keys into $M$ buckets via $h(k) = k \bmod M$. Storing explicit `(key, value)` pairs resolves slot ambiguity on collision, while keeping the load factor $\alpha = n / M = O(1)$ (via a sufficiently large prime $M$ or dynamic rehashing) guarantees $O(1)$ expected time per operation.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Tombstones in open addressing and key verification</span>
+
+Two structural hazards arise in hash-table implementations. First, under open addressing, overwriting a deleted slot with `EMPTY` breaks the probe chain for keys that were displaced past that slot during insertion; deletions must instead write a `TOMBSTONE` sentinel that `get` skips and `put` may reclaim. Second, whenever $M < U$, slot equality does not imply key equality: `get(key)` and `remove(key)` must always verify `entry.key == key` before returning or mutating a slot.
+
+</div>
+
+**State progression on a compact table ($M = 5$, $h(k) = k \bmod 5$) comparing Separate Chaining and Linear-Probing Open Addressing:**
+
+| Operation | Hash `h(k)` | Separate Chaining (`buckets[0..4]`) | Open Addressing (`slots[0..4]`) | Notes |
+| :--- | :---: | :--- | :--- | :--- |
+| `put(1, 10)` | `1` | `1:[(1,10)]` | `[_, (1,10), _, _, _]` | Direct placement at slot `1` |
+| `put(6, 60)` | `1` | `1:[(1,10),(6,60)]` | `[_, (1,10), (6,60), _, _]` | Collision at `1`: chain appends; linear probe takes slot `2` |
+| `put(11, 110)` | `1` | `1:[(1,10),(6,60),(11,110)]` | `[_, (1,10), (6,60), (11,110), _]` | Second collision at `1`: linear probe advances to slot `3` |
+| `remove(6)` | `1` | `1:[(1,10),(11,110)]` | `[_, (1,10), TOMB, (11,110), _]` | Chaining deletes node; open addressing writes `TOMB` |
+| `get(11)` | `1` | Scan bucket `1` -> `110` | Probe `1` -> skip `TOMB` at `2` -> hit `3` (`110`) | `TOMB` preserves reachability of key `11` |
+
+<figure>
+<img src="../figures/ch10_design_hash_map_trace.svg" alt="Hash Table Collision Resolution: Separate Chaining vs. Open Addressing"/>
+</figure>
+
+When keys are known to be non-negative and bounded by $10^6$, a direct-indexed array of size $10^6 + 1$ represents the degenerate case where $M = U$ and collisions never occur. Approach 1 illustrates this bounded-universe design, while Approach 2 implements general separate chaining with prime bucket count $M = 10007$.
+
+## Approach 1: Direct-Indexed Array (Bounded Key Universe)
 
 ```kotlin
 class MyHashMap() {
@@ -78,9 +106,9 @@ class MyHashMap() {
 }
 ```
 
-> **Repo note — the honest sizing story:** the repo allocates `Array(1000000)`, which covers keys `0..999999` directly; with the constraint `key <= 10^6`, one extra slot (`10^6 + 1`) makes the hash the pure identity. The `key % map.size` keeps the modulo for safety. This is the "the constraint IS the design" trick — but the *interview* version below implements a general hash table with real collision handling.
+> **Sizing note:** The reference implementation allocates `Array(1000000)`, covering keys `0..999999` directly while using `key % map.size` to keep indices in bounds. Allocating `10^6 + 1` slots makes the hash a strict identity over `[0, 10^6]`. Approach 2 below provides a general hash table with explicit collision handling.
 
-## Approach 2 — Chaining with linked buckets (the general interview answer)
+## Approach 2: Separate Chaining with Buckets (General Design)
 
 ```java
 import java.util.*;
@@ -192,31 +220,34 @@ class MyHashMap:
 
 ```rust
 struct MyHashMap {
-    buckets: Vec<Vec<(i32, i32)>>,        // chaining
+    buckets: Vec<Vec<(i32, i32)>>, // separate chaining
 }
 
 impl MyHashMap {
     fn new() -> Self {
-        MyHashMap { buckets: vec![Vec::new(); 10007] }   // prime size
+        Self { buckets: vec![Vec::new(); 10007] } // prime bucket count
     }
 
-    fn hash(&self, key: i32) -> usize { key as usize % self.buckets.len() }
+    fn hash(&self, key: i32) -> usize {
+        key as usize % self.buckets.len()
+    }
 
     /// @param key non-negative key
     fn put(&mut self, key: i32, value: i32) {
         let h = self.hash(key);
-        for pair in &mut self.buckets[h] {
-            if pair.0 == key { pair.1 = value; return; }   // update existing
+        if let Some(pair) = self.buckets[h].iter_mut().find(|p| p.0 == key) {
+            pair.1 = value;
+        } else {
+            self.buckets[h].push((key, value));
         }
-        self.buckets[h].push((key, value));                // append new
     }
 
     /// @param key non-negative key
     fn get(&self, key: i32) -> i32 {
-        for &(k, v) in &self.buckets[self.hash(key)] {
-            if k == key { return v; }
-        }
-        -1
+        self.buckets[self.hash(key)]
+            .iter()
+            .find_map(|&(k, v)| (k == key).then_some(v))
+            .unwrap_or(-1)
     }
 
     /// @param key non-negative key
@@ -227,7 +258,7 @@ impl MyHashMap {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input (chaining version):** `put(1,1)`, `put(2,2)`, `get(1)`, `put(2,1)`, `get(2)`, `remove(2)`, `get(2)`.
 
@@ -242,25 +273,25 @@ remove(2): bucket[2] -> remove (2,1).             buckets[2]=[]
 get(2):  bucket[2] empty -> -1 ✓
 ```
 
-The chaining behavior under collisions: keys `10007` and `0` both hash to bucket 0 — the bucket's list holds both, and `get` scans the (short) list comparing keys. The key-comparison step is what distinguishes a bucket hit from a collision: without `pair.first == key`, `get(10007)` would return `0`'s value.
+Under collisions, keys `10007` and `0` both hash to bucket `0`. The bucket list stores both pairs, and `get` scans the bucket comparing keys. Comparing `pair.first == key` distinguishes an exact match from a colliding entry; omitting this check would cause `get(10007)` to return the value stored for key `0`.
 
 ## Complexity
 
-**Time.** $O(1)$ average — the bucket lists stay short because the prime size spreads keys:
+**Time.** $O(1)$ average time per operation because the prime bucket count keeps bucket lists short:
 
 $$
 T_{\text{avg}} = O(1), \qquad T_{\text{worst}} = O(n) \text{ (all keys collide)}
 $$
 
-**Space.** The table plus stored pairs:
+**Space.** Proportional to the fixed bucket array plus the number of stored entries:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Design HashSet** — the same structure with only keys; `removeIf`-style cleanup gets simpler.
-- **LRU Cache / LFU Cache** (`src/main/kotlin/cache/`) — hash map + linked list / frequency buckets: the map is the O(1) lookup half, and the *second* structure (list / heap) provides the eviction order the map can't. The "map + structure" capstone.
-- **Maximum Frequency Stack** (`src/main/kotlin/hashtable/MaximumFrequencyStack.kt`) — a map of stacks; the "design" muscle applied to a stack with extra semantics.
-- **Interview follow-up:** "Open addressing vs chaining?" Chaining (linked buckets) handles any load factor gracefully and avoids the tombstone complexity; open addressing is cache-friendlier but needs load-factor management and tombstones for `remove`. The repo's direct-indexed array is the degenerate case where neither matters because the key range is fully allocated. Saying all three tiers shows command of the design space.
+- **Design HashSet:** Uses the same bucket architecture storing keys alone, simplifying insertion and deletion.
+- **LRU Cache and LFU Cache** ([`src/main/kotlin/cache/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/cache/)): Combine a hash map for $O(1)$ lookup with a doubly linked list or frequency buckets to maintain eviction order.
+- **Maximum Frequency Stack** ([`src/main/kotlin/hashtable/MaximumFrequencyStack.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/hashtable/MaximumFrequencyStack.kt)): Uses a map from frequency to stack to support $O(1)$ frequency-ordered pops.
+- **Open addressing versus separate chaining:** Separate chaining tolerates arbitrary load factors without tombstone management, whereas open addressing offers superior spatial locality at the cost of load-factor resizing and tombstone handling during deletion. A direct-indexed array is viable only when the key universe is small and bounded.

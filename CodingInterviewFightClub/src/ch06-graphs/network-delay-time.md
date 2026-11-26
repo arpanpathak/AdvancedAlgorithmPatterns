@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `times[i] = [u, v, w]` (a signal travels u→v in w ms), `n` nodes and a start `k`: return the **time for ALL nodes to receive the signal**, or `-1` if some node is unreachable.
+Given a list of directed weighted edges `times[i] = [u, v, w]` representing a signal traveling from node `u` to node `v` in `w` milliseconds, a total of `n` nodes, and a source node `k`, return the **minimum time required for all nodes to receive the signal**, or `-1` if at least one node is unreachable.
 
-- Constraints: $1 \le n \le 100$; weights fit in `Int`.
+- Constraints: $1 \le n \le 100$; non-negative edge weights fitting in `Int`.
 
 ## Examples
 
@@ -16,9 +16,45 @@ Input:  times = [[2,1,1],[2,3,1],[3,4,1]], n = 4, k = 2
 Output: 2   (node 1 at 1ms, node 3 at 1ms, node 4 at 2ms)
 ```
 
-## Intuition — the answer is the *largest shortest-path distance*; compute them all with Dijkstra
+<figure>
+<img src="../figures/ch06_network_delay_time.svg" alt="Network Delay Time diagram"/>
+</figure>
 
-This is Dijkstra's algorithm in its purest interview form: the signal spreads along shortest paths, so the last node to receive it is the one with the **maximum shortest-path distance** from `k`. Run Dijkstra ([6.5](cheapest-flights-with-k-stops.md) is the stop-budgeted variant; this is the plain version):
+## Intuition: Maximum Shortest-Path Distance via Dijkstra's Algorithm
+
+Unweighted breadth-first search fails on weighted graphs because it expands vertices in order of hop count rather than cumulative latency: a 1-hop edge of weight `100` ms would be settled before a 3-hop path of total weight `3` ms. Exhaustive path enumeration via depth-first search fails in exponential $O(V!)$ time on dense graphs with overlapping subpaths, while Bellman-Ford ($O(V \cdot E)$) and Floyd-Warshall ($O(V^3)$) perform unnecessary relaxation passes when all edge weights are non-negative.
+
+Because the signal propagates concurrently along all outgoing edges in a non-negatively weighted directed graph, the time at which all nodes have received the signal equals the **maximum shortest-path distance** from the source `k` to any node in $\{1, \dots, n\}$. Dijkstra's algorithm computes all single-source shortest paths in $O(E \log V)$ time (whereas [Section 6.5](cheapest-flights-with-k-stops.md) adds a hop-count budget).
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+**Greedy settlement invariant:** When every edge weight satisfies $w(u, v) \ge 0$, extracting the unsettled vertex $u$ with minimum tentative distance `dist[u]` from the min-heap guarantees that `dist[u]` equals the true shortest-path distance $\delta(k, u)$. Any alternative path to $u$ must exit the settled set through some frontier vertex $x$ with $\text{dist}[x] \ge \text{dist}[u]$ and traverse non-negative remaining edges, so it cannot improve upon `dist[u]`. Under parallel signal broadcast, completion time is $\max_{1 \le v \le n} \delta(k, v)$, or `-1` if any vertex remains unreachable.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Standard binary heaps do not support $O(\log V)$ decrease-key by reference, so each relaxation pushes a new `(dist[v], v)` pair onto the priority queue. Omitting the stale-entry guard `if (time > dists[u]) continue` causes superseded heap entries to increment `visitedCount` multiple times and re-scan outgoing adjacency lists, corrupting both the reachability check (`visitedCount == n`) and the asymptotic bound. Furthermore, if any edge carried a negative weight, a later relaxation could lower an already-settled vertex's distance and break Dijkstra's invariant.
+
+</div>
+
+Tracing Dijkstra's algorithm on `times = [[2,1,1], [2,3,1], [3,4,1]]`, `n = 4`, `k = 2` shows how each heap extraction settles one vertex permanently:
+
+| Step | Popped `(time, u)` | Stale? | Relaxations Performed | `dist[1..4]` After | Heap After | `visitedCount` | `maxDelay` |
+| :--- | :---: | :---: | :--- | :--- | :--- | :---: | :---: |
+| Init | None | N/A | Seed source `k = 2` | `[INF, 0, INF, INF]` | `[(0, 2)]` | 0 | 0 |
+| 1 | `(0, 2)` | No | `2->1 (1)`, `2->3 (1)` | `[1, 0, 1, INF]` | `[(1, 1), (1, 3)]` | 1 | 0 |
+| 2 | `(1, 1)` | No | None (no outgoing edges) | `[1, 0, 1, INF]` | `[(1, 3)]` | 2 | 1 |
+| 3 | `(1, 3)` | No | `3->4 (2)` | `[1, 0, 1, 2]` | `[(2, 4)]` | 3 | 1 |
+| 4 | `(2, 4)` | No | None (no outgoing edges) | `[1, 0, 1, 2]` | `[]` | 4 | 2 |
+
+<figure>
+<img src="../figures/ch06_network_delay_time_trace.svg" alt="Network Delay Time Dijkstra Relaxation Trace"/>
+</figure>
+
+The algorithm is summarized in the following loop:
 
 ```
 dist[k] = 0; pq = [(0, k)]
@@ -32,17 +68,13 @@ while pq not empty:
 answer = max(dist[1..n]); -1 if any is INF
 ```
 
-**Why `if (time > dists[u]) continue`?** A node can be pushed multiple times (each improvement); only the best entry matters — the stale ones are skipped. This is the [7.1](../ch07-heaps/top-k-frequent-elements.md)-style lazy-deletion discipline on a PQ.
+**Lazy deletion (`if (time > dists[u]) continue`):** Pushing a new pair on every relaxation and discarding stale entries upon extraction follows the priority-queue discipline used in [Section 7.1](../ch07-heaps/top-k-frequent-elements.md). Tracking `maxDelay` and `visitedCount` inline verifies full reachability via `visitedCount == n`.
 
-**Why is the max the answer (not a sum)?** The signal travels *in parallel* along every edge — all nodes start receiving simultaneously, so the completion time is the slowest (largest) shortest path, not the total. The repo's `maxDelay`/`visitedCount` track it inline: `visitedCount == n` ⟺ no `-1`.
+## Approach 1: Bellman-Ford and Floyd-Warshall ($O(n \cdot E)$ / $O(n^3)$)
 
-**Why Dijkstra and not BFS?** BFS counts hops; here edges have *weights* (latency) — the PQ is what makes weighted shortest paths work. The `dist` array is the memo; the PQ is the frontier.
+Both Bellman-Ford ([Section 17.8](../ch17-advanced-graphs/bellman-ford.md)) and Floyd-Warshall (`graph/dp/FloydWarshallAlgorithm.kt`) are valid for $n \le 100$, but Dijkstra's algorithm with a binary heap achieves better asymptotic performance when edge weights are non-negative.
 
-## Approach 1 — Bellman-Ford / Floyd-Warshall (O(n·E) / O(n³))
-
-Correct for these sizes (see [17.8](../ch17-advanced-graphs/bellman-ford.md), `graph/dp/FloydWarshallAlgorithm.kt`), but the PQ version is the right tool.
-
-## Approach 2 — Dijkstra with a stale-skip (the repo's version, optimal)
+## Approach 2: Dijkstra's Algorithm with Lazy Deletion (Optimal)
 
 ```kotlin
 class NetworkDelayTime {
@@ -270,25 +302,25 @@ pop (2,4): settle.  visited=4, maxDelay=2.
 visited == n -> Output: 2 ✓   (node 1 and 3 at 1ms, node 4 at 2ms)
 ```
 
-The parallel-spread reading: at time 1ms, nodes 1 and 3 both have the signal; node 4 gets it one more hop later. `maxDelay` is just "the last settlement time" — the slowest node. The stale-skip never fires here (each node settles once), but on a graph with re-relaxations it's what keeps the loop linear.
+Under parallel propagation, nodes `1` and `3` both receive the signal at `1` ms, and node `4` receives it at `2` ms. The variable `maxDelay` records the final settlement time across all reachable nodes. Although no stale entries are encountered in this example, the stale-entry check bounds the number of edge-relaxation loops to at most one per vertex on general graphs with multiple relaxations.
 
 ## Complexity
 
-**Time.** E relaxations × O(log V):
+**Time.** At most $E$ edge relaxations push entries into the priority queue, each taking $O(\log V)$ time:
 
 $$
 T(V, E) = O(E \log V)
 $$
 
-**Space.** dist + PQ:
+**Space.** Storing the distance table and the priority queue (plus the adjacency list of size $O(V + E)$) requires $O(V)$ auxiliary distance state:
 
 $$
 S(V) = O(V)
 $$
 
-## Variants & follow-ups
+## Variants & Follow-Ups
 
-- **Cheapest Flights With K Stops** ([6.5](cheapest-flights-with-k-stops.md)) — Dijkstra with a *stop budget* in the state (`dist[u][k]`).
-- **Path With Maximum Probability** (`probability/PathWithMaximumProbability.kt`) — Dijkstra on log-probabilities (maximize instead of minimize).
-- **Bellman-Ford** ([17.8](../ch17-advanced-graphs/bellman-ford.md)) — the no-PQ alternative that handles negative edges.
-- **Interview follow-up:** "Why can't plain BFS answer this?" BFS finds minimum *hops*; edge weights make a 1-hop 100ms path worse than a 3-hop 3ms path. The PQ is what lets `dist` be refined in increasing order — the invariant that makes the first settlement final.
+- **Cheapest Flights With K Stops** ([6.5](cheapest-flights-with-k-stops.md)): Shortest-path search augmented with a stop-count dimension (`dist[u][k]`).
+- **Path With Maximum Probability** (`probability/PathWithMaximumProbability.kt`): Dijkstra's algorithm maximizing path probability (equivalently minimizing negative log-probabilities).
+- **Bellman-Ford algorithm** ([17.8](../ch17-advanced-graphs/bellman-ford.md)): A relaxation-based alternative that supports negative edge weights and detects negative cycles.
+- **Correctness question:** *Why cannot unweighted BFS solve this problem?* Unweighted BFS minimizes hop count rather than total weight; a 1-hop path of weight `100` ms is worse than a 3-hop path of total weight `3` ms. Ordering the frontier by cumulative weight in a min-heap ensures that each vertex is settled in non-decreasing distance order, making its first settlement final when all weights are non-negative.

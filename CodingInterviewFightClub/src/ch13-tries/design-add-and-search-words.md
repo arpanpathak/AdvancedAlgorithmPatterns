@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Design a data structure with `addWord(word)` and `search(word)` where `word` may contain **`.` wildcards** — a `.` matches any letter.
+Design a data structure supporting `addWord(word)` and `search(word)`, where `word` in `search` may contain **`.` wildcards** that match any single lowercase letter.
 
-- Constraints: up to $10^4$ calls; word length ≤ 25; lowercase letters and `.` in queries.
+- Constraints: up to $10^4$ calls; word length $\le 25$; lowercase English letters, plus `.` in search queries.
 
 ## Examples
 
@@ -20,9 +20,15 @@ wd.search(".ad") -> true   (bad / dad / mad all match)
 wd.search("b..") -> true   (bad)
 ```
 
-## Intuition — the `.` turns a walk into a branch
+<figure>
+<img src="../figures/ch13_design_add_and_search_words.svg" alt="Design Add And Search Words diagram"/>
+</figure>
 
-[13.1](implement-trie.md)'s search is a deterministic walk: at each character there's exactly one child to follow. A `.` breaks that: *any* child could be the next step, so the walk must try **all of them** — search becomes a **DFS that branches at wildcards**.
+## Intuition: Wildcards Turn a Linear Walk into a Branching Search
+
+Storing words in a hash set or a length-partitioned list fails to scale under wildcard queries: a query containing $w$ wildcards would require either expanding up to $26^w$ concrete candidate strings for hash lookups or scanning every stored word of length $L$ character by character in $O(n \cdot L)$ time per query.
+
+In [13.1](implement-trie.md), `search` is a deterministic walk because every literal character specifies at most one outgoing edge. Introducing the `.` wildcard relaxes that single-edge transition: *any* populated child edge of the current node satisfies the character at `word[index]`. Consequently, `search` becomes a **depth-first search that branches only across populated children when `word[index] == '.'`**:
 
 ```
 dfs(index, node):
@@ -34,17 +40,44 @@ dfs(index, node):
         return dfs(index + 1, child)                                          # walk
 ```
 
-The non-wildcard path is the plain trie walk; the wildcard path is the one line that makes this problem different from [13.1](implement-trie.md). Everything else (node anatomy, `isWord`, insert) is identical.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why is the worst case exponential but acceptable?** With $k$ wildcards, each branches over up to 26 children — $26^k$ leaves worst case. In practice words are short (≤ 25), wildcards are few, and the trie prunes dead branches (a `.` at a leaf node has no children to try). The problem's constraints are sized so the pruning keeps it fast.
+The literal branch remains an $O(1)$ deterministic transition, while the `.` branch restricts fan-out strictly to populated child edges present in the trie and short-circuits on the first `true` return. Passing `(index, node)` by value avoids substring slicing, keeping call-stack overhead at $O(L)$.
 
-**The recursion carries the index and node** — not the whole word — so each call is $O(1)$ state plus the branch factor. The `index == word.length` base case checks `isWord`, not node existence: `.a` matching `"ba"` ends at the node after `b`... wait — `.a` at index 1 checks node for 'a', then `index == 2` → `isWord`. Correct.
+</div>
 
-## Approach 1 — Hash map of words by length + wildcard expansion (also works)
+<figure>
+<img src="../figures/ch13_design_add_and_search_words_trace.svg" alt="Add and Search Words Literal Walk vs Wildcard Branching DFS"/>
+</figure>
 
-Store `Map<Int, List<String>>` and, for a query with wildcards, generate all $26^k$ expansions and check membership: exponential blowup *per query*. The trie shares the cost across queries and prunes naturally.
+With dictionary `{"bad", "dad", "mad"}`, the table below traces `search(".ad")` and `search("b..")` frame by frame:
 
-## Approach 2 — Trie with branching wildcard search (the repo's version, optimal)
+| Query | Frame `(index, node)` | Pattern Char | Transition Mode | Populated Candidates | Outcome |
+|-------|-----------------------|--------------|-----------------|----------------------|---------|
+| `".ad"` | `(0, root)` | `'.'` | Wildcard branch | `{'b', 'd', 'm'}` | Descend into `'b'` first |
+| `".ad"` | `(1, 'b')` | `'a'` | Literal walk | `'a'` exists | Descend to `'a'` |
+| `".ad"` | `(2, 'a')` | `'d'` | Literal walk | `'d'` exists | Descend to `'d'` |
+| `".ad"` | `(3, 'd')` | end | Base case | `isEnd == true` | Return `true` (short-circuits `'d'`, `'m'`) |
+| `"b.."` | `(0, root)` | `'b'` | Literal walk | `'b'` exists | Descend to `'b'` |
+| `"b.."` | `(1, 'b')` | `'.'` | Wildcard branch | `{'a'}` (only 1 edge) | Descend to `'a'` |
+| `"b.."` | `(2, 'a')` | `'.'` | Wildcard branch | `{'d'}` (only 1 edge) | Descend to `'d'` |
+| `"b.."` | `(3, 'd')` | end | Base case | `isEnd == true` | Return `true` |
+
+<div class="callout warn">
+<span class="label">Base-case trap</span>
+
+Checking `index == word.length` must return `node.isEnd` rather than `true` unconditionally. If `"bad"` is stored and `search("b.")` is queried, the recursion reaches the `'a'` node at `index == 2`, where `isEnd == false`. Returning `true` on node existence would falsely match a proper prefix of `"bad"`.
+
+</div>
+
+**Why exponential worst-case time remains practical:** A pattern with $w$ wildcards can branch up to 26 ways at each wildcard, yielding $26^w$ leaves in the worst case. Under the problem constraints, words are short ($\le 25$), wildcards are sparse, and the trie prunes nonexistent transitions immediately (a `.` at a leaf node has zero children to explore).
+
+## Approach 1: Length-Partitioned Hash Map with Wildcard Expansion
+
+Grouping stored words in `Map<Int, List<String>>` and generating all $26^w$ concrete expansions per query incurs exponential overhead on every wildcard query. A trie amortizes shared prefixes across queries and explores only branches that actually exist in the dictionary.
+
+## Approach 2: Trie with Branching Wildcard Search (Repository Version, Optimal)
 
 ```kotlin
 class DesignAddAndSearchWordDataStructure {
@@ -124,7 +157,7 @@ public class WordDictionary {
         if (index == word.length()) return node.isEnd;      // whole pattern consumed
 
         char c = word.charAt(index);
-        if (c == '.') {                                     // wildcard: branch!
+        if (c == '.') {                                     // wildcard: branch
             for (TrieNode child : node.children.values()) {
                 if (dfs(index + 1, child, word)) return true;
             }
@@ -152,7 +185,7 @@ class WordDictionary {
         if (index == (int)word.size()) return node->isEnd;  // whole pattern consumed
 
         char c = word[index];
-        if (c == '.') {                                     // wildcard: branch!
+        if (c == '.') {                                     // wildcard: branch
             for (auto& [ch, child] : node->children) {
                 if (dfs(index + 1, word, child)) return true;
             }
@@ -210,7 +243,7 @@ class WordDictionary:
             if i == len(word):
                 return node.is_end              # whole pattern consumed
             c = word[i]
-            if c == ".":                        # wildcard: branch!
+            if c == ".":                        # wildcard: branch
                 return any(dfs(i + 1, child) for child in node.children.values())
             child = node.children.get(c)
             return child is not None and dfs(i + 1, child)   # normal character: walk
@@ -219,58 +252,109 @@ class WordDictionary:
 ```
 
 ```rust
-use std::collections::HashMap;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
 
-struct WordDictionary {
-    root: Node,
-}
-
+#[derive(Default)]
 struct Node {
-    children: HashMap<char, Node>,
+    children: [Option<NodeIndex>; 26],
     is_end: bool,
 }
 
-impl Node {
-    fn new() -> Self { Node { children: HashMap::new(), is_end: false } }
+pub struct WordDictionary {
+    nodes: Vec<Node>,
 }
 
 impl WordDictionary {
-    fn new() -> Self { WordDictionary { root: Node::new() } }
-
-    /// @param word word to add (lowercase)
-    fn add_word(&mut self, word: String) {
-        let mut node = &mut self.root;
-        for c in word.chars() {
-            node = node.children.entry(c).or_insert_with(Node::new);
-        }
-        node.is_end = true;
+    pub fn new() -> Self {
+        Self { nodes: vec![Node::default()] }
     }
 
-    /// @param word pattern to match ('.' matches any letter)
-    /// @return     true iff some added word matches the pattern
-    fn search(&self, word: String) -> bool {
-        fn dfs(chars: &[char], node: &Node) -> bool {
-            match chars {
-                [] => node.is_end,                          // whole pattern consumed
-                [c, rest @ ..] => {
-                    if *c == '.' {                          // wildcard: branch!
-                        node.children.values().any(|child| dfs(rest, child))
-                    } else {
-                        node.children.get(c).map_or(false, |child| dfs(rest, child))
-                    }
+    pub fn add_word(&mut self, word: &str) {
+        let mut current: NodeIndex = 0;
+        for b in word.bytes() {
+            let slot = (b - b'a') as usize;
+            current = match self.nodes[current].children[slot] {
+                Some(next) => next,
+                None => {
+                    let next = self.nodes.len();
+                    self.nodes.push(Node::default());
+                    self.nodes[current].children[slot] = Some(next);
+                    next
                 }
-            }
+            };
         }
-        let chars: Vec<char> = word.chars().collect();
-        dfs(&chars, &self.root)
+        self.nodes[current].is_end = true;
+    }
+
+    pub fn search(&self, pattern: &str) -> bool {
+        self.dfs(pattern.as_bytes(), 0)
+    }
+
+    fn dfs(&self, pattern: &[u8], node: NodeIndex) -> bool {
+        let Some((&first, rest)) = pattern.split_first() else {
+            return self.nodes[node].is_end;
+        };
+
+        if first == b'.' {
+            return self.nodes[node]
+                .children
+                .iter()
+                .flatten()
+                .any(|&child| self.dfs(rest, child));
+        }
+
+        let slot = (first - b'a') as usize;
+        self.nodes[node].children[slot].is_some_and(|child| self.dfs(rest, child))
     }
 }
 ```
 
+```rust
+// LeetCode Rust Signature
+struct WordDictionary {
+    nodes: Vec<([Option<usize>; 26], bool)>,
+}
 
-## Dry run
+impl WordDictionary {
+    fn new() -> Self {
+        Self { nodes: vec![([None; 26], false)] }
+    }
 
-**Input:** `addWord("bad")`, `addWord("dad")`, `addWord("mad")`, then the queries.
+    fn add_word(&mut self, word: String) {
+        let mut curr = 0;
+        for b in word.bytes() {
+            let slot = (b - b'a') as usize;
+            if let Some(next) = self.nodes[curr].0[slot] {
+                curr = next;
+            } else {
+                let next = self.nodes.len();
+                self.nodes.push(([None; 26], false));
+                self.nodes[curr].0[slot] = Some(next);
+                curr = next;
+            }
+        }
+        self.nodes[curr].1 = true;
+    }
+
+    fn search(&self, word: String) -> bool {
+        fn dfs(pattern: &[u8], node: usize, nodes: &[([Option<usize>; 26], bool)]) -> bool {
+            let Some((&first, rest)) = pattern.split_first() else {
+                return nodes[node].1;
+            };
+            if first == b'.' {
+                return nodes[node].0.iter().flatten().any(|&c| dfs(rest, c, nodes));
+            }
+            nodes[node].0[(first - b'a') as usize].is_some_and(|c| dfs(rest, c, nodes))
+        }
+        dfs(word.as_bytes(), 0, &self.nodes)
+    }
+}
+```
+
+## Dry Run
+
+**Input:** `addWord("bad")`, `addWord("dad")`, `addWord("mad")`, followed by the queries below.
 
 ```
 search("bad"):  walk b -> a -> d; index == 3 == len -> d-node.isEnd = true ✓
@@ -283,25 +367,25 @@ search("b.."):  index 0 = 'b': walk to b-node.
 search("pad"):  index 0 = 'p': walk to p-node? root has no 'p' child -> false ✓
 ```
 
-The `.ad` trace shows the branching in action: one wildcard tries every root child, and the recursion descends each candidate path. `"b.."` shows *two* consecutive wildcards nesting: each one multiplies the possible paths, and the trie structure is what keeps the fan-out bounded by actual children (a `.` at a leaf has zero children to try — the search dies immediately).
+The `.ad` trace demonstrates single-wildcard branching across all root children, while `"b.."` demonstrates nested consecutive wildcards. Because branching is restricted to populated child edges, a `.` evaluated at a leaf node has zero children and terminates immediately.
 
 ## Complexity
 
-**Time.** Insert is $O(L)$; search is $O(26^w)$ worst case where $w$ = wildcard count (each `.` branches ≤ 26 ways):
+**Time.** Insertion runs in $O(L)$ time. Search runs in $O(26^w)$ worst-case time, where $w$ is the number of `.` wildcards (each `.` branches across at most 26 children):
 
 $$
 T_{\text{add}} = O(L), \qquad T_{\text{search}} = O(26^w) \text{ worst, small in practice}
 $$
 
-**Space.** Trie nodes:
+**Space.** Total trie nodes across inserted words:
 
 $$
 S = O(\text{total characters})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Implement Trie** ([13.1](implement-trie.md)) — this page without the wildcard: search is the deterministic walk.
-- **Word Search II** — a board + a dictionary: DFS the board, walking the *trie* to prune; the trie is the accelerator for "which dictionary words touch this path".
-- **Search Suggestion System** ([13.5](search-suggestion-system.md)) — the wildcard removed, replaced by "collect and rank completions".
-- **Interview follow-up:** "Why is the `.` branch a `return any(...)` and not a loop with a `found` flag?" The recursion either finds a complete match (`true` propagates) or exhausts all children (`false`). `any` is the "did any child path succeed?" fold — the same logic as an explicit loop, one line shorter. The base case (`index == length -> isEnd`) is what stops the recursion from treating `.` at the pattern's end as "anything can follow".
+- **Implement Trie** ([13.1](implement-trie.md)): The non-wildcard special case in which `search` is a deterministic linear walk.
+- **Word Search II:** Combines board depth-first search with a trie that prunes paths no longer matching any dictionary prefix.
+- **Search Suggestion System** ([13.5](search-suggestion-system.md)): Replaces wildcard branching with prefix-guided subtree collection and ranking.
+- **Follow-up question:** *Why express the `.` branch with `any(...)` rather than an explicit loop with a `found` flag?* The search terminates as soon as any child subtree yields a complete match (`true` short-circuits immediately) and returns `false` if all children fail. The base case (`index == length -> isEnd`) ensures that a trailing `.` matches exactly one remaining character rather than an arbitrary suffix.

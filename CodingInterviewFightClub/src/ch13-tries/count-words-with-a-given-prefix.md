@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given an array of words and a prefix, return the **number of words** that have that prefix (each word counted once).
+Given an array of `words` and a string `prefix`, return the **number of words** in `words` that have `prefix` as a prefix (counting each occurrence in `words` once).
 
-- Constraints: $1 \le n \le 100$; word lengths ≤ 100.
+- Constraints: $1 \le n \le 100$; word lengths $\le 100$.
 
 ## Examples
 
@@ -19,24 +19,48 @@ Input:  words = ["leetcode","win","loops","success"], prefix = "code"
 Output: 0
 ```
 
-## Intuition — count words as they pass *through* each node
+<figure>
+<img src="../figures/ch13_count_words_with_a_given_prefix.svg" alt="Count Words With A Given Prefix diagram"/>
+</figure>
 
-The naive answer counts by scanning all words and checking `startsWith` — $O(n \cdot L)$ per query. The trie upgrade is a per-node **`prefixCount`**: every time a word is inserted, **increment the counter on every node along its path** (including the word's final node). Then:
+## Intuition: Count Words Passing Through Each Node
 
-- node for prefix `"at"` has `prefixCount` = "how many words pass through the path a-t";
-- a query is just: walk to the prefix's node, read `prefixCount` — $O(L)$ per query, *zero* scanning.
+Scanning every entry in `words` with `startsWith(prefix)` takes $O(n \cdot L)$ time per query. For a single query on a small list, a linear scan is acceptable, yet under repeated queries or dynamic insertions it rescans unrelated words on every lookup. Even a standard trie without augmentation would still require traversing the entire subtree below the prefix node to count terminal `isWord` flags, which degrades to $O(n \cdot L)$ when many words share the queried prefix.
 
-**Why does counting on insert work?** "A word has prefix P" ⟺ "the word's path passes through P's node." Incrementing every path node at insert time means each word contributes +1 to exactly the nodes of *its own* prefixes — so `prefixCount` at a node is literally the number of stored words with that prefix. The count is computed once, shared by all future queries.
+Augmenting each trie node with an integer **`prefixCount`** eliminates subtree traversal completely. By definition, a word $w$ has prefix $P$ if and only if the root-to-leaf path of $w$ passes through the unique node representing $P$. Therefore, **incrementing `prefixCount` on every node visited during insertion** (from the first character through the terminal character) maintains an exact running total at every prefix node.
 
-**The self-prefix subtlety:** a word counts for its *own* full length too — the repo increments on the final character's node as well (`current = current.children.getOrPut(...)` then `current.prefixCount++`). So `prefixCount("pay")` on the word "pay" returns 1, not 0. (LeetCode 2185 counts each word that *starts with* the prefix — same thing.)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why not just store the count in a map at query time?** You *could* scan once and tally prefix counts into a `Map<String, Int>` — $O(n \cdot L)$ once, then O(1) queries. For a *fixed* word set that's fine; the trie version wins when words are added incrementally (each insert maintains all prefix counts for free) or when the follow-up asks for autocomplete (the next pages).
+Every word contributes $+1$ to `prefixCount` along all and only its own prefixes during insertion. Answering a prefix-count query reduces to walking $L = |\text{prefix}|$ edges and reading a single integer in $O(L)$ time, independent of dictionary size $n$ and subtree cardinality.
 
-## Approach 1 — Scan and check each word (O(nL) per query)
+</div>
 
-`words.count { it.startsWith(prefix) }`: simple, and the right answer at small scale — the trie's whole advantage is repeated queries.
+The state table below traces `buildTrie` on `words = ["pay", "attention", "practice", "attend"]` and subsequent queries:
 
-## Approach 2 — Trie with per-node counts (the repo's version, optimal)
+| Step | Operation | Nodes Touched (with updated `prefixCount`) | Query Result |
+|------|-----------|--------------------------------------------|--------------|
+| `1` | Insert `"pay"` | `p(1) -> a(1) -> y(1)` | - |
+| `2` | Insert `"attention"` | `a(1) -> t(1) -> t(1) -> e(1) -> n(1) -> t(1) -> i(1) -> o(1) -> n(1)` | - |
+| `3` | Insert `"practice"` | `p(2) -> r(1) -> a(1) -> c(1) -> t(1) -> i(1) -> c(1) -> e(1)` | - |
+| `4` | Insert `"attend"` | `a(2) -> t(2) -> t(2) -> e(2) -> n(2) -> d(1)` | - |
+| `5` | Query `"at"` | Walk `root -> a(2) -> t(2)` | `2` |
+| `6` | Query `"code"` | Walk `root -> 'c'` (edge absent) | `0` |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+Incrementing `prefixCount` only on internal nodes (or skipping the terminal character) undercounts exact-match prefixes: querying `"pay"` when `"pay"` is stored must return `1`, because every word is a prefix of itself. Incrementing `current.prefixCount++` immediately after stepping into each character node covers both proper prefixes and exact matches uniformly.
+
+</div>
+
+**Comparison with a precomputed prefix-count map:** Tallying every prefix into a `Map<String, Int>` requires $O(n \cdot L^2)$ character-copying time to allocate all prefix substrings and consumes $O(n \cdot L^2)$ memory. A trie shares prefix paths in $O(\text{total characters})$ space and supports incremental word insertions in $O(L)$ time without re-hashing prefixes.
+
+## Approach 1: Linear Scan with `startsWith` ($O(nL)$ per Query)
+
+Evaluating `words.count { it.startsWith(prefix) }` is concise and sufficient for a single query at small input sizes. The trie formulation amortizes build cost across repeated queries.
+
+## Approach 2: Trie with Per-Node Prefix Counts (Repository Version, Optimal)
 
 ```kotlin
 class CountWordsWithAGivenPrefix_Trie {
@@ -177,43 +201,99 @@ def prefix_count(words: list[str], prefix: str) -> int:
 ```
 
 ```rust
-use std::collections::HashMap;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
 
-impl Solution {
-    /// @param words  word list
-    /// @param prefix prefix to count
-    /// @return       number of words with the given prefix
-    pub fn prefix_count(words: Vec<String>, prefix: String) -> i32 {
-        // trie: node id -> (char -> child id, count of words through this node)
-        let mut trie: HashMap<usize, HashMap<u8, usize>> = HashMap::new();
-        let mut counts: HashMap<usize, i32> = HashMap::new();
-        let mut nodes = 1usize;
+#[derive(Default)]
+struct Node {
+    children: [Option<NodeIndex>; 26],
+    prefix_count: i32,
+}
 
-        for w in words {
-            let mut id = 0usize;
-            for b in w.bytes() {
-                if !trie.contains_key(&id) { trie.insert(id, HashMap::new()); }
-                let next = *trie[&id].entry(b).or_insert_with(|| { nodes += 1; nodes - 1 });
-                id = next;
-                *counts.entry(id).or_insert(0) += 1;      // this word passes through here
-            }
+struct PrefixTrie {
+    nodes: Vec<Node>,
+}
+
+impl PrefixTrie {
+    fn new() -> Self {
+        Self { nodes: vec![Node::default()] }
+    }
+
+    fn insert(&mut self, word: &str) {
+        let mut current: NodeIndex = 0;
+        for b in word.bytes() {
+            let slot = (b - b'a') as usize;
+            current = match self.nodes[current].children[slot] {
+                Some(next) => next,
+                None => {
+                    let next = self.nodes.len();
+                    self.nodes.push(Node::default());
+                    self.nodes[current].children[slot] = Some(next);
+                    next
+                }
+            };
+            self.nodes[current].prefix_count += 1;
         }
+    }
 
-        let mut id = 0usize;
+    fn count_prefix(&self, prefix: &str) -> i32 {
+        let mut current: NodeIndex = 0;
         for b in prefix.bytes() {
-            match trie.get(&id).and_then(|m| m.get(&b)) {
-                Some(&next) => id = next,
-                None => return 0,                          // prefix absent
+            let slot = (b - b'a') as usize;
+            let Some(next) = self.nodes[current].children[slot] else {
+                return 0;
+            };
+            current = next;
+        }
+        self.nodes[current].prefix_count
+    }
+}
+
+pub fn prefix_count(words: &[&str], prefix: &str) -> i32 {
+    let mut trie = PrefixTrie::new();
+    for word in words {
+        trie.insert(word);
+    }
+    trie.count_prefix(prefix)
+}
+```
+
+```rust
+// LeetCode Rust Signature
+impl Solution {
+    pub fn prefix_count(words: Vec<String>, prefix: String) -> i32 {
+        let mut nodes = vec![([None::<usize>; 26], 0i32)];
+        for word in &words {
+            let mut curr = 0;
+            for b in word.bytes() {
+                let slot = (b - b'a') as usize;
+                if let Some(next) = nodes[curr].0[slot] {
+                    curr = next;
+                } else {
+                    let next = nodes.len();
+                    nodes.push(([None; 26], 0));
+                    nodes[curr].0[slot] = Some(next);
+                    curr = next;
+                }
+                nodes[curr].1 += 1;
             }
         }
-        *counts.get(&id).unwrap_or(&0)
+
+        let mut curr = 0;
+        for b in prefix.bytes() {
+            let Some(next) = nodes[curr].0[(b - b'a') as usize] else {
+                return 0;
+            };
+            curr = next;
+        }
+        nodes[curr].1
     }
 }
 ```
 
-### 3. `CountWordsWithAGivenPrefix_Trie_FP.kt` — the trie, functionally
+### Functional Variant: `CountWordsWithAGivenPrefix_Trie_FP.kt`
 
-[13.4](../ch13-tries/count-words-with-a-given-prefix.md) documents the imperative trie; this file builds the **same trie with `fold`/`getOrPut`** — insertion as a single `fold` expression:
+The repository also includes a functional formulation of the same trie using `fold` and `getOrPut`, expressing each traversal as a single expression chain:
 
 ```kotlin
 // sketch of the FP trie (CountWordsWithAGivenPrefix_Trie_FP.kt)
@@ -224,10 +304,9 @@ impl Solution {
 //     .let { it.count }
 ```
 
-**What's cool:** `fold` over the word *is* the descent — each character steps down a level, `getOrPut` creates missing nodes; `?:"` returns early on a missing prefix. The imperative version (loop + if-null-create) and this are the same walk; the FP version states it as a single expression chain.
+In this variant, `fold` over the characters of a string represents the root-to-node descent: `getOrPut` allocates missing nodes on insertion, and the Elvis operator (`?: return 0`) exits early when a prefix edge is absent. Both the imperative and functional versions execute the same node transitions.
 
-
-## Dry run
+## Dry Run
 
 **Input:** `words = ["pay","attention","practice","attend"]`, `prefix = "at"`.
 
@@ -243,25 +322,25 @@ query "at": walk a(2) -> t(2).  prefixCount = 2 ✓  (attention, attend)
 query "code": walk c? root has p,a only -> null -> 0 ✓
 ```
 
-The magic is the two `t`s: `"attention"` and `"attend"` share the `a -> t -> t` path, so the node at the end of `"at"` counted **both** during their inserts. The count is precomputed; the query is a walk and a read.
+Because `"attention"` and `"attend"` share the `a -> t -> t` prefix path, the node representing `"at"` accumulates both insertions. Answering the query requires only a two-step walk and a single integer read.
 
 ## Complexity
 
-**Time.** Build is $O(\text{total chars})$; each query walks the prefix:
+**Time.** Construction processes every character of every word; each query traverses only the prefix:
 
 $$
 T_{\text{build}} = O(\text{total chars}), \qquad T_{\text{query}}(L) = O(L)
 $$
 
-**Space.** The trie:
+**Space.** Memory proportional to the total number of distinct prefix characters stored in the trie:
 
 $$
 S = O(\text{total chars})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Search Suggestion System** ([13.5](search-suggestion-system.md)) — the count becomes *collection*: instead of a number, gather the words under a prefix node.
-- **Design Autocomplete** ([13.7](design-autocomplete-system.md)) — the count becomes a *hotness score* that queries rank by.
-- **Longest Common Prefix** (`src/main/kotlin/trie/LongestCommonPrefix.kt`) — the trie's answer to [9.5](../ch09-strings/longest-common-prefix.md): the longest path from the root where every node has a single child.
-- **Interview follow-up:** "Why increment during insert rather than computing at query time?" Incrementing during insert makes each word pay its share *once*; a query-time computation would re-scan all words per query ($O(nL)$ each). The insert-time cost is amortized across all future queries — the "pay once, read forever" pattern that makes tries competitive.
+- **Search Suggestion System** ([13.5](search-suggestion-system.md)): Replaces the integer counter with subtree collection to enumerate matching words under a prefix node.
+- **Design Autocomplete System** ([13.7](design-autocomplete-system.md)): Stores a hotness score per sentence node to rank candidate completions.
+- **Longest Common Prefix** ([`src/main/kotlin/trie/LongestCommonPrefix.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/trie/LongestCommonPrefix.kt)): Solves [9.5](../ch09-strings/longest-common-prefix.md) by following the longest single-child path from the root.
+- **Follow-up question:** *Why maintain counts during insertion instead of computing them at query time?* Incrementing during insertion charges each word's cost once, whereas a query-time count would rescan either all words ($O(nL)$) or the entire subtree under the prefix node. Precomputing counts at insertion time amortizes work across all subsequent queries.

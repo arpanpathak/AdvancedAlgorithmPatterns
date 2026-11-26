@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Flip **at most one** 0 to 1 to maximize the island area.
+Given an $n \times n$ binary grid in which `1` denotes land and `0` denotes water, at most one `0` cell may be changed to `1`. Determine the maximum area of a 4-directionally connected island achievable after performing at most one such flip.
 
-- Constraints: n ≤ 500.
+- Constraints: $n \le 500$.
 
 ## Examples
 
@@ -16,12 +16,42 @@ Input:  grid = [[1,0],[0,1]]   -> Output: 3   (flip (0,1) or (1,0): joins both 1
 Input:  grid = [[1,1],[1,0]]   -> Output: 4
 ```
 
-## Intuition — label every island, then test each 0's neighbors
+<figure>
+<img src="../figures/ch06_making_a_large_island.svg" alt="Making A Large Island diagram"/>
+</figure>
 
-Two passes:
+## Intuition: Component Labeling Followed by Neighbor Aggregation
 
-1. **Label** — DFS each island, stamping cells with an `islandId` (2, 3, ...) and recording `islandSizes[id]`;
-2. **Test** — for each 0, sum the sizes of its *distinct* neighboring islands + 1 (itself).
+**Why per-cell flood fill fails.** Evaluating each candidate water cell by temporarily setting `grid[r][c] = 1`, running a fresh DFS or BFS to measure the resulting connected component, and restoring `grid[r][c] = 0` performs $O(n^2)$ work per water cell across up to $O(n^2)$ water cells. The resulting $O(n^4)$ worst-case complexity reaches $6.25 \times 10^{10}$ operations at $n = 500$, exceeding practical time budgets.
+
+**Structural invariant.** Converting a single water cell `(r, c)` to land merges only the connected components of land that share an orthogonal edge with `(r, c)`, at most four distinct components. Decomposing the algorithm into two linear passes unlocks constant-time evaluation per water cell: in Pass 1, DFS labels every cell of each connected component with a unique integer identifier $id \ge 2$ (avoiding collision with `0` and `1`) and records its exact area in `islandSizes[id]`; in Pass 2, each `0` cell inspects its four orthogonal neighbors, collects the *distinct* adjacent component identifiers $S(r, c)$, and computes the merged area as $1 + \sum_{id \in S(r, c)} \text{islandSizes}[id]$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Stamping each land cell with its component identifier $id \ge 2$ serves simultaneously as the visited marker during Pass 1 and as an $O(1)$ lookup key into `islandSizes` during Pass 2, reducing total time from $O(n^4)$ to $O(n^2)$.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two boundary conditions require explicit handling. First, a single water cell may border the same island along two, three, or four sides (as in `[[1,1],[1,0]]`, where `(1, 1)` touches island `2` both above and to the left); neighboring identifiers must be inserted into a set so each adjacent component is counted at most once. Second, if the entire grid consists of `1` cells with no water cell to flip, Pass 2 executes zero times; updating `maxArea` during Pass 1 guarantees the all-land case returns $n^2$ rather than `0`.
+
+</div>
+
+**State progression on `grid = [[1,0],[0,1]]` and `[[1,1],[1,0]]`.** The table below traces component labeling in Pass 1 and deduplicated neighbor aggregation in Pass 2:
+
+| Example | Pass | Cell `(r, c)` | Grid After Step / Distinct Neighbor IDs | `islandSizes` | `maxArea` |
+| --- | --- | --- | --- | --- | --- |
+| `[[1,0],[0,1]]` | Pass 1 | `(0, 0)` | Label `2`: `[[2,0],[0,1]]` | `{2: 1}` | `1` |
+| `[[1,0],[0,1]]` | Pass 1 | `(1, 1)` | Label `3`: `[[2,0],[0,3]]` | `{2: 1, 3: 1}` | `1` |
+| `[[1,0],[0,1]]` | Pass 2 | `(0, 1)` | Distinct IDs `{2, 3}` -> `1 + 1 + 1 = 3` | `{2: 1, 3: 1}` | `3` |
+| `[[1,0],[0,1]]` | Pass 2 | `(1, 0)` | Distinct IDs `{2, 3}` -> `1 + 1 + 1 = 3` | `{2: 1, 3: 1}` | `3` |
+| `[[1,1],[1,0]]` | Pass 1 | `(0, 0)` | Label `2`: `[[2,2],[2,0]]` | `{2: 3}` | `3` |
+| `[[1,1],[1,0]]` | Pass 2 | `(1, 1)` | Neighbors `(0,1)=2`, `(1,0)=2` -> `{2}` -> `1 + 3 = 4` | `{2: 3}` | `4` |
+
+The two-pass structure translates directly into the following sketch:
 
 ```kotlin
 var islandId = 2
@@ -33,15 +63,15 @@ for (r, c) where grid[r][c] == 0:
     maxArea = maxOf(maxArea, candidate)
 ```
 
-**Why IDs instead of sizes per component?** The [6.17](max-area-of-island.md) sink approach destroys the labels — here each island's identity must persist for the neighbor-sum. The ID stamp is the visited-set AND the lookup key.
+**Component identifiers versus destructive sinking.** Unlike the in-place sinking strategy in [6.17](max-area-of-island.md), which overwrites visited land cells with `0` and discards component boundaries, this problem requires each island's identity to persist into the second pass. Stamping each cell with a distinct `islandId` serves simultaneously as the visited marker during traversal and as the $O(1)$ lookup key into `islandSizes`.
 
-**Why distinct neighbors?** A 0 surrounded by the same island on two sides joins it once — `setOf(ids)` dedupes (the classic `[[1,1],[1,0]]` correctness point).
+**Deduplicating adjacent island identifiers.** A single water cell may border the same island along two, three, or four sides, as in `[[1,1],[1,0]]` where cell `(1, 1)` touches island `2` both above and to the left. Collecting neighboring identifiers into a set ensures that each adjacent component contributes its area at most once to the candidate sum.
 
-## Approach 1 — For each 0, BFS the union (O(n⁴))
+## Approach 1: Per-Cell Flood Fill
 
-Flip, flood, measure, revert: correct, slow.
+Temporarily flipping each `0` cell to `1`, running a breadth-first or depth-first search to measure the resulting island, and restoring the cell to `0` is straightforward to implement, but evaluating $O(n^2)$ candidate water cells at $O(n^2)$ work per traversal yields $O(n^4)$ worst-case time, which is infeasible for $n = 500$.
 
-## Approach 2 — Label + neighbor sum (the repo's version, optimal)
+## Approach 2: Component Labeling and Neighbor Sum (Optimal)
 
 ```kotlin
 class MakingALargeIsland {
@@ -298,39 +328,48 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `grid = [[1,0],[0,1]]`.
 
 ```
-label: (0,0) island 2, size 1.  (1,1) island 3, size 1.
-test (0,1) 0: neighbors (0,0)=2, (1,1)=3 -> candidate 1 + 1 + 1 = 3.
-test (1,0) 0: same -> 3.
+Pass 1 (Labeling):
+  (0,0) -> island 2, size 1; maxArea = 1
+  (1,1) -> island 3, size 1; maxArea = 1
 
-Output: 3 ✓
-Input: [[1,1],[1,0]]: island 2 at (0,0),(0,1),(1,0) size 3.  test (1,1): neighbors all id 2
-(one distinct) -> 1 + 3 = 4 ✓
+Pass 2 (Testing 0 cells):
+  (0,1): adjacent IDs = {2, 3} -> candidate = 1 + 1 + 1 = 3; maxArea = 3
+  (1,0): adjacent IDs = {2, 3} -> candidate = 1 + 1 + 1 = 3; maxArea = 3
+
+Output: 3.
+
+Input: [[1,1],[1,0]]:
+  Pass 1: island 2 at (0,0), (0,1), (1,0) has size 3; maxArea = 3.
+  Pass 2: cell (1,1) has neighbors (0,1) = 2 and (1,0) = 2 -> distinct IDs = {2}
+          -> candidate = 1 + 3 = 4.
+Output: 4.
 ```
 
-The dedupe is the correctness detail: `[[1,1],[1,0]]`'s flipped cell touches the same island on two sides — the `Set` counts it once, giving 4, not 5. The label pass's IDs make each island's size O(1)-lookup.
+The second example demonstrates why deduplication is required for correctness. Flipping `(1, 1)` contacts island `2` on two edges; storing neighbor identifiers in a set prevents counting island `2` twice and produces `4` rather than `5`. Furthermore, updating `maxArea` during Pass 1 handles the boundary case in which the entire grid consists of `1` cells and no `0` cell exists to flip.
 
 ## Complexity
 
-**Time.** Label + test passes:
+**Time.** The labeling pass visits each cell once, and the testing pass inspects at most four orthogonal neighbors per water cell with $O(1)$ expected hash-map lookups:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** Sizes map + recursion:
+**Space.** The `islandSizes` map stores at most $O(n^2)$ component entries, and the depth-first search recursion stack reaches depth $O(n^2)$ in the worst case (for example, a single serpentine island spanning the grid):
 
 $$
 S(n) = O(n^2)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Max Area Of Island** ([6.17](max-area-of-island.md)) — the sink version (no IDs needed).
-- **Number Of Islands** — the counting sibling.
-- **The repo's second implementation** (`grid/MakingALargeIsland_AnotherApproach.kt`) — same ID-stamping idea, but it recomputes island sizes with a second DFS pass instead of storing them in a map; the map version above is the cleaner O(1)-lookup form. Worth comparing when you want to see two spellings of the same two-pass strategy.
-- **Interview follow-up:** "Why stamp IDs instead of a visited set?" The test pass needs each island's *size by identity* — a boolean visited set can't look up "which island is here?". The numeric ID is both the visited mark and the map key; the `> 1` check in the test pass reads it directly.
+This two-pass labeling strategy builds directly on **Max Area Of Island** ([6.17](max-area-of-island.md)), which computes component areas via destructive sinking because component identities do not need to be queried afterward, and on **Number Of Islands**, which counts connected components without tracking areas.
+
+An alternative implementation in the repository (`grid/MakingALargeIsland_AnotherApproach.kt`) applies the same component-labeling concept but recomputes island areas during a second traversal rather than caching them in a hash map. Storing sizes in `islandSizes` during the initial labeling pass keeps the second pass strictly $O(1)$ per water cell.
+
+In technical discussions, the advantage of numeric ID stamping over a separate boolean visited matrix is clear: a boolean array records *whether* a cell was visited, whereas an integer identifier starting at `2` encodes *which* component owns that cell. Consequently, the testing pass checks `grid[nr][nc] > 1` directly and resolves each neighbor's component area in constant time without auxiliary coordinate-to-component indirection.

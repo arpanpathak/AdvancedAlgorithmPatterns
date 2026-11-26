@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a string `s`, return the index of the **first non-repeating character**, or `-1` if none exists.
+Given a string `s`, return the zero-based index of the first non-repeating character in `s`. If every character in `s` appears more than once, return `-1`.
 
-- Constraints: $1 \le n \le 10^5$; lowercase English letters only.
+- Constraints: $1 \le n \le 10^5$; `s` consists exclusively of lowercase English letters.
 
 ## Examples
 
@@ -17,24 +17,51 @@ Input:  s = "loveleetcode" -> Output: 2  ('v')
 Input:  s = "aabb"       -> Output: -1  (every character repeats)
 ```
 
-## Intuition — two questions need two passes
+<figure>
+<img src="../figures/ch10_first_unique_character.svg" alt="First Unique Character diagram"/>
+</figure>
 
-"First character whose count is 1" requires two facts about each character: **how often does it occur** (a frequency map), and **where is its first position** (its index). The clean decomposition:
+## Intuition: Separating Global Frequency From Positional Order
 
-1. **Pass 1 — count:** walk `s`, tally every character's frequency.
-2. **Pass 2 — find:** walk `s` again, left to right, and return the first index whose character's count is exactly `1`.
+A direct nested-loop baseline checks each index $i \in [0, n)$ against every other index $j \neq i$ to determine whether `s[i]` repeats, incurring $\Theta(n^2)$ worst-case time (up to $10^{10}$ character comparisons for $n = 10^5$) when duplicates occur near the end of the string. Conversely, a single-pass scan without deferred state cannot commit to an answer early because uniqueness is non-monotonic: a character that appears unique over the prefix `s[0..i]` can be invalidated by a matching character at index $n - 1$.
 
-The second pass returning the *first* such index is what makes it "first unique", not "any unique" — order matters, so the second walk is over the string (not the map).
+Identifying the first character with frequency $1$ requires two distinct pieces of information: each character's global occurrence count $f(c) = |\{i \in [0, n) : s[i] = c\}|$ across the entire string, and its earliest positional index $\min\{i \in [0, n) : f(s[i]) = 1\}$. Decomposing the task into two linear passes resolves both requirements cleanly:
 
-**The frequency map vs `int[26]`:** lowercase-only means an `IntArray(26)` works (the [9.1](../ch09-strings/valid-anagram.md) reflex) — $O(1)$ space, no hashing. The repo uses `groupingBy { it }.eachCount()`, the Kotlin idiomatic frequency map, which generalizes to any alphabet.
+1. **Pass 1 (frequency tally):** traverse `s` once to compute the exact occurrence count of every character.
+2. **Pass 2 (positional scan):** traverse `s` a second time from left to right and return the first index whose character has a recorded count of `1`.
 
-**Why two passes and not one?** A character's uniqueness isn't known until its *last* occurrence is seen — the count isn't complete until the end of the string. A single pass could guess "unique" at first sighting and be wronged by a later duplicate (e.g., `"aab"` — `'a'` looks unique at index 0 but repeats at index 1). The two-pass shape is the honest cost of "needs global knowledge, answered positionally."
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Count on the fly with a deque (clever but overkill)
+Uniqueness is a global invariant over the entire string, whereas being first is a positional invariant over indices $0 \dots n - 1$. Computing the finalized frequency table $f$ in Pass 1 and scanning `s` in index order for the first position with $f(s[i]) = 1$ in Pass 2 solves both requirements in $O(n)$ time and $O(|\Sigma|) = O(1)$ auxiliary space.
 
-A queue of "maybe-unique" characters with a `Map<Char, Boolean>` of "already duplicated": $O(n)$ and single-pass, but more moving parts than the problem needs. The two-pass version is simpler to reason about and equally fast.
+</div>
 
-## Approach 2 — Two passes with a frequency map (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Map iteration order trap</span>
+
+Scanning the entries of an unordered hash map (`HashMap` in Java, `std::unordered_map` in C++, `HashMap` in Rust) instead of iterating over `s` in Pass 2 breaks positional ordering: an unordered map may visit a later unique character before the earliest one. Pass 2 must iterate over the string indices $0 \dots n - 1$ (or scan the 26 alphabet slots storing each character's earliest index).
+
+</div>
+
+Iterating over the string itself during Pass 2 rather than over the map entries preserves positional order and guarantees that the *first* unique character is selected rather than an arbitrary unique character. When the alphabet is restricted to 26 lowercase English letters, a fixed-size integer array `IntArray(26)` (as in [9.1](../ch09-strings/valid-anagram.md)) provides $O(1)$ space with zero hashing overhead; the Kotlin implementation uses `groupingBy { it }.eachCount()`, which expresses the same frequency map idiomatically and generalizes to arbitrary Unicode alphabets.
+
+Two passes are fundamentally necessary for an offline string scan because uniqueness is a global property that cannot be certified until the end of the string is reached. A character that appears unique at index $0$ may be invalidated by a duplicate near the end of the input (for example, `'a'` in `"aab"` appears unique at index $0$ until index $1$ is read). Separating global counting from positional selection reflects this data dependency directly.
+
+The table below traces both passes on `s = "loveleetcode"`:
+
+| Pass | Step | Character | Final frequency `count[ch]` | Decision |
+|---|---|---|---|---|
+| 1 (Tally) | `i = 0..11` | All characters | `{l:2, o:2, v:1, e:4, t:1, c:1, d:1}` | Global counts finalized |
+| 2 (Scan) | `i = 0` | `'l'` | `2` | Repeated; advance |
+| 2 (Scan) | `i = 1` | `'o'` | `2` | Repeated; advance |
+| 2 (Scan) | `i = 2` | `'v'` | `1` | Unique; return `2` |
+
+## Approach 1: Single-Pass Queue with Duplication Map
+
+An online variant maintains a queue of candidate unique characters paired with a `Map<Char, Boolean>` marking characters that have already repeated, lazily evicting duplicated entries from the front of the queue. While this runs in $O(n)$ time and supports streaming inputs, it introduces additional state-management complexity without improving asymptotic efficiency on static strings.
+
+## Approach 2: Two-Pass Frequency Map (Optimal)
 
 ```kotlin
 class FirstUniqueCharacter {
@@ -128,7 +155,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "loveleetcode"`.
 
@@ -142,25 +169,24 @@ Pass 2 — first index with count == 1:
   i=2 'v' count 1 -> return 2 ✓
 ```
 
-The two-pass necessity is visible: `'l'` at index 0 *looks* unique at first glance — but its count only settles at 2 after the whole string is seen. Any single-pass "first unique" guess would have returned 0 for `"love..."` and been wrong.
+The trace demonstrates why global counting must precede positional selection: `'l'` at index `0` and `'o'` at index `1` initially appear unique during Pass 1, yet their final counts reach `2` once the later occurrences in `"leetcode"` are processed. Only after Pass 1 completes can Pass 2 reliably skip indices `0` and `1` and identify `'v'` at index `2` as the earliest character with count `1`.
 
 ## Complexity
 
-**Time.** Two passes:
+**Time.** The algorithm executes two linear passes over the string, performing $O(1)$ expected work per character:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The frequency map (bounded by alphabet size):
+**Space.** The frequency table stores at most one entry per distinct symbol in the alphabet $\Sigma$ (for lowercase English letters, $|\Sigma| = 26$, which is $O(1)$):
 
 $$
 S(n) = O(|\Sigma|) \subseteq O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **First Unique Character In A Stream** — the streaming version: a deque of "candidate uniques" + a duplicated-flag map; the "single-pass" machinery this page deliberately avoids.
-- **Unique Number Of Occurrences** (`src/main/kotlin/array/hashtable/UniqueNumberOfOccurences.kt`) — same counting pass, but the *counts* become a set for a different question.
-- **Group Anagrams** ([9.2](../ch09-strings/group-anagrams.md)) — the count map promoted to a grouping key.
-- **Interview follow-up:** "Why two passes instead of one?" Because "unique" is a global fact (depends on the whole string) while "first" is a local one (depends on position). The frequency pass computes the global facts; the index pass applies them positionally. A one-pass version must keep *both* structures rolling (the deque approach) — more code for the same $O(n)$.
+**First Unique Character in a Stream** adapts this problem to an online setting where queries arrive after each character, requiring a queue of candidate unique characters paired with a frequency or duplication table (or a linked hash set). **Unique Number of Occurrences** ([`src/main/kotlin/array/hashtable/UniqueNumberOfOccurences.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/hashtable/UniqueNumberOfOccurences.kt)) performs the same frequency-counting pass and then inserts the resulting counts into a set to test whether all multiplicities are distinct. **Group Anagrams** ([9.2](../ch09-strings/group-anagrams.md)) elevates the frequency vector itself into a composite hash key for partitioning strings.
+
+**Two passes versus one (interview follow-up).** An interviewer may ask why two passes are preferred over a single pass. Uniqueness is a global property that depends on the entire string, whereas being first is a positional property determined by index order. The first pass computes global counts, and the second pass resolves positional precedence against those finalized counts. A single-pass alternative must maintain both a frequency map and an auxiliary ordered structure (such as a deque or linked list) simultaneously, increasing implementation complexity without improving the $O(n)$ time bound. Note also that an alternative second pass over the 26 alphabet entries (storing each character's first index or a sentinel for duplicates) reduces the second pass to $O(|\Sigma|)$ when the string is very long.

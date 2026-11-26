@@ -5,9 +5,9 @@
 
 ## The Problem
 
-`move(row, col, player)` returns the winner (1/2) or 0 — O(1) per move, n×n board.
+Design a Tic-Tac-Toe game engine on an $n \times n$ board where `move(row, col, player)` places a mark for player `1` or `2` and returns the winning player identifier (`1` or `2`), or `0` if no player has yet completed a winning line. Each move must execute in $O(1)$ time.
 
-- Constraints: n ≤ 100; moves ≤ n².
+- Constraints: $n \le 100$; at most $n^2$ valid moves.
 
 ## Examples
 
@@ -17,9 +17,39 @@
 -> [null,0,0,0,0,0,0,1]
 ```
 
-## Intuition — count per line with +1/−1 marks; a line hits ±n
+<figure>
+<img src="../figures/ch18_design_tic_tac_toe.svg" alt="Design TicTacToe diagram"/>
+</figure>
 
-Instead of a board, track each row/col/diagonal as a **signed count**: player 1 adds +1, player 2 adds −1. A line is won when its count reaches `n` or `-n`:
+## Intuition: Signed Line Counters with $+1$ and $-1$ Marks
+
+Storing the full $n \times n$ grid and scanning the affected row, column, and diagonals after every move requires $O(n^2)$ space and $O(n)$ time per turn. Because a winning condition depends solely on whether all $n$ cells of a line belong to the same player, the individual cell coordinates do not need to be retained.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Encode player `1` as $+1$ and player `2` as $-1$, and maintain $2n + 2$ signed scalar counters: `rows[0..n-1]`, `cols[0..n-1]`, `diagonal` (where `row == col`), and `antiDiagonal` (where `row + col == n - 1`). Because each cell is played at most once, a counter reaches $+n$ if and only if player `1` owns all $n$ cells on that line, and $-n$ if and only if player `2` owns all $n$ cells, reducing every move to $O(1)$ time and $O(n)$ space.
+
+</div>
+
+The state progression below traces `TicTacToe(3)` through the winning move:
+
+| Move `(r, c, p)` | Mark | `rows` | `cols` | `diag` | `antiDiag` | Winner |
+|---|---|---|---|---|---|---|
+| `(0, 0, 1)` | `+1` | `[1, 0, 0]` | `[1, 0, 0]` | `1` | `0` | `0` |
+| `(0, 2, 2)` | `-1` | `[0, 0, 0]` | `[1, 0, -1]` | `1` | `-1` | `0` |
+| `(2, 2, 1)` | `+1` | `[0, 0, 1]` | `[1, 0, 0]` | `2` | `-1` | `0` |
+| `(1, 1, 2)` | `-1` | `[0, -1, 1]` | `[1, -1, 0]` | `1` | `-2` | `0` |
+| `(2, 0, 1)` | `+1` | `[0, -1, 2]` | `[2, -1, 0]` | `1` | `-1` | `0` |
+| `(1, 0, 2)` | `-1` | `[0, -2, 2]` | `[1, -1, 0]` | `1` | `-1` | `0` |
+| `(2, 1, 1)` | `+1` | `[0, -2, 3]` | `[1, 0, 0]` | `1` | `-1` | `1` (`rows[2] == 3`) |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+When $n$ is odd, the center cell $((n - 1)/2, (n - 1)/2)$ belongs to **both** the main diagonal and the anti-diagonal. Both `if (row == col)` and `if (row + col == n - 1)` must therefore be independent `if` statements rather than an `if / else if` chain.
+
+</div>
 
 ```kotlin
 class TicTacToe(n: Int) {
@@ -44,15 +74,13 @@ class TicTacToe(n: Int) {
 }
 ```
 
-**Why counters beat a board?** The board needs a per-move scan (O(n)); the counters update O(1) and the win test is four comparisons. The [10.22](../ch10-hash-tables/find-winner-on-a-tic-tac-toe-game.md) line-check, made incremental.
+**Eliminating per-move scans.** Maintaining incremental line sums reduces space from $O(n^2)$ to $O(n)$ and lowers each move to at most four integer additions followed by four threshold comparisons, turning the static line check of Section [10.22](../ch10-hash-tables/find-winner-on-a-tic-tac-toe-game.md) into an online $O(1)$ algorithm.
 
-**Why ±n?** A line's count is the sum of its players' marks — all-player-1 → n, all-player-2 → −n. The sign encodes the winner.
+## Approach 1: Explicit Board with Line Scan ($O(n)$ per Move)
 
-## Approach 1 — Board + scan per move (O(n))
+Recording each move in an $n \times n$ matrix and scanning the affected row, column, and applicable diagonals works for small fixed boards such as $3 \times 3$, but scales linearly in $O(n)$ time per move and $O(n^2)$ space.
 
-Check the affected lines each move: fine at n ≤ 3, O(n) otherwise.
-
-## Approach 2 — Signed line counters (the repo's version, optimal)
+## Approach 2: Signed Line Counters (Optimal)
 
 ```kotlin
 class TicTacToe(n: Int) {
@@ -227,17 +255,17 @@ move(1,0,2): rows[1]=-2, cols[0]=1.  no.
 move(2,1,1): rows[2]=3 == n -> return 1 ✓
 ```
 
-Player 1 fills row 2 (moves at (2,2), (2,0), (2,1)) — `rows[2]` reaches 3 and the win test fires. The ±n symmetry: had player 2 filled a line, its counter would be −3.
+Player `1` occupies all three cells of row `2` via moves at `(2, 2)`, `(2, 0)`, and `(2, 1)`, driving `rows[2]` to $3 = n$ and triggering the win condition. By symmetry, had player `2` completed any line, the corresponding counter would have reached $-3 = -n$.
 
 ## Complexity
 
-**Time.** O(1) per move:
+**Time.** Each move updates at most four integer counters and performs constant-time threshold checks:
 
 $$
 T = O(1)
 $$
 
-**Space.** The counters:
+**Space.** The two length-$n$ arrays (`rows` and `cols`) plus two scalar diagonal counters require linear space in the board dimension:
 
 $$
 S = O(n)
@@ -245,5 +273,5 @@ $$
 
 ## Variants & follow-ups
 
-- **Find Winner On A TicTacToe Game** ([10.22](../ch10-hash-tables/find-winner-on-a-tic-tac-toe-game.md)) — the board-scan version for the fixed 3×3.
-- **Interview follow-up:** "Why can a single counter represent a whole line?" The counter is the signed sum of marks — it can only be n (all 1s) or −n (all −1s) if the line is full of one player. Any mixed line's absolute value stays below n, so the ±n test is exact, not heuristic.
+- **Find Winner On A TicTacToe Game** ([10.22](../ch10-hash-tables/find-winner-on-a-tic-tac-toe-game.md)): the offline board-evaluation problem on a fixed $3 \times 3$ grid.
+- **Interview follow-up (why one scalar counter suffices per line):** Because valid moves never overwrite an occupied cell, a line of length $n$ can sum to $+n$ only when every cell holds $+1$, and to $-n$ only when every cell holds $-1$. Any partially filled or contested line has absolute sum strictly below $n$, making the $\pm n$ check mathematically exact rather than heuristic.

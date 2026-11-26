@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Reverse the bits of a given 32-bit unsigned integer — the bit at position `i` moves to position `31 - i`.
+Reverse the bits of a given 32-bit unsigned integer so that the bit at position $i$ moves to position $31 - i$.
 
 - Constraints: `n` is a 32-bit unsigned integer.
 
@@ -16,29 +16,58 @@ Input:  n = 43261596 (00000010100101000001111010011100)
 Output: 964176192   (00111001011110000010100101000000)
 ```
 
-## Intuition — extract the last bit, shift it into the result
+<figure>
+<img src="../figures/ch16_reverse_bits.svg" alt="Reverse Bits diagram"/>
+</figure>
 
-The rebuild loop:
+## Intuition: Bit-by-Bit Extraction and Shift Rebuilding
+
+### Why the Baseline Fails
+
+Converting a 32-bit integer into a 32-character binary string, reversing the character array, and parsing the string back into an integer allocates heap buffers and performs base-conversion arithmetic on every call. Operating directly on the 32-bit register avoids heap allocation and completes the permutation in native bit-shift instructions.
+
+### The Structural Invariant
+
+Treating the input `n` as a 32-bit source queue drained from the least significant bit (LSB) and `result` as a destination shift register filled from the LSB maintains a mirror invariant: after $k$ iterations, the lowest $k$ bits of `result` hold the reverse of the lowest $k$ bits of the original input, while `n` holds the remaining $32 - k$ unprocessed bits.
 
 ```
 result = 0
 for i in 0..31:
-    bit = n and 1            # the next bit to place (from the low end)
-    result = (result shl 1) or bit     # make room and place it
-    n = n ushr 1             # drop the consumed bit
+    bit = n and 1                      # extract the lowest bit
+    result = (result shl 1) or bit     # shift left and append the bit
+    n = n ushr 1                       # discard the consumed bit
 ```
 
-After 32 iterations, `n`'s bit 0 has been placed into `result`'s bit 31, bit 1 into bit 30, etc. — a full reversal. The order of operations matters: **shift the result first, then OR** — otherwise the new bit overwrites instead of appending.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why `ushr` (unsigned shift) and not `shr`?** `shr` on a negative number fills the top bit with 1s (sign extension), which would inject phantom bits. `ushr` always fills with 0 — the only correct choice when treating the int as a bit string. (Java/Kotlin's `int` is signed; the "unsigned" in the problem is a *bit-level* concern.)
+Each iteration shifts `result` left by 1 before inserting `n & 1`. Over 32 iterations, original bit $i$ is inserted on iteration $i$ and subsequently shifted left $31 - i$ times, landing at exact destination position $31 - i$.
 
-**Why `n and 1`?** Isolating the lowest bit with a mask is the extraction idiom — the [16.0](pattern-primer.md) toolbox's "read one bit" move.
+</div>
 
-## Approach 1 — Convert to string, reverse, parse
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-Work in a string/binary representation: correct but slow and misses the point — bit reversal is a *shift* problem.
+In languages with signed `int` types (Java and Kotlin), arithmetic right shift (`>>` / `shr`) copies the sign bit (bit 31) into the vacated high bit. When bit 31 is 1, arithmetic shifting fills the word with leading 1s. Logical unsigned right shift (`>>>` / `ushr`) always shifts in 0s and is mandatory when treating a signed integer as a raw 32-bit vector. Similarly, shifting `result` left must precede the bitwise OR; reversing the order would shift out bit 31 on the final iteration.
 
-## Approach 2 — Bit-by-bit rebuild (the repo's version, optimal)
+</div>
+
+### Intermediate State Progression (`n = 4`, binary `...000100` in 32 bits)
+
+| Iteration (`i`) | Extracted `bit = n & 1` | `result` After `(result << 1) \| bit` | Remaining `n >>>= 1` | Position of Original Bit 2 in `result` |
+|-----------------|-------------------------|---------------------------------------|----------------------|----------------------------------------|
+| 0 | `0` | `0` (`...0000`) | `2` (`...0010`) | Not yet inserted |
+| 1 | `0` | `0` (`...0000`) | `1` (`...0001`) | Not yet inserted |
+| 2 | `1` | `1` (`...0001`) | `0` (`...0000`) | bit 0 |
+| 3 | `0` | `2` (`...0010`) | `0` | bit 1 |
+| 4 | `0` | `4` (`...0100`) | `0` | bit 2 |
+| 31 | `0` | `536870912` ($2^{29}$) | `0` | bit 29 ($31 - 2$) |
+
+## Approach 1: String Conversion and Reversal
+
+Formatting the integer as a 32-character binary string, reversing the string, and parsing it back is correct, but it allocates heap memory and avoids native bitwise shifts.
+
+## Approach 2: Bit-by-Bit Rebuild (Optimal)
 
 ```kotlin
 class ReverseBits {
@@ -123,7 +152,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Step-by-Step Analysis
 
 ```kotlin
 var num = n
@@ -136,17 +165,15 @@ for (i in 0 until 32) {
 return result
 ```
 
-Picture two registers: `num` is the "input stack" being drained from the bottom, and `result` is the "output stack" being built from the top. Each of the 32 trips through the loop does three jobs:
+Consider `num` as an input register drained from its least significant bit and `result` as an output register filled from its least significant bit. Each of the 32 iterations executes three steps:
 
-1. **`num and 1` — peek at the bottom card.** AND with `1` masks off everything except the lowest bit, so `bit` is 0 or 1 depending on what's currently at the bottom of the input stack.
-2. **`result = (result shl 1) or bit` — make room, then place the card.** Shifting `result` left pushes whatever we've built so far up one position (leaving a 0 in the lowest slot), and OR-ing `bit` drops the new card into that slot. The order matters: shift *first*, then OR — if you OR'd first, the new bit would overwrite the old lowest bit instead of being appended below it.
-3. **`num = num ushr 1` — discard the used card.** The unsigned right shift slides the input stack down by one, so the *next* lowest bit moves into position 0 for the next iteration.
+1. **Extract the lowest bit (`num and 1`):** Masking with 1 isolates bit 0 of `num`, yielding either 0 or 1.
+2. **Shift and insert (`result = (result shl 1) or bit`):** Shifting `result` left by one position vacates bit 0 (filling it with 0), and bitwise OR places `bit` into that slot. Performing the shift before the OR ensures previously placed bits are preserved.
+3. **Advance the input (`num = num ushr 1`):** The logical right shift discards bit 0 and brings the next bit into position 0 for the subsequent iteration.
 
-After 32 trips, the card that started at `num`'s bit 0 has been placed at position 0 and then shifted up 31 more times → it lands at bit 31. The card that started at bit 31 is read last and never shifted → it lands at bit 0. Every bit has moved to its mirrored position, which is exactly what "reverse the bits" means.
+After 32 iterations, the original bit 0 has been shifted left 31 times to bit 31, while the original bit 31 is placed last into bit 0, completing the bit-level reversal.
 
-**Why `ushr` instead of `shr`?** Java/Kotlin `int` is signed — `>>` would copy the sign bit into the top (flooding 1s into a negative number's bit string), corrupting the reversal. `>>>`/`ushr` always fills 0s, treating the int purely as a bit sequence.
-
-## Dry run
+## Dry Run
 
 **Input:** `n = 4` (binary `...000100` in 32 bits).
 
@@ -160,7 +187,7 @@ i=3..31: bit = 0 -> result = result << 1 each time (1 -> 2 -> 4 -> ... -> 2^28 a
 result = 2^28 = 268435456 ✓   (100 in 32-bit reversed is the bit-28 set)
 ```
 
-The build is visible at i=2: the lone set bit of `4` is placed at position 0, then each subsequent iteration shifts it *up* — landing at bit 28 after the full 32, exactly the reversal of bit 2.
+At iteration `i = 2`, the single set bit of `4` enters position 0 of `result`, and the remaining 29 iterations shift it left into bit 28, which is the exact mirror of bit 2 in a 32-bit word.
 
 ## Complexity
 
@@ -170,14 +197,14 @@ $$
 T(n) = O(32) = O(1)
 $$
 
-**Space.** Two variables:
+**Space.** Two scalar variables:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Number Of 1 Bits** ([16.1](number-of-1-bits.md)) — the read-only half of this loop.
-- **Power Of Two / bit masks** — the mask idiom (`n and 1`) is the universal "extract the lowest bit" move.
-- **Interview follow-up:** "Why must the shift be unsigned?" In Java/Kotlin, `int` is signed: `>>` propagates the sign bit (1s flood in from the top), corrupting the bit string; `>>>`/`ushr` always fills 0s. The moment you treat an int as a *sequence of bits* rather than a number, every right shift must be unsigned.
+- **Number Of 1 Bits** ([16.1](number-of-1-bits.md)): Reads and counts bits without reconstructing a new word.
+- **Byte-wise lookup table:** When reversing bits across a large stream of integers, precomputing a 256-entry lookup table allows reversing four 8-bit chunks in $O(1)$ table lookups per 32-bit integer.
+- **Interview follow-up:** "Why must the right shift be unsigned?" In Java and Kotlin, `int` is signed: `>>` copies the sign bit into the upper positions, filling negative bit patterns with leading 1s. Logical right shift (`>>>` or `ushr`) always inserts 0s, which is required whenever an integer is manipulated as a fixed-width bit vector.

@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given a **directed** graph, partition its vertices into **strongly connected components (SCCs)** — maximal sets where every vertex can reach every other vertex *within the set*, following edge directions.
+Given a **directed** graph, partition its vertices into **strongly connected components (SCCs)**: maximal subsets of vertices in which every vertex is reachable from every other vertex *within the subset* along directed edges.
 
 - Constraints: $1 \le V \le 10^5$; $0 \le E \le 10^5$.
 
@@ -20,19 +20,54 @@ Input:  a single cycle 0->1->2->0
 Output: [0, 1, 2]    (one SCC — the whole graph)
 ```
 
-## Intuition — two passes, and the transposed graph
+<figure>
+<img src="../figures/ch06_strongly_connected_components.svg" alt="Strongly Connected Components diagram"/>
+</figure>
 
-Kosaraju is the most *memorable* SCC algorithm because its correctness is one clean idea, stated twice:
+## Intuition: Two Passes and the Transposed Graph
 
-**Pass 1 — order the vertices.** Run DFS on the original graph, recording each vertex's *finish time* (when its DFS call returns — the post-order from [5.0](../ch05-trees/pattern-primer.md)). The finished vertices form a stack with a magic property: **the vertex on top (finished last) belongs to a source SCC of the condensation graph** — the condensation being the DAG you get by collapsing each SCC into a super-vertex.
+Computing strongly connected components directly from the definition requires verifying mutual reachability between pairs of vertices: running a breadth-first or depth-first search from every vertex $u \in V$ to build an all-pairs reachability matrix $R[u][v]$ and grouping vertices with $R[u][v] = R[v][u] = 1$. That baseline requires $O(V(V + E))$ time and $O(V^2)$ space, which is infeasible when $V = 10^5$.
 
-**Pass 2 — walk the reversed graph in that order.** Reverse every edge (the *transpose* graph). Pop vertices off the finish-order stack and DFS from each unvisited one **on the transposed graph**. Each such DFS discovers exactly one SCC.
+Contracting each strongly connected component $C_i$ of a directed graph $G = (V, E)$ into a single super-vertex produces the *condensation graph* $G^{\text{SCC}}$. Because any directed cycle among super-vertices would merge them into a single larger component, $G^{\text{SCC}}$ is necessarily a directed acyclic graph (DAG). Let $f(C) = \max_{u \in C} f(u)$ denote the maximum post-order finish timestamp of component $C$ during a depth-first search on $G$ (as covered in [5.0](../ch05-trees/pattern-primer.md)). By the parenthesis structure of DFS, if there is a directed edge $(u, v)$ from component $C_1$ to a distinct component $C_2$, then $f(C_1) > f(C_2)$. Reversing every edge of $G$ produces the *transpose graph* $G^T$, which preserves the exact set of strongly connected components while reversing every cross-component edge in $G^{\text{SCC}}$: every source component of $G$ becomes a sink component of $G^T$.
 
-**Why does reversing help?** Contract SCCs into super-vertices and the graph becomes a DAG (cycles only exist *inside* components). A source SCC of the original is a **sink** of the transpose — every cross-component edge points *into* it. So a transpose-DFS started inside a source cannot escape into other components: all its transpose-neighbors are within the same SCC. And the finish order guarantees you always start from a source. Two passes, zero edge cases.
+Kosaraju's algorithm exploits this structural invariant in two linear DFS passes:
 
-**The data:** the repo keeps *two* adjacency maps (`adj` and `revAdj`) built simultaneously in `addEdge` — no separate transpose construction pass needed.
+1. **Pass 1 (Finish-Time Ordering on $G$):** Run DFS over all vertices in $G$ and push each vertex onto a stack upon completion. The vertex at the top of the stack (finished last) is guaranteed to belong to a source SCC of $G^{\text{SCC}}$.
+2. **Pass 2 (Component Extraction on $G^T$):** Clear `visited`, pop vertices in strictly decreasing finish order, and launch DFS on $G^T$ from each unvisited vertex. Because each unvisited popped vertex lies in a sink SCC of the remaining transposed condensation graph, its traversal cannot escape across any cross-component edge and discovers exactly one SCC.
 
-## Approach 1 — Kosaraju (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Ordering vertices by decreasing Pass 1 finish time traverses the condensation DAG in topological order, while reversing all edges to form $G^T$ converts each source component into a sink. Consequently, every Pass 2 DFS tree on $G^T$ is strictly confined to a single strongly connected component.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Neither edge reversal nor reverse finish-time ordering is sufficient on its own. Running DFS on $G^T$ in an arbitrary vertex order can start in a non-sink component of $G^T$ and leak across reversed edges into other SCCs; running DFS on $G$ in reverse finish order starts in a source component and spills outward into downstream components. In addition, `visited` must be cleared between Pass 1 and Pass 2.
+
+</div>
+
+Tracing the example graph with directed edges `0->2, 2->1, 1->0, 2->3, 3->4` (transpose edges `2->0, 1->2, 0->1, 3->2, 4->3`) illustrates both passes step by step:
+
+| Pass | Step | Action | Finish Stack (Bottom -> Top) | Extracted SCCs |
+|---|---|---|---|---|
+| Pass 1 ($G$) | 1 | `fillOrder(0)` explores `0 -> 2 -> 1`; `1` has only visited neighbor `0`, finishes `1` | `[1]` | None |
+| Pass 1 ($G$) | 2 | Back at `2`, explores `2 -> 3 -> 4`; `4` has no outgoing edges, finishes `4`, then `3` | `[1, 4, 3]` | None |
+| Pass 1 ($G$) | 3 | All neighbors of `2` visited; finishes `2`, then finishes `0` | `[1, 4, 3, 2, 0]` | None |
+| Pass 2 ($G^T$) | 4 | Pop `0` (unvisited): DFS on $G^T$ visits `0 -> 1 -> 2`; `rev[2] = [0]` is visited | `[1, 4, 3, 2]` | `[0, 1, 2]` |
+| Pass 2 ($G^T$) | 5 | Pop `2` (already visited): skip | `[1, 4, 3]` | `[0, 1, 2]` |
+| Pass 2 ($G^T$) | 6 | Pop `3` (unvisited): `rev[3] = [2]` is visited | `[1, 4]` | `[0, 1, 2], [3]` |
+| Pass 2 ($G^T$) | 7 | Pop `4` (unvisited): `rev[4] = [3]` is visited; pop `1` (visited): skip | `[]` | `[0, 1, 2], [3], [4]` |
+
+<figure>
+<img src="../figures/ch06_strongly_connected_components_trace.svg" alt="Strongly Connected Components Kosaraju Two-Pass Trace"/>
+</figure>
+
+**Graph representation:** The reference implementation maintains two adjacency maps (`adj` and `revAdj`) constructed simultaneously in `addEdge`, avoiding a separate transpose construction pass.
+
+## Approach 1: Kosaraju's Algorithm (Optimal)
 
 ```kotlin
 import java.util.ArrayDeque
@@ -295,9 +330,9 @@ impl Solution {
 }
 ```
 
-### Approach 2 — Tarjan's SCC (single pass, no transpose)
+### Approach 2: Tarjan's Strongly Connected Components (Single Pass, No Transpose)
 
-The notes' Tarjan alternative finds every SCC in **one DFS** — no reversed graph. Each node gets a discovery `id` and a `lowLink` (the smallest id reachable from its subtree); when `lowLink == id`, the node is the root of an SCC, and the recursion stack above it is popped off as that component:
+Tarjan's algorithm identifies every strongly connected component in a single depth-first search pass without constructing the transposed graph. Each vertex receives a monotonically increasing discovery index `id` and a `lowLink` value representing the smallest discovery index reachable from its DFS subtree via tree edges and back edges to vertices currently on the active recursion stack. When the DFS call for a vertex completes and its `lowLink` equals its own `id`, that vertex is the root of a strongly connected component; popping vertices from the active stack up to and including this root extracts the entire component.
 
 ```kotlin
 class Graph<T> {
@@ -352,11 +387,11 @@ class Graph<T> {
 }
 ```
 
-The `lowLink` is the [17.10](../ch17-advanced-graphs/critical-connections-in-a-network.md) bridge logic's cousin — where the bridge test compares parent vs child `low`, Tarjan-SCC compares a node's `lowLink` to its own discovery `id` and pops a whole component when they're equal. Kosaraju ([Approach 1](#approach-1--kosaraju-the-repos-version-optimal)) needs two passes but no recursion bookkeeping; Tarjan needs one pass but a live stack.
+The `lowLink` invariant parallels the bridge-finding recurrence in [17.10](../ch17-advanced-graphs/critical-connections-in-a-network.md). Whereas bridge detection compares a parent's discovery index against a child's `low` value on an undirected graph, Tarjan's SCC algorithm compares a vertex's `lowLink` against its own discovery `id` and pops an entire component from the active stack whenever they are equal. Kosaraju's algorithm ([Approach 1](#approach-1-kosarajus-algorithm-optimal)) requires two linear passes and a transposed adjacency list, whereas Tarjan's algorithm completes in a single traversal at the cost of maintaining an explicit stack and membership set.
 
-### 6. `graph/scc/Kosaraju.kt` — SCCs with `buildList`
+### Implementation Note: Component Collection with `buildList`
 
-The [6.7](../ch06-graphs/strongly-connected-components.md) algorithm, with the component collection expressed via `buildList`:
+The reference implementation in `graph/scc/Kosaraju.kt` expresses the second pass of [6.7](../ch06-graphs/strongly-connected-components.md) using nested `buildList` builders:
 
 ```kotlin
 // Learnt new construct called build list...
@@ -370,12 +405,11 @@ return buildList {
 }
 ```
 
-**What's cool:** the nested `buildList` — the outer builds the component list, the inner builds one SCC via the DFS — is the "collect the result functionally" idiom; the `dfsOnReversed(vertex, visited, this)` writes into the receiver directly. The repo even comments the discovery ("Learnt new construct called build list") — a delightful artifact of the learning process.
+In this idiom, the outer `buildList` accumulates the list of strongly connected components while the inner `buildList` supplies a mutable receiver (`this`) directly to `dfsOnReversed`, encapsulating mutation within the builder scope and exposing immutable `List` instances to callers.
 
+## Dry Run
 
-## Dry run
-
-**Input:** the repo's test — edges `0->2, 2->1, 1->0, 2->3, 3->4`.
+**Input:** directed edges `0->2, 2->1, 1->0, 2->3, 3->4`.
 
 ```
 Transpose (rev) edges: 2->0, 1->2, 0->1, 3->2, 4->3
@@ -397,25 +431,25 @@ Pass 2 (transpose, pop 0 first — 0 is in the source SCC {0,1,2} of the origina
 SCCs: [0, 1, 2], [3], [4] ✓
 ```
 
-Watch the escape-proofing: the original has edge `2 -> 3` *leaving* the {0,1,2} component. Its transpose is `3 -> 2`, which points *into* the component — so when pass 2 starts inside {0,1,2}, there is no transpose edge leading out. That's the source-vs-sink argument, visible in one line (`rev[2]=[0]`).
+The containment invariant is directly observable at vertex `2`. In the original graph, the cross-component edge `2 -> 3` exits the strongly connected component `{0, 1, 2}`. In the transposed graph, this edge becomes `3 -> 2`, pointing into `{0, 1, 2}` rather than out of it. Consequently, when the second pass initiates a traversal inside `{0, 1, 2}`, its adjacency list `rev[2] = [0]` contains no edge leaving the component, confining the traversal strictly to `{0, 1, 2}`.
 
 ## Complexity
 
-**Time.** Two full traversals (plus $O(E)$ transpose construction — free here, built during `addEdge`):
+**Time Complexity.** Kosaraju's algorithm executes two complete depth-first traversals over all vertices and edges. Because the transposed adjacency list is populated incrementally during `addEdge`, constructing the transpose incurs $O(E)$ work amortized into graph construction:
 
 $$
 T(V, E) = O(V + E)
 $$
 
-**Space.** Both adjacency lists plus the finish stack:
+**Space Complexity.** Storing both the original and transposed adjacency lists alongside the visited set and finish-order stack requires linear space in the size of the graph:
 
 $$
 S(V, E) = O(V + E)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Tarjan's SCC** — a single DFS pass with `low[]` link values; same $O(V+E)$ but no transpose. The "can you do it without the reversed graph?" interview follow-up.
-- **Condensation graph** — contract SCCs into super-vertices: the result is a DAG. Feed that DAG to [Kahn's algorithm](course-schedule-ii.md) for "minimum edges to make all nodes reachable" (link sources to sinks), 2-SAT, and cycle-free dynamic programming over components.
-- **Course prerequisites with groups** (`src/main/kotlin/graph/`) — SCCs let you treat a strongly-connected prerequisite group as one unit.
-- **Interview follow-up:** "Why must pass 2 use the transpose *and* the reverse finish order?" Either one alone fails: transpose-DFS in arbitrary order can leak between components; finish order on the original graph can't *walk* components at all (edges point the wrong way). The combination is what makes each transpose-DFS land exactly on one SCC.
+- **Tarjan's SCC Algorithm:** A single-pass depth-first traversal maintaining discovery timestamps and `lowLink` values achieves the same $O(V + E)$ time complexity without constructing a transposed graph. This variant directly addresses the standard follow-up asking whether strongly connected components can be computed without reversing the edges.
+- **Condensation Graph:** Contracting each strongly connected component into a single super-vertex yields a directed acyclic graph (DAG). Applying topological sorting via [Kahn's algorithm](course-schedule-ii.md) to the condensation DAG enables solving minimum-edge strong connectivity augmentation (linking sinks to sources), 2-SAT, and cycle-free dynamic programming over component summaries.
+- **Grouped Course Prerequisites:** In dependency graphs with mutually dependent prerequisite groups ([`src/main/kotlin/graph/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/graph/)), contracting strongly connected components allows each cyclic prerequisite cluster to be scheduled or analyzed as a single atomic unit.
+- **Necessity of Both Edge Reversal and Reverse Finish Order:** Neither mechanism alone suffices. Running depth-first search on the transposed graph in an arbitrary vertex order can begin inside a non-sink component of the transpose and leak across reversed edges into other components. Conversely, traversing the original graph in reverse finish order follows edges out of source components into downstream components. Combining reverse finish order with the transposed graph ensures that every pass-2 traversal starts in a sink component of the remaining transposed condensation graph and therefore isolates exactly one strongly connected component.

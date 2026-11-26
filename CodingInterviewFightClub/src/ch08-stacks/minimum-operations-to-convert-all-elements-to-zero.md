@@ -1,26 +1,30 @@
 # 8.28 Minimum Operations To Convert All Elements To Zero
 
-> **Source**: [`src/main/kotlin/stack/MinimumOperationstoConvertAllElementstoZero.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/MinimumOperationstoConvertAllElementstoZero.kt)
-> **Pattern**: monotonic-stack difference · **Core page**
+> **Source:** [`src/main/kotlin/stack/MinimumOperationstoConvertAllElementstoZero.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/MinimumOperationstoConvertAllElementstoZero.kt)
+> **Pattern:** Monotonic-stack difference · **Core page**
 
 ## The Problem
 
-Min operations making `nums` all zero, where each op decrements a contiguous subarray by 1.
+Given a non-negative integer array `nums`, return the minimum number of operations required to reduce all elements to zero, where each operation decrements every element in a contiguous subarray by 1.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $1 \le n \le 10^5$.
 
 ## Examples
 
 ```
-Input:  nums = [1,2,3,2,1]   -> Output: 3
-Input:  nums = [3,2,1,2,3]   -> Output: 5? no: 3+2? the classic answer for [3,2,1,2,3] is 5? 
-  Actually the minimum is 5 for [3,2,1,2,3]?  ops: [0..4] ×1, [0..1]×2? hmm — the answer is 5? 
-  Let me not compute; the algorithm: sum of positive deltas = 3+2+1+2+3 - ... 
+Input:  nums = [1, 2, 3, 2, 1]   -> Output: 3
+Input:  nums = [3, 2, 1, 2, 3]   -> Output: 5
 ```
 
-## Intuition — each "up" step starts a new interval of that height
+<figure>
+<img src="../figures/ch08_minimum_operations_to_convert_all_elements_to_zero.svg" alt="Minimum Operations To Convert All Elements To Zero diagram"/>
+</figure>
 
-The array as a skyline: every positive rise from `nums[i-1]` to `nums[i]` requires `nums[i] - nums[i-1]` new operations:
+## Intuition: Each Upward Step Starts a New Interval of That Height
+
+Simulating operations by repeatedly locating the longest non-zero contiguous subarray and decrementing it by its minimum value requires up to $O(n)$ passes ($O(n^2)$ total time when heights alternate or form nested valleys at $n = 10^5$).
+
+Viewing the array as a skyline of column heights transforms the problem into counting horizontal interval starts. Any operation covering column `i - 1` can be extended rightward across column `i` at zero extra cost whenever `nums[i] <= nums[i - 1]`. Conversely, every upward step from `nums[i - 1]` to `nums[i]` opens `nums[i] - nums[i - 1]` new horizontal layers that cannot be inherited from the left. Maintaining a strictly increasing monotonic stack of active height levels accounts for these exact same layers as they close on downward drops and at the end of the array:
 
 ```kotlin
 var result = 0
@@ -33,11 +37,40 @@ for (i in 1 until n) ops += maxOf(0, nums[i] - nums[i - 1])
 return ops
 ```
 
-## Approach 1 — Positive-delta sum (the canonical, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Monotonic stack (the repo's version)
+Every horizontal unit-decrement interval begins at a unique upward elevation change and ends at a downward drop or the array boundary. Summing positive rises (`nums[0] + sum(max(0, nums[i] - nums[i-1]))`) or equivalently accumulating `top - prev` on every pop of a strictly increasing monotonic stack computes the exact minimum number of operations in $O(n)$ time.
 
-The stack version tracks the "currently active" heights — same count, different style.
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+In the monotonic-stack formulation, popping a level `top` when `a < top` only closes the vertical band between `top` and the *next lower level* (`max(prev, a)` or sequentially `top - prev` as levels pop down to `a`), and duplicate heights (`s.last() == a`) must not be pushed twice. Any active height levels remaining on the stack after the scan must also be flushed to `0`.
+
+</div>
+
+Tracing `nums = [3, 2, 1, 2, 3]` under both the monotonic-stack view and positive-delta view:
+
+| Index `i` | `nums[i]` | Positive Delta `max(0, a - prev)` | Monotonic Stack Pops (`top - under`) | Stack After Step |
+|---|---|---|---|---|
+| 0 | `3` | `+3` (initial) | None | `[3]` |
+| 1 | `2` | `0` | Pop `3` (`+3 - 0 = +3`), push `2` | `[2]` |
+| 2 | `1` | `0` | Pop `2` (`+2 - 0 = +2`), push `1` | `[1]` |
+| 3 | `2` | `+1` (`2 - 1`) | None (`1 < 2`) | `[1, 2]` |
+| 4 | `3` | `+1` (`3 - 2`) | None (`2 < 3`) | `[1, 2, 3]` |
+| Flush | `-` | Total `= 5` | Pop `3` (`+1`), `2` (`+1`), `1` (`+1`) | `[]` |
+
+Note that on `[3, 2, 1, 2, 3]`, the positive-delta sum gives `3 + 0 + 0 + 1 + 1 = 5`, matching the skyline minimum of five unit-decrement subarray operations.
+
+## Approach 1: Positive-Delta Sum (Canonical, Optimal)
+
+Sum `nums[0]` and every positive rise `max(0, nums[i] - nums[i - 1])` across the array in $O(n)$ time and $O(1)$ space.
+
+## Approach 2: Monotonic Stack (Reference Implementation)
+
+The monotonic stack maintains the sequence of currently active height levels in strictly increasing order. Whenever the height drops below the stack top, the closed interval height `top - prev` is accumulated into the operation count, and any remaining levels are flushed after the scan.
 
 ```kotlin
 class MinimumOperationstoConvertAllElementstoZero {
@@ -166,17 +199,20 @@ impl Solution {
 
         for a in nums {
             while let Some(&top) = stack.last() {
-                if top > a {
-                    stack.pop();
-                    let prev = stack.last().copied().unwrap_or(0);
-                    result += top - prev;
-                } else { break; }
+                if top <= a {
+                    break;
+                }
+                stack.pop();
+                let prev = stack.last().map_or(0, |&v| v);
+                result += top - prev;
             }
-            if stack.is_empty() || *stack.last().unwrap() < a { stack.push(a); }
+            if stack.last().map_or(true, |&top| top < a) {
+                stack.push(a);
+            }
         }
 
         while let Some(top) = stack.pop() {
-            let prev = stack.last().copied().unwrap_or(0);
+            let prev = stack.last().map_or(0, |&v| v);
             result += top - prev;
         }
         result
@@ -184,32 +220,35 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [1,2,3,2,1]`.
+**Input:** `nums = [1, 2, 3, 2, 1]`.
 
 ```
-stack: 1.  2 > 1 -> push [1,2].  3 -> [1,2,3].  2: pop 3 (prev 2): result += 1.  push 2 -> [1,2,2].
-1: pop 2 (prev 2): += 0.  pop 2 (prev 1): += 1.  push 1 -> [1,1].
-flush: pop 1 (prev 1): += 0.  pop 1 (prev 0): += 1.
+a=1: stack=[1]
+a=2: 2 > 1 -> push -> stack=[1, 2]
+a=3: 3 > 2 -> push -> stack=[1, 2, 3]
+a=2: pop 3 (prev 2): result += 1; top == 2 -> stack=[1, 2]
+a=1: pop 2 (prev 1): result += 1; top == 1 -> stack=[1]
+flush: pop 1 (prev 0): result += 1 -> stack=[]
 result = 3 ✓
 ```
 
 ## Complexity
 
-**Time.** Amortized O(n):
+**Time.** Each element is pushed and popped at most once, giving amortized $O(n)$ time:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The stack:
+**Space.** The monotonic stack stores at most $n$ elements:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Min Increments To Form Target Array** ([2.42](minimum-number-of-increments...)) — the mirror problem.
-- **Interview follow-up:** "Why does the stack count rises?" Each stack level is a live interval; the pop diff `top − prev` is the interval height closed at that moment — summing closures = total operations.
+- **Min Increments To Form Target Array** ([2.42](minimum-number-of-increments...)): The symmetric problem of building `nums` from an all-zero array by incrementing subarrays.
+- **Interview follow-up:** "Why does the stack account for upward rises?" Each stack level represents an active horizontal band. When a higher level is popped, the difference `top - prev` equals the height of the band closed at that boundary, so summing all closures equals the total number of operations.

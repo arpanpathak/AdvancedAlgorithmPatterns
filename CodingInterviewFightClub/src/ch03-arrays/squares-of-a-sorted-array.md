@@ -1,13 +1,13 @@
-# 3.14 Squares Of A Sorted Array
+# 3.14 Squares of a Sorted Array
 
-> **Source**: [`src/main/kotlin/array/sorting/SquaresOfASortedArray.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/sorting/SquaresOfASortedArray.kt)
-> **Pattern**: two-pointer from the ends · **Core page**
+> **Source:** [`src/main/kotlin/array/sorting/SquaresOfASortedArray.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/sorting/SquaresOfASortedArray.kt)
+> **Pattern:** two pointers from both ends · **Core page**
 
 ## The Problem
 
-The squares of a sorted array, sorted (the input has negatives).
+Given an integer array `nums` sorted in non-decreasing order (which may contain negative values), return an array of the squares of each number, also sorted in non-decreasing order.
 
-- Constraints: n ≤ 10⁴.
+- Constraints: $1 \le n \le 10^4$.
 
 ## Examples
 
@@ -15,9 +15,31 @@ The squares of a sorted array, sorted (the input has negatives).
 Input:  nums = [-4,-1,0,3,10]   -> Output: [0,1,9,16,100]
 ```
 
-## Intuition — the largest square is at one of the ends
+<figure>
+<img src="../figures/ch03_squares_of_a_sorted_array.svg" alt="Squares of a Sorted Array diagram"/>
+</figure>
 
-The extremes hold the biggest absolute values — fill the result from the back:
+## Intuition: The Largest Square Lies at One of the Ends
+
+Squaring every element of `nums` and invoking a general-purpose comparison sort takes $O(n \log n)$ time because sorting ignores the non-decreasing order already guaranteed by the input. Although squaring reverses the relative order of negative numbers, it does not scramble the array arbitrarily.
+
+Consider the sequence of squared values $f(i) = \text{nums}[i]^2$ across indices $0 \le i < n$. Because `nums` is non-decreasing, the negative prefix has strictly or weakly decreasing absolute values as $i$ increases toward zero, while the non-negative suffix has non-decreasing absolute values as $i$ increases away from zero. The resulting sequence of squares is **bitonic** (first non-increasing, then non-decreasing), forming a V-shape whose minimum lies closest to zero and whose maxima sit at the two extremes.
+
+This unimodal geometry yields a direct two-pointer invariant. For any active unprocessed window `nums[left..right]`, the maximum remaining square must occur at either `left` or `right`, because every interior element $k$ with $\text{left} < k < \text{right}$ satisfies $|\text{nums}[k]| \le \max(|\text{nums}[\text{left}]|, |\text{nums}[\text{right}]|)$. By comparing `abs(nums[left])` against `abs(nums[right])`, writing the larger square to the rightmost unoccupied slot `result[index]`, and advancing the winning pointer inward, the algorithm maintains the loop invariant that `result[index + 1 .. n - 1]` holds the largest $n - 1 - \text{index}$ squares in sorted non-decreasing order.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Squaring a sorted array produces a bitonic sequence whose maximum always resides at one of the two remaining endpoints. Comparing <code>abs(nums[left])</code> and <code>abs(nums[right])</code> and filling <code>result</code> from index <code>n - 1</code> down to <code>0</code> merges both halves in a single O(n) pass without locating the zero crossing.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The loop must continue while <code>left &lt;= right</code> rather than <code>left &lt; right</code>; stopping when <code>left == right</code> would omit the smallest square belonging at <code>result[0]</code>. This formulation handles all-negative arrays, all-non-negative arrays, and single-element arrays identically without special branches. Under the problem constraints (|nums[i]| &lt;= 10^4), squares reach at most 10^8 and fit within signed 32-bit integers, though inputs exceeding 46,340 in magnitude would require 64-bit arithmetic to avoid overflow.
+
+</div>
 
 ```kotlin
 val result = IntArray(nums.size)
@@ -32,11 +54,25 @@ while (left <= right) {
 return result
 ```
 
-## Approach 1 — Square then sort (O(n log n))
+### State Progression
 
-The lazy version: map, sort.
+Tracing `nums = [-4, -1, 0, 3, 10]` demonstrates how `left` and `right` converge while `result` fills from back to front:
 
-## Approach 2 — Two-pointer merge (the repo's version, optimal)
+| Step | `left` (`nums[left]`) | `right` (`nums[right]`) | Comparison | Write to `result[index]` | `result` Snapshot |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `0` (`-4`) | `4` (`10`) | `4 <= 10` | `result[4] = 100`, `right -> 3` | `[_, _, _, _, 100]` |
+| 2 | `0` (`-4`) | `3` (`3`) | `4 > 3` | `result[3] = 16`, `left -> 1` | `[_, _, _, 16, 100]` |
+| 3 | `1` (`-1`) | `3` (`3`) | `1 <= 3` | `result[2] = 9`, `right -> 2` | `[_, _, 9, 16, 100]` |
+| 4 | `1` (`-1`) | `2` (`0`) | `1 > 0` | `result[1] = 1`, `left -> 2` | `[_, 1, 9, 16, 100]` |
+| 5 | `2` (`0`) | `2` (`0`) | `0 <= 0` | `result[0] = 0`, `right -> 1` | `[0, 1, 9, 16, 100]` |
+
+Once `right` drops below `left`, every element has been squared and placed in non-decreasing order.
+
+## Approach 1: Square Then Sort ($O(n \log n)$)
+
+Square every element in place or in a new array, then sort the result. This requires $O(n \log n)$ time and ignores the existing sorted structure of the input.
+
+## Approach 2: Two-Pointer Merge (Repository Implementation, Optimal)
 
 ```kotlin
 class SquaresOfASortedArray {
@@ -142,16 +178,19 @@ impl Solution {
     /// @param nums sorted array (may have negatives)
     /// @return     sorted squares
     pub fn sorted_squares(nums: Vec<i32>) -> Vec<i32> {
+        if nums.is_empty() {
+            return Vec::new();
+        }
         let mut result = vec![0; nums.len()];
         let (mut left, mut right) = (0, nums.len() - 1);
 
-        for index in (0..nums.len()).rev() {
+        for slot in result.iter_mut().rev() {
             if nums[left].abs() > nums[right].abs() {
-                result[index] = nums[left] * nums[left];
+                *slot = nums[left] * nums[left];
                 left += 1;
             } else {
-                result[index] = nums[right] * nums[right];
-                right -= 1;
+                *slot = nums[right] * nums[right];
+                right = right.saturating_sub(1);
             }
         }
         result
@@ -159,7 +198,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [-4,-1,0,3,10]`.
 
@@ -171,18 +210,18 @@ Output: [0,1,9,16,100] ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One linear pass over the array:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The result:
+**Space.** The output array:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why fill from the back?" The squares grow with |value| — the two extremes are always the largest remaining, so filling backward keeps the result sorted with no comparisons beyond the ends.
+- **Interview follow-up:** "Why fill the output array from back to front?" Because $x^2$ increases monotonically with $|x|$, the two endpoints of the remaining subarray always contain the maximum remaining square. Writing from the highest index downward produces a sorted array without locating the zero crossing first.

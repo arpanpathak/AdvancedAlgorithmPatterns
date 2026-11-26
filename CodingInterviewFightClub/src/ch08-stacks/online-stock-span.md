@@ -1,13 +1,13 @@
 # 8.14 Online Stock Span
 
 > **Source:** [`src/main/kotlin/stack/OnlineStockSpan.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/OnlineStockSpan.kt)
-> **Pattern:** monotonic stack of (price, span) · **Core page**
+> **Pattern:** Monotonic stack of `(price, span)` · **Core page**
 
 ## The Problem
 
-`next(price)` returns how many **consecutive** previous days (incl. today) had price ≤ today's.
+Design a data structure whose `next(price)` operation returns the number of **consecutive** previous days (including the current day) for which the stock price was less than or equal to the current day's price.
 
-- Constraints: ≤ 10⁴ calls.
+- Constraints: At most $10^4$ calls to `next`.
 
 ## Examples
 
@@ -17,9 +17,15 @@
 -> [null,1,1,1,2,1,4,6]
 ```
 
-## Intuition — pop the dominated days, absorb their spans
+<figure>
+<img src="../figures/ch08_online_stock_span.svg" alt="Online Stock Span diagram"/>
+</figure>
 
-A day's span = 1 + the spans of all *previous* days it beats. A stack of `(price, span)` that's **strictly decreasing in price** — when a new price arrives, pop every cheaper top and add its span:
+## Intuition: Pop Dominated Days and Absorb Their Spans
+
+Appending every historical price to a list and scanning backward on each `next(price)` call requires up to $O(n)$ work per call ($O(n^2)$ total across $n$ monotonically non-decreasing prices). The backward scan repeats work because it re-inspects earlier low prices that have already been dominated by a higher intermediate day.
+
+A day's span equals `1` plus the spans of all immediately preceding days whose prices it equals or exceeds. Maintaining a stack of `(price, span)` pairs kept **strictly decreasing by price** compresses dominated runs into single entries: when a new price arrives, popping every top entry with `top.price <= price` and adding its span to the running total computes the exact span without revisiting individual dominated days:
 
 ```kotlin
 data class Stock(var price: Int, var spanDays: Int)
@@ -36,15 +42,39 @@ fun next(price: Int): Int {
 }
 ```
 
-**Why does the pop absorb spans?** If today's price ≥ the top's, today also spans *everything the top spanned* (all those days were ≤ the top ≤ today). The span accumulates — the [8.3](daily-temperatures.md) "next greater" pattern inverted (≤ instead of >), with the span carried in the stack.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why can popped days be discarded?** Once a day is beaten, no *future* price can see it — any future price ≥ today's already covers today's whole span (which includes the popped days). The monotone stack stays minimal — the [8.0](pattern-primer.md) "discard dominated state" contract.
+Once a day is popped by a higher or equal incoming price, its entire span is absorbed into the incoming entry's `spanDays`. Any future price high enough to beat the incoming day automatically beats every day inside its absorbed span, so popped entries never need to be revisited, yielding $O(1)$ amortized time per call.
 
-## Approach 1 — Scan back per query (O(n) per call)
+</div>
 
-Walk backwards while prices ≤: correct, quadratic total.
+<div class="callout warn">
+<span class="label">Warning</span>
 
-## Approach 2 — Monotonic stack with span carry (the repo's version, optimal)
+The span definition counts consecutive days with price *less than or equal to* the current price, so the pop condition must use `<=` (`stack.last().price <= price`) rather than strict `<`. Using `<` leaves equal-price entries unpopped and undercounts spans whenever consecutive or nearby days share the same price.
+
+</div>
+
+Tracing the price stream `[100, 80, 60, 70, 60, 75, 85]` shows span absorption at each `next` call:
+
+| Call | `price` | Popped `(price, span)` | Returned `spanDays` | Stack After Push |
+|---|---|---|---|---|
+| 1 | `100` | None | `1` | `[(100, 1)]` |
+| 2 | `80` | None | `1` | `[(100, 1), (80, 1)]` |
+| 3 | `60` | None | `1` | `[(100, 1), (80, 1), (60, 1)]` |
+| 4 | `70` | `(60, 1)` | `2` | `[(100, 1), (80, 1), (70, 2)]` |
+| 5 | `60` | None | `1` | `[(100, 1), (80, 1), (70, 2), (60, 1)]` |
+| 6 | `75` | `(60, 1)`, `(70, 2)` | `4` | `[(100, 1), (80, 1), (75, 4)]` |
+| 7 | `85` | `(75, 4)`, `(80, 1)` | `6` | `[(100, 1), (85, 6)]` |
+
+This inverts the strict next-greater check in [8.3](daily-temperatures.md) while carrying compressed run lengths directly on the stack, illustrating the "discard dominated state" invariant from [8.0](pattern-primer.md).
+
+## Approach 1: Backward Scan per Query ($O(n)$ per Call)
+
+Store all historical prices and walk backward while prices remain less than or equal to the current price. This is correct but requires $O(n^2)$ total time across $n$ calls.
+
+## Approach 2: Monotonic Stack With Span Accumulation (Reference Implementation, Optimal)
 
 ```kotlin
 class OnlineStockSpan {
@@ -133,19 +163,23 @@ class StockSpanner:
 
 ```rust
 struct StockSpanner {
-    stack: Vec<(i32, i32)>,             // (price, span)
+    stack: Vec<(i32, i32)>, // (price, span)
 }
 
 impl StockSpanner {
-    fn new() -> Self { Self { stack: Vec::new() } }
+    fn new() -> Self {
+        Self { stack: Vec::new() }
+    }
 
     /// @param price today's price
     /// @return      consecutive days with price <= today's
     fn next(&mut self, price: i32) -> i32 {
         let mut span = 1;
         while let Some(&(p, s)) = self.stack.last() {
-            if p > price { break; }
-            span += s;                  // absorbed days
+            if p > price {
+                break;
+            }
+            span += s; // absorbed days
             self.stack.pop();
         }
         self.stack.push((price, span));
@@ -154,7 +188,7 @@ impl StockSpanner {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `[100, 80, 60, 70, 60, 75, 85]`.
 
@@ -168,24 +202,24 @@ impl StockSpanner {
 85:  top 75 <= 85: span=1+4=5, pop.  top 80 <= 85: span=5+1=6, pop.  push (85,6).        -> 6
 ```
 
-The span-absorption is visible at 75: it pops 60 (span 1) and 70 (span 2) → its own span 1+1+2 = 4, covering the 60, 70, and their sub-days. The stack stays decreasing: `[(80,1),(85,6)]` — the popped 100/75/70/60 are gone, dominated forever.
+Span absorption is illustrated at `75`: it pops `(60, 1)` and `(70, 2)`, producing a combined span of `1 + 1 + 2 = 4` that covers `60`, `70`, and the days previously absorbed by `70`. At the end of the sequence, the stack remains strictly decreasing as `[(100, 1), (85, 6)]`, with all dominated entries discarded.
 
 ## Complexity
 
-**Time.** Amortized O(1) per call:
+**Time.** Amortized $O(1)$ per call:
 
 $$
 T = O(1) \text{ amortized}
 $$
 
-**Space.** The stack:
+**Space.** The stack holds at most $n$ entries:
 
 $$
 S = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Daily Temperatures** ([8.3](daily-temperatures.md)) — the same monotone stack, next-greater (strict >) instead of ≤-absorption.
-- **Largest Rectangle In Histogram** ([8.5](largest-rectangle-in-histogram.md)) — span-accumulation in its area form.
-- **Interview follow-up:** "Why is the stack amortized O(1)?" Each entry is pushed once and popped at most once — total pops ≤ total pushes across all calls. The while-loop's total work is bounded by the number of `next` calls, not n² — the [7.x](../ch07-heaps/pattern-primer.md) amortization argument.
+- **Daily Temperatures** ([8.3](daily-temperatures.md)): Uses the same monotonic stack with strict greater-than resolution rather than less-than-or-equal span absorption.
+- **Largest Rectangle In Histogram** ([8.5](largest-rectangle-in-histogram.md)): Applies span accumulation to compute maximal rectangular areas.
+- **Interview follow-up:** "Why is each `next` call amortized $O(1)$?" Each entry is pushed onto the stack once and popped at most once, so total pops never exceed total pushes across all calls. The cumulative work of the `while` loop is bounded by the total number of `next` calls rather than $n^2$, matching the amortization argument in [7.x](../ch07-heaps/pattern-primer.md).

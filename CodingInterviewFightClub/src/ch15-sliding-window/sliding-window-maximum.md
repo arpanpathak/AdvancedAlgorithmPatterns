@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `nums` and a window size `k`, return an array of the **maximum of each** length-k window (windows overlap; `n - k + 1` outputs).
+Given an integer array `nums` and a window size `k`, return an array containing the **maximum element of each** contiguous length-`k` window as the window slides from left to right (producing $n - k + 1$ outputs).
 
-- Constraints: $1 \le k \le n \le 10^5$; values fit in `Int`.
+- Constraints: $1 \le k \le n \le 10^5$; elements fit in 32-bit signed `Int`.
 
 ## Examples
 
@@ -16,25 +16,64 @@ Input:  nums = [1,3,-1,-3,5,3,6,7], k = 3
 Output: [3,3,5,5,6,7]
 ```
 
-## Intuition — a deque of *candidates*, with the max always at the front
+<figure>
+<img src="../figures/ch15_sliding_window_maximum.svg" alt="Sliding Window Maximum diagram"/>
+</figure>
 
-A fixed window needs "the max" per position. A heap is $O(\log k)$ per step; the **monotonic deque** makes it $O(1)$ amortized by maintaining *only the indices that could possibly be a future max*:
+## Intuition: Monotonic Deque of Candidate Indices
 
-- **The deque holds indices with strictly decreasing values** — front is the current max.
-- **Expiry:** before inserting, pop the front if it has left the window (`deque.first <= i - k`).
-- **Dominance:** before inserting, pop the back while its value ≤ the new value — an older, smaller element can *never* be a max again while this bigger, newer one is in the window (it expires first *and* is smaller).
+### Why the Baseline Fails
 
-Then `nums[deque.first()]` is the window's max, reported once the window is full.
+Scanning all $k$ elements of every window to find its maximum costs $\Theta(nk)$ time. Unlike a running sum ([15.4](maximum-average-subarray.md)), the `max` operator has no algebraic inverse: when the outgoing element `nums[i - k]` equals the current maximum, subtracting it does not reveal the next-largest element in the window. A balanced binary search tree or lazy-deletion max-heap restores support for arbitrary removals at $O(\log k)$ per step ($O(n \log k)$ total), still leaving a logarithmic factor on the table.
 
-**Why pop the back at all?** A new element `nums[i]` stays in the window longer than anything behind it (it's the newest). If it's also ≥ them, every popped element is dominated on both axes (value and expiry) — keeping them would waste deque space and complicate the front. This is the [monotonic stack](../ch08-stacks/index.md) idea with an expiry rule added.
+### The Structural Invariant
 
-**Why store indices, not values?** Expiry is a *time* test (`i - k`); values don't carry their position. Index storage makes both the expiry check and the value comparison trivial (`nums[deque.last()]`).
+A **monotonic deque** reduces the amortized cost to $O(1)$ per step by retaining *only those indices that can still become the maximum of the current or a future window*. It enforces two complementary eviction rules on every incoming index `i`:
 
-## Approach 1 — Heap of the window (O(n log k))
+- **Decreasing invariant:** The deque stores array indices whose corresponding values in `nums` are strictly decreasing from front to back, so `nums[deque.first()]` is always the current window maximum.
+- **Expiration (front eviction):** Before inserting `i`, remove the front index if it has fallen outside the active window (`deque.first() <= i - k`).
+- **Dominance (back eviction):** Before inserting `i`, remove indices from the back while `nums[deque.last()] <= nums[i]`. Any older element `j < i` with `nums[j] <= nums[i]` expires strictly earlier than `i` and has a value no larger than `nums[i]`, so it can never be the unique maximum of any window containing `i`.
 
-Re-heapify per window or use a lazy-deletion heap (the [7.3](../ch07-heaps/sliding-window-median.md) machinery): correct, $O(n \log k)$.
+Once the window is full (`i >= k - 1`), `nums[deque.first()]` is appended to the output.
 
-## Approach 2 — Monotonic deque (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Every element is pushed onto the back of the deque once and popped at most once (either from the front by expiration or from the back by dominance). Because the total number of deque operations across the entire array is bounded by $2n$, the amortized work per step is $O(1)$, yielding $O(n)$ total time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+The deque must store **indices**, not raw values. Checking expiration requires testing `deque.first() <= i - k`, which depends on position rather than value; storing values alone cannot distinguish a duplicate value that has exited the window from an identical value that remains inside. In Rust, guard `i - k` with `i >= k` to avoid unsigned integer underflow when `i < k`.
+
+</div>
+
+### Intermediate State Progression (`nums = [1, 3, -1, -3, 5, 3, 6, 7]`, `k = 3`)
+
+| `i` | `nums[i]` | Front Expiration (`<= i - 3`) | Back Dominance (`<= nums[i]`) | Deque `idx(val)` | Window Max (`i >= 2`) |
+|-----|-----------|-------------------------------|-------------------------------|------------------|-----------------------|
+| 0 | `1` | none | none | `[0(1)]` | - |
+| 1 | `3` | none | pop `0(1)` | `[1(3)]` | - |
+| 2 | `-1` | none | none | `[1(3), 2(-1)]` | `3` |
+| 3 | `-3` | none (`1 > 0`) | none | `[1(3), 2(-1), 3(-3)]` | `3` |
+| 4 | `5` | pop `1(3)` (`1 <= 1`) | pop `3(-3)`, `2(-1)` | `[4(5)]` | `5` |
+| 5 | `3` | none | none | `[4(5), 5(3)]` | `5` |
+| 6 | `6` | none | pop `5(3)`, `4(5)` | `[6(6)]` | `6` |
+| 7 | `7` | none | pop `6(6)` | `[7(7)]` | `7` |
+
+<figure>
+<img src="../figures/ch15_sliding_window_maximum_trace.svg" alt="Sliding Window Maximum monotonic deque expiration and dominance trace"/>
+</figure>
+
+**Relation to monotonic stacks:** Removing dominated indices from the back mirrors the [monotonic stack](../ch08-stacks/index.md), while adding front-end expiration converts the stack into a double-ended queue suited to fixed-length sliding windows.
+
+## Approach 1: Max-Heap with Lazy Deletion ($O(n \log k)$)
+
+Maintaining a max-heap of `(value, index)` pairs and discarding stale heap tops whose indices fall outside `[i - k + 1, i]` (analogous to [7.3](../ch07-heaps/sliding-window-median.md)) computes all window maxima in $O(n \log k)$ time.
+
+## Approach 2: Monotonic Deque (Optimal)
 
 ```kotlin
 class SlidingWindowMaximum {
@@ -153,20 +192,20 @@ impl Solution {
     /// @return     max of each length-k window
     pub fn max_sliding_window(nums: Vec<i32>, k: i32) -> Vec<i32> {
         let k = k as usize;
-        let mut dq: VecDeque<usize> = VecDeque::new();   // indices, decreasing values
-        let mut result = Vec::new();
+        let mut dq: VecDeque<usize> = VecDeque::new();
+        let mut result = Vec::with_capacity(nums.len().saturating_sub(k) + 1);
 
-        for i in 0..nums.len() {
-            if dq.front().map_or(false, |&f| f <= i.saturating_sub(k)) {
-                dq.pop_front();                          // expiry
+        for (i, &num) in nums.iter().enumerate() {
+            if dq.front().is_some_and(|&f| i >= k && f <= i - k) {
+                dq.pop_front();
             }
-            while dq.back().map_or(false, |&b| nums[b] <= nums[i]) {
-                dq.pop_back();                           // dominance
+            while dq.back().is_some_and(|&b| nums[b] <= num) {
+                dq.pop_back();
             }
             dq.push_back(i);
 
             if i + 1 >= k {
-                result.push(nums[dq[0]]);                // window's max
+                result.push(nums[dq[0]]);
             }
         }
         result
@@ -174,7 +213,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [1,3,-1,-3,5,3,6,7]`, `k = 3`.
 
@@ -191,24 +230,24 @@ i=7 (7): pop 6.  dq=[7].  full -> max = 7 ✓
 Output: [3,3,5,5,6,7] ✓
 ```
 
-The dominance pops at i=4 are the engine: `3`, `-1`, `-3` all die because the new `5` is both bigger and longer-lived — none of them can ever be a max again. Each element is pushed once and popped once, which is the $O(n)$ amortization.
+At `i = 4`, the incoming value `5` evicts indices `3` (`-3`), `2` (`-1`), and `1` (`3`) from the back because `5` is both larger and longer-lived. Because every index is pushed once and popped at most once, the amortized cost per step is $O(1)$.
 
 ## Complexity
 
-**Time.** Each index pushed and popped once:
+**Time.** Each index enters and leaves the deque at most once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The deque (≤ k entries):
+**Space.** The deque stores at most $k$ active indices:
 
 $$
 S(n) = O(k)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Longest Continuous Subarray With Absolute Difference <= Limit** (`src/main/kotlin/sliding_window/`) — needs both the window max *and* min → **two** monotonic deques, one for each extreme.
-- **Sliding Window Median** ([7.3](../ch07-heaps/sliding-window-median.md)) — same window, different statistic (median): two heaps + lazy deletion instead of a deque.
-- **Interview follow-up:** "Why do dominance pops preserve the answer?" An element is only popped when a *newer, larger-or-equal* element enters — that new element is in every window the old one could be in (it expires later) and is at least as large. So the popped element was never going to be reported as a window max; the deque only ever drops provably-useless candidates.
+- **Longest Continuous Subarray With Absolute Difference <= Limit** ([`src/main/kotlin/sliding_window/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/sliding_window/)): tracks both the window maximum and minimum simultaneously using two monotonic deques.
+- **Sliding Window Median** ([7.3](../ch07-heaps/sliding-window-median.md)): queries the median rather than the maximum over each length-`k` window, requiring two heaps with lazy deletion.
+- **Soundness of dominance eviction:** An index `j < i` is evicted only when `nums[j] <= nums[i]`. Every subsequent window containing `j` also contains `i`, so `nums[j]` can never strictly exceed `nums[i]`, proving that discarding `j` never alters any window maximum.

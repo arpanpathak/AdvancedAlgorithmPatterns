@@ -1,0 +1,166 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" width="800" height="420" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Implement Trie: Prefix Sharing and the isWord Terminator Invariant">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="418" rx="12" />
+  <text class="title" x="28" y="34">Implement Trie: Prefix Sharing and the isWord Terminator Invariant</text>
+  <text class="sub" x="28" y="54" font-size="12.7">Distinguishing exact word membership from prefix existence across insert("apple") and insert("app")</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-amber" x="28" y="94">1. After insert("apple"): node "app" exists only as an intermediate prefix</text>
+  <rect class="c-gray" x="34" y="108" width="92" height="46" rx="8" />
+  <text class="monob" x="80" y="127" text-anchor="middle">root</text>
+  <text class="small muted" x="80" y="144" text-anchor="middle">F</text>
+  <line x1="126.0" y1="131.0" x2="151.5" y2="131.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="158.0,131.0 149.5,134.6 151.9,131.0 149.5,127.4" class="a-blue" />
+  <text class="small t-blue" x="142" y="125" text-anchor="middle">a</text>
+  <rect class="c-blue" x="158" y="108" width="92" height="46" rx="8" />
+  <text class="monob" x="204" y="127" text-anchor="middle">'a'</text>
+  <text class="small muted" x="204" y="144" text-anchor="middle">F</text>
+  <line x1="250.0" y1="131.0" x2="275.5" y2="131.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="282.0,131.0 273.5,134.6 275.9,131.0 273.5,127.4" class="a-blue" />
+  <text class="small t-blue" x="266" y="125" text-anchor="middle">p</text>
+  <rect class="c-blue" x="282" y="108" width="92" height="46" rx="8" />
+  <text class="monob" x="328" y="127" text-anchor="middle">'p'</text>
+  <text class="small muted" x="328" y="144" text-anchor="middle">F</text>
+  <line x1="374.0" y1="131.0" x2="399.5" y2="131.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="406.0,131.0 397.5,134.6 399.9,131.0 397.5,127.4" class="a-blue" />
+  <text class="small t-blue" x="390" y="125" text-anchor="middle">p</text>
+  <rect class="c-amber" x="406" y="108" width="92" height="46" rx="8" />
+  <text class="monob" x="452" y="127" text-anchor="middle">'p'</text>
+  <text class="small muted" x="452" y="144" text-anchor="middle">isWord=F</text>
+  <line x1="498.0" y1="131.0" x2="523.5" y2="131.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="530.0,131.0 521.5,134.6 523.9,131.0 521.5,127.4" class="a-blue" />
+  <text class="small t-blue" x="514" y="125" text-anchor="middle">l</text>
+  <rect class="c-blue" x="530" y="108" width="92" height="46" rx="8" />
+  <text class="monob" x="576" y="127" text-anchor="middle">'l'</text>
+  <text class="small muted" x="576" y="144" text-anchor="middle">F</text>
+  <line x1="622.0" y1="131.0" x2="647.5" y2="131.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="654.0,131.0 645.5,134.6 647.9,131.0 645.5,127.4" class="a-blue" />
+  <text class="small t-blue" x="638" y="125" text-anchor="middle">e</text>
+  <rect class="c-green" x="654" y="108" width="92" height="46" rx="8" />
+  <text class="monob" x="700" y="127" text-anchor="middle">'e'</text>
+  <text class="small muted" x="700" y="144" text-anchor="middle">isWord=T</text>
+  <rect class="c-gray" x="34" y="166" width="356" height="32" rx="7" />
+  <text class="mono" x="48" y="186">search("app") -&gt; isWord == false</text>
+  <rect class="c-gray" x="406" y="166" width="360" height="32" rx="7" />
+  <text class="mono" x="420" y="186">startsWith("app") -&gt; node != null (true)</text>
+  <text class="monob t-green" x="28" y="228">2. After insert("app"): zero new nodes allocated; flag flips on existing node</text>
+  <rect class="c-gray" x="34" y="242" width="92" height="46" rx="8" />
+  <text class="monob" x="80" y="261" text-anchor="middle">root</text>
+  <text class="small muted" x="80" y="278" text-anchor="middle">F</text>
+  <line x1="126.0" y1="265.0" x2="151.5" y2="265.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="158.0,265.0 149.5,268.6 151.9,265.0 149.5,261.4" class="a-blue" />
+  <text class="small t-blue" x="142" y="259" text-anchor="middle">a</text>
+  <rect class="c-blue" x="158" y="242" width="92" height="46" rx="8" />
+  <text class="monob" x="204" y="261" text-anchor="middle">'a'</text>
+  <text class="small muted" x="204" y="278" text-anchor="middle">F</text>
+  <line x1="250.0" y1="265.0" x2="275.5" y2="265.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="282.0,265.0 273.5,268.6 275.9,265.0 273.5,261.4" class="a-blue" />
+  <text class="small t-blue" x="266" y="259" text-anchor="middle">p</text>
+  <rect class="c-blue" x="282" y="242" width="92" height="46" rx="8" />
+  <text class="monob" x="328" y="261" text-anchor="middle">'p'</text>
+  <text class="small muted" x="328" y="278" text-anchor="middle">F</text>
+  <line x1="374.0" y1="265.0" x2="399.5" y2="265.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="406.0,265.0 397.5,268.6 399.9,265.0 397.5,261.4" class="a-blue" />
+  <text class="small t-blue" x="390" y="259" text-anchor="middle">p</text>
+  <rect class="c-green" x="406" y="242" width="92" height="46" rx="8" />
+  <text class="monob" x="452" y="261" text-anchor="middle">'p'</text>
+  <text class="small muted" x="452" y="278" text-anchor="middle">isWord=T</text>
+  <line x1="498.0" y1="265.0" x2="523.5" y2="265.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="530.0,265.0 521.5,268.6 523.9,265.0 521.5,261.4" class="a-blue" />
+  <text class="small t-blue" x="514" y="259" text-anchor="middle">l</text>
+  <rect class="c-blue" x="530" y="242" width="92" height="46" rx="8" />
+  <text class="monob" x="576" y="261" text-anchor="middle">'l'</text>
+  <text class="small muted" x="576" y="278" text-anchor="middle">F</text>
+  <line x1="622.0" y1="265.0" x2="647.5" y2="265.0" class="w-blue" stroke-width="1.8" />
+  <polygon points="654.0,265.0 645.5,268.6 647.9,265.0 645.5,261.4" class="a-blue" />
+  <text class="small t-blue" x="638" y="259" text-anchor="middle">e</text>
+  <rect class="c-green" x="654" y="242" width="92" height="46" rx="8" />
+  <text class="monob" x="700" y="261" text-anchor="middle">'e'</text>
+  <text class="small muted" x="700" y="278" text-anchor="middle">isWord=T</text>
+  <rect class="c-gray" x="34" y="300" width="356" height="32" rx="7" />
+  <text class="mono" x="48" y="320">search("app") -&gt; isWord == true</text>
+  <rect class="c-gray" x="406" y="300" width="360" height="32" rx="7" />
+  <text class="mono" x="420" y="320">search("apple") -&gt; isWord == true</text>
+  <rect class="c-gray" x="28" y="362" width="744" height="40" rx="8" />
+  <text class="mono muted" x="44" y="387" font-size="12.3">Operational contract: startsWith checks path existence; search additionally requires isWord == true.</text>
+</svg>

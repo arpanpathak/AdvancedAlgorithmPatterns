@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `haystack` and `needle`, return the index of the first occurrence of `needle` in `haystack`, or `-1`.
+Given two strings `haystack` and `needle`, return the index of the first occurrence of `needle` in `haystack`, or `-1` if `needle` is not present.
 
-- Constraints: $1 \le n, m \le 10^4$; lowercase letters.
+- Constraints: $1 \le n, m \le 10^4$; lowercase English letters.
 
 ## Examples
 
@@ -16,26 +16,51 @@ Input:  haystack = "sadbutsad", needle = "sad"   -> Output: 0
 Input:  haystack = "leetcode", needle = "leeto"  -> Output: -1
 ```
 
-## Intuition — compare *hashes* instead of substrings
+<figure>
+<img src="../figures/ch09_find_the_index_of_the_first_occurrence.svg" alt="Find The Index Of The First Occurrence (Rabin-Karp) diagram"/>
+</figure>
 
-Naively, each window comparison is O(m) → O(n·m) total. **Rabin-Karp** hashes the window in O(1) per slide and only *confirms* with a real comparison on a hash match:
+## Intuition: Comparing Rolling Hashes Instead of Substrings
 
-1. Hash `needle` and the first window of `haystack` (both length m) — base 26, mod P:
-   `hash = (hash * base + charValue(c)) % mod`.
-2. Slide: remove the leftmost character's contribution (`window - c_old * base^(m-1)`), add the new one (`window * base + c_new`) — both O(1).
-3. On hash equality, **verify with `matches()`** (the hash collision guard) and return the index.
+A direct sliding-window scan aligns `needle` at each of the $n - m + 1$ candidate start indices and compares up to $m$ characters per window. On repetitive strings such as `haystack = "aaaa...ab"` and `needle = "aaab"`, almost every window fails on its final character, incurring $\Theta(n \cdot m)$ comparisons (up to $10^8$ operations when $n = m = 10^4$).
 
-**Why base-26 and a large prime mod?** The string is a base-26 number; the mod keeps it bounded. Collisions are possible (two different strings, same hash) — hence the confirmation pass. With a large prime, false matches are rare, so the expected cost is O(n + m).
+The **Rabin-Karp** algorithm compresses each length-$m$ substring into a polynomial fingerprint modulo a large prime $P = 10^9 + 7$ using base $B = 26$:
 
-**The `power` factor** — `base^(m-1)` is precomputed once (multiplying `power * base` for the first m-1 chars) and used to strip the leaving character. The modular-arithmetic hygiene (`+ mod` before `% mod`) keeps the subtraction non-negative.
+$$
+H(s[i..i+m-1]) = \left(\sum_{k=0}^{m-1} \text{val}(s[i+k]) \cdot B^{m-1-k}\right) \bmod P
+$$
 
-**The repository's `matches()`** does the final O(m) verification — the "hash says yes, check the real thing" step that makes the algorithm *correct* rather than *probabilistic*.
+Because consecutive windows `s[i..i+m-1]` and `s[i+1..i+m]` share $m - 1$ overlapping characters, the next fingerprint derives from the previous one in $O(1)$ arithmetic operations: subtract the outgoing leading term $\text{val}(s[i]) \cdot B^{m-1} \bmod P$, multiply the remainder by $B$, and add the incoming character $\text{val}(s[i+m])$. The algorithm invokes the $O(m)$ exact comparison `matches()` only when `windowHash == targetHash`, skipping almost all non-matching alignments in $O(1)$ time.
 
-## Approach 1 — Sliding window with direct comparison (O(n·m))
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-Compare each window character-by-character: simple, worst-case quadratic.
+Precomputing `power = B^(m - 1) mod P` turns every length-$m$ window shift into an $O(1)$ polynomial rolling-hash update, achieving $O(n + m)$ expected time while explicit character verification on hash equality preserves deterministic Las Vegas correctness.
 
-## Approach 2 — Rolling hash with confirmation (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two arithmetic pitfalls corrupt rolling hashes if omitted: first, subtracting `val(c_old) * power % mod` can yield a negative remainder in Kotlin, Java, and C++, so adding `+ mod` before `% mod` is required to keep `windowHash` in $[0, P - 1]$; second, intermediate products `windowHash * base` and `val * power` exceed 32-bit `Int` range when $P = 10^9 + 7$, requiring 64-bit `Long` arithmetic.
+
+</div>
+
+Tracing `haystack = "ababc"`, `needle = "abc"` with $B = 26$ (`a=0, b=1, c=2`), $P = 10^9 + 7$, `power = 26^2 = 676`, and `targetHash = 0 \cdot 676 + 1 \cdot 26 + 2 = 28`:
+
+| Window Range | Substring | Rolling Hash Formula | `windowHash` | Equals `targetHash` (`28`)? | Action |
+|---|---|---|---|---|---|
+| `[0..2]` | `"aba"` | $0 \cdot 676 + 1 \cdot 26 + 0$ | `26` | No | Slide window |
+| `[1..3]` | `"bab"` | $((26 - 0 \cdot 676) \cdot 26 + 1) \bmod P$ | `677` | No | Slide window |
+| `[2..4]` | `"abc"` | $((677 - 1 \cdot 676) \cdot 26 + 2) \bmod P$ | `28` | Yes -> `matches()` true | Return `2` |
+
+When deterministic worst-case $O(n + m)$ time is required even against adversarial hash-collision inputs, the KMP automaton in [9.10](find-the-index-of-the-first-occurrence-kmp.md) replaces modular hashing with the LPS fallback table.
+
+## Approach 1: Direct Sliding-Window Comparison ($O(n \cdot m)$)
+
+Comparing each length-$m$ window character by character is straightforward to implement, but degrades to $O(n \cdot m)$ time on repetitive inputs such as `haystack = "aaaa...b"` and `needle = "aaab"`.
+
+## Approach 2: Rolling Hash with Verification (Optimal Expected Time)
 
 ```kotlin
 class FindTheIndexOfTheFirstOccurrenceInString_RabinKarp {
@@ -230,10 +255,13 @@ impl Solution {
     /// @param needle   the pattern to find
     /// @return         first index of needle in haystack, or -1
     pub fn str_str(haystack: String, needle: String) -> i32 {
-        let h = haystack.as_bytes();
-        let n = needle.as_bytes();
-        if n.is_empty() { return 0; }
-        if h.len() < n.len() { return -1; }
+        let (h, n) = (haystack.as_bytes(), needle.as_bytes());
+        if n.is_empty() {
+            return 0;
+        }
+        if h.len() < n.len() {
+            return -1;
+        }
 
         const BASE: i64 = 26;
         const MOD: i64 = 1_000_000_007;
@@ -243,26 +271,32 @@ impl Solution {
         for i in 0..m {
             target = (target * BASE + (n[i] - b'a') as i64) % MOD;
             window = (window * BASE + (h[i] - b'a') as i64) % MOD;
-            if i < m - 1 { power = power * BASE % MOD; }
+            if i < m - 1 {
+                power = power * BASE % MOD;
+            }
         }
 
-        let matches = |start: usize| h[start..start + m] == n;   // confirm (collision guard)
-
-        if window == target && matches(0) { return 0; }
+        if window == target && &h[..m] == n {
+            return 0;
+        }
 
         for i in m..h.len() {
-            window = (window - (h[i - m] - b'a') as i64 * power % MOD + MOD) % MOD;
-            window = (window * BASE + (h[i] - b'a') as i64) % MOD;
+            let outgoing = (h[i - m] - b'a') as i64;
+            let incoming = (h[i] - b'a') as i64;
+            window = (window - outgoing * power % MOD + MOD) % MOD;
+            window = (window * BASE + incoming) % MOD;
 
             let start = i - m + 1;
-            if window == target && matches(start) { return start as i32; }
+            if window == target && &h[start..start + m] == n {
+                return start as i32;
+            }
         }
         -1
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `haystack = "sadbutsad"`, `needle = "sad"` (`s=18, a=0, d=3`, base 26).
 
@@ -274,24 +308,24 @@ Input: haystack = "leetcode", needle = "leeto":
   target = hash("leeto"); every window hash differs -> loop exhausts -> -1 ✓
 ```
 
-The rolling update at work (conceptually): sliding from `"sad"` to `"adb"` subtracts `s * 26^2`, multiplies by 26, adds `b` — three O(1) modular ops replacing an O(m) comparison. The `matches()` call on hash equality is what makes the occasional collision harmless.
+Conceptually, advancing the window from `"sad"` to `"adb"` subtracts $s \cdot 26^2$, multiplies by $26$, and adds $b$: three $O(1)$ modular operations replacing an $O(m)$ substring comparison. Invoking `matches()` on hash equality ensures that occasional collisions cannot produce false positives.
 
 ## Complexity
 
-**Time.** Expected linear (hash ops + rare confirmations):
+**Time.** Expected linear time across hash updates and rare verifications:
 
 $$
-T(n, m) = O(n + m) \text{ expected}, \quad O(n \cdot m) \text{ worst (collisions)}
+T(n, m) = O(n + m) \text{ expected}, \quad O(n \cdot m) \text{ worst case (collisions)}
 $$
 
-**Space.** A few scalars:
+**Space.** Constant auxiliary storage for scalar accumulators:
 
 $$
 S(n, m) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **The naive/KMP versions** (`string/pattern_matching/`) — the plain window comparison and the KMP automaton; Rabin-Karp is the "compare hashes" middle ground.
-- **Repeated DNA Sequences / rolling-hash family** — the same sliding hash for "find any m-length repeat" problems.
-- **Interview follow-up:** "Why is the confirmation pass necessary?" Hash collisions are possible (two strings can share a base-26 residue mod P). Without `matches()`, a false hash match would return a wrong index. With it, correctness is exact — the hash only *filters*; the comparison *decides*.
+- **Direct and KMP versions** (`string/pattern_matching/` and [9.10](find-the-index-of-the-first-occurrence-kmp.md)): direct comparison provides a baseline without preprocessing, KMP guarantees deterministic linear time, and Rabin-Karp offers $O(1)$ auxiliary space with rolling hashes.
+- **Repeated DNA Sequences and rolling-hash problems**: the same sliding polynomial hash detects repeated fixed-length substrings in linear expected time.
+- **Analysis question:** *Why is the confirmation pass necessary?* Two distinct strings can share the same base-26 residue modulo $P$. Without `matches()`, a hash collision would return an incorrect index. With verification, the hash serves as a fast filter while direct comparison guarantees exactness.

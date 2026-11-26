@@ -1,11 +1,11 @@
 # 3.4 Merge Intervals
 
 > **Source:** [`src/main/kotlin/array/MergeIntervals.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/MergeIntervals.kt)
-> **Pattern:** sort + linear sweep (Dance 4) · **Core page — the interval template**
+> **Pattern:** sort and linear sweep (Dance 4) · **Core page (interval template)**
 
 ## The Problem
 
-Given an array of intervals `[start, end]` (inclusive), merge all overlapping intervals and return the merged intervals (non-overlapping, covering the union).
+Given an array of closed intervals `[start, end]`, merge all overlapping intervals and return an array of non-overlapping intervals that cover the exact union of the input.
 
 - Constraints: $1 \le n \le 10^4$.
 
@@ -21,27 +21,53 @@ Output: [[1, 5]]
 Explanation: touching at 4 counts as overlapping (inclusive bounds).
 ```
 
-## Intuition — sort, then one pass with a "current" interval
+<figure>
+<img src="../figures/ch03_merge_intervals.svg" alt="Merge Intervals diagram"/>
+</figure>
 
-Overlapping intervals are a *contiguous* structure once you sort: if the intervals are sorted by start, then any chain of overlaps forms a run, and merging is a single forward sweep:
+## Intuition: Sorting and Single-Pass Merging
 
-- Sort by start.
-- Keep a "current" merged interval.
-- For each next interval:
-  - If it **starts after** the current one ends (`next.start > current.end`): no overlap — flush current, start a new one.
-  - Otherwise (**overlap**): extend current's end to `max(current.end, next.end)`.
+Without ordering the input, determining which intervals belong to the same merged component requires comparing every pair of intervals for overlap in $O(n^2)$ time. Furthermore, merging two intervals can bridge a gap and create new overlaps with previously disjoint intervals, forcing cascading passes or connected-component traversal over an explicit overlap graph.
 
-**Why one pass suffices:** after sorting, "current" is the interval with the earliest start among the not-yet-flushed ones. Any overlap must be with it (an interval can't skip over it to overlap something further right without touching it), so the greedy merge is complete.
+Sorting the collection in non-decreasing order of start coordinates eliminates this cascading complexity: every connected component of overlapping intervals becomes a contiguous run in the sorted sequence. The algorithm maintains a single active merged interval `intervals[index]` and sweeps linearly over `i = 1 .. n - 1`. At each step, exactly two mutually exclusive cases arise:
 
-**Why `max` and not `next.end`:** a later interval can have an *earlier* end (e.g. `[1, 10]` then `[2, 3]`) — the merged end is the max of everything seen in the run.
+1. **Disjoint (`intervals[i][0] > intervals[index][1]`):** Because the array is sorted by start coordinate, every subsequent interval `intervals[k]` (`k >= i`) starts at or after `intervals[i][0]`, which is strictly greater than `intervals[index][1]`. No unprocessed interval can ever overlap the active interval, so `intervals[index]` is permanently finalized and `intervals[i]` opens a new active interval at `++index`.
+2. **Overlapping (`intervals[i][0] <= intervals[index][1]`):** The new interval overlaps or touches the active interval, so the active interval's upper bound is extended to `max(intervals[index][1], intervals[i][1])`.
 
-The repo's version does the merge **in-place** (mutating the sorted array, then truncating) — a space-optimal variant worth noting.
+Because `index <= i` holds throughout the sweep, the reference implementation compacts finalized intervals in place at the front of `intervals` and truncates the array to `index + 1` elements at the end, avoiding an auxiliary output list.
 
-## Approach 1 — Brute force
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-For each interval, check all others for overlap; union repeatedly: $O(n^2)$ and fiddly (merging can cascade). The sorted sweep is the expected answer.
+Sorting by start coordinate establishes a monotonic horizon: once an unprocessed interval begins strictly after the active merged interval ends, no later interval can ever overlap the active interval. A single greedy pass therefore produces the exact minimal union in $O(n \log n)$ time.
 
-## Approach 2 — Sort + sweep (optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Extending the active interval must use <code>max(intervals[index][1], intervals[i][1])</code> rather than unconditionally assigning <code>intervals[i][1]</code>; otherwise a nested interval such as <code>[2, 3]</code> following <code>[1, 10]</code> would erroneously shrink the merged upper bound to <code>3</code>. Because intervals are closed, shared endpoints such as <code>[1, 4]</code> and <code>[4, 5]</code> satisfy <code>4 &lt;= 4</code> and merge into <code>[1, 5]</code>. When the input contains a single interval ($n = 1$), the loop performs zero iterations and returns that interval unchanged.
+
+</div>
+
+### State Progression Trace
+
+Consider the unsorted input `[[1, 4], [0, 2], [3, 5], [7, 9], [8, 8]]`. Sorting by start coordinate yields `[[0, 2], [1, 4], [3, 5], [7, 9], [8, 8]]`, with `index = 0` and initial active interval `[0, 2]`:
+
+| `i` | `intervals[i]` | Disjoint Test (`start > active.end`) | Action | `index` | Active Interval `intervals[index]` |
+| :---: | :---: | :---: | :--- | :---: | :---: |
+| `1` | `[1, 4]` | `1 > 2` (false) | Extend upper bound to `max(2, 4)` | `0` | `[0, 4]` |
+| `2` | `[3, 5]` | `3 > 4` (false) | Extend upper bound to `max(4, 5)` | `0` | `[0, 5]` |
+| `3` | `[7, 9]` | `7 > 5` (true) | Finalize `[0, 5]`; start new active interval | `1` | `[7, 9]` |
+| `4` | `[8, 8]` | `8 > 9` (false) | Nested interval; keep `max(9, 8) = 9` | `1` | `[7, 9]` |
+
+Truncating to `intervals[0..index]` returns `[[0, 5], [7, 9]]`.
+
+## Approach 1: Brute Force
+
+Comparing every pair of intervals for overlap and repeatedly replacing overlapping pairs with their union requires $O(n^2)$ time. Because merging two intervals can create new overlaps with previously disjoint intervals, this pairwise approach requires cascading passes or connected-component traversal on an overlap graph.
+
+## Approach 2: Sort and Sweep (Reference Implementation, Optimal)
 
 ```kotlin
 /**
@@ -156,7 +182,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `intervals = [[1, 3], [2, 6], [8, 10], [15, 18]]`
 
@@ -190,19 +216,19 @@ result: [[0,5]] ✓   (the whole chain merges)
 
 ## Complexity
 
-**Time.** Sorting dominates:
+**Time.** Sorting the intervals dominates the subsequent linear scan:
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** $O(1)$ extra (in-place merge; the output reuses the input) or $O(n)$ for the copy-based version.
+**Space.** Auxiliary space is $O(1)$ for the in-place compaction (excluding sorting stack space) or $O(n)$ when allocating a separate output list.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **[3.5](insert-interval.md)** — one new interval into a *sorted* list; no sorting needed, three-phase sweep.
-- **Interval List Intersections** (`src/main/kotlin/array/twopointer/IntervalListIntersection.kt`) — the two-pointer version of this page.
-- **Non-overlapping Intervals / Meeting Rooms** — the *counting* twins: "how many intervals must be removed" uses a greedy earliest-finish rule on the same sorted sweep.
-- **Skyline Problem** (`src/main/kotlin/tree/bst/SkylineProblem.kt`) — the same sweep idea, but with *events* (start/end) and a multiset of heights.
-- **Interview follow-up:** "What if intervals are half-open `[start, end)`?" Only the comparison changes: overlap iff `next.start < current.end` (touching at the boundary no longer merges). One character, say it deliberately.
-- **Interview follow-up:** "Why sort by start and not by end?" The sweep decision ("flush or extend") is correct exactly when the un-flushed current interval has the earliest start; end-time sorting breaks that invariant.
+- **Insert Interval** ([3.5](insert-interval.md)): inserts one new interval into an already sorted list using a three-phase linear sweep without re-sorting.
+- **Interval List Intersections** ([`src/main/kotlin/array/twopointer/IntervalListIntersection.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/twopointer/IntervalListIntersection.kt)): applies a two-pointer sweep across two sorted interval lists.
+- **Non-Overlapping Intervals and Meeting Rooms**: counting variants that determine the minimum number of removals or rooms required using an earliest-finish greedy rule over a sorted sweep.
+- **Skyline Problem** ([`src/main/kotlin/tree/bst/SkylineProblem.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/bst/SkylineProblem.kt)): generalizes the sweep to start and end events paired with a multiset of active heights.
+- **Interview follow-up:** "How does the condition change for half-open intervals `[start, end)`?" Only the overlap boundary predicate changes: two half-open intervals overlap if and only if `next.start < current.end`, so intervals sharing an endpoint no longer merge.
+- **Interview follow-up:** "Why sort by start coordinate rather than end coordinate?" The single-pass finalize-or-extend invariant requires the active interval to have the earliest start among all unfinalized intervals; sorting by end coordinate breaks this invariant because a later interval with an earlier start could overlap an already finalized interval.

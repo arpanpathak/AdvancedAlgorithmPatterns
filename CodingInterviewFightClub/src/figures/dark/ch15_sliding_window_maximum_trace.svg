@@ -1,0 +1,141 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" width="800" height="440" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Sliding Window Maximum: Monotonic Deque Expiration and Dominance">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="438" rx="12" />
+  <text class="title" x="28" y="34">Sliding Window Maximum: Monotonic Deque Expiration and Dominance</text>
+  <text class="sub" x="28" y="54">Front expiration removes out-of-range indices; back eviction discards dominated older elements</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="90">Input nums = [1, 3, -1, -3, 5, 3, 6, 7], k = 3  (Deque stores indices; values strictly decreasing)</text>
+  <rect class="c-gray" x="28" y="104" width="744" height="28" rx="6" />
+  <text class="monob muted" x="34" y="123">Step</text>
+  <text class="monob muted" x="106" y="123">Window [l..r]</text>
+  <text class="monob muted" x="258" y="123">Evictions</text>
+  <text class="monob muted" x="484" y="123">Deque idx (val)</text>
+  <text class="monob muted" x="704" y="123">Output</text>
+  <text class="mono" x="34" y="157">i=0 (1)</text>
+  <text class="mono muted" x="106" y="157">[1]</text>
+  <text class="small muted" x="258" y="157">none</text>
+  <text class="monob t-blue" x="484" y="157">[0(1)]</text>
+  <text class="small muted" x="704" y="157">-</text>
+  <rect class="c-gray" x="28" y="170" width="744" height="28" rx="5" opacity="0.45" />
+  <text class="mono" x="34" y="189">i=1 (3)</text>
+  <text class="mono muted" x="106" y="189">[1, 3]</text>
+  <text class="small t-amber" x="258" y="189">back: pop 0 (1&lt;=3)</text>
+  <text class="monob t-blue" x="484" y="189">[1(3)]</text>
+  <text class="small muted" x="704" y="189">-</text>
+  <text class="mono" x="34" y="221">i=2 (-1)</text>
+  <text class="mono muted" x="106" y="221">[1, 3, -1]</text>
+  <text class="small muted" x="258" y="221">none (-1 &lt; 3)</text>
+  <text class="monob t-blue" x="484" y="221">[1(3), 2(-1)]</text>
+  <text class="monob t-green" x="704" y="221">3</text>
+  <rect class="c-gray" x="28" y="234" width="744" height="28" rx="5" opacity="0.45" />
+  <text class="mono" x="34" y="253">i=3 (-3)</text>
+  <text class="mono muted" x="106" y="253">[3, -1, -3]</text>
+  <text class="small muted" x="258" y="253">none (1 &gt; 3-3)</text>
+  <text class="monob t-blue" x="484" y="253">[1(3), 2(-1), 3(-3)]</text>
+  <text class="monob t-green" x="704" y="253">3</text>
+  <text class="mono" x="34" y="285">i=4 (5)</text>
+  <text class="mono muted" x="106" y="285">[-1, -3, 5]</text>
+  <text class="small t-red" x="258" y="285">front: 1; back: 3,2</text>
+  <text class="monob t-blue" x="484" y="285">[4(5)]</text>
+  <text class="monob t-green" x="704" y="285">5</text>
+  <rect class="c-gray" x="28" y="298" width="744" height="28" rx="5" opacity="0.45" />
+  <text class="mono" x="34" y="317">i=5 (3)</text>
+  <text class="mono muted" x="106" y="317">[-3, 5, 3]</text>
+  <text class="small muted" x="258" y="317">none (3 &lt; 5)</text>
+  <text class="monob t-blue" x="484" y="317">[4(5), 5(3)]</text>
+  <text class="monob t-green" x="704" y="317">5</text>
+  <text class="mono" x="34" y="349">i=6 (6)</text>
+  <text class="mono muted" x="106" y="349">[5, 3, 6]</text>
+  <text class="small t-amber" x="258" y="349">back: pop 5,4 (&lt;=6)</text>
+  <text class="monob t-blue" x="484" y="349">[6(6)]</text>
+  <text class="monob t-green" x="704" y="349">6</text>
+  <rect class="c-gray" x="28" y="362" width="744" height="28" rx="5" opacity="0.45" />
+  <text class="mono" x="34" y="381">i=7 (7)</text>
+  <text class="mono muted" x="106" y="381">[3, 6, 7]</text>
+  <text class="small t-amber" x="258" y="381">back: pop 6 (6&lt;=7)</text>
+  <text class="monob t-blue" x="484" y="381">[7(7)]</text>
+  <text class="monob t-green" x="704" y="381">7</text>
+  <rect class="c-teal" x="28" y="398" width="744" height="30" rx="8" />
+  <text class="mono t-teal" x="44" y="418" font-size="11.0">Amortized O(1): every index is pushed once at the back and popped at most once (front expiry or back dominance).</text>
+</svg>

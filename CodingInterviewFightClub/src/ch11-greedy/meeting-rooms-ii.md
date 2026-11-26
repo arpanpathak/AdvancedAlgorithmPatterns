@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given meeting intervals `intervals[i] = [start, end]` (half-open), return the **minimum number of conference rooms** required.
+Given meeting intervals `intervals[i] = [start, end]` (half-open, with `end` exclusive), return the minimum number of conference rooms required to host all meetings without conflict.
 
 - Constraints: $0 \le n \le 10^4$; `0 <= start < end <= 10^6`.
 
@@ -13,25 +13,60 @@ Given meeting intervals `intervals[i] = [start, end]` (half-open), return the **
 
 ```
 Input:  intervals = [[0,30],[5,10],[15,20]]   -> Output: 2   ([0,30] plus one of the others)
-Input:  intervals = [[7,10],[2,4]]            -> Output: 1   (disjoint — one room suffices)
+Input:  intervals = [[7,10],[2,4]]            -> Output: 1   (disjoint; one room suffices)
 ```
 
-## Intuition — the peak number of simultaneous meetings
+<figure>
+<img src="../figures/ch11_meeting_rooms_ii.svg" alt="Meeting Rooms II diagram"/>
+</figure>
 
-Minimum rooms = **maximum simultaneous overlap**. The question: as meetings start and end over time, what's the largest number alive at once? Two classic engines:
+## Intuition: Peak Simultaneous Occupancy
 
-1. **The min-heap of end times** (the repo's `MeetingRooms_II_greedy.kt`): sort by start; keep a heap of the *end times of ongoing meetings*. For each meeting: if the earliest ending meeting is already over (`start >= heap.top`), **reuse its room** (pop it); then push the new meeting's end. The heap size *is* the current room count; its maximum over the run is the answer. Each "pop + push" is one room being reused, so the heap never shrinks permanently — the final size equals the peak.
-2. **The two-pointer sweep**: collect all starts and all ends separately, sort both; walk the timeline — a start bumps the counter, an end lowers it; the peak is the answer. $O(n \log n)$ too, no heap.
+A direct room-allocation baseline maintains a list of room end times and scans every active room for each incoming meeting to find one that has finished. In the worst case, all meetings overlap and the linear scan over $O(n)$ rooms requires $\Theta(n^2)$ time. That scan performs redundant work: to decide whether *any* room is available at time `start`, the algorithm needs to inspect only the single room with the **earliest** end time.
 
-**Why does "reuse the earliest-free room" work?** Among all currently-busy rooms, the one ending *earliest* becomes free soonest. If even that one is still busy when the next meeting starts, *every* room is busy — a new room is forced. If it's free, reusing it is optimal: any other room is busy even longer, so reusing this one never blocks a future meeting that reusing another wouldn't. (The greedy "always pick the earliest available" is optimal by exchange.)
+In graph-theoretic terms, intervals form an interval graph, which is chordal and therefore perfect: the minimum number of rooms (chromatic number) equals the maximum number of mutually overlapping intervals (clique number), which in turn equals the peak simultaneous occupancy at any timestamp. Two $O(n \log n)$ algorithms compute this peak:
 
-**Why `start >= heap.peek()` (not `>`)?** Half-open intervals: a meeting ending exactly at `start` frees its room for this one — `>=` captures that, the same `<`-vs-`<=` subtlety as [11.3](meeting-rooms.md).
+1. **Min-heap of active end times** (implemented in `MeetingRooms_II_greedy.kt`): Sort intervals by start time and store the end time of each allocated room in a min-heap. For each meeting `[start, end]`, compare `start` against `heap.peek()`. If `start >= heap.peek()`, the earliest-ending room is free and is reused by popping its old end time before pushing `end`. Otherwise, *every* active room is still occupied, so a new room must be allocated by pushing `end` without popping.
+2. **Sweep-line / event flattening**: Decompose each interval `[start, end]` into events `(start, +1)` and `(end, -1)`, sort all $2n$ events by timestamp (ordering `-1` before `+1` on ties), and track the maximum prefix sum of active rooms.
 
-## Approach 1 — For each interval, scan all rooms (too slow)
+**Optimality of reusing the earliest-finishing room.** If the room ending earliest is still busy at `start`, every other occupied room finishes no earlier and is also busy, making a new room unavoidable. Conversely, if multiple rooms are free at `start`, reusing the earliest-finishing room leaves the exact same set of free rooms available for future meetings as reusing any other free room (all free rooms are interchangeable once their end times are $\le \text{start}$). By induction over the sorted meetings, the min-heap allocation achieves the exact lower bound equal to peak simultaneous occupancy.
 
-Maintain a list of room-until-times and scan for the first free room: $O(n^2)$ worst case.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Sort + min-heap of end times (the repo's version, optimal)
+Checking only the min-heap root (`heap.peek()`) is both necessary and sufficient for room reuse. Because every `poll()` is paired with an immediate `offer(end)`, the heap size is monotonically non-decreasing and its final size equals the peak simultaneous occupancy across the entire schedule.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Because intervals are half-open (`[start, end)`), a meeting ending at time $t$ releases its room in time for a meeting starting at time $t$. The heap reuse condition must use `start >= heap.peek()` (not `>`), and the sweep-line alternative must sort `-1` (end) events before `+1` (start) events at equal timestamps. For an empty input, the loop executes zero times and `heap.size` returns `0`.
+
+</div>
+
+### State Progression
+
+Tracing `intervals = [[0, 30], [5, 10], [10, 20], [15, 25]]` (already sorted by start time) demonstrates both touching-endpoint reuse and peak occupancy:
+
+| Meeting `[start, end]` | `heap.peek()` before | Condition `start >= peek` | Operation | Min-Heap after | Active Rooms |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `[0, 30]` | empty | N/A | Push `30` (new room) | `[30]` | `1` |
+| `[5, 10]` | `30` | `5 >= 30` (false) | Push `10` (new room) | `[10, 30]` | `2` |
+| `[10, 20]` | `10` | `10 >= 10` (true; touching) | Pop `10`, push `20` (reuse) | `[20, 30]` | `2` |
+| `[15, 25]` | `20` | `15 >= 20` (false) | Push `25` (new room) | `[20, 25, 30]` | `3` |
+
+<figure>
+<img src="../figures/ch11_meeting_rooms_ii_trace.svg" alt="Meeting Rooms II min-heap room reuse trace"/>
+</figure>
+
+## Approach 1: Linear Scan Over Occupied Rooms
+
+Maintain a list of room end times and scan the entire list for each incoming interval to locate a free room. This requires $O(n^2)$ time in the worst case.
+
+## Approach 2: Sort and Min-Heap of End Times (Optimal)
+
+Sort intervals by start time and use a min-heap to track the earliest finishing room in $O(\log n)$ time per meeting.
 
 ```kotlin
 import java.util.*
@@ -136,26 +171,24 @@ impl Solution {
     /// @param intervals intervals[i] = [start, end], half-open
     /// @return          minimum number of rooms needed
     pub fn min_meeting_rooms(mut intervals: Vec<Vec<i32>>) -> i32 {
-        intervals.sort();                            // by start
+        intervals.sort_unstable();
 
-        let mut heap: BinaryHeap<Reverse<i32>> = BinaryHeap::new();  // end times (min-heap)
+        let mut heap: BinaryHeap<Reverse<i32>> = BinaryHeap::new();
 
         for m in intervals {
-            if let Some(&Reverse(earliest_end)) = heap.peek() {
-                if m[0] >= earliest_end {            // earliest-ending room is free: reuse
-                    heap.pop();
-                }
+            if heap.peek().is_some_and(|&Reverse(earliest_end)| m[0] >= earliest_end) {
+                heap.pop();
             }
-            heap.push(Reverse(m[1]));                // this meeting occupies a room
+            heap.push(Reverse(m[1]));
         }
-        heap.len() as i32                            // peak occupancy = rooms needed
+        heap.len() as i32
     }
 }
 ```
 
-### The sweep-line version (the notes' event-flatten alternative)
+### Sweep-Line Alternative (Event Flattening)
 
-The notes' *Interval Partitioning* flavor flattens every interval into `(start, +1)` and `(end, -1)` events, sorts them (ends before starts at the same time), and tracks the running overlap — the peak is the minimum room count:
+An interval-partitioning formulation decomposes each interval into two events, `(start, +1)` and `(end, -1)`, sorts all events by timestamp (with `-1` ordered before `+1` at equal timestamps so rooms are released before being acquired), and tracks the peak running sum:
 
 ```kotlin
 fun minRooms(intervals: Array<IntArray>): Int {
@@ -173,9 +206,9 @@ fun minRooms(intervals: Array<IntArray>): Int {
 }
 ```
 
-Same $O(n \log n)$ and $O(n)$ space as the min-heap ([Approach 2](#approach-2--sort--min-heap-of-end-times-the-repos-version-optimal)); the difference is *what* carries the state — a running counter instead of a heap of end times. Both are valid answers; the sweep-line is the [7.8](../ch07-heaps/the-skyline-problem.md) skyline's skeleton in miniature (events + a running aggregate), which makes it a nice segue if the interviewer pivots.
+This achieves the same $O(n \log n)$ time and $O(n)$ space complexity as the min-heap in [Approach 2](#approach-2-sort-and-min-heap-of-end-times-optimal), replacing the heap of end times with a scalar running occupancy counter. The same event-sorting structure scales to [7.8](../ch07-heaps/the-skyline-problem.md).
 
-## Dry run
+## Dry Run
 
 **Input:** `intervals = [[0,30],[5,10],[15,20]]`.
 
@@ -190,25 +223,25 @@ heap = []
 heap.size = 2 -> Output: 2 ✓   (room 1 hosts [0,30]; room 2 hosts [5,10] then [15,20])
 ```
 
-The reuse is visible at `[15,20]`: the room that ended at 10 is popped and immediately re-occupied. Notice the heap *size* never drops below the current occupancy — each pop is matched by a push, so the final size equals the peak over time.
+Room reuse occurs at `[15,20]`: the room ending at time 10 is popped and immediately reassigned to `[15,20]`. Because every pop is matched by a push, the heap size never decreases and terminates at the peak simultaneous occupancy.
 
 ## Complexity
 
-**Time.** Sort, then $O(\log n)$ heap ops per interval:
+**Time.** Sorting followed by at most one heap pop and one heap push per interval:
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** The heap holds at most all overlapping meetings:
+**Space.** In the worst case, all $n$ meetings overlap simultaneously and reside in the heap:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Meeting Rooms** ([11.3](meeting-rooms.md)) — the boolean version; the answer is `minMeetingRooms <= 1`.
-- **Meeting Rooms III** ([7.6](../ch07-heaps/meeting-rooms-iii.md)) — the full scheduler: rooms have *identities* and meetings can be *delayed*; two heaps (busy + free) instead of one.
-- **Two-pointer sweep version** — collect starts and ends, sort each, walk both: same $O(n \log n)$, no heap. A favorite "same answer, different tool" interview comparison.
-- **Interview follow-up:** "Why is the heap's size exactly the answer?" Each push represents a meeting occupying a room; each pop reuses a room. The count of `(pushes - pops)` at any moment is the simultaneous occupancy, and the *final* size (after all pops are matched with pushes) equals the peak — because a room is only ever popped to be re-pushed, the heap never permanently shrinks.
+- **Meeting Rooms ([11.3](meeting-rooms.md)):** The boolean feasibility special case, equivalent to `minMeetingRooms <= 1`.
+- **Meeting Rooms III ([7.6](../ch07-heaps/meeting-rooms-iii.md)):** Assigns explicit room identities and delays meetings when all rooms are occupied, requiring separate heaps for available and busy rooms.
+- **Two-pointer sweep:** Separately sorting the start and end arrays yields the same $O(n \log n)$ complexity without a priority queue.
+- **Why the final heap size equals the answer:** Each push represents allocating or reassigning a room, while each pop releases a room for immediate reuse. Because a room is popped only when another meeting immediately pushes its own end time, the heap size is non-decreasing and equals the maximum number of concurrently active meetings.

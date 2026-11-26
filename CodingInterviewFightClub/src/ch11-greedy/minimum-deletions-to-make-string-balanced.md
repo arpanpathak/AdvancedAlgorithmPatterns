@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Min deletions so no 'a' appears after a 'b'.
+Given a string `s` consisting of the characters `'a'` and `'b'`, return the minimum number of character deletions required to make `s` balanced. A string is **balanced** if there is no pair of indices $(i, j)$ with $i < j$ such that `s[i] == 'b'` and `s[j] == 'a'`; equivalently, every `'a'` must precede every `'b'`.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $1 \le n \le 10^5$.
 
 ## Examples
 
@@ -16,9 +16,47 @@ Input:  s = "aababbab"   -> Output: 2
 Input:  s = "bbaaaaabb"  -> Output: 2
 ```
 
-## Intuition — every 'a' after some 'b' must go; count the violations
+<figure>
+<img src="../figures/ch11_minimum_deletions_to_make_string_balanced.svg" alt="Minimum Deletions To Make String Balanced diagram"/>
+</figure>
 
-Track the running `b` count; an 'a' after b's is a deletion:
+## Intuition: Maintaining the Minimum Prefix Cost
+
+Enumerating all $2^n$ subsequences to locate the longest balanced subsequence takes exponential time. A split-boundary formulation that counts `'b'` characters to the left and `'a'` characters to the right of every cut achieves $O(n)$ time, yet requires either two passes or $O(n)$ auxiliary arrays.
+
+A string over `{'a', 'b'}` is balanced if and only if it has the form $a^p b^q$ for non-negative integers $p, q$. Let `deletions` denote the minimum number of deletions required to balance the prefix processed so far, and let `bCount` record the total number of `'b'` characters seen in that prefix. Appending `'b'` to an already balanced prefix preserves balance at zero additional cost, so only `bCount` increments. Appending `'a'` conflicts with every earlier `'b'`, leaving two exhaustive and mutually exclusive options to restore balance for the extended prefix:
+
+1. Delete the current `'a'`, paying `deletions + 1`.
+2. Retain the current `'a'` and delete every preceding `'b'`, paying `bCount`.
+
+Taking `minOf(deletions + 1, bCount)` maintains the exact prefix optimum in constant space. Tracing `s = "aababbab"`:
+
+| Step | `ch` | Prior `bCount` | Prior `deletions` | Transition | New `bCount` | New `deletions` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | `'a'` | `0` | `0` | `min(0 + 1, 0)` | `0` | `0` |
+| 2 | `'a'` | `0` | `0` | `min(0 + 1, 0)` | `0` | `0` |
+| 3 | `'b'` | `0` | `0` | increment `bCount` | `1` | `0` |
+| 4 | `'a'` | `1` | `0` | `min(0 + 1, 1)` | `1` | `1` |
+| 5 | `'b'` | `1` | `1` | increment `bCount` | `2` | `1` |
+| 6 | `'b'` | `2` | `1` | increment `bCount` | `3` | `1` |
+| 7 | `'a'` | `3` | `1` | `min(1 + 1, 3)` | `3` | `2` |
+| 8 | `'b'` | `3` | `2` | increment `bCount` | `4` | `2` |
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Every balanced prefix ending at index `i` either deletes `s[i]` or retains it. When `s[i] == 'b'`, retaining it is always free; when `s[i] == 'a'`, retaining it forces the deletion of all `bCount` prior `'b'` characters, whereas deleting it extends the previous optimal prefix by $1$. The recurrence $\text{deletions} \leftarrow \min(\text{deletions} + 1, \text{bCount})$ therefore solves the global problem in one $O(n)$ pass with $O(1)$ space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+The counter `bCount` must never be decremented or reset when `deletions` updates. Even if earlier steps preferred deleting `'a'` characters, a subsequent burst of `'a'` characters may make deleting *all* original `'b'` characters in the prefix cheaper overall; `bCount` must remain the exact count of `'b'` characters in `s[0..i]`.
+
+</div>
+
+The recurrence reduces to a single loop over `s`:
 
 ```kotlin
 var deletions = 0
@@ -34,9 +72,9 @@ for (ch in s) {
 return deletions
 ```
 
-**Why the min?** At each 'a', either delete the 'a' (cost +1) or delete every earlier 'b' (cost bCount) — the running min is the optimal so far.
+**Why the recurrence is optimal.** At each `'a'`, any valid balanced prefix either removes this `'a'` (requiring the optimal solution for the preceding prefix plus one deletion) or keeps this `'a'` (forcing all earlier `'b'` characters to be deleted). Because these two cases partition all feasible solutions for the prefix, their minimum is exact.
 
-## Approach 1 — Running b-count (the repo's version, optimal)
+## Approach 1: Running `b`-Count (Optimal)
 
 ```kotlin
 class MinimumDeletionsToMakeStringBalanced {
@@ -126,16 +164,19 @@ impl Solution {
     pub fn minimum_deletions(s: String) -> i32 {
         let (mut deletions, mut b_count) = (0, 0);
 
-        for ch in s.chars() {
-            if ch == 'b' { b_count += 1; }
-            else { deletions = (deletions + 1).min(b_count); }
+        for b in s.bytes() {
+            if b == b'b' {
+                b_count += 1;
+            } else {
+                deletions = (deletions + 1).min(b_count);
+            }
         }
         deletions
     }
 }
 ```
 
-## Reading the code — what's actually happening
+## State Invariants
 
 ```kotlin
 var deletions = 0
@@ -150,16 +191,16 @@ for (ch in s) {
 return deletions
 ```
 
-The goal: after deletions, no `'a'` may appear after any `'b'` — the string must look like `bbb...aaa...`. Reading left to right, the moment we see an `'a'` *after* some `'b'`, a violation exists and something must be deleted. Two counters capture everything:
+After deletions, a balanced string has the form `aaa...bbb...`: no `'a'` appears after any `'b'`. During a single left-to-right pass, two integer invariants suffice to characterize the entire prefix:
 
-- **`bCount` counts the `b`s seen so far.** Every `'b'` in the prefix is a potential "bad influence": if an `'a'` shows up later, each of those `b`s is a *reason* the string is unbalanced — the `'a'` after them violates the order.
-- **On an `'a'`, we face a two-way choice.** Either delete *this* `'a'` (cost 1 more deletion, `deletions + 1`), or delete *every `b` seen so far* (cost `bCount`), making this `'a'` legal. `minOf(deletions + 1, bCount)` picks the cheaper option *for this prefix*.
-- **Why does the min compose into a global optimum?** This is a classic DP-in-disguise: `deletions` always holds the minimum deletions to balance the prefix *ending at the current character*. When the next `'a'` arrives, the only new decision is whether to kill it or kill the `b`s before it — and since the prefix was already optimally fixed, taking the min extends the optimum. No backtracking needed.
-- **Why not count `'a'`s after `b`s?** A simpler-looking "count violations" scan would need to know *which* side to delete from — deleting a `b` vs deleting an `'a'` have different costs depending on context. The min-of-two trick collapses that choice into one number.
+- **`bCount` records the total number of `'b'` characters in the prefix.** Every earlier `'b'` conflicts with a newly arriving `'a'`, so `bCount` equals the exact cost of clearing all `'b'` characters before the current index.
+- **Each `'a'` presents a binary decision.** Removing the current `'a'` costs `deletions + 1`, whereas keeping it requires removing all preceding `'b'` characters at cost `bCount`. The update `minOf(deletions + 1, bCount)` selects the smaller cost for the current prefix.
+- **Optimal substructure without extra memory.** This loop is space-optimized dynamic programming: `deletions` stores the minimum deletions to balance `s[0..i]`. Because the transition for index `i` depends solely on `deletions` from `i - 1` and `bCount`, no DP table or backtracking is required.
+- **Why counting inversions alone is insufficient.** Knowing the number of `'a'` characters that follow a `'b'` does not determine whether deleting `'a'` characters or `'b'` characters is cheaper; the recurrence resolves that trade-off directly at each prefix.
 
-Trace `"aababbab"`: `a,a` fine (no b's yet) → `b` (b=1) → `a`: min(1,1)=1 (delete this a or the first b) → `b,b` (b=3) → `a`: min(2,3)=2 → `b` (b=4). Answer 2 ✓.
+Tracing `"aababbab"`: `a, a` incur 0 deletions (`bCount = 0`), `b` sets `bCount = 1`, `a` updates `min(1, 1) = 1`, `b, b` advance `bCount` to 3, `a` updates `min(2, 3) = 2`, and the final `b` sets `bCount = 4`, yielding 2.
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "aababbab"`.
 
@@ -170,18 +211,18 @@ Output: 2 ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** A single linear pass over the string:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Two scalar counters:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why does the min decision work?" The choice at each 'a' is local (delete it vs delete all prior b's) — the running min composes to the global optimum.
+- **Interview follow-up:** "Why does the minimum update compose into a global optimum?" At every `'a'`, any balanced prefix either deletes that `'a'` (extending the optimal solution for the shorter prefix by one) or keeps it (forcing all prior `'b'` characters to be deleted); because both cases are exhaustive, maintaining their minimum preserves optimality across the entire string.

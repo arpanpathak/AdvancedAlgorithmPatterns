@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given a char array `tasks` and an integer `n`, each task takes one unit of time, and two **identical** tasks must be separated by at least `n` units of time (you may insert *idle* slots). Return the **minimum total time** (tasks + idles).
+Given a character array `tasks` and an integer `n`, each task executes in one unit of time, and any two **identical** tasks must be separated by at least `n` units of time (inserting *idle* slots when necessary). Return the **minimum total time** (tasks plus idle slots) required to complete all tasks.
 
-- Constraints: $1 \le n \le 100$; up to $10^4$ tasks; uppercase letters only.
+- Constraints: $1 \le n \le 100$; up to $10^4$ tasks; uppercase English letters.
 
 ## Examples
 
@@ -16,36 +16,66 @@ Input:  tasks = ["A","A","A","B","B","B"], n = 2
 Output: 8   (A B idle A B idle A B)
 
 Input:  tasks = ["A","C","A","B","D","B"], n = 1
-Output: 6   (no idles needed — the order just avoids equal neighbors)
+Output: 6   (no idles needed; ordering avoids equal neighbors)
 ```
 
-## Intuition — the most frequent task *dictates the frame*
+<figure>
+<img src="../figures/ch11_task_scheduler.svg" alt="Task Scheduler diagram"/>
+</figure>
 
-The constraint bites hardest on the **most frequent task** — call its frequency `maxFreq` and let `maxCount` be how many tasks tie for that maximum. Think of scheduling as filling frames:
+## Intuition: The Most Frequent Task Dictates the Frame
 
-- The `maxFreq` occurrences of the top task must be spread out. Between the first `maxFreq - 1` of them there must be at least `n` other slots — a frame of `n + 1` units each.
-- The last occurrence needs no trailing gap.
-- The other `maxCount`-tied tasks can fill the *last* frame's slot; all other tasks fill in anywhere.
+Simulating the schedule tick by tick with a max-heap and cooldown queue (Approach 1) is general and produces an explicit schedule, but its runtime scales with the output length $O(\text{time} \cdot \log |\Sigma|)$, which includes every idle tick. Because only the *minimum total time* is required, two elementary lower bounds determine the exact answer in $O(m)$ time (where $m = |\text{tasks}|$) without simulating individual ticks.
 
-So the *minimum length forced by the top task* is:
+Let `maxFreq` be the highest frequency among all task types and let `maxCount` be the number of distinct task types that occur `maxFreq` times. Two independent lower bounds govern any valid schedule:
 
-$$
-(\text{maxFreq} - 1) \times (n + 1) + \text{maxCount}
-$$
-
-The **greedy part**: everything else fits into this frame *without* adding time, *if* the frame is big enough. When it isn't (many distinct tasks), the total is just `tasks.size` — every slot is real work, no idles. The answer is the max of the two:
+1. **Workload lower bound:** every task consumes one unit of time, so $T \ge m$.
+2. **Cooling-frame lower bound:** the `maxFreq` copies of any bottleneck task must be separated by at least `n` units. Each of the first `maxFreq - 1` copies opens a frame of length `n + 1` (the task itself followed by `n` cooldown slots). Every one of the `maxCount` tasks tied for `maxFreq` must also appear once in the final frame, which requires no trailing cooldown. Thus:
 
 $$
-\text{answer} = \max(\text{tasks.size},\; (\text{maxFreq} - 1)(n + 1) + \text{maxCount})
+T \ge (\text{maxFreq} - 1)(n + 1) + \text{maxCount}.
 $$
 
-**Why can all other tasks fit without extra time?** The frame has `(maxFreq - 1)` gaps of `n` slots each — `(maxFreq-1) * n` idle slots waiting to be filled — plus the `maxCount` slots at the end. Any task with frequency `<= maxFreq` can be distributed one per gap (a pigeonhole argument: `freq - 1 <= maxFreq - 1` occurrences fit into the `maxFreq - 1` gaps). This is where "greedy is a proof" shows up: the construction always exists, so the lower bound is achieved.
+**Constructive tightness (round-robin column fill).** Combining both lower bounds gives:
 
-**The intuition dump for interviews:** "the rarest tasks are free — they hide in the idle slots the most frequent task creates." State that sentence, then write the formula.
+$$
+\text{answer} = \max\bigl(m,\; (\text{maxFreq} - 1)(n + 1) + \text{maxCount}\bigr).
+$$
 
-## Approach 1 — Simulate with a max-heap + cooldown queue
+This bound is always achievable. Place the `maxCount` bottleneck tasks into the first `maxCount` columns of all `maxFreq` rows (frames). Every remaining task type has frequency $f \le \text{maxFreq} - 1$, so filling the remaining cells of the first `maxFreq - 1` rows column by column assigns at most one copy of any task type per row, preserving distance at least `n` between identical tasks. If non-bottleneck tasks overflow the `(maxFreq - 1) * (n + 1 - maxCount)` interior slots, appending extra columns to the first `maxFreq - 1` rows widens every frame beyond `n + 1`; this strictly increases inter-copy separation while eliminating all idle slots, achieving total length exactly $m$.
 
-Classic heap simulation: schedule the highest-frequency available task each tick, push it into a cooldown queue for `n` ticks, count every tick (including idles). Correct and general, but $O(\text{time} \cdot \log k)$ — the formula below is the closed form this simulation converges to.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+The minimum schedule length is the exact maximum of two lower bounds: the cooling-frame geometry $(\text{maxFreq} - 1)(n + 1) + \text{maxCount}$ imposed by the most frequent tasks, and the total task count `tasks.size` when lower-frequency tasks saturate all interior cooldown slots.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Two boundary errors frequently break closed-form implementations:
+1. **Saturation omission:** returning only `(maxFreq - 1) * (n + 1) + maxCount` without `max(tasks.size, ...)` undercounts whenever diverse low-frequency tasks overflow the cooldown slots (for example, `["A","C","A","B","D","B"]` with `n = 1` gives frame length `4`, whereas `6` tasks require at least `6` ticks).
+2. **Final-frame tie omission:** adding `1` instead of `maxCount` for the last frame undercounts whenever multiple tasks tie for `maxFreq` (for example, `["A","A","A","B","B","B"]` with `n = 2` has `maxCount = 2` and requires `8` ticks, not `7`).
+
+</div>
+
+### State Progression
+
+Comparing two workloads with `n = 2` shows both regimes of the `max` formula:
+
+| Case | `tasks` | Frequencies | `maxFreq` | `maxCount` | Frame Bound `(maxFreq - 1)(n + 1) + maxCount` | `tasks.size` | Optimal Time & Schedule |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Idle-forced | `A,A,A,B,B,B,C` | `A:3, B:3, C:1` | `3` | `2` | `(3 - 1)(2 + 1) + 2 = 8` | `7` | `max(7, 8) = 8` (`A B C \| A B _ \| A B`) |
+| Saturated | `A,A,A,B,B,B,C,D,E` | `A:3, B:3, C:1, D:1, E:1` | `3` | `2` | `(3 - 1)(2 + 1) + 2 = 8` | `9` | `max(9, 8) = 9` (`A B C D \| A B E \| A B`) |
+
+<figure>
+<img src="../figures/ch11_task_scheduler_trace.svg" alt="Task Scheduler cooling-frame geometry trace"/>
+</figure>
+
+## Approach 1: Simulation with a Max-Heap and Cooldown Queue
+
+A direct simulation schedules the highest-frequency available task at each tick, places it into a cooldown queue for `n` ticks, and increments the clock on every tick (including idle ticks). This approach is general and runs in $O(\text{time} \cdot \log k)$, while the closed-form expression in Approach 2 computes the exact same result in linear time.
 
 ```kotlin
 import java.util.*
@@ -87,9 +117,9 @@ fun leastInterval(tasks: CharArray, n: Int): Int {
 }
 ```
 
-The simulation's `time++` counts **every tick, including idle ones** — that's the answer. It's correct and general (handles any cooldown `n`), but $O(\text{time} \cdot \log k)$: the closed-form formula below is what this loop converges to. The [11.10](reorganize-string.md) page is this exact engine for the `k = 1` rearrangement case.
+The simulation increments `time` on every tick, including idle slots, and handles any cooldown `n` in $O(\text{time} \cdot \log k)$. The closed-form formula below gives the exact value to which this simulation converges. The [11.10](reorganize-string.md) problem uses this same heap-and-queue engine for the $k = 1$ string rearrangement case.
 
-## Approach 2 — The frequency formula (the repo's version, optimal)
+## Approach 2: Closed-Form Frequency Formula (Optimal)
 
 ```kotlin
 class TaskScheduler {
@@ -170,27 +200,25 @@ def least_interval(tasks: list[str], n: int) -> int:
 ```
 
 ```rust
-use std::collections::HashMap;
-
 impl Solution {
     /// @param tasks task types (each takes one unit)
     /// @param n     minimum separation between identical tasks
     /// @return      minimum total time (tasks + idle)
     pub fn least_interval(tasks: Vec<char>, n: i32) -> i32 {
-        let mut freq: HashMap<char, i32> = HashMap::new();
-        for c in tasks.iter() {
-            *freq.entry(*c).or_insert(0) += 1;
+        let mut freq = [0i32; 26];
+        for c in &tasks {
+            freq[(*c as u8 - b'A') as usize] += 1;
         }
 
-        let max_freq = *freq.values().max().unwrap();
-        let max_count = freq.values().filter(|&&f| f == max_freq).count() as i32;
+        let max_freq = freq.into_iter().max().unwrap_or(0);
+        let max_count = freq.into_iter().filter(|&f| f == max_freq).count() as i32;
 
         (tasks.len() as i32).max((max_freq - 1) * (n + 1) + max_count)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `tasks = ["A","A","A","B","B","B"]`, `n = 2`.
 
@@ -198,36 +226,36 @@ impl Solution {
 freq = {A:3, B:3}; maxFreq = 3; maxCount = 2 (A and B both hit 3)
 frame formula: (3 - 1) * (2 + 1) + 2 = 2 * 3 + 2 = 8
 tasks.size = 6
-answer = max(6, 8) = 8 ✓   (A B idle A B idle A B — two idles forced)
+answer = max(6, 8) = 8   (A B idle A B idle A B: two idles forced)
 ```
 
-Now `tasks = ["A","C","A","B","D","B"]`, `n = 1`:
+Now consider `tasks = ["A","C","A","B","D","B"]`, `n = 1`:
 
 ```
 freq = {A:2, B:2, C:1, D:1}; maxFreq = 2; maxCount = 2
 frame formula: (2 - 1) * (1 + 1) + 2 = 1 * 2 + 2 = 4
 tasks.size = 6
-answer = max(6, 4) = 6 ✓   (A B C A B D — no idles; the frame is smaller than the work)
+answer = max(6, 4) = 6   (A B C A B D: no idles; the frame is smaller than the work)
 ```
 
-The two branches of the `max` are both visible: when the top task's frame forces idles (8), and when the workload alone dominates (6). The formula computes "the cheapest schedule the bottleneck task allows" and the `max` with `tasks.size` guards against the frame being smaller than the actual work.
+Both branches of the `max` appear in these traces: the first case forces idle slots (8), whereas the second case is bounded directly by the total task count (6). The formula computes the shortest schedule permitted by the bottleneck tasks, and taking the maximum with `tasks.size` handles workloads that exceed the frame capacity.
 
 ## Complexity
 
-**Time.** One counting pass + fixed-size scans:
+**Time.** One counting pass plus fixed-size alphabet scans:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The frequency map (bounded by alphabet):
+**Space.** Frequency array bounded by the alphabet size:
 
 $$
 S(n) = O(|\Sigma|) \subseteq O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Task Scheduler II** — tasks are a *sequence* you must respect (not a multiset): the same cooling constraint with order, solved with a per-task "next allowed time" map.
-- **Minimum Number Of Refueling Stops** ([11.7](minimum-number-of-refueling-stops.md)) — the same "bottleneck dictates the frame" logic but with a heap choosing *where* to spend resources.
-- **Interview follow-up:** "Why `maxCount` at the end of the formula and not `1`?" All tasks tied for the maximum frequency get one slot in the *final* frame — `A B A B` needs both A and B scheduled at the end, not just one. Dropping `maxCount` to 1 undercounts whenever two tasks share the top frequency (like the `A/B` example above: 7 instead of 8).
+- **Task Scheduler II:** tasks arrive in a fixed *sequence* that must be preserved rather than reordered as a multiset; the same cooldown constraint is tracked with a per-task map storing the next eligible timestamp.
+- **Minimum Number Of Refueling Stops** ([11.7](minimum-number-of-refueling-stops.md)): applies a related bottleneck-driven greedy principle with a max-heap selecting where to allocate resources.
+- **Interview follow-up:** "Why add `maxCount` at the end of the formula instead of `1`?" Every task tied for `maxFreq` requires one slot in the *final* frame; for example, `A B idle A B idle A B` schedules both `A` and `B` at the end. Using `1` instead of `maxCount` undercounts whenever multiple tasks share the maximum frequency (yielding `7` instead of `8` in the first example).

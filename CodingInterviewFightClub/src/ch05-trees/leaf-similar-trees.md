@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Are two trees' leaf-value sequences equal (left-to-right)?
+Given the roots of two binary trees `root1` and `root2`, determine whether their **leaf-value sequences** (ordered from left to right) are identical.
 
-- Constraints: n ≤ 200.
+- Constraints: $1 \le n \le 200$.
 
 ## Examples
 
@@ -16,9 +16,42 @@ Input:  root1 = [3,5,1,6,2,9,8,null,null,7,4], root2 = [3,5,1,6,7,4,2,null,null,
 Output: true   (both leaf sequences are [6,7,4,9,8])
 ```
 
-## Intuition — collect the leaf sequences, compare
+<figure>
+<img src="../figures/ch05_leaf_similar_trees.svg" alt="Leaf-Similar Trees diagram"/>
+</figure>
 
-DFS each tree appending values at leaves; the sequences are in left-to-right order by construction:
+## Intuition: Collect and Compare Leaf Sequences
+
+A breadth-first (level-order) traversal visits nodes in non-decreasing order of depth rather than horizontal position. Whenever a right subtree contains a shallower leaf than a left subtree, level-order traversal records the right-side leaf first and produces an incorrect leaf sequence. Conversely, testing structural isomorphism between `root1` and `root2` is overly restrictive: two trees with completely different internal topologies and depths can still share an identical left-to-right leaf sequence.
+
+In any rooted binary tree, the left-to-right order of leaves is uniquely determined by lowest common ancestors: for any two leaves $u$ and $v$ with lowest common ancestor $w$, $u$ precedes $v$ if and only if $u$ lies in `w.left` and $v$ lies in `w.right`. Every depth-first traversal that explores `node.left` before `node.right` (preorder, inorder, or post-order) visits every node in `w.left` before entering `w.right`. Filtering the visit stream by the leaf predicate `node.left == null && node.right == null` therefore yields the exact left-to-right leaf sequence in $O(n)$ time per tree.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Because depth-first search exhausts the entire left subtree of every ancestor before entering its right subtree, appending `node.val` whenever `node.left == null && node.right == null` constructs the canonical left-to-right leaf sequence regardless of leaf depth. Two trees are leaf-similar if and only if their extracted sequences match in length and element-by-element value.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+A node with exactly one non-null child is an internal node rather than a leaf. Testing `node.left == null || node.right == null` instead of `&&` erroneously records single-child internal nodes into the leaf list. In addition, a single-node tree produces the one-element sequence `[root.val]`, and leaf sequences of unequal length must evaluate to `false` even when the shorter sequence is a prefix of the longer one.
+
+</div>
+
+The table below traces leaf collection on `root1 = [3,5,1,6,2,9,8,null,null,7,4]`:
+
+| Step | Visited Node (`root1`) | `left == null && right == null` | Action | `leaves1` State |
+| --- | --- | --- | --- | --- |
+| 1 | `3` -> `5` | `false` | Descend left | `[]` |
+| 2 | `6` | `true` | Append `6` | `[6]` |
+| 3 | `2` | `false` | Descend left to `7` | `[6]` |
+| 4 | `7` | `true` | Append `7` | `[6, 7]` |
+| 5 | `4` | `true` | Append `4` | `[6, 7, 4]` |
+| 6 | `1` | `false` | Descend left to `9` | `[6, 7, 4]` |
+| 7 | `9` | `true` | Append `9` | `[6, 7, 4, 9]` |
+| 8 | `8` | `true` | Append `8` | `[6, 7, 4, 9, 8]` |
 
 ```kotlin
 fun dfs(node: TreeNode?, leafValues: MutableList<Int>) {
@@ -31,13 +64,13 @@ fun dfs(node: TreeNode?, leafValues: MutableList<Int>) {
 return leaves1 == leaves2
 ```
 
-**Why is the order guaranteed?** Preorder visits left subtrees before right — leaves append left-to-right. The list equality is the whole test.
+**Why left-to-right order is guaranteed.** Preorder traversal visits the entire left subtree of every ancestor before visiting the right subtree. Consequently, leaves are appended in strict left-to-right order regardless of their depths, and direct sequence equality determines the answer.
 
-## Approach 1 — Streaming comparison (O(h) space, yield leaves)
+## Approach 1: Streaming Comparison ($O(h)$ Space)
 
-Generator-based compare: avoids full lists, same idea.
+Using two explicit stacks or lazy generators to yield one leaf at a time from each tree avoids storing full leaf lists and terminates early upon the first mismatch, reducing auxiliary space to $O(h_1 + h_2)$.
 
-## Approach 2 — Collect and compare (the repo's version, optimal)
+## Approach 2: Collect and Compare (Optimal)
 
 ```kotlin
 class LeafSimilar {
@@ -135,22 +168,69 @@ def leaf_similar(root1: Optional["TreeNode"], root2: Optional["TreeNode"]) -> bo
 ```
 
 ```rust
-use std::rc::Rc;
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+pub struct Node {
+    pub val: i32,
+    pub left: Option<NodeIndex>,
+    pub right: Option<NodeIndex>,
+}
+
+pub fn leaf_similar(
+    nodes1: &[Node],
+    root1: Option<NodeIndex>,
+    nodes2: &[Node],
+    root2: Option<NodeIndex>,
+) -> bool {
+    fn collect(nodes: &[Node], idx: Option<NodeIndex>, out: &mut Vec<i32>) {
+        let Some(i) = idx else {
+            return;
+        };
+
+        let node = &nodes[i];
+        if node.left.is_none() && node.right.is_none() {
+            out.push(node.val);
+            return;
+        }
+        collect(nodes, node.left, out);
+        collect(nodes, node.right, out);
+    }
+
+    let (mut a, mut b) = (Vec::new(), Vec::new());
+    collect(nodes1, root1, &mut a);
+    collect(nodes2, root2, &mut b);
+    a == b
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
+use std::rc::Rc;
 
 impl Solution {
     /// @param root1 first tree
     /// @param root2 second tree
     /// @return      true iff leaf sequences match
-    pub fn leaf_similar(root1: Option<Rc<RefCell<TreeNode>>>, root2: Option<Rc<RefCell<TreeNode>>>) -> bool {
+    pub fn leaf_similar(
+        root1: Option<Rc<RefCell<TreeNode>>>,
+        root2: Option<Rc<RefCell<TreeNode>>>,
+    ) -> bool {
         fn collect(node: Option<Rc<RefCell<TreeNode>>>, out: &mut Vec<i32>) {
-            if let Some(n) = node {
-                let left = n.borrow().left.clone();
-                let right = n.borrow().right.clone();
-                if left.is_none() && right.is_none() { out.push(n.borrow().val); }
-                collect(left, out);
-                collect(right, out);
+            let Some(n) = node else {
+                return;
+            };
+            let borrowed = n.borrow();
+            let left = borrowed.left.clone();
+            let right = borrowed.right.clone();
+
+            if left.is_none() && right.is_none() {
+                out.push(borrowed.val);
+                return;
             }
+            collect(left, out);
+            collect(right, out);
         }
 
         let (mut a, mut b) = (Vec::new(), Vec::new());
@@ -161,9 +241,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `root1 = [3,5,1,6,2,9,8,null,null,7,4]`, `root2` as above.
+**Input:** `root1 = [3,5,1,6,2,9,8,null,null,7,4]`, `root2` as in the example above.
 
 ```
 root1 leaves (preorder): 6 (from 5's left), 7, 4 (from 2), 9, 8 (from 1) -> [6,7,4,9,8]
@@ -174,19 +254,19 @@ root2 leaves: 6, 7, 4, 9, 8 -> [6,7,4,9,8]
 
 ## Complexity
 
-**Time.** Both trees once:
+**Time.** Both trees are traversed once:
 
 $$
 T(n) = O(n_1 + n_2)
 $$
 
-**Space.** Two leaf lists:
+**Space.** Storing both leaf sequences and the recursion stacks requires linear space in the total number of nodes:
 
 $$
 S = O(n_1 + n_2)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Find Largest Value Per Row** ([5.17](find-largest-value-in-each-tree-row.md)) — the collect-per-level sibling.
-- **Interview follow-up:** "Why preorder (not level-order) for leaves?" Leaves in preorder appear left-to-right — exactly the sequence the problem defines. Level-order would group by depth and break the order.
+- **Find Largest Value In Each Tree Row** ([5.17](find-largest-value-in-each-tree-row.md)): a sibling traversal problem that aggregates values by depth rather than collecting leaves.
+- **Interview follow-up:** "Why use depth-first traversal rather than breadth-first traversal for collecting leaves?" Preorder, inorder, and post-order depth-first traversals all visit leaves in left-to-right order. Breadth-first (level-order) traversal groups nodes by depth, which places shallower right-side leaves ahead of deeper left-side leaves and violates the required sequence order.

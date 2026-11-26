@@ -5,9 +5,9 @@
 
 ## The Problem
 
-`getRandom()` returns a uniformly random node's value — **without knowing the length**.
+Given the head of a singly linked list of unknown length $n$, implement `getRandom()` so that every node's value is returned with equal probability $1 / n$, using $O(1)$ auxiliary space in a single pass.
 
-- Constraints: n ≤ 10⁴; ≤ 10⁴ calls.
+- Constraints: $n \le 10^4$ nodes; at most $10^4$ calls to `getRandom()`.
 
 ## Examples
 
@@ -17,9 +17,35 @@
 -> [null,1/2/3 each with prob 1/3]
 ```
 
-## Intuition — reservoir sampling: keep the i-th node with probability 1/i
+<figure>
+<img src="../figures/ch18_linked_list_random_node.svg" alt="Linked List Random Node diagram"/>
+</figure>
 
-Walk the list once; for the i-th node, replace the stored value with probability 1/i — every position ends up equally likely:
+## Intuition: Single-Pass Reservoir Sampling with Probability $1/i$
+
+Copying all linked-list nodes into an array in the constructor achieves $O(1)$ sampling but violates the $O(1)$ auxiliary space constraint and fails when the list represents an unbounded stream. Counting the length $n$ in a first pass and indexing to a random offset in a second pass uses $O(1)$ space, but requires two full traversals.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Single-slot **reservoir sampling** selects a uniformly random element in one pass and $O(1)$ space without knowing $n$ beforehand. Upon visiting the $i$-th node ($i = 1, 2, \dots$), replace the stored candidate `result` with probability $1 / i$ (when `Random.nextInt(i) == 0`). By induction, after step $i$ every seen node holds equal probability $1 / i$ of occupying `result`.
+
+</div>
+
+The probability table below verifies the telescoping invariant on a 3-node list `[1, 2, 3]`:
+
+| Step $i$ | Visited Node | Replace Probability ($1/i$) | Keep Previous Probability ($(i-1)/i$) | Distribution Over `{1, 2, 3}` After Step $i$ |
+|---|---|---|---|---|
+| `1` | `1` | $1/1 = 1$ | $0$ | $P(1) = 1$ |
+| `2` | `2` | $1/2$ | $1/2$ | $P(1) = 1 \cdot \frac{1}{2} = \frac{1}{2}$, $P(2) = \frac{1}{2}$ |
+| `3` | `3` | $1/3$ | $2/3$ | $P(1) = \frac{1}{2}\cdot\frac{2}{3} = \frac{1}{3}$, $P(2) = \frac{1}{2}\cdot\frac{2}{3} = \frac{1}{3}$, $P(3) = \frac{1}{3}$ |
+
+<div class="callout warn">
+<span class="label">Boundary trap</span>
+
+Increment `count` *before* calling `Random.nextInt(count)` so that `count` starts at `1` on the head node. Calling `Random.nextInt(0)` throws an illegal-argument exception, and failing to select the first node with probability $1/1$ leaves `result` at its uninitialized default `0`.
+
+</div>
 
 ```kotlin
 fun getRandom(): Int {
@@ -38,13 +64,19 @@ fun getRandom(): Int {
 }
 ```
 
-**Why the 1/i rule?** At step i, the new node survives with prob 1/i; each earlier survivor keeps its slot with prob (1 − 1/i)... the telescoping product gives every node exactly 1/n. The [18.x](../ch18-design-caches/weighted-reservoir-sampling.md) reservoir engine — the [10.26](../ch10-hash-tables/detect-squares.md) "stream without length" trick.
+**Proof of uniformity by telescoping product.** Consider any node at 1-based position $i \in \{1, \dots, n\}$. For node $i$ to be the final returned value, it must be selected at step $i$ (with probability $1/i$) and must survive every subsequent step $j \in \{i + 1, \dots, n\}$ without being overwritten (each with probability $1 - 1/j = (j - 1)/j$). Because the random draws are independent, the probability that node $i$ is returned is:
 
-## Approach 1 — Count then random index (two passes)
+$$
+\Pr[\text{node } i \text{ selected}] = \frac{1}{i} \cdot \frac{i}{i + 1} \cdot \frac{i + 1}{i + 2} \cdots \frac{n - 1}{n} = \frac{1}{n}
+$$
 
-Find n, pick a random index, walk again: correct, two passes.
+Every factor cancels except the final denominator $n$, establishing exact uniformity without ever knowing $n$ beforehand. This single-slot reservoir forms the foundation for the generalized weighted reservoir algorithm in Section [18.8](weighted-reservoir-sampling.md).
 
-## Approach 2 — Reservoir (the repo's version, optimal, one pass)
+## Approach 1: Two-Pass Counting and Indexing
+
+A two-pass algorithm first traverses the list to compute its length $n$, draws a uniform random index $k \in [0, n - 1]$, and then traverses the list a second time to return the $k$-th node. While mathematically valid, it requires two full passes over the list (or $O(n)$ memory if the values are copied into an array in the constructor).
+
+## Approach 2: Single-Pass Reservoir Sampling (Optimal)
 
 ```kotlin
 import java.util.*
@@ -143,6 +175,46 @@ class LinkedListRandomNode:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+use rand::Rng;
+
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    next: Option<NodeIndex>,
+}
+
+struct LinkedListRandomNode {
+    nodes: Vec<Node>,
+    head: Option<NodeIndex>,
+}
+
+impl LinkedListRandomNode {
+    fn new(nodes: Vec<Node>, head: Option<NodeIndex>) -> Self {
+        Self { nodes, head }
+    }
+
+    fn get_random(&self) -> i32 {
+        let mut rng = rand::thread_rng();
+        let mut count = 0;
+        let mut result = 0;
+        let mut ptr = self.head;
+
+        while let Some(idx) = ptr {
+            count += 1;
+            if rng.gen_range(0..count) == 0 {
+                result = self.nodes[idx].val;
+            }
+            ptr = self.nodes[idx].next;
+        }
+        result
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use rand::Rng;
 
 struct Solution {
@@ -170,22 +242,24 @@ impl Solution {
 
 ## Dry run
 
-**Input:** list [1,2,3].
+**Input:** list `[1, 2, 3]`.
 
 ```
 count=1: keep 1 (prob 1).  count=2: replace with 2 (prob 1/2).  count=3: replace with 3 (prob 1/3).
 P(1 survives) = 1 * 1/2 * 2/3 = 1/3.  P(2) = 1/2 * 2/3 = 1/3.  P(3) = 1/3.  Uniform ✓
 ```
 
+Each node ends the traversal with exact survival probability $1/3$, confirming that the telescoping product yields a uniform distribution without requiring prior knowledge of the list length.
+
 ## Complexity
 
-**Time.** One pass per call:
+**Time.** Each invocation performs one linear traversal of the list:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Only constant scalar state (`count`, `result`, and the traversal pointer) is maintained:
 
 $$
 S(n) = O(1)
@@ -193,6 +267,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Random Pick Index** ([18.23](random-pick-index.md)) — the same reservoir for array indices.
-- **Weighted Reservoir Sampling** ([18.x](../ch18-design-caches/weighted-reservoir-sampling.md)) — the generalization with weights.
-- **Interview follow-up:** "Why can't you just pick a random index?" The length is unknown without a first pass; the reservoir's single pass replaces the counting pass — the [18.x](../ch18-design-caches/pattern-primer.md) streaming-random discipline.
+- **Random Pick Index** ([18.23](random-pick-index.md)): applies the same single-pass reservoir rule to sample uniformly among matching array indices.
+- **Weighted Reservoir Sampling** ([18.x](../ch18-design-caches/weighted-reservoir-sampling.md)): generalizes uniform selection to non-uniform element weights.
+- **Interview follow-up (why direct random indexing is unavailable):** Without precomputing the list length in a separate pass or copying all values into an $O(n)$ array, the total count $n$ is unknown in advance. Reservoir sampling removes both the counting pass and the auxiliary array, fitting the streaming-random pattern summarized in Section [18.x](../ch18-design-caches/pattern-primer.md).

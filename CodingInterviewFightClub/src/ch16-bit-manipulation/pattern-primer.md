@@ -1,38 +1,49 @@
-# 16.0 Pattern Primer — The Bit Identities
+# 16.0 Pattern Primer: Bitwise Identities
 
-Bit manipulation is a small toolbox of identities that replace loops, maps, and even whole data structures. Master these four:
+Bit manipulation relies on a compact set of algebraic identities that replace explicit loops, hash maps, and auxiliary data structures with constant-time word operations.
 
-## The XOR cancellation
+<figure>
+<img src="../figures/ch16_pattern_primer.svg" alt="Pattern Primer diagram"/>
+</figure>
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Fixed-width integer operations process 32 or 64 bits in parallel. Algebraic identities on XOR, two's complement negation, and bit shifts reduce problems that appear to require $O(n^2)$ or $O(n \cdot 2^n)$ work to linear time and constant auxiliary space.
+
+</div>
+
+## XOR Cancellation
 
 $$
 x \oplus x = 0, \qquad x \oplus 0 = x, \qquad x \oplus y = y \oplus x
 $$
 
-**Pairs cancel, singletons survive.** XORing a whole array leaves exactly the elements with odd multiplicity — [16.3](single-number.md) and [16.4](single-number-iii.md) are pure applications. XOR is also addition without carries, which makes it the "checksum" tool.
+Paired values cancel, and unpaired values survive. Applying XOR across an entire array retains the elements with odd multiplicity, as seen in [16.3](single-number.md) and [16.4](single-number-iii.md). Because XOR performs addition modulo 2 without carries, it also serves as a lightweight parity checksum.
 
-## The lowest-set-bit trick
+## Lowest-Set-Bit Identities
 
 ```
 n & (n - 1)   clears the lowest set bit   (used for popcount, [16.1])
 n & -n        isolates the lowest set bit  (used for the split in [16.4])
 ```
 
-`n & -n` (two's complement negation) is the "lowbit" — the standard way to pick *one* distinguishing bit. It's the tiny idiom that turns "I need to split the numbers by a bit where they differ" into one line.
+The expression `n & -n` (using two's complement negation) extracts the lowest set bit, often called the lowbit. This single operation isolates a bit position where two numbers differ, partitioning a dataset into two disjoint groups in one line of code.
 
-## The binary trie
+## The Binary Trie
 
-A trie with **two children per node** (bit 0 / bit 1) stores numbers by their binary representation. Walking it greedily — at each bit, take the *opposite* child if it exists — maximizes the XOR digit by digit: that's [16.5](maximum-xor-of-two-numbers.md), and it's the [Chapter 13](../ch13-tries/index.md) machinery with a 2-slot alphabet.
+A trie with two children per node (representing bit 0 and bit 1) stores integers by their binary representation from most significant bit to least significant bit. Traversing the trie greedily, selecting the opposite child whenever it exists, maximizes the resulting XOR value bit by bit. This technique underlies [16.5](maximum-xor-of-two-numbers.md) and adapts the trie structure from [Chapter 13](../ch13-tries/index.md) to a two-symbol alphabet.
 
-## Shift arithmetic
+## Shift Arithmetic
 
-- `x shl 1` = `2x`, `x ushr 1` = floor divide by 2 (unsigned, for bits).
-- `(1 shl k) - 1` = the number with the lowest k bits all set — [16.7](smallest-number-with-all-set-bits.md).
-- `x shl k` multiplies by $2^k$ — used to scale a bit-sum by subset counts in [16.6](sum-of-all-subset-xor-totals.md).
+- `x shl 1` computes `2x`, and `x ushr 1` performs unsigned floor division by 2.
+- `(1 shl k) - 1` produces a mask with the lowest $k$ bits set to 1, as used in [16.7](smallest-number-with-all-set-bits.md).
+- `x shl k` multiplies by $2^k$, which scales per-bit contributions by subset counts in [16.6](sum-of-all-subset-xor-totals.md).
 
-## The counting trick
+## Per-Bit Contribution Counting
 
-For "sum over all subsets of X" problems: each set bit of any element contributes to **exactly $2^{n-1}$** subset XOR totals (the bit is set or unset independently per element; fixing one element's contribution, the other $n-1$ elements' bits vary freely). So the answer is `OR of all elements << (n - 1)` — one pass, no enumeration.
+For problems that sum a bitwise function over all subsets of an $n$-element array, each bit position can be analyzed independently. If at least one element has a given bit set, that bit contributes to exactly $2^{n-1}$ subset XOR totals (fixing that element, the remaining $n-1$ elements vary freely). Consequently, the total sum equals `(OR of all elements) << (n - 1)`, computed in a single linear pass without enumerating subsets.
 
-## Complexity intuition
+## Complexity Analysis
 
-Bit operations are O(1) per bit and O(32) per number (fixed-width words). The identities collapse what look like $O(n \cdot 2^n)$ or $O(n^2)$ problems into $O(n)$. The interview tell: *"all numbers... pairs... XOR... bit"* in the problem statement → the identity toolbox, not loops.
+Bitwise operations execute in $O(1)$ time per machine word and $O(32)$ bit steps per 32-bit integer. These identities collapse problems with apparent $O(n \cdot 2^n)$ or $O(n^2)$ bounds into $O(n)$ algorithms. Problem statements referencing paired elements, XOR totals, or binary representations indicate that bitwise identities should be considered before general-purpose loops or hash tables.

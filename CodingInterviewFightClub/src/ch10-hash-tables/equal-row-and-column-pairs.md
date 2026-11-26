@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Count `(row, col)` pairs where the row's values equal the column's values.
+Given an $n \times n$ integer matrix `grid`, return the number of index pairs $(r, c)$ such that row $r$ and column $c$ are equal as ordered sequences of length $n$. Two sequences are equal if and only if they contain identical integers in the exact same order.
 
-- Constraints: n ≤ 200.
+- Constraints: $1 \le n \le 200$; $1 \le \text{grid}[i][j] \le 10^5$.
 
 ## Examples
 
@@ -16,9 +16,35 @@ Input:  grid = [[3,2,1],[1,7,6],[2,7,7]]   -> Output: 1   (row 0 == col 0)
 Input:  grid = [[3,1,2,2],[1,4,4,5],[2,4,2,2],[2,4,2,2]] -> Output: 3
 ```
 
-## Intuition — rows as list-keys in a map; count matching columns
+<figure>
+<img src="../figures/ch10_equal_row_and_column_pairs.svg" alt="Equal Row And Column Pairs diagram"/>
+</figure>
 
-A row is a sequence — use it as a **map key** ([10.12](rank-transform-of-an-array.md)/[10.17](group-shifted-strings.md) key-design). Count each row's occurrences; for each column, add the count of its row-key:
+## Intuition: Row Sequences as Hash Map Keys
+
+Comparing every row directly against every column element by element incurs $\Theta(n^3)$ time: there are $n^2$ candidate index pairs $(r, c)$, and verifying equality for each pair scans up to $n$ coordinates. This cubic baseline wastes work because each row vector and each column vector is re-read $n$ times across independent pair checks, discarding the fact that identical rows contribute identically to any matching column.
+
+Each row of the matrix is an ordered sequence of $n$ integers, which can serve directly as a composite key in a frequency map, following the key-design principles introduced in [10.12](rank-transform-of-an-array.md) and [10.17](group-shifted-strings.md). Let $R_r \in \mathbb{Z}^n$ denote row $r$ and $C_c \in \mathbb{Z}^n$ denote column $c$. Defining the row multiplicity function $\text{freq}(v) = |\{r \in [0, n) : R_r = v\}|$ establishes the counting identity
+
+$$
+|\{(r, c) : R_r = C_c\}| = \sum_{c=0}^{n-1} \text{freq}(C_c).
+$$
+
+Rather than comparing every row against every column element by element, the algorithm indexes all $n$ rows into a hash table mapping each distinct row sequence to its multiplicity. In a second pass, each of the $n$ columns is materialized as an ordered sequence and queried against the map; its lookup value contributes directly to the total pair count:
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Indexing all $n$ row vectors into a frequency hash map $M : \mathbb{Z}^n \to \mathbb{Z}_{\ge 0}$ decouples row multiplicity from column traversal. Each of the $n$ rows and $n$ columns is hashed once in $O(n)$ time, collapsing the $O(n^3)$ Cartesian comparison into $O(n^2)$ expected time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Key-type and serialization trap</span>
+
+Using primitive arrays (`IntArray` in Kotlin or `int[]` in Java) directly as hash map keys fails without raising an exception because JVM arrays inherit reference-identity `equals` and `hashCode` from `Object`, causing structurally identical sequences to miss on lookup. Likewise, concatenating integers into a string without delimiters causes collisions such as `[11, 1]` and `[1, 11]` both mapping to `"111"`. Keys must use value-equality sequence containers (`List<Int>`, `tuple`, `Vec<i32>`) or explicitly delimited encodings.
+
+</div>
 
 ```kotlin
 val rowCount = mutableMapOf<List<Int>, Int>()
@@ -32,13 +58,26 @@ for (c in 0 until n) {
 return count
 ```
 
-**Why `List<Int>` as the key?** Structural equality — `[3,2,1]` equals any list with the same elements. The [9.2](../ch09-strings/group-anagrams.md) frequency-list key idiom, applied to raw values.
+Selecting `List<Int>` as the map key type relies on structural equality and content-based hashing. Two `List<Int>` instances such as `[3, 2, 1]` produce identical hash codes and compare equal whenever their elements agree position by position. This mirrors the canonical frequency-list key pattern in [9.2](../ch09-strings/group-anagrams.md), applied here to raw integer rows without string serialization or delimiter escaping.
 
-## Approach 1 — Brute force triple loop (O(n³))
+The table below traces both passes on `grid = [[3,1,2,2],[1,4,4,5],[2,4,2,2],[2,4,2,2]]`:
 
-Compare each row to each column element-wise: correct, slow.
+| Phase | Index | Extracted sequence | Map update / lookup | Running `count` |
+|---|---|---|---|---|
+| Index rows | `r = 0` | `[3, 1, 2, 2]` | `rowCount[[3,1,2,2]] = 1` | `0` |
+| Index rows | `r = 1` | `[1, 4, 4, 5]` | `rowCount[[1,4,4,5]] = 1` | `0` |
+| Index rows | `r = 2` | `[2, 4, 2, 2]` | `rowCount[[2,4,2,2]] = 1` | `0` |
+| Index rows | `r = 3` | `[2, 4, 2, 2]` | `rowCount[[2,4,2,2]] = 2` | `0` |
+| Query cols | `c = 0` | `[3, 1, 2, 2]` | Lookup returns `1` | `1` |
+| Query cols | `c = 1` | `[1, 4, 4, 4]` | Lookup returns `0` | `1` |
+| Query cols | `c = 2` | `[2, 4, 2, 2]` | Lookup returns `2` | `3` |
+| Query cols | `c = 3` | `[2, 5, 2, 2]` | Lookup returns `0` | `3` |
 
-## Approach 2 — Row-vector keys (the repo's version, optimal)
+## Approach 1: Brute-Force Triple Loop ($O(n^3)$)
+
+A direct baseline iterates over all $n$ rows and all $n$ columns, scanning all $n$ positions for each $(r, c)$ pair to verify element-wise equality. Although this requires $O(1)$ auxiliary space and is straightforward to implement, the three nested loops incur $O(n^3)$ time complexity, performing redundant element comparisons whenever rows or columns share prefixes or repeat identically.
+
+## Approach 2: Row-Vector Frequency Map (Optimal)
 
 ```kotlin
 class EqualRowAndColumnPairs {
@@ -156,14 +195,14 @@ impl Solution {
         let mut count = 0;
         for c in 0..n {
             let col: Vec<i32> = (0..n).map(|r| grid[r][c]).collect();
-            count += rows.get(&col).copied().unwrap_or(0);
+            count += rows.get(&col).map_or(0, |&v| v);
         }
         count
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `grid = [[3,1,2,2],[1,4,4,5],[2,4,2,2],[2,4,2,2]]`.
 
@@ -174,23 +213,24 @@ columns: [3,1,2,2] -> 1.  [1,4,4,4] -> 0.  [2,4,2,2] -> 2.  [2,5,2,2] -> 0.
 count = 1 + 0 + 2 + 0 = 3 ✓
 ```
 
-The duplicate row `[2,4,2,2]` appears twice — its map count (2) makes both its column matches count, hence 3 total. The `List` key's structural equality is the whole mechanism: no string encoding needed.
+The row sequence `[2, 4, 2, 2]` occurs at both row 2 and row 3, so the frequency map records a multiplicity of 2 for that key. When column 2 (`[2, 4, 2, 2]`) is queried, the lookup contributes 2 to the running total, accounting for both `(2, 2)` and `(3, 2)` in a single table lookup, which combines with the match for `(0, 0)` to yield 3. Because the `List` key defines structural equality directly over its integer elements, no custom string encoding or delimiter scheme is required.
 
 ## Complexity
 
-**Time.** Rows + columns:
+**Time.** Constructing and hashing $n$ row sequences of length $n$ takes $O(n^2)$ expected time, and constructing and querying $n$ column sequences of length $n$ also takes $O(n^2)$ expected time (note that the C++ implementation uses `std::map`, which incurs an additional $\log n$ comparison factor for $O(n^2 \log n)$ worst-case time):
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** The row map:
+**Space.** Storing up to $n$ distinct row sequences of length $n$ in the hash table requires quadratic space:
 
 $$
 S(n) = O(n^2)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Group Anagrams** ([9.2](../ch09-strings/group-anagrams.md)) — the same sequence-key grouping.
-- **Interview follow-up:** "Why is `List<Int>` a safe key?" Lists have structural equality/hashCode in Kotlin/Java/Python (tuples) — unlike arrays, which compare by identity. The key choice is the correctness: `IntArray` as a key would silently never match.
+**Group Anagrams** ([9.2](../ch09-strings/group-anagrams.md)) uses the same sequence-key grouping mechanism to partition inputs by canonical vector representation.
+
+**Key-type safety (interview follow-up).** An interviewer may ask why `List<Int>` (or `tuple` in Python, `Vec<i32>` in Rust) is a valid hash-map key whereas `IntArray` (or `int[]` in Java) is defective. In Kotlin and Java, `List` implementations override `equals` and `hashCode` to inspect element contents structurally, whereas primitive arrays inherit reference-identity semantics from `Object`. Using `IntArray` directly as a key causes two distinct array instances with identical elements to hash to different buckets and compare unequal, causing every column lookup to miss without raising a runtime error.

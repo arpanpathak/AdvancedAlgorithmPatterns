@@ -7,7 +7,7 @@
 
 Given a string `s`, return the length of the **longest substring without repeating characters**.
 
-- Constraints: $0 \le n \le 5 \times 10^4$; printable ASCII.
+- Constraints: $0 \le n \le 5 \times 10^4$; printable ASCII characters.
 
 ## Examples
 
@@ -17,9 +17,19 @@ Input:  s = "bbbbb"      -> Output: 1   ("b")
 Input:  s = "pwwkew"     -> Output: 3   ("wke")
 ```
 
-## Intuition — a repeat *teleports* the window start
+<figure>
+<img src="../figures/ch15_longest_substring_without_repeating_characters.svg" alt="Longest Substring Without Repeating Characters diagram"/>
+</figure>
 
-Two pointers bound the current no-repeat window `[left, right]`. As `right` advances, the only thing that can invalidate the window is a character already inside it. The clever part: **we don't shrink one step at a time — we jump `left` directly past the previous occurrence.**
+## Intuition: Jumping the Left Boundary Past a Duplicate
+
+### Why the Baseline Fails
+
+An exhaustive scan tests every substring `s[l..r]` for duplicate characters. Even with a rolling hash set that restarts from each left endpoint `l`, the inner loop re-reads overlapping characters across consecutive starting positions. On a string of $n$ distinct characters, the baseline inspects $\frac{n(n + 1)}{2}$ positions, yielding $O(n^2)$ time because it discards the fact that the substring `s[l + 1..r - 1]` is already duplicate-free.
+
+### The Structural Invariant
+
+Two indices delimit the active duplicate-free window `[left, right]`. Whenever `s[right]` already lies inside `[left, right - 1]` at position $p$, every substring starting at or before $p$ and ending at `right` contains two copies of `s[right]` and is therefore invalid. Consequently, no valid window ending at `right` can begin before $p + 1$, so the algorithm **advances `left` directly past the previous occurrence of `s[right]`**:
 
 ```
 lastIndex[c] = the most recent position of c (else -1)
@@ -29,17 +39,42 @@ for right in s.indices:
     lastIndex[s[right]] = right                 # remember for the future
 ```
 
-**Why `max` on the left update?** The stored `lastIndex` may point *behind* the current window (that occurrence already left). `max(left, last+1)` prevents the window from ever expanding backward — the "teleport" only moves forward.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why the jump instead of a while-loop?** The condition "no repeats" is fully determined by the last occurrence — no other state matters. So the shrink is a single `max` instead of a loop. This is the fastest variant of the shrink-until-valid template ([15.0](pattern-primer.md)): the invalidator is *local*, so the fix is direct.
+The uniqueness invariant depends exclusively on the most recent index of the incoming character `s[right]`. Recording `lastIndex[c]` turns multi-step left contraction into a single $O(1)$ jump `left = max(left, lastIndex[c] + 1)`, eliminating the inner `while` loop entirely.
 
-**The `IntArray(256)`** — one slot per ASCII value (the repo uses `s[i].code` as the index). For lowercase-only, `int[26]` with `c - 'a'` works; the 256-array handles any ASCII without a map.
+</div>
 
-## Approach 1 — Brute force all substrings (O(n^3))
+<div class="callout warn">
+<span class="label">Watch out</span>
 
-Check every substring for repeats: the "why we need windows" baseline.
+Omitting the `max` guard fails on strings such as `s = "abba"`. At index 2 (`'b'`), `left` jumps to `2`. At index 3 (`'a'`), `lastIndex['a'] = 0` is a stale entry outside `[2, 3]`. Assigning `left = lastIndex['a'] + 1 = 1` without `max` would move `left` backward and re-admit the duplicate `'b'`s. Taking `max(left, lastIndex[c] + 1)` guarantees strict monotonicity of `left`.
 
-## Approach 2 — Last-index jump (the repo's version, optimal)
+</div>
+
+### Intermediate State Progression (`s = "pwwkew"`)
+
+| Step (`i`) | `s[i]` | Previous `lastIndex[s[i]]` | Updated `windowStart` | Active Window `[start..i]` | Length | `max` |
+|------------|--------|----------------------------|-----------------------|----------------------------|--------|-------|
+| 0 | `'p'` | `-1` | `max(0, 0) = 0` | `"p"` | 1 | 1 |
+| 1 | `'w'` | `-1` | `max(0, 0) = 0` | `"pw"` | 2 | 2 |
+| 2 | `'w'` | `1` (in window) | `max(0, 2) = 2` | `"w"` | 1 | 2 |
+| 3 | `'k'` | `-1` | `max(2, 0) = 2` | `"wk"` | 2 | 2 |
+| 4 | `'e'` | `-1` | `max(2, 0) = 2` | `"wke"` | 3 | 3 |
+| 5 | `'w'` | `2` (in window) | `max(2, 3) = 3` | `"kew"` | 3 | 3 |
+
+<figure>
+<img src="../figures/ch15_longest_substring_without_repeating_characters_trace.svg" alt="Longest Substring Without Repeating Characters last-index jump trace"/>
+</figure>
+
+**Direct-addressed ASCII table (`IntArray(256)`):** Allocating 256 integer slots indexed by `s[i].code` provides $O(1)$ lookup without hashing overhead for any ASCII input. For lowercase English letters alone, a 26-element array indexed by `c - 'a'` suffices.
+
+## Approach 1: Exhaustive Substring Inspection ($O(n^3)$)
+
+Enumerating every substring and scanning each for duplicate characters establishes correctness in $O(n^3)$ time (or $O(n^2)$ with a rolling hash set), motivating the linear sliding-window optimization.
+
+## Approach 2: Last-Index Jump Window (Optimal)
 
 ```kotlin
 class LongestSubstringWithoutRepeatingCharacter {
@@ -138,17 +173,17 @@ impl Solution {
 
         for (i, b) in s.bytes().enumerate() {
             if let Some(&prev) = last_index.get(&b) {
-                start = start.max(prev + 1);        // jump past the repeat
+                start = start.max(prev + 1);
             }
             best = best.max(i - start + 1);
-            last_index.insert(b, i);                // remember for the future
+            last_index.insert(b, i);
         }
         best as i32
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "pwwkew"`.
 
@@ -165,25 +200,25 @@ i=5 'w': last['w']=2 -> start = max(2, 3) = 3.  max = max(3, 3) = 3.
 Output: 3 ✓   ("wke")
 ```
 
-The teleport at i=5 is the whole trick: `'w'` last appeared at index 2, so the window start jumps from 2 to 3 — past the duplicate — in one `max` instead of a shrink loop. The window `[3,5] = "wke"` is valid and length 3.
+At `i = 5`, `'w'` was last seen at index 2, so `start` advances directly from 2 to 3 in a single `max` evaluation. The resulting window `[3, 5] = "wke"` contains all distinct characters and has length 3.
 
 ## Complexity
 
-**Time.** One pass, O(1) per character:
+**Time.** One linear pass with $O(1)$ work per character:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The last-index array/map (bounded):
+**Space.** Bounded by the alphabet size $|\Sigma|$ (256 for ASCII):
 
 $$
 S(n) = O(|\Sigma|) \subseteq O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Longest Substring With At Most K Distinct Characters** — the same window with a *count* of distinct characters instead of last-index jumps; the shrink becomes a while-loop.
-- **Contains Duplicate II** ([10.2](../ch10-hash-tables/contains-duplicate-ii.md)) — the same last-index map, asked as a boolean instead of a window length.
-- **Minimum Window Substring** ([15.2](minimum-window-substring.md)) — the "coverage" version of the same two-pointer idea.
-- **Interview follow-up:** "Why does the teleport not skip valid windows?" The jump moves `left` to just past the *previous* occurrence of the repeated character — any window that stayed behind would still contain that duplicate, so it was invalid anyway. Jumping to the first *valid* start is exact, not approximate.
+- **Longest Substring With At Most K Distinct Characters:** replaces the last-index map with a frequency map and a `while` contraction loop.
+- **Contains Duplicate II** ([10.2](../ch10-hash-tables/contains-duplicate-ii.md)): uses the same last-index map to answer a boolean proximity query instead of maximizing window length.
+- **Minimum Window Substring** ([15.2](minimum-window-substring.md)): extends the two-pointer window to cover a target multiset of characters.
+- **Correctness of the jump:** Advancing `left` to `lastIndex[c] + 1` skips no valid windows ending at `right`, because every starting index at or before `lastIndex[c]` includes both occurrences of `c` and is therefore invalid.

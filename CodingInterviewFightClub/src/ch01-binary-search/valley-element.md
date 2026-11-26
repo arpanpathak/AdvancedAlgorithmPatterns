@@ -1,16 +1,16 @@
 # 1.20 Valley Element
 
 > **Source:** [`src/main/kotlin/binarysearch/ValleyElement.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/binarysearch/ValleyElement.kt)
-> **Pattern:** monotone slope descent (mirror) · **Variant page**
+> **Pattern:** monotone slope descent (mirror of peak finding) · **Variant page**
 
 ## The Problem
 
-A **valley** (local minimum) in an array is an element strictly smaller than both its neighbors, with the boundaries treated as $+\infty$ (`Int.MAX_VALUE`). The repository ships **two** variants:
+A **valley** (local minimum) in an array is an element strictly smaller than both of its immediate neighbors, where out-of-bounds boundaries are treated as $+\infty$ (`Int.MAX_VALUE`). The repository provides two implementations:
 
-- `findValleyElementBinary` — returns the *value* of any valley,
-- `findValley` — returns the *value* of any valley with a slightly different branch ordering.
+- `findValleyElementBinary`: returns the value of any valley element using an exclusive upper bound.
+- `findValley`: returns the value of any valley element using an inclusive upper bound and non-strict neighbor checks.
 
-Return the value of **any** valley, or `null`/`-1` for an empty array.
+Return the value of **any** valley element, or `null` / `-1` if the array is empty.
 
 ## Examples
 
@@ -20,18 +20,41 @@ Input:  nums = [5, 4, 3, 2, 1]      -> Output: 1   (monotone decreasing; last el
 Input:  nums = [1, 2, 3, 4, 5]      -> Output: 1   (monotone increasing; first element is a valley: left neighbor = +∞)
 ```
 
-## Intuition — mirror of the peak
+<figure>
+<img src="../figures/ch01_valley_element.svg" alt="Valley Element diagram"/>
+</figure>
 
-[1.6](find-peak-element.md) climbs toward a peak; this problem descends toward a valley. The slope test is flipped:
+## Intuition: Mirror of Peak Finding
 
-- `nums[mid] > nums[mid + 1]` — the array is *falling* at `mid` → a valley exists strictly to the **right** → `left = mid + 1`.
-- otherwise (`nums[mid] < nums[mid + 1]`) — rising at `mid` → a valley exists at `mid` or to its **left** → `right = mid`.
+A linear scan examines every index $i \in [0, n - 1]$ against its two neighbors in $O(n)$ time, ignoring the discrete topology enforced by the $+\infty$ boundary sentinels.
 
-The correctness argument is the mirror of the peak argument: a falling prefix either reaches the last element (a valley because its right neighbor is $+\infty$) or turns upward (the turn is a valley). One of those must happen, so the right half provably contains a valley.
+Whereas [1.6](find-peak-element.md) ascends toward a local maximum, valley finding descends toward a local minimum by inverting the slope comparison. At any candidate index `mid`, comparing `nums[mid]` with its right neighbor `nums[mid + 1]` resolves the direction of descent:
 
-The boundary-safe version reads both neighbors with `Int.MAX_VALUE` sentinels and can early-return on a direct hit — exactly the pattern of [1.7](find-peak-element-safe.md).
+- If `nums[mid] > nums[mid + 1]`, the sequence is strictly decreasing at `mid`. Continuing rightward, the values either drop all the way to index $n - 1$ (which is a valley because its right boundary sentinel is $+\infty$) or turn upward at some earlier index (which is a valley). Thus, at least one valley is guaranteed to exist in `[mid + 1, right)`, allowing the entire prefix `[left, mid]` to be discarded (`left = mid + 1`).
+- Otherwise (`nums[mid] <= nums[mid + 1]`), the sequence does not descend to the right. Walking leftward from `mid` must likewise encounter a turning point or reach index `0` (where the left sentinel is $+\infty$), guaranteeing a valley in `[left, mid]` (`right = mid`).
 
-## Approach — valley-descent binary search
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+The boundary sentinels <code>nums[-1] = +infinity</code> and <code>nums[n] = +infinity</code> ensure that every finite non-empty array contains at least one local minimum. Always stepping toward the strictly smaller neighbor preserves the invariant that a valley exists inside the active half-open interval <code>[left, right)</code> while halving its width at every iteration.
+
+</div>
+
+Reading both neighbors with `Int.MAX_VALUE` sentinels enables an early return whenever `mid` is already a valley, matching the boundary-safe formulation in [1.7](find-peak-element-safe.md). The state progression table below traces `findValleyElementBinary` on a monotone decreasing array `nums = [5, 4, 3, 2, 1]`:
+
+| Step | `left` | `right` | `mid` | `leftNeighbor` | `nums[mid]` | `rightNeighbor` | Decision |
+|---|---|---|---|---|---|---|---|
+| 1 | `0` | `5` | `2` | `4` | `3` | `2` | `3 > 2` (descending right) -> `left = 3` |
+| 2 | `3` | `5` | `4` | `2` | `1` | `+inf` | `1 < 2` and `1 < +inf` -> return `1` |
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Guard against empty input arrays before initializing the interval. When an input contains adjacent equal values (a flat plateau), strict inequality (<code>nums[mid] &lt; leftNeighbor &amp;&amp; nums[mid] &lt; rightNeighbor</code>) cannot certify an interior plateau element as a strict valley, whereas non-strict inequality (as in <code>findValley</code>) accepts weak local minima.
+
+</div>
+
+## Approach: Valley-Descent Binary Search
 
 ```kotlin
 /**
@@ -168,8 +191,8 @@ impl Solution {
         let (mut left, mut right) = (0usize, nums.len());
         while left < right {
             let mid = left + (right - left) / 2;
-            let left_neighbor  = if mid > 0 { nums[mid - 1] } else { i32::MAX };
-            let right_neighbor = if mid + 1 < nums.len() { nums[mid + 1] } else { i32::MAX };
+            let left_neighbor = nums.get(mid.wrapping_sub(1)).map_or(i32::MAX, |&v| v);
+            let right_neighbor = nums.get(mid + 1).map_or(i32::MAX, |&v| v);
             if nums[mid] < left_neighbor && nums[mid] < right_neighbor {
                 return nums[mid];
             }
@@ -184,7 +207,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [5, 3, 1, 2, 4]`
 
@@ -193,7 +216,7 @@ left=0  right=5  mid=2  nums[2]=1, L=3, R=2
   1 < 3 && 1 < 2? YES -> return 1 ✓
 ```
 
-**Input:** `nums = [5, 4, 3, 2, 1]` (monotone decreasing — valley at the end)
+**Input:** `nums = [5, 4, 3, 2, 1]` (monotone decreasing: valley at the end)
 
 ```
 left=0  right=5  mid=2  nums[2]=3, L=4, R=2
@@ -202,7 +225,7 @@ left=3  right=5  mid=4  nums[4]=1, L=2, R=+inf
   1 < 2 && 1 < +inf? YES -> return 1 ✓   (the right sentinel certifies the last element)
 ```
 
-**Input:** `nums = [1, 2, 3, 4, 5]` (monotone increasing — valley at the start)
+**Input:** `nums = [1, 2, 3, 4, 5]` (monotone increasing: valley at the start)
 
 ```
 left=0  right=5  mid=2  nums[2]=3, L=2, R=4
@@ -215,12 +238,12 @@ left=0  right=1  mid=0  nums[0]=1, L=+inf, R=2
 
 ## Complexity
 
-**Time.** $O(\log n)$ — the sentinel reads keep every step at constant work.
+**Time.** $O(\log n)$, since each iteration halves the search interval and performs $O(1)$ sentinel neighbor reads.
 
 **Space.** $O(1)$.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **[1.6](find-peak-element.md) / [1.7](find-peak-element-safe.md)** — the peak twin; flip every comparison and swap `MIN`/`MAX` sentinels to get this page.
-- **Find the maximum of a bitonic array** — same structure, "climb the slope" the other way.
-- **Interview follow-up:** "What if the array has a plateau of equal values?" The `<`/`>` comparisons break (a flat run is neither rising nor falling). With `<=` and `>=` the algorithm still returns *some* valley of the flattened array, but the guarantee weakens — another reason the boundary-safe style with explicit neighbor checks is preferred when inputs are messy.
+- **[1.6](find-peak-element.md) and [1.7](find-peak-element-safe.md):** symmetric peak-finding formulations obtained by reversing the inequality directions and swapping `MIN`/`MAX` sentinels.
+- **Maximum of a bitonic array:** applies the same slope-based binary search in the ascending direction.
+- **Follow-up question:** "How does the algorithm behave if the array contains a plateau of equal adjacent values?" Strict `<` and `>` comparisons cannot determine a descent direction across a flat segment. Using non-strict `<=` and `>=` comparisons (as in `findValley`) still returns a weak local minimum, though a strict local minimum may not exist on inputs containing plateaus.

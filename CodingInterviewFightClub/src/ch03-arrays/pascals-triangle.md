@@ -1,13 +1,13 @@
 # 3.19 Pascal's Triangle
 
 > **Source:** [`src/main/kotlin/math/dp/PascalsTriangle.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/math/dp/PascalsTriangle.kt)
-> **Pattern:** build rows from the previous · **Core page**
+> **Pattern:** row-by-row recurrence · **Core page**
 
 ## The Problem
 
-The first `numRows` rows of Pascal's triangle (each cell = sum of the two above).
+Given an integer `numRows`, generate the first `numRows` rows of Pascal's triangle, where each interior entry equals the sum of the two entries directly above it.
 
-- Constraints: $1 \le numRows \le 30$.
+- Constraints: $1 \le \text{numRows} \le 30$.
 
 ## Examples
 
@@ -16,9 +16,47 @@ Input:  numRows = 5
 Output: [[1],[1,1],[1,2,1],[1,3,3,1],[1,4,6,4,1]]
 ```
 
-## Intuition — a row's interior is the previous row's adjacent sums
+<figure>
+<img src="../figures/ch03_pascals_triangle.svg" alt="Pascal's Triangle diagram"/>
+</figure>
 
-Each row is 1 at both ends; cell `j` = `row[i-1][j-1] + row[i-1][j]`. Pre-fill every row with 1s, then fix the interior:
+## Intuition: Pre-Filling Edges and Computing Interior Entries
+
+Each entry at row $i$ and column $j$ (with $0$-based indexing, $0 \le j \le i$) equals the binomial coefficient $\binom{i}{j}$. A baseline approach that evaluates each entry independently from the factorial formula $\frac{i!}{j!(i - j)!}$ performs $O(i)$ multiplications per entry (leading to $O(n^3)$ total work) and overflows 64-bit integers as early as $i = 21$, well below the constraint $\text{numRows} \le 30$.
+
+Pascal's identity eliminates both redundant work and factorial overflow by expressing each interior entry as the sum of the two entries directly above it in row $i - 1$:
+
+$$
+\binom{i}{j} = \binom{i - 1}{j - 1} + \binom{i - 1}{j}, \qquad 1 \le j \le i - 1,
+$$
+
+with boundary values $\binom{i}{0} = \binom{i}{i} = 1$ for every row $i \ge 0$. Because every row $i$ contains $i + 1$ entries whose first and last elements are `1`, pre-filling each row with `1` establishes both boundaries upfront. Rows `0` (`[1]`) and `1` (`[1, 1]`) have no interior indices at all and are already complete upon initialization. Starting at `i = 2`, the inner loop iterates strictly over the interior indices `1 until i`, where both `j - 1 >= 0` and `j <= i - 1` are guaranteed to be valid indices in `result[i - 1]`.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Pre-initializing row <code>i</code> to <code>i + 1</code> ones fixes both boundary columns (<code>j = 0</code> and <code>j = i</code>) in advance, making the inner recurrence <code>result[i][j] = result[i - 1][j - 1] + result[i - 1][j]</code> branch-free over the interior range <code>1 &lt;= j &lt;= i - 1</code>.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+When <code>numRows</code> is <code>1</code> or <code>2</code>, the outer loop range <code>2 until numRows</code> is empty and returns <code>[[1]]</code> or <code>[[1], [1, 1]]</code> without indexing <code>result[i - 1]</code>. At the upper constraint <code>numRows = 30</code>, the largest entry is $\binom{29}{14} = 77{,}558{,}760$, which fits comfortably inside a 32-bit signed integer (maximum $2{,}147{,}483{,}647$) without overflow.
+
+</div>
+
+The table below traces the row-by-row construction for `numRows = 5`:
+
+| Row `i` | Pre-filled Row | Interior Updates `(j: parent sum)` | Final Row `result[i]` |
+| :---: | :--- | :--- | :--- |
+| `0` | `[1]` | none | `[1]` |
+| `1` | `[1, 1]` | none | `[1, 1]` |
+| `2` | `[1, 1, 1]` | `j=1: 1 + 1 = 2` | `[1, 2, 1]` |
+| `3` | `[1, 1, 1, 1]` | `j=1: 1 + 2 = 3`, `j=2: 2 + 1 = 3` | `[1, 3, 3, 1]` |
+| `4` | `[1, 1, 1, 1, 1]` | `j=1: 1 + 3 = 4`, `j=2: 3 + 3 = 6`, `j=3: 3 + 1 = 4` | `[1, 4, 6, 4, 1]` |
+
+Pre-filling every row with `1` yields a compact nested loop over interior coordinates:
 
 ```kotlin
 val result = MutableList(numRows) { MutableList(it + 1) { 1 } }
@@ -31,15 +69,15 @@ for (i in 2 until numRows) {
 return result
 ```
 
-**Why pre-fill with 1s?** The triangle's edges are all 1 — `MutableList(it + 1) { 1 }` builds each row pre-loaded, so only the interior needs computing. Zero edge-handling branches.
+**Why pre-fill with 1s:** Both boundary columns of the triangle are always `1`. Initializing each row with `1` eliminates boundary conditionals inside the inner loop.
 
-**Why `j in 1 until i`?** The interior spans columns 1..i-1 (row i has i+1 cells; the 0 and i are the already-set edges). The recurrence's `j-1`/`j` reads are in-bounds by construction.
+**Why the inner loop runs over `1 until i`:** Row `i` has `i + 1` entries indexed from `0` to `i`. Indices `0` and `i` are boundary entries already initialized to `1`, so the interior spans `1` through `i - 1`, ensuring that both `j - 1` and `j` remain valid indices in row `i - 1`.
 
-## Approach 1 — Build from the previous row explicitly
+## Approach 1: Incremental Boundary Insertion
 
-Push 1s as you go: same idea, more bookkeeping.
+Appending a leading `1`, computing interior sums from the previous row, and appending a trailing `1` achieves the same asymptotic complexity with slightly more index management.
 
-## Approach 2 — Pre-fill + fix interior (the repo's version, optimal)
+## Approach 2: Pre-Fill and Compute Interior (Optimal)
 
 ```kotlin
 class PascalsTriangle {
@@ -133,7 +171,7 @@ impl Solution {
         let mut result: Vec<Vec<i32>> = Vec::with_capacity(n);
 
         for i in 0..n {
-            let mut row = vec![1; i + 1];           // edges are 1
+            let mut row = vec![1; i + 1];
             for j in 1..i {
                 row[j] = result[i - 1][j - 1] + result[i - 1][j];
             }
@@ -144,7 +182,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `numRows = 5`.
 
@@ -158,23 +196,23 @@ i=4: j=1: 2.  j=2: 3+3=6.  j=3: 3+1=4.  row: [1,4,6,4,1]
 Output: [[1],[1,1],[1,2,1],[1,3,3,1],[1,4,6,4,1]] ✓
 ```
 
-The pre-fill does the edge work: only 6 interior cells get computed across all rows. The recurrence `row[i][j] = row[i-1][j-1] + row[i-1][j]` is the identity "each cell is the sum of the two above" in one line — the [2.0](../ch02-dynamic-programming/pattern-primer.md) DP table in miniature (the triangle IS a DP table).
+Pre-filling handles all boundary entries, leaving only six interior entries to be computed across all five rows. The recurrence `row[i][j] = row[i - 1][j - 1] + row[i - 1][j]` directly mirrors the tabular dynamic programming formulation in [Section 2.0](../ch02-dynamic-programming/pattern-primer.md).
 
 ## Complexity
 
-**Time.** Total cells:
+**Time.** The triangle contains $\frac{n(n + 1)}{2}$ entries, each computed in $O(1)$ time:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** The triangle itself:
+**Space.** Storing the full triangle requires quadratic space:
 
 $$
 S(n) = O(n^2)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Pascal's Triangle II** (`math/dp/PascalsTriangle_II.kt`) — one row only: rolling the recurrence over a single array.
-- **Interview follow-up:** "Why pre-fill with 1s instead of pushing edges in the loop?" The triangle's edges are always 1 — pre-filling makes the interior loop branch-free. The only cells needing arithmetic are the interior, and their indices (`1 until i`) match exactly the cells the recurrence can compute safely.
+- **Pascal's Triangle II** (`math/dp/PascalsTriangle_II.kt`): Returns a single row by updating one $O(n)$ array in place from right to left.
+- **Interview follow-up:** "Why pre-fill each row with 1s instead of inserting boundary elements inside the loop?" Because every boundary entry equals `1`, pre-filling makes the inner loop branch-free. The loop bounds `1 until i` correspond directly to the interior indices where both parent entries exist.

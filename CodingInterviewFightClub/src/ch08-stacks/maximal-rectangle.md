@@ -1,13 +1,13 @@
 # 8.21 Maximal Rectangle
 
-> **Source**: [`src/main/kotlin/grid/histogram/MaximalRectangle.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/grid/histogram/MaximalRectangle.kt)
-> **Pattern**: histogram stack per row · **Core page**
+> **Source:** [`src/main/kotlin/grid/histogram/MaximalRectangle.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/grid/histogram/MaximalRectangle.kt)
+> **Pattern:** Row-wise histogram reduction with a monotonic stack · **Core page**
 
 ## The Problem
 
-The largest all-1s rectangle in a binary matrix.
+Given an $m \times n$ binary matrix filled with `'0'` and `'1'`, return the area of the largest rectangle containing exclusively `'1'`s.
 
-- Constraints: m, n ≤ 200.
+- Constraints: $1 \le m, n \le 200$.
 
 ## Examples
 
@@ -16,9 +16,15 @@ Input:  [["1","0","1","0","0"],["1","0","1","1","1"],["1","1","1","1","1"],["1",
 Output: 6
 ```
 
-## Intuition — build a histogram per row; run [8.5](largest-rectangle-in-histogram.md)
+<figure>
+<img src="../figures/ch08_maximal_rectangle.svg" alt="Maximal Rectangle diagram"/>
+</figure>
 
-`heights[j]` = consecutive 1s ending at this row in column j. Each row's histogram feeds the [8.5](largest-rectangle-in-histogram.md) stack algorithm; the max over rows is the answer:
+## Intuition: Build a Row Histogram and Invoke Largest Rectangle In Histogram
+
+Enumerating every submatrix `(top, bottom, left, right)` requires $O(m^2 n^2)$ candidate rectangles, and verifying each takes up to $O(mn)$ time ($O(m^3 n^3)$ naively, or $O(m^2 n^2)$ with 2-D prefix sums), which exceeds limits at $m = n = 200$.
+
+Every valid all-`'1'` rectangle in the binary matrix has a unique bottom row $r$. If we collapse rows `0..r` into a 1-D array `heights[0..cols-1]`, where `heights[c]` counts the consecutive `'1'` cells extending upward from `(r, c)`, then every all-`'1'` rectangle whose base lies on row $r$ corresponds one-to-one with a rectangle contained inside that 1-D histogram. Updating `heights` incrementally from row $r - 1$ to row $r$ takes $O(n)$ time, and invoking the monotonic-stack histogram solver from [8.5](largest-rectangle-in-histogram.md) finds the optimal area anchored at row $r$ in $O(n)$ time:
 
 ```kotlin
 val heights = IntArray(cols)
@@ -31,13 +37,36 @@ for (r in 0 until rows) {
 }
 ```
 
-**Why the histogram?** A rectangle's bottom row defines its base; the consecutive-1 heights above encode every possible rectangle ending at that row. Each row's stack pass finds the max for that bottom — [8.5](largest-rectangle-in-histogram.md) as a subroutine.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Brute force all rectangles (O(m²n²))
+Viewing each row $r$ as the floor of a 1-D histogram of upward `'1'` streaks reduces a 2-D geometric search into $m$ independent instances of Largest Rectangle in Histogram ([8.5](largest-rectangle-in-histogram.md)), achieving $O(mn)$ total time and $O(n)$ auxiliary space.
 
-Expand every (top, bottom, left, right): correct, slow.
+</div>
 
-## Approach 2 — Row histograms + stack (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Whenever `matrix[r][c] == '0'`, `heights[c]` must reset immediately to `0` rather than retaining the previous row's count, because a `'0'` breaks vertical continuity for any rectangle resting on row $r$. Inside `largestRectangleArea`, the virtual trailing sentinel `0` at `i == heights.size` is still mandatory to flush bars that extend to the rightmost column.
+
+</div>
+
+Tracing the example 4 x 5 matrix row by row shows how `heights` evolves and where the maximal area `6` emerges:
+
+| Row `r` | Matrix Row | Updated `heights` | Histogram Max Area | Running `maxArea` |
+|---|---|---|---|---|
+| 0 | `1 0 1 0 0` | `[1, 0, 1, 0, 0]` | `1` | `1` |
+| 1 | `1 0 1 1 1` | `[2, 0, 2, 1, 1]` | `3` (cols 2..4, h=1) | `3` |
+| 2 | `1 1 1 1 1` | `[3, 1, 3, 2, 2]` | `6` (cols 2..4, h=2) | `6` |
+| 3 | `1 0 0 1 0` | `[4, 0, 0, 3, 0]` | `4` (col 0, h=4) | `6` |
+
+Because every row update and monotonic-stack pass runs in $O(n)$ time, the complete 2-D reduction finishes in $O(mn)$ time.
+
+## Approach 1: Enumerate All Candidate Rectangles ($O(m^2 n^2)$)
+
+Enumerating every `(top, bottom, left, right)` submatrix and checking whether all enclosed cells equal `'1'` is correct but requires polynomial time unsuitable for $m, n = 200$.
+
+## Approach 2: Row Histograms with Monotonic Stack (Optimal)
 
 ```kotlin
 class MaximalRectangle {
@@ -207,32 +236,31 @@ impl Solution {
     /// @param matrix binary matrix
     /// @return       max all-1s rectangle area
     pub fn maximal_rectangle(matrix: Vec<Vec<char>>) -> i32 {
-        fn largest_rectangle_area(heights: &Vec<i32>) -> i32 {
+        fn largest_rectangle_area(heights: &[i32]) -> i32 {
             let mut stack: Vec<usize> = Vec::new();
             let mut best = 0;
 
             for i in 0..=heights.len() {
-                let h = if i == heights.len() { 0 } else { heights[i] };
-
-                while let Some(&top) = stack.last() {
-                    if heights[top] <= h { break; }
-                    let height = heights[stack.pop().unwrap()];
-                    let width = if stack.is_empty() { i as i32 } else { i as i32 - stack[stack.len() - 1] as i32 - 1 };
-                    best = best.max(height * width);
+                let curr = heights.get(i).map_or(0, |&v| v);
+                while stack.last().is_some_and(|&top| heights[top] > curr) {
+                    let Some(top) = stack.pop() else { break };
+                    let width = stack.last().map_or(i, |&prev| i - prev - 1);
+                    best = best.max(heights[top] * width as i32);
                 }
                 stack.push(i);
             }
             best
         }
 
-        if matrix.is_empty() { return 0; }
-
-        let mut heights = vec![0; matrix[0].len()];
+        let Some(first_row) = matrix.first() else {
+            return 0;
+        };
+        let mut heights = vec![0; first_row.len()];
         let mut best = 0;
 
         for row in &matrix {
-            for (c, &cell) in row.iter().enumerate() {
-                heights[c] = if cell == '1' { heights[c] + 1 } else { 0 };
+            for (h, &cell) in heights.iter_mut().zip(row.iter()) {
+                *h = if cell == '1' { *h + 1 } else { 0 };
             }
             best = best.max(largest_rectangle_area(&heights));
         }
@@ -241,9 +269,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example.
+**Input:** the example matrix.
 
 ```
 row 0: heights [1,0,1,0,0].  max area 1.
@@ -258,19 +286,19 @@ Output: 6 ✓
 
 ## Complexity
 
-**Time.** Rows × stack pass:
+**Time.** Each of the $m$ rows updates $n$ column heights and runs an $O(n)$ monotonic stack pass:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** The heights + stack:
+**Space.** Auxiliary storage consists of the `heights` array and the monotonic stack, each of size $O(n)$:
 
 $$
 S(m, n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Largest Rectangle In Histogram** ([8.5](largest-rectangle-in-histogram.md)) — the subroutine this page reuses.
-- **Interview follow-up:** "Why does the histogram reset on 0?" A 0 breaks the column's consecutive-1 run — the rectangle can't span it. `heights[c] = 0` is the reset that keeps each row's histogram truthful about rectangles *ending* at that row.
+- **Largest Rectangle In Histogram** ([8.5](largest-rectangle-in-histogram.md)): the 1-D subroutine invoked on each row's accumulated histogram.
+- **Interview follow-up:** *Why must `heights[c]` reset to `0` upon encountering `'0'`?* A `'0'` cell breaks the vertical continuity of `'1'`s in column `c`, so no all-1s rectangle anchored at the current row can span across that cell. Resetting `heights[c] = 0` ensures the histogram accurately reflects the maximal contiguous column heights ending at the current row.

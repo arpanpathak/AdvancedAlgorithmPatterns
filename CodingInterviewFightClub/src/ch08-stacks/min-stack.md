@@ -1,13 +1,13 @@
 # 8.2 Min Stack
 
 > **Source:** [`src/main/kotlin/stack/MinStack.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/MinStack.kt)
-> **Pattern:** dual-stack design · **Core page**
+> **Pattern:** Dual-stack design · **Core page**
 
 ## The Problem
 
-Design a stack that supports `push`, `pop`, `top`, and **`getMin`** — all in **$O(1)$** time.
+Design a stack data structure that supports `push`, `pop`, `top`, and **`getMin`** in **$O(1)$** worst-case time per operation.
 
-- Constraints: up to $3 \times 10^4$ operations; $-2^{31} \le val \le 2^{31} - 1$.
+- Constraints: up to $3 \times 10^4$ operations; $-2^{31} \le \text{val} \le 2^{31} - 1$.
 
 ## Examples
 
@@ -19,22 +19,56 @@ top()    -> 0
 getMin() -> -2
 ```
 
-## Intuition — the minimum is a *history*, so it deserves its own stack
+<figure>
+<img src="../figures/ch08_min_stack.svg" alt="Min Stack diagram"/>
+</figure>
 
-`getMin()` in $O(1)$ is the crux. Scanning the main stack for the minimum is $O(n)$; keeping a single cached `min` value breaks on `pop` (what was the minimum *before* the popped value was pushed?). The fix: **the running minimum is itself a stack**. Every time you push a value, push the *current global minimum onto a second stack*; every time you pop, pop the second stack too. The two stacks move in lockstep — `minStack.top` is always "the minimum of everything currently on the main stack".
+## Intuition: The Running Minimum Is a History That Requires Its Own Stack
 
-Two equivalent bookkeeping styles:
+Supporting `getMin()` in $O(1)$ time is the central requirement. Scanning the primary stack on demand costs $O(n)$ per query ($O(n^2)$ across $n$ operations), while caching a single scalar minimum fails upon `pop`: once the current minimum is removed, the next smallest element buried deeper in the stack cannot be recovered in $O(1)$ time. A min-heap supports minimum queries in $O(1)$ time, yet insertion and removal require $O(\log n)$ time and cannot delete arbitrary LIFO tops without lazy deletion overhead.
 
-1. **Push min every time** — `minStack` always has the same height as `stack`; `getMin` just reads its top. Wasteful when minima don't change (pushing 5 then 5 then 5 repeats 5 three times).
-2. **Push only when it changes** (the repo's version) — push `val` onto `minStack` only if `val <= minStack.top`; on `pop`, pop `minStack` only if the popped value *was* that minimum. `minStack` can be shorter than `stack`, but its top is still exactly the current minimum. This is the interview-grade version: less memory, same $O(1)$.
+Because elements leave strictly in LIFO order, the minimum of any prefix `stack[0..k]` depends solely on the elements at or below depth $k$. Recording the **running minimum as a synchronized second stack** preserves that prefix-minimum history: whenever an element is pushed, the auxiliary stack records the current global minimum; whenever the current minimum is popped, the auxiliary stack reverts directly to the prior minimum.
 
-The subtle correctness point in style 2: **why `<=` and not `<`?** Duplicates. If two equal values equal the current minimum are pushed, both must land on `minStack` — otherwise the first `pop` removes the only copy and the true minimum is lost. `<=` keeps one copy per duplicate.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Scan for the min on demand (too slow)
+At every point in time, `minStack` stores the monotonic non-increasing history of prefix minimums of the primary stack, guaranteeing `getMin()` in $O(1)$ worst-case time without rescanning after `pop()`.
 
-`getMin` walks the whole stack: $O(n)$ per call, up to $O(n^2)$ total. The problem's $O(1)$ requirement exists precisely to forbid this.
+</div>
 
-## Approach 2 — Parallel min stack (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Warning</span>
+
+In the conditional-push variant, `minStack` must push whenever `val <= minStack.top` rather than `val < minStack.top`. If duplicate minimums are pushed (for example, `push(0)`, `push(0)`) and strict `<` were used, the second `0` would not be recorded; popping the first `0` would then pop the sole `0` from `minStack`, discarding a minimum that still resides in the primary stack.
+
+</div>
+
+Two equivalent bookkeeping strategies implement this invariant:
+
+1. **Unconditional push:** Push `min(val, minStack.top)` onto `minStack` on every `push`, and pop `minStack` on every `pop`. Both stacks maintain identical heights, though repeated non-minimal pushes duplicate the same minimum value.
+2. **Conditional push** (the repository implementation): Push `val` onto `minStack` only when `minStack` is empty or `val <= minStack.top`; on `pop`, pop `minStack` only when the popped element equals `minStack.top`. This reduces auxiliary memory usage while preserving $O(1)$ time for all operations.
+
+Tracing `push(-2)`, `push(0)`, `push(-3)`, `getMin()`, `pop()`, `top()`, `getMin()` under the conditional-push strategy:
+
+| Step | Operation | Primary `stack` | Auxiliary `minStack` | Returned Value |
+|---|---|---|---|---|
+| 1 | `push(-2)` | `[-2]` | `[-2]` | `None` |
+| 2 | `push(0)` | `[-2, 0]` | `[-2]` | `None` |
+| 3 | `push(-3)` | `[-2, 0, -3]` | `[-2, -3]` | `None` |
+| 4 | `getMin()` | `[-2, 0, -3]` | `[-2, -3]` | `-3` |
+| 5 | `pop()` | `[-2, 0]` | `[-2]` (popped `-3`) | `None` |
+| 6 | `top()` | `[-2, 0]` | `[-2]` | `0` |
+| 7 | `getMin()` | `[-2, 0]` | `[-2]` | `-2` |
+
+<figure>
+<img src="../figures/ch08_min_stack_trace.svg" alt="Min Stack Dual-Stack State Evolution"/>
+</figure>
+
+## Approach 1: Linear Scan on Demand ($O(n)$ per Query)
+
+Scanning the primary stack during each `getMin()` call takes $O(n)$ time per query and $O(n^2)$ time across a sequence of operations, violating the $O(1)$ specification.
+
+## Approach 2: Parallel Minimum Stack (Optimal)
 
 ```kotlin
 class MinStack() {
@@ -157,41 +191,44 @@ class MinStack:
 ```rust
 struct MinStack {
     stack: Vec<i32>,
-    min_stack: Vec<i32>,                         // history of running minimums
+    min_stack: Vec<i32>, // history of running minimums
 }
 
 impl MinStack {
     fn new() -> Self {
-        MinStack { stack: Vec::new(), min_stack: Vec::new() }
+        Self {
+            stack: Vec::new(),
+            min_stack: Vec::new(),
+        }
     }
 
     /// @param val value to push
     fn push(&mut self, val: i32) {
         self.stack.push(val);
-        if self.min_stack.is_empty() || val <= *self.min_stack.last().unwrap() {
-            self.min_stack.push(val);            // new minimum (or duplicate)
+        if self.min_stack.last().map_or(true, |&m| val <= m) {
+            self.min_stack.push(val);
         }
     }
 
     fn pop(&mut self) {
         if let (Some(v), Some(&m)) = (self.stack.pop(), self.min_stack.last()) {
             if v == m {
-                self.min_stack.pop();            // the minimum itself left
+                self.min_stack.pop();
             }
         }
     }
 
     fn top(&self) -> i32 {
-        *self.stack.last().unwrap()
+        self.stack.last().map_or(0, |&v| v)
     }
 
     fn get_min(&self) -> i32 {
-        *self.min_stack.last().unwrap()
+        self.min_stack.last().map_or(0, |&v| v)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** the example sequence.
 
@@ -205,7 +242,7 @@ top()    -> 0 ✓
 getMin() -> -2 ✓
 ```
 
-Now the duplicate case — the reason for `<=`:
+Duplicate minimum case (illustrating the necessity of `<=`):
 
 ```
 push(1): stack=[1],        minStack=[1]
@@ -217,21 +254,21 @@ getMin() -> 1 ✓   (with `<` instead of `<=`, the second 1 would never have bee
 
 ## Complexity
 
-**Time.** Every operation is $O(1)$ (amortized for the stacks' growth):
+**Time.** Every operation executes in $O(1)$ time (amortized for dynamic array resizing):
 
 $$
 T_{\text{push/pop/top/getMin}}(n) = O(1)
 $$
 
-**Space.** Two stacks:
+**Space.** The two stacks store up to $2n$ elements in the worst case (a non-increasing sequence of pushes):
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **MinStackShort** (`src/main/kotlin/stack/MinStackShort.kt`) — a one-stack trick storing `2*val - min` encoded values; the repo's compact alternative.
-- **Design A Stack With Increment Operations** (`src/main/kotlin/stack/DesignAStackWithIncrementOperations.kt`) — a lazy `inc[]` array plus a final pass; the same "sidecar state" reflex applied to range updates.
-- **Max Stack / monotonic variants** — the same dual-stack skeleton with `>` instead of `<=`.
-- **Interview follow-up:** "Can you do it with one stack?" Yes — encode `2*val - currentMin` on push and decode on pop (the repo's `MinStackShort`), trading a little overflow care for one less structure. Worth mentioning as the O(1)-space curiosity, with the dual-stack as the primary answer.
+- **MinStackShort** ([`src/main/kotlin/stack/MinStackShort.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/MinStackShort.kt)): encodes `2 * val - min` on a single stack to avoid maintaining a second stack, using 64-bit arithmetic to prevent integer overflow.
+- **Design A Stack With Increment Operations** ([`src/main/kotlin/stack/DesignAStackWithIncrementOperations.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stack/DesignAStackWithIncrementOperations.kt)): attaches a lazy `inc[]` sidecar array to support $O(1)$ range increments.
+- **Max Stack / monotonic variants:** applies the same dual-stack structure with `>=` instead of `<=`.
+- **Interview follow-up:** *Can `MinStack` be implemented with a single stack?* Yes: when a new minimum arrives, pushing the encoded value `2 * val - currentMin` (computed in 64-bit signed arithmetic to avoid 32-bit overflow) allows `pop` to decode the previous minimum via `2 * currentMin - encoded`. The dual-stack design remains the standard primary solution due to its clarity and absence of overflow hazards.

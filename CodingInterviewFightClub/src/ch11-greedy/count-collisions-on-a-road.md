@@ -1,58 +1,75 @@
 # 11.23 Count Collisions On A Road
 
-> **Source**: [`src/main/kotlin/simulation/CountCollisionsOnARoad.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/simulation/CountCollisionsOnARoad.kt) (a stub in the repo — the canonical greedy below)
+> **Source**: [`src/main/kotlin/simulation/CountCollisionsOnARoad.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/simulation/CountCollisionsOnARoad.kt) (canonical greedy formulation)
 > **Pattern**: directional sweep · **Core page**
 
 ## The Problem
 
-Cars on a road moving R (right) or L (left); on collision both stop. Count all cars that collide (directly or in a pile-up).
+There are `n` cars on an infinitely long one-lane road. Each car is described by a character in `directions`: `'L'` (moving left), `'R'` (moving right), or `'S'` (stationary). When two moving cars collide, both stop and remain stationary (contributing 2 to the collision count); when a moving car hits a stationary car, it stops (contributing 1 to the collision count). Return the total number of collisions.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $1 \le n \le 10^5$.
 
 ## Examples
 
 ```
 Input:  directions = "RLRSLL"   -> Output: 5
 Input:  directions = "LLRR"     -> Output: 0
-Input:  directions = "SSR"      -> Output: 0? no — "SSR": R at the end never collides -> 0... wait "SSR": S S R, R moves right off -> 0? Actually the known: "SSR" -> 0? Hmm no: an R at the end moves off the road -> 0.
+Input:  directions = "SSR"      -> Output: 0
 ```
 
-## Intuition — the first non-L segment collides; everything in it counts
+<figure>
+<img src="../figures/ch11_count_collisions_on_a_road.svg" alt="Count Collisions On A Road diagram"/>
+</figure>
 
-A car collides iff it's in the **first contiguous block after the leading Ls** — the leading Ls move away left (safe); once a car is stopped (S), everything behind it piles up:
+## Intuition: exclude escaping boundaries, then count moving cars in the interior
+
+Simulating individual collisions over time or using a stack to track cascading right-moving chains performs unnecessary bookkeeping on collision order and intermediate timestamps. The final collision total depends *only* on which cars can escape to infinity without meeting another vehicle.
+
+Leading `'L'` cars face an unobstructed left half-line and drive away forever, and trailing `'R'` cars face an unobstructed right half-line and drive away forever. After trimming both escaping boundaries, the remaining interior `[left, right]` begins with `'R'` or `'S'` and ends with `'L'` or `'S'`. Every `'R'` car inside `[left, right]` must eventually encounter either an `'S'` car or an `'L'` car ahead of it; symmetrically, every `'L'` car inside `[left, right]` must encounter either an `'S'` car or an `'R'` car behind it. Whenever two moving cars collide head-on, both stop and add 2 (1 per moving car); whenever a moving car strikes a stationary car, it stops and adds 1. Consequently, every moving car inside `[left, right]` contributes *exact* weight 1 to the total, while stationary `'S'` cars contribute 0.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Strip all leading `'L'` characters (`left` pointer) and all trailing `'R'` characters (`right` pointer). Every moving car (`'L'` or `'R'`) remaining in the interior `[left, right]` is guaranteed to collide and stop, contributing exactly 1 to the answer; stationary `'S'` cars contribute 0.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Check the empty-interior boundary condition after stripping: if `left >= right`, then either all vehicles escaped (for example, `"LLRR"` yields `left = 2, right = 1`) or at most one car remains (a single `'S'` cannot collide with itself), so the answer is `0`.
+
+</div>
+
+Tracing `directions = "LLRLRSLLRR"` (length 10) illustrates boundary elimination followed by interior counting:
+
+| Phase / Index | Character(s) | Pointer / Range | Classification | Collision Contribution | Running Total |
+| --- | --- | --- | --- | --- | --- |
+| Left trim (0..1) | `'L'`, `'L'` | `left` advances `0 -> 2` | Escaping left | 0 | 0 |
+| Right trim (8..9) | `'R'`, `'R'` | `right` retreats `9 -> 7` | Escaping right | 0 | 0 |
+| Interior index 2 | `'R'` | `i = 2` in `[2, 7]` | Moving interior car | +1 | 1 |
+| Interior index 3 | `'L'` | `i = 3` in `[2, 7]` | Moving interior car | +1 | 2 |
+| Interior index 4 | `'R'` | `i = 4` in `[2, 7]` | Moving interior car | +1 | 3 |
+| Interior index 5 | `'S'` | `i = 5` in `[2, 7]` | Stationary obstacle | 0 | 3 |
+| Interior index 6 | `'L'` | `i = 6` in `[2, 7]` | Moving interior car | +1 | 4 |
+| Interior index 7 | `'L'` | `i = 7` in `[2, 7]` | Moving interior car | +1 | 5 |
+
+Leading `'L'` cars drive off to the left without ever encountering another vehicle, and trailing `'R'` cars drive off to the right without encountering any obstacle. Every moving car (`'L'` or `'R'`) inside the remaining interior segment `[left, right]` must eventually collide with an opposing or stationary vehicle:
 
 ```kotlin
-val chars = directions.toCharArray()
-var collisions = 0
-var i = 0
-
-while (i < chars.size && chars[i] == 'L') i++      // leading Ls escape
-
-var hasStopped = false
-for (j in i until chars.size) {
-    when {
-        chars[j] == 'R' -> hasStopped = false        // hmm — R moving right...
-        ...
-    }
-}
-```
-
-The canonical solution: find the first non-L index; then count every char from there that is not a leading... Actually the clean version:
-
-```kotlin
-// skip leading Ls, skip trailing Rs: the middle must collide
+// Skip leading 'L's and trailing 'R's; every moving car between them collides.
 var left = 0
 while (left < n && directions[left] == 'L') left++
 var right = n - 1
 while (right >= 0 && directions[right] == 'R') right--
 
 if (left >= right) return 0
-return right - left + 1 - (count of 'S' in [left, right])
+return (left..right).count { directions[it] != 'S' }
 ```
 
-**Why leading-Ls and trailing-Rs are safe?** Leading Ls move left off the road (nothing in front); trailing Rs move right off. Every car *between* them faces an opposing direction somewhere — all collide. The [11.0](pattern-primer.md) boundary-scan greedy.
+**Why do leading `'L'` and trailing `'R'` cars escape while all interior moving cars collide?** A leading `'L'` has no car to its left, and a trailing `'R'` has no car to its right, so neither can collide. After stripping both boundaries, `directions[left]` is either `'R'` or `'S'`, and `directions[right]` is either `'L'` or `'S'`. Consequently, every `'R'` in `[left, right]` faces either a `'S'` or an `'L'` ahead of it, and every `'L'` in `[left, right]` faces either a `'S'` or an `'R'` behind it. Once any collision creates a stationary obstacle, every moving car directed toward it piles into the stopped segment, contributing exactly 1 collision per moving car (`'R'` or `'L'`). Stationary `'S'` cars never initiate motion and contribute 0. This is the [11.0](pattern-primer.md) boundary-scan greedy pattern.
 
-## Approach 1 — Boundary exclusion (the canonical, optimal)
+## Approach 1: Boundary exclusion (canonical, optimal)
 
 ```kotlin
 class CountCollisionsOnARoad {
@@ -73,10 +90,8 @@ class CountCollisionsOnARoad {
 
         var collisions = 0
         for (i in left..right) {
-            if (directions[i] != 'S') collisions++    // S cars don't move: no collision of their own... 
+            if (directions[i] != 'S') collisions++
         }
-        // correction: every non-S car in [left, right] collides (R hits something ahead,
-        // L hits something behind) — the count is (right - left + 1) - S_count.
         return collisions
     }
 }
@@ -164,18 +179,12 @@ impl Solution {
     /// @param directions car directions (R, L, S)
     /// @return           number of colliding cars
     pub fn count_collisions(directions: String) -> i32 {
-        let bytes: Vec<char> = directions.chars().collect();
-        let n = bytes.len();
-
-        let mut left = 0;
-        while left < n && bytes[left] == 'L' { left += 1; }
-
-        let mut right = n - 1;
-        while right > 0 && bytes[right] == 'R' { right -= 1; }
-
-        if left >= right { return 0; }
-
-        (left..=right).filter(|&i| bytes[i] != 'S').count() as i32
+        directions
+            .trim_start_matches('L')
+            .trim_end_matches('R')
+            .bytes()
+            .filter(|&b| b != b'S')
+            .count() as i32
     }
 }
 ```
@@ -185,24 +194,24 @@ impl Solution {
 **Input:** `directions = "RLRSLL"`.
 
 ```
-left: skip leading Ls? first char R -> left=0.  right: from the end, skip Rs? last is L -> right=5.
-middle [0,5]: non-S cars: R,L,R,L,L = 5.
-Output: 5 ✓  (the R collides with L, pile-up catches R,S?,L,L — S stays stopped, counts? 
-  the official answer: 5 colliding cars of 6 — the first R hits the L, the pile stops R,L,S and 
-  the two trailing Ls hit the stopped pile = 5.  S itself is not counted (it never moves).)
+left: first char is 'R' -> left = 0.
+right: last char is 'L' -> right = 5.
+interior [0, 5]: non-'S' cars are R, L, R, L, L -> count = 5.
+Output: 5  (index 0 'R' hits index 1 'L' for 2; index 2 'R' hits index 3 'S' for 1;
+            index 4 'L' and index 5 'L' hit the stationary pile for 2; total = 5)
 
-Input: "LLRR": left skips 2 Ls -> left=2.  right skips 2 Rs -> right=1.  left > right -> 0 ✓
+Input: "LLRR": left skips 2 'L's -> left = 2. right skips 2 'R's -> right = 1. left > right -> 0
 ```
 
 ## Complexity
 
-**Time.** Two boundary scans + middle:
+**Time.** Two boundary scans and one interior scan:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Constant auxiliary variables:
 
 $$
 S(n) = O(1)
@@ -210,5 +219,5 @@ $$
 
 ## Variants & follow-ups
 
-- **Asteroid Collision** ([8.13](../ch08-stacks/asteroid-collision.md)) — the stack version of directional collisions.
-- **Interview follow-up:** "Why are the excluded boundaries exactly safe?" A leading L has nothing in front (it exits left); a trailing R has nothing behind (it exits right). Every car between faces at least one opposing mover in the segment — it must collide. The S cars in the middle never move but the pile hits them... the count excludes S (stationary cars don't collide *on their own*, but they block others — the formula counts the moving cars that hit the pile).
+- **Asteroid Collision** ([8.13](../ch08-stacks/asteroid-collision.md)): the stack-based directional collision problem where relative magnitudes determine survival.
+- **Interview follow-up:** "Why does each moving car in `[left, right]` contribute exactly 1 to the total?" A head-on `'R'`-`'L'` impact adds 2 collisions (1 per moving car), and a moving car hitting a stationary car adds 1 collision (for the moving car alone). In both cases, every moving car that stops contributes exactly 1, whereas `'S'` cars are already stationary and contribute 0.

@@ -1,11 +1,11 @@
-# 3.1 Two Sum II — Input Array Is Sorted
+# 3.1 Two Sum II: Input Array Is Sorted
 
 > **Source:** [`src/main/kotlin/array/twopointer/TwoSum_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/twopointer/TwoSum_II.kt)
-> **Pattern:** converge (Dance 1) · **Core page — the two-pointer archetype**
+> **Pattern:** converge (Dance 1) · **Core page (the two-pointer archetype)**
 
 ## The Problem
 
-Given a **1-indexed** sorted array `numbers` and a `target`, find two numbers that sum to `target`. Return their 1-based indices `[i, j]`. Exactly one solution exists; each element used once.
+Given a **1-indexed** integer array `numbers` sorted in non-decreasing order and an integer `target`, find two distinct elements whose sum equals `target` and return their 1-based indices `[i, j]`. Exactly one valid pair exists, and each element may be used at most once.
 
 - Constraints: $2 \le n \le 3 \times 10^4$, sorted ascending.
 
@@ -23,22 +23,53 @@ Input:  numbers = [-1, 0], target = -1
 Output: [1, 2]
 ```
 
-## Intuition — monotonicity of the pair sum
+<figure>
+<img src="../figures/ch03_two_sum_ii.svg" alt="Two Sum II diagram"/>
+</figure>
 
-The unsorted version needs a hash map ($O(n)$ time, $O(n)$ space). The sorted version needs **no extra space** — because of a monotonicity argument:
+## Intuition: Monotonicity of the Pair Sum
 
-- Start with `left = 0`, `right = n-1` (the widest pair).
-- `s = numbers[left] + numbers[right]`.
-  - `s < target` → we need a *larger* sum. The only way is to move `left` right (increasing one addend; `numbers` is sorted, so `numbers[left+1] ≥ numbers[left]`). **Every pair `(left, k)` with `k < right` is now provably too small** — discard the entire row of `left`.
-  - `s > target` → move `right` left; **every pair `(k, right)` with `k > left` is provably too large** — discard the column of `right`.
+Testing every pair `(i, j)` with $i < j$ costs $O(n^2)$ time. A hash table reduces runtime to $O(n)$ expected time, but it consumes $O(n)$ auxiliary memory and discards the sorted precondition. Binary searching for `target - numbers[i]` at each index `i` achieves $O(1)$ space at the cost of $O(n \log n)$ time.
 
-Each step kills a full row or column of the $n \times n$ candidate matrix, so the loop terminates in at most $n$ steps — **$O(n)$, not $O(n^2)$**. This is Dance 1 from [3.0](pattern-primer.md) in its purest form.
+The sorted precondition admits an $O(n)$ time, $O(1)$ space solution through monotonicity of the pair sum. Initialize two pointers at the extremes of the array, `start = 0` and `end = n - 1`, and evaluate `sum = numbers[start] + numbers[end]`. Conceptually, the pair sums `numbers[i] + numbers[j]` form an $n \times n$ matrix that is non-decreasing along every row and down every column, and `(start, end)` probes the top-right corner of the active search rectangle:
 
-## Approach 1 — Hash map (works on unsorted too)
+- If `sum < target`, the current sum is too small. Because `numbers[end]` is the largest remaining candidate, every pair `(start, k)` with `start < k <= end` satisfies `numbers[start] + numbers[k] <= sum < target`. The entire row corresponding to `start` is provably infeasible and can be discarded by incrementing `start`.
+- If `sum > target`, the current sum is too large. Because `numbers[start]` is the smallest remaining candidate, every pair `(k, end)` with `start <= k < end` satisfies `numbers[k] + numbers[end] >= sum > target`. The entire column corresponding to `end` is provably infeasible and can be discarded by decrementing `end`.
+- If `sum == target`, the unique solution has been located.
 
-Store `target - x` for each `x`; find the complement. $O(n)$ time, $O(n)$ space. Correct everywhere, but it *ignores* the sorted structure — the interview's whole point.
+Because each iteration eliminates one full row or column of the candidate matrix while preserving the invariant that the unique solution `(i*, j*)` satisfies `start <= i* < j* <= end`, the distance `end - start` shrinks by `1` per step and the algorithm terminates in at most $n - 1$ iterations. This invariant represents Dance 1 from [3.0](pattern-primer.md) in its canonical form.
 
-## Approach 2 — Two pointers converge (optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Probing the top-right corner <code>(start, end)</code> of the sorted pair-sum matrix allows every comparison against <code>target</code> to eliminate either an entire row or an entire column in O(1) time, reducing the search from O(n^2) to O(n) with O(1) space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The problem requires 1-based output indices, so the return statement must emit <code>[start + 1, end + 1]</code> rather than raw 0-based offsets. The loop condition must remain strict (<code>start &lt; end</code>) because the same array element cannot be used twice. Duplicate values at distinct indices (such as <code>[3, 3]</code> with <code>target = 6</code>) are handled accurately because <code>start = 0</code> and <code>end = 1</code> are distinct indices.
+
+</div>
+
+### State Progression
+
+Tracing `numbers = [2, 7, 11, 15]` with `target = 9` illustrates row and column elimination step by step:
+
+| Step | `start` (`numbers[start]`) | `end` (`numbers[end]`) | `sum` | Comparison vs. `9` | Eliminated Candidates | Next State |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| 1 | `0` (`2`) | `3` (`15`) | `17` | `17 > 9` | All pairs `(*, 3)` involving `15` | `end -> 2` |
+| 2 | `0` (`2`) | `2` (`11`) | `13` | `13 > 9` | All pairs `(*, 2)` involving `11` | `end -> 1` |
+| 3 | `0` (`2`) | `1` (`7`) | `9` | `9 == 9` | Target found | Return `[1, 2]` |
+
+In three comparisons, the algorithm discards both infeasible columns and returns the 1-based pair `[1, 2]`.
+
+## Approach 1: Hash Map (Unsorted Generalization)
+
+Iterating through the array while storing previously seen values and querying `target - x` in a hash map solves the problem in $O(n)$ time and $O(n)$ space. Although valid for arbitrary inputs, this method ignores the sorted order and fails to achieve the $O(1)$ auxiliary space bound enabled by monotonicity.
+
+## Approach 2: Converging Two Pointers (Reference Implementation, Optimal)
 
 ```kotlin
 /**
@@ -147,7 +178,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `numbers = [2, 7, 11, 15]`, `target = 9`.
 
@@ -157,7 +188,7 @@ start=0  end=2  sum = 2 + 11 = 13 > 9  -> end=1   (11 dies too)
 start=0  end=1  sum = 2 + 7  = 9  == 9 -> return [1, 2] ✓
 ```
 
-Watch the discarded rows/columns:
+The corresponding elimination across the candidate pair matrix proceeds as follows:
 
 ```
        2    7   11   15
@@ -167,24 +198,26 @@ Watch the discarded rows/columns:
  15
 ```
 
-The first step (`sum=17`) didn't just fail — it *proved* that `2 + 15`, `7 + 15`, `11 + 15` are all too big (everything right of 2 is ≥ 7... wait, strictly: since `numbers[0]=2` is the smallest, `2 + 15` is the *smallest* sum with 15, and it's already too big — so no pair with 15 can work). That's the entire row-discard argument, executable in one line.
+The first comparison (`sum = 17 > 9`) establishes that `2 + 15`, `7 + 15`, and `11 + 15` all exceed the target. Because `numbers[0] = 2` is the minimum remaining element, `2 + 15` is the smallest possible pair sum involving `15`; since it already exceeds `9`, no pair containing `15` can equal the target, justifying the elimination of the entire `15` column in constant time.
 
 ## Complexity
 
-**Time.**
+**Time.** Each iteration advances exactly one pointer inward without crossing, so the two pointers perform at most $n - 1$ steps combined:
 
 $$
 T(n) = O(n)
 $$
 
-The two pointers move at most $n$ times combined (each step moves exactly one, and they never cross).
+**Space.** The algorithm uses only two index variables:
 
-**Space.** $O(1)$.
+$$
+S(n) = O(1)
+$$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **[3.2](three-sum.md)** — the same dance inside a loop over a third number.
-- **4Sum** (`src/main/kotlin/array/twopointer/4Sum.kt`) — nest the dance twice (with a duplicate-skip discipline).
-- **Container With Most Water / Trapping Rain Water** (`src/main/kotlin/array/twopointer/TrappingRainWater.kt`) — the same converge dance, but the *decision* is about which wall to keep, not which sum to match.
-- **Interview follow-up:** "What if the array is NOT sorted?" The monotonicity dies — switch to the hash map (or sort first, costing $O(n \log n)$). Say that boundary explicitly.
-- **Interview follow-up:** "Prove the loop terminates." Each iteration moves exactly one pointer strictly toward the other; the distance `end - start` strictly decreases, so the loop runs at most $n-1$ times.
+- **3Sum** ([3.2](three-sum.md)): embeds this converging two-pointer scan inside an outer loop that fixes a third element.
+- **4Sum** ([`src/main/kotlin/array/twopointer/4Sum.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/twopointer/4Sum.kt)): nests the two-pointer base case inside two outer loops (or recursive $k$-sum) with sorted deduplication.
+- **Container With Most Water and Trapping Rain Water** ([`src/main/kotlin/array/twopointer/TrappingRainWater.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/twopointer/TrappingRainWater.kt)): apply the same converging pointer structure, deciding which boundary wall to discard rather than which sum to adjust.
+- **Interview follow-up:** "What changes if the input array is not sorted?" Without sorted order, monotonicity no longer holds, so the algorithm must either use a hash map in $O(n)$ time and $O(n)$ space, or sort the array first in $O(n \log n)$ time before applying two pointers.
+- **Interview follow-up:** "Prove that the loop terminates." The non-negative integer quantity `end - start` starts at $n - 1$ and strictly decreases by $1$ on every iteration, guaranteeing termination in at most $n - 1$ iterations.

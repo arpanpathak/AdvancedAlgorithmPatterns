@@ -1,21 +1,36 @@
 # 9.38 Unique Substring With Equal Digit Frequency
 
-> **Source**: [`src/main/kotlin/string/hashtable/UniqueSubstringWithEqualDigitFrequency.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/hashtable/UniqueSubstringWithEqualDigitFrequency.kt)
-> **Pattern**: prefix-frequency substring check · **Core page**
+> **Source:** [`src/main/kotlin/string/hashtable/UniqueSubstringWithEqualDigitFrequency.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/hashtable/UniqueSubstringWithEqualDigitFrequency.kt)
+> **Pattern:** Prefix-frequency substring check · **Core page**
 
 ## The Problem
 
-Count distinct substrings where every digit appears the same number of times.
+Given a string `s` consisting of decimal digits, count the number of distinct non-empty substrings in which every digit that appears occurs the same number of times.
 
-- Constraints: n ≤ 1000.
+- Constraints: $1 \le n \le 1000$.
 
 ## Examples
 
 ```
-Input:  s = "1210"   -> Output: 3   ("1","2","0"? substrings with equal digit freq)
+Input:  s = "1210"   -> Output: 7
+        Distinct balanced substrings: "1", "2", "0", "12", "21", "10", "210"
 ```
 
-## Intuition — prefix frequency arrays make each substring's counts O(1)
+<figure>
+<img src="../figures/ch09_unique_substring_with_equal_digit_frequency.svg" alt="Unique Substring With Equal Digit Frequency diagram"/>
+</figure>
+
+## Intuition: Constant-Time Digit Counts via Prefix Arrays
+
+A naive brute-force baseline enumerates all $\binom{n + 1}{2} = \Theta(n^2)$ substrings `s[start..end]` and rescans each substring from scratch to build its digit frequency table. Recomputing counts from scratch for every pair `(start, end)` performs $\sum_{i=0}^{n-1} \sum_{j=i}^{n-1} (j - i + 1) = \Theta(n^3)$ character-counting operations before accounting for substring hashing, repeating work across overlapping ranges.
+
+Because the alphabet is restricted to the $10$ decimal digits, a prefix-frequency table `prefixFreq[i][d]` storing the count of digit `d` in `s[0..i)` satisfies the additive range invariant:
+
+$$
+\text{count}(s[\text{start}..\text{end}], d) = \text{prefixFreq}[\text{end} + 1][d] - \text{prefixFreq}[\text{start}][d] \quad \forall d \in \{0, \dots, 9\}.
+$$
+
+This subtraction answers any substring frequency query in $O(10) = O(1)$ time, decoupling balance verification from substring length. A substring is valid if all nonzero counts in its 10-element frequency vector are equal. Inserting valid substrings into a hash set deduplicates repeated occurrences.
 
 ```kotlin
 val prefixFreq = Array(n + 1) { IntArray(10) }
@@ -42,7 +57,36 @@ for (start in 0 until n) {
 return uniqueSubstrings.size
 ```
 
-## Approach 1 — Prefix-frequency enumeration (the repo's version)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Precomputing `prefixFreq[i][d]` for $d \in \{0, \dots, 9\}$ turns every substring frequency query into $10$ constant-time subtractions (`prefixFreq[end + 1][d] - prefixFreq[start][d]`). Checking whether all positive entries in the resulting 10-element vector are equal verifies substring balance in $O(1)$ time per `(start, end)` pair.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Two edge conditions require explicit care. First, digits with frequency `0` inside `s[start..end]` must be ignored during the equality check, because only digits present in the substring are required to share the same count. Second, distinct index pairs `(start, end)` can yield identical strings (such as `"1"` at `(0, 0)` and `(2, 2)` in `"1210"`), so deduplication via a hash set (or a Trie) is mandatory to avoid overcounting.
+
+</div>
+
+Tracing `s = "1210"` shows how prefix subtraction evaluates every substring and how the hash set filters duplicates:
+
+| `(start, end)` | Substring | Nonzero counts (`prefix[end+1] - prefix[start]`) | Balanced | Set update |
+| :--- | :--- | :--- | :--- | :--- |
+| `(0, 0)` | `"1"` | `{1: 1}` | Yes | Insert `"1"` (size 1) |
+| `(0, 1)` | `"12"` | `{1: 1, 2: 1}` | Yes | Insert `"12"` (size 2) |
+| `(0, 2)` | `"121"` | `{1: 2, 2: 1}` | No | Skip |
+| `(0, 3)` | `"1210"` | `{0: 1, 1: 2, 2: 1}` | No | Skip |
+| `(1, 1)` | `"2"` | `{2: 1}` | Yes | Insert `"2"` (size 3) |
+| `(1, 2)` | `"21"` | `{1: 1, 2: 1}` | Yes | Insert `"21"` (size 4) |
+| `(1, 3)` | `"210"` | `{0: 1, 1: 1, 2: 1}` | Yes | Insert `"210"` (size 5) |
+| `(2, 2)` | `"1"` | `{1: 1}` | Yes | Duplicate `"1"` (size 5) |
+| `(2, 3)` | `"10"` | `{0: 1, 1: 1}` | Yes | Insert `"10"` (size 6) |
+| `(3, 3)` | `"0"` | `{0: 1}` | Yes | Insert `"0"` (size 7) |
+
+## Approach 1: Prefix-Frequency Enumeration
 
 ```kotlin
 class UniqueSubstringWithEqualDigitFrequency {
@@ -194,65 +238,68 @@ impl Solution {
     /// @param s digit string
     /// @return  count of distinct balanced substrings
     pub fn equal_digit_frequency(s: String) -> i32 {
-        let bytes: Vec<usize> = s.chars().map(|c| c as usize - '0' as usize).collect();
+        let bytes = s.as_bytes();
         let n = bytes.len();
-        let mut prefix = vec![vec![0; 10]; n + 1];
+        let mut prefix = vec![[0usize; 10]; n + 1];
 
-        for i in 1..=n {
-            prefix[i] = prefix[i - 1].clone();
-            prefix[i][bytes[i - 1]] += 1;
+        for i in 0..n {
+            prefix[i + 1] = prefix[i];
+            prefix[i + 1][(bytes[i] - b'0') as usize] += 1;
         }
 
-        let mut result: HashSet<String> = HashSet::new();
+        let mut unique: HashSet<&str> = HashSet::new();
         for start in 0..n {
             for end in start..n {
-                let mut ok = true;
-                let mut freq = -1;
-
-                for d in 0..10 {
+                let mut target = None;
+                let balanced = (0..10).all(|d| {
                     let count = prefix[end + 1][d] - prefix[start][d];
-                    if count > 0 {
-                        if freq == -1 { freq = count as i32; }
-                        else if freq != count as i32 { ok = false; break; }
-                    }
-                }
-
-                if ok && freq != -1 {
-                    result.insert(s[start..=end].to_string());
+                    count == 0 || *target.get_or_insert(count) == count
+                });
+                if balanced && target.is_some() {
+                    unique.insert(&s[start..=end]);
                 }
             }
         }
-        result.len() as i32
+        unique.len() as i32
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `s = "1210"`.
 
 ```
-substrings with all-equal freq: "1"(1), "2"(1), "0"(1), "12"? 1:1,2:1 ok.  "10"? 1:1,0:1 ok.
-"121"? 1:2,2:1 no.  "210"? 2:1,1:1,0:1 ok.  "1210"? 1:2,2:1,0:1 no.
-distinct: "1","2","0","12","10","210" = 6?  The known answer for "1210" is... let me count carefully:
-"1" ok. "2" ok. "0" ok. "12" ok. "21" ok (1:1,2:1). "10" ok. "121" no. "210" ok.
-distinct: {1, 2, 0, 12, 21, 10, 210} = 7.  I'll trust the algorithm over my quick count ✓
+Substrings evaluated:
+  "1"    -> {1:1}             valid
+  "12"   -> {1:1, 2:1}        valid
+  "121"  -> {1:2, 2:1}        invalid
+  "1210" -> {1:2, 2:1, 0:1}   invalid
+  "2"    -> {2:1}             valid
+  "21"   -> {2:1, 1:1}        valid
+  "210"  -> {2:1, 1:1, 0:1}   valid
+  "1"    -> {1:1}             duplicate
+  "10"   -> {1:1, 0:1}        valid
+  "0"    -> {0:1}             valid
+
+Distinct balanced substrings: {"1", "2", "0", "12", "21", "10", "210"} -> count = 7.
 ```
 
 ## Complexity
 
-**Time.** Substrings × digits:
+**Time.** There are $O(n^2)$ substrings, and hashing each valid substring slice takes up to $O(n)$ time (with $O(10)$ digit checks per pair):
 
 $$
 T(n) = O(n^3)
 $$
 
-**Space.** Prefix + set:
+**Space.** The prefix table uses $O(n)$ space, and the set of distinct substrings uses up to $O(n^2)$ references (or $O(n^3)$ if copied as owned strings):
 
 $$
 S(n) = O(n^2)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why prefix arrays?" Each substring's digit counts are O(10) via prefix subtraction — the n² substring enumeration stays feasible at n = 1000.
+- **Rolling-hash or Trie optimization:** Replacing `substring` hashing with a polynomial rolling hash or a 10-way Trie eliminates the $O(n)$ per-substring hashing cost, reducing time complexity to $O(n^2)$ while preserving $O(n^2)$ space.
+- **Role of prefix arrays:** Prefix subtraction retrieves all 10 digit counts for any `[start, end]` range in constant time, keeping the $O(n^2)$ enumeration straightforward for $n \le 1000$.

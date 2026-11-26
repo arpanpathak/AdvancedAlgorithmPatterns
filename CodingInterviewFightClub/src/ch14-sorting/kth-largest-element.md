@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given an array `nums` and an integer `k`, return the **k-th largest** element (not the k-th distinct; `k` is 1-indexed).
+Given an integer array `nums` and an integer `k`, return the **$k$-th largest** element in sorted order (not the $k$-th distinct element; `k` is 1-indexed).
 
-- Constraints: $1 \le n \le 10^5$; values fit in `Int`.
+- Constraints: $1 \le k \le n \le 10^5$; values fit in 32-bit signed integers.
 
 ## Examples
 
@@ -16,26 +16,55 @@ Input:  nums = [3,2,1,5,6,4], k = 2   -> Output: 5   (sorted: [1,2,3,4,5,6], 2nd
 Input:  nums = [3,2,3,1,2,4,5,5,6], k = 4 -> Output: 4
 ```
 
-## Intuition — quicksort's partition, minus the "sort everything"
+<figure>
+<img src="../figures/ch14_kth_largest_element.svg" alt="Kth Largest Element In An Array diagram"/>
+</figure>
 
-Sorting the whole array is $O(n \log n)$ — but the k-th largest needs only *one position* to be final. Quicksort's **partition** puts the pivot in its final position and tells you how many elements are on each side. That's everything needed:
+## Intuition: One-Sided Partitioning
 
-- partition around a random pivot;
-- if the pivot lands at the target position → done;
-- if the pivot is too far left → the answer is in the *right* side; recurse there;
-- if too far right → recurse into the left side.
+Sorting the entire array requires $\Omega(n \log n)$ comparisons in the comparison model, yet finding the $k$-th largest element does not require establishing the relative order of all $n$ elements. It requires fixing only a **single rank** at 0-based index `target = n - k`, such that all elements to its left are $\le$ `nums[target]` and all elements to its right are $\ge$ `nums[target]`.
 
-Only one side is ever searched (versus quicksort's two), so the expected work is $n + n/2 + n/4 + \cdots = O(n)$.
+Quicksort's **Lomuto partition** achieves this rank placement directly. After swapping a uniformly random pivot into `nums[right]`, a single linear scan maintains three contiguous regions over `[left..right - 1]`:
+- `[left..i - 1]`: elements $\le \text{pivot}$,
+- `[i..j - 1]`: elements $> \text{pivot}$,
+- `[j..right - 1]`: unexamined elements.
 
-**The random pivot is not optional.** With a fixed pivot (say the last element), a sorted or reverse-sorted input makes every partition unbalanced ($1$ and $n-1$) → $O(n^2)$. Randomization makes the expected split balanced — the average-case guarantee is *bought* by the coin flip. (Say this unprompted; it's the whole reason the repo's code calls `Random`.)
+Swapping the pivot into index `i` at the end of the scan places the pivot at its **exact final sorted index** `pivotIndex = i`. Comparing `pivotIndex` against `target = n - k` immediately eliminates an entire side:
+- If `pivotIndex == target`, `nums[pivotIndex]` is the answer.
+- If `pivotIndex < target`, the left side `[left..pivotIndex]` is discarded and search continues in `[pivotIndex + 1, right]`.
+- If `pivotIndex > target`, the right side `[pivotIndex..right]` is discarded and search continues in `[left, pivotIndex - 1]`.
 
-**The target index:** with `partition` putting smaller-or-equal elements on the left, the k-th **largest** sits at index `n - k` (0-indexed). The repo's `pivotIndex == nums.size - k` comparison is that translation — the classic off-by-one to be careful about. (`[3,2,1,5,6,4]`, k=2 → target index 4 → value 5 ✓.)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Sort and index (O(n log n))
+Unlike quicksort, which recurses into both partitions and solves $T(n) = 2T(n/2) + O(n) = O(n \log n)$, quickselect recurses into **only one side**. With a uniformly random pivot, the expected subarray size shrinks by a constant factor each step, turning the total work into a converging geometric series $n + n/2 + n/4 + \cdots = O(n)$.
 
-`nums.sorted()[n - k]`: correct and dead simple — and exactly what quickselect beats when the array is big and k is arbitrary.
+</div>
 
-## Approach 2 — Randomized quickselect (the repo's version, optimal)
+<figure>
+<img src="../figures/ch14_kth_largest_element_trace.svg" alt="Randomized Quickselect Lomuto Invariant and Search-Space Pruning"/>
+</figure>
+
+For `nums = [3, 2, 1, 5, 6, 4]` and `k = 2` (`target = 6 - 2 = 4`), the active window `[left, right]` narrows strictly across iterations:
+
+| Iteration | Active Range `[left, right]` | Chosen Pivot | Array After Partition | `pivotIndex` | Action vs. `target = 4` |
+|-----------|------------------------------|--------------|-----------------------|--------------|-------------------------|
+| `1` | `[0, 5]` | `6` | `[3, 2, 1, 5, 4, 6]` | `5` | `5 > 4` -> `right = 4` |
+| `2` | `[0, 4]` | `2` | `[1, 2, 3, 5, 4, 6]` | `1` | `1 < 4` -> `left = 2` |
+| `3` | `[2, 4]` | `5` | `[1, 2, 3, 4, 5, 6]` | `4` | `4 == 4` -> return `5` |
+
+<div class="callout warn">
+<span class="label">Pivot randomization and duplicates</span>
+
+Choosing a deterministic pivot (such as `nums[right]`) degrades runtime to $\Theta(n^2)$ on already-sorted or reverse-sorted inputs because each partition shrinks the window by only $1$. Uniform random selection eliminates input-order bias, though arrays composed almost entirely of equal values still require three-way partitioning ([14.8](sort-colors.md)) to avoid quadratic Lomuto splits.
+
+</div>
+
+## Approach 1: Sort and Index ($O(n \log n)$)
+
+Sorting the array and returning `nums[n - k]` requires $O(n \log n)$ time. Quickselect improves this to $O(n)$ expected time by avoiding sorting subarrays that cannot contain index `n - k`.
+
+## Approach 2: Randomized Quickselect (Optimal)
 
 ```kotlin
 import kotlin.random.Random
@@ -205,14 +234,15 @@ def find_kth_largest(nums: list[int], k: int) -> int:
 
 ```rust
 use rand::Rng;
+use std::cmp::Ordering;
 
 impl Solution {
     /// @param nums input array
     /// @param k    1-indexed rank (largest)
     /// @return     the k-th largest element
-    pub fn find_kth_largest(nums: Vec<i32>, k: i32) -> i32 {
-        fn partition(nums: &mut Vec<i32>, left: usize, right: usize) -> usize {
-            let pivot_idx = left + rand::thread_rng().gen_range(0..right - left + 1);
+    pub fn find_kth_largest(mut nums: Vec<i32>, k: i32) -> i32 {
+        fn partition(nums: &mut [i32], left: usize, right: usize) -> usize {
+            let pivot_idx = rand::thread_rng().gen_range(left..=right);
             nums.swap(pivot_idx, right);
             let pivot = nums[right];
 
@@ -223,29 +253,29 @@ impl Solution {
                     i += 1;
                 }
             }
-            nums.swap(i, right);                   // pivot to its final spot
+            nums.swap(i, right);
             i
         }
 
-        let mut nums = nums;
-        let mut left = 0usize;
-        let mut right = nums.len() - 1;
-        let target = nums.len() - k as usize;      // index of the k-th largest
+        let (mut left, mut right) = (0, nums.len() - 1);
+        let target = nums.len() - k as usize;
 
         while left <= right {
             let pivot_index = partition(&mut nums, left, right);
-            if pivot_index == target { return nums[pivot_index]; }
-            if pivot_index < target { left = pivot_index + 1; }
-            else { right = pivot_index - 1; }
+            match pivot_index.cmp(&target) {
+                Ordering::Equal => return nums[pivot_index],
+                Ordering::Less => left = pivot_index + 1,
+                Ordering::Greater => right = pivot_index - 1,
+            }
         }
         -1
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [3,2,1,5,6,4]`, `k = 2` → `target = 4`.
+**Input:** `nums = [3,2,1,5,6,4]`, `k = 2` (`target = 4`).
 
 ```
 partition(0,5): random pivot, say 4 (value 6):
@@ -259,25 +289,25 @@ partition(2,4): random pivot, say 3 (value 5):
   pivotIndex 4 == target 4 -> return 5 ✓
 ```
 
-Note that only **one side** is explored at every level — `left`/`right` narrow like binary search, but the partition does real work per step. The expected total is $n + n/2 + n/4 + \cdots = O(n)$; the array is left partially sorted as a side effect (positions ≤ target are the k largest, unordered).
+At every iteration, only one side of the partition is retained, narrowing `[left, right]` while performing linear partition work over the active slice. Upon termination, the array is partially partitioned so that all elements at indices $\ge \text{target}$ are greater than or equal to `nums[target]`.
 
 ## Complexity
 
-**Time.** Expected (random pivots), one side per level:
+**Time.** Expected linear time with randomized pivots, discarding one side per step:
 
 $$
 T(n) = O(n) \text{ average}, \quad O(n^2) \text{ worst (adversarial pivots)}
 $$
 
-**Space.** In-place partition, iterative loop:
+**Space.** In-place partitioning with an iterative control loop:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **K Closest Points To Origin** ([14.3](k-closest-points-to-origin.md)) — the identical loop with distance as the partition key.
-- **Top K Frequent Elements** ([14.7](top-k-frequent-elements-quickselect.md)) — quickselect over *unique* elements keyed by frequency.
-- **Heap version** ([7.1](../ch07-heaps/top-k-frequent-elements.md)) — $O(n \log k)$ guaranteed vs $O(n)$ average: the guaranteed-worst-case vs better-average trade-off, stated in one sentence.
-- **Interview follow-up:** "Why randomize the pivot?" With a deterministic pivot, an adversarial (or just pre-sorted) input makes every partition maximally unbalanced → $O(n^2)$. Randomization makes the expected split balanced — the $O(n)$ average is *purchased* by the coin flip. This is the difference between quicksort-family algorithms that are "fine in practice" and ones that are "fine provably".
+- **K Closest Points To Origin** ([14.3](k-closest-points-to-origin.md)): Uses the same quickselect loop with squared Euclidean distance as the partition key.
+- **Top K Frequent Elements** ([14.7](top-k-frequent-elements-quickselect.md)): Applies quickselect over unique elements keyed by frequency.
+- **Min-Heap Selection** ([7.1](../ch07-heaps/top-k-frequent-elements.md)): Maintains a size-$k$ min-heap in $O(n \log k)$ worst-case time and $O(k)$ space, contrasting worst-case guarantees against quickselect's expected linear time and constant auxiliary space.
+- **Handling Heavy Duplicates:** Standard Lomuto partitioning can degrade to $O(n^2)$ when all elements are equal. Three-way partitioning (Dutch National Flag, [14.8](sort-colors.md)) groups elements equal to the pivot into a middle band, avoiding quadratic behavior on duplicate-heavy inputs.

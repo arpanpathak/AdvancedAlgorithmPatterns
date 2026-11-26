@@ -1,11 +1,11 @@
 # 2.1 Longest Common Substring
 
 > **Source:** [`src/main/kotlin/array/dp/LongestCommonSubarray.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/dp/LongestCommonSubarray.kt)
-> **Pattern:** 2D DP on string prefixes · **Core page**
+> **Pattern:** 2D dynamic programming on string prefixes · **Core page**
 
 ## The Problem
 
-Given two strings (arrays) `s1` of length $m$ and `s2` of length $n$, return the length of the longest **contiguous** substring common to both.
+Given two strings (or arrays) `s1` of length $m$ and `s2` of length $n$, return the length of the longest **contiguous** substring common to both.
 
 - Constraints: $1 \le m, n \le 10^3$.
 
@@ -17,15 +17,28 @@ s1 = "abcd",  s2 = "bc"      -> 2   ("bc")
 s1 = "abc",   s2 = "def"     -> 0
 ```
 
-## Intuition — the state must remember *continuity*
+<figure>
+<img src="../figures/ch02_longest_common_substring.svg" alt="Longest Common Substring diagram"/>
+</figure>
 
-Contiguity is the whole difficulty. If we used the LCS state ("best common subsequence of the first i / first j characters"), a *discontiguous* match would be allowed — wrong. The fix is a sharper state:
+## Intuition: Enforcing Contiguity in the State Definition
+
+A naive exhaustive search enumerates all $\binom{m+1}{2} = \Theta(m^2)$ substrings of `s1` and tests each against `s2` in $O(n)$ time, resulting in $O(m^2 n)$ total work. Attempting a greedy single-pass scan that locks onto the earliest matching character also fails. Consider `s1 = "ababc"` and `s2 = "babc"`: matching `s1[0] = 'a'` to `s2[1] = 'a'` extends only to `"ab"` (length 2), whereas aligning `s1[1] = 'b'` with `s2[0] = 'b'` yields `"babc"` (length 4). A correct polynomial algorithm must evaluate every alignment `(i, j)` systematically while preserving the contiguity requirement.
+
+Contiguity is the defining constraint of this problem. Using the prefix state from Longest Common Subsequence ("longest common match within the first `i` and first `j` characters") would permit discontiguous matches. To enforce contiguity, the state must anchor the match at the current endpoints:
 
 $$
-dp[i][j] = \text{length of the longest common substring that ENDS exactly at } s1[i-1] \text{ and } s2[j-1]
+dp[i][j] = \text{length of the longest common substring that ends exactly at } s1[i-1] \text{ and } s2[j-1]
 $$
 
-With "ends exactly at", the recurrence is brutally simple:
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Anchoring the state definition to substrings ending <em>exactly</em> at indices <code>i - 1</code> and <code>j - 1</code> establishes optimal substructure along diagonals: any common substring ending at <code>(i, j)</code> has positive length if and only if <code>s1[i - 1] == s2[j - 1]</code>, in which case removing the final character yields the longest common substring ending at <code>(i - 1, j - 1)</code>.
+
+</div>
+
+Under this anchored definition, the recurrence is direct:
 
 $$
 dp[i][j] =
@@ -35,19 +48,41 @@ dp[i-1][j-1] + 1 & s1[i-1] = s2[j-1] \\[1mm]
 \end{cases}
 $$
 
-If the last characters match, extend the diagonal streak by 1 (the previous common substring *ending* at `(i-1, j-1)` can be extended); if they don't, no common substring can end here — reset to 0. The answer is the **max over all cells**:
+When the current characters match, the common substring ending at `(i - 1, j - 1)` extends diagonally by 1. When they differ, no common substring can end at `(i, j)`, so the value resets to `0`. Because the optimal substring may end at any pair of indices, the global answer is the maximum across all table cells:
 
 $$
 \text{answer} = \max_{i,j} dp[i][j]
 $$
 
-**Why the max?** The best common substring could end anywhere in both strings; every cell records the streak ending at that pair, so the global maximum over the table is the longest contiguous match.
+**Why a global maximum is required.** Unlike Longest Common Subsequence, `dp[m][n]` only measures the common suffix ending at the final characters of both strings. Tracking the maximum across every `(i, j)` pair captures the longest contiguous match regardless of where it terminates.
 
-## Approach 1 — Brute force
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
 
-For each of the $O(m^2)$ substrings of `s1`, check membership in `s2`: $O(m^2 n)$ (or $O(m^2)$ with a suffix automaton — overkill here). Exponential-ish blowup in practice; the DP is the expected answer.
+Row <code>0</code> and column <code>0</code> represent empty prefixes and are initialized to <code>0</code> so that <code>dp[i - 1][j - 1]</code> is well-defined for all <code>1 &lt;= i &lt;= m</code> and <code>1 &lt;= j &lt;= n</code>. Returning <code>dp[m][n]</code> instead of the global maximum <code>maxLen</code> fails whenever the longest common substring does not end at the final characters of both strings. If the table is compressed into a single rolling row <code>dp[0..n]</code>, the inner loop must iterate <code>j</code> downward from <code>n</code> to <code>1</code> so that <code>dp[j - 1]</code> still holds the previous row's diagonal entry, and mismatched cells must be explicitly reset to <code>0</code> rather than left stale from the prior row.
 
-## Approach 2 — Bottom-up DP (optimal)
+</div>
+
+### State Progression Trace
+
+For `s1 = "abcde"` and `s2 = "abfce"`, the table evolves row by row as follows (each cell records `dp[i][j]`, and the rightmost column tracks the running `maxLen` after completing row `i`):
+
+| Row `i` (`s1[i-1]`) | `""` (`j=0`) | `a` (`j=1`) | `b` (`j=2`) | `f` (`j=3`) | `c` (`j=4`) | `e` (`j=5`) | Running `maxLen` |
+|---|---|---|---|---|---|---|---|
+| `0` (`""`) | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| `1` (`a`) | 0 | **1** | 0 | 0 | 0 | 0 | 1 |
+| `2` (`b`) | 0 | 0 | **2** | 0 | 0 | 0 | 2 |
+| `3` (`c`) | 0 | 0 | 0 | 0 | **1** | 0 | 2 |
+| `4` (`d`) | 0 | 0 | 0 | 0 | 0 | 0 | 2 |
+| `5` (`e`) | 0 | 0 | 0 | 0 | 0 | **1** | 2 |
+
+Notice how the diagonal streak `(1, 1) -> (2, 2)` climbs from `1` to `2` for `"ab"`, then resets to `0` at `(3, 3)` when `'c' != 'f'`. Subsequent matches at `(3, 4)` and `(5, 5)` start fresh streaks of length `1`, leaving `maxLen = 2`.
+
+## Approach 1: Exhaustive Substring Search
+
+Checking each of the $O(m^2)$ substrings of `s1` against `s2` requires $O(m^2 n)$ time. While a suffix automaton solves the problem in $O(m + n)$ time, the two-dimensional dynamic programming formulation is the standard $O(mn)$ baseline.
+
+## Approach 2: Bottom-Up Dynamic Programming (Optimal)
 
 ```kotlin
 /**
@@ -161,7 +196,7 @@ impl Solution {
         let (b1, b2) = (s1.as_bytes(), s2.as_bytes());
         let (m, n) = (b1.len(), b2.len());
         let mut dp = vec![vec![0i32; n + 1]; m + 1];
-        let mut max_len = 0i32;
+        let mut max_len = 0;
         for i in 1..=m {
             for j in 1..=n {
                 if b1[i - 1] == b2[j - 1] {
@@ -175,11 +210,11 @@ impl Solution {
 }
 ```
 
-> **Note on the repository file:** the repo's `LongestCommonSubarray.kt` carries both a memoized-recursion attempt and the tabular `findLength_tabular` shown here. The tabular version is the one to study — the memoized version on that file has scratch-state issues (it compares `nums1[i]` with itself and recurses `i + 1` instead of `i - 1`), a good reminder that a broken top-down attempt should be discarded in favor of the clean bottom-up table. We present the clean version above.
+> **Note on the repository file:** `LongestCommonSubarray.kt` contains both an incomplete memoized-recursion draft (which compares `nums1[i]` with itself and recurses with `i + 1` instead of `i - 1`) and the tabular `findLength_tabular` implementation. The listings above present the verified bottom-up tabular version.
 
-## Dry run
+## Dry Run
 
-**Input:** `s1 = "abcde"`, `s2 = "abfce"`. Fill the table (row by row; only the diagonal cells matter):
+**Input:** `s1 = "abcde"`, `s2 = "abfce"`. Filling the table row by row produces:
 
 ```
       ""   a   b   f   c   e
@@ -191,31 +226,31 @@ d      0   0   0   0   0   0
 e      0   0   0   0   0   1
 ```
 
-Trace the interesting cells:
+Key cell transitions:
 
 ```
 i=1,j=1: 'a'=='a' -> dp=dp[0][0]+1=1        (streak "a")
-i=2,j=2: 'b'=='b' -> dp=dp[1][1]+1=2        (streak "ab" — extended diagonally)
+i=2,j=2: 'b'=='b' -> dp=dp[1][1]+1=2        (streak "ab" -- extended diagonally)
 i=3,j=3: 'c' vs 'f' -> 0                    (streak broken at the mismatch)
 i=3,j=4: 'c'=='c' -> dp=dp[2][3]+1=0+1=1    (new streak "c")
 i=5,j=5: 'e'=='e' -> dp=dp[4][4]+1=0+1=1    (new streak "e")
 ```
 
-Max over the table = **2** ("ab"). The crucial detail: the "c" match at `(3,4)` does **not** extend to 3, because the substring ending at `(2,3)` was 0 — the mismatch at `f` broke the diagonal. That's contiguity enforced by the recurrence itself.
+The maximum value across the table is **2** (corresponding to `"ab"`). At `(3, 4)`, the match on `'c'` evaluates to `1` rather than `3` because `dp[2][3]` is `0`; the mismatch on `'f'` terminated the diagonal streak, enforcing contiguity directly through the recurrence.
 
 ## Complexity
 
-**Time.** Every cell is computed once with $O(1)$ work:
+**Time.** Every cell in the $(m + 1) \times (n + 1)$ table is computed once in $O(1)$ time:
 
 $$
 T(m, n) = O(mn)
 $$
 
-**Space.** The full table is $\Theta(mn)$; but each cell only reads `dp[i-1][j-1]`, so a **rolling array of size 2** (or even 1 with careful overwrite order) reduces space to $O(\min(m, n))$.
+**Space.** The full table uses $\Theta(mn)$ space. Because each cell reads only `dp[i - 1][j - 1]`, maintaining a rolling array of two rows (or a single row iterated right-to-left) reduces auxiliary space to $O(\min(m, n))$.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **[2.3](longest-common-subsequence.md)** — drop the "ends exactly at" sharpening and the same table computes the *discontiguous* longest common subsequence. The contrast between the two states is the single best interview teaching moment in this chapter.
-- **[2.2](minimum-edit-distance.md)** — same table shape, three-way recurrence.
-- **Interview follow-up:** "Return the substring, not just the length." Track the `(i, j)` of the maximum cell; the substring is `s1[i - maxLen .. i)`. One extra variable.
-- **Interview follow-up:** "Can you do it with suffix automata / rolling hash + binary search?" For huge strings, binary search on the length $L$ + rolling-hash equality check gives $O((m+n)\log \min(m,n))$ — a genuinely different tradeoff worth mentioning after the DP.
+- **Longest Common Subsequence** ([Section 2.3](longest-common-subsequence.md)): Relaxing the "ends at `(i - 1, j - 1)`" requirement produces the discontiguous subsequence recurrence over the same two-dimensional table.
+- **Minimum Edit Distance** ([Section 2.2](minimum-edit-distance.md)): Uses the same prefix table layout with a three-way minimum recurrence.
+- **Interview follow-up:** "Return the substring itself rather than only its length." Record the row index `endRow` whenever `maxLen` increases; the matching substring is `s1[endRow - maxLen .. endRow)`.
+- **Interview follow-up:** "Can suffix automata or rolling hash with binary search improve the complexity?" For large inputs, binary search on the candidate length $L$ combined with rolling-hash substring equality achieves $O((m + n) \log \min(m, n))$ expected time, while a suffix automaton achieves $O(m + n)$ deterministic time.

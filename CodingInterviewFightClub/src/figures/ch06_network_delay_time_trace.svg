@@ -1,0 +1,138 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 390" width="800" height="390" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Network Delay Time: Dijkstra Priority-Queue Relaxation">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #1B1F27; }
+    .paper { fill: #FFFFFF; }
+    .frame { fill: #FFFFFF; stroke: #DCE0E7; stroke-width: 1.2; }
+    .card { fill: #FFFFFF; }
+    .hair { stroke: #DCE0E7; stroke-width: 1.2; fill: none; }
+    .muted { fill: #566070; }
+    .ink { fill: #1B1F27; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #566070; }
+    .c-blue { fill: #E6EFFD; }
+    .m-blue { fill: #C7DBFA; }
+    .a-blue { fill: #1A5FC4; }
+    .t-blue { fill: #1A5FC4; }
+    .w-blue { stroke: #1A5FC4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #1A5FC4; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #1A5FC4; stroke-width: 1.4; }
+    .c-green { fill: #E2F4E7; }
+    .m-green { fill: #BEE5C9; }
+    .a-green { fill: #1B7A3A; }
+    .t-green { fill: #1B7A3A; }
+    .w-green { stroke: #1B7A3A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #1B7A3A; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #1B7A3A; stroke-width: 1.4; }
+    .c-amber { fill: #FFF1D9; }
+    .m-amber { fill: #FFDDA1; }
+    .a-amber { fill: #9A5600; }
+    .t-amber { fill: #9A5600; }
+    .w-amber { stroke: #9A5600; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #9A5600; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #9A5600; stroke-width: 1.4; }
+    .c-red { fill: #FDE8E4; }
+    .m-red { fill: #F8C8BF; }
+    .a-red { fill: #BF3620; }
+    .t-red { fill: #BF3620; }
+    .w-red { stroke: #BF3620; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #BF3620; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #BF3620; stroke-width: 1.4; }
+    .c-purple { fill: #EFE9FC; }
+    .m-purple { fill: #D9CDF8; }
+    .a-purple { fill: #6240C4; }
+    .t-purple { fill: #6240C4; }
+    .w-purple { stroke: #6240C4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #6240C4; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #6240C4; stroke-width: 1.4; }
+    .c-teal { fill: #DDF3F1; }
+    .m-teal { fill: #B3E3DE; }
+    .a-teal { fill: #0E7168; }
+    .t-teal { fill: #0E7168; }
+    .w-teal { stroke: #0E7168; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #0E7168; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #0E7168; stroke-width: 1.4; }
+    .c-gray { fill: #EEF0F4; }
+    .m-gray { fill: #D9DDE5; }
+    .a-gray { fill: #566070; }
+    .t-gray { fill: #566070; }
+    .w-gray { stroke: #566070; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #566070; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #566070; stroke-width: 1.4; }
+    .c-wire { fill: #EEF0F4; }
+    .m-wire { fill: #D9DDE5; }
+    .a-wire { fill: #5B6676; }
+    .t-wire { fill: #5B6676; }
+    .w-wire { stroke: #5B6676; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #5B6676; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #5B6676; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="388" rx="12" />
+  <text class="title" x="28" y="34">Network Delay Time: Dijkstra Priority-Queue Relaxation</text>
+  <text class="sub" x="28" y="54">Settling vertices in non-decreasing distance order from source k = 2 (maxDelay = 2)</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="92">1. Weighted Graph (Source k = 2)</text>
+  <line x1="150.5" y1="145.0" x2="97.9" y2="202.3" class="w-teal" stroke-width="1.8" />
+  <polygon points="93.5,207.0 96.7,198.4 97.7,202.5 101.9,203.2" class="a-teal" />
+  <text class="monob t-teal" x="104" y="166" text-anchor="middle">w=1</text>
+  <line x1="181.5" y1="145.0" x2="234.1" y2="202.3" class="w-teal" stroke-width="1.8" />
+  <polygon points="238.5,207.0 230.1,203.2 234.3,202.5 235.3,198.4" class="a-teal" />
+  <text class="monob t-teal" x="226" y="166" text-anchor="middle">w=1</text>
+  <line x1="254.0" y1="247.0" x2="254.0" y2="286.5" class="w-teal" stroke-width="1.8" />
+  <polygon points="254.0,293.0 250.4,284.5 254.0,286.9 257.6,284.5" class="a-teal" />
+  <text class="monob t-teal" x="274" y="274" text-anchor="middle">w=1</text>
+  <circle cx="166" cy="128" r="22" class="c-green" />
+  <text class="monob" x="166" y="133" text-anchor="middle">2</text>
+  <text class="small muted" x="200" y="133">d=0</text>
+  <circle cx="78" cy="224" r="22" class="c-blue" />
+  <text class="monob" x="78" y="229" text-anchor="middle">1</text>
+  <text class="small muted" x="112" y="229">d=1</text>
+  <circle cx="254" cy="224" r="22" class="c-blue" />
+  <text class="monob" x="254" y="229" text-anchor="middle">3</text>
+  <text class="small muted" x="288" y="229">d=1</text>
+  <circle cx="254" cy="316" r="22" class="c-purple" />
+  <text class="monob" x="254" y="321" text-anchor="middle">4</text>
+  <text class="small muted" x="288" y="321">d=2</text>
+  <text class="monob t-purple" x="340" y="92">2. Min-Heap Pop &amp; Relaxation Trace</text>
+  <text class="monob muted" x="340" y="118">Pop (t, u)</text>
+  <text class="monob muted" x="450" y="118">dist[1..4]</text>
+  <text class="monob muted" x="590" y="118">Action / Heap</text>
+  <line class="hair" x1="340" y1="126" x2="772" y2="126" />
+  <rect class="c-gray" x="340" y="136" width="432" height="28" rx="5" />
+  <text class="monob" x="348" y="154">Init</text>
+  <text class="mono" x="446" y="154">[INF, 0, INF, INF]</text>
+  <text class="small" x="590" y="154">PQ: [(0,2)]</text>
+  <rect class="c-green" x="340" y="170" width="432" height="28" rx="5" />
+  <text class="monob" x="348" y="188">(0, 2)</text>
+  <text class="mono" x="446" y="188">[1, 0, 1, INF]</text>
+  <text class="small" x="590" y="188" font-size="11.1">Relax 1,3 -&gt; PQ:[(1,1),(1,3)]</text>
+  <rect class="c-blue" x="340" y="204" width="432" height="28" rx="5" />
+  <text class="monob" x="348" y="222">(1, 1)</text>
+  <text class="mono" x="446" y="222">[1, 0, 1, INF]</text>
+  <text class="small" x="590" y="222">No outgoing edges</text>
+  <rect class="c-blue" x="340" y="238" width="432" height="28" rx="5" />
+  <text class="monob" x="348" y="256">(1, 3)</text>
+  <text class="mono" x="446" y="256">[1, 0, 1, 2]</text>
+  <text class="small" x="590" y="256">Relax 4 -&gt; PQ:[(2,4)]</text>
+  <rect class="c-purple" x="340" y="272" width="432" height="28" rx="5" />
+  <text class="monob" x="348" y="290">(2, 4)</text>
+  <text class="mono" x="446" y="290">[1, 0, 1, 2]</text>
+  <text class="small" x="590" y="290" font-size="12.0">All 4 settled; maxDelay = 2</text>
+  <rect class="c-amber" x="340" y="314" width="432" height="54" rx="8" />
+  <text class="monob t-amber" x="352" y="336">Lazy Deletion: skip popped (t, u) if t &gt; dist[u]</text>
+  <text class="small muted" x="352" y="356" font-size="10.4">Non-negative weights ensure first settled pop equals optimal dist[u].</text>
+</svg>

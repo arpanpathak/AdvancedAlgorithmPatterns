@@ -5,19 +5,23 @@
 
 ## The Problem
 
-Split `nums` (length 2n) into two **equal-size** arrays minimizing the absolute sum difference.
+Given an integer array `nums` of length $2n$, partition it into two arrays of **equal size** $n$ to minimize the absolute difference between their sums.
 
-- Constraints: n ≤ 15 (so 2n ≤ 30).
+- Constraints: $1 \le n \le 15$ (so $2n \le 30$).
 
 ## Examples
 
 ```
-Input:  nums = [3,9,7,3]   -> Output: 2  ([3,9] vs [7,3]: 12 vs 10)
+Input:  nums = [3, 9, 7, 3]   -> Output: 2   ([3, 9] vs [7, 3]: 12 vs 10)
 ```
 
-## Intuition — enumerate half-sums by size; bisect the other half
+<figure>
+<img src="../figures/ch02_partition_array_into_two_arrays.svg" alt="Partition Array Into Two Arrays To Minimize Sum Difference diagram"/>
+</figure>
 
-The [12.x](../ch12-backtracking/pattern-primer.md) meet-in-the-middle: enumerate all size-k subset sums of each half. For each left size-k sum, the ideal right partner is `(total/2) - leftSum` — a binary search over the right's size-(n-k) sums:
+## Intuition: Enumerate Half-Sums by Size and Binary Search the Complement
+
+Applying the meet-in-the-middle strategy from [12.x](../ch12-backtracking/pattern-primer.md), split `nums` into two halves of length $n$ and enumerate all subset sums for each half, bucketed by subset size $k \in \{0, \dots, n\}$. For any subset of size $k$ from the left half with sum `leftSum`, a valid partition of size $n$ requires pairing it with a subset of size $n - k$ from the right half. To minimize $|\text{totalSum} - 2(\text{leftSum} + \text{rightSum})|$, the ideal right sum is $(\text{totalSum} / 2) - \text{leftSum}$, which can be located via binary search over the sorted right-half sums of size $n - k$:
 
 ```kotlin
 val n = nums.size
@@ -30,9 +34,9 @@ val rightSubsets = generateSubsetsBySize(nums, halfSize, n)
 // for each size k on the left, binary search the right's size-(n-k) sums
 ```
 
-**Why meet-in-the-middle?** Full subset enumeration is 2^30 (too big); half-and-half is 2×2^15 with a bisect — the classic NP-hard trick. Each side's sums are bucketed by size so the equal-size constraint holds.
+**Why meet-in-the-middle?** Direct subset enumeration over $2n \le 30$ elements examines $2^{30}$ states, which exceeds typical time limits. Splitting the array in half reduces enumeration to $2 \cdot 2^{15}$ states, and bucketing each half's sums by cardinality enforces the equal-size constraint while enabling $O(\log 2^n)$ lookups per left-half sum.
 
-## Approach 1 — Meet-in-the-middle (the repo's version, optimal)
+## Approach 1: Meet-in-the-Middle (Optimal)
 
 ```kotlin
 class PartitionArrayIntoTwoArrayToMinimuzeSumDifference {
@@ -154,6 +158,7 @@ public class PartitionArrayIntoTwoArrays {
 #include <vector>
 #include <algorithm>
 #include <cstdlib>
+#include <climits>
 
 class PartitionArrayIntoTwoArrays {
     std::vector<std::vector<int>> sumsBySize(std::vector<int>& nums, int start, int end, int half) {
@@ -203,6 +208,8 @@ public:
 ```
 
 ```python
+from bisect import bisect_left
+
 def minimum_difference(nums: list[int]) -> int:
     """
     @param nums: even-length array
@@ -245,42 +252,42 @@ def minimum_difference(nums: list[int]) -> int:
 ```
 
 ```rust
-use std::collections::HashMap;
-
 impl Solution {
     /// @param nums even-length array
     /// @return     min equal-size partition difference
     pub fn minimum_difference(nums: Vec<i32>) -> i32 {
-        let n = nums.len();
-        let half = n / 2;
+        let half = nums.len() / 2;
         let total: i32 = nums.iter().sum();
 
-        // bucket subsets by size
-        let mut left: HashMap<usize, Vec<i32>> = HashMap::new();
-        let mut right: HashMap<usize, Vec<i32>> = HashMap::new();
-
-        for (mask, map, start) in [(0, &mut left, 0usize), (0, &mut right, half)] {
-            for m in 0..(1 << half) {
-                let (mut sum, mut size) = (0, 0);
-                for i in 0..half {
-                    if m & (1 << i) != 0 { sum += nums[start + i]; size += 1; }
+        let sums_by_size = |slice: &[i32]| -> Vec<Vec<i32>> {
+            let mut buckets = vec![Vec::new(); half + 1];
+            for mask in 0usize..(1 << half) {
+                let mut sum = 0;
+                for (i, &val) in slice.iter().enumerate() {
+                    if (mask & (1 << i)) != 0 {
+                        sum += val;
+                    }
                 }
-                map.entry(size).or_default().push(sum);
+                buckets[mask.count_ones() as usize].push(sum);
             }
-        }
+            buckets
+        };
 
-        for (_, v) in right.iter_mut() { v.sort_unstable(); }
+        let left = sums_by_size(&nums[..half]);
+        let mut right = sums_by_size(&nums[half..]);
+        for bucket in &mut right {
+            bucket.sort_unstable();
+        }
 
         let mut best = i32::MAX;
         for k in 0..=half {
-            for &ls in &left[&k] {
+            let rs = &right[half - k];
+            for &ls in &left[k] {
                 let target = total / 2 - ls;
-                let rs = &right[&(half - k)];
                 let idx = rs.partition_point(|&x| x < target);
-
-                for &c in [idx.checked_sub(1).unwrap_or(0), idx, (idx + 1).min(rs.len())].iter() {
-                    if c < rs.len() {
-                        best = best.min((total - 2 * (ls + rs[c])).abs());
+                for c in [idx.saturating_sub(1), idx, idx + 1] {
+                    if let Some(&r_val) = rs.get(c) {
+                        best = best.min((total - 2 * (ls + r_val)).abs());
                     }
                 }
             }
@@ -290,35 +297,35 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [3,9,7,3]`.
+**Input:** `nums = [3, 9, 7, 3]`.
 
 ```
-total 22, half 2.
-left subsets by size: k0: [0].  k1: [3,9].  k2: [3+9=12].
-right: k0: [0].  k1: [7,3].  k2: [7+3=10].
-k=1: left [3,9] vs right size 1 [3,7]:
-  ls=3: target 11-3=8.  rs sorted [3,7]: bisect 8 -> idx 2 -> candidates 7: |22-2*10|=2.
-  ls=9: target 2: candidate 3: |22-2*12|=2.
-best = 2 ✓
+total = 22, half = 2.
+left subsets by size:  k=0: [0].  k=1: [3, 9].  k=2: [12].
+right subsets by size: k=0: [0].  k=1: [3, 7].  k=2: [10]  (sorted).
+k=1: left [3, 9] vs right size 1 [3, 7]:
+  ls=3: target = 11 - 3 = 8.  bisect 8 in [3, 7] -> idx 2 -> candidate 7: |22 - 2*(3+7)| = 2.
+  ls=9: target = 11 - 9 = 2.  bisect 2 in [3, 7] -> idx 0 -> candidate 3: |22 - 2*(9+3)| = 2.
+best = 2
 ```
 
 ## Complexity
 
-**Time.** 2^(n/2) per half:
+**Time.** Enumerating $2^{n/2}$ subsets per half, sorting, and binary searching yields:
 
 $$
 T(n) = O(2^{n/2} \cdot \log 2^{n/2})
 $$
 
-**Space.** The buckets:
+**Space.** Storing the bucketed subset sums requires:
 
 $$
 S(n) = O(2^{n/2})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Partition Equal Subset Sum** ([2.x](../ch02-dynamic-programming/pattern-primer.md)) — the equal-sum special case.
-- **Interview follow-up:** "Why the size buckets?" The partition requires equal-size arrays — pairing left's size-k sums with right's size-(n-k) sums enforces it; the bisect makes the pairing O(log) per candidate.
+- **Partition Equal Subset Sum** ([2.6](partition-equal-subset-sum.md)): the decision-problem special case where subset sizes are unconstrained and the target difference is zero.
+- **Follow-up question:** Why are subset sums bucketed by size? The problem requires both partitions to contain exactly $n$ elements; pairing left-half sums of size $k$ with right-half sums of size $n - k$ enforces this cardinality constraint, while sorting each right bucket allows binary search in $O(\log 2^{n/2})$ time per candidate.

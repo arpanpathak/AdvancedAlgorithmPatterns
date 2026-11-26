@@ -1,11 +1,11 @@
 # 5.8 Binary Tree Right Side View
 
 > **Source:** [`src/main/kotlin/tree/BinaryTreeRightSideView.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/tree/BinaryTreeRightSideView.kt)
-> **Pattern:** DFS with first-per-level · **Core page**
+> **Pattern:** right-first DFS with first-visit-per-level · **Core page**
 
 ## The Problem
 
-Return the values you'd see looking at a binary tree from the **right side**: the rightmost node of each level.
+Given the root of a binary tree, return the values visible when viewing the tree from the right side, ordered from top to bottom: that is, the rightmost node at each level.
 
 - Constraints: $0 \le n \le 100$.
 
@@ -16,27 +16,57 @@ Input:  root = [1,2,3,null,5,null,4]
 Output: [1,3,4]   (level 0: 1, level 1: 3, level 2: 4)
 ```
 
-## Intuition — the first node visited at each level *from the right*
+<figure>
+<img src="../figures/ch05_binary_tree_right_side_view.svg" alt="Binary Tree Right Side View diagram"/>
+</figure>
 
-The rightmost node of level k is "the first node visited at depth k when exploring right-before-left". The repo's DFS is delightfully minimal:
+## Intuition: First Node Visited at Each Depth from the Right
+
+**Why the baseline fails.** Following only `node.right` pointers from the root fails whenever the left subtree extends deeper than the right subtree, omitting visible nodes below the bottom of the right spine. Conversely, a level-order breadth-first search ([Section 5.2](binary-tree-level-order-traversal.md)) is correct, but requires an explicit queue proportional to the maximum tree width $w$, consuming $\Theta(n)$ auxiliary space on a balanced tree whose bottom level contains $\lceil n / 2 \rceil$ nodes.
+
+**Structural invariant.** Consider a right-first pre-order traversal (`node`, `node.right`, `node.left`). For any two distinct nodes $u$ and $v$ at the same depth $d$, let $a$ be their lowest common ancestor. Node $u$ lies strictly to the right of $v$ if and only if $u$ resides in the right subtree of $a$ and $v$ resides in the left subtree of $a$. Because right-first pre-order explores the entire right subtree of $a$ before entering its left subtree, $u$ is guaranteed to be visited before $v$. By induction over all nodes at depth $d$, the rightmost node at depth $d$ is the first node reached at depth $d$:
 
 ```
 dfs(node, level):
     if node == null: return
-    if level == rightSide.size: rightSide.add(node.val)   # first time we reach this depth
-    dfs(node.right, level + 1)                            # right first!
+    if level == rightSide.size: rightSide.add(node.val)   # first visit to this depth
+    dfs(node.right, level + 1)                            # visit right subtree first
     dfs(node.left, level + 1)
 ```
 
-**Why does `level == rightSide.size` pick the rightmost?** `rightSide` grows one entry per level, in level order. The *first* time the DFS reaches depth k, the list has exactly k entries — so `level == size` fires only on the first visit to that depth. Visiting right-before-left makes that first visit the rightmost node. (The [5.2](binary-tree-level-order-traversal.md) BFS alternative — take the last node of each level — is the mirror.)
+**Why `level == rightSide.size` selects the rightmost node.** Because a node at depth $k > 0$ can be reached only through its parent at depth $k - 1$, depths are discovered contiguously from $0$ upward. The list `rightSide` grows by one entry per newly reached depth, strictly in top-down order. The first time the traversal reaches depth $k$, `rightSide` holds exactly $k$ elements (for depths $0$ through $k - 1$), so `level == rightSide.size` evaluates to true on that initial visit and evaluates to false (`level < rightSide.size`) on all subsequent visits to depth $k$.
 
-**Why DFS over BFS?** BFS needs a queue and level bookkeeping; the DFS version is ~6 lines and reuses the [5.1](maximum-depth-of-binary-tree.md) recursion shape. Both are O(n); the DFS-first-visit trick is the elegant one.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — BFS, take the last of each level (also correct)
+In a right-first pre-order traversal (`root -> right -> left`), the first node encountered at any depth $k$ is the rightmost node at depth $k$. Checking `level == rightSide.size` detects that first visit in $O(1)$ time without a queue or per-depth map, using $O(h)$ recursion stack space.
 
-Level-order with level fencing ([5.2](binary-tree-level-order-traversal.md)); the last node per level is the rightmost. Straightforward, slightly more code.
+</div>
 
-## Approach 2 — DFS right-first, first-visit-per-level (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+A common error is descending only along `node.right` links. On an asymmetric tree such as `[1, 2, 3, 4]`, node `4` is the left child of `2` at depth $2$, while `3` is a leaf at depth $1$; `4` is still visible from the right, so the traversal must visit `node.left` after `node.right`. In addition, an empty tree (`root == null`) must return immediately without accessing child pointers.
+
+</div>
+
+**Intermediate state progression** on `root = [1, 2, 3, null, 5, null, 4]`:
+
+| Step | Call | `level` | `rightSide.size` (Before) | First Visit? | `rightSide` (After) |
+| ---: | :--- | ---: | ---: | :--- | :--- |
+| 1 | `dfs(1, 0)` | `0` | `0` | Yes (`0 == 0`) | `[1]` |
+| 2 | `dfs(3, 1)` | `1` | `1` | Yes (`1 == 1`) | `[1, 3]` |
+| 3 | `dfs(4, 2)` | `2` | `2` | Yes (`2 == 2`) | `[1, 3, 4]` |
+| 4 | `dfs(2, 1)` | `1` | `3` | No (`1 < 3`) | `[1, 3, 4]` |
+| 5 | `dfs(5, 2)` | `2` | `3` | No (`2 < 3`) | `[1, 3, 4]` |
+
+**Comparison with breadth-first search.** A level-order traversal ([Section 5.2](binary-tree-level-order-traversal.md)) requires an explicit queue and level boundary tracking, selecting the final node of each level. The right-first DFS achieves the same $O(n)$ time complexity using the recursion shape of [Section 5.1](maximum-depth-of-binary-tree.md) with $O(h)$ stack space instead of $O(w)$ queue space.
+
+## Approach 1: Breadth-First Search with Level Fencing
+
+A breadth-first traversal with level fencing ([Section 5.2](binary-tree-level-order-traversal.md)) records the last node dequeued at each level. This approach is correct and runs in $O(n)$ time and $O(w)$ space, where $w$ is the maximum width of the tree.
+
+## Approach 2: Right-First DFS with First-Visit Tracking (Optimal)
 
 ```kotlin
 class BinaryTreeRightSideView {
@@ -131,6 +161,44 @@ def right_side_view(root: Optional["TreeNode"]) -> list[int]:
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    pub fn right_side_view(&self, root: Option<NodeIndex>) -> Vec<i32> {
+        let mut right_side = Vec::new();
+        self.dfs(root, 0, &mut right_side);
+        right_side
+    }
+
+    fn dfs(&self, node: Option<NodeIndex>, level: usize, right_side: &mut Vec<i32>) {
+        let Some(idx) = node else {
+            return;
+        };
+
+        let n = &self.nodes[idx];
+        if level == right_side.len() {
+            right_side.push(n.val);
+        }
+
+        self.dfs(n.right, level + 1, right_side);
+        self.dfs(n.left, level + 1, right_side);
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
 use std::rc::Rc;
 
@@ -138,29 +206,30 @@ impl Solution {
     /// @param root tree root
     /// @return     the rightmost value of each level
     pub fn right_side_view(root: Option<Rc<RefCell<TreeNode>>>) -> Vec<i32> {
-        let mut right_side: Vec<i32> = Vec::new();
+        fn dfs(node: &Option<Rc<RefCell<TreeNode>>>, level: usize, right_side: &mut Vec<i32>) {
+            let Some(rc) = node else {
+                return;
+            };
 
-        fn dfs(node: Option<Rc<RefCell<TreeNode>>>, level: usize, right_side: &mut Vec<i32>) {
-            if let Some(n) = node {
-                let n = n.borrow();
-                if level == right_side.len() {       // first visit to this depth
-                    right_side.push(n.val);
-                }
-                dfs(n.right.clone(), level + 1, right_side);   // right first
-                dfs(n.left.clone(), level + 1, right_side);
+            let n = rc.borrow();
+            if level == right_side.len() {
+                right_side.push(n.val);
             }
+
+            dfs(&n.right, level + 1, right_side);
+            dfs(&n.left, level + 1, right_side);
         }
 
-        dfs(root, 0, &mut right_side);
+        let mut right_side = Vec::new();
+        dfs(&root, 0, &mut right_side);
         right_side
     }
 }
 ```
 
+## Dry Run
 
-## Dry run
-
-**Input:** `root = [1,2,3,null,5,null,4]` — level 1: 2 (left), 3 (right); level 2: 5 (under 2), 4 (under 3).
+**Input:** `root = [1,2,3,null,5,null,4]` (level 1 has `2` on the left and `3` on the right; level 2 has `5` under `2` and `4` under `3`).
 
 ```
 dfs(1, 0): level 0 == size 0 -> add 1.   rightSide = [1]
@@ -171,28 +240,28 @@ dfs(1, 0): level 0 == size 0 -> add 1.   rightSide = [1]
     dfs(5, 2): level 2 != size 3 -> no add. (5 is not the rightmost of level 2)
     dfs(null, 2) -> return.
 
-Output: [1,3,4] ✓
+Output: [1,3,4]
 ```
 
-The right-first ordering is what decides level 2: `4` (under the right subtree) is visited before `5` (under the left subtree), so `4` claims the `level == size` slot. The `size` guard means "this level hasn't been claimed yet" — one line of state replacing a whole level bookkeeping structure.
+The right-first ordering resolves level 2: node `4` (in the right subtree) is visited before node `5` (in the left subtree), so `4` claims the slot where `level == rightSide.size`. The size condition checks whether a depth has been claimed yet, avoiding any separate level-tracking structure.
 
 ## Complexity
 
-**Time.** Every node visited once:
+**Time.** Every node is visited once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion depth (worst case skewed):
+**Space.** The recursion stack depth is $O(h)$, which reaches $O(n)$ for a skewed tree:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Binary Tree Level Order Traversal** ([5.2](binary-tree-level-order-traversal.md)) — the BFS mirror: fencing + take the level's last node.
-- **Find Largest Value In Each Tree Row** (`tree/bfs/`) — the same per-level claim, *max* instead of rightmost.
-- **Binary Tree Zigzag Level Order Traversal** (`tree/BinaryTreeZigZagLevelOrderTraversal.kt`) — level order with direction flips; the same fence machinery.
-- **Interview follow-up:** "Why is `level == rightSide.size` the right test rather than a `level > size` guard?" Because the DFS claims each level exactly once — `size` *is* the number of claimed levels, so equality fires on the first visit and only the first. Any later visit to the same depth finds `level < size` and is correctly ignored. The size-as-counter is the minimal state.
+- **Binary Tree Level Order Traversal** ([Section 5.2](binary-tree-level-order-traversal.md)): the breadth-first counterpart using level fencing and recording the final node of each level.
+- **Find Largest Value in Each Tree Row** (`tree/bfs/`): applies the same per-level indexing, updating each level entry with the maximum value rather than keeping the first visit.
+- **Binary Tree Zigzag Level Order Traversal** (`tree/BinaryTreeZigZagLevelOrderTraversal.kt`): extends level-order traversal with alternating per-level insertion directions.
+- **Equality guard versus inequality guard:** `level == rightSide.size` is exact because the traversal visits depth $k$ only after depth $k - 1$ has been recorded. Thus `rightSide.size` equals the count of recorded levels, equality fires on the first visit to depth $k$, and all subsequent visits to depth $k$ satisfy `level < rightSide.size` and are skipped.

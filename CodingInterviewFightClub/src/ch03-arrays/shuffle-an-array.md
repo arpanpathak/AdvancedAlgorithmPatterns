@@ -1,13 +1,13 @@
 # 3.16 Shuffle An Array
 
-> **Source:** [`src/main/kotlin/google/ShuffleWithRandomness.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/google/ShuffleWithRandomness.kt) (+ `SongShuffle.kt` — the playlist variant)
+> **Source:** [`src/main/kotlin/google/ShuffleWithRandomness.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/google/ShuffleWithRandomness.kt) (and `SongShuffle.kt`, the playlist variant)
 > **Pattern:** Fisher–Yates in place · **Core page**
 
 ## The Problem
 
-`reset()` returns the original array; `shuffle()` returns a **uniformly random permutation**.
+Design a data structure initialized with an integer array `nums` supporting two operations: `reset()`, which returns a copy of the original array, and `shuffle()`, which returns a uniformly random permutation of `nums`.
 
-- Constraints: each permutation equally likely; O(n) per call.
+- Constraints: every one of the $n!$ permutations must occur with equal probability $1 / n!$; each operation should execute in $O(n)$ time.
 
 ## Examples
 
@@ -17,9 +17,15 @@
 -> [[3,1,2],[1,2,3],[1,3,2]]   (any permutation, uniformly)
 ```
 
-## Intuition — walk the array, swap each position with a random *later* position
+<figure>
+<img src="../figures/ch03_shuffle_an_array.svg" alt="Shuffle An Array diagram"/>
+</figure>
 
-The Fisher–Yates shuffle: for `i` from `n-1` down to 1, pick `j` uniformly in `[0, i]` and swap `nums[i] ↔ nums[j]`. Every permutation is equally likely because each position's final occupant is chosen from the remaining pool with uniform probability:
+## Intuition: Fisher–Yates In-Place Sampling
+
+Two common baselines fail either the runtime target or the uniformity requirement. Assigning each element a random key and sorting by key produces a uniform permutation (barring key collisions), but requires $O(n \log n)$ time and extra memory for key-element pairs. Conversely, looping `i` from `0` to `n - 1` and swapping `nums[i]` with a random index `j` drawn from the entire array `[0, n - 1]` runs in $O(n)$ time, yet is mathematically biased: it generates $n^n$ equally likely random choice sequences mapped onto $n!$ permutations. For every $n \ge 3$, $n!$ does not divide $n^n$ (for example, $3^3 = 27$ is not divisible by $3! = 6$), so by the pigeonhole principle some permutations must receive strictly higher probability than others.
+
+The Fisher–Yates (Knuth) shuffle achieves exact $1 / n!$ uniformity in $O(n)$ time by shrinking the sampling pool as each position is finalized. Iterating index `i` downward from `n - 1` to `1`, the algorithm partitions the array into an unfixed prefix `nums[0..i]` of $i + 1$ remaining candidates and a finalized suffix `nums[i+1..n-1]`. It draws `j` uniformly at random from the closed interval `[0, i]` and swaps `nums[i]` with `nums[j]`, locking the chosen element into position `i`:
 
 ```kotlin
 val rand = Random()
@@ -29,15 +35,39 @@ for (i in lastIndex downTo 1) {
 }
 ```
 
-**Why `nextInt(i + 1)` and not `nextInt(n)`?** The classic bug: picking from the *whole* array biases the shuffle (early positions get more chances). Restricting to `[0, i]` ensures each of the `n!` permutations has exactly probability `1/n!`.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why the repo's playlist variant is the same idea with a twist** — `ShuffleWithRandomness.kt` shuffles *per-artist* queues then random-picks artists with a cooldown: the interview answer to "shuffle a playlist so no artist repeats". Fisher–Yates is the engine; the eligible-pool is the constraint layer.
+Drawing <code>j</code> uniformly from the shrinking prefix <code>[0, i]</code> produces $n \cdot (n - 1) \cdots 2 \cdot 1 = n!$ equiprobable decision paths in one-to-one correspondence with the $n!$ permutations, guaranteeing that every permutation occurs with exact probability $1 / n!$.
 
-## Approach 1 — Copy and sort with random keys (O(n log n))
+</div>
 
-Attach random keys, sort: correct distribution, log-factor slower and memory-heavy.
+**Inductive uniformity invariant.** Before step `i`, each of the $i + 1$ elements residing in `nums[0..i]` has been selected for none of the finalized suffix positions `i + 1..n - 1`. Choosing `j` uniformly from `[0, i]` places each remaining element into slot `i` with conditional probability $1 / (i + 1)$. Multiplying across all steps from $i = n - 1$ down to $i = 1$ assigns every complete permutation probability $\prod_{k=1}^{n} \frac{1}{k} = \frac{1}{n!}$.
 
-## Approach 2 — Fisher–Yates in place (the repo's engine, optimal)
+**Extension to constrained playlist shuffling.** In the repository, `ShuffleWithRandomness.kt` extends this engine to the constrained playlist problem ("shuffle songs so that no artist repeats within a cooldown window"). Individual per-artist queues are shuffled via Fisher–Yates, and a higher-level scheduler samples uniformly from the pool of currently eligible artists whose cooldown has elapsed. Fisher–Yates supplies the uniform randomization primitive, while the eligible-artist pool enforces the domain constraint.
+
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+The random index <code>j</code> must include <code>i</code> itself (<code>rand.nextInt(i + 1)</code>, not <code>rand.nextInt(i)</code>). Excluding <code>i</code> forces every element to move out of its current slot, restricting the output to derangements and eliminating valid permutations where an element stays fixed. Furthermore, <code>reset()</code> and <code>shuffle()</code> must clone <code>original</code> so that caller mutations to a returned array never corrupt stored state.
+
+</div>
+
+Tracing one random execution on `nums = [1, 2, 3]` illustrates how the unfixed prefix contracts at each step:
+
+| Step (`i`) | Sampling Pool `[0..i]` | Pool Size | Drawn `j` | Swap | Array After Step | Finalized Suffix |
+| :---: | :---: | :---: | :---: | :---: | :--- | :--- |
+| init | `[0, 1, 2]` | `3` | - | none | `[1, 2, 3]` | `[]` |
+| `2` | `[0, 1, 2]` | `3` | `0` | `a[2] <-> a[0]` | `[3, 2, 1]` | `[1]` |
+| `1` | `[0, 1]` | `2` | `1` | `a[1] <-> a[1]` | `[3, 2, 1]` | `[2, 1]` |
+
+With `i = 0` fixed automatically as the sole remaining element (`3`), the trajectory produces `[3, 2, 1]` with probability $(1/3) \cdot (1/2) \cdot 1 = 1/6$.
+
+## Approach 1: Random-Key Sorting ($O(n \log n)$)
+
+Assigning each element an independent random priority key and sorting by key yields a uniform permutation (assuming continuous or collision-free keys), but incurs an $O(n \log n)$ time cost and extra memory for key pairs.
+
+## Approach 2: Fisher–Yates In-Place Shuffle (Reference Implementation, Optimal)
 
 ```kotlin
 import java.util.Random
@@ -173,9 +203,9 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `nums = [1,2,3]`. One shuffle path:
+**Input:** `nums = [1,2,3]`. One possible shuffle trajectory:
 
 ```
 i=2: j = random in [0,2].  say j=0.  swap a[2]↔a[0] -> [3,2,1]
@@ -183,24 +213,24 @@ i=1: j = random in [0,1].  say j=1.  swap a[1]↔a[1] -> [3,2,1]  (no-op)
 Output: [3,2,1]
 ```
 
-Uniformity check: for `[1,2,3]` there are `3! = 6` outcomes. Fisher–Yates assigns each outcome probability `1/3 · 1/2 · 1 = 1/6` — the `j` choices at `i=2` (3 options) × `i=1` (2 options) × `i=0` (1 option) multiply to 6 equally likely leaves. `reset()` returns `[1,2,3]` regardless.
+**Uniformity verification.** For `nums = [1, 2, 3]`, there are $3! = 6$ distinct permutations. At `i = 2`, the algorithm chooses among 3 candidates with probability $1/3$; at `i = 1`, it chooses among 2 remaining candidates with probability $1/2$; and at `i = 0`, 1 element remains with probability $1$. Multiplying these independent probabilities gives $(1/3) \cdot (1/2) \cdot 1 = 1/6$ for every leaf in the decision tree. Invoking `reset()` returns a fresh clone of `[1, 2, 3]` unaffected by prior shuffles.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** Both `reset()` and `shuffle()` copy $n$ elements, and `shuffle()` performs $n - 1$ constant-time random draws and swaps:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The saved original + clone:
+**Space.** Storing the immutable `original` array and returning a cloned working array requires linear space:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **ShuffleWithRandomness.kt / SongShuffle.kt** (the repo) — playlist shuffling with per-artist variety: Fisher–Yates per bucket + an eligible-artist pool with cooldown.
-- **K Closest Points To Origin** ([14.3](../ch14-sorting/k-closest-points-to-origin.md)) — randomness in a different role (quickselect pivot).
-- **Interview follow-up:** "Why is picking `j` in `[0, i]` (not `[0, n)`) essential?" With `[0, n)` the early positions bias — the first swap's candidate pool is the whole array, but later positions' odds shift. The shrinking range is what makes each of the n! orders equiprobable; `rand.nextInt(i + 1)` is the entire correctness argument.
+- **ShuffleWithRandomness.kt and SongShuffle.kt** (repository): generalize Fisher–Yates to playlist shuffling with artist-diversity constraints by combining per-artist bucket shuffles with a cooldown-gated eligible pool.
+- **K Closest Points To Origin** ([14.3](../ch14-sorting/k-closest-points-to-origin.md)): applies uniform random index selection in a different algorithmic setting (randomized Quickselect pivot choice).
+- **Interview follow-up:** "Why is selecting `j` from `[0, i]` rather than `[0, n)` essential?" Selecting from `[0, n)` at each step yields $n^n$ execution sequences mapped onto $n!$ permutations. Since $n!$ does not divide $n^n$ for $n \ge 3$, the resulting distribution is provably non-uniform. Shrinking the sampling interval to `[0, i]` via `rand.nextInt(i + 1)` establishes a bijection between the $n!$ random choice tuples and the $n!$ permutations, guaranteeing exact uniformity.

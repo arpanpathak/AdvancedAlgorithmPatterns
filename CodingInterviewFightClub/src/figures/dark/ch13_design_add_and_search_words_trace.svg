@@ -1,0 +1,148 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 420" width="800" height="420" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Add and Search Words: Literal Walk vs. Wildcard '.' Branching DFS">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="418" rx="12" />
+  <text class="title" x="28" y="34">Add and Search Words: Literal Walk vs. Wildcard '.' Branching DFS</text>
+  <text class="sub" x="28" y="54">Evaluating search(".ad") with populated-edge branching and short-circuit termination</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="92">1. Stored Trie: {"bad", "dad", "mad"}</text>
+  <line x1="160.0" y1="148.0" x2="82.1" y2="175.8" class="w-green" stroke-width="1.8" />
+  <polygon points="76.0,178.0 82.8,171.8 81.8,175.9 85.2,178.5" class="a-green" />
+  <line x1="160.0" y1="148.0" x2="160.0" y2="171.5" class="w-amber" stroke-width="1.8" stroke-dasharray="5 4" />
+  <polygon points="160.0,178.0 156.4,169.5 160.0,171.9 163.6,169.5" class="a-amber" />
+  <line x1="160.0" y1="148.0" x2="237.9" y2="175.8" class="w-amber" stroke-width="1.8" stroke-dasharray="5 4" />
+  <polygon points="244.0,178.0 234.8,178.5 238.2,175.9 237.2,171.8" class="a-amber" />
+  <line x1="76.0" y1="212.0" x2="76.0" y2="233.5" class="w-green" stroke-width="1.8" />
+  <polygon points="76.0,240.0 72.4,231.5 76.0,233.9 79.6,231.5" class="a-green" />
+  <line x1="76.0" y1="274.0" x2="76.0" y2="295.5" class="w-green" stroke-width="1.8" />
+  <polygon points="76.0,302.0 72.4,293.5 76.0,295.9 79.6,293.5" class="a-green" />
+  <line x1="160.0" y1="212.0" x2="160.0" y2="233.5" class="w-wire" stroke-width="1.8" />
+  <polygon points="160.0,240.0 156.4,231.5 160.0,233.9 163.6,231.5" class="a-wire" />
+  <line x1="160.0" y1="274.0" x2="160.0" y2="295.5" class="w-wire" stroke-width="1.8" />
+  <polygon points="160.0,302.0 156.4,293.5 160.0,295.9 163.6,293.5" class="a-wire" />
+  <line x1="244.0" y1="212.0" x2="244.0" y2="233.5" class="w-wire" stroke-width="1.8" />
+  <polygon points="244.0,240.0 240.4,231.5 244.0,233.9 247.6,231.5" class="a-wire" />
+  <line x1="244.0" y1="274.0" x2="244.0" y2="295.5" class="w-wire" stroke-width="1.8" />
+  <polygon points="244.0,302.0 240.4,293.5 244.0,295.9 247.6,293.5" class="a-wire" />
+  <rect class="c-gray" x="129" y="114" width="62" height="34" rx="7" />
+  <text class="monob" x="160" y="136" text-anchor="middle">root</text>
+  <rect class="c-green" x="45" y="178" width="62" height="34" rx="7" />
+  <text class="monob" x="76" y="200" text-anchor="middle">'b'</text>
+  <rect class="c-amber" x="129" y="178" width="62" height="34" rx="7" />
+  <text class="monob" x="160" y="200" text-anchor="middle">'d'</text>
+  <rect class="c-amber" x="213" y="178" width="62" height="34" rx="7" />
+  <text class="monob" x="244" y="200" text-anchor="middle">'m'</text>
+  <rect class="c-green" x="45" y="240" width="62" height="34" rx="7" />
+  <text class="monob" x="76" y="262" text-anchor="middle">'a'</text>
+  <rect class="c-gray" x="129" y="240" width="62" height="34" rx="7" />
+  <text class="monob" x="160" y="262" text-anchor="middle">'a'</text>
+  <rect class="c-gray" x="213" y="240" width="62" height="34" rx="7" />
+  <text class="monob" x="244" y="262" text-anchor="middle">'a'</text>
+  <rect class="c-green" x="45" y="302" width="62" height="34" rx="7" />
+  <text class="monob" x="76" y="324" text-anchor="middle">'d' *</text>
+  <rect class="c-gray" x="129" y="302" width="62" height="34" rx="7" />
+  <text class="monob" x="160" y="324" text-anchor="middle">'d' *</text>
+  <rect class="c-gray" x="213" y="302" width="62" height="34" rx="7" />
+  <text class="monob" x="244" y="324" text-anchor="middle">'d' *</text>
+  <text class="monob t-purple" x="320" y="92">2. DFS Frame Trace for search(".ad")</text>
+  <rect class="c-amber" x="320" y="114" width="452" height="46" rx="8" />
+  <text class="monob" x="334" y="133">Frame 0: dfs(idx=0, root)   ch = '.'</text>
+  <text class="small muted" x="334" y="151" font-size="11.0">Wildcard: iterate populated children {b, d, m} (skip 23 empty slots)</text>
+  <rect class="c-teal" x="320" y="172" width="452" height="46" rx="8" />
+  <text class="monob" x="334" y="191">Frame 1: dfs(idx=1, 'b')    ch = 'a'</text>
+  <text class="small muted" x="334" y="209" font-size="11.9">Literal edge: deterministic O(1) lookup children['a'] -&gt; exists</text>
+  <rect class="c-teal" x="320" y="230" width="452" height="46" rx="8" />
+  <text class="monob" x="334" y="249">Frame 2: dfs(idx=2, 'a')    ch = 'd'</text>
+  <text class="small muted" x="334" y="267" font-size="11.9">Literal edge: deterministic O(1) lookup children['d'] -&gt; exists</text>
+  <rect class="c-green" x="320" y="288" width="452" height="46" rx="8" />
+  <text class="monob" x="334" y="307">Frame 3: dfs(idx=3, 'd')    idx == len</text>
+  <text class="small muted" x="334" y="325" font-size="11.2">Base case: return node.isEnd == true -&gt; short-circuits 'd' and 'm'!</text>
+  <line x1="352.0" y1="160.0" x2="352.0" y2="165.5" class="w-teal" stroke-width="1.8" />
+  <polygon points="352.0,172.0 348.4,163.5 352.0,165.9 355.6,163.5" class="a-teal" />
+  <line x1="352.0" y1="218.0" x2="352.0" y2="223.5" class="w-teal" stroke-width="1.8" />
+  <polygon points="352.0,230.0 348.4,221.5 352.0,223.9 355.6,221.5" class="a-teal" />
+  <line x1="352.0" y1="276.0" x2="352.0" y2="281.5" class="w-teal" stroke-width="1.8" />
+  <polygon points="352.0,288.0 348.4,279.5 352.0,281.9 355.6,279.5" class="a-teal" />
+  <rect class="c-gray" x="28" y="362" width="744" height="40" rx="8" />
+  <text class="mono muted" x="44" y="387" font-size="11.6">Pass (index, node) without slicing substrings; any(...) short-circuits as soon as one branch returns true.</text>
+</svg>

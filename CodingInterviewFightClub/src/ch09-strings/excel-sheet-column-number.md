@@ -5,9 +5,9 @@
 
 ## The Problem
 
-"AB" → 28 (A=1, B=2, ... base-26 without zero).
+Given a string `columnTitle` representing a spreadsheet column header (where `'A'` maps to 1, `'B'` to 2, ..., `'Z'` to 26, `'AA'` to 27, and `'AB'` to 28), return its corresponding positive integer column number.
 
-- Constraints: n ≤ 7.
+- Constraints: $1 \le |columnTitle| \le 7$; uppercase English letters `'A'` through `'Z'` only; the result fits within a signed 32-bit integer.
 
 ## Examples
 
@@ -16,7 +16,21 @@ Input:  columnTitle = "AB"   -> Output: 28
 Input:  columnTitle = "ZY"   -> Output: 701
 ```
 
-## Intuition — Horner's rule in base 26
+<figure>
+<img src="../figures/ch09_excel_sheet_column_number.svg" alt="Excel Sheet Column Number diagram"/>
+</figure>
+
+## Intuition: Horner's Method in Bijective Base 26
+
+A brute-force baseline enumerates column titles in order (`"A"`, `"B"`, ..., `"Z"`, `"AA"`, ...) while incrementing a counter until the generated string matches `columnTitle`. Because $n$-letter headers span $O(26^n)$ values, enumeration takes over $2.1 \times 10^9$ steps for 7-letter inputs such as `"FXSHRXW"`. Even a direct right-to-left positional expansion that maintains a running power `base *= 26` introduces an overflow hazard on 7-character titles: after processing index `0`, updating `base` computes $26^7 = 8{,}031{,}810{,}176$, which exceeds the signed 32-bit integer limit $2^{31} - 1 = 2{,}147{,}483{,}647$.
+
+Spreadsheet column titles form a bijective base-26 positional numeral system without a zero digit: each letter $c_i$ represents the digit value $d_i = (c_i - \text{'A'} + 1) \in \{1, \dots, 26\}$, and the column number equals the polynomial:
+
+$$
+N = \sum_{i=0}^{n-1} d_i \cdot 26^{n - 1 - i} = (\cdots((0 \cdot 26 + d_0) \cdot 26 + d_1)\cdots) \cdot 26 + d_{n-1}
+$$
+
+Evaluating the positional polynomial from right to left multiplies each digit by an increasing power of 26:
 
 ```kotlin
 var base = 1
@@ -29,11 +43,38 @@ for (i in columnTitle.length - 1 downTo 0) {
 return sum
 ```
 
-## Approach 1 — Horner decode (the repo's version, optimal)
+Factoring the polynomial via Horner's method evaluates the same sum from left to right using the recurrence `result = result * 26 + (ch - 'A' + 1)`, eliminating the auxiliary `base` multiplier and avoiding any intermediate computation of $26^n$.
 
-## Approach 2 — Forward Horner (cleaner)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-`sum = sum * 26 + (c - 'A' + 1)` left to right.
+Excel column titles are bijective base-26 numerals over $\{1, \dots, 26\}$. Left-to-right Horner evaluation (`result = result * 26 + (ch - 'A' + 1)`) decodes any $n$-character header in $O(n)$ time and $O(1)$ space without computing explicit powers of 26.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Mapping `'A'` to `0` instead of `1` treats the header as standard base 26, which incorrectly decodes `"AA"` as `0` rather than `27`. In the right-to-left expansion, executing `base *= 26` on the final iteration of a 7-character title overflows a signed 32-bit integer because $26^7 > 2^{31} - 1$; left-to-right Horner evaluation stays strictly within the final answer's magnitude.
+
+</div>
+
+The following table traces left-to-right Horner evaluation on `columnTitle = "ABC"`:
+
+| Step | Index `i` | Character `ch` | Digit `ch - 'A' + 1` | Recurrence `result * 26 + digit` | Updated `result` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| 0 | `-` | `-` | `-` | initial state | `0` |
+| 1 | `0` | `'A'` | `1` | `0 * 26 + 1` | `1` |
+| 2 | `1` | `'B'` | `2` | `1 * 26 + 2` | `28` |
+| 3 | `2` | `'C'` | `3` | `28 * 26 + 3` | `731` |
+
+## Approach 1: Right-to-Left Positional Expansion
+
+Iterate from the last character to the first, accumulating `(ch - 'A' + 1) * base` and scaling `base` by 26 on each step. This runs in $O(n)$ time and $O(1)$ space, though `base` can overflow a 32-bit integer on the final iteration when $n = 7$ if not guarded.
+
+## Approach 2: Left-to-Right Horner's Rule (Optimal)
+
+Update `result = result * 26 + (ch - 'A' + 1)` left to right across the string. This eliminates the auxiliary `base` variable and avoids intermediate power-of-26 overflow.
 
 ```kotlin
 class ExcelSheetToColumnNumber {
@@ -113,7 +154,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Implementation Walkthrough
 
 ```kotlin
 fun titleToNumber(columnTitle: String): Int {
@@ -125,15 +166,15 @@ fun titleToNumber(columnTitle: String): Int {
 }
 ```
 
-Think of reading a number left to right: `"AB"` is like reading `"28"` digit by digit — each new digit shifts the accumulated value left by one *place*. The only difference is the base: here it's 26, and the "digits" are letters where `'A'` = 1, `'B'` = 2, …, `'Z'` = 26.
+Reading `"AB"` left to right parallels parsing a decimal integer digit by digit: each incoming symbol shifts the accumulated value by one positional place. Here the radix is 26 and the digit set is `{'A' = 1, 'B' = 2, ..., 'Z' = 26}`.
 
-- **`ch - 'A' + 1` converts a letter to its 1-based value.** `'A'` is the zero point, so `'C' - 'A' = 2`, plus 1 → 3. That `+1` is the "no zero digit" quirk: Excel's alphabet has no zero, so `'A'` is 1, not 0.
-- **`result = result * 26 + value` is Horner's rule.** When we see `'A'`, `result` goes 0 → 1. When we see `'B'`, we multiply the old `1` by 26 (shifting `"A"` into the high place, like `"1"` becoming `"10"` in decimal) and add `'B'`'s value 2 → `1 * 26 + 2 = 28`. This is exactly how `"28"` would parse in base 10: `2 * 10 + 8`.
-- **Why does the right-to-left version also work?** The alternative approach multiplies a running `base` (1, 26, 676, …) by each letter from the end: `'B' * 1 + 'A' * 26 = 2 + 26 = 28`. Same math, opposite direction. The left-to-right Horner version is preferred because it needs no `base` variable and no reverse iteration.
+- **1-based digit offset (`ch - 'A' + 1`).** Subtracting `'A'` yields a 0-based index (`'C' - 'A' = 2`), and adding `1` shifts the range to $1 \dots 26$ because bijective base-26 has no zero symbol.
+- **Horner's recurrence (`result = result * 26 + value`).** On `"AB"`, reading `'A'` updates `result` from `0` to `1`. Reading `'B'` shifts `1` into the 26s place and adds `2`, yielding `1 * 26 + 2 = 28`, matching decimal parsing (`2 * 10 + 8 = 28`).
+- **Equivalence to right-to-left expansion.** Multiplying each letter from right to left by $26^0, 26^1, 26^2, \dots$ computes the same polynomial (`2 * 1 + 1 * 26 = 28`). Forward Horner's rule is preferred because it requires one accumulator variable and a single forward pass.
 
-For `"ZY"`: `'Z'` → 26, then `26 * 26 + 25 = 701` ✓.
+For `"ZY"`, reading `'Z'` yields `26`, and reading `'Y'` computes `26 * 26 + 25 = 701`.
 
-## Dry run
+## Dry Run
 
 **Input:** `columnTitle = "AB"`.
 
@@ -144,19 +185,19 @@ Output: 28 ✓
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One linear pass over `columnTitle`:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constants:
+**Space.** Constant auxiliary storage:
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Excel Sheet Column Title** — the inverse (encode).
-- **Interview follow-up:** "Why is this not plain base-26?" There's no zero digit — 'A' is 1, not 0. Horner still works because each position contributes (c−A+1) at its weight.
+- **Excel Sheet Column Title**: The inverse encoding problem, which converts a positive integer back to a column title by decrementing the number by 1 before taking modulo 26 at each step.
+- **Interview follow-up:** "How does this differ from standard base-26 notation?" Standard base-26 uses digits $0 \dots 25$, whereas Excel column titles use bijective base-26 with digits $1 \dots 26$ and no zero digit. Horner's rule still applies directly because each position contributes $(c - \text{'A'} + 1)$ scaled by its positional weight.

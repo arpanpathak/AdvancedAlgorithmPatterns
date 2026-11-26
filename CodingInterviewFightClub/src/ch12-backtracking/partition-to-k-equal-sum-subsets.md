@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given `nums` and `k`, can the array be partitioned into `k` subsets with **equal sums**?
+Given an integer array `nums` and an integer `k`, determine whether `nums` can be partitioned into `k` non-empty subsets that all have **equal sums**.
 
 - Constraints: $1 \le k \le 16$; $1 \le n \le 16$; values fit in `Int`.
 
@@ -16,9 +16,25 @@ Input:  nums = [4,3,2,3,5,2,1], k = 4   -> Output: true   (each subset sums to 5
 Input:  nums = [1,2,3,4], k = 3         -> Output: false  (sum 10 not divisible by 3)
 ```
 
-## Intuition — build subsets one at a time, each capped at `target`
+<figure>
+<img src="../figures/ch12_partition_to_k_equal_sum_subsets.svg" alt="Partition To K Equal Sum Subsets diagram"/>
+</figure>
 
-First, the cheap impossibility filters: `total % k != 0` → false (equal sums force `target = total / k` to be integer). Then the search: **fill subsets one at a time**, each constrained to `<= target`, and when one reaches exactly `target`, start the next:
+## Intuition: Building Subsets Sequentially Under a Target Cap
+
+Assigning each of the $n$ elements independently to one of $k$ labeled buckets yields $k^n$ configurations (up to $16^{16}$), most of which are redundant relabelings of the same partition or exceed the per-subset budget before finishing.
+
+Three invariants turn this exponential search into a tightly pruned subset-building procedure:
+1. **Divisibility precondition:** Every valid partition must give each of the $k$ subsets the exact integer sum `target = total / k`. If `total % k != 0`, no partition exists and the algorithm returns `false` in $O(1)$ time.
+2. **Capacity pruning:** Because all elements are positive, any placement with `currentSum + nums[i] > target` can never be rebalanced later and is pruned immediately.
+3. **Two-tier indexing discipline:** Within the *current* subset, recursing with `i + 1` constructs that subset in strictly increasing index order (preventing intra-subset permutations). Once `currentSum == target`, transitioning via `backtrack(0, 0, remainingSubsets - 1)` resets `start` to `0` so the next subset may pick any remaining unused element.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Constructing the $k$ subsets one at a time separates intra-subset canonical ordering (`start = i + 1`) from inter-subset handoff (`start = 0` when `currentSum == target`). A single shared `used` boolean array tracks global element availability across all $k$ subsets.
+
+</div>
 
 ```
 backtrack(start, currentSum, remainingSubsets):
@@ -32,17 +48,27 @@ backtrack(start, currentSum, remainingSubsets):
     return false
 ```
 
-**Why the `<= target` pruning?** A subset can't exceed the target (excess is never rebalanced — all subsets are capped at the same value), so any element that would push past `target` is skipped *before* recursion. Combined with the `currentSum == target` early-out, this keeps the tree near the actual answer count.
+For `nums = [4, 3, 2, 3, 5, 2, 1]` and `k = 4` (`total = 20`, `target = 5`), the state progression shows each subset completing and handing off to the next:
 
-**Why `i + 1` inside a subset but `0` when starting the next?** Within one subset, elements are chosen in increasing index order (dedupe, like [12.8](combination-sum.md)); when a subset completes, the *next* one may start anywhere unused — hence the `backtrack(0, ...)` reset. The `used` array is the shared state across subsets; the undo restores it for the next attempt.
+| Remaining Subsets | Active Subset Elements | `currentSum` | Candidate Action | `used` Indices | Transition |
+|-------------------|------------------------|--------------|------------------|----------------|------------|
+| `4` | `{4}` | `4` | `3, 2, 3, 5, 2` exceed `5`; take `1` (`i = 6`) | `{0, 6}` | `sum == 5` -> `backtrack(0, 0, 3)` |
+| `3` | `{3}` (`i = 1`) | `3` | Take `2` (`i = 2`) | `{0, 1, 2, 6}` | `sum == 5` -> `backtrack(0, 0, 2)` |
+| `2` | `{5}` (`i = 4`) | `5` | Skip `3` (`i = 3`) or fill `{3, 2}` | `{0, 1, 2, 4, 6}` | `sum == 5` -> `backtrack(0, 0, 1)` |
+| `1` | `{3, 2}` (`i = 3, 5`) | `5` | Last unused elements complete sum `5` | `{0..6}` | `remaining == 0` -> return `true` |
 
-**The early `% k` filter is the depth signal:** state it before any search — if `total % k != 0`, the answer is false in O(1) and the whole exponential search is moot.
+<div class="callout warn">
+<span class="label">Performance trap</span>
 
-## Approach 1 — DP over masks (O(k · 2^n))
+Sorting `nums` in descending order (as shown in the Python and Rust listings) fails fast when any element exceeds `target` and saturates each subset earlier, drastically reducing branching. Without descending order or duplicate-skipping, adversarial inputs with many small elements can trigger exponential backtracking on infeasible tails.
 
-`dp[mask] = can the used-set be partitioned?` — also correct; the backtracking below is the direct search.
+</div>
 
-## Approach 2 — Subset-building backtracking (the repo's version, optimal)
+## Approach 1: Bitmask Dynamic Programming ($O(k \cdot 2^n)$)
+
+A dynamic programming formulation defines `dp[mask]` as whether the subset of elements encoded by `mask` can be partitioned into complete groups of sum `target` plus one partial group. This approach is asymptotically sound and avoids repeated subproblems, whereas subset-building backtracking below searches directly with aggressive pruning.
+
+## Approach 2: Subset-Building Backtracking (Optimal)
 
 ```kotlin
 class PartitionToKEqualSumSubsets {
@@ -234,24 +260,24 @@ backtrack(0, 0, 4): i=0: take 4 -> cur 4.  i=1: 3 -> 7 > 5 skip.  i=2: 2 -> 6 > 
 Output: true ✓   (subsets {4,1}, {3,2}, {5}, {2,3})
 ```
 
-The subset-completion handoff is visible: each `cur == target` triggers `backtrack(0, 0, remaining - 1)` — a *fresh* subset scanning from index 0 (any unused element may start it), while the `used` array is the only shared state. The `4,1` → `3,2` → `5` → `2,3` chain builds all four subsets without conflict.
+The handoff between completed subsets is clearly visible in this trace: each time `cur == target`, the call `backtrack(0, 0, remaining - 1)` initiates a fresh subset scan from index `0` so that any remaining unused element can seed it, while the `used` array remains the sole shared state. The sequence `{4, 1}`, `{3, 2}`, `{5}`, `{2, 3}` constructs all four subsets without conflict.
 
 ## Complexity
 
-**Time.** Exponential worst case; the `<= target` pruning + big-first ordering make typical cases far smaller:
+**Time.** The worst-case time complexity is exponential, though the `<= target` bound and descending-order sorting substantially reduce the explored search tree in practice:
 
 $$
 T(n) = O(k \cdot 2^n) \text{ worst}
 $$
 
-**Space.** The `used` array + recursion:
+**Space.** The `used` array and recursion stack require linear auxiliary space:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Partition Equal Subset Sum** ([2.6](../ch02-dynamic-programming/partition-equal-subset-sum.md)) — the `k = 2` special case: a *subset-sum* DP instead of backtracking.
-- **Matchsticks To Square** — literally `k = 4` of this problem; the same template.
-- **Interview follow-up:** "Why sort descending as a pruning trick?" A too-large element (any single `nums[i] > target`) makes the answer false — descending order *finds* such an element on the very first attempts instead of deep in the tree. It also fills subsets quickly (big pieces first), which shortens the search when a valid partition exists.
+This partitioning pattern connects directly to several classical problems. **Partition Equal Subset Sum** ([2.6](../ch02-dynamic-programming/partition-equal-subset-sum.md)) is the $k = 2$ special case, which is efficiently solved by subset-sum dynamic programming rather than backtracking. **Matchsticks to Square** corresponds directly to the $k = 4$ instance of this problem and uses the exact same backtracking structure.
+
+Sorting `nums` in descending order before searching is a standard optimization with two distinct benefits. First, if any individual element exceeds `target`, descending order encounters it immediately on the first step and terminates with `false` rather than discovering the impossibility deep in the recursion tree. Second, placing larger elements first saturates each subset's capacity faster, reducing the branching factor at upper levels of the tree and reaching valid partitions in fewer recursive calls.

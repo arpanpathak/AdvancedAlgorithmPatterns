@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Is `n` a power of two?
+Given a 32-bit signed integer `n`, determine whether `n` is a power of two (that is, whether there exists a non-negative integer $k$ such that $n = 2^k$).
 
-- Constraints: 32-bit.
+- Constraints: $-2^{31} \le n \le 2^{31} - 1$.
 
 ## Examples
 
@@ -15,21 +15,57 @@ Is `n` a power of two?
 Input:  n = 1   -> true.  n = 16 -> true.  n = 3  -> false.
 ```
 
-## Intuition — a power of two has exactly one set bit
+<figure>
+<img src="../figures/ch16_power_of_two.svg" alt="Power Of Two diagram"/>
+</figure>
 
-`n & (n-1)` clears the lowest set bit — zero for powers of two:
+## Intuition: Testing for a Single Set Bit
+
+### Why the Baseline Fails
+
+Repeatedly dividing `n` by 2 while `n > 1` and `n % 2 == 0` requires up to $\lfloor \log_2 n \rfloor$ loop iterations and modulo divisions. Because fixed-width binary integers already encode powers of two directly in their bit layout, an $O(\log n)$ loop is unnecessary when a single constant-time bitwise identity answers the predicate in one CPU cycle.
+
+### The Mathematical Invariant
+
+A positive integer $n$ equals $2^k$ for some integer $k \ge 0$ if and only if its binary representation contains **exactly one set bit** (at position $k$). By Brian Kernighan's identity ([16.1](number-of-1-bits.md)), `n & (n - 1)` clears the lowest set bit of `n` while leaving all higher bits untouched. Consequently, `(n & (n - 1)) == 0` holds if and only if `n` has at most one set bit:
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+For any strictly positive integer `n`, clearing the lowest set bit via `n & (n - 1)` yields `0` if and only if no other set bits exist, verifying $n = 2^k$ in $O(1)$ time and $O(1)$ space.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Omitting the `n > 0` guard admits two false positives in 32-bit signed arithmetic. First, $n = 0$ evaluates to `0 & (-1) == 0`. Second, `Int.MIN_VALUE` ($-2^{31}$, binary `1000...0000`) has only its sign bit set; under two's complement wrapping arithmetic, `Int.MIN_VALUE - 1` equals `0111...1111`, so `(n & (n - 1)) == 0` evaluates to `true` even though $-2^{31}$ is negative. Guarding with `n > 0` excludes zero and all negative integers before evaluating `n - 1`.
+
+</div>
+
+### Intermediate State Progression (Representative Inputs)
+
+| Input `n` | Binary (8-bit view) | `n > 0` | `n - 1` (binary) | `n & (n - 1)` | Result |
+|-----------|---------------------|---------|------------------|---------------|--------|
+| `16` | `00010000` | `true` | `00001111` (15) | `00000000` (0) | `true` |
+| `1` | `00000001` | `true` | `00000000` (0) | `00000000` (0) | `true` |
+| `12` | `00001100` | `true` | `00001011` (11) | `00001000` (8) | `false` |
+| `0` | `00000000` | `false` | (short-circuited) | - | `false` |
+| `-16` | `11110000` | `false` | (short-circuited) | - | `false` |
+
+Combining the positivity guard with the single-bit identity yields a one-line predicate:
 
 ```kotlin
 return n > 0 && (n and (n - 1)) == 0
 ```
 
-**Why `n > 0`?** 0 and negatives: `0 & -1 = 0` would pass without the positivity guard; `Int.MIN_VALUE & (MIN-1) = 0` too — the guard excludes both. The [16.1](number-of-1-bits.md) bit-counting, as a test.
+**Necessity of the `n > 0` guard:** Without the positivity check, $n = 0$ would evaluate to `0 & -1 == 0`, and `Int.MIN_VALUE` ($-2^{31}$, whose two's complement representation has only the sign bit set) would also satisfy `(n & (n - 1)) == 0` under wrapping arithmetic. Requiring `n > 0` excludes zero and all negative integers. This predicate is the single-bit specialization of population counting ([16.1](number-of-1-bits.md)).
 
-## Approach 1 — Loop division (O(log n))
+## Approach 1: Repeated Division ($O(\log n)$)
 
-Divide by 2 while even: correct, slower.
+Dividing `n` by 2 while `n > 1` and `n % 2 == 0`, then checking `n == 1`, is correct but requires logarithmic iterations.
 
-## Approach 2 — Single-bit test (the repo's version, optimal)
+## Approach 2: Single-Bit Test (Optimal)
 
 ```kotlin
 class PowerOfTwo {
@@ -87,25 +123,18 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
-
-Let's slow the one-liner down and watch what each piece does:
+## Step-by-Step Analysis
 
 ```kotlin
 return n > 0 && (n and (n - 1)) == 0
 ```
 
-1. **`n - 1` — borrow through the zeros.** Think of subtraction as \"find the lowest set bit, turn it off, and turn every zero below it on.\" For `n = 16 = 10000₂`, subtracting 1 borrows all the way across the four trailing zeros: `10000₂ - 1 = 01111₂`. For `n = 5 = 101₂`, it's `100₂` — the lowest set bit (bit 0) flips to 0 and nothing below it exists to flip.
+1. **Borrowing through trailing zeros (`n - 1`):** Subtracting 1 clears the lowest set bit and sets every trailing zero below it to 1. For $n = 16 = 10000_2$, subtracting 1 yields $01111_2$. For $n = 5 = 101_2$, bit 0 flips to 0, yielding $100_2$.
+2. **Clearing the lowest set bit (`n and (n - 1)`):** Bitwise AND retains only positions that are 1 in both operands. All bits above the lowest set bit remain unchanged, while the lowest set bit and all bits below it become 0. For $16 \mathbin{\&} 15 = 10000_2 \mathbin{\&} 01111_2 = 0$, every bit clears because 16 has only one set bit.
+3. **Zero test (`== 0`):** The bitwise AND evaluates to 0 if and only if `n` contained at most one set bit.
+4. **Positivity guard (`n > 0`):** Because powers of two are strictly positive, this check rejects $n = 0$ (where $0 \mathbin{\&} -1 = 0$) and negative values such as `Int.MIN_VALUE`, ensuring the predicate is exact across all 32-bit signed inputs.
 
-2. **`n and (n - 1)` — keep the top, drop the lowest set bit.** AND keeps only bits that are 1 in *both* operands. The bits above the lowest set bit of `n` are untouched (they're 1 in `n` and still 1 in `n-1`). The lowest set bit itself is 0 in `n-1`, so it vanishes. For `16 & 15 = 10000₂ & 01111₂ = 0` — *everything* disappeared, because 16 had exactly one set bit.
-
-3. **`== 0` — the single-bit test.** The AND result is zero exactly when `n` had only one set bit to begin with. That's the entire definition of a power of two (plus the special case `n = 1 = 2⁰`).
-
-4. **`n > 0` — the guard.** Without it, `n = 0` would pass (`0 & -1 = 0`) and negative numbers would too (`-2147483648 & 2147483647 = 0`). Powers of two are positive by definition, so the guard is not a formality — it's what makes the predicate correct.
-
-The whole trick collapses to one idea: **a power of two is a number with exactly one set bit, and `n & (n-1)` is the surgical way to ask \"was there only one?\"**
-
-## Dry run
+## Dry Run
 
 **Input:** `n = 16`.
 
@@ -117,19 +146,19 @@ n = 0: 0 > 0 false -> false ✓
 
 ## Complexity
 
-**Time.** O(1):
+**Time.** Constant number of bitwise and comparison operations:
 
 $$
 T = O(1)
 $$
 
-**Space.** O(1):
+**Space.** Constant auxiliary space:
 
 $$
 S = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Number Of 1 Bits** ([16.1](number-of-1-bits.md)) — the counting ancestor.
-- **Interview follow-up:** "Why `n & (n-1)`?" Subtracting 1 flips the lowest set bit and everything below it — `n & (n-1)` clears exactly that bit. Zero means n had only one set bit: a power of two.
+- **Number Of 1 Bits** ([16.1](number-of-1-bits.md)): Applies the same `n & (n - 1)` identity iteratively to count all set bits.
+- **Interview follow-up:** "Why does `n & (n - 1) == 0` identify powers of two?" Subtracting 1 inverts the lowest set bit and all trailing zeros below it, so bitwise AND with `n` clears that lowest set bit while preserving all higher bits. A result of 0 therefore proves that no higher set bits exist, leaving exactly one set bit when $n > 0$.

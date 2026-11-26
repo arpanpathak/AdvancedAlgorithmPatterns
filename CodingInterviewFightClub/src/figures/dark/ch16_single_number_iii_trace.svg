@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" width="800" height="440" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Single Number III: Lowbit Extraction and Disjoint Bucket Partition">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #F2F6FC; }
+    .paper { fill: #121722; }
+    .frame { fill: #121724; stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; }
+    .card { fill: rgba(13, 18, 28, 0.80); stroke: rgba(203, 213, 225, 0.24); stroke-width: 1; }
+    .hair { stroke: rgba(226, 232, 240, 0.18); stroke-width: 1.2; fill: none; }
+    .muted { fill: #D0DAE8; }
+    .ink { fill: #F2F6FC; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #D0DAE8; }
+    .c-blue { fill: rgba(137, 180, 250, 0.08); stroke: #89B4FA; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-blue { fill: rgba(137, 180, 250, 0.16); stroke: #89B4FA; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-blue { fill: #89B4FA; }
+    .t-blue { fill: #89B4FA; }
+    .w-blue { stroke: #89B4FA; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #89B4FA; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #89B4FA; stroke-width: 1.4; }
+    .c-green { fill: rgba(166, 227, 161, 0.08); stroke: #A6E3A1; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-green { fill: rgba(166, 227, 161, 0.15); stroke: #A6E3A1; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-green { fill: #A6E3A1; }
+    .t-green { fill: #A6E3A1; }
+    .w-green { stroke: #A6E3A1; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #A6E3A1; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #A6E3A1; stroke-width: 1.4; }
+    .c-amber { fill: rgba(242, 201, 138, 0.08); stroke: #F2C98A; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-amber { fill: rgba(242, 201, 138, 0.16); stroke: #F2C98A; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-amber { fill: #F2C98A; }
+    .t-amber { fill: #F2C98A; }
+    .w-amber { stroke: #F2C98A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #F2C98A; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #F2C98A; stroke-width: 1.4; }
+    .c-red { fill: rgba(243, 166, 178, 0.08); stroke: #F3A6B2; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-red { fill: rgba(243, 166, 178, 0.16); stroke: #F3A6B2; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-red { fill: #F3A6B2; }
+    .t-red { fill: #F3A6B2; }
+    .w-red { stroke: #F3A6B2; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #F3A6B2; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #F3A6B2; stroke-width: 1.4; }
+    .c-purple { fill: rgba(200, 182, 255, 0.08); stroke: #C8B6FF; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-purple { fill: rgba(200, 182, 255, 0.16); stroke: #C8B6FF; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-purple { fill: #C8B6FF; }
+    .t-purple { fill: #C8B6FF; }
+    .w-purple { stroke: #C8B6FF; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #C8B6FF; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #C8B6FF; stroke-width: 1.4; }
+    .c-teal { fill: rgba(137, 216, 211, 0.08); stroke: #89D8D3; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-teal { fill: rgba(137, 216, 211, 0.15); stroke: #89D8D3; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-teal { fill: #89D8D3; }
+    .t-teal { fill: #89D8D3; }
+    .w-teal { stroke: #89D8D3; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #89D8D3; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #89D8D3; stroke-width: 1.4; }
+    .c-gray { fill: rgba(226, 232, 240, 0.04); stroke: #CBD5E4; stroke-opacity: 0.48; stroke-width: 1.2; }
+    .m-gray { fill: rgba(226, 232, 240, 0.10); stroke: #CBD5E4; stroke-opacity: 0.78; stroke-width: 1.2; }
+    .a-gray { fill: #CBD5E4; }
+    .t-gray { fill: #CBD5E4; }
+    .w-gray { stroke: #CBD5E4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #CBD5E4; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #CBD5E4; stroke-width: 1.4; }
+    .c-wire { fill: rgba(226, 232, 240, 0.04); }
+    .m-wire { fill: rgba(226, 232, 240, 0.10); }
+    .a-wire { fill: #AAB7C9; }
+    .t-wire { fill: #AAB7C9; }
+    .w-wire { stroke: #AAB7C9; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #AAB7C9; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #AAB7C9; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="438" rx="12" />
+  <text class="title" x="28" y="34">Single Number III: Lowbit Extraction and Disjoint Bucket Partition</text>
+  <text class="sub" x="28" y="54" font-size="12.0">Isolating a distinguishing bit via xorSum &amp; (-xorSum) reduces two singletons to two independent XOR scans</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="92">1. Pass 1: Global XOR and Two's-Complement Lowbit Extraction</text>
+  <rect class="c-blue" x="28" y="104" width="356" height="106" rx="10" />
+  <text class="small muted" x="44" y="126">Input: nums = [1, 2, 1, 3, 2, 5]</text>
+  <text class="monob" x="44" y="150">xorSum = 1^2^1^3^2^5 = 3 ^ 5</text>
+  <text class="monob t-blue" x="44" y="174">3 = 011_2,  5 = 101_2  -&gt;  xorSum = 110_2 (6)</text>
+  <text class="small muted" x="44" y="209.5">Set bits in xorSum mark positions where 3 and 5 differ.</text>
+  <line x1="384.0" y1="157.0" x2="407.5" y2="157.0" class="w-purple" stroke-width="1.8" />
+  <polygon points="414.0,157.0 405.5,160.6 407.9,157.0 405.5,153.4" class="a-purple" />
+  <rect class="c-purple" x="416" y="104" width="356" height="106" rx="10" />
+  <text class="monob t-purple" x="432" y="126">lowbit = xorSum &amp; (-xorSum)</text>
+  <text class="mono" x="432" y="150"> xorSum = ...0000 0110  ( 6)</text>
+  <text class="mono" x="432" y="170">-xorSum = ...1111 1010  (-6)</text>
+  <text class="monob t-purple" x="432" y="194">    AND = ...0000 0010  (bit 1 = 2)</text>
+  <text class="monob t-teal" x="28" y="240">2. Pass 2: Partition by Bit 1 (lowbit = 010_2)</text>
+  <rect class="c-green" x="28" y="254" width="356" height="104" rx="10" />
+  <text class="monob t-green" x="44" y="276">Bucket A: (num &amp; 010_2) != 0</text>
+  <rect class="c-gray" x="44" y="288" width="72" height="36" rx="7" />
+  <text class="monob" x="80" y="305" text-anchor="middle">2</text>
+  <text class="small muted" x="80" y="320.5" text-anchor="middle">010</text>
+  <rect class="m-green" x="126" y="288" width="72" height="36" rx="7" />
+  <text class="monob" x="162" y="305" text-anchor="middle">3</text>
+  <text class="small muted" x="162" y="320.5" text-anchor="middle">011</text>
+  <rect class="c-gray" x="208" y="288" width="72" height="36" rx="7" />
+  <text class="monob" x="244" y="305" text-anchor="middle">2</text>
+  <text class="small muted" x="244" y="320.5" text-anchor="middle">010</text>
+  <text class="monob t-green" x="44" y="346">XOR = 2 ^ 3 ^ 2 = 3  (pair 2 cancels)</text>
+  <rect class="c-amber" x="416" y="254" width="356" height="104" rx="10" />
+  <text class="monob t-amber" x="432" y="276">Bucket B: (num &amp; 010_2) == 0</text>
+  <rect class="c-gray" x="432" y="288" width="72" height="36" rx="7" />
+  <text class="monob" x="468" y="305" text-anchor="middle">1</text>
+  <text class="small muted" x="468" y="320.5" text-anchor="middle">001</text>
+  <rect class="c-gray" x="514" y="288" width="72" height="36" rx="7" />
+  <text class="monob" x="550" y="305" text-anchor="middle">1</text>
+  <text class="small muted" x="550" y="320.5" text-anchor="middle">001</text>
+  <rect class="m-amber" x="596" y="288" width="72" height="36" rx="7" />
+  <text class="monob" x="632" y="305" text-anchor="middle">5</text>
+  <text class="small muted" x="632" y="320.5" text-anchor="middle">101</text>
+  <text class="monob t-amber" x="432" y="346">XOR = 1 ^ 1 ^ 5 = 5  (pair 1 cancels)</text>
+  <rect class="c-gray" x="28" y="374" width="744" height="46" rx="10" />
+  <text class="small" x="44" y="395" font-size="10.0">Partition Invariant: Identical pairs share bit 1 and land in the same bucket; distinct singletons differ at bit 1 and split.</text>
+  <text class="monob t-blue" x="44" y="412">Result: [3, 5]   |   Time: O(n) (two linear passes)   |   Auxiliary Space: O(1)</text>
+</svg>

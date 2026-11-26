@@ -5,20 +5,58 @@
 
 ## The Problem
 
-`eventTime` day with meetings `[startTime[i], endTime[i]]`; by **moving** up to k meetings (each to another day), maximize the longest **contiguous free time**.
+Given a day of length `eventTime` containing non-overlapping meetings `[startTime[i], endTime[i]]`, reschedule up to `k` meetings while preserving their relative order so as to maximize the longest **contiguous free time** interval.
 
-- Constraints: meetings ≤ 10⁵.
+- Constraints: $1 \le n \le 10^5$.
 
 ## Examples
 
 ```
-Input:  eventTime = 5, k = 1, startTime = [1,3], endTime = [2,5]? — a sample: gaps [1, 1, 0]
-Output: 2   (move the middle meeting, joining two gaps)
+Input:  eventTime = 5, k = 1, startTime = [1,3], endTime = [2,5]   (gaps [1, 1, 0])
+Output: 2   (shift the first meeting to join the first two gaps)
 ```
 
-## Intuition — the gaps between meetings are the free time; moving k meetings joins k+1 gaps
+<figure>
+<img src="../figures/ch11_reschedule_meetings_for_maximum_free_time.svg" alt="Reschedule Meetings For Maximum Free Time diagram"/>
+</figure>
 
-Compute the gaps (before the first, between meetings, after the last). Moving k meetings frees their *positions*, joining `k+1` consecutive gaps into one run — the max **window sum** over k+1 gaps:
+## Intuition: Moving $k$ Meetings Merges $k + 1$ Consecutive Gaps
+
+Searching over continuous timestamp shifts or running dynamic programming over meeting placements wastes work because the exact coordinates of shifted meetings do not matter: only the total free space trapped between stationary barriers determines the answer. The $n$ non-overlapping meetings partition `[0, eventTime]` into $n + 1$ free-time gaps:
+
+$$
+g_0 = \text{startTime}[0], \quad g_i = \text{startTime}[i] - \text{endTime}[i - 1] \; (1 \le i < n), \quad g_n = \text{eventTime} - \text{endTime}[n - 1].
+$$
+
+**Gap-coalescence invariant.** Because rescheduling must preserve the relative order of meetings and each meeting's duration is fixed, moving a meeting cannot pass over an adjacent stationary meeting. Instead, sliding a contiguous block of $k$ meetings tightly against one boundary of its enclosing span eliminates the $k$ separating barriers between them and merges the $k + 1$ surrounding gaps $g_j, g_{j+1}, \dots, g_{j+k}$ into a single uninterrupted free interval of length $\sum_{m=j}^{j+k} g_m$. Spending the $k$-move budget on non-consecutive meetings splits the merged free space across disconnected regions separated by unmoved meetings, so no non-contiguous choice can produce a longer single free interval than merging $k + 1$ consecutive gaps.
+
+The optimization problem therefore reduces to finding the maximum fixed-length **sliding window sum** of width $k + 1$ over the array `gaps` of length $n + 1$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Each order-preserving meeting shift removes one barrier between two adjacent gaps. Shifting $k$ consecutive meetings tightly to one side coalesces $k + 1$ consecutive gaps into one contiguous free span, reducing the problem to a maximum sliding-window sum of length $k + 1$ over the $n + 1$ gaps.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Zero-length gaps (when `startTime[0] == 0`, two meetings sit back-to-back with `startTime[i] == endTime[i - 1]`, or `endTime[n - 1] == eventTime`) must *not* be filtered out of `gaps`. Retaining zero-length entries preserves the exact bijection between moving $k$ consecutive meetings and summing $k + 1$ consecutive gap slots. Because $k \le n$, `gaps.size == n + 1 >= k + 1` always holds.
+
+</div>
+
+### State Progression
+
+Tracing `eventTime = 10`, `k = 2`, `startTime = [1, 3, 6, 9]`, `endTime = [2, 5, 7, 10]` produces `gaps = [1, 1, 1, 2, 0]` (length `5`, window width `k + 1 = 3`):
+
+| Window Indices | Gaps Included | Leaving Gap | Entering Gap | `windowSum` | `maxFree` |
+| :--- | :--- | :--- | :--- | :--- | :--- |
+| `[0..2]` | `[1, 1, 1]` | none | init | `3` | `3` |
+| `[1..3]` | `[1, 1, 2]` | `gaps[0] = 1` | `gaps[3] = 2` | `3 - 1 + 2 = 4` | `4` |
+| `[2..4]` | `[1, 2, 0]` | `gaps[1] = 1` | `gaps[4] = 0` | `4 - 1 + 0 = 3` | `4` |
+
+Shifting meetings `[3, 5]` and `[6, 7]` tightly against `[9, 10]` coalesces gaps `1`, `2`, and `3` into a contiguous free span of length `4`. The linear-time sliding window implements this reduction directly:
 
 ```kotlin
 val gaps = mutableListOf<Int>()
@@ -37,9 +75,7 @@ for (i in k + 1 until gaps.size) {
 return maxFree
 ```
 
-**Why the k+1 window?** A moved meeting contributes its entire gap; moving k meetings empties k gaps' worth of positions — but the freed run spans k+1 original gaps (the k removed + the one they sat in). The sliding window over the gap array is the whole optimization.
-
-## Approach 1 — Gap window sum (the repo's version, optimal)
+## Approach 1: Gap Window Sum (Optimal)
 
 ```kotlin
 class RescheduleMeetingsforMaximumFreeTime_I {
@@ -173,7 +209,9 @@ impl Solution {
         let mut gaps = Vec::with_capacity(n + 1);
 
         gaps.push(start_time[0]);
-        for i in 1..n { gaps.push(start_time[i] - end_time[i - 1]); }
+        for i in 1..n {
+            gaps.push(start_time[i] - end_time[i - 1]);
+        }
         gaps.push(event_time - end_time[n - 1]);
 
         let mut window: i32 = gaps[..=k].iter().sum();
@@ -188,30 +226,30 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `eventTime = 5, k = 1, startTime = [1,3], endTime = [2,4]`.
 
 ```
 gaps: [1, 1, 1]  (before [1,2], between 2-3, after 4-5).
-window of k+1=2: 1+1 = 2.  slide: 1+1 = 2.  best 2 ✓
-(move either meeting away, joining two gaps into a 2-unit run)
+window of k+1=2: 1+1 = 2.  slide: 1+1 = 2.  best 2
+(shift either meeting to merge two adjacent gaps into a 2-unit span)
 ```
 
 ## Complexity
 
-**Time.** Gaps + window:
+**Time.** Gap construction followed by a single sliding-window pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The gap array:
+**Space.** Auxiliary gap array:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why k+1 gaps per window?" Moving k meetings empties k of their original gap-spans; the freed contiguous run is the union of those k gaps plus the gap they occupied between — k+1 total. The [15.x](../ch15-sliding-window/pattern-primer.md) fixed-window sum, on gaps.
+- **Interview follow-up:** "Why are there $k + 1$ gaps per window?" Moving $k$ consecutive meetings removes $k$ separating boundaries, uniting the $k + 1$ adjacent free-time intervals into one contiguous block. This applies the fixed-size sliding-window sum pattern from [15.x](../ch15-sliding-window/pattern-primer.md) directly to the gap sequence.

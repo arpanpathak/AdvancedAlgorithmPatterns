@@ -1,25 +1,49 @@
-# 18.9 LRU Cache — The Repo's Seven Implementations
+# 18.9 LRU Cache: Seven Implementations
 
-> **Sources:** [`src/main/kotlin/cache/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/cache) — **seven** LRU implementations in one directory
+> **Sources:** [`src/main/kotlin/cache/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/cache) (seven LRU implementations in one directory)
 > **Pattern:** variant consolidation page · **Core page**
 
 ## The Problem
 
-[18.1](lru-cache.md) solved LRU with the classic `LinkedHashMap`. But the repo ships **seven** takes on the same cache. This page consolidates them — the duplicates are the syllabus: each one optimizes a different axis, and interviewers love asking "which would you ship?"
+Section [18.1](lru-cache.md) presents the canonical `LinkedHashMap` and doubly-linked list LRU implementations. Because the repository contains seven distinct LRU files exploring different language idioms and boundary-handling strategies, this page consolidates and compares all seven implementations.
+
+<figure>
+<img src="../figures/ch18_lru_cache_variants.svg" alt="LRU Cache Variants comparison diagram"/>
+</figure>
+
+## Intuition: One Representation Invariant Across Seven Implementations
+
+A common misconception when reviewing multiple LRU implementations is treating library-backed maps, sentinel doubly-linked lists, and sentinel-free lists as distinct algorithms. In reality, any single-structure baseline (a plain hash map or a plain linked list) fails either $O(1)$ eviction or $O(1)$ lookup, so every optimal implementation must maintain the exact same coupling invariant between an index table and a recency chain.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+All seven repository implementations realize one mathematical model: a bijection between hash-table keys and doubly-linked list nodes ordered by last-access timestamp. The two implementation families differ only in whether the list links are hidden inside `LinkedHashMap` or exposed as explicit `prev`/`next` node pointers.
+
+</div>
+
+The structural trade-off across all seven files is summarized below:
 
 | File | Core idea | Space | Notes |
 |---|---|---|---|
-| `LRUCache.kt` | `LinkedHashMap` + remove-reinsert | O(n) | The [18.1](lru-cache.md) baseline; `get` re-`put`s to refresh recency |
-| `LruCacheNobodyDoesItBetter.kt` | `LinkedHashMap` one-liners | O(n) | `get = cache.remove(key)?.also { cache[key] = it } ?: -1` — remove-reinsert in a single expression |
-| `LRUCacheLinkedList.kt` | HashMap + real doubly-linked list | O(n) | Dummy head/tail; the textbook implementation |
-| `LruCacheBruceLee.kt` | HashMap + doubly-linked list | O(n) | Same shape, `Node<K, V>` with nullables, `moveToHead`/`removeTail` |
-| `LRUCacheBetter.kt` | Generic `LRUCacheLL<K, V>` | O(n) | The linked-list version generalized over key/value types |
-| `LRUCleanAf.kt` | HashMap + head/tail **without dummies** | O(n) | Nullable head/tail; `addFirst` must handle the empty-list case |
-| `LruCacheFuckYeah.kt` | HashMap + doubly-linked list | O(n) | The same with `require(capacity > 0)` hardening |
+| `LRUCache.kt` | `LinkedHashMap` + remove-reinsert | $O(n)$ | The [18.1](lru-cache.md) baseline; `get` re-inserts to refresh recency |
+| `LruCacheNobodyDoesItBetter.kt` | `LinkedHashMap` single-expression methods | $O(n)$ | `get = cache.remove(key)?.also { cache[key] = it } ?: -1` |
+| `LRUCacheLinkedList.kt` | HashMap + doubly-linked list | $O(n)$ | Sentinel head and tail; textbook manual implementation |
+| `LruCacheBruceLee.kt` | HashMap + doubly-linked list | $O(n)$ | Generic `Node<K, V>` with nullable sentinel fields, `moveToHead`/`removeTail` |
+| `LRUCacheBetter.kt` | Generic `LRUCacheLL<K, V>` | $O(n)$ | Doubly-linked list generalized over key and value types |
+| `LRUCleanAf.kt` | HashMap + head/tail **without sentinels** | $O(n)$ | Nullable head and tail; `addFirst` handles the empty-list case explicitly |
+| `LruCacheFuckYeah.kt` | HashMap + doubly-linked list | $O(n)$ | Sentinel-based generic cache with `require(capacity > 0)` validation |
 
-**The two families:**
+<div class="callout warn">
+<span class="label">Boundary trap</span>
 
-**Family A — `LinkedHashMap` (2 files).** Access-order insertion *is* the recency list: `get` re-inserts to refresh, `put` removes-then-adds, eviction is `remove(keys.first())`. ~10 lines, O(1) amortized, perfect for production when the platform has `LinkedHashMap` (Kotlin/JVM, Java, Python's `OrderedDict`).
+In sentinel-free variants (`LRUCleanAf.kt`), detaching the sole remaining node must set both `head = null` and `tail = null`, and updating `capacity == 1` requires detaching and re-inserting without creating a self-loop (`node.next == node`). Sentinel `head`/`tail` nodes eliminate every one of these branches.
+
+</div>
+
+### The Two Implementation Families
+
+**Family A: `LinkedHashMap` (2 files).** Access-order re-insertion maintains the recency sequence directly: `get` removes and re-inserts the key, `put` updates or evicts `keys.first()`, and the entire cache fits in roughly ten lines of $O(1)$ code. This approach is preferable in production whenever the standard library provides an ordered hash map (JVM `LinkedHashMap` or Python `OrderedDict`).
 
 ```kotlin
 // LruCacheNobodyDoesItBetter.kt — the whole cache in two methods
@@ -40,7 +64,7 @@ class LruCacheNobodyDoesItBetter(private val capacity: Int) {
 }
 ```
 
-**Family B — HashMap + hand-rolled doubly-linked list (5 files).** The [18.1](lru-cache.md) interview answer when you must implement the list yourself: `HashMap<key, Node>` for O(1) lookup, a linked list for recency order, dummy head/tail so `addFirst`/`removeTail` never special-case. The five files differ only in nullability style and genericity.
+**Family B: HashMap and Manual Doubly-Linked List (5 files).** When an ordered map is unavailable or the specification requires implementing the list directly, a `HashMap<K, Node<K, V>>` supplies $O(1)$ lookup while a doubly-linked list maintains recency order. Sentinel `head` and `tail` nodes eliminate null checks during insertion and eviction. The five files in this family differ primarily in nullability annotations and generic type parameters.
 
 ```kotlin
 // LRUCacheLinkedList.kt / LruCacheBruceLee.kt — the textbook shape
@@ -76,17 +100,17 @@ fun put(key: K, value: V) {
 }
 ```
 
-**Why so many duplicates?** Each file was a *different practice attempt* at the same problem — which is exactly the "duplicate files" the user asked about. The interview lesson: the algorithm is one idea (hash for lookup + list for order); the files are seven dialects of it. Knowing *why* they're all the same answer is worth more than memorizing any one.
+All seven files implement the same underlying algorithm (hash map for $O(1)$ lookup plus linked list for $O(1)$ recency ordering); recognizing this equivalence clarifies why their time and space bounds are identical.
 
-## Approach 1 — LinkedHashMap (the repo's 2-file family)
+## Approach 1: LinkedHashMap (2-File Family)
 
-Remove-reinsert on access, remove-first on eviction. Production-ready, minimal code.
+Remove and re-insert on access; remove the first key on eviction. Minimal code footprint and low defect surface.
 
-## Approach 2 — Hand-rolled list (the repo's 5-file family)
+## Approach 2: Manual Doubly-Linked List (5-File Family)
 
-HashMap + doubly-linked list with dummies. The interview-standard implementation when you can't rely on `LinkedHashMap`.
+Hash map paired with a sentinel-bounded doubly-linked list. Standard approach when library ordered maps are disallowed.
 
-## The consolidation (one skeleton for all seven)
+## Unified Reference Implementation
 
 ```kotlin
 class LRU<K, V>(private val capacity: Int) {
@@ -130,37 +154,37 @@ class LRU<K, V>(private val capacity: Int) {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `capacity = 2`; ops `put(1,1), put(2,2), get(1), put(3,3), get(2)`.
+**Input:** `capacity = 2`; operations `put(1,1), put(2,2), get(1), put(3,3), get(2)`.
 
 ```
 put(1,1): cache={1}.  list: 1 (MRU).
 put(2,2): cache={1,2}.  list: 2 -> 1.
 get(1):   value 1.  moveToHead -> list: 1 -> 2.   (1 is now MRU)
 put(3,3): size == 2 -> evict removeTail() = 2.  cache={1,3}.  list: 3 -> 1.
-get(2):   not in cache -> -1 ✓   (2 was evicted: it was LRU after the get(1) touch)
+get(2):   not in cache -> -1   (2 was evicted: it was LRU after the get(1) touch)
 ```
 
-The eviction is the point: `get(1)` made 1 the MRU, so 2 became the LRU and the `put(3,3)` evicts it. All seven repo files produce this exact behavior — the duplicates are dialects, not different semantics.
+Because `get(1)` promotes key `1` to the most recently used position, key `2` becomes the least recently used entry and is evicted upon `put(3,3)`. All seven implementations produce identical observable behavior.
 
 ## Complexity
 
-**Time.** Every op O(1) amortized:
+**Time.** Every operation executes in $O(1)$ amortized time:
 
 $$
 T = O(1) \text{ per operation}
 $$
 
-**Space.** The cache:
+**Space.** The cache stores at most `capacity` entries:
 
 $$
-S = O(capacity)
+S = O(\text{capacity})
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **LRU Cache** ([18.1](lru-cache.md)) — the full page with the LinkedHashMap walkthrough.
-- **LFU Cache** ([18.2](lfu-cache.md)) — frequency instead of recency: the repo's `LFUCache.kt`, `LFUCacheGigaCHAD.kt`, `LfuCacheNobodyDoesItBetter.kt` are the same "many dialects, one idea" story for LFU.
-- **Thread-Safe Sharded LRU** ([18.3](thread-safe-lru-cache.md)) — the production upgrade: sharding + `ReentrantLock`.
-- **Interview follow-up:** "Which of the seven would you ship?" `LinkedHashMap` (or Python's `OrderedDict`) — shorter, less bug surface, O(1). The hand-rolled list is for when the language lacks one or the interviewer wants the data-structure drill. Never mention all seven by name; say "the repo practiced it seven times — same algorithm, different sugar."
+- **LRU Cache** ([18.1](lru-cache.md)): Full walkthrough with `LinkedHashMap`, doubly-linked list, and Rust arena implementations.
+- **LFU Cache** ([18.2](lfu-cache.md)): Eviction by frequency rather than recency, similarly represented by multiple syntactic variants in the repository.
+- **Thread-Safe Sharded LRU** ([18.3](thread-safe-lru-cache.md)): Concurrent upgrade using hash-based sharding and per-shard locks.
+- **Interview follow-up:** *Which implementation is preferable in production?* A library-backed `LinkedHashMap` (or Python `OrderedDict`) minimizes pointer-management bugs while retaining $O(1)$ complexity. A hand-written doubly-linked list or index arena is appropriate when the language lacks an ordered map or when explicit memory layout is required.

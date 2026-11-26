@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `flowerbed` (0 empty, 1 planted), can we plant `n` flowers with **no two adjacent**?
+Given an integer array `flowerbed` containing `0` (empty) and `1` (planted), determine whether `n` new flowers can be planted in `flowerbed` such that **no two flowers are adjacent**.
 
-- Constraints: $1 \le$ bed ≤ 2×10⁴; values 0/1.
+- Constraints: $1 \le |\text{flowerbed}| \le 2 \times 10^4$; values are `0` or `1`.
 
 ## Examples
 
@@ -16,9 +16,39 @@ Input:  flowerbed = [1,0,0,0,1], n = 1   -> Output: true
 Input:  flowerbed = [1,0,0,0,1], n = 2   -> Output: false
 ```
 
-## Intuition — plant at every legal spot, count, bail early
+<figure>
+<img src="../figures/ch11_can_place_flowers.svg" alt="Can Place Flowers diagram"/>
+</figure>
 
-A spot is plantable iff it's empty and both neighbors are empty (the edges treat the out-of-bounds side as empty). Greedily plant the first legal spot — planting early never hurts, since a later plant can only be *more* constrained:
+## Intuition: plant at every legal spot, count, and exit early
+
+A dynamic programming formulation such as the weighted non-adjacent selection in House Robber ([2.17](../ch02-dynamic-programming/house-robber.md)) solves this problem in $O(n)$ time, while backtracking over every valid subset requires exponential $O(2^n)$ time. Because every newly planted flower contributes an identical unit value of `1` rather than distinct plot weights, dynamic programming is unnecessary: a single left-to-right greedy pass is exact.
+
+A plot `i` is plantable if and only if `flowerbed[i] == 0` and both adjacent plots are empty (treating out-of-bounds positions beyond either edge as virtual zeros). **Exchange argument:** Let $i^*$ be the smallest legal plantable index, and let $S$ be any optimal valid placement set. If $i^* \notin S$, then either $i^* + 1 \in S$ or neither $i^*$ nor $i^* + 1$ belongs to $S$. In the first case, replacing $i^* + 1$ with $i^*$ preserves $|S|$ and maintains non-adjacency because $i^* - 1$ is empty and $i^*$ is strictly farther from $i^* + 2$. In the second case, inserting $i^*$ strictly increases $|S|$, contradicting optimality. Therefore, planting at the earliest legal index always belongs to an optimal solution.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Because every valid placement carries identical unit weight, an exchange argument guarantees that committing greedily to the leftmost legal empty plot never reduces the maximum total number of flowers that can be planted in the remaining suffix.
+
+</div>
+
+The state-progression table below traces `flowerbed = [0, 0, 1, 0, 0, 0, 1]` with target `n = 2`:
+
+| Index `i` | `flowerbed[i]` | `isLeftEmpty` | `isRightEmpty` | Decision | `flowerbed` (after) | `flowers` |
+| --- | --- | --- | --- | --- | --- | --- |
+| 0 | 0 | true (left edge) | true (`bed[1] == 0`) | Plant at `0` | `[1, 0, 1, 0, 0, 0, 1]` | 1 |
+| 1 | 0 | false (`bed[0] == 1`) | false (`bed[2] == 1`) | Skip | `[1, 0, 1, 0, 0, 0, 1]` | 1 |
+| 2 | 1 | - | - | Occupied; skip | `[1, 0, 1, 0, 0, 0, 1]` | 1 |
+| 3 | 0 | false (`bed[2] == 1`) | true (`bed[4] == 0`) | Skip | `[1, 0, 1, 0, 0, 0, 1]` | 1 |
+| 4 | 0 | true (`bed[3] == 0`) | true (`bed[5] == 0`) | Plant at `4`; exit (`2 >= 2`) | `[1, 0, 1, 0, 1, 0, 1]` | 2 |
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Two boundary traps commonly break implementations. First, the outer boundaries at `i == 0` and `i == lastIndex` act as virtual zeros; indexing `flowerbed[i - 1]` or `flowerbed[i + 1]` without short-circuit bounds guards triggers an out-of-bounds error, while forbidding edge placements undercounts inputs such as `[0, 0, 1]`. Second, when `n == 0`, the function must return `true` even if zero flowers are planted; evaluating `if (flowers >= n) return true` inside every iteration (or guarding `n <= 0` up front) ensures correct termination.
+
+</div>
 
 ```kotlin
 for (i in indices):
@@ -32,15 +62,15 @@ for (i in indices):
 return false
 ```
 
-**Why is marking (`flowerbed[i] = 1`) necessary?** The planted spot must block its *neighbors* from planting — otherwise `[0,0,0]` would count 3 plants (illegal). The in-place mark is the visited-set; the [11.0](pattern-primer.md) greedy "commit and move on".
+**Why is marking (`flowerbed[i] = 1`) necessary?** Each newly planted flower must prevent its adjacent plot from being planted on the next iteration. Without the in-place mark, `[0,0,0]` would erroneously count three placements instead of two. This in-place mutation implements the [11.0](pattern-primer.md) greedy commit-and-advance pattern.
 
-**Why the boundary `i == 0 || ...` elvis?** The edges have only one neighbor; the `||` treats the missing side as empty — no sentinel padding needed.
+**Why the boundary check `i == 0 || ...`?** The first and last plots each have only one neighbor. Short-circuit logical OR treats the missing outer neighbor as empty without allocating sentinel padding around the array.
 
-## Approach 1 — Check every triple (scan-only, no mutation)
+## Approach 1: Scan-only without mutation
 
-Look at `i-1, i, i+1` without planting: also correct, but needs care with the window sliding past already-counted spots.
+Counting maximal runs of consecutive zeros and computing $\lfloor (z - 1) / 2 \rfloor$ (with boundary adjustments at the two ends) avoids mutating the input array. The logic is equally $O(n)$ time and $O(1)$ space, though care is required to handle edge runs correctly.
 
-## Approach 2 — Greedy plant-and-mark (the repo's version, optimal)
+## Approach 2: Greedy plant-and-mark (repository version, optimal)
 
 ```kotlin
 class CanPlaceFlowers {
@@ -145,21 +175,27 @@ def can_place_flowers(flowerbed: list[int], n: int) -> bool:
 ```rust
 impl Solution {
     /// @param flowerbed 0=empty, 1=planted
-    /// @param n          flowers to plant
+    /// @param n         flowers to plant
     /// @return          true iff n flowers can be planted non-adjacently
-    pub fn can_place_flowers(flowerbed: Vec<i32>, n: i32) -> bool {
-        let mut bed = flowerbed;
+    pub fn can_place_flowers(mut flowerbed: Vec<i32>, n: i32) -> bool {
+        if n <= 0 {
+            return true;
+        }
+
         let mut planted = 0;
+        let len = flowerbed.len();
 
-        for i in 0..bed.len() {
-            let left = i == 0 || bed[i - 1] == 0;
-            let right = i == bed.len() - 1 || bed[i + 1] == 0;
+        for i in 0..len {
+            let left_empty = i == 0 || flowerbed[i - 1] == 0;
+            let right_empty = i + 1 == len || flowerbed[i + 1] == 0;
 
-            if bed[i] == 0 && left && right {
+            if flowerbed[i] == 0 && left_empty && right_empty {
+                flowerbed[i] = 1;           // plant: block the neighbors
                 planted += 1;
-                bed[i] = 1;                          // plant: block the neighbors
+                if planted >= n {
+                    return true;            // early exit
+                }
             }
-            if planted >= n { return true; }         // early exit
         }
         false
     }
@@ -173,24 +209,24 @@ impl Solution {
 ```
 i=0 (1): not empty -> skip.
 i=1 (0): left = bed[0]=1 -> not empty -> skip.
-i=2 (0): left = bed[1]=0 ✓, right = bed[3]=0 ✓ -> plant.  planted=1.  bed=[1,0,1,0,1].
-i=3 (0): left = bed[2]=1 -> not empty -> skip.   (the mark at i=2 blocked it — correct!)
+i=2 (0): left = bed[1]=0, right = bed[3]=0 -> plant.  planted=1.  bed=[1,0,1,0,1].
+i=3 (0): left = bed[2]=1 -> not empty -> skip.   (the mark at i=2 blocked it)
 i=4 (1): skip.
 
-planted=1 < n=2 -> false ✓
+planted=1 < n=2 -> false
 ```
 
-The in-place mark does the real work: after planting at i=2, the neighbor checks at i=1 and i=3 both see a `1` and correctly skip — without the mark, `[0,0,0]` would triple-count. With `n = 1` the early exit fires at i=2 → true.
+After planting at `i = 2`, the neighbor check at `i = 3` observes the updated `1` and skips that plot. For `n = 1`, the early exit returns `true` immediately at `i = 2`.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One linear pass over `flowerbed`:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** In place:
+**Space.** In-place updates using constant auxiliary memory:
 
 $$
 S(n) = O(1)
@@ -198,5 +234,5 @@ $$
 
 ## Variants & follow-ups
 
-- **House Robber** ([2.17](../ch02-dynamic-programming/house-robber.md)) — the *maximize* version of the same no-adjacent constraint (DP instead of greedy, because values matter).
-- **Interview follow-up:** "Why is greedy safe here (no DP needed)?" Planting at the first legal spot never reduces the total: a later spot's legality depends only on already-decided neighbors, and the mark keeps the count honest. The no-adjacent constraint has no "value" axis, so the local choice is globally optimal — the [11.0](pattern-primer.md) exchange argument at its simplest.
+- **House Robber** ([2.17](../ch02-dynamic-programming/house-robber.md)): the weighted maximization version of the same non-adjacency constraint, which requires dynamic programming because plots have distinct values.
+- **Interview follow-up:** "Why is a greedy scan sufficient here instead of dynamic programming?" Every flower contributes an identical unit value of `1`. By an exchange argument (see [11.0](pattern-primer.md)), replacing the first flower in any optimal solution with a placement at the earliest legal index cannot violate adjacency to the right and preserves the total count.

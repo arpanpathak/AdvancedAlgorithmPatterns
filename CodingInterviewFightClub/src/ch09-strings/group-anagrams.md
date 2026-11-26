@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given an array of strings, group the **anagrams** together. The answer may be in any order.
+Given an array of strings `strs`, group the **anagrams** together. The resulting groups may be returned in any order.
 
-- Constraints: $1 \le n \le 10^4$; $0 \le L \le 100$ (word length); lowercase letters only.
+- Constraints: $1 \le n \le 10^4$; $0 \le L \le 100$ (word length); lowercase English letters only.
 
 ## Examples
 
@@ -19,24 +19,50 @@ Input:  strs = [""]        -> Output: [[""]]
 Input:  strs = ["a"]       -> Output: [["a"]]
 ```
 
-## Intuition — "same multiset" needs a canonical key
+<figure>
+<img src="../figures/ch09_group_anagrams.svg" alt="Group Anagrams diagram"/>
+</figure>
 
-Two words are anagrams iff they share a *canonical form* — something identical for exactly the anagram class. Two classic choices:
+## Intuition: Canonical Keys for Multiset Equivalence
 
-1. **Sorted word** — `"eat"` and `"tea"` both canonicalize to `"aet"`. Simple, but sorting each word costs $O(L \log L)$.
-2. **Frequency vector** — the `int[26]` count from [9.1](valid-anagram.md), used as a *key*: `"eat"` and `"tea"` both produce `{a:1, e:1, t:1}`. Counting is $O(L)$ per word — faster than sorting — and the repo uses exactly this.
+A straightforward baseline compares every pair of words directly for anagram equivalence, requiring $O(n^2 \cdot L)$ time. For $n = 10^4$ and $L = 100$, this performs up to $10^{10}$ character inspections. A stronger baseline canonicalizes each word by sorting its characters (`"eat"` and `"tea"` both sort to `"aet"`), reducing the runtime to $O(n \cdot L \log L)$, yet it still pays a logarithmic sorting factor per word even though the alphabet is fixed at $\Sigma = 26$ lowercase letters.
 
-The data structure is a **map from canonical form to word list**: for each word, compute its frequency vector, look up (or create) the bucket, append. What the [primer](pattern-primer.md) calls the *encode-then-equate* move: an equivalence question becomes a *hash lookup* question.
+The structural invariant that eliminates both bottlenecks is that the anagram relation is an equivalence relation on $\Sigma^*$ whose equivalence classes stand in bijection with character multiplicity vectors $\mathbf{f}(w) \in \mathbb{N}^{26}$, where $f_c(w)$ counts occurrences of letter $c$ in word $w$. Two words are anagrams if and only if $\mathbf{f}(u) = \mathbf{f}(v)$. Because $\Sigma = 26$ is constant, computing $\mathbf{f}(w)$ requires $O(L)$ time and hashing $\mathbf{f}(w)$ requires $O(\Sigma) = O(1)$ time.
 
-**Why a `List<Int>` key and not a `String`?** In Kotlin the repo builds `count.toList()` — a 26-element vector — and uses it directly as the map key (lists have structural equality). Java/C++/Python below use the stringified counts (`"1#0#..."`) or the sorted word; any canonical form that is equal exactly for anagram classes works.
+A hash map from canonical frequency key to word bucket reduces equivalence partitioning to repeated hash lookups: for each word, compute its 26-element count vector, locate or initialize its bucket, and append the word. This applies the encode-then-equate pattern introduced in the [pattern primer](pattern-primer.md) and generalizes the single-pair check in [9.1](valid-anagram.md).
 
-**The early trap:** using the *set of characters* instead of the counts — `"aab"` and `"abb"` have the same character set `{a,b}` but are not anagrams. The frequency vector distinguishes them; a set does not. Say this distinction unprompted.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Sort each word, group by sorted form
+Each anagram equivalence class is uniquely identified by its 26-element frequency vector $\mathbf{f}(w) \in \mathbb{N}^{26}$. Counting characters in $O(L)$ time and indexing a hash map by $\mathbf{f}(w)$ partitions all $n$ words in $O(n \cdot L)$ total time without sorting.
 
-`map[sorted(word)] += word`: $O(n \cdot L \log L)$ total. Simpler to read; the frequency-vector version trades the log for a constant.
+</div>
 
-## Approach 2 — Frequency-vector keys (the repo's version, optimal)
+In Kotlin, `count.toList()` converts the 26-element `IntArray` into a `List<Int>`, which provides structural equality and hashing suitable for map keys. The Java and C++ implementations serialize the counts into a delimited string (`"1#0#..."`), while Python uses `tuple(count)` and Rust uses the fixed-size array `[i32; 26]` directly. Any hashable representation that establishes a bijection with character multisets is valid.
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two key-construction errors break correctness. First, using the *set* of distinct characters rather than character *frequencies* collapses non-anagrams such as `"aab"` and `"abb"` into `{a, b}`. Second, serializing counts into a string without an explicit delimiter causes collisions once any count reaches two digits: a count of `1` followed by `10` and a count of `11` followed by `0` both concatenate to `"110"`. Use a structured tuple/list/array key or insert a delimiter such as `'#'` after every count.
+
+</div>
+
+The following table traces the state progression of the hash map on `strs = ["eat", "tea", "tan", "ate", "nat", "bat"]`:
+
+| Step | Word | Non-zero frequency vector | Map lookup | Bucket after insertion |
+| :--- | :--- | :--- | :--- | :--- |
+| 1 | `"eat"` | `{a:1, e:1, t:1}` | New key | `["eat"]` |
+| 2 | `"tea"` | `{a:1, e:1, t:1}` | Existing key | `["eat", "tea"]` |
+| 3 | `"tan"` | `{a:1, n:1, t:1}` | New key | `["tan"]` |
+| 4 | `"ate"` | `{a:1, e:1, t:1}` | Existing key | `["eat", "tea", "ate"]` |
+| 5 | `"nat"` | `{a:1, n:1, t:1}` | Existing key | `["tan", "nat"]` |
+| 6 | `"bat"` | `{a:1, b:1, t:1}` | New key | `["bat"]` |
+
+## Approach 1: Group by Sorted Word
+
+Mapping each word to its sorted form (`map[sorted(word)] += word`) runs in $O(n \cdot L \log L)$ time. Although concise, it incurs an extra $\log L$ factor compared to linear counting over a fixed 26-letter alphabet.
+
+## Approach 2: Frequency-Vector Keys (Optimal)
 
 ```kotlin
 class GroupAnagrams {
@@ -141,16 +167,16 @@ impl Solution {
             for b in word.bytes() {
                 count[(b - b'a') as usize] += 1;
             }
-            buckets.entry(count).or_default().push(word);   // canonical form: the counts
+            buckets.entry(count).or_default().push(word);
         }
         buckets.into_values().collect()
     }
 }
 ```
 
-### 1. `GroupAnagrams.kt` — the `List<Int>` key
+### 1. `GroupAnagrams.kt`: Using `List<Int>` as the Map Key
 
-[9.2](../ch09-strings/group-anagrams.md) uses a frequency-String key (`"1#2#0#..."`). This file uses the **frequency list itself** as the key — `count.toList()` — relying on `List<Int>`'s structural equality:
+Instead of serializing character counts into a delimited string (`"1#2#0#..."`), the Kotlin implementation uses `count.toList()` directly as the map key, relying on the structural `equals` and `hashCode` semantics of `List<Int>`:
 
 ```kotlin
 class GroupAnagrams {
@@ -166,10 +192,9 @@ class GroupAnagrams {
 }
 ```
 
-**What's cool:** no string serialization — the `IntArray` is converted to a `List<Int>` whose `equals`/`hashCode` are structural (contents, not identity). `getOrPut(count.toList()) { ... }` folds create-and-add into one call. The [9.2](../ch09-strings/group-anagrams.md) String-key is debuggable (printable); this key is zero-encoding.
+Converting the `IntArray` to a `List<Int>` avoids string serialization while preserving content-based equality. Calling `getOrPut(count.toList()) { mutableListOf() }` combines bucket initialization and insertion in one expression. A serialized string key is straightforward to print when debugging, whereas a `List<Int>` key avoids string-formatting overhead.
 
-
-## Dry run
+## Dry Run
 
 **Input:** `strs = ["eat","tea","tan","ate","nat","bat"]`.
 
@@ -185,25 +210,25 @@ buckets: {"a1e1t1": ["eat","tea","ate"], "a1n1t1": ["tan","nat"], "a1b1t1": ["ba
 Output: [["eat","tea","ate"],["tan","nat"],["bat"]] ✓
 ```
 
-The key insight in action: `"eat"` and `"tea"` never needed to be *compared* — they both produced the identical 26-count vector, so the hash map did the grouping. And `"tan"` vs `"bat"`: both length-3 with `a`,`t`, but different third letters — different vectors, different buckets.
+The words `"eat"` and `"tea"` are never compared directly against each other; both map to the same 26-element frequency vector and are placed into the same hash bucket. Conversely, `"tan"` and `"bat"` share length 3 and the letters `'a'` and `'t'`, but differ in their third letter, producing distinct frequency vectors and separate buckets.
 
 ## Complexity
 
-**Time.** Each word counted once ($O(L)$) and hashed:
+**Time.** Each of the $n$ words of length at most $L$ is scanned once to build its 26-element count vector and inserted into the hash map:
 
 $$
 T(n, L) = O(n \cdot L)
 $$
 
-**Space.** The map holds every word:
+**Space.** The hash map stores all input strings and their associated keys:
 
 $$
 S(n, L) = O(n \cdot L)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Valid Anagram** ([9.1](valid-anagram.md)) — the single-pair case; this page is the "many pairs at once" generalization.
-- **Count Words With A Given Prefix** (`src/main/kotlin/string/CountWordsWithAGivenPrefix.kt`) — grouping by a *prefix* instead of a frequency class: a trie (`src/main/kotlin/trie/`) is the structured version of the same bucket idea.
-- **Find Duplicate File In System / grouping by content** — any "group by canonical form" problem is this skeleton.
-- **Interview follow-up:** "Why is the frequency vector better than sorting each word?" Sorting is $O(L \log L)$ per word; counting is $O(L)$. Over $10^4$ words of length 100 that is a constant-factor (but real) difference — and counting also makes the "what exactly defines an anagram?" reasoning explicit. For very short words the sort is simpler; say both.
+- **Valid Anagram** ([9.1](valid-anagram.md)): checks a single pair of strings; grouping anagrams generalizes this equivalence relation to an arbitrary collection.
+- **Count Words With A Given Prefix** ([`src/main/kotlin/string/CountWordsWithAGivenPrefix.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/CountWordsWithAGivenPrefix.kt)): groups strings by shared prefixes rather than character multisets; a trie ([`src/main/kotlin/trie/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/trie/)) structures this prefix partitioning.
+- **Find Duplicate File In System**: partitions records by canonical content hash using the same map-of-buckets structure.
+- **Analysis question:** *Why is a frequency vector preferable to sorting each word?* Sorting costs $O(L \log L)$ per word, whereas counting over a fixed 26-letter alphabet costs $O(L)$. Over $10^4$ words of length $100$, linear counting avoids sorting overhead and directly expresses the multiset definition of an anagram; for very short strings or large Unicode alphabets, sorting remains a practical alternative.

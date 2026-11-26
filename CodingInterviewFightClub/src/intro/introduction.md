@@ -1,36 +1,45 @@
-# Coding Interview Fight Club
+# Introduction
 
-> *Everything we do in the computer is an algorithm, and every algorithm leans on data structures. Mostly, these data structures are already implemented by smart open-source developers working at big tech companies — but the *reasoning* that picks the right one, and the *proof* that it runs fast enough, is yours alone. This book trains exactly that.*
+*Advanced Algorithmic Patterns* is a formal, multi-language reference to over 450 algorithmic problems spanning 18 core domains of computer science. Each problem is presented as a self-contained technical derivation rather than a bare code listing.
 
-This is a **from-scratch, multi-language guide** to the 660+ algorithm solutions living in this repository (`src/main/kotlin/`). It is not a list of answers. It is a **training camp**: for every problem you will find
+## Anatomy of an Algorithm Section
 
-- a precise **problem statement** and worked examples,
-- the **intuition** — *why* a pattern works, not just *that* it works,
-- **multiple approaches** — from the brutal brute force to the elegant optimum,
-- the same solution in **five languages** (Kotlin, Java, C++, Python, Rust), every method annotated with `@param` / `@return` so you can read the contract at a glance,
-- a hand-traced **dry run** (tables, stack traces, recursion trees) so you can *watch* the algorithm execute,
-- **time and space complexity** backed by real math — summations, recurrences, and the master theorem — not hand-waved "O(n log n) trust me".
+Every problem page follows a uniform academic structure:
 
-## Why another interview book?
+1. **Problem Specification and Constraints:** Formal statement of input domain, output requirements, edge cases, and asymptotic input bounds.
+2. **Visual Model:** A Light/Dark Material Design vector diagram illustrating the governing invariant, state transition, or memory layout on concrete example data.
+3. **Mathematical Intuition and Invariants:** First-principles derivation explaining why the optimal pattern applies and which structural property eliminates redundant work.
+4. **Algorithmic Approaches:** Progression from baseline enumeration to the optimal solution, with explicit trade-off analysis.
+5. **Verified Multi-Language Implementations:** Tabbed listings in Kotlin, Java, C++20, typed Python, and Rust (with both Idiomatic Arena and LeetCode signatures for pointer-based data structures).
+6. **Execution Trace:** Step-by-step state evolution on a representative input.
+7. **Asymptotic Complexity Analysis:** Formal time and auxiliary space bounds grounded in recurrences, summations, and amortized accounting.
+8. **Variants and Extensions:** Related formulations and structural generalizations.
 
-Because most books teach you *solutions*; interviews punish candidates who can only reproduce them. The difference between a pass and a fail is usually not *knowing the trick* — it is being able to **derive the trick under pressure** and **argue about its cost** without pausing. Every section here is written to be *derivable*: the intuition comes first, the code is a consequence of the intuition, and the complexity analysis is a proof you could deliver out loud in an interview room.
+## Book Organization
 
-## How the repository maps to this book
-
-| Book chapter | Source directory | Problems |
+| Chapter | Domain | Primary Invariant |
 |---|---|---|
-| 1. Binary Search | `src/main/kotlin/binarysearch/` | 22 |
-| 2. Dynamic Programming | `src/main/kotlin/dynamic_programming/`, `array/dp/`, `graph/dp/` | … |
-| 3. Arrays, Two Pointers & Sliding Window | `src/main/kotlin/array/`, `sliding_window/` | … |
-| … | … | … |
+| 1 | Binary Search | Monotone boolean predicates and interval halving |
+| 2 | Dynamic Programming | Optimal substructure over state-space DAGs |
+| 3 | Arrays and Two Pointers | Contiguous index invariants and prefix partitions |
+| 4 | Linked Lists | Pointer rewiring and contiguous arena indexing |
+| 5 | Trees and Hierarchies | Structural recursion and BST order bounds |
+| 6 | Graphs and Traversals | BFS distance frontiers, DFS timestamps, topological order |
+| 7 | Heaps and Priority Queues | Complete binary heap order and $k$-way selection |
+| 8 | Stacks and Monotonic Structures | Amortized span maintenance and nested evaluation |
+| 9 | Strings and Automata | Prefix functions, rolling hashes, and alignment DP |
+| 10 | Hash Tables | Expected $O(1)$ indexing and frequency invariants |
+| 11 | Greedy Algorithms | Exchange arguments and matroid choice properties |
+| 12 | Backtracking | State-space tree exploration with constraint pruning |
+| 13 | Tries and Prefix Trees | Shared-prefix automata and lexicographic lookup |
+| 14 | Sorting and Order Statistics | Partition invariants and comparison lower bounds |
+| 15 | Sliding Window | Monotonic window contraction and deque invariants |
+| 16 | Bit Manipulation | Word-level parallelism and algebraic bitmasks |
+| 17 | Advanced Graphs | Shortest-path relaxation, MST cuts, and union-find |
+| 18 | Design and Caches | $O(1)$ composite structures and arena-backed caches |
 
-Every chapter page names its source files, so you can jump from the book to the code and back.
+## Typographical and Interactive Conventions
 
-## Conventions used throughout the book
-
-- **Math** is rendered with MathJax: `$O(\log n)$` renders inline, `$$...$$` renders centered.
-- **Code tabs**: adjacent code blocks are grouped into Kotlin / Java / C++ / Python / Rust tabs automatically. Click to switch; hover a block for a **Copy** button.
-- **Dry runs** appear in monospace panels (`.dryrun`) so multi-column traces line up perfectly.
-- **Source links**: every page carries an *edit on GitHub* link in the toolbar — typos and improvements are one click away.
-
-Turn the page and start the fight.
+- **Mathematical Notation:** Inline formulas ($O(\log n)$) and display equations are rendered via MathJax.
+- **Adaptive Figures:** Every chapter plate and algorithm diagram ships in paired Light and Dark SVG variants that switch automatically with the reader's selected theme and scroll horizontally on compact mobile displays to preserve legibility.
+- **Tabbed Code Cards:** Adjacent language listings group automatically into Material Design tabs with persistent language selection and single-click copy support.

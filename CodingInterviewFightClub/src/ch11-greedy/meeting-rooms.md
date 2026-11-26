@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given an array of meeting time intervals `intervals[i] = [start, end]` (half-open: `end` exclusive), return `true` if a person could attend **all** meetings — i.e., no two intervals overlap.
+Given an array of meeting time intervals `intervals[i] = [start, end]` (half-open, with `end` exclusive), return `true` if a single person can attend all meetings, meaning no two intervals overlap.
 
 - Constraints: $0 \le n \le 10^4$; `0 <= start < end <= 10^6`.
 
@@ -16,23 +16,54 @@ Input:  intervals = [[0,30],[5,10],[15,20]]   -> Output: false  ([0,30] swallows
 Input:  intervals = [[7,10],[2,4]]            -> Output: true   (disjoint)
 ```
 
-## Intuition — overlaps only happen *between sorted neighbors*
+<figure>
+<img src="../figures/ch11_meeting_rooms.svg" alt="Meeting Rooms diagram"/>
+</figure>
 
-Checking "does any pair overlap?" naively is $O(n^2)$. The sorted insight: **sort by start time; then any overlap is visible between two adjacent intervals.** If `A` and `B` are sorted by start and don't overlap, then `A` ends before `B` begins — and anything after `B` starts even later, so `A` can't overlap them either. Therefore:
+## Intuition: Overlaps Appear Between Adjacent Sorted Intervals
 
-- no adjacent pair overlaps  ⟺  no pair at all overlaps.
+Testing every pair of intervals directly requires $\binom{n}{2} = \Theta(n^2)$ comparisons, because an unsorted input provides no spatial locality: any interval at index $i$ can conflict with any interval at index $j$. Most of those comparisons are wasted on intervals that lie far apart on the timeline.
 
-The check becomes one pass: `intervals[i+1].start < intervals[i].end` → overlap → `false`.
+Sorting the intervals in non-decreasing order of start time establishes a monotonicity invariant that collapses global pairwise conflict detection into a local adjacency scan. Let the sorted sequence be $I_0, I_1, \dots, I_{n-1}$ with $I_0.\text{start} \le I_1.\text{start} \le \dots \le I_{n-1}.\text{start}$. Suppose some non-adjacent pair $(I_a, I_c)$ with $a < c$ overlaps; then $I_c.\text{start} < I_a.\text{end}$. Because start times are non-decreasing, $I_{a+1}.\text{start} \le I_c.\text{start} < I_a.\text{end}$, so the adjacent pair $(I_a, I_{a+1})$ also overlaps. By contraposition:
 
-**Why half-open matters:** `[0,10]` and `[10,20]` do *not* overlap — a meeting ending at 10 and one starting at 10 can both be attended. The overlap condition is strictly `<` (`next.start < current.end`), not `<=`.
+$$
+\text{No adjacent pair overlaps} \iff \text{no pair of intervals overlaps.}
+$$
 
-**The greedy shape:** this is the "sort, then the sorted structure answers everything" move — the cheapest possible preprocessing (one sort) that turns a quadratic pairwise question into a linear scan. It's also the feasibility half of the [interval family](pattern-primer.md): [11.4](meeting-rooms-ii.md) asks for the *count* of overlaps instead of the boolean.
+The feasibility test therefore reduces to checking `intervals[i + 1][0] < intervals[i][1]` across $0 \le i < n - 1$.
 
-## Approach 1 — Check all pairs (too slow)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-For every pair of intervals, test overlap: $O(n^2)$.
+Sorting intervals by start time establishes the monotonicity invariant $I_a.\text{start} \le I_{a+1}.\text{start} \le I_c.\text{start}$ for all $a < c$. Any overlap between non-adjacent intervals forces an overlap between adjacent intervals, so a single linear adjacency pass is both necessary and sufficient.
 
-## Approach 2 — Sort + adjacent check (the repo's version, optimal)
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Intervals are half-open (`[start, end)`), so touching endpoints such as `[0, 5]` and `[5, 10]` do *not* overlap: a meeting finishing at time `5` vacates the schedule before the next begins at time `5`. Using `<=` instead of strict `<` produces false negatives on back-to-back meetings. In addition, inputs with $n \le 1$ contain zero adjacent pairs and trivially return `true`.
+
+</div>
+
+### State Progression
+
+Tracing `intervals = [[10, 15], [0, 5], [5, 10], [8, 12]]` after sorting by start time to `[[0, 5], [5, 10], [8, 12], [10, 15]]` illustrates both touching endpoints and an early conflict exit:
+
+| Step (`i`) | Current `intervals[i]` | Next `intervals[i + 1]` | Condition `next.start < curr.end` | Action |
+| :--- | :--- | :--- | :--- | :--- |
+| `0` | `[0, 5]` | `[5, 10]` | `5 < 5` (false; touching endpoints) | Continue scan |
+| `1` | `[5, 10]` | `[8, 12]` | `8 < 10` (true; overlap on `[8, 10)`) | Return `false` immediately |
+
+**Structural pattern.** Sorting once establishes an invariant that turns a global pairwise relation into a local adjacency check. This is the feasibility counterpart in the [interval family](pattern-primer.md); [11.4](meeting-rooms-ii.md) extends the same structure from a boolean test to counting the maximum simultaneous overlap.
+
+## Approach 1: Pairwise Overlap Check
+
+Compare every pair of intervals $(i, j)$ with $i < j$ for overlap. This requires $O(n^2)$ time and $O(1)$ auxiliary space.
+
+## Approach 2: Sort and Adjacent Check (Optimal)
+
+Sort the intervals by start time and verify that each interval starts no earlier than the previous interval ends.
 
 ```kotlin
 class MeetingRooms {
@@ -116,19 +147,13 @@ impl Solution {
     /// @param intervals intervals[i] = [start, end], half-open
     /// @return          true iff no two intervals overlap
     pub fn can_attend_meetings(mut intervals: Vec<Vec<i32>>) -> bool {
-        intervals.sort();                        // sort by start
-
-        for w in intervals.windows(2) {
-            if w[1][0] < w[0][1] {               // next starts before this ends
-                return false;
-            }
-        }
-        true
+        intervals.sort_unstable();
+        intervals.windows(2).all(|w| w[1][0] >= w[0][1])
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `intervals = [[0,30],[5,10],[15,20]]`.
 
@@ -137,7 +162,7 @@ sorted: [[0,30],[5,10],[15,20]]
 i=0: next.start 5 < current.end 30 -> OVERLAP -> return false ✓
 ```
 
-Now `intervals = [[7,10],[2,4]]`:
+**Input:** `intervals = [[7,10],[2,4]]`.
 
 ```
 sorted: [[2,4],[7,10]]
@@ -145,25 +170,25 @@ i=0: next.start 7 < current.end 4? no -> continue
 no overlap -> return true ✓
 ```
 
-The sorted-neighbor argument in action: after sorting, `[0,30]` sits right next to `[5,10]`, and the overlap is caught at distance one. In the failing trace, no pair check beyond the adjacent one is ever needed — that's the entire saving.
+After sorting, `[0,30]` is immediately followed by `[5,10]`, so the conflict is detected at distance one without inspecting non-adjacent pairs.
 
 ## Complexity
 
-**Time.** Sort dominates:
+**Time.** Sorting dominates the linear scan:
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** In-place sort, constant extra:
+**Space.** In-place sorting uses constant auxiliary space (excluding stack frames of the sorting implementation):
 
 $$
 S(n) = O(1)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Meeting Rooms II** ([11.4](meeting-rooms-ii.md)) — same sort, but *count* the overlap instead of returning false; the "boolean" version becomes a "how many" version.
-- **Merge Intervals** ([3.4](../ch03-arrays/merge-intervals.md)) — the same sorted structure, but overlapping neighbors get *merged* instead of rejected.
-- **Insert Interval** ([3.5](../ch03-arrays/insert-interval.md)) — one interval inserted into a sorted set; the adjacency logic reused.
-- **Interview follow-up:** "Why does sorting by start make the pairwise check collapse to adjacent?" If two non-adjacent intervals overlapped, every interval between them (sorted by start) would overlap at least one of them too — so an overlap always shows up at an adjacent pair. The sort is the preprocessing that makes the check local.
+- **Meeting Rooms II ([11.4](meeting-rooms-ii.md)):** Uses the same start-time ordering, counting the maximum concurrent overlap rather than returning a boolean.
+- **Merge Intervals ([3.4](../ch03-arrays/merge-intervals.md)):** Applies the same sorted adjacency structure, merging overlapping neighbors instead of rejecting them.
+- **Insert Interval ([3.5](../ch03-arrays/insert-interval.md)):** Inserts one interval into an already sorted list using the same adjacency test.
+- **Why sorting collapses pairwise checks to adjacent checks:** If two non-adjacent intervals $I_a$ and $I_c$ ($a < c$) overlap, then $I_c.\text{start} < I_a.\text{end}$. Because start times are sorted, $I_{a+1}.\text{start} \le I_c.\text{start} < I_a.\text{end}$, so the adjacent pair $(I_a, I_{a+1})$ also overlaps.

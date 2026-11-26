@@ -1,13 +1,13 @@
 # 8.23 Simplify Path
 
-> **Source**: [`src/main/kotlin/string/stack/SimplifyPath.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/stack/SimplifyPath.kt)
-> **Pattern**: token-stack path resolution · **Core page**
+> **Source:** [`src/main/kotlin/string/stack/SimplifyPath.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/stack/SimplifyPath.kt)
+> **Pattern:** Token-stack path resolution · **Core page**
 
 ## The Problem
 
-Canonicalize an absolute Unix path (`..`, `.`, `//`).
+Given an absolute Unix-style file path containing directory names, single-dot segments (`.`), parent-directory references (`..`), and redundant slashes (`//`), return its **canonical** absolute path.
 
-- Constraints: n ≤ 3000.
+- Constraints: $1 \le n \le 3000$.
 
 ## Examples
 
@@ -16,7 +16,15 @@ Input:  path = "/home//foo/"     -> Output: "/home/foo"
 Input:  path = "/a/./b/../../c/" -> Output: "/c"
 ```
 
-## Intuition — split on '/', push names, pop on '..'
+<figure>
+<img src="../figures/ch08_simplify_path.svg" alt="Simplify Path diagram"/>
+</figure>
+
+## Intuition: Split on `'/'`, Push Directory Names, and Pop on `".."`
+
+Attempting to simplify a Unix path via repeated string substitutions (replacing `"//"` with `"/"`, `"/./"` with `"/"`, and `"dir/.."` with `""`) is fragile and degrades to $O(n^2)$ time because chained parent references such as `"/a/b/c/../../.."` require repeated rescans and risk corrupting valid directory names containing dots such as `"..."` or `".hidden"`.
+
+A hierarchical filesystem path is a stack of directory frames rooted at `'/'`: entering a subdirectory pushes a frame, `"."` and empty segments (from repeated slashes) leave the stack unchanged, and `".."` pops the most recently entered directory frame (or stays at root if the stack is empty). Splitting `path` on `'/'` isolates every exact component in one linear pass:
 
 ```kotlin
 val tokens = path.split("/")
@@ -32,7 +40,38 @@ for (token in tokens) {
 return "/" + stack.joinToString("/")
 ```
 
-## Approach 1 — Token-stack (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Splitting on `'/'` normalizes arbitrary runs of consecutive slashes into empty tokens while isolating exact component names. A LIFO stack models directory ascent (`".."`) and descent in $O(n)$ total time.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Warning</span>
+
+Two edge cases must be preserved verbatim: (1) popping on `".."` when the stack is empty must be a no-op (ascending above root `'/'` stays at `'/'`), and (2) components with three or more dots such as `"..."` or `"..foo"` are valid Unix directory names and must be pushed rather than treated as parent traversal.
+
+</div>
+
+Tracing `path = "/a/./b/../../c/"` (tokens `["", "a", ".", "b", "..", "..", "c", ""]`):
+
+| Token | Classification | Action | Stack After Step |
+|---|---|---|---|
+| `""` | Empty (leading slash) | Ignore | `[]` |
+| `"a"` | Directory name | Push `"a"` | `["a"]` |
+| `"."` | Current directory | Ignore | `["a"]` |
+| `"b"` | Directory name | Push `"b"` | `["a", "b"]` |
+| `".."` | Parent directory | Pop `"b"` | `["a"]` |
+| `".."` | Parent directory | Pop `"a"` | `[]` |
+| `"c"` | Directory name | Push `"c"` | `["c"]` |
+| `""` | Empty (trailing slash) | Ignore | `["c"]` -> `"/c"` |
+
+Joining the surviving stack elements with `"/"` and prepending `"/"` produces `"/c"` (or `"/"` when the stack is empty).
+
+## Approach 1: Token Stack (Optimal)
+
+Process each `/`-delimited token in one pass using a stack, then join the surviving components with a leading `'/'`.
 
 ```kotlin
 class SimplifyPath {
@@ -146,41 +185,42 @@ impl Solution {
         for token in path.split('/') {
             match token {
                 "" | "." => {}
-                ".." => { stack.pop(); }
+                ".." => {
+                    stack.pop();
+                }
                 _ => stack.push(token),
             }
         }
 
-        let result = stack.join("/");
-        if result.is_empty() { "/".to_string() } else { format!("/{}", result) }
+        format!("/{}", stack.join("/"))
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `path = "/a/./b/../../c/"`.
 
 ```
-tokens: "", a, ., b, .., .., c, "".
-stack: [a] -> [a,b] -> pop -> [] -> [c].
-Output: "/c" ✓
+tokens: "", "a", ".", "b", "..", "..", "c", ""
+stack:  ["a"] -> ["a", "b"] -> ["a"] -> [] -> ["c"]
+Output: "/c"
 ```
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** Single linear pass over the path characters and tokens:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The stack:
+**Space.** The stack stores references or copies of the surviving path components:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why does `..` pop the last segment?" `..` cancels the *immediately preceding* directory — the LIFO stack is exactly the path's segment history.
+- **Interview follow-up:** *Why does `".."` pop the last segment?* Each `".."` ascends from the immediately preceding directory, and when the stack is empty at the root directory `'/'`, ascending further remains at `'/'`. A LIFO stack models this nested directory history directly.

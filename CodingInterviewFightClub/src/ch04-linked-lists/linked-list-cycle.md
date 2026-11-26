@@ -1,45 +1,70 @@
 # 4.2 Linked List Cycle
 
 > **Source:** [`src/main/kotlin/linkedlist/LinkedListCycle.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/linkedlist/LinkedListCycle.kt)
-> **Pattern:** Floyd's tortoise & hare · **Core page**
+> **Pattern:** Floyd's tortoise and hare · **Core page**
 
 ## The Problem
 
-Given the head of a linked list, determine whether it contains a **cycle** (a node whose `next` points back into the list). Return `true`/`false`. Must use $O(1)$ space.
+Given the head of a singly linked list, determine whether the list contains a cycle (a node reachable from itself by following `next` pointers). Return `true` if a cycle exists and `false` otherwise, using $O(1)$ auxiliary space.
 
-- Constraints: $0 \le n \le 10^4$.
+- **Constraints:** $0 \le n \le 10^4$.
 
 ## Examples
 
 ```
-Input:  3 -> 2 -> 0 -> -4 ─┐
-             ↑______________┘     (node -4's next points back to 2)
+Input:  3 -> 2 -> 0 -> -4 -+
+             ^_____________|     (node -4 points back to node 2)
 Output: true
 
 Input:  1 -> 2 -> null
 Output: false
 ```
 
-## Intuition — a race where the hare must lap the tortoise
+<figure>
+<img src="../figures/ch04_linked_list_cycle.svg" alt="Linked List Cycle diagram"/>
+</figure>
 
-The naive approach (a hash set of visited nodes) is $O(n)$ time but $O(n)$ space. Floyd's algorithm uses **two pointers moving at different speeds** — a "tortoise" (1 step) and a "hare" (2 steps):
+## Intuition: Relative Speed Guarantees Collision
 
-- **If there's no cycle:** the hare hits `null` first — return `false`.
-- **If there IS a cycle:** both runners enter it, and since the hare gains exactly **1 node per step** on the tortoise, it must eventually *lap* the tortoise — they meet. Return `true`.
+A hash-set baseline records every visited node reference and detects a cycle upon the first duplicate address, running in $O(n)$ time but allocating $O(n)$ auxiliary memory. When the memory budget is strictly $O(1)$ and node values or pointers may not be mutated with sentinel markers, the algorithm must detect repetition purely from pointer motion.
 
-**Why the speed difference guarantees a meeting:** once both are on the cycle of length $L$, the distance between them shrinks by 1 each step (hare gains 1 per step). After at most $L$ steps the distance is 0. Before the cycle, the hare's head start (it enters the cycle first, since it's faster) doesn't matter — the meeting happens inside the cycle regardless.
+Floyd's tortoise-and-hare algorithm achieves $O(1)$ space by advancing two pointers from `head` at distinct speeds: `slow` advances by $1$ edge per iteration, and `fast` advances by $2$ edges per iteration.
 
-**The two clean implementations** in the repo:
-- `hasCycle` — a compact version (advance then compare),
-- `hasCycle2` — the canonical loop-guard version (compare then advance).
+- **Acyclic list:** Because `fast` moves strictly faster than `slow` and never revisits a node, `fast` reaches `null` (or a node with `fast.next == null`) in at most $\lceil n / 2 \rceil$ steps, confirming no cycle exists.
+- **Cyclic list:** Once `slow` enters a cycle of length $L$, `fast` is already inside the same cycle at some forward distance $d \in [0, L - 1]$ behind `slow`. On every subsequent iteration, `fast` advances $2$ steps while `slow` advances $1$ step, so the forward gap $d$ along the cycle decreases by exactly $2 - 1 = 1 \pmod{L}$. Because the gap shrinks by $1$ without skipping over `slow`, `fast` is guaranteed to land on the exact same node as `slow` within at most $L$ iterations.
 
-They're the same algorithm with the comparison moved; `hasCycle2` is the one to write in interviews (no `head.next` null-deref risk on a 1-node list).
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Hash set
+Inside any cycle of length $L$, a speed differential of $1$ step per iteration shrinks the modular distance from `fast` to `slow` by exactly $1$ per step. Because the distance decrements by unit steps rather than jumping by $2$ or more, `fast` cannot leap past `slow` and must collide with it in at most $L$ iterations.
 
-Walk the list, storing every node; if a node repeats, it's a cycle. $O(n)$ time, $O(n)$ space — fails the space constraint.
+</div>
 
-## Approach 2 — Floyd's tortoise & hare (optimal)
+<div class="callout warn">
+<span class="label">Loop Guard and Initialization Order</span>
+
+Check `fast != null && fast.next != null` before dereferencing `fast.next.next` so empty lists, single-node lists, and even-length acyclic lists terminate cleanly without null-pointer dereferences. Furthermore, advance both pointers before testing `slow == fast`, because both pointers are initialized to `head`.
+
+</div>
+
+### State Progression
+
+Tracing `3 -> 2 -> 0 -> -4 -> (back to 2)` (stem length $a = 1$, cycle length $L = 3$) shows the forward gap closing to zero:
+
+| Step | `slow` | `fast` | Forward Gap from `fast` to `slow` (in cycle) | Outcome |
+| :--- | :--- | :--- | :--- | :--- |
+| Init | `3` | `3` | Not yet inside cycle | Start loop |
+| 1 | `2` | `0` | `fast` at `0`, `slow` at `2` (gap $2$) | Continue |
+| 2 | `0` | `2` | `fast` at `2`, `slow` at `0` (gap $1$) | Continue |
+| 3 | `-4` | `-4` | `fast == slow` (gap $0$) | Return `true` |
+
+After 3 iterations, `slow` and `fast` coincide at node `-4`, confirming the cycle in $O(1)$ space.
+
+## Approach 1: Hash Set
+
+Record each visited node reference in a hash set; if a reference repeats, a cycle exists. This runs in $O(n)$ time and $O(n)$ space, violating the $O(1)$-space constraint.
+
+## Approach 2: Floyd's Tortoise and Hare (Optimal)
 
 ```kotlin
 /**
@@ -115,67 +140,113 @@ def has_cycle(head: ListNode | None) -> bool:
         slow = slow.next          # tortoise: 1 step
         fast = fast.next.next     # hare: 2 steps
         if slow is fast:
-            return True           # the hare lapped the tortoise
+            return True           # pointers met inside the cycle
     return False
 ```
 
 ```rust
-impl Solution {
-    /// @param head the head of the linked list
-    /// @return     true iff the list contains a cycle
-    pub fn has_cycle(head: Option<Box<ListNode>>) -> bool {
-        let mut slow = &head;
-        let mut fast = &head;
-        while fast.is_some() && fast.as_ref().unwrap().next.is_some() {
-            slow = &slow.as_ref().unwrap().next;
-            fast = &fast.as_ref().unwrap().next.as_ref().unwrap().next;
-            if std::ptr::eq(slow.as_ref().unwrap().as_ref() as *const ListNode,
-                            fast.as_ref().unwrap().as_ref() as *const ListNode) {
+// Idiomatic Rust (Arena / Simplified)
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    next: Option<NodeIndex>,
+}
+
+struct ListArena {
+    nodes: Vec<Node>,
+}
+
+impl ListArena {
+    fn has_cycle(&self, head: Option<NodeIndex>) -> bool {
+        let mut slow = head;
+        let mut fast = head;
+
+        while let Some(f) = fast {
+            let Some(f_next) = self.nodes[f].next else {
+                return false;
+            };
+            slow = slow.and_then(|s| self.nodes[s].next);
+            fast = self.nodes[f_next].next;
+
+            if slow == fast {
                 return true;
             }
         }
+
         false
     }
 }
 ```
 
-> **Rust note:** reference-walking with `Box` needs pointer comparison — `std::ptr::eq` on the underlying `ListNode` addresses is the clean way to compare "same node" in Rust's ownership model.
+```rust
+// LeetCode Rust Signature
+use std::cell::RefCell;
+use std::rc::Rc;
 
-## Dry run
+impl Solution {
+    /// @param head the head of the linked list
+    /// @return     true iff the list contains a cycle
+    pub fn has_cycle(head: Option<Rc<RefCell<ListNode>>>) -> bool {
+        let mut slow = head.clone();
+        let mut fast = head;
 
-**Input:** `3 -> 2 -> 0 -> -4 -> (back to 2)` — a cycle of length 3.
+        while let Some(f_node) = fast {
+            let Some(f_next) = f_node.borrow().next.clone() else {
+                return false;
+            };
+            slow = slow.and_then(|s| s.borrow().next.clone());
+            fast = f_next.borrow().next.clone();
+
+            if let (Some(s), Some(f)) = (&slow, &fast) {
+                if Rc::ptr_eq(s, f) {
+                    return true;
+                }
+            }
+        }
+
+        false
+    }
+}
+```
+
+## Dry Run
+
+**Input:** `3 -> 2 -> 0 -> -4 -> (back to 2)` (cycle of length $3$).
 
 ```
-step 0: slow=3, fast=3
-step 1: slow=2, fast=0
-step 2: slow=0, fast=2
-step 3: slow=-4, fast=-4   -> slow == fast -> true ✓
+step 0: slow = 3,  fast = 3
+step 1: slow = 2,  fast = 0
+step 2: slow = 0,  fast = 2
+step 3: slow = -4, fast = -4  -> slow == fast -> true
 ```
 
-The hare enters the cycle at step 1, the tortoise at step 2; the hare gains one node per step, so it catches up after `cycle length` steps at most.
-
-**Input:** `1 -> 2 -> null` (no cycle)
+**Input:** `1 -> 2 -> null` (acyclic).
 
 ```
-step 1: slow=2, fast=null -> loop guard fails -> false ✓
+step 0: slow = 1, fast = 1
+step 1: slow = 2, fast = null -> loop guard fails -> false
 ```
 
-**Edge cases:** empty list / single node with `next = null` → loop never enters → `false`. Single node pointing at itself → `slow == fast` after one step → `true`.
+**Boundary cases:** An empty list or a single acyclic node skips the loop and returns `false`. A single node pointing to itself satisfies `slow == fast` on the first iteration and returns `true`.
 
 ## Complexity
 
-**Time.** Before the cycle, the hare covers the tail in $O(n_0)$ steps; inside, they meet in at most $L$ steps:
+**Time.** Let $n_0$ be the length of the acyclic prefix and $L$ the length of the cycle. The slow pointer enters the cycle in $n_0$ steps, and the fast pointer closes the gap within at most $L$ additional steps:
 
 $$
 T(n) = O(n_0 + L) = O(n)
 $$
 
-**Space.** $O(1)$ — two pointers, the entire point.
+**Space.** Constant storage for two pointers:
 
-## Variants & follow-ups
+$$
+S(n) = O(1)
+$$
 
-- **[4.5](linked-list-cycle-ii.md)** — the same race, plus *where* the cycle starts (Floyd's entry-point math).
-- **Middle of the Linked List** (`src/main/kotlin/linkedlist/MiddleNode.kt`) — same two-speed race; when the hare stops, the tortoise is the middle.
-- **Happy Number** (classic) — cycle detection on a *value* function instead of pointers; same idea, different data.
-- **Interview follow-up:** "Prove they must meet." Inside the cycle, each step reduces the distance between the runners by exactly 1; a distance of 0 (meeting) is reached within $L$ steps. If the list were acyclic, the hare exits first. Both cases covered.
-- **Interview follow-up:** "Why 2× and not 3×?" Any speed ratio > 1 works for detection (the meeting still occurs), but 2× is the minimal, simplest, and standard choice; 3× complicates the entry-point math in [4.5](linked-list-cycle-ii.md).
+## Variants and Follow-Ups
+
+- **Linked List Cycle II ([4.5](linked-list-cycle-ii.md)):** Extends detection with a second linear pass to return the exact cycle entry node.
+- **Middle Of The Linked List ([4.8](middle-of-the-linked-list.md)):** Uses the same 1-step / 2-step pointer speeds to locate the midpoint of an acyclic list.
+- **Happy Number:** Applies Floyd's cycle detection to an iterative arithmetic sequence rather than linked-list pointers.
+- **Choice of step ratio:** Any integer fast-step size $k > 1$ detects a cycle, though step sizes $k \ge 3$ can skip past `slow` on a given lap and complicate the entry-point congruence in [4.5](linked-list-cycle-ii.md). A step size of $2$ ensures the gap decreases by exactly $1$ per step.

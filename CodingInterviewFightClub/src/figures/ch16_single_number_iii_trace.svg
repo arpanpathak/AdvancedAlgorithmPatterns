@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 440" width="800" height="440" shape-rendering="geometricPrecision" text-rendering="geometricPrecision" role="img" aria-label="Single Number III: Lowbit Extraction and Disjoint Bucket Partition">
+  <style>
+    text { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; fill: #1B1F27; }
+    .paper { fill: #FFFFFF; }
+    .frame { fill: #FFFFFF; stroke: #DCE0E7; stroke-width: 1.2; }
+    .card { fill: #FFFFFF; }
+    .hair { stroke: #DCE0E7; stroke-width: 1.2; fill: none; }
+    .muted { fill: #566070; }
+    .ink { fill: #1B1F27; }
+    .title { font-size: 17.5px; font-weight: 650; }
+    .head { font-size: 15.5px; font-weight: 650; }
+    .name { font-size: 15px; font-weight: 650; }
+    .body { font-size: 13.5px; }
+    .sub { font-size: 13px; }
+    .mono { font-size: 12.5px; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .monob { font-size: 12.5px; font-weight: 650; font-family: "SF Mono", SFMono-Regular, ui-monospace, Menlo, Consolas, monospace; }
+    .small { font-size: 12px; }
+    .note { font-size: 13.5px; }
+    .noteb { font-size: 13.5px; font-weight: 650; }
+    .sub, .small, .note { fill: #566070; }
+    .c-blue { fill: #E6EFFD; }
+    .m-blue { fill: #C7DBFA; }
+    .a-blue { fill: #1A5FC4; }
+    .t-blue { fill: #1A5FC4; }
+    .w-blue { stroke: #1A5FC4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-blue { stroke: #1A5FC4; fill: none; stroke-width: 1.5; }
+    .h-blue { stroke: #1A5FC4; stroke-width: 1.4; }
+    .c-green { fill: #E2F4E7; }
+    .m-green { fill: #BEE5C9; }
+    .a-green { fill: #1B7A3A; }
+    .t-green { fill: #1B7A3A; }
+    .w-green { stroke: #1B7A3A; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-green { stroke: #1B7A3A; fill: none; stroke-width: 1.5; }
+    .h-green { stroke: #1B7A3A; stroke-width: 1.4; }
+    .c-amber { fill: #FFF1D9; }
+    .m-amber { fill: #FFDDA1; }
+    .a-amber { fill: #9A5600; }
+    .t-amber { fill: #9A5600; }
+    .w-amber { stroke: #9A5600; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-amber { stroke: #9A5600; fill: none; stroke-width: 1.5; }
+    .h-amber { stroke: #9A5600; stroke-width: 1.4; }
+    .c-red { fill: #FDE8E4; }
+    .m-red { fill: #F8C8BF; }
+    .a-red { fill: #BF3620; }
+    .t-red { fill: #BF3620; }
+    .w-red { stroke: #BF3620; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-red { stroke: #BF3620; fill: none; stroke-width: 1.5; }
+    .h-red { stroke: #BF3620; stroke-width: 1.4; }
+    .c-purple { fill: #EFE9FC; }
+    .m-purple { fill: #D9CDF8; }
+    .a-purple { fill: #6240C4; }
+    .t-purple { fill: #6240C4; }
+    .w-purple { stroke: #6240C4; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-purple { stroke: #6240C4; fill: none; stroke-width: 1.5; }
+    .h-purple { stroke: #6240C4; stroke-width: 1.4; }
+    .c-teal { fill: #DDF3F1; }
+    .m-teal { fill: #B3E3DE; }
+    .a-teal { fill: #0E7168; }
+    .t-teal { fill: #0E7168; }
+    .w-teal { stroke: #0E7168; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-teal { stroke: #0E7168; fill: none; stroke-width: 1.5; }
+    .h-teal { stroke: #0E7168; stroke-width: 1.4; }
+    .c-gray { fill: #EEF0F4; }
+    .m-gray { fill: #D9DDE5; }
+    .a-gray { fill: #566070; }
+    .t-gray { fill: #566070; }
+    .w-gray { stroke: #566070; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-gray { stroke: #566070; fill: none; stroke-width: 1.5; }
+    .h-gray { stroke: #566070; stroke-width: 1.4; }
+    .c-wire { fill: #EEF0F4; }
+    .m-wire { fill: #D9DDE5; }
+    .a-wire { fill: #5B6676; }
+    .t-wire { fill: #5B6676; }
+    .w-wire { stroke: #5B6676; fill: none; stroke-linecap: butt; stroke-linejoin: round; }
+    .o-wire { stroke: #5B6676; fill: none; stroke-width: 1.5; }
+    .h-wire { stroke: #5B6676; stroke-width: 1.4; }
+  </style>
+  <defs>
+    <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10" />
+    </filter>
+  </defs>
+  <rect class="frame" x="1" y="1" width="798" height="438" rx="12" />
+  <text class="title" x="28" y="34">Single Number III: Lowbit Extraction and Disjoint Bucket Partition</text>
+  <text class="sub" x="28" y="54" font-size="12.0">Isolating a distinguishing bit via xorSum &amp; (-xorSum) reduces two singletons to two independent XOR scans</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <text class="monob t-blue" x="28" y="92">1. Pass 1: Global XOR and Two's-Complement Lowbit Extraction</text>
+  <rect class="c-blue" x="28" y="104" width="356" height="106" rx="10" />
+  <text class="small muted" x="44" y="126">Input: nums = [1, 2, 1, 3, 2, 5]</text>
+  <text class="monob" x="44" y="150">xorSum = 1^2^1^3^2^5 = 3 ^ 5</text>
+  <text class="monob t-blue" x="44" y="174">3 = 011_2,  5 = 101_2  -&gt;  xorSum = 110_2 (6)</text>
+  <text class="small muted" x="44" y="209.5">Set bits in xorSum mark positions where 3 and 5 differ.</text>
+  <line x1="384.0" y1="157.0" x2="407.5" y2="157.0" class="w-purple" stroke-width="1.8" />
+  <polygon points="414.0,157.0 405.5,160.6 407.9,157.0 405.5,153.4" class="a-purple" />
+  <rect class="c-purple" x="416" y="104" width="356" height="106" rx="10" />
+  <text class="monob t-purple" x="432" y="126">lowbit = xorSum &amp; (-xorSum)</text>
+  <text class="mono" x="432" y="150"> xorSum = ...0000 0110  ( 6)</text>
+  <text class="mono" x="432" y="170">-xorSum = ...1111 1010  (-6)</text>
+  <text class="monob t-purple" x="432" y="194">    AND = ...0000 0010  (bit 1 = 2)</text>
+  <text class="monob t-teal" x="28" y="240">2. Pass 2: Partition by Bit 1 (lowbit = 010_2)</text>
+  <rect class="c-green" x="28" y="254" width="356" height="104" rx="10" />
+  <text class="monob t-green" x="44" y="276">Bucket A: (num &amp; 010_2) != 0</text>
+  <rect class="c-gray" x="44" y="288" width="72" height="36" rx="7" />
+  <text class="monob" x="80" y="305" text-anchor="middle">2</text>
+  <text class="small muted" x="80" y="320.5" text-anchor="middle">010</text>
+  <rect class="m-green" x="126" y="288" width="72" height="36" rx="7" />
+  <text class="monob" x="162" y="305" text-anchor="middle">3</text>
+  <text class="small muted" x="162" y="320.5" text-anchor="middle">011</text>
+  <rect class="c-gray" x="208" y="288" width="72" height="36" rx="7" />
+  <text class="monob" x="244" y="305" text-anchor="middle">2</text>
+  <text class="small muted" x="244" y="320.5" text-anchor="middle">010</text>
+  <text class="monob t-green" x="44" y="346">XOR = 2 ^ 3 ^ 2 = 3  (pair 2 cancels)</text>
+  <rect class="c-amber" x="416" y="254" width="356" height="104" rx="10" />
+  <text class="monob t-amber" x="432" y="276">Bucket B: (num &amp; 010_2) == 0</text>
+  <rect class="c-gray" x="432" y="288" width="72" height="36" rx="7" />
+  <text class="monob" x="468" y="305" text-anchor="middle">1</text>
+  <text class="small muted" x="468" y="320.5" text-anchor="middle">001</text>
+  <rect class="c-gray" x="514" y="288" width="72" height="36" rx="7" />
+  <text class="monob" x="550" y="305" text-anchor="middle">1</text>
+  <text class="small muted" x="550" y="320.5" text-anchor="middle">001</text>
+  <rect class="m-amber" x="596" y="288" width="72" height="36" rx="7" />
+  <text class="monob" x="632" y="305" text-anchor="middle">5</text>
+  <text class="small muted" x="632" y="320.5" text-anchor="middle">101</text>
+  <text class="monob t-amber" x="432" y="346">XOR = 1 ^ 1 ^ 5 = 5  (pair 1 cancels)</text>
+  <rect class="c-gray" x="28" y="374" width="744" height="46" rx="10" />
+  <text class="small" x="44" y="395" font-size="10.0">Partition Invariant: Identical pairs share bit 1 and land in the same bucket; distinct singletons differ at bit 1 and split.</text>
+  <text class="monob t-blue" x="44" y="412">Result: [3, 5]   |   Time: O(n) (two linear passes)   |   Auxiliary Space: O(1)</text>
+</svg>

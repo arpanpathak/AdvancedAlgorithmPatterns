@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `n` servers and undirected `connections`, return the **critical connections** — edges whose removal disconnects the network (bridges).
+Given `n` servers and undirected edges `connections`, return all **critical connections** (bridges): edges whose removal disconnects the network.
 
-- Constraints: $2 \le n \le 10^5$; the graph is connected.
+- Constraints: $2 \le n \le 10^5$; the input graph is connected.
 
 ## Examples
 
@@ -16,34 +16,60 @@ Input:  n = 4, connections = [[0,1],[1,2],[2,0],[1,3]]
 Output: [[1,3]]   (the only edge whose removal splits the network)
 ```
 
-## Intuition — an edge is a bridge iff no *back edge* from its subtree reaches above it
+<figure>
+<img src="../figures/ch17_critical_connections_in_a_network.svg" alt="Critical Connections In A Network diagram"/>
+</figure>
 
-The classic **Tarjan bridge test**: during a DFS, give each node a discovery `label`. Define `low[u]` = the lowest label reachable from `u`'s subtree via tree edges *plus at most one back edge*. Then:
+## Intuition: Bridge Condition via Back Edges
 
-> Edge `(u, v)` (tree edge, `u` the parent) is a bridge ⟺ `low[v] > label[u]` — the child's subtree has no way back above `u`.
+### Why the Baseline Fails
 
-```
-dfs(node, parent):
-    label[node] = low[node] = depth++
-    for neighbor in graph[node]:
-        if neighbor == parent: continue
-        if not visited[neighbor]:
-            dfs(neighbor, node)
-            if label[node] < low[neighbor]: result += (node, neighbor)   # bridge!
-            low[node] = min(low[node], low[neighbor])   # subtree can reach up
-        else:
-            low[node] = min(low[node], label[neighbor]) # back edge: reach up
-```
+Testing whether each edge is a bridge by deleting it and running a full BFS or DFS connectivity check requires $O(E \cdot (V + E))$ time. With $n \le 10^5$ servers and a comparable number of edges, this reaches $10^{10}$ operations and exceeds linear-time budgets.
 
-**Why is `low[v] > label[u]` exactly "no way around"?** If `v`'s subtree can reach any node *at or above* `u` (a back edge to `u` or an ancestor), then `low[v] <= label[u]` — the edge `(u,v)` is bypassable. Only when the subtree is fully confined below `u` (`low[v] > label[u]`) does `(u,v)` become the sole connection — a bridge. This is the [6.7](../ch06-graphs/strongly-connected-components.md) Tarjan idea (the same `low`-link bookkeeping) applied to bridges instead of SCCs.
+### The Structural Invariant
 
-**Why `label[neighbor]` (not `low[neighbor]`) on the back edge?** `low` may be polluted by cycles already merged; the discovery label is the honest "how far up does this edge reach." Using `low[neighbor]` would understate bridges — the classic Tarjan gotcha.
+Under **Tarjan's bridge-finding algorithm**, a single depth-first search assigns each vertex a discovery timestamp `label[u]` and computes `low[u]`: the smallest discovery timestamp reachable from the DFS subtree rooted at `u` by traversing any number of tree edges followed by at most one back edge. Because an undirected DFS produces only tree edges and back edges (never cross edges), a tree edge `(u, v)` with parent `u` is a bridge if and only if:
 
-## Approach 1 — Remove each edge, BFS connectivity (O(E·V))
+$$
+\text{low}[v] > \text{label}[u]
+$$
 
-Delete an edge and check if the graph stays connected: correct, quadratic-ish on dense graphs.
+If `low[v] <= label[u]`, some vertex inside `v`'s subtree has a back edge reaching `u` or an ancestor of `u`, forming a cycle that bypasses `(u, v)`. Only when `low[v] > label[u]` does no alternate path exit `v`'s subtree, proving `(u, v)` is a critical connection. This adapts the low-link mechanism of Tarjan's strongly connected components algorithm ([6.7](../ch06-graphs/strongly-connected-components.md)) to undirected graphs.
 
-## Approach 2 — Tarjan's single DFS (the repo's version, optimal)
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Every non-bridge edge lies on at least one cycle, which manifests in a DFS spanning tree as a back edge connecting a descendant in `v`'s subtree to `u` or an ancestor of `u`. Maintaining `low[u]` in post-order detects all bridges in a single $O(V + E)$ traversal.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Skip the immediate DFS parent (`if (neighbour == parent) continue`) so the undirected tree edge `(u, v)` is not mistaken for a back edge from `v` back to `u`. On back edges to already visited ancestors, update with `min(low[node], label[neighbour])` rather than `low[neighbour]`.
+
+</div>
+
+### Intermediate State Progression (`n = 4`, `[[0,1], [1,2], [2,0], [1,3]]`)
+
+| Step | DFS Action | `label` | `low` | Bridge Check (`low[v] > label[u]`) |
+|------|------------|---------|-------|------------------------------------|
+| 1 | Visit `0 -> 1 -> 2` | `[0, 1, 2, -]` | `[0, 1, 2, -]` | descending tree edges |
+| 2 | Back edge `2 -> 0` | `[0, 1, 2, -]` | `[0, 1, 0, -]` | `low[2] = min(2, label[0]) = 0` |
+| 3 | Return `2 -> 1` | `[0, 1, 2, -]` | `[0, 0, 0, -]` | `low[2]=0 <= label[1]=1` (cycle) |
+| 4 | Visit `1 -> 3` | `[0, 1, 2, 3]` | `[0, 0, 0, 3]` | leaf `3` has no back edges |
+| 5 | Return `3 -> 1` | `[0, 1, 2, 3]` | `[0, 0, 0, 3]` | `low[3]=3 > label[1]=1` -> bridge `[1, 3]` |
+| 6 | Return `1 -> 0` | `[0, 1, 2, 3]` | `[0, 0, 0, 3]` | `low[1]=0 <= label[0]=0` (cycle) |
+
+<figure>
+<img src="../figures/ch17_critical_connections_in_a_network_trace.svg" alt="Critical Connections Tarjan discovery time vs low-link trace"/>
+</figure>
+
+## Approach 1: Edge Removal and Connectivity Check ($O(E \cdot (V + E))$)
+
+Removing each edge in turn and verifying graph connectivity via BFS or DFS is correct but quadratic on sparse graphs and $O(E \cdot V)$ in general.
+
+## Approach 2: Tarjan's Single-Pass DFS (Optimal)
 
 ```kotlin
 class CriticalConnectionsInANetwork {
@@ -297,9 +323,9 @@ impl Solution {
 }
 ```
 
-### 5. `CriticalConnectionsInANetworkShortCode.kt` — Tarjan bridges, compressed
+### Compact Variant: `CriticalConnectionsInANetworkShortCode.kt`
 
-[17.10](../ch17-advanced-graphs/critical-connections-in-a-network.md) documents the full class; this file compresses the bridge DFS into the smallest faithful form:
+[Section 17.10](../ch17-advanced-graphs/critical-connections-in-a-network.md) presents the full class implementation; the compact variant reduces the bridge DFS to its minimal form:
 
 ```kotlin
 // sketch of the short-code shape (CriticalConnectionsInANetworkShortCode.kt)
@@ -307,10 +333,9 @@ impl Solution {
 // — the same algorithm as 17.10, with the class scaffolding stripped to the essentials
 ```
 
-**What's cool:** it proves the algorithm has ~15 essential lines. When an interviewer asks "can you write it tighter?" — this file is the answer: no result-list as a field, no explicit `depth` class member, the recursion carries everything.
+This variant demonstrates that the core algorithm requires roughly 15 lines, eliminating mutable class fields for the result list and depth counter by passing state through recursion.
 
-
-## Dry run
+## Dry Run
 
 **Input:** `n = 4`, `connections = [[0,1],[1,2],[2,0],[1,3]]`.
 
@@ -327,24 +352,24 @@ dfs(0): label[0]=low[0]=0.  neighbors: 1.
 Output: [[1,3]] ✓
 ```
 
-The `low` propagation is the whole story: node 2's back edge to 0 drags `low[2]` down to 0, and that 0 flows up through 1 — so the cycle edges (`0-1`, `1-2`, `2-0`) all fail the `label < low` test. Only node 3's subtree is confined (`low[3] = 3 > label[1] = 1`), marking `1-3` as the single point of failure.
+The propagation of `low` governs the result: the back edge from vertex 2 to vertex 0 reduces `low[2]` to 0, which propagates upward to vertex 1. Consequently, all cycle edges (`0-1`, `1-2`, `2-0`) fail the `label < low` test. Only the subtree at vertex 3 remains confined (`low[3] = 3 > label[1] = 1`), identifying `1-3` as the sole bridge.
 
 ## Complexity
 
-**Time.** One DFS pass:
+**Time.** Single depth-first traversal:
 
 $$
 T(V, E) = O(V + E)
 $$
 
-**Space.** Label/low/visited arrays + recursion:
+**Space.** Discovery, low-link, and visited arrays plus the recursion stack:
 
 $$
 S(V) = O(V)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Articulation Points** (`graph/articulation_point/FindArticulationPoints.kt`) — the same `low`-link machinery for *vertices* instead of edges (root rule + child rule differ slightly).
-- **Strongly Connected Components** ([6.7](../ch06-graphs/strongly-connected-components.md)) — Tarjan's other use of `low`-links, for directed graphs.
-- **Interview follow-up:** "Why `label[neighbor]` on a back edge instead of `low[neighbor]`?" `low[neighbor]` may already include cycles merged from other branches — it overstates how far up the back edge reaches, understating bridges. The discovery `label` is the honest "this edge connects to node X at depth label[X]"; using it keeps the bridge test exact.
+- **Articulation Points** (`graph/articulation_point/FindArticulationPoints.kt`): Applies the same low-link framework to *vertices* rather than edges, with distinct rules for the DFS root and non-root vertices.
+- **Strongly Connected Components** ([6.7](../ch06-graphs/strongly-connected-components.md)): Applies Tarjan's low-link invariant to directed graphs.
+- **Follow-up question:** *Why does a back edge update with `label[neighbor]` instead of `low[neighbor]`?* Because `low[neighbor]` may incorporate cycles reachable from other branches, using it overstates how far up the single back edge reaches. Comparing against the discovery timestamp `label[neighbor]` maintains the exact definition of `low` as the minimum label reachable via tree edges and at most one back edge.

@@ -1,13 +1,13 @@
 # 3.47 Divide Array Into Equal Pairs
 
-> **Source**: [`src/main/kotlin/array/hashtable/DivideArrayIntoEqualPairs.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/hashtable/DivideArrayIntoEqualPairs.kt)
-> **Pattern**: even-frequency test · **Core page**
+> **Source:** [`src/main/kotlin/array/hashtable/DivideArrayIntoEqualPairs.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/hashtable/DivideArrayIntoEqualPairs.kt)
+> **Pattern:** even-frequency test · **Core page**
 
 ## The Problem
 
-Can the array be split into pairs of equal values?
+Given an integer array `nums` containing $2n$ elements, determine whether `nums` can be partitioned into $n$ pairs such that each element belongs to exactly one pair and the two elements in every pair are equal.
 
-- Constraints: n even.
+- Constraints: the array length is even ($2n$).
 
 ## Examples
 
@@ -16,7 +16,21 @@ Input:  nums = [3,2,3,2,2,2]   -> Output: true
 Input:  nums = [1,2,3,4]       -> Output: false
 ```
 
-## Intuition — pairing needs every frequency even
+<figure>
+<img src="../figures/ch03_divide_array_into_equal_pairs.svg" alt="Divide Array Into Equal Pairs diagram"/>
+</figure>
+
+## Intuition: Frequency Parity Condition
+
+A naive baseline sorts `nums` in $O(n \log n)$ time and verifies that every adjacent pair at indices `(2k, 2k + 1)` consists of identical values. Sorting establishes a global ordering across all elements, yet pairability depends on neither relative magnitude nor element positions; it depends exclusively on the multiplicity of each distinct value.
+
+Because pairs must contain two equal elements and every element must belong to exactly one pair, each distinct value $x$ appearing $c_x$ times can be fully paired if and only if $c_x \equiv 0 \pmod 2$. If every distinct value satisfies $c_x = 2k_x$, partitioning each group into $k_x$ identical pairs covers all $\sum_x 2k_x = 2n$ elements. Conversely, if any value has an odd count $2k_x + 1$, at least one copy of $x$ remains unpaired regardless of how the other elements are grouped. Counting frequencies in a hash map (or toggling membership in a hash set modulo $2$) evaluates this parity invariant in $O(n)$ expected time.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span> An array of length $2n$ can be partitioned into $n$ equal pairs if and only if every distinct element has even frequency ($c_x \bmod 2 = 0$). A single linear pass with a frequency map or a parity-toggling hash set decides pairability in $O(n)$ expected time.
+</div>
+
+In the Kotlin reference implementation, a single pass accumulates `freqMap[num]` for each value, after which `freqMap.values.all { it % 2 == 0 }` verifies that no key has an odd count:
 
 ```kotlin
 val freqMap = mutableMapOf<Int, Int>()
@@ -26,7 +40,22 @@ for (num in nums) {
 return freqMap.values.all { it % 2 == 0 }
 ```
 
-## Approach 1 — Even-frequency test (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Boundary Condition</span> Computing the bitwise XOR of all elements in <code>nums</code> is insufficient as a parity check. Although any pairable array has total XOR equal to <code>0</code>, non-pairable arrays such as <code>[1, 2, 3, 0]</code> also XOR to <code>0</code> because distinct values cancel across bit positions. Exact per-value frequency tracking (via a hash map, toggling hash set, or fixed-size frequency array when the value range is bounded) is required for correctness.
+</div>
+
+Tracing `nums = [3, 2, 3, 2, 2, 2]` compares the frequency-map state with the equivalent toggling-set state at every step:
+
+| Step | `num` | `freqMap` After Step | Toggling `unpaired` Set After Step | Parity Status |
+|---|---|---|---|---|
+| 1 | `3` | `{3: 1}` | `{3}` | `3` is odd |
+| 2 | `2` | `{3: 1, 2: 1}` | `{3, 2}` | `3, 2` are odd |
+| 3 | `3` | `{3: 2, 2: 1}` | `{2}` | `3` is even, `2` is odd |
+| 4 | `2` | `{3: 2, 2: 2}` | `{}` | all even |
+| 5 | `2` | `{3: 2, 2: 3}` | `{2}` | `2` is odd |
+| 6 | `2` | `{3: 2, 2: 4}` | `{}` | all even (`true`) |
+
+## Approach 1: Even-Frequency Test (Reference Implementation, Optimal)
 
 ```kotlin
 class DivideArrayIntoEqualPairs {
@@ -112,7 +141,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Detailed Code Analysis
 
 ```kotlin
 val freqMap = mutableMapOf<Int, Int>()
@@ -122,37 +151,37 @@ for (num in nums) {
 return freqMap.values.all { it % 2 == 0 }
 ```
 
-Think about what "split into equal pairs" actually demands: every value must appear an **even** number of times. Three `2`s and one `3` can never be paired up — one of each would be left over. So the whole problem reduces to a frequency parity check.
+Partitioning an array into equal pairs imposes a strict parity invariant: every distinct value must appear an even number of times. If any value appears with odd multiplicity (for example, three copies of `2` and one copy of `3`), at least one copy remains unmatched after all identical pairs are formed. Consequently, the existence of a valid pairing is mathematically equivalent to every frequency being congruent to $0 \pmod 2$.
 
-- **The `for` loop counts occurrences.** `getOrDefault(num, 0) + 1` means "read the current count (0 if unseen), add one, write back". After the pass, `freqMap` holds `value → count` for every distinct number.
-- **`values.all { it % 2 == 0 }` is the verdict.** It asks every count: "are you even?" The moment any count is odd, `all` short-circuits to `false`. This is both the check and the proof — an even count means those copies can be grouped into pairs with none left over.
-- **The Java/C++/Rust variants use a toggling set instead of a frequency map.** Same logic, cleverer encoding: add a value when first seen, remove it when seen again. Each occurrence flips the value's presence, so the set ends up holding exactly the values with *odd* counts — empty set ⟺ all even. No counting needed at all; the set's size is the answer's fingerprint.
+In the Kotlin reference implementation, the `for` loop constructs a frequency table `freqMap` mapping each distinct value to its occurrence count via `getOrDefault(num, 0) + 1`. Once the single linear pass completes, `freqMap.values.all { it % 2 == 0 }` evaluates the parity predicate across all recorded multiplicities, short-circuiting to `false` upon encountering the first odd count. Because every even count $2k$ decomposes directly into $k$ equal pairs, this check is both necessary and sufficient.
 
-Trace `nums = [3,2,3,2,2,2]`: counts are `3→2`, `2→4` — both even → `true` ✓. For `[1,2,3,4]`: every count is 1 (odd) → `false` ✓.
+The Java, C++, and Rust implementations encode the same parity invariant using a toggling hash set rather than an explicit frequency map. On each occurrence of a value `num`, the algorithm inserts `num` if absent and removes it if already present. Each appearance flips membership modulo $2$, so at termination the set contains precisely those values with odd multiplicity. The array is pairable if and only if the set is empty, avoiding integer counter storage altogether.
 
-## Dry run
+For `nums = [3,2,3,2,2,2]`, the recorded counts are `3 -> 2` and `2 -> 4`, both of which are even, yielding `true`. For `nums = [1,2,3,4]`, every distinct value has count `1`, which is odd, yielding `false`.
+
+## Dry Run
 
 **Input:** `nums = [3,2,3,2,2,2]`.
 
 ```
-freqs: 3→2, 2→4.  both even -> true ✓
-Input: [1,2,3,4]: all 1 -> odd -> false ✓
+freqs: 3 -> 2, 2 -> 4. Both even -> true
+Input: [1,2,3,4]: all counts equal 1 (odd) -> false
 ```
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** Constructing the frequency map or toggling set requires one linear pass over the input with $O(1)$ expected hash-table operations per element:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The set:
+**Space.** Storing counts or unpaired values for up to $n$ distinct elements requires linear auxiliary memory:
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why does the toggling set work?" Each value toggles in/out per occurrence — the set holds the odd-count values; empty means all even.
+- **Interview follow-up:** "Why does the toggling set correctly decide pairability without storing counts?" Each occurrence of a value toggles its membership in the set, maintaining the invariant that a value resides in the set if and only if it has been observed an odd number of times. An empty set after the pass proves that every value occurred an even number of times.

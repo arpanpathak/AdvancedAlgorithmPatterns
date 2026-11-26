@@ -5,19 +5,56 @@
 
 ## The Problem
 
-Unlimited transactions, each costing `fee`. Max profit.
+Given an array `prices` where `prices[i]` is the stock price on day `i`, and a non-negative per-transaction `fee`, determine the maximum profit achievable across any number of transactions. A new share may be purchased only after the previously held share is sold, and `fee` is charged once per completed buy-sell transaction.
 
-- Constraints: n ≤ 5×10⁴; fee ≥ 0.
+- Constraints: $n \le 5 \times 10^4$; $\text{fee} \ge 0$.
 
 ## Examples
 
 ```
-Input:  prices = [1,3,2,8,4,9], fee = 2   -> Output: 8   (buy 1 sell 8 (7), buy 4 sell 9 (5-2... = 5): total 8)
+Input:  prices = [1,3,2,8,4,9], fee = 2   -> Output: 8   (buy 1, sell 8: 8-1-2 = 5; buy 4, sell 9: 9-4-2 = 3; total 8)
 ```
 
-## Intuition — two states: holding a stock or holding cash
+<figure>
+<img src="../figures/ch11_best_time_to_buy_and_sell_stock_with_transaction_fee.svg" alt="Best Time To Buy And Sell Stock With Transaction Fee diagram"/>
+</figure>
 
-The cleanest formulation: `cash` = best profit *not* holding a stock; `hold` = best profit holding one. Each day, decide to sell (cash = max(cash, hold + price - fee)) or buy (hold = max(hold, cash - price)):
+## Intuition: two states, holding a stock or holding cash
+
+With a positive per-transaction `fee`, the greedy positive-difference sum from [11.8](best-time-to-buy-and-sell-stock-ii.md) fails because splitting one long climb across a minor dip pays the fee twice. On `prices = [1, 3, 2, 8]` with `fee = 2`, trading the two separate rises nets $(3 - 1 - 2) + (8 - 2 - 2) = 4$, whereas holding across the temporary drop from `3` to `2` nets $8 - 1 - 2 = 5$. Exhaustively searching all buy-sell subsets requires $O(2^n)$ time.
+
+Finite-state dynamic programming resolves this trade-off in linear time. At the close of day `i`, the entire prior trading history collapses into a single binary state: whether the portfolio holds cash (`cash`) or holds one share (`hold`). By the principle of optimality, recording the maximum net profit in each state yields the recurrence:
+
+$$
+\text{cash}_i = \max\bigl(\text{cash}_{i - 1},\; \text{hold}_{i - 1} + \text{prices}[i] - \text{fee}\bigr), \qquad \text{hold}_i = \max\bigl(\text{hold}_{i - 1},\; \text{cash}_{i - 1} - \text{prices}[i]\bigr)
+$$
+
+Because day `i` depends solely on day `i - 1`, the $O(n)$ DP table compresses to two scalar registers updated in a single pass.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Collapsing the trade history into the two-state automaton `(cash, hold)` lets the algorithm decide implicitly whether to hold through a price dip or realize profit and pay `fee`, achieving $O(n)$ time and $O(1)$ space.
+
+</div>
+
+The state-progression table below traces `prices = [1, 3, 2, 8, 4, 9]` with `fee = 2` from initial state `cash = 0` and `hold = -1`:
+
+| Day `i` | `prices[i]` | `cash` (before) | `hold` (before) | Sell `hold + p - fee` | `cash` (after) | Buy `cash - p` | `hold` (after) |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 0 | 1 | 0 | -1 | - | 0 | -1 | -1 |
+| 1 | 3 | 0 | -1 | 0 | 0 | -3 | -1 |
+| 2 | 2 | 0 | -1 | -1 | 0 | -2 | -1 |
+| 3 | 8 | 0 | -1 | 5 | 5 | -3 | -1 |
+| 4 | 4 | 5 | -1 | 1 | 5 | 1 | 1 |
+| 5 | 9 | 5 | 1 | 8 | 8 | -1 | 1 |
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Initializing `hold` to `0` instead of `-prices[0]` (or $-\infty$) falsely grants a zero-cost share on day `0` and corrupts every subsequent sell transition. Furthermore, updating `cash` before `hold` in place without a temporary variable is valid strictly because $\text{fee} \ge 0$: a same-day sell followed by an immediate rebuy changes profit by $-\text{fee} \le 0$ and can never improve `hold`.
+
+</div>
 
 ```kotlin
 var hold = -prices[0]
@@ -30,15 +67,15 @@ for (i in 1..prices.lastIndex) {
 return cash
 ```
 
-**Why the two states?** The buy/sell series is a finite automaton: cash ↔ hold via transactions. Each transition's value is the max over days — the [2.0](../ch02-dynamic-programming/pattern-primer.md) state-machine DP, O(1) space.
+**Why the two states?** The trading sequence forms a two-state finite automaton transitioning between `cash` and `hold` through buy and sell actions. Recording the maximum profit for each state across days yields the [2.0](../ch02-dynamic-programming/pattern-primer.md) state-machine dynamic programming recurrence in $O(1)$ space.
 
-**Why `cash - price` for buying?** The cash *before* the buy (not the just-updated one) — the buy uses the best non-holding profit from the *previous* day... actually in the loop the order matters: `cash` is updated first, then `hold` uses the *new* cash — which would allow same-day buy-sell. For fee ≥ 0 same-day round trips are never profitable (the fee kills them), so the order is safe — a subtle but correct shortcut.
+**Why `cash - price` for buying?** Strictly speaking, buying on day `i` should use the `cash` value from day `i - 1`. In the loop above, `cash` is updated first and `hold` then reads the updated `cash`, which corresponds to permitting a same-day sell-and-rebuy. Because $\text{fee} \ge 0$, any same-day round trip yields at most $-\text{fee} \le 0$ and never improves the optimum, so the in-place update order is mathematically sound.
 
-## Approach 1 — Greedy with fee-aware deltas
+## Approach 1: Greedy with fee-aware deltas
 
-Sum positive `price[i+1] - price[i] - fee` segments: correct only when trades don't need splitting — the state machine is the robust answer.
+Summing positive `price[i+1] - price[i] - fee` segments succeeds only when profitable intervals do not need to be merged across temporary dips. The two-state machine handles arbitrary dip-and-recovery structures without splitting or overcharging fees.
 
-## Approach 2 — Hold/cash machine (the repo's version, optimal)
+## Approach 2: Hold/cash state machine (repository version, optimal)
 
 ```kotlin
 class BestTimeToBuyAndSellStockWithTransactionFee {
@@ -126,10 +163,12 @@ impl Solution {
     /// @param fee    per-transaction fee
     /// @return       max profit
     pub fn max_profit(prices: Vec<i32>, fee: i32) -> i32 {
-        let mut hold = -prices[0];
-        let mut cash = 0;
+        let Some(&first) = prices.first() else {
+            return 0;
+        };
 
-        for &price in prices.iter().skip(1) {
+        let (mut hold, mut cash) = (-first, 0);
+        for &price in &prices[1..] {
             cash = cash.max(hold + price - fee);   // sell
             hold = hold.max(cash - price);         // buy
         }
@@ -147,23 +186,23 @@ hold=-1, cash=0
 3: cash = max(0, -1+3-2=0) = 0.  hold = max(-1, 0-3=-3) = -1.
 2: cash = max(0, -1+2-2=-1) = 0.  hold = max(-1, 0-2) = -1.
 8: cash = max(0, -1+8-2=5) = 5.  hold = max(-1, 5-8=-3) = -1.
-4: cash = max(5, -1+4-2=1) = 5.  hold = max(-1, 5-4=1) = 1.   (buy at 4!)
+4: cash = max(5, -1+4-2=1) = 5.  hold = max(-1, 5-4=1) = 1.   (buy at 4)
 9: cash = max(5, 1+9-2=8) = 8.  hold = max(1, 8-9=-1) = 1.
 
-Output: 8 ✓  (buy 1 sell 8, buy 4 sell 9)
+Output: 8  (buy 1 sell 8, buy 4 sell 9)
 ```
 
-The state machine's richness: at price 4, `hold` updates to 1 (buying with the cash from the first trade) — the second trade's setup happens inside the same loop. The `cash`/`hold` pair carries both the completed profit and the in-progress position.
+At price 4, `hold` updates to `1` by purchasing with the realized profit of `5` from the first trade. The `(cash, hold)` pair thus tracks both completed profit and an active position within a single linear pass.
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One linear pass over `prices`:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two scalars:
+**Space.** Two scalar state variables:
 
 $$
 S(n) = O(1)
@@ -171,6 +210,6 @@ $$
 
 ## Variants & follow-ups
 
-- **Best Time II** ([11.8](best-time-to-buy-and-sell-stock-ii.md)) — the fee = 0 special case (the up-delta sum).
-- **With Cooldown** ([11.18](best-time-to-buy-and-sell-stock-with-cooldown.md)) — the recursive sibling.
-- **Interview follow-up:** "Why is updating cash before hold safe?" The buy uses the *new* cash — a same-day buy-sell. With fee ≥ 0 that round trip never improves (it nets −fee), so the order is harmless; with negative fees it would break, but the problem forbids those.
+- **Best Time II** ([11.8](best-time-to-buy-and-sell-stock-ii.md)): the $\text{fee} = 0$ special case, which reduces to summing positive adjacent price differences.
+- **With Cooldown** ([11.18](best-time-to-buy-and-sell-stock-with-cooldown.md)): the variant that adds a mandatory one-day cooldown state after selling.
+- **Interview follow-up:** "Why is updating `cash` before `hold` safe?" The buy transition reads the newly updated `cash`, which allows a same-day sell and immediate rebuy. Because $\text{fee} \ge 0$, that round trip nets $-\text{fee}$ and never improves `hold`; with a negative fee the order would require a temporary variable, but the problem constraints forbid negative fees.

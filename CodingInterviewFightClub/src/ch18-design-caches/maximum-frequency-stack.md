@@ -5,9 +5,9 @@
 
 ## The Problem
 
-`push(val)` and `pop()` removing the **most frequent** element (ties → most recent).
+Design a stack-like data structure supporting `push(val)` and `pop()`, where `pop()` removes and returns the **most frequent** element currently in the stack. If multiple elements tie for the highest frequency, the element pushed **most recently** among those tied elements must be returned. Both operations must run in $O(1)$ time.
 
-- Constraints: ≤ 2×10⁴ ops.
+- Constraints: at most $2 \times 10^4$ operations.
 
 ## Examples
 
@@ -17,7 +17,34 @@
 -> [null,null,null,null,null,null,null,5,7,5,4]
 ```
 
-## Intuition — each frequency gets its own stack; pop from the max frequency's
+<figure>
+<img src="../figures/ch18_maximum_frequency_stack.svg" alt="Maximum Frequency Stack diagram"/>
+</figure>
+
+## Intuition: Partitioning Elements into Per-Frequency Stacks
+
+A priority queue storing `(frequency, timestamp, value)` tuples satisfies both frequency priority and recency tie-breaking, but every `push` and `pop` pays $O(\log n)$ heap-rebalancing overhead. Moving a single node between doubly-linked frequency buckets (as in LFU) is also unnecessary here because elements are never deleted from arbitrary positions; removals occur exclusively at the maximum frequency tier.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Stratify occurrences into per-frequency stacks `groups[f]` without removing earlier occurrences from lower tiers. When `push(val)` raises `freq[val]` to $f$, appending `val` to `groups[f]` records both its frequency tier and its exact chronological arrival order within tier $f$. Popping the top of `groups[maxFreq]` returns the most frequent and most recent value in $O(1)$ time, while automatically exposing its $(f - 1)$-th occurrence in `groups[f - 1]` at the exact historical position.
+
+</div>
+
+<figure>
+<img src="../figures/ch18_maximum_frequency_stack_trace.svg" alt="Maximum Frequency Stack stratified frequency-group stacks trace"/>
+</figure>
+
+The state progression below traces `push(5, 7, 5, 7, 4, 5)` followed by four `pop()` calls:
+
+| Operation | `groups[1]` | `groups[2]` | `groups[3]` | `maxFreq` | Return |
+|---|---|---|---|---|---|
+| After `push(5, 7, 5, 7, 4, 5)` | `[5, 7, 4]` | `[5, 7]` | `[5]` | `3` | void |
+| `pop()` #1 | `[5, 7, 4]` | `[5, 7]` | `[]` | `2` | `5` |
+| `pop()` #2 | `[5, 7, 4]` | `[5]` | `[]` | `2` | `7` |
+| `pop()` #3 | `[5, 7, 4]` | `[]` | `[]` | `1` | `5` |
+| `pop()` #4 | `[5, 7]` | `[]` | `[]` | `1` | `4` |
 
 ```kotlin
 val freq = mutableMapOf<Int, Int>()
@@ -41,15 +68,20 @@ fun pop(): Int {
 }
 ```
 
-**Why per-frequency stacks?** The pop rule "most frequent, then most recent" is *exactly* "the top of the max-frequency stack". Each push lands in its frequency's stack — recency is preserved per frequency; the max-frequency pointer selects the winner.
+<div class="callout warn">
+<span class="label">Boundary trap</span>
 
-**Why `maxFreq--` on empty?** When the max group drains, the next max is `maxFreq - 1` (frequencies decrement by 1). The [18.2](lfu-cache.md) min-counter idea, mirrored.
+Always decrement `freq[value]` during `pop()` before returning; omitting the decrement causes subsequent `push(value)` calls to jump over skipped frequency tiers, creating empty gaps in `groups` that break the `maxFreq--` invariant.
 
-## Approach 1 — Priority queue of (freq, time, val)
+</div>
 
-PQ with composite keys: correct, O(log n) per op.
+**Why `maxFreq` decrements by at most one.** Because an element can reach frequency `maxFreq` only by first passing through frequency `maxFreq - 1`, whenever `groups[maxFreq]` becomes empty after a pop, `groups[maxFreq - 1]` is guaranteed to contain at least the element just popped (unless `maxFreq` was `1`, in which case the entire stack is now empty and `maxFreq` becomes `0`). Thus `maxFreq--` always identifies the exact next maximum frequency in $O(1)$ time, mirroring the minimum-frequency tracking in the LFU cache of Section [18.2](lfu-cache.md).
 
-## Approach 2 — Frequency stacks (the repo's version, optimal)
+## Approach 1: Priority Queue of `(frequency, timestamp, value)` Tuples
+
+Maintaining a max-heap ordered by composite keys `(frequency, timestamp)` resolves both frequency priority and recency tie-breaking, but every `push` and `pop` incurs $O(\log n)$ heap maintenance overhead.
+
+## Approach 2: Per-Frequency Stacks (Optimal)
 
 ```kotlin
 class FreqStack() {
@@ -228,17 +260,17 @@ pop: groups[1] -> 4 (most recent).  freq 4->0.
 Output: [5,7,5,4] ✓
 ```
 
-The tie-break falls out of the per-frequency stacks: at freq 2, `[5,7]` pops 7 first (later push). The max-frequency decrement tracks the current champion — no heap, no time stamps.
+Tie-breaking emerges directly from the per-frequency stack discipline: inside `groups[2] = [5, 7]`, `7` sits above `5` because its second occurrence was pushed later, so `pop()` returns `7` before `5`. Decrementing `maxFreq` whenever the top bucket empties tracks the active maximum in constant time without a priority queue or explicit timestamps.
 
 ## Complexity
 
-**Time.** O(1) per op:
+**Time.** Both `push` and `pop` perform a constant number of hash-map and stack operations:
 
 $$
 T = O(1)
 $$
 
-**Space.** The maps:
+**Space.** Each pushed occurrence adds one entry to a frequency stack, so total memory is linear in the number of stored elements $n$:
 
 $$
 S = O(n)
@@ -246,5 +278,5 @@ $$
 
 ## Variants & follow-ups
 
-- **LFU Cache** ([18.2](lfu-cache.md)) — the frequency-bucket family with capacity eviction.
-- **Interview follow-up:** "Why do frequency stacks beat a priority queue?" The composite key (freq desc, time desc) needs O(log n) per op; the bucket stacks make both dimensions O(1) — frequency via the map index, recency via the stack top. The LFU design's frequency-bucket structure in its simplest form.
+- **LFU Cache** ([18.2](lfu-cache.md)): extends the frequency-bucket architecture with fixed capacity and eviction of the least frequently used key.
+- **Interview follow-up (why frequency stacks outperform a priority queue):** Ordering by the composite key `(frequency, recency)` in a binary heap requires $O(\log n)$ time per operation. Indexing buckets by frequency in a hash map handles the frequency dimension in $O(1)$, while each bucket's LIFO stack handles recency tie-breaking in $O(1)$, capturing the frequency-bucket principle of LFU cache design in its purest form.

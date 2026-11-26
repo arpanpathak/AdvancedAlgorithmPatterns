@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Can a car with `capacity` seats serve all trips (`[passengers, from, to]`)?
+A vehicle with `capacity` empty seats drives only in one direction along a route. Given a list of `trips`, where `trips[i] = [passengers, from, to]` specifies the number of passengers boarding at location `from` and alighting at location `to`, determine whether the vehicle can complete all trips without exceeding `capacity` at any point.
 
-- Constraints: trips ≤ 1000; locations ≤ 1000.
+- Constraints: $|\text{trips}| \le 1000$; $0 \le \text{from} < \text{to} \le 1000$.
 
 ## Examples
 
@@ -16,9 +16,40 @@ Input:  trips = [[2,1,5],[3,3,7]], capacity = 4   -> Output: false (peak 5 at mi
 Input:  trips = [[2,1,5],[3,3,7]], capacity = 5   -> Output: true
 ```
 
-## Intuition — a difference array over locations; the prefix is the occupancy
+<figure>
+<img src="../figures/ch11_car_pooling.svg" alt="Car Pooling diagram"/>
+</figure>
 
-`locations[from] += passengers` (board), `locations[to] -= passengers` (alight). The running prefix at each mile is the simultaneous passengers:
+## Intuition: a difference array over locations whose prefix sum is occupancy
+
+A direct simulation that increments an occupancy counter for every mile in $[\text{from}, \text{to})$ per trip takes $O(t \cdot L)$ time, performing redundant work across the interior of long intervals. Because passenger count changes *only* at pickup and drop-off coordinates, each trip can be compressed into two point deltas.
+
+Representing the route as a difference array `locations` of length $L = 1001$, each trip `[passengers, from, to]` adds `+passengers` at `locations[from]` and `-passengers` at `locations[to]`. By linearity of prefix sums, the cumulative sum $\sum_{x=0}^{k} \text{locations}[x]$ equals the exact number of passengers on board along the segment $[k, k + 1)$.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Decompose every trip `[passengers, from, to]` into two boundary deltas: `locations[from] += passengers` and `locations[to] -= passengers`. A single left-to-right prefix-sum sweep reconstructs the vehicle occupancy at every mile in $O(t + L)$ time; all trips fit if and only if the running occupancy never exceeds `capacity`.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Each trip occupies seats on the half-open interval $[\text{from}, \text{to})$, meaning passengers alight at mile `to` *before* new passengers board at mile `to`. In the difference array, recording `-passengers` at `locations[to]` (rather than `locations[to + 1]`) nets drop-offs and pick-ups at the same mile automatically. In an event-sorting variant for unbounded coordinates, ties at the same location must order negative deltas before positive deltas to prevent false capacity violations.
+
+</div>
+
+Tracing `trips = [[2, 1, 5], [3, 3, 7]]` with `capacity = 4` (where `locations[1] = +2`, `locations[3] = +3`, `locations[5] = -2`, `locations[7] = -3`) shows how the prefix sum detects the capacity violation at mile 3:
+
+| Mile $k$ | Delta `locations[k]` | Occupancy (Prefix Sum) | Remaining `capacity` | Feasible? |
+| --- | --- | --- | --- | --- |
+| 0 | 0 | 0 | 4 | yes |
+| 1 | +2 | 2 | 2 | yes |
+| 2 | 0 | 2 | 2 | yes |
+| 3 | +3 | 5 | -1 | **no** (return `false`) |
+
+Record each boarding as `locations[from] += passengers` and each alighting as `locations[to] -= passengers`. The running prefix sum across `locations` gives the exact number of passengers on board at every mile:
 
 ```kotlin
 val locations = IntArray(1001)
@@ -34,13 +65,13 @@ for (p in locations) {
 return true
 ```
 
-**Why the difference array?** Boarding/alighting are point events — the [3.32](../ch03-arrays/zero-array-transformation.md) sweep-line: prefix sums materialize the occupancy curve; any dip below 0 fails.
+**Why use a difference array?** Boarding and alighting are point delta events along a bounded discrete axis, identical to the [3.32](../ch03-arrays/zero-array-transformation.md) sweep-line technique. Accumulating prefix sums reconstructs the occupancy curve in linear time; if remaining capacity drops below zero at any mile, the schedule is infeasible.
 
-## Approach 1 — Sort events and sweep (O(t log t))
+## Approach 1: Event sorting and sweep ($O(t \log t)$)
 
-Event list (from +p, to −p) sorted by mile: equally valid.
+Creating two events `(from, +passengers)` and `(to, -passengers)` per trip, sorting by location (processing negative deltas before positive deltas at identical locations), and sweeping yields an $O(t \log t)$ solution that remains viable even when location coordinates are unbounded.
 
-## Approach 2 — Difference array (the repo's version, optimal)
+## Approach 2: Difference array (repository version, optimal)
 
 ```kotlin
 class CarPooling {
@@ -148,7 +179,7 @@ impl Solution {
     /// @param capacity seat count
     /// @return         true iff all trips fit
     pub fn car_pooling(trips: Vec<Vec<i32>>, capacity: i32) -> bool {
-        let mut diff = vec![0; 1001];
+        let mut diff = [0_i32; 1001];
 
         for trip in &trips {
             diff[trip[1] as usize] += trip[0];
@@ -156,9 +187,11 @@ impl Solution {
         }
 
         let mut on_board = 0;
-        for p in diff {
-            on_board += p;
-            if on_board > capacity { return false; }
+        for delta in diff {
+            on_board += delta;
+            if on_board > capacity {
+                return false;
+            }
         }
         true
     }
@@ -171,18 +204,18 @@ impl Solution {
 
 ```
 diff: [1]+=2, [5]-=2, [3]+=3, [7]-=3.
-prefix: mile 1: 2.  2: 2.  3: 5 > 4 -> false ✓
+prefix: mile 1: 2.  mile 2: 2.  mile 3: 5 > 4 -> false
 ```
 
 ## Complexity
 
-**Time.** Trips + 1001:
+**Time.** One pass over `trips` of length $t$ plus one pass over the $L = 1001$ locations:
 
 $$
 T = O(t + L)
 $$
 
-**Space.** The diff array:
+**Space.** The fixed-size difference array:
 
 $$
 S = O(L)
@@ -190,5 +223,5 @@ $$
 
 ## Variants & follow-ups
 
-- **Zero Array Transformation** ([3.32](../ch03-arrays/zero-array-transformation.md)) — the identical diff-array machinery.
-- **Interview follow-up:** "Why does alighting at `to` (not `to+1`) matter?" Passengers leave *at* the destination mile — `diff[to] -= passengers` makes the occupancy drop exactly there, matching the "peak occupancy" definition.
+- **Zero Array Transformation** ([3.32](../ch03-arrays/zero-array-transformation.md)): applies the same difference-array prefix-sum technique to range decrements.
+- **Interview follow-up:** "Why does alighting decrement `diff[to]` rather than `diff[to + 1]`?" A trip occupies seats on the half-open interval $[\text{from}, \text{to})$. Passengers leave at mile `to` before new passengers board at mile `to`, so applying `-passengers` at `diff[to]` reflects the exact net occupancy at that location.

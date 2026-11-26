@@ -1,0 +1,1 @@
+<img class="cover" src="art/cover.svg" alt="Cover of Advanced Algorithmic Patterns by Arpan Pathak: a Swiss-Modernist geometric composition depicting complexity-class curves, a directed acyclic recurrence lattice, and multi-language algorithmic architecture.">

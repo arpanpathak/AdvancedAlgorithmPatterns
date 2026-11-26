@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `equations` like `["a","b"]` with `values` like `2.0` (meaning `a / b = 2.0`), answer `queries` of the form `["x","y"]` with `x / y`, or `-1.0` if undeterminable.
+Given a list of `equations` of the form `["a", "b"]` with corresponding `values` (meaning $a / b = \text{values}[i]$), evaluate each query `["x", "y"]` by returning $x / y$, or `-1.0` if the ratio cannot be determined.
 
-- Constraints: small graphs; values positive; answers fit in `Double`.
+- Constraints: small graphs; all values are strictly positive; results fit within IEEE 754 `Double`.
 
 ## Examples
 
@@ -16,32 +16,54 @@ equations = [["a","b"],["b","c"]], values = [2.0, 3.0]
 queries: a/c = 6.0, b/a = 0.5, a/e = -1.0, a/a = 1.0
 ```
 
-## Intuition — `a / b = 2.0` is an edge with a *multiplier* label
+<figure>
+<img src="../figures/ch17_evaluate_division.svg" alt="Evaluate Division diagram"/>
+</figure>
 
-The equation `a / b = v` defines a directed edge `a -> b` with weight `v` **and** the reciprocal edge `b -> a` with weight `1/v`. Then a query `x / y` is: walk from `x` to `y` in this graph, **multiplying edge weights** along the way — the product is the ratio (cancellation telescopes along the path: `a/b · b/c = a/c`).
+## Intuition: Ratios as Multiplicative Edge Weights
 
-```
-graph[a][b] = v;  graph[b][a] = 1/v
+### Why the Baseline Fails
 
-bfs(start, target):
-    if either not in the graph: -1.0
-    if start == target: 1.0
-    queue of (node, product); visited set
-    for (next, weight) in graph[node]: queue.add((next, product * weight))
-    return the product when target is popped, else -1.0
-```
+Attempting to solve the system via symbolic substitution or matrix inversion fails when the equations form disconnected components (where some queries have no algebraic derivation) and incurs $O(V^3)$ preprocessing via Floyd-Warshall even when only a handful of queries are requested.
 
-**Why does the product work?** Any path `a -> x1 -> x2 -> y` multiplies to `a/x1 · x1/x2 · x2/y = a/y` — the intermediate variables cancel. The graph encodes a *consistent system* (given), so every path between two nodes yields the same product.
+### The Structural Invariant
 
-**Why BFS?** Shortest path in hops; the multiplier accumulates in the state `(node, product)` — the same "state carries more than the node id" move as [17.6](reorder-routes-to-make-all-paths-lead-to-city-zero.md) and the [17.0](pattern-primer.md) state-space pattern. (Union-Find with weights is the alternative — same math, different structure.)
+Each equation $a / b = v$ defines a directed edge $a \to b$ with weight $v$ and its reciprocal edge $b \to a$ with weight $1 / v$. Evaluating a query $x / y$ reduces to finding any path $x = u_0 \to u_1 \to \dots \to u_k = y$ and taking the product of its edge weights, because intermediate variables cancel telescopically:
 
-**The special cases:** `start == target` → 1.0 (anything divided by itself); `start` or `target` unknown → -1.0; no path → -1.0. The repo handles all three explicitly.
+$$
+\frac{u_0}{u_1} \cdot \frac{u_1}{u_2} \cdots \frac{u_{k-1}}{u_k} = \frac{u_0}{u_k} = \frac{x}{y}
+$$
 
-## Approach 1 — Floyd-Warshall over the ratio graph (O(n^3))
+Breadth-first search stores `(node, product)` in the queue (matching the augmented-state traversal in [Section 17.6](reorder-routes-to-make-all-paths-lead-to-city-zero.md) and [Section 17.0](pattern-primer.md)). Because the input system is consistent, every valid path between two variables yields the same ratio.
 
-Precompute all-pairs ratios: fine for tiny graphs, overkill for per-query BFS.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 2 — Product-accumulating BFS (the repo's version, optimal)
+Modeling ratios as bidirectional weighted edges ($v$ forward, $1/v$ backward) turns algebraic division queries into multiplicative path reachability. Each query runs in $O(V + E)$ time without modifying the graph.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Check `start !in graph || target !in graph` *before* checking `start == target`. If an unknown variable `"x"` is queried as `["x", "x"]`, it is undefined and must return `-1.0` rather than `1.0`.
+
+</div>
+
+### Intermediate State Progression (`a/b = 2.0`, `b/c = 3.0`, Query `a/c`)
+
+| Step | Popped `(curr, ratio)` | Outgoing Edges | Enqueued States | `visited` |
+|------|------------------------|----------------|-----------------|-----------|
+| Init | - | - | `(a, 1.0)` | `{a}` |
+| 1 | `(a, 1.0)` | `a -> b (2.0)` | `(b, 2.0)` | `{a, b}` |
+| 2 | `(b, 2.0)` | `b -> a (0.5)` (visited), `b -> c (3.0)` | `(c, 6.0)` | `{a, b, c}` |
+| 3 | `(c, 6.0)` | `curr == target` -> return `6.0` | - | `{a, b, c}` |
+
+## Approach 1: All-Pairs Floyd-Warshall over Ratios ($O(V^3)$)
+
+Precomputing all-pairs ratios via Floyd-Warshall is viable for very small graphs but unnecessary when per-query BFS suffices.
+
+## Approach 2: Product-Accumulating BFS (Optimal)
 
 ```kotlin
 class EvaluateDivisions {
@@ -275,7 +297,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `equations = [["a","b"],["b","c"]]`, `values = [2.0, 3.0]`.
 
@@ -292,24 +314,24 @@ query a/e:  e not in graph -> -1.0 ✓
 query a/a:  start == target -> 1.0 ✓
 ```
 
-The telescoping is visible in `a/c`: `a/b · b/c = 2.0 · 3.0 = 6.0 = a/c` — the intermediate `b` cancels in the multiplication. The reciprocal edge (`b -> a: 0.5`) handles queries in the "wrong" direction, and the three special cases cover everything else.
+The telescoping cancellation appears directly in `a/c`: `a/b · b/c = 2.0 · 3.0 = 6.0`, canceling the intermediate variable `b`. The reciprocal edge (`b -> a: 0.5`) resolves reversed queries, and the three boundary checks handle unknown variables, self-ratios, and disconnected components.
 
 ## Complexity
 
-**Time.** Per query, a BFS over the ratio graph:
+**Time.** One BFS over the ratio graph per query:
 
 $$
 T(Q, V, E) = O(Q \cdot (V + E))
 $$
 
-**Space.** The graph:
+**Space.** The weighted adjacency map and BFS state:
 
 $$
 S = O(V + E)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Weighted Union-Find** — the alternative structure: store parent + ratio-to-parent; find returns the accumulated product. Same math, $O(\alpha)$ per query after build.
-- **Network Delay / longest-path** — the same edge-labeled traversal with sums instead of products.
-- **Interview follow-up:** "Why is the ratio along any path the same?" The equations define a *consistent* system (the problem guarantees it), so the products telescope — `a/x · x/y = a/y` regardless of the intermediate path. That consistency is what lets BFS return the first path's product without checking alternatives.
+- **Weighted Union-Find:** Stores each vertex's parent and ratio to its parent, resolving queries in amortized $O(\alpha(V))$ time after construction.
+- **Network Delay and Longest Path:** Applies the same edge-labeled traversal with additive rather than multiplicative accumulation.
+- **Follow-up question:** *Why does every path between two vertices produce the same ratio?* The input equations are guaranteed to form a consistent system, so telescoping products evaluate to $a/y$ independently of the chosen path. This consistency permits BFS to return upon first reaching `target`.

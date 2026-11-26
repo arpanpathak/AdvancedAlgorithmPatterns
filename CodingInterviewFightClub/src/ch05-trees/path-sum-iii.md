@@ -5,42 +5,76 @@
 
 ## The Problem
 
-Given a binary tree and a `targetSum`, count the number of **downward paths** (parent-to-child, any start, any end) whose values sum to the target.
+Given the root of a binary tree and an integer `targetSum`, return the number of **downward paths** (directed from parent to child, starting and ending at any nodes) whose node values sum to `targetSum`.
 
-- Constraints: $0 \le n \le 1000$; values and target fit in `Int` (use `Long` for running sums).
+- Constraints: $0 \le n \le 1000$; node values and `targetSum` fit in 32-bit signed integers (use 64-bit integers for running prefix sums to avoid overflow).
 
 ## Examples
 
 ```
 Input:  root = [10,5,-3,3,2,null,11,3,-2,null,1], targetSum = 8
-Output: 3   (5->3, 5->2->1, -3->11)
+Output: 3   (paths: 5 -> 3, 5 -> 2 -> 1, and -3 -> 11)
 ```
 
-## Intuition — "sum ending here" = "prefix sum ending here" - "prefix sum before the start"
+<figure>
+<img src="../figures/ch05_path_sum_iii.svg" alt="Path Sum III diagram"/>
+</figure>
 
-For any path, the sum of `path(start..node)` equals `prefix(node) - prefix(parent-of-start)`. So counting paths *ending at the current node* with sum `target` is counting earlier prefix sums equal to `prefix(current) - target` — the exact [10.8](../ch10-hash-tables/subarray-sum-equals-k.md) idea ([10.8] is added in this same scan), transplanted onto a tree with DFS carry/restore:
+## Intuition: Prefix-Sum Difference Along the Active Root-to-Node Branch
+
+The brute-force baseline launches a secondary downward DFS from every node $u$ to count all paths starting at $u$ whose values sum to `targetSum`. On a skewed tree of $n$ nodes, a node at depth $d$ is visited by all $d + 1$ of its ancestors, yielding $\sum_{i=1}^{n} i = \Theta(n^2)$ work. Because node values can be negative or zero, running path sums are non-monotonic along a branch, so early termination when the running sum exceeds `targetSum` is invalid.
+
+For any downward path from `start` to `node`, the path sum equals $P(\text{node}) - P(\text{parent}(\text{start}))$, where $P(u)$ denotes the cumulative sum from the root to $u$ and $P(\text{parent}(\text{root})) = 0$. Counting valid downward paths ending at `node` therefore reduces to counting strict ancestors whose prefix sum equals $P(\text{node}) - \text{targetSum}$. This is the same prefix-sum hash map technique used for 1-D arrays in [10.8](../ch10-hash-tables/subarray-sum-equals-k.md), adapted to a tree via DFS state carry and restore:
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Maintain a hash map `prefixCount` containing the exact multiset of prefix sums along the active root-to-node branch, seeded with `{0: 1}` for the empty prefix. At each node with running sum `newSum`, add `prefixCount[newSum - targetSum]` to the answer, increment `prefixCount[newSum]` before recursing into children, and decrement `prefixCount[newSum]` upon exit to keep sibling branches isolated.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Subtle Trap</span>
+
+Three edge cases require strict discipline: (1) Querying `prefixCount[newSum - targetSum]` must happen before incrementing `prefixCount[newSum]`; when `targetSum == 0`, incrementing first would match `newSum` against itself and count an invalid empty path. (2) Omitting the initial seed `prefixCount[0] = 1` misses every valid path that starts at the root. (3) With up to $1000$ nodes carrying values up to $\pm 10^9$, running prefix sums can reach $\pm 10^{12}$ and overflow 32-bit signed integers, so 64-bit arithmetic (`Long` / `i64`) is required.
+
+</div>
 
 ```
 dfs(node, currentSum):
     newSum = currentSum + node.val
     count += prefixCount[newSum - target]     # paths ending here with sum == target
-    prefixCount[newSum]++                     # this prefix is now available below
+    prefixCount[newSum]++                     # expose this prefix to descendants
     count += dfs(left) + dfs(right)
-    prefixCount[newSum]--                     # undo: siblings must not see this path
+    prefixCount[newSum]--                     # restore: siblings must not see this branch
     return count
 ```
 
-**Why does the DFS carry/restore matter?** A tree path must be *downward along one root-to-node branch* — not across siblings. The map is updated before descending and **rolled back after** (`prefixCount[newSum]--`), so each branch sees only its own ancestors' prefixes. This is the [12.0](../ch12-backtracking/pattern-primer.md) undo contract applied to a map instead of a list.
+**Why carry and restore is required:** A valid path must lie along a single root-to-node branch rather than crossing between sibling subtrees. Incrementing `prefixCount[newSum]` before descending and decrementing it upon returning ensures that the map contains only prefixes from strict ancestors of the current node, applying the backtracking restore contract from [12.0](../ch12-backtracking/pattern-primer.md) to a frequency map.
 
-**The `prefixCount[0] = 1` seed:** a path starting at the *root* has no preceding prefix — its "prefix before the start" is 0, so the seed makes `prefix(current) == target` count as one valid path.
+**Why `prefixCount[0] = 1` is seeded initially:** A valid path starting at the root has an empty prefix of sum `0` preceding it. Seeding `0 -> 1` ensures that any root-to-node path with `newSum == targetSum` is counted.
 
-**Why `Long`?** Values can be negative and large; the running sum may overflow `Int` on deep paths — the repo casts (`currentSum: Long`).
+**Why 64-bit arithmetic is required:** Node values can be large in magnitude (positive or negative), so the running sum along a deep path can overflow a 32-bit signed integer.
 
-## Approach 1 — Double DFS from every node (O(n^2))
+For `root = [10,5,-3,3,2,null,11,3,-2,null,1]` and `targetSum = 8`, the active prefix map evolves across the DFS as follows:
 
-For each node, count downward paths with sum `target` starting there (the repo's `pathSum`): correct, and quadratic on skewed trees.
+| Step | Visit Node | `newSum` | Lookup `newSum - 8` | Matches Added | Active Non-Zero `prefixCount` (After Push) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | `10` | `10` | `2` | `0` | `{0:1, 10:1}` |
+| 2 | `5` | `15` | `7` | `0` | `{0:1, 10:1, 15:1}` |
+| 3 | `3` (left of `5`) | `18` | `10` | `1` (`5 -> 3`) | `{0:1, 10:1, 15:1, 18:1}` |
+| 4 | `3` (left of `3`) | `21` | `13` | `0` | `{0:1, 10:1, 15:1, 18:1, 21:1}` (then pop `21`) |
+| 5 | `-2` (right of `3`) | `19` | `11` | `0` | `{0:1, 10:1, 15:1, 18:1, 19:1}` (then pop `19`, `18`) |
+| 6 | `2` (right of `5`) | `17` | `9` | `0` | `{0:1, 10:1, 15:1, 17:1}` |
+| 7 | `1` (right of `2`) | `18` | `10` | `1` (`5 -> 2 -> 1`) | `{0:1, 10:1, 15:1, 17:1, 18:1}` (then pop `18`, `17`, `15`) |
+| 8 | `-3` (right of `10`) | `7` | `-1` | `0` | `{0:1, 10:1, 7:1}` |
+| 9 | `11` (right of `-3`) | `18` | `10` | `1` (`-3 -> 11`) | `{0:1, 10:1, 7:1, 18:1}` (then pop `18`, `7`, `10`) |
 
-## Approach 2 — DFS with prefix-sum map (the repo's `pathSum_prefix_sum`, optimal)
+## Approach 1: Nested DFS From Every Node ($O(n^2)$)
+
+For every node in the tree, launch a secondary DFS to count all downward paths starting at that node with sum `targetSum`. This is straightforward to write, but runs in $O(n^2)$ time on skewed trees.
+
+## Approach 2: DFS With Prefix-Sum Frequency Map (Optimal)
 
 ```kotlin
 class PathSumIII {
@@ -86,7 +120,7 @@ public class PathSumIII {
      */
     public int pathSum(TreeNode root, int targetSum) {
         Map<Long, Integer> prefix = new HashMap<>();
-        prefix.put(0L, 1);                             // the empty prefix
+        prefix.put(0L, 1);                             // empty prefix
 
         return dfs(root, 0L, targetSum, prefix);
     }
@@ -97,9 +131,9 @@ public class PathSumIII {
         sum += node.val;
         int count = prefix.getOrDefault(sum - target, 0);   // paths ending here with sum == target
 
-        prefix.merge(sum, 1, Integer::sum);                // available to descendants
+        prefix.merge(sum, 1, Integer::sum);                // expose to descendants
         count += dfs(node.left, sum, target, prefix) + dfs(node.right, sum, target, prefix);
-        prefix.merge(sum, -1, Integer::sum);               // undo for siblings
+        prefix.merge(sum, -1, Integer::sum);               // restore for siblings
         return count;
     }
 }
@@ -117,7 +151,7 @@ class PathSumIII {
 
         prefix[sum]++;
         count += dfs(node->left, sum, target, prefix) + dfs(node->right, sum, target, prefix);
-        prefix[sum]--;                                    // undo for siblings
+        prefix[sum]--;                                     // restore for siblings
         return count;
     }
 
@@ -128,7 +162,7 @@ public:
      * @return          number of downward paths summing to targetSum
      */
     int pathSum(TreeNode* root, int targetSum) {
-        std::unordered_map<long, int> prefix{{0L, 1}};    // the empty prefix
+        std::unordered_map<long, int> prefix{{0L, 1}};     // empty prefix
         return dfs(root, 0L, targetSum, prefix);
     }
 };
@@ -141,22 +175,70 @@ def path_sum(root: Optional["TreeNode"], target_sum: int) -> int:
     @param target_sum: target path sum
     @return:           number of downward paths summing to target_sum
     """
-    prefix = {0: 1}                        # the empty prefix
+    prefix = {0: 1}                        # empty prefix
 
     def dfs(node, cur: int) -> int:
         if node is None:
             return 0
         cur += node.val
         count = prefix.get(cur - target_sum, 0)   # paths ending here with sum == target
-        prefix[cur] = prefix.get(cur, 0) + 1      # available to descendants
+        prefix[cur] = prefix.get(cur, 0) + 1      # expose to descendants
         count += dfs(node.left, cur) + dfs(node.right, cur)
-        prefix[cur] -= 1                          # undo for siblings
+        prefix[cur] -= 1                          # restore for siblings
         return count
 
     return dfs(root, 0)
 ```
 
 ```rust
+// Idiomatic Rust (Arena / Simplified)
+use std::collections::HashMap;
+
+type NodeIndex = usize;
+
+struct Node {
+    val: i32,
+    left: Option<NodeIndex>,
+    right: Option<NodeIndex>,
+}
+
+struct TreeArena {
+    nodes: Vec<Node>,
+}
+
+impl TreeArena {
+    fn path_sum(&self, root: Option<NodeIndex>, target_sum: i32) -> i32 {
+        let mut prefix = HashMap::from([(0_i64, 1_i32)]);
+        self.dfs(root, 0, target_sum as i64, &mut prefix)
+    }
+
+    fn dfs(
+        &self,
+        node: Option<NodeIndex>,
+        current_sum: i64,
+        target: i64,
+        prefix: &mut HashMap<i64, i32>,
+    ) -> i32 {
+        let Some(idx) = node else { return 0; };
+        let current = &self.nodes[idx];
+
+        let next_sum = current_sum + current.val as i64;
+        let mut count = *prefix.get(&(next_sum - target)).unwrap_or(&0);
+
+        *prefix.entry(next_sum).or_insert(0) += 1;
+        count += self.dfs(current.left, next_sum, target, prefix);
+        count += self.dfs(current.right, next_sum, target, prefix);
+        if let Some(entry) = prefix.get_mut(&next_sum) {
+            *entry -= 1;
+        }
+
+        count
+    }
+}
+```
+
+```rust
+// LeetCode Rust Signature
 use std::cell::RefCell;
 use std::collections::HashMap;
 use std::rc::Rc;
@@ -166,70 +248,77 @@ impl Solution {
     /// @param target_sum target path sum
     /// @return           number of downward paths summing to target_sum
     pub fn path_sum(root: Option<Rc<RefCell<TreeNode>>>, target_sum: i32) -> i32 {
-        let mut prefix: HashMap<i64, i32> = HashMap::new();
-        prefix.insert(0, 1);                       // the empty prefix
-
-        fn dfs(node: Option<Rc<RefCell<TreeNode>>>, cur: i64, target: i64,
-               prefix: &mut HashMap<i64, i32>) -> i32 {
+        fn dfs(
+            node: Option<Rc<RefCell<TreeNode>>>,
+            cur: i64,
+            target: i64,
+            prefix: &mut HashMap<i64, i32>,
+        ) -> i32 {
             let Some(n) = node else { return 0; };
             let n = n.borrow();
+
             let cur = cur + n.val as i64;
-            let count = *prefix.get(&(cur - target)).unwrap_or(&0);  // paths ending here
-            *prefix.entry(cur).or_insert(0) += 1;                    // available to descendants
-            let count = count + dfs(n.left.clone(), cur, target, prefix)
-                              + dfs(n.right.clone(), cur, target, prefix);
-            *prefix.get_mut(&cur).unwrap() -= 1;                     // undo for siblings
+            let mut count = *prefix.get(&(cur - target)).unwrap_or(&0);
+
+            *prefix.entry(cur).or_insert(0) += 1;
+            count += dfs(n.left.clone(), cur, target, prefix);
+            count += dfs(n.right.clone(), cur, target, prefix);
+            if let Some(entry) = prefix.get_mut(&cur) {
+                *entry -= 1;
+            }
+
             count
         }
 
+        let mut prefix = HashMap::from([(0_i64, 1_i32)]);
         dfs(root, 0, target_sum as i64, &mut prefix)
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `root = [10,5,-3,3,2,null,11,3,-2,null,1]`, `targetSum = 8`. DFS preorder with carry/restore.
+**Input:** `root = [10,5,-3,3,2,null,11,3,-2,null,1]`, `targetSum = 8`. Pre-order DFS with carry and restore:
 
 ```
 prefix = {0:1}, cur = 0
-10: cur=10.  count += prefix[10-8=2]? 0.  prefix={0:1,10:1}
-  5: cur=15.  count += prefix[7]? 0.  prefix={0:1,10:1,15:1}
-    3: cur=18.  count += prefix[10]? 1 -> count=1.  prefix[18]=1.  (path 5->3 ✓)
-      (3's children 3,-2 visited under cur=18...)
-    3: cur=21.  count += prefix[13]? 0.  prefix[21]=1
-     -2: cur=19.  count += prefix[11]? 0.  prefix[19]=1
-    undo 21,19,18,15...
-    2: cur=17.  count += prefix[9]? 0.  prefix[17]=1
-      1: cur=18.  count += prefix[10]? 1 -> count=2.  (path 5->2->1 ✓)
-    undo 17,18...
-  undo 10...
-  -3: cur=7.  count += prefix[-1]? 0.  prefix[7]=1
-    11: cur=18.  count += prefix[10]? 1 -> count=3.  (path -3->11 ✓)
-  undo 7,18...
+10: cur=10, count += prefix[2]=0,  prefix={0:1, 10:1}
+  5: cur=15, count += prefix[7]=0, prefix={0:1, 10:1, 15:1}
+    3: cur=18, count += prefix[10]=1 -> count=1, prefix[18]=1   (path 5 -> 3)
+      3: cur=21, count += prefix[13]=0, prefix[21]=1
+     -2: cur=19, count += prefix[11]=0, prefix[19]=1
+      restore 21, 19, 18
+    2: cur=17, count += prefix[9]=0, prefix[17]=1
+      1: cur=18, count += prefix[10]=1 -> count=2               (path 5 -> 2 -> 1)
+      restore 18, 17
+    restore 15
+ -3: cur=7, count += prefix[-1]=0, prefix[7]=1
+    11: cur=18, count += prefix[10]=1 -> count=3                (path -3 -> 11)
+    restore 18, 7
+restore 10
 
-Output: 3 ✓
+Output: 3
 ```
 
-The map is the entire branch's prefix history at any moment: when `1` (under `5->2`) is visited, `prefix[10]` is still present because `5`'s prefix hasn't been undone yet — so the path `5->2->1` (sum 8) counts exactly once. And the restore (`prefix[newSum]--`) keeps `-3`'s branch from seeing `5`'s prefixes — no cross-branch paths leak in.
+At every step, the map holds the exact multiset of prefix sums along the active root-to-node branch. When visiting `1` under `5 -> 2`, `prefix[10]` remains active so `5 -> 2 -> 1` is counted once; after leaving the left subtree of `10`, decrementing `prefix[15]` prevents the `-3` branch from combining with prefixes from the `5` branch.
 
 ## Complexity
 
-**Time.** Each node visited once, O(1) map ops:
+**Time.** Each node is visited once with $O(1)$ expected hash-map operations:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The prefix map (branch depth entries) + recursion:
+**Space.** Prefix-sum map and recursion stack (bounded by tree height $h$, at most $O(n)$):
 
 $$
 S(n) = O(n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Path Sum / Path Sum II** (`tree/PathSum.kt`, `tree/PathSum_II.kt`) — the fixed-from-root versions: boolean / enumerate, no prefix map needed.
-- **Subarray Sum Equals K** ([10.8](../ch10-hash-tables/subarray-sum-equals-k.md)) — the 1-D array version of this exact prefix-counting; this page is the tree transplant.
-- **Longest Path With Different Adjacent Characters** (`tree/LongestPathWithDifferentAdjacentCharacters.kt`) — the same DFS-carry-restore machinery on a general tree.
-- **Interview follow-up:** "Why the carry/restore instead of a global map?" A path must lie on a single root-to-node branch; a global map would count *cross-branch* combos that aren't downward paths. The increment-before-descend / decrement-after-return keeps the map equal to exactly the current branch's prefixes — the undo is the correctness, not a nicety.
+- **Path Sum / Path Sum II** (`tree/PathSum.kt`, `tree/PathSum_II.kt`): paths are fixed to start at the root and end at a leaf, requiring a boolean check or path enumeration without a prefix map.
+- **Subarray Sum Equals K** ([10.8](../ch10-hash-tables/subarray-sum-equals-k.md)): the 1-D array counterpart of this prefix-sum counting algorithm.
+- **Longest Path With Different Adjacent Characters** (`tree/LongestPathWithDifferentAdjacentCharacters.kt`): applies depth-first branch state tracking on a general tree.
+- **Follow-up question:** "Why is the carry-and-restore step necessary instead of maintaining a single global map?" Valid paths must lie on a single root-to-node branch; a global map without rollback would match prefixes from previously visited sibling branches and count invalid cross-branch pairs. Incrementing before recursion and decrementing upon return preserves the invariant that the map reflects only current ancestors.

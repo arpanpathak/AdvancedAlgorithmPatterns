@@ -1,11 +1,11 @@
 # 3.3 Move Zeroes
 
 > **Source:** [`src/main/kotlin/array/MoveZeroes.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/MoveZeroes.kt)
-> **Pattern:** partition (write pointer, Dance 2) · **Core page — in-place two-pointer**
+> **Pattern:** in-place partition (write pointer) · **Core page: in-place two-pointer**
 
 ## The Problem
 
-Given an integer array `nums`, move all `0`s to the **end** while keeping the relative order of the non-zero elements. Do it **in-place** with $O(1)$ extra space.
+Given an integer array `nums`, move all `0` elements to the end of the array while preserving the relative order of the non-zero elements. Perform the transformation in place with $O(1)$ auxiliary space.
 
 - Constraints: $1 \le n \le 10^4$.
 
@@ -19,27 +19,53 @@ Input:  nums = [0]
 Output: [0]
 ```
 
-## Intuition — "keep" pointer, "read" pointer
+<figure>
+<img src="../figures/ch03_move_zeroes.svg" alt="Move Zeroes diagram"/>
+</figure>
 
-This is the **partition** pattern from [3.0](pattern-primer.md) (Dance 2), the same skeleton as "move evens to the front" or quicksort's Lomuto partition:
+## Intuition: Separating Read and Write Pointers
 
-- A **write pointer** marks where the next kept element should land.
-- A **read pointer** scans the array.
+A baseline implementation that allocates a second array, appends every non-zero value, and pads the remainder with zeros runs in $O(n)$ time but consumes $O(n)$ auxiliary memory, violating the in-place requirement. Conversely, an in-place approach that shifts all subsequent elements left by one slot whenever a `0` is encountered degrades to $O(n^2)$ time because each zero can trigger up to $O(n)$ element moves.
 
-For each element: if it's *kept* (non-zero), write it at the write pointer and advance both; if it's *discarded* (zero), skip it (only the read pointer moves). After the scan, every kept element is at the front, in order — so fill the tail with zeros.
+To achieve both $O(n)$ time and $O(1)$ auxiliary space, the algorithm decouples reading from writing using the in-place partition pattern introduced in [Section 3.0](pattern-primer.md), which shares the same structural invariant as Lomuto partitioning in quicksort:
 
-Two phases, both $O(n)$, zero extra memory:
+- A **read pointer** (`read`) visits every index from `0` to `n - 1` exactly once.
+- A **write pointer** (`write`) marks the next destination index for a retained non-zero element.
 
-1. **Compact:** `write = 0`; for each `read`, if `nums[read] != 0` then `nums[write++] = nums[read]`.
-2. **Zero-fill:** from `write` to the end, set `0`.
+During Phase 1 (compaction), whenever `nums[read] != 0`, the element is written to `nums[write]` and `write` increments by one; when `nums[read] == 0`, `write` remains stationary. Because `write` increments at most once per increment of `read`, the inequality `write <= read` holds at every iteration. Consequently, `nums[write]` always points either to `nums[read]` itself or to an index already inspected by `read`, guaranteeing that no unexamined non-zero element is ever overwritten and that the original relative order of all non-zero elements is preserved. Once Phase 1 completes, `write` equals the exact count $k$ of non-zero elements, which now occupy `nums[0..k-1]`. Phase 2 then overwrites the tail `nums[k..n-1]` with `0`.
 
-**Why the relative order is preserved:** the write pointer only ever *lags behind* the read pointer (it advances only on keeps), so kept elements are written in their original order at positions ≤ their original positions. Overwrites are safe because the write position always points at a slot that's either the read position or an already-consumed slot.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Copy to a new array
+Partition the array into three regions during Phase 1: <code>nums[0..write-1]</code> holds all non-zero elements discovered so far in their original relative order, <code>nums[write..read-1]</code> holds discarded slots whose values are no longer needed, and <code>nums[read..n-1]</code> holds unexamined elements. Maintaining <code>write &lt;= read</code> makes in-place compaction both stable and linear-time.
 
-Build `[non-zeros...] + [zeros...]` and copy back: $O(n)$ time, $O(n)$ space. Works, but the problem's whole point is the in-place constraint.
+</div>
 
-## Approach 2 — Two-pass in-place (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Boundary Condition</span>
+
+Verify three degenerate inputs: an all-zero array leaves <code>write == 0</code> after Phase 1 so Phase 2 writes zeros across the entire array; an array with no zeros ends Phase 1 with <code>write == n</code> so Phase 2 performs zero iterations; and a single-element array completes both phases with at most one self-assignment and zero out-of-bounds accesses.
+
+</div>
+
+The table below traces `nums = [0, 1, 0, 3, 12]` across both phases:
+
+| Phase | `read` | `nums[read]` | Action | `write` (after) | Array State |
+| :--- | :---: | :---: | :--- | :---: | :--- |
+| Init | - | - | initialize `write = 0` | `0` | `[0, 1, 0, 3, 12]` |
+| Phase 1 | `0` | `0` | skip zero | `0` | `[0, 1, 0, 3, 12]` |
+| Phase 1 | `1` | `1` | `nums[0] = 1`, `write++` | `1` | `[1, 1, 0, 3, 12]` |
+| Phase 1 | `2` | `0` | skip zero | `1` | `[1, 1, 0, 3, 12]` |
+| Phase 1 | `3` | `3` | `nums[1] = 3`, `write++` | `2` | `[1, 3, 0, 3, 12]` |
+| Phase 1 | `4` | `12` | `nums[2] = 12`, `write++` | `3` | `[1, 3, 12, 3, 12]` |
+| Phase 2 | - | - | `nums[3] = 0`, `write++` | `4` | `[1, 3, 12, 0, 12]` |
+| Phase 2 | - | - | `nums[4] = 0`, `write++` | `5` | `[1, 3, 12, 0, 0]` |
+
+## Approach 1: Copy to an Auxiliary Array
+
+Constructing a new array containing all non-zero elements followed by the corresponding count of zeros and copying it back runs in $O(n)$ time and $O(n)$ space. This violates the $O(1)$ auxiliary space requirement.
+
+## Approach 2: Two-Pass In-Place Compaction (Optimal)
 
 ```kotlin
 /**
@@ -130,19 +156,16 @@ impl Solution {
         let mut write = 0;
         for read in 0..nums.len() {
             if nums[read] != 0 {
-                nums[write] = nums[read];        // compact kept elements
+                nums[write] = nums[read];
                 write += 1;
             }
         }
-        while write < nums.len() {
-            nums[write] = 0;                     // zero-fill the tail
-            write += 1;
-        }
+        nums[write..].fill(0);
     }
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `nums = [0, 1, 0, 3, 12]`
 
@@ -158,20 +181,20 @@ write=3 -> nums[3]=0, write=4                  array: [1, 3, 12, 0, 12]
 write=4 -> nums[4]=0, write=5                  array: [1, 3, 12, 0, 0]  ✓
 ```
 
-Note how the overwrites only touch slots that have already been read (`write ≤ read` always holds), so no kept element is ever lost. The final array has the non-zeros in order followed by the zeros.
+Because `write <= read` holds at every step, overwrites occur only at positions already examined by the read pointer. The resulting array places all non-zero elements in their original relative order, followed by the zeros.
 
 ## Complexity
 
-**Time.** Two linear passes:
+**Time.** Two linear passes over the array:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** $O(1)$ — the entire point.
+**Space.** Constant auxiliary space, $O(1)$, since all modifications are performed in place.
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Remove Element / Remove Duplicates From Sorted Array** (`src/main/kotlin/array/RemoveElement.kt`, `array/twopointer/RemoveDuplicateElementsFromSortedArray.kt`) — same write-pointer skeleton with a different predicate.
-- **Interview follow-up:** "Do it in ONE pass with swaps instead of two passes." The swap version: `write = 0; for read: if nums[read] != 0 { swap(nums[read], nums[write]); write++ }` — same $O(n)$/$O(1)$, but it avoids re-writing the tail. The two-pass version above is simpler to prove correct; the swap version is marginally faster in practice. Say both.
-- **Interview follow-up:** "Why can't we just sort by 'is zero'?" `Array.sort` with a zero-first comparator is $O(n \log n)$ and *not stable* (destroys relative order). The write-pointer pass is $O(n)$ and stable — that's the whole advantage.
+- **Remove Element and Remove Duplicates from Sorted Array** ([`src/main/kotlin/array/RemoveElement.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/RemoveElement.kt), `array/twopointer/RemoveDuplicateElementsFromSortedArray.kt`): Both use the same read-write pointer skeleton with a different retention predicate.
+- **Interview follow-up:** "How can this be done in a single pass using swaps?" Maintain `write = 0`; for each `read`, if `nums[read] != 0`, swap `nums[read]` and `nums[write]` and increment `write`. Both variants run in $O(n)$ time and $O(1)$ space. The two-pass compaction performs fewer writes when the array has many leading non-zero elements, whereas the swap variant avoids a second pass over the tail.
+- **Interview follow-up:** "Why is sorting by a zero/non-zero comparator suboptimal?" Standard comparison sorting runs in $O(n \log n)$ time, and unstable sorting algorithms (such as quicksort) do not preserve the relative order of non-zero elements. The write-pointer partition achieves $O(n)$ time while maintaining stability.

@@ -5,9 +5,9 @@
 
 ## The Problem
 
-The largest number after **one** swap of two digits.
+Given a non-negative integer `num`, return the maximum integer obtainable by swapping at most one pair of digits.
 
-- Constraints: n < 10⁸.
+- Constraints: $0 \le n < 10^8$.
 
 ## Examples
 
@@ -16,9 +16,39 @@ Input:  num = 2736   -> Output: 7236   (swap 2 and 7)
 Input:  num = 9973   -> Output: 9973
 ```
 
-## Intuition — swap the leftmost digit with the largest digit to its right
+<figure>
+<img src="../figures/ch11_maximum_swap.svg" alt="Maximum Swap diagram"/>
+</figure>
 
-Track each digit's **last** occurrence; scan left to right for the first digit smaller than some digit after it:
+## Intuition: Swapping the Leftmost Improvable Digit
+
+An exhaustive baseline tries all $\binom{d}{2}$ pairs of digit indices, swaps each pair, parses the resulting integer, and tracks the maximum, taking $O(d^3)$ time for a $d$-digit number. While small for 32-bit integers, that approach ignores the strict positional dominance of base-10 notation.
+
+In positional notation, increasing a digit at index `i` by even $1$ adds $10^{d - 1 - i}$, which strictly exceeds any possible improvement obtainable by swapping digits strictly to the right of `i`. Therefore, the optimal single swap selects the *leftmost* index `i` for which a strictly larger digit exists in `digits[i + 1..d - 1]`, and promotes the *largest* available digit `d > digits[i]` into position `i`. When that largest digit occurs multiple times to the right of `i`, swapping `digits[i]` with its *rightmost* occurrence `last[d]` places the smaller displaced digit `digits[i]` at the lowest positional weight, maximizing the resulting integer.
+
+Recording `last[d]` as the rightmost index of each decimal digit $0 \dots 9$ allows a left-to-right scan that probes candidate digits from $9$ down to `digits[i] + 1`. Tracing `num = 98368` (with `last`: `3 -> 2`, `6 -> 3`, `8 -> 4`, `9 -> 0`):
+
+| Index `i` | `digits[i]` | Candidates `d` probed (`9` down to `digits[i] + 1`) | First `last[d] > i` | Decision | Resulting value |
+| --- | --- | --- | --- | --- | --- |
+| `0` | `'9'` | none | none | Already maximal; advance | `98368` |
+| `1` | `'8'` | `9` (`last[9] = 0 <= 1`) | none | No larger digit to the right; advance | `98368` |
+| `2` | `'3'` | `9` (`0 <= 2`), `8` (`last[8] = 4 > 2`) | `d = 8` at index `4` | Swap indices `2` and `4`; return | `98863` |
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Positional weight strictly prioritizes the leftmost improvable index `i`. Pairing `i` with the *rightmost* occurrence of the largest digit $d > \text{digits}[i]$ maximizes both the positive gain at index `i` and the retained value at the lower-order position receiving `digits[i]`.
+
+</div>
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Tie-breaking among duplicate maximum digits is critical. For `num = 1993`, swapping index `0` (`'1'`) with the earlier `'9'` at index `1` yields `9193`, whereas swapping with the rightmost `'9'` at index `2` yields `9913`. The lookup table `last[d]` must store the *last* occurrence of each digit rather than the first.
+
+</div>
+
+The last-index lookup reduces the swap search to at most $10$ constant-time checks per digit:
 
 ```kotlin
 fun maximumSwap(num: Int): Int {
@@ -39,7 +69,9 @@ fun maximumSwap(num: Int): Int {
 }
 ```
 
-## Approach 1 — Last-index greedy (the repo's version, optimal)
+## Approach 1: Last-Index Greedy Swap (Optimal)
+
+Store the rightmost index of every digit `0..9`, then scan from the most significant digit to the least significant digit and perform the first valid swap with the largest available digit to the right.
 
 ```kotlin
 class MaximumSwap {
@@ -149,19 +181,22 @@ impl Solution {
     /// @param num input number
     /// @return    max after one swap
     pub fn maximum_swap(num: i32) -> i32 {
-        let mut digits: Vec<char> = num.to_string().chars().collect();
-        let mut last = vec![0i32; 10];
+        let mut digits = num.to_string().into_bytes();
+        let mut last = [None; 10];
 
-        for (i, &d) in digits.iter().enumerate() {
-            last[d as usize - '0' as usize] = i as i32;
+        for (i, &b) in digits.iter().enumerate() {
+            last[(b - b'0') as usize] = Some(i);
         }
 
         for i in 0..digits.len() {
-            for d in (digits[i] as usize - '0' as usize + 1)..=9 {
-                if last[d] > i as i32 {
-                    let j = last[d] as usize;
+            let curr = (digits[i] - b'0') as usize;
+            for d in ((curr + 1)..=9).rev() {
+                if let Some(j) = last[d].filter(|&j| j > i) {
                     digits.swap(i, j);
-                    return digits.iter().collect::<String>().parse().unwrap();
+                    return String::from_utf8(digits)
+                        .ok()
+                        .and_then(|s| s.parse().ok())
+                        .unwrap_or(num);
                 }
             }
         }
@@ -170,7 +205,7 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `num = 2736`.
 
@@ -181,18 +216,18 @@ i=0 ('2'): d=9..3: last[7]=1 > 0 -> swap digits[0] with digits[1] -> "7236" ✓
 
 ## Complexity
 
-**Time.** Digits × 10:
+**Time.** At most $10$ candidate checks per digit, where $d$ is the number of decimal digits:
 
 $$
 T = O(d)
 $$
 
-**Space.** Arrays:
+**Space.** The digit array and the fixed 10-element index table:
 
 $$
 S = O(d)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why the last occurrence?" Swapping with the *rightmost* occurrence of the best digit maximizes the improvement — identical digits to the left would be worse swaps.
+- **Choice of rightmost occurrence:** When the maximum available digit appears multiple times to the right of index `i`, swapping with its rightmost occurrence places the smaller displaced digit `digits[i]` at the lowest positional weight, yielding a strictly larger result than swapping with an earlier duplicate.

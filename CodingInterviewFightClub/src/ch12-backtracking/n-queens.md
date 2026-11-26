@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Place `n` queens on an `n x n` chessboard so that **no two attack each other** (no shared row, column, or diagonal). Return all distinct configurations.
+Place `n` queens on an $n \times n$ chessboard so that no two queens attack each other (no two share a row, column, or diagonal). Return all distinct valid board configurations.
 
 - Constraints: $1 \le n \le 9$.
 
@@ -20,28 +20,52 @@ Input:  n = 1
 Output: [["Q"]]
 ```
 
-## Intuition — one queen per row, placed with a diagonal check
+<figure>
+<img src="../figures/ch12_n_queens.svg" alt="N-Queens diagram"/>
+</figure>
 
-Since two queens can never share a row, the placement is forced into a per-row decision: **for row 0..n-1, choose a column for that row's queen.** The backtracking state is `placed[row] = col` — a single `IntArray` instead of a board.
+## Intuition: Row-by-Row Placement with Diagonal Checks
 
-At row `row`, trying column `col` is legal iff:
+Placing $n$ queens arbitrarily on an $n \times n$ board yields $\binom{n^2}{n}$ candidate boards (at $n = 8$, $\binom{64}{8} \approx 4.4 \times 10^9$ configurations). Even restricting candidates to the $n!$ column permutations still constructs thousands of diagonal-conflicting boards before filtering them out at depth $n$.
 
-1. no earlier queen is in column `col` (`placed[prev] != col`);
-2. no earlier queen is on either diagonal: `|prevRow - row| == |prevCol - col|`.
+Two structural invariants collapse this search space dramatically:
+1. **Row-uniqueness parameterization:** Because no two queens may share a row, every valid configuration places exactly one queen in each row `0..n - 1`. Assigning one column per row compresses the working board state from $O(n^2)$ to a 1D array `placed[row] = col`.
+2. **Algebraic diagonal invariants:** Two squares `(prevRow, prevCol)` and `(row, col)` lie on the same `\` main diagonal if and only if `prevRow - prevCol == row - col`, and on the same `/` anti-diagonal if and only if `prevRow + prevCol == row + col`. Equivalently, both diagonals are tested together by `|prevRow - row| == |prevCol - col|`.
 
-Both are $O(n)$ checks against the `placed` array — no board needed. This is the **pruning**: the attack check runs *before* placing, so branches that can't lead to a solution die at the earliest row.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-**Why row-by-row?** The "no two in a row" rule makes rows a natural recursion axis; the column + diagonal checks then guarantee the remaining rules. It also makes the state *small*: `placed` is length `n`, not `n²`.
+Row-by-row recursion enforces row uniqueness structurally, while column (`col`) and diagonal (`row - col`, `row + col`) invariants prune attacking placements before descending to `row + 1`. Formatting the 2D string board is deferred strictly to valid leaves (`row == n`), avoiding allocation overhead on pruned subtrees.
 
-**Why `Math.abs` on both sides?** Two squares share a diagonal iff the row difference equals the column difference in absolute value — the "slope is ±1" condition. The `abs` folds both diagonals into one comparison.
+</div>
 
-**The board is only materialized at the leaf** — the repo builds the `List<String>` board when `row == n`, reading `placed` back. Classic "keep the cheap state during search, format at the end" design.
+<figure>
+<img src="../figures/ch12_n_queens_trace.svg" alt="N-Queens Diagonal Invariants and Early Row Pruning"/>
+</figure>
 
-## Approach 1 — Permutation + filter
+For `n = 4`, the table below contrasts the pruned branch starting at `(0, 0)` with the valid solution starting at `(0, 1)`:
 
-Every solution is a permutation of columns; enumerate all $n!$ and filter attacks: $O(n! \cdot n)$ — wasteful, since most permutations are eliminated early.
+| Row | `placed` State | Candidate `(row, col)` | `d1 = r - c` | `d2 = r + c` | Safety Verdict |
+|-----|----------------|------------------------|--------------|--------------|----------------|
+| `0` | `[-1,-1,-1,-1]` | `(0, 0)` | `0` | `0` | Safe -> place `Q(0, 0)` |
+| `1` | `[0,-1,-1,-1]` | `(1, 0), (1, 1)` | `1, 0` | `1, 2` | Blocked (col `0`, `d1 = 0`) |
+| `1` | `[0,-1,-1,-1]` | `(1, 2)` | `-1` | `3` | Safe -> place `Q(1, 2)` |
+| `2` | `[0,2,-1,-1]` | `(2, 0..3)` | all hit | all hit | Dead end -> backtrack to row `1` |
+| `0` | `[-1,-1,-1,-1]` | `(0, 1)` | `-1` | `1` | Safe -> place `Q(0, 1)` |
+| `1..3` | `[1,3,0,2]` | `(1,3), (2,0), (3,2)` | `-2, 2, 1` | `4, 2, 5` | All distinct -> record solution |
 
-## Approach 2 — Row-by-row with attack pruning (the repo's version, optimal)
+<div class="callout warn">
+<span class="label">Undo trap</span>
+
+In the set-based optimization (`NQueenOptimized.kt`), every placement inserts three keys (`c`, `r - c`, `r + c`) into `occupied`. Failing to remove all three keys upon backtracking leaves phantom attack lines active and eliminates valid solutions in later branches.
+
+</div>
+
+## Approach 1: Permutations with Post-Filtering
+
+Every valid configuration is a permutation of column indices. Generating all $n!$ permutations and checking diagonals afterward takes $O(n! \cdot n)$ time and fails to prune conflicts early.
+
+## Approach 2: Row-by-Row Backtracking with Attack Pruning (Optimal)
 
 ```kotlin
 class NQueen {
@@ -229,21 +253,17 @@ impl Solution {
     /// @return  all n-queens configurations as string boards
     pub fn solve_n_queens(n: i32) -> Vec<Vec<String>> {
         let n = n as usize;
-        let mut placed = vec![usize::MAX; n];      // placed[row] = column
+        let mut placed = vec![usize::MAX; n];
         let mut results = Vec::new();
 
-        fn is_safe(row: usize, col: usize, placed: &Vec<usize>) -> bool {
-            for prev in 0..row {
-                if placed[prev] == col || prev.abs_diff(row) == placed[prev].abs_diff(col) {
-                    return false;
-                }
-            }
-            true
+        fn is_safe(row: usize, col: usize, placed: &[usize]) -> bool {
+            (0..row).all(|prev| placed[prev] != col && prev.abs_diff(row) != placed[prev].abs_diff(col))
         }
 
-        fn dfs(row: usize, n: usize, placed: &mut Vec<usize>, results: &mut Vec<Vec<String>>) {
-            if row == n {                            // all rows placed: a complete solution
-                let board: Vec<String> = placed.iter()
+        fn dfs(row: usize, n: usize, placed: &mut [usize], results: &mut Vec<Vec<String>>) {
+            if row == n {
+                let board = placed
+                    .iter()
                     .map(|&c| {
                         let mut s = vec!['.'; n];
                         s[c] = 'Q';
@@ -256,9 +276,9 @@ impl Solution {
 
             for col in 0..n {
                 if is_safe(row, col, placed) {
-                    placed[row] = col;               // choose
-                    dfs(row + 1, n, placed, results);  // explore
-                    placed[row] = usize::MAX;        // undo
+                    placed[row] = col;
+                    dfs(row + 1, n, placed, results);
+                    placed[row] = usize::MAX;
                 }
             }
         }
@@ -270,20 +290,20 @@ impl Solution {
 ```
 
 > **Sources:** [`src/main/kotlin/backtracking/NQueen.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/backtracking/NQueen.kt) · `NQueenOptimized.kt` · `NQueen_II.kt` · `array/backtracking/NQueen.kt`
-> **Pattern:** variant gallery — the set-based board [12.4](../ch12-backtracking/n-queens.md) summarizes
+> **Pattern:** Implementation variants of the N-Queens constraint formulation
 
-### The family map
+### Implementation Variants
 
-| File | Idea | Why it's cool |
+| File | Idea | Distinguishing Property |
 |---|---|---|
-| `NQueen.kt` | board + `isSafe` loops | the canonical version [12.4](../ch12-backtracking/n-queens.md) documents |
-| `NQueenOptimized.kt` | **set of columns/diagonals** — no board scan | O(1) safety checks, elegant to read |
-| `NQueen_II.kt` | count-only | no board, just the three sets |
-| `array/backtracking/NQueen.kt` | board + row-based backtracking | same algorithm, different directory — the repo's practice echoes |
+| `NQueen.kt` | Column array with `isSafe` loop | Canonical formulation documented above |
+| `NQueenOptimized.kt` | Hash set of occupied columns and diagonals | $O(1)$ safety checks without scanning previous rows |
+| `NQueen_II.kt` | Count-only recursion | Omits board construction; tracks only occupied sets |
+| `array/backtracking/NQueen.kt` | Row-based board backtracking | Equivalent algorithm in the array backtracking directory |
 
-### The star: `NQueenOptimized.kt`
+### Set-Based Optimization (`NQueenOptimized.kt`)
 
-The whole safety check is *three string keys in a set* — `"c" + col`, `"d" + (row - col)`, `"a" + (row + col)` — because a queen attacks along constant column, constant `row - col` (main diagonal), and constant `row + col` (anti-diagonal):
+Safety verification reduces to three set lookups using keys `"c$col"`, `"d${row - col}"`, and `"a${row + col}"`, because a queen attacks along constant column `col`, constant main diagonal `row - col`, and constant anti-diagonal `row + col`:
 
 ```kotlin
 fun solveNQueens(n: Int): List<List<String>> {
@@ -326,16 +346,16 @@ fun solveNQueens(n: Int): List<List<String>> {
 }
 ```
 
-**What makes it cool:**
+**Design properties:**
 
-- **No board scanning.** `isSafe` is three set lookups — O(1) per cell instead of the classic O(n) row/col/diagonal loops ([12.4](../ch12-backtracking/n-queens.md)'s `isSafe` scans). For `n = 9` that's the difference between 9 checks and 3 per candidate.
-- **The diagonal identity is encoded in the key.** `r - c` is constant along a `\` diagonal; `r + c` along `/`. Two integer arithmetic facts replace two loops.
-- **`toggleQueen(r, c, remove)`** — add and remove are the *same* function with a flag; the [12.0](../ch12-backtracking/pattern-primer.md) undo contract in one signature.
-- **`backtrack(r)` only ever places one queen per row** — the row index is the recursion depth, so no "have I placed a queen in this row?" check exists at all.
+- **Constant-time checks:** `isSafe` performs three hash-set lookups ($O(1)$ per candidate cell) instead of scanning up to $n$ prior rows.
+- **Algebraic diagonal encoding:** `r - c` is invariant along every `\` diagonal, and `r + c` is invariant along every `/` diagonal.
+- **Symmetric state update:** `toggleQueen(r, c, remove)` encapsulates both placement and restoration under a single signature, reflecting the undo contract from [12.0](../ch12-backtracking/pattern-primer.md).
+- **Implicit row uniqueness:** Because `backtrack(r)` places exactly one queen at depth `r`, no row-occupancy structure is needed.
 
-### The count-only: `NQueen_II.kt`
+### Count-Only Variant (`NQueen_II.kt`)
 
-When the problem asks for the *count*, the board isn't even needed — just the three sets:
+When only the total number of valid configurations is required, the board array can be omitted altogether in favor of three integer sets:
 
 ```kotlin
 // sketch of the count-only shape (NQueen_II.kt)
@@ -361,9 +381,9 @@ fun totalNQueens(n: Int): Int {
 }
 ```
 
-Same O(1) checks, zero board — the purest statement of the constraint sets. The classic `isSafe`-loop version ([12.4](../ch12-backtracking/n-queens.md)) is the *explanatory* form; this is the *computational* form.
+This formulation preserves $O(1)$ constraint checks while removing board allocation entirely.
 
-### Dry run
+### Dry Run (Set-Based Variant)
 
 **Input:** `n = 4`.
 
@@ -383,10 +403,9 @@ backtrack(0): c=0: safe? yes.  place Q(0,0).  keys: c0, d0, a0.
 Output: 2 solutions for n = 4 ✓
 ```
 
-The set keys do the work: after `Q(0,0)`, every cell with `c=0` OR `r-c=0` OR `r+c=0` is blocked — which is exactly the queen's attack lines. Row 1's first free column is 2 (`d=-1, a=3` clear), and the backtracking explores/undoes from there.
+After placing `Q(0, 0)`, every cell satisfying `c = 0`, `r - c = 0`, or `r + c = 0` is blocked, matching the queen's attack lines. The first legal column in row 1 is column 2 (`d = -1, a = 3`), and search proceeds recursively from that state.
 
-
-## Dry run
+## Dry Run (Column-Array Variant)
 
 **Input:** `n = 4`.
 
@@ -424,25 +443,25 @@ dfs(0):
 Total: 2 solutions for n=4 ✓
 ```
 
-The trace shows the pruning cascade: dead ends (like `[0,2,...]`) die within two rows of the conflict, never exploring the full depth. The `placed[row] = -1` undos let each row try its next column from a clean slate.
+The trace illustrates how conflicts prune infeasible branches early: partial placements such as `[0, 2, ...]` terminate within two rows of the conflict without reaching full depth. Resetting `placed[row] = -1` restores clean state before trying subsequent columns.
 
 ## Complexity
 
-**Time.** $O(n!)$ placements worst case (each row has at most $n$ legal columns, pruning kills most):
+**Time.** Worst-case upper bound of $O(n!)$ placements, substantially reduced by early diagonal and column pruning:
 
 $$
 T(n) = O(n!) \quad \text{effectively far less}
 $$
 
-**Space.** The placed array plus output:
+**Space.** The `placed` array ($O(n)$) plus output board storage:
 
 $$
 S(n) = O(n \cdot n!)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **N-Queens II** (`src/main/kotlin/backtracking/NQueen_II.kt`) — *count* the solutions instead of listing: the same tree, no board formatting at the leaves.
-- **N-Queens Optimized** (`src/main/kotlin/backtracking/NQueenOptimized.kt`) — the `isSafe` scan replaced by **column/diagonal/anti-diagonal boolean arrays**: $O(1)$ per check instead of $O(n)$.
-- **Sudoku Solver** ([12.7](sudoku-solver.md)) — the same placement+prune skeleton with a 9x9 board and a validity check per digit.
-- **Interview follow-up:** "Why is one queen per row without loss of generality?" Two queens can never share a row (they'd attack). So *any* valid board has exactly one queen per row, and the search space is exactly the choice of column per row — $n^n$ down to a much smaller pruned tree. State this before coding; it's the reduction that makes the problem backtracking-shaped.
+- **N-Queens II** ([12.13](n-queens-ii.md)): Counts valid configurations without constructing output boards.
+- **N-Queens Optimized** ([`src/main/kotlin/backtracking/NQueenOptimized.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/backtracking/NQueenOptimized.kt)): Replaces the $O(n)$ `isSafe` scan with column, main-diagonal, and anti-diagonal occupancy sets for $O(1)$ conflict tests.
+- **Sudoku Solver** ([12.7](sudoku-solver.md)): Applies the same placement-and-pruning framework to a $9 \times 9$ grid with digit validity constraints.
+- **Follow-up question:** Why is placing one queen per row valid without loss of generality? Because no two queens may share a row, every valid $n$-queens configuration must place exactly one queen in each of the $n$ rows. Parameterizing recursion by row reduces the search space to choosing a valid column per row.

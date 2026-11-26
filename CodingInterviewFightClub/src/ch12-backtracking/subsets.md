@@ -16,30 +16,55 @@ Input:  nums = [1,2,3]
 Output: [[],[1],[2],[1,2],[3],[1,3],[2,3],[1,2,3]]   (all 8 subsets, any order)
 ```
 
-## Intuition — each element is a *decision*, and every decision sequence is a subset
+<figure>
+<img src="../figures/ch12_subsets.svg" alt="Subsets diagram"/>
+</figure>
 
-The power set has exactly $2^n$ members — one per "in or out" decision per element. Backtracking enumerates them by walking positions: at index `start`, the *current subset* either keeps `nums[i]` or not. The repo's version generates every subset as a *prefix* of the decision tree:
+## Intuition: Positional Include/Exclude Decisions
+
+A brute-force enumeration that generates all ordered sequences of length $0$ through $n$ and deduplicates them using a set performs $O(n!)$ work and spends most of its effort discarding equivalent reorderings such as `[1, 2]` and `[2, 1]`. Even an iterative bitmask loop over `0..(1 shl n) - 1` works for unconstrained power sets, yet it cannot prune infeasible branches early when subset problems add sum, cardinality, or duplicate constraints.
+
+The structural invariant that unlocks optimal backtracking is **canonical index monotonicity**: every subset of an $n$-element array corresponds to a unique strictly increasing sequence of indices $0 \le i_1 < i_2 < \dots < i_k < n$. Enforcing that each recursive step only considers indices strictly greater than the most recently chosen index guarantees that each of the $2^n$ subsets is visited along exactly one root-to-node path.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+In positional subset backtracking, *every* recursion node (not only leaves) represents a complete valid subset of cardinality between $0$ and $n$. Advancing the loop lower bound to `i + 1` enforces strictly increasing index order, preventing duplicate reorderings structurally without a hash set.
+
+</div>
 
 ```
 backtrack(start):
-    record the current subset (it's complete as-is)
+    record the current subset (complete at every node)
     for i in start..n-1:
         add nums[i]
-        backtrack(i + 1)      # all subsets that INCLUDE nums[i]
+        backtrack(i + 1)      # all subsets that include nums[i]
         remove nums[i]        # undo, then try including nums[i+1] instead
 ```
 
-**Why record at *every* node?** Every node of the recursion tree *is* a valid subset — the empty set at the root, then one element, then extensions. Recording at the node (not just the leaves) is what captures the "any length" nature of subsets. Contrast with permutations, where only the *leaves* (length n) are answers.
+For `nums = [1, 2, 3]`, the intermediate state transitions along the first six recursion frames show how the shared buffer `currentSubset` expands and contracts in lockstep with the `start` cursor:
 
-**Why `i + 1` and not `start + 1`?** The loop picks elements in increasing index order, so a subset is built by *appending*; `backtrack(i+1)` means "next choices come only after the chosen element." This is what guarantees each subset appears exactly once (no reorderings like `[2,1]` and `[1,2]`).
+| Step | Call Frame | Recorded Subset | Next Choice `i` | Buffer After Choose | Buffer After Undo |
+|------|------------|-----------------|-----------------|---------------------|-------------------|
+| 1 | `backtrack(0)` | `[]` | `i = 0` (`1`) | `[1]` | `[]` |
+| 2 | `backtrack(1)` | `[1]` | `i = 1` (`2`) | `[1, 2]` | `[1]` |
+| 3 | `backtrack(2)` | `[1, 2]` | `i = 2` (`3`) | `[1, 2, 3]` | `[1, 2]` |
+| 4 | `backtrack(3)` | `[1, 2, 3]` | loop empty | `[1, 2, 3]` | returns |
+| 5 | `backtrack(1)` | (already recorded) | `i = 2` (`3`) | `[1, 3]` | `[1]` |
+| 6 | `backtrack(0)` | (already recorded) | `i = 1` (`2`) | `[2]` | `[]` |
 
-**The undo is the whole algorithm:** `removeAt(last)` restores the shared `currentSubset` list for the next iteration. Forget the undo and every branch pollutes the next — the classic bug that turns correct-looking code into garbage.
+<div class="callout warn">
+<span class="label">Boundary trap</span>
 
-## Approach 1 — Iterative doubling
+Passing `start + 1` instead of `i + 1` to the recursive call breaks canonical monotonicity whenever `i > start`, allowing earlier elements to be re-selected and producing duplicate subsets such as `[2, 2]` and `[2, 3, 2]`. Likewise, omitting `removeAt(currentSubset.size - 1)` corrupts the shared mutable buffer for every subsequent sibling branch.
 
-Start with `[[]]`; for each element, append copies of every existing subset plus the element: $O(n \cdot 2^n)$, same as backtracking, arguably simpler. The backtracking version is the one that generalizes (to permutations, partitions, constrained subsets) — which is why interviews want it.
+</div>
 
-## Approach 2 — Positional backtracking (the repo's version, optimal)
+## Approach 1: Iterative Doubling
+
+An iterative alternative initializes the result with `[[]]` and, for each element in `nums`, appends a copy of every existing subset extended by that element. This approach achieves the same $O(n \cdot 2^n)$ complexity, whereas positional backtracking generalizes directly to constrained subset, combination, and partitioning problems.
+
+## Approach 2: Positional Backtracking (Optimal)
 
 ```kotlin
 class Subsets {
@@ -185,25 +210,24 @@ backtrack(0): record [].
 result: [[], [1], [1,2], [2]] ✓  (all 4 subsets)
 ```
 
-The `i + 1` rule is what keeps `[2,1]` out: after choosing `1`, the only further choices are indices *after* index 0 — so `2` can follow `1`, but `1` can never follow `2`. Each subset is built in increasing index order, exactly once.
+The `i + 1` index rule prevents `[2, 1]` from ever being generated: once `1` at index `0` is selected, only indices strictly greater than `0` remain eligible, so `2` can follow `1`, whereas `1` can never follow `2`. Every subset is constructed in strictly increasing index order exactly once.
 
 ## Complexity
 
-**Time.** $2^n$ subsets, each copied at record time ($O(n)$):
+**Time.** There are $2^n$ subsets, and copying each subset at record time takes up to $O(n)$ work:
 
 $$
 T(n) = O(n \cdot 2^n)
 $$
 
-**Space.** The result plus the recursion depth:
+**Space.** Accounting for the recursion stack ($O(n)$) and the stored power set:
 
 $$
 S(n) = O(n \cdot 2^n)
 $$
 
-## Variants & follow-ups
+## Variants and Follow-Ups
 
-- **Subsets II** (`src/main/kotlin/array/Combinatorics/Subsets_II.kt`) — with duplicates: sort, and skip a candidate `i` when it equals `nums[i-1]` and `i > start`. One extra line; the classic "dedupe by sorted pruning" move.
-- **Combinations** (`src/main/kotlin/array/Combinatorics/Combinations.kt`) — subsets of a fixed size `k`: the same template with a `size == k` guard at record time.
-- **Permutations** ([12.2](permutations.md)) — the ordering sibling: recording moves from every node to the leaves, and the "choose" becomes a swap.
-- **Interview follow-up:** "Why record at every node for subsets but only at leaves for permutations?" A subset is *any* prefix of the decision path (all lengths are answers); a permutation is only complete when every position is fixed. The shape of the output dictates where the record goes — saying that shows you see the template, not just the problem.
+This positional template serves as the foundation for several related combinatorial problems. **Subsets II** ([12.12](subsets-ii.md), [`src/main/kotlin/array/Combinatorics/Subsets_II.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/Combinatorics/Subsets_II.kt)) handles duplicate inputs by sorting `nums` and skipping any candidate `i` where `i > start` and `nums[i] == nums[i - 1]`. **Combinations** ([`src/main/kotlin/array/Combinatorics/Combinations.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/array/Combinatorics/Combinations.kt)) restricts the output to subsets of a fixed cardinality `k`, adding a `size == k` guard before recording. **Permutations** ([12.2](permutations.md)) shifts from unordered subsets to fixed-length orderings, moving the record step from every internal node to the leaves and replacing list append with an in-place swap.
+
+The contrast between recording at every node for subsets and recording only at leaves for permutations reflects the structural definition of the output: a subset may have any cardinality from $0$ to $n$ (so every prefix of the decision path is valid), whereas a permutation is complete only when all $n$ positions are fixed.

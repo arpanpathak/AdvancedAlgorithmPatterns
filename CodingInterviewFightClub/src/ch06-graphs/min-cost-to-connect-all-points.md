@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given `points[i] = [x, y]`, connect all points so the total **Manhattan distance** (`|x1 - x2| + |y1 - y2|`) of the connecting edges is minimized. Return the minimum cost.
+Given an array of planar coordinates `points[i] = [x, y]`, connect all points so that the total **Manhattan distance** (`|x1 - x2| + |y1 - y2|`) of the connecting edges is minimized. Return the minimum total cost.
 
-- Constraints: $1 \le n \le 1000$; coordinates in $[-10^6, 10^6]$.
+- Constraints: $1 \le n \le 1000$; coordinates lie in $[-10^6, 10^6]$.
 
 ## Examples
 
@@ -19,24 +19,58 @@ Input:  points = [[0,0],[1,1],[1,0],[-1,1]]
 Output: 4    (three edges of Manhattan length 1 each — the unit square minus one side)
 ```
 
-## Intuition — a spanning tree problem wearing a geometry costume
+<figure>
+<img src="../figures/ch06_min_cost_to_connect_all_points.svg" alt="Min Cost To Connect All Points diagram"/>
+</figure>
 
-"Connect all points with minimum total edge cost" is literally the definition of a **minimum spanning tree (MST)**. The Manhattan distance is just the edge weight formula. Two classic engines build an MST:
+## Intuition: Minimum Spanning Tree over a Geometric Metric
 
-- **Kruskal:** sort all edges by weight, add them one by one, *skipping any edge whose endpoints are already connected*. Needs Union-Find to answer "already connected?" in near-constant time.
-- **Prim:** grow one tree outward, always taking the cheapest edge touching it. No sorting needed.
+Connecting all $n$ points with minimum total Manhattan edge cost is the formal definition of a **minimum spanning tree (MST)** over the complete undirected graph $K_n$ whose edge weights are $w(i, j) = |x_i - x_j| + |y_i - y_j|$. Exhaustive search over all spanning trees fails immediately: by Cayley's formula, $K_n$ contains $n^{n-2}$ distinct spanning trees, which is astronomical even for $n = 20$. A local nearest-neighbor heuristic also fails because connecting each point to its closest neighbor can partition the plane into disconnected clusters with no edges bridging them.
 
-Kruskal's correctness rests on the **cut property**: the cheapest edge crossing any cut of the graph belongs to some MST. Greedily taking the global cheapest edge that doesn't create a cycle is the cut property applied cut-by-cut — each accepted edge merges two components, and it's the cheapest edge between them.
+Two classical greedy algorithms construct an exact MST in polynomial time:
 
-**The Union-Find engine** answers two questions: `find(x)` — "which component is x in?" (with *path compression*: while climbing, point nodes straight at the root) and `union(x, y)` — "merge the components" (with *union by rank*: hang the shorter tree under the taller). Together they make each operation essentially $O(\alpha(n))$ — the inverse Ackermann function, effectively constant.
+- **Kruskal's algorithm:** Sort all edges in non-decreasing order of weight and add them sequentially, skipping any edge whose endpoints already belong to the same connected component. A Union-Find (disjoint-set) structure answers connectivity queries in nearly constant amortized time.
+- **Prim's algorithm:** Grow a single tree outward from an arbitrary starting vertex, repeatedly selecting the minimum-weight edge connecting a tree vertex to a non-tree vertex without a global edge sort.
 
-**The dense-graph twist:** $n = 1000$ means $n(n-1)/2 \approx 5 \times 10^5$ edges. That's perfectly fine to generate explicitly and sort ($O(n^2 \log n)$) — but it's worth *saying* that on a complete graph Prim runs in $O(n^2)$ without a heap, which is why the repo ships both.
+<div class="callout keyidea">
+<span class="label">Key idea</span>
 
-## Approach 1 — Prim's on a dense graph
+Kruskal's algorithm relies on the **cut property** of minimum spanning trees: for any partition $(S, V \setminus S)$ of the vertex set into two non-empty subsets, a minimum-weight edge crossing the cut belongs to at least one MST. Scanning edges in non-decreasing weight order applies this invariant inductively. When an edge $(u, v)$ connecting two distinct components is inspected, every strictly lighter edge has already been considered, so $(u, v)$ is guaranteed to be a minimum-weight edge crossing the cut between the component of $u$ and the rest of the graph.
 
-Maintain `dist[]` of each point to the growing tree; repeat $n$ times "pick the closest unclaimed point, add its edge". $O(n^2)$ time, $O(n)$ space — no heap, no edge list. For a complete graph this *beats* Kruskal.
+</div>
 
-## Approach 2 — Kruskal + Union-Find (the repo's version)
+<div class="callout warn">
+<span class="label">Warning</span>
+
+On a complete graph of $n = 1000$ points, materializing all $\binom{n}{2} = 499{,}500$ edges consumes $O(n^2)$ memory and $O(n^2 \log n)$ sorting time. Stopping early once $n - 1$ edges have been accepted avoids scanning the remaining heavier edges, although sorting still dominates runtime. When memory is tight, dense Prim's algorithm computes the same MST in $O(n^2)$ time and $O(n)$ space without storing the edge list.
+
+</div>
+
+**The Union-Find structure** supports `find(x)` (using *path compression* to attach traversed nodes directly to the component root) and `union(x, y)` (using *union by rank* to attach the shallower tree under the deeper tree), achieving amortized $O(\alpha(n))$ time per operation, where $\alpha$ is the inverse Ackermann function.
+
+Tracing Kruskal's algorithm on the first example `points = [[0,0], [2,2], [3,10], [5,2], [7,0]]` (labeled `A` through `E`) shows how sorted edge inspection and cycle rejection build the MST:
+
+| Step | Candidate Edge (Weight) | Roots Equal? | Action | Connected Components | Cumulative Cost |
+| :--- | :--- | :---: | :--- | :--- | :---: |
+| 1 | `(B, D, 3)` | No | Accept (`union`) | `{B, D}, {A}, {C}, {E}` | 3 |
+| 2 | `(A, B, 4)` | No | Accept (`union`) | `{A, B, D}, {C}, {E}` | 7 |
+| 3 | `(D, E, 4)` | No | Accept (`union`) | `{A, B, D, E}, {C}` | 11 |
+| 4 | `(A, D, 7)` | Yes | Skip (cycle) | `{A, B, D, E}, {C}` | 11 |
+| 5 | `(A, E, 7)` | Yes | Skip (cycle) | `{A, B, D, E}, {C}` | 11 |
+| 6 | `(B, E, 7)` | Yes | Skip (cycle) | `{A, B, D, E}, {C}` | 11 |
+| 7 | `(B, C, 9)` | No | Accept (`union`) | `{A, B, C, D, E}` | 20 |
+
+<figure>
+<img src="../figures/ch06_min_cost_to_connect_all_points_trace.svg" alt="Min Cost to Connect All Points Kruskal MST Trace"/>
+</figure>
+
+Once 4 edges ($n - 1$) are accepted, all 5 vertices belong to a single connected component and the remaining edges (`(C, D, 10)`, `(A, C, 13)`, `(C, E, 14)`) cannot reduce the cost.
+
+## Approach 1: Prim's Algorithm on a Dense Graph
+
+Maintain an array `dist[]` storing the minimum distance from each vertex to the growing tree. Repeat $n$ times: select the unvisited vertex with the smallest `dist` value, add it to the tree, and relax distances to all remaining unvisited vertices. This achieves $O(n^2)$ time and $O(n)$ space without a priority queue or an explicit edge list, outperforming Kruskal's algorithm on complete graphs.
+
+## Approach 2: Kruskal's Algorithm with Union-Find
 
 ```kotlin
 class MinCostToConnectAllPointsKruskal {
@@ -318,25 +352,25 @@ Sorted: (B,D,3) (A,B,4) (D,E,4) (A,D,7) (A,E,7) (B,E,7) (B,C,9) (C,D,10) (A,C,13
 taken = 4 = n-1 -> cost = 3 + 4 + 4 + 9 = 20 ✓
 ```
 
-The accepted edges — `B-D`, `A-B`, `D-E`, `B-C` — are exactly the official example's edge set, and the two "skip" lines are the moment where a naive "take everything cheap" would have created a cycle. That's the whole point of the `find != find` check.
+The accepted edges (`B-D`, `A-B`, `D-E`, and `B-C`) match the example edge set. The skipped edges correspond to candidate pairs whose endpoints already belong to the same component, where adding the edge would introduce a cycle. The `find(u) != find(v)` predicate prevents cycle formation while preserving optimality.
 
 ## Complexity
 
-**Time.** Generating all edges is $O(n^2)$; sorting dominates; each union-find op is $\alpha(n)$:
+**Time.** Generating all edges requires $O(n^2)$ time, sorting dominates at $O(n^2 \log n)$, and each Union-Find operation takes amortized $O(\alpha(n))$ time:
 
 $$
 T(n) = O(n^2 \log n)
 $$
 
-**Space.** The edge list:
+**Space.** Storing the complete edge list requires:
 
 $$
 S(n) = O(n^2)
 $$
 
-## Variants & follow-ups
+## Variants & Follow-Ups
 
-- **Prim's variant** (`src/main/kotlin/tree/mst/`) — the repo ships both; on a *complete* graph Prim is $O(n^2)$ with $O(n)$ space, beating Kruskal's sort. Say this when asked "can we do better?"
-- **Union-Find alone** — the engine appears in dynamic-connectivity problems (`src/main/kotlin/graph/dynamic_connectivity/`, `src/main/kotlin/disjointset/`): Number of Provinces, redundant connection, number of islands via union.
-- **Minimum Cost To Reach Destination With Special Roads / short paths on point sets** — same "complete graph of points" trick with a different objective.
-- **Interview follow-up:** "Why does skipping same-component edges keep the result minimal?" Because any edge within a component would complete a cycle, and removing it (keeping the component's tree edges) never increases cost — so optimal solutions never need it. The cut property guarantees the *cheapest* cross-component edge is always safe to take, which is exactly what the sorted scan does.
+- **Prim's algorithm variant** ([`src/main/kotlin/tree/mst/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/tree/mst/)): On a complete graph, Prim's algorithm runs in $O(n^2)$ time and $O(n)$ space, avoiding the $O(n^2 \log n)$ edge sort required by Kruskal's algorithm.
+- **Union-Find applications:** The disjoint-set structure applies directly to dynamic connectivity problems ([`src/main/kotlin/graph/dynamic_connectivity/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/graph/dynamic_connectivity/), [`src/main/kotlin/disjointset/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/disjointset/)), including Number of Provinces, Redundant Connection, and dynamic island counting.
+- **Shortest paths on point sets:** Problems such as Minimum Cost To Reach Destination With Special Roads use the same implicit complete graph over planar coordinates under a shortest-path objective.
+- **Correctness question:** *Why does skipping edges within the same component preserve optimality?* Any edge joining two vertices in the same connected component completes a cycle, and removing it does not disconnect the graph or increase total cost. By the cut property, the minimum-weight edge crossing between two distinct components is always safe to include, which is the exact invariant maintained by scanning edges in sorted order.

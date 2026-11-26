@@ -1,13 +1,13 @@
 # 11.16 Best Time To Buy And Sell Stock
 
-> **Source**: [`src/main/kotlin/stock_market/dp/BestTimeToBuyAndSellStock.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stock_market/dp/BestTimeToBuyAndSellStock.kt)
-> **Pattern**: running minimum + best delta · **Core page**
+> **Source:** [`src/main/kotlin/stock_market/dp/BestTimeToBuyAndSellStock.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/stock_market/dp/BestTimeToBuyAndSellStock.kt)
+> **Pattern:** running minimum + best delta · **Core page**
 
 ## The Problem
 
-One buy, one sell (later day). Max profit, or 0.
+Given an array `prices` where `prices[i]` is the stock price on day `i`, compute the maximum profit achievable from at most one buy and one subsequent sell. Return `0` if no profitable transaction exists.
 
-- Constraints: n ≤ 10⁵.
+- Constraints: $n \le 10^5$.
 
 ## Examples
 
@@ -16,9 +16,45 @@ Input:  prices = [7,1,5,3,6,4]   -> Output: 5   (buy 1, sell 6)
 Input:  prices = [7,6,4,3,1]     -> Output: 0
 ```
 
-## Intuition — the best sell day's profit is today minus the *cheapest so far*
+<figure>
+<img src="../figures/ch11_best_time_to_buy_and_sell_stock.svg" alt="Best Time To Buy And Sell Stock diagram"/>
+</figure>
 
-Walking left to right, track the minimum seen; today's potential profit is `prices[i] - minSoFar`. The answer is the max over all days:
+## Intuition: today's best profit equals today's price minus the running minimum
+
+An exhaustive baseline evaluates every ordered pair $(b, s)$ with $0 \le b < s < n$ and returns $\max(\text{prices}[s] - \text{prices}[b])$. Because there are $\binom{n}{2}$ such pairs, this scan requires $O(n^2)$ time and repeatedly recomputes the lowest preceding buy price for each candidate sell day, which is infeasible for $n \le 10^5$.
+
+Factoring the double maximization by fixing the sell day $s$ exposes the structural invariant:
+
+$$
+\max_{0 \le b < s < n} \bigl(\text{prices}[s] - \text{prices}[b]\bigr) = \max_{1 \le s < n} \Bigl(\text{prices}[s] - \min_{0 \le b < s} \text{prices}[b]\Bigr)
+$$
+
+Because the inner minimum depends exclusively on the prefix $[0, s - 1]$, maintaining a single running minimum `minElement` collapses the inner scan to $O(1)$ work per day. Scanning left to right, the algorithm evaluates day `i` as a sell day against `minElement`, updates `maxProfit`, and then folds `prices[i]` into `minElement`.
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+For any fixed sell day $s$, the optimal buy day is uniquely dominated by the prefix minimum $\min_{0 \le b < s} \text{prices}[b]$. Maintaining this running-minimum invariant across a single left-to-right sweep guarantees that every valid $(b, s)$ pair is dominated in $O(n)$ time and $O(1)$ space.
+
+</div>
+
+The state-progression table below traces `prices = [7, 1, 5, 3, 6, 4]` with initial state `minElement = 7` and `maxProfit = 0`:
+
+| Day `i` | `prices[i]` | `minElement` (before) | `prices[i] - minElement` | `maxProfit` | `minElement` (after) |
+| --- | --- | --- | --- | --- | --- |
+| 1 | 1 | 7 | -6 | 0 | 1 |
+| 2 | 5 | 1 | 4 | 4 | 1 |
+| 3 | 3 | 1 | 2 | 4 | 1 |
+| 4 | 6 | 1 | 5 | 5 | 1 |
+| 5 | 4 | 1 | 3 | 5 | 1 |
+
+<div class="callout warn">
+<span class="label">Watch out</span>
+
+Initializing `minElement` to `0` instead of `prices[0]` (or $+\infty$) introduces a phantom buy price of `0` that inflates the computed profit whenever all stock prices are positive. Likewise, indexing `prices[0]` without an empty-array guard causes an out-of-bounds failure on empty input. Computing `prices[i] - minElement` before updating `minElement` strictly enforces $b < s$; updating `minElement` first remains safe only because `maxProfit` is floored at `0`, masking zero-profit same-day trades.
+
+</div>
 
 ```kotlin
 var (maxProfit, minElement) = (0 to prices[0])
@@ -30,13 +66,13 @@ for (i in 1..prices.lastIndex) {
 return maxProfit
 ```
 
-**Why one pass?** The buy must precede the sell — the running minimum is the best *eligible* buy for every future sell. The [11.8](best-time-to-buy-and-sell-stock-ii.md) greedy's ancestor: one transaction instead of unlimited.
+**Why one pass suffices:** Because the buy day must strictly precede the sell day, the running minimum over days `0..i-1` is the best eligible buy price for day `i`. This single-transaction formulation is the direct predecessor of the unlimited-transaction greedy algorithm in [11.8](best-time-to-buy-and-sell-stock-ii.md).
 
-## Approach 1 — Brute force all pairs (O(n²))
+## Approach 1: Brute force over all pairs ($O(n^2)$)
 
-Check every (buy, sell): correct, slow.
+Evaluating every `(buy, sell)` pair with `buy < sell` is exact but quadratic in $n$.
 
-## Approach 2 — Running minimum (the repo's version, optimal)
+## Approach 2: Running minimum (repository version, optimal)
 
 ```kotlin
 class BestTimeToBuyAndSellStock {
@@ -132,7 +168,7 @@ impl Solution {
 }
 ```
 
-## Reading the code — what's actually happening
+## Reading the code: invariant analysis
 
 ```kotlin
 var (maxProfit, minElement) = (0 to prices[0])
@@ -143,13 +179,13 @@ for (i in 1..prices.lastIndex) {
 return maxProfit
 ```
 
-The constraint that makes this easy is **the buy must come before the sell**. As we walk the days left to right, every price we pass is a potential *sell* day — and the best possible buy for that sell day is simply the cheapest price we've already seen. So two running values are all the memory we need:
+The ordering constraint that the buy must precede the sell permits a constant-space invariant. Walking left to right, each day `i` is evaluated as a candidate *sell* day paired with the lowest price observed on earlier days. Two scalar variables capture the entire state:
 
-- **`minElement` is the best buy so far.** Updated with `minOf(minElement, prices[i])`, it always holds the lowest price among days `0..i`. The order of the two updates matters: we compute the profit *first*, because selling on day `i` can only use buys from days `< i` — including `prices[i]` itself as a buy would create a zero-profit "same-day" transaction that can never beat the max anyway.
-- **`maxProfit = maxOf(maxProfit, prices[i] - minElement)` scores today as a sell day.** `prices[i] - minElement` is "if I sell today, buying at the cheapest earlier day, what do I make?" The running max keeps the best of all sell days. If today's price is below the min (a new low), the delta is negative and `maxOf` keeps the old profit — which is also why `maxProfit` starts at 0: the problem allows *not* trading (profit 0) rather than a loss.
-- **The single pass is complete because every (buy, sell) pair is covered.** Any optimal pair (buy at `b`, sell at `s`) is considered implicitly: on day `s`, `minElement` is at most `prices[b]` (it's the *minimum* over days `≤ s`), so the computed delta is at least `prices[s] - prices[b]`. The answer is never worse than the true optimum.
+- **`minElement` tracks the lowest eligible buy price.** Updated via `minOf(minElement, prices[i])`, it holds the minimum price across days `0..i`. Computing `prices[i] - minElement` before updating `minElement` restricts the buy to days strictly before `i` (updating `minElement` first produces a zero-profit same-day delta whenever `prices[i]` sets a new low, which never exceeds `maxProfit >= 0`).
+- **`maxProfit = maxOf(maxProfit, prices[i] - minElement)` scores day `i` as a sell day.** If `prices[i]` falls below `minElement`, the delta is negative and `maxOf` retains the prior maximum. Initializing `maxProfit` to `0` encodes the option to abstain from trading rather than incur a loss.
+- **Every valid `(buy, sell)` pair is dominated.** For any optimal pair `(b, s)` with `b < s`, at iteration `s` the variable `minElement` satisfies `minElement <= prices[b]`. Consequently, `prices[s] - minElement >= prices[s] - prices[b]`, guaranteeing that the single pass achieves the global optimum.
 
-Trace `[7,1,5,3,6,4]`: day 1 → min 1; day 2 → profit `5-1 = 4`; day 4 → profit `6-1 = 5` (the max); day 5 → `4-1 = 3` (no improvement). Answer 5 ✓.
+Trace on `[7,1,5,3,6,4]`: day 1 updates the minimum to `1`; day 2 yields profit `5 - 1 = 4`; day 4 yields profit `6 - 1 = 5` (maximum); day 5 yields `4 - 1 = 3` (no improvement). The result is `5`.
 
 ## Dry run
 
@@ -167,13 +203,13 @@ Output: 5 ✓  (buy at 1, sell at 6)
 
 ## Complexity
 
-**Time.** One pass:
+**Time.** One linear pass:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two scalars:
+**Space.** Two scalar variables:
 
 $$
 S(n) = O(1)
@@ -181,7 +217,7 @@ $$
 
 ## Variants & follow-ups
 
-- **Best Time II** ([11.8](best-time-to-buy-and-sell-stock-ii.md)) — unlimited trades (sum the up-deltas).
-- **Best Time III** ([11.17](best-time-to-buy-and-sell-stock-iii.md)) — two transactions (partition + this page).
-- **With Cooldown** ([11.18](best-time-to-buy-and-sell-stock-with-cooldown.md)) / **With Fee** ([11.19](best-time-to-buy-and-sell-stock-with-transaction-fee.md)) — the state-machine family.
-- **Interview follow-up:** "Why is the running minimum sufficient?" Any sell day's optimal buy is the minimum of all *previous* days — tracking it captures every day's best in one pass; the max over those is the global optimum.
+- **Best Time II** ([11.8](best-time-to-buy-and-sell-stock-ii.md)): unlimited transactions, solved by summing all positive day-over-day differences.
+- **Best Time III** ([11.17](best-time-to-buy-and-sell-stock-iii.md)): at most two transactions, solved by prefix/suffix partitioning using this single-transaction primitive.
+- **With Cooldown** ([11.18](best-time-to-buy-and-sell-stock-with-cooldown.md)) and **With Transaction Fee** ([11.19](best-time-to-buy-and-sell-stock-with-transaction-fee.md)): state-machine generalizations.
+- **Interview follow-up:** "Why is the running minimum sufficient?" For any fixed sell day, the optimal buy day is the minimum price among all preceding days. Tracking that prefix minimum captures every day's optimal trade in one pass, and taking the maximum over all sell days yields the global optimum.
