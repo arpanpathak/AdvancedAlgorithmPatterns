@@ -33,16 +33,29 @@ Explanation: |1−9| = 8 vs |10−9| = 1 → the single 10 is closest.
 
 ## Intuition: Binary Search Over the Window Start Index
 
-Although a bounded max-heap or custom sort solves the problem cleanly (Approach 2 below), the sorted input induces a stronger structural property: **the optimal set of `k` elements always forms a contiguous subarray of length `k`.**
+Plot the sorted array `[1, 2, 3, 4, 5]` on a number line and mark the target `x = 3`. The `k = 4` elements closest to `3` can never have a gap in the middle. If a subset picks `1` and `4` while skipping `2`, the skipped value `2` sits strictly closer to `3` than `1` does, so swapping `1` out for `2` always produces a closer group. Because the array is sorted, the answer is always a **contiguous window of `k` elements** starting at some index `left` between `0` and `n - k`.
 
-To establish this contiguity property, consider any three sorted values $a \le b \le c$ and any target $x$. Because distance $|v - x|$ is a convex function of $v$, it follows that $|b - x| \le \max(|a - x|, |c - x|)$. If a candidate $k$-element subset contained an outer element while omitting an interior element $b$, replacing the farther outer element with $b$ would either reduce the distance or break a tie in favor of the smaller value. Consequently, the optimal subset contains no gaps.
+Now compare two neighboring windows of size `k`:
+- Window A starts at `mid`: `arr[mid .. mid + k - 1]`
+- Window B shifts one step right: `arr[mid + 1 .. mid + k]`
 
-The task therefore reduces to locating the leftmost starting index `s` in $[0, n - k]$ of the optimal contiguous window $W_s = \text{arr}[s \dots s + k - 1]$. Shifting a window right by one position removes `arr[s]` and introduces `arr[s + k]`. Because `arr` is sorted, comparing the signed quantities $x - \text{arr}[s]$ and $\text{arr}[s + k] - x$ determines whether shifting right improves the window:
+Both windows share the exact same `k - 1` middle elements. The only difference is dropping the left edge `arr[mid]` and adding the new right edge `arr[mid + k]`.
 
-- If $x - \text{arr}[s] > \text{arr}[s + k] - x$, then `arr[s + k]` is strictly closer to `x` than `arr[s]` (or both lie on the same side of `x` with `arr[s + k]` closer), so the optimal start must lie strictly to the right of `s` (`left = mid + 1`).
-- Otherwise, `arr[s]` is at least as close to `x` as `arr[s + k]` (with equality favoring the smaller left element `arr[s]`), so the optimal start lies at `s` or to its left (`right = mid`).
+<figure>
+<img src="../figures/ch01_find_k_closest_elements_trace.svg" alt="Comparing adjacent windows for Find K Closest Elements"/>
+</figure>
 
-This predicate is monotone in `s`, allowing standard binary search to converge on the optimal start index in $O(\log(n - k))$ constant-time comparisons, improving substantially over the $O(n \log k)$ heap and $O(n \log n)$ sorting approaches.
+To decide whether shifting right improves the window, compare how far `x` sits from those two edges using signed distances `x - arr[mid]` and `arr[mid + k] - x`:
+
+- If `x - arr[mid] > arr[mid + k] - x`, the new right element `arr[mid + k]` is strictly closer to `x` than the old left element `arr[mid]`. Shifting right helps, so every start index at or before `mid` can be discarded (`left = mid + 1`).
+- Otherwise, `arr[mid]` is closer to `x` (or tied, and the tie-breaker prefers the smaller left value `arr[mid]`). Shifting right does not help, so the optimal start lies at `mid` or to its left (`right = mid`).
+
+<div class="callout keyidea">
+<span class="label">Key idea</span>
+
+Using signed subtraction `x - arr[mid] > arr[mid + k] - x` instead of `abs(...)` handles duplicate values cleanly: when `arr[mid] == arr[mid + k]`, both sides can lie to the left or right of `x`, and signed comparison still points in the exact direction of `x`.
+
+</div>
 
 ## Approach 1: Binary Search on the Window Start (Optimal)
 

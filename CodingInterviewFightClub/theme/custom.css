@@ -9,46 +9,55 @@
    themes (coal, navy, ayu) redefine them below.
    ============================================================ */
 
-:root {
+:root,
+html.light {
   --content-max-width: 840px;
   --code-font-size: 0.86em;
 
-  --ink: #1d1d1f;
-  --ink-soft: #3a3a3c;
-  --muted: #5f6368;
-  --accent: #0066cc;
-  --accent-ink: #004f9e;
-  --paper: #ffffff;
-  --wash: #f5f5f7;
-  --hairline: #d2d2d7;
-  --code-bg: #f7f7fa;
-  --sidebar-surface: #f5f5f7;
+  --bg: #FAF9F6;
+  --fg: #1E293B;
+  --sidebar-bg: #F3F4F6;
+  --sidebar-fg: #334155;
+  --sidebar-active: #1D4ED8;
+  --links: #1D4ED8;
+  --inline-code-color: #0F766E;
 
-  --key: #f8fafc;
-  --key-line: #e2e8f0;
-  --key-ink: #1d4ed8;
-  --note: #f8fafc;
-  --note-line: #e2e8f0;
-  --note-ink: #475569;
-  --exp: #f8fafc;
-  --exp-line: #e2e8f0;
-  --exp-ink: #0f766e;
-  --warn: #fffbf5;
-  --warn-line: #eadbc8;
-  --warn-ink: #b45309;
-  --sum: #f8fafc;
-  --sum-line: #e2e8f0;
-  --sum-ink: #4338ca;
+  --ink: #1E293B;
+  --ink-soft: #334155;
+  --muted: #475569;
+  --accent: #1D4ED8;
+  --accent-ink: #1E40AF;
+  --paper: #FAF9F6;
+  --wash: #F1F5F9;
+  --hairline: #CBD5E1;
+  --code-bg: #F1F5F9;
+  --sidebar-surface: #F3F4F6;
+
+  --key: #EFF6FF;
+  --key-line: #BFDBFE;
+  --key-ink: #1D4ED8;
+  --note: #F8FAFC;
+  --note-line: #CBD5E1;
+  --note-ink: #334155;
+  --exp: #F0FDFA;
+  --exp-line: #99F6E4;
+  --exp-ink: #0F766E;
+  --warn: #FFFBEB;
+  --warn-line: #FDE68A;
+  --warn-ink: #B45309;
+  --sum: #F5F3FF;
+  --sum-line: #DDD6FE;
+  --sum-ink: #4338CA;
 
   /* Material Design 3 Tonal Table tokens (calm, neutral elevation) */
-  --m3-surface: #ffffff;
-  --m3-table-head-bg: #f1f5f9;
-  --m3-table-head-ink: #0f172a;
-  --m3-table-row-alt: #f8fafc;
-  --m3-hairline: #e2e8f0;
-  --table-border-color: #e2e8f0;
-  --table-header-bg: #f1f5f9;
-  --table-alternate-bg: #f8fafc;
+  --m3-surface: #FFFFFF;
+  --m3-table-head-bg: #E2E8F0;
+  --m3-table-head-ink: #0F172A;
+  --m3-table-row-alt: #F8FAFC;
+  --m3-hairline: #CBD5E1;
+  --table-border-color: #CBD5E1;
+  --table-header-bg: #E2E8F0;
+  --table-alternate-bg: #F8FAFC;
 }
 
 /* 1. Night Owl (navy — rich deep midnight blue #011627) */
