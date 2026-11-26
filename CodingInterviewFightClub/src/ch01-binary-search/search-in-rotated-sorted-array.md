@@ -233,6 +233,10 @@ impl Solution {
 
 ## Dry Run
 
+
+<figure>
+<img src="../figures/ch01_search_in_rotated_sorted_array_trace.svg" alt="Search in Rotated Sorted Array sorted-half elimination trace"/>
+</figure>
 **Input:** `nums = [4, 5, 6, 7, 0, 1, 2]`, `target = 0`
 
 ```

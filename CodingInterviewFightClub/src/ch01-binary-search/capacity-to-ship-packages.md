@@ -288,6 +288,10 @@ impl Solution {
 
 ## Dry Run
 
+
+<figure>
+<img src="../figures/ch01_capacity_to_ship_packages_trace.svg" alt="Capacity to Ship Packages day-by-day cargo packing trace"/>
+</figure>
 **Input:** `weights = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]`, `days = 5`. The initial capacity search interval is $[10, 55]$:
 
 ```

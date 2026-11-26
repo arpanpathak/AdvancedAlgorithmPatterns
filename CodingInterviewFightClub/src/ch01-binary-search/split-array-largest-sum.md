@@ -226,6 +226,10 @@ impl Solution {
 
 ## Dry Run
 
+
+<figure>
+<img src="../figures/ch01_split_array_largest_sum_trace.svg" alt="Split Array Largest Sum greedy partition trace"/>
+</figure>
 **Input:** `nums = [7,2,5,10,8]`, `k = 2`.
 
 ```

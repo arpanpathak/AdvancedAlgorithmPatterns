@@ -279,6 +279,10 @@ impl Solution {
 
 ## Dry run
 
+
+<figure>
+<img src="../figures/ch01_koko_eating_bananas_trace.svg" alt="Koko Eating Bananas interval bisection trace"/>
+</figure>
 **Input:** `piles = [3, 6, 7, 11]`, `h = 8`. Candidate space $[1, 11]$:
 
 ```
