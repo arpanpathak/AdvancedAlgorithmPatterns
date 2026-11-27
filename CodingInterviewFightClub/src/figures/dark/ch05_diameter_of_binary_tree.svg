@@ -108,9 +108,9 @@
   <rect class="c-purple" x="430" y="110" width="342" height="196" rx="10" />
   <text class="monob t-purple" x="448" y="138">Post-Order Contract at Node u</text>
   <text class="mono" x="448" y="168">1. Base case: height(None) = -1</text>
-  <text class="mono" x="448" y="194">2. L = height(u.left), R = height(u.right)</text>
+  <text class="mono" x="448" y="194" font-size="12.2">2. L = height(u.left), R = height(u.right)</text>
   <text class="monob t-teal" x="448" y="220">3. best = max(best, L + R + 2)</text>
   <text class="mono" x="448" y="246">4. Return 1 + max(L, R) to parent</text>
   <text class="mono muted" x="448" y="280">Optimal path: 4 -&gt; 2 -&gt; 1 -&gt; 3 (3 edges)</text>
-  <text class="mono muted" x="28" y="366" font-size="12.5">Time: O(n) single post-order traversal  |  Space: O(h) recursion stack  |  Arena &amp; LeetCode Rust tabs</text>
+  <text class="mono muted" x="28" y="366" font-size="12.1">Time: O(n) single post-order traversal  |  Space: O(h) recursion stack  |  Arena &amp; LeetCode Rust tabs</text>
 </svg>

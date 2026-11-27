@@ -77,65 +77,65 @@
   </style>
   <defs>
     <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
-      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0"/>
-      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
     </filter>
   </defs>
-  <rect class="frame" x="1" y="1" width="798" height="418" rx="12"/>
+  <rect class="frame" x="1" y="1" width="798" height="418" rx="12" />
   <text class="title" x="28" y="34">Thread-Safe Sharded LRU Cache: Lock-Striped Request Routing</text>
   <text class="sub" x="28" y="54">Parallel execution across disjoint shards versus same-shard serialization (shardCount = 4)</text>
-  <line class="hair" x1="28" y1="66" x2="772" y2="66"/>
-  <rect class="c-blue" x="28" y="84" width="168" height="62" rx="8"/>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <rect class="c-blue" x="28" y="84" width="168" height="62" rx="8" />
   <text class="monob" x="112" y="106" text-anchor="middle">Thread T1</text>
-  <text class="mono" x="112" y="124" text-anchor="middle">get(&quot;a&quot;)</text>
+  <text class="mono" x="112" y="124" text-anchor="middle">get("a")</text>
   <text class="small muted" x="112" y="140" text-anchor="middle">h &amp; 3 = 0</text>
-  <rect class="c-green" x="220" y="84" width="168" height="62" rx="8"/>
+  <rect class="c-green" x="220" y="84" width="168" height="62" rx="8" />
   <text class="monob" x="304" y="106" text-anchor="middle">Thread T2</text>
-  <text class="mono" x="304" y="124" text-anchor="middle">put(&quot;b&quot;, 2)</text>
+  <text class="mono" x="304" y="124" text-anchor="middle">put("b", 2)</text>
   <text class="small muted" x="304" y="140" text-anchor="middle">h &amp; 3 = 2</text>
-  <rect class="c-amber" x="412" y="84" width="168" height="62" rx="8"/>
+  <rect class="c-amber" x="412" y="84" width="168" height="62" rx="8" />
   <text class="monob" x="496" y="106" text-anchor="middle">Thread T3</text>
-  <text class="mono" x="496" y="124" text-anchor="middle">put(&quot;e&quot;, 5)</text>
+  <text class="mono" x="496" y="124" text-anchor="middle">put("e", 5)</text>
   <text class="small muted" x="496" y="140" text-anchor="middle">h &amp; 3 = 0</text>
-  <rect class="c-purple" x="604" y="84" width="168" height="62" rx="8"/>
+  <rect class="c-purple" x="604" y="84" width="168" height="62" rx="8" />
   <text class="monob" x="688" y="106" text-anchor="middle">Thread T4</text>
-  <text class="mono" x="688" y="124" text-anchor="middle">get(&quot;d&quot;)</text>
+  <text class="mono" x="688" y="124" text-anchor="middle">get("d")</text>
   <text class="small muted" x="688" y="140" text-anchor="middle">h &amp; 3 = 3</text>
-  <rect class="c-gray" x="28" y="176" width="744" height="34" rx="7"/>
+  <rect class="c-gray" x="28" y="176" width="744" height="34" rx="7" />
   <text class="monob" x="400" y="198" text-anchor="middle">shardIndex = (h ^ (h &gt;&gt;&gt; 16)) &amp; (shardCount - 1)   [power-of-two bitmask]</text>
-  <line x1="112.0" y1="146.0" x2="112.0" y2="169.5" class="w-wire" stroke-width="1.8"/>
-  <polygon points="112.0,176.0 108.4,167.5 112.0,169.9 115.6,167.5" class="a-wire"/>
-  <line x1="304.0" y1="146.0" x2="304.0" y2="169.5" class="w-wire" stroke-width="1.8"/>
-  <polygon points="304.0,176.0 300.4,167.5 304.0,169.9 307.6,167.5" class="a-wire"/>
-  <line x1="496.0" y1="146.0" x2="496.0" y2="169.5" class="w-wire" stroke-width="1.8"/>
-  <polygon points="496.0,176.0 492.4,167.5 496.0,169.9 499.6,167.5" class="a-wire"/>
-  <line x1="688.0" y1="146.0" x2="688.0" y2="169.5" class="w-wire" stroke-width="1.8"/>
-  <polygon points="688.0,176.0 684.4,167.5 688.0,169.9 691.6,167.5" class="a-wire"/>
-  <rect class="c-amber" x="28" y="242" width="168" height="86" rx="8"/>
+  <line x1="112.0" y1="146.0" x2="112.0" y2="169.5" class="w-wire" stroke-width="1.8" />
+  <polygon points="112.0,176.0 108.4,167.5 112.0,169.9 115.6,167.5" class="a-wire" />
+  <line x1="304.0" y1="146.0" x2="304.0" y2="169.5" class="w-wire" stroke-width="1.8" />
+  <polygon points="304.0,176.0 300.4,167.5 304.0,169.9 307.6,167.5" class="a-wire" />
+  <line x1="496.0" y1="146.0" x2="496.0" y2="169.5" class="w-wire" stroke-width="1.8" />
+  <polygon points="496.0,176.0 492.4,167.5 496.0,169.9 499.6,167.5" class="a-wire" />
+  <line x1="688.0" y1="146.0" x2="688.0" y2="169.5" class="w-wire" stroke-width="1.8" />
+  <polygon points="688.0,176.0 684.4,167.5 688.0,169.9 691.6,167.5" class="a-wire" />
+  <rect class="c-amber" x="28" y="242" width="168" height="86" rx="8" />
   <text class="monob" x="112" y="266" text-anchor="middle">Shard 0</text>
   <text class="small" x="112" y="288" text-anchor="middle">Lock 0: CONTENDED</text>
-  <text class="small muted" x="112" y="310" text-anchor="middle">T1 then T3 serialize</text>
-  <rect class="c-gray" x="220" y="242" width="168" height="86" rx="8"/>
+  <text class="small muted" x="112" y="310" text-anchor="middle" font-size="12.6">T1 then T3 serialize</text>
+  <rect class="c-gray" x="220" y="242" width="168" height="86" rx="8" />
   <text class="monob" x="304" y="266" text-anchor="middle">Shard 1</text>
   <text class="small" x="304" y="288" text-anchor="middle">Lock 1: IDLE</text>
   <text class="small muted" x="304" y="310" text-anchor="middle">capacity = cap / 4</text>
-  <rect class="c-green" x="412" y="242" width="168" height="86" rx="8"/>
+  <rect class="c-green" x="412" y="242" width="168" height="86" rx="8" />
   <text class="monob" x="496" y="266" text-anchor="middle">Shard 2</text>
   <text class="small" x="496" y="288" text-anchor="middle">Lock 2: PARALLEL</text>
   <text class="small muted" x="496" y="310" text-anchor="middle">T2 runs unblocked</text>
-  <rect class="c-purple" x="604" y="242" width="168" height="86" rx="8"/>
+  <rect class="c-purple" x="604" y="242" width="168" height="86" rx="8" />
   <text class="monob" x="688" y="266" text-anchor="middle">Shard 3</text>
   <text class="small" x="688" y="288" text-anchor="middle">Lock 3: PARALLEL</text>
   <text class="small muted" x="688" y="310" text-anchor="middle">T4 runs unblocked</text>
-  <line x1="112.0" y1="210.0" x2="112.0" y2="235.5" class="w-amber" stroke-width="1.8"/>
-  <polygon points="112.0,242.0 108.4,233.5 112.0,235.9 115.6,233.5" class="a-amber"/>
-  <line x1="304.0" y1="210.0" x2="489.6" y2="240.9" class="w-green" stroke-width="1.8"/>
-  <polygon points="496.0,242.0 487.0,244.1 490.0,241.0 488.2,237.1" class="a-green"/>
-  <line x1="496.0" y1="210.0" x2="138.5" y2="241.4" class="w-amber" stroke-width="1.8" stroke-dasharray="5 4"/>
-  <polygon points="132.0,242.0 140.2,237.7 138.1,241.5 140.8,244.8" class="a-amber"/>
-  <line x1="688.0" y1="210.0" x2="688.0" y2="235.5" class="w-purple" stroke-width="1.8"/>
-  <polygon points="688.0,242.0 684.4,233.5 688.0,235.9 691.6,233.5" class="a-purple"/>
-  <rect class="c-blue" x="28" y="348" width="744" height="54" rx="10"/>
-  <text class="monob t-blue" x="44" y="370">Throughput vs Global Exactness: Distinct shards execute in parallel with zero lock contention.</text>
-  <text class="small" x="44" y="390">Each shard maintains exact local LRU order; eviction across shards approximates global LRU.</text>
+  <line x1="112.0" y1="210.0" x2="112.0" y2="235.5" class="w-amber" stroke-width="1.8" />
+  <polygon points="112.0,242.0 108.4,233.5 112.0,235.9 115.6,233.5" class="a-amber" />
+  <line x1="304.0" y1="210.0" x2="489.6" y2="240.9" class="w-green" stroke-width="1.8" />
+  <polygon points="496.0,242.0 487.0,244.1 490.0,241.0 488.2,237.1" class="a-green" />
+  <line x1="496.0" y1="210.0" x2="138.5" y2="241.4" class="w-amber" stroke-width="1.8" stroke-dasharray="5 4" />
+  <polygon points="132.0,242.0 140.2,237.7 138.1,241.5 140.8,244.8" class="a-amber" />
+  <line x1="688.0" y1="210.0" x2="688.0" y2="235.5" class="w-purple" stroke-width="1.8" />
+  <polygon points="688.0,242.0 684.4,233.5 688.0,235.9 691.6,233.5" class="a-purple" />
+  <rect class="c-blue" x="28" y="348" width="744" height="54" rx="10" />
+  <text class="monob t-blue" x="44.0" y="370" font-size="12.4">Throughput vs Global Exactness: Distinct shards execute in parallel with zero lock contention.</text>
+  <text class="small" x="44" y="390" font-size="12.8">Each shard maintains exact local LRU order; eviction across shards approximates global LRU.</text>
 </svg>

@@ -77,53 +77,53 @@
   </style>
   <defs>
     <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
-      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14"/>
-      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10" />
     </filter>
   </defs>
-  <rect class="frame" x="1" y="1" width="798" height="418" rx="12"/>
+  <rect class="frame" x="1" y="1" width="798" height="418" rx="12" />
   <text class="title" x="28" y="34">Minimum Refueling Stops: Deferred Max-Heap Frontier</text>
   <text class="sub" x="28" y="54">Bypassing stations into a max-heap and refueling retroactively only when reach stalls</text>
-  <line class="hair" x1="28" y1="66" x2="772" y2="66"/>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="92">1. Highway Stations and Reach Frontier (target = 100, startFuel = 10)</text>
-  <line class="hair" x1="56" y1="142" x2="744" y2="142"/>
-  <circle cx="56.0" cy="142" r="6" class="a-gray"/>
+  <line class="hair" x1="56" y1="142" x2="744" y2="142" />
+  <circle cx="56.0" cy="142" r="6" class="a-gray" />
   <text class="monob t-gray" x="56.0" y="126" text-anchor="middle">Start</text>
   <text class="small muted" x="56.0" y="162" text-anchor="middle">0</text>
-  <circle cx="118.5" cy="142" r="6" class="a-amber"/>
+  <circle cx="118.5" cy="142" r="6" class="a-amber" />
   <text class="monob t-amber" x="118.5" y="126" text-anchor="middle">+60</text>
   <text class="small muted" x="118.5" y="162" text-anchor="middle">10</text>
-  <circle cx="181.1" cy="142" r="6" class="a-blue"/>
+  <circle cx="181.1" cy="142" r="6" class="a-blue" />
   <text class="monob t-blue" x="181.1" y="126" text-anchor="middle">+30</text>
   <text class="small muted" x="181.1" y="162" text-anchor="middle">20</text>
-  <circle cx="243.6" cy="142" r="6" class="a-blue"/>
+  <circle cx="243.6" cy="142" r="6" class="a-blue" />
   <text class="monob t-blue" x="243.6" y="126" text-anchor="middle">+30</text>
   <text class="small muted" x="243.6" y="162" text-anchor="middle">30</text>
-  <circle cx="431.3" cy="142" r="6" class="a-green"/>
+  <circle cx="431.3" cy="142" r="6" class="a-green" />
   <text class="monob t-green" x="431.3" y="126" text-anchor="middle">+40</text>
   <text class="small muted" x="431.3" y="162" text-anchor="middle">60</text>
-  <circle cx="681.5" cy="142" r="6" class="a-purple"/>
+  <circle cx="681.5" cy="142" r="6" class="a-purple" />
   <text class="monob t-purple" x="681.5" y="126" text-anchor="middle">Target</text>
   <text class="small muted" x="681.5" y="162" text-anchor="middle">100</text>
   <text class="small muted" x="28" y="190">Reach</text>
-  <rect class="c-gray" x="56.0" y="176" width="62.5" height="22" rx="6"/>
+  <rect class="c-gray" x="56.0" y="176" width="62.5" height="22" rx="6" />
   <text class="small" x="128.5" y="191" text-anchor="start">Init: 10</text>
-  <rect class="c-amber" x="56.0" y="206" width="437.8" height="22" rx="6"/>
+  <rect class="c-amber" x="56.0" y="206" width="437.8" height="22" rx="6" />
   <text class="small" x="274.9" y="221" text-anchor="middle">After Stop 1 (pop 60): reach = 70</text>
-  <rect class="c-green" x="56.0" y="236" width="688.0" height="22" rx="6"/>
+  <rect class="c-green" x="56.0" y="236" width="688.0" height="22" rx="6" />
   <text class="small" x="400.0" y="251" text-anchor="middle">After Stop 2 (pop 40): reach = 110 &gt;= 100</text>
   <text class="monob t-purple" x="28" y="286">2. Retroactive Max-Heap State Transitions</text>
-  <rect class="c-amber" x="28" y="298" width="240" height="98" rx="8"/>
+  <rect class="c-amber" x="28" y="298" width="240" height="98" rx="8" />
   <text class="monob t-amber" x="40" y="320">Stage 0 (reach = 10)</text>
   <text class="small" x="40" y="342">Bypass (10, 60)</text>
   <text class="monob" x="40" y="364">Heap: [60]</text>
   <text class="small muted" x="40" y="384">Pop 60 -&gt; reach = 70</text>
-  <rect class="c-green" x="280" y="298" width="240" height="98" rx="8"/>
+  <rect class="c-green" x="280" y="298" width="240" height="98" rx="8" />
   <text class="monob t-green" x="292" y="320">Stage 1 (reach = 70)</text>
-  <text class="small" x="292" y="342">Bypass (20,30), (30,30), (60,40)</text>
+  <text class="small" x="292" y="342" font-size="11.2">Bypass (20,30), (30,30), (60,40)</text>
   <text class="monob" x="292" y="364">Heap: [40, 30, 30]</text>
   <text class="small muted" x="292" y="384">Pop 40 -&gt; reach = 110</text>
-  <rect class="c-blue" x="532" y="298" width="240" height="98" rx="8"/>
+  <rect class="c-blue" x="532" y="298" width="240" height="98" rx="8" />
   <text class="monob t-blue" x="544" y="320">Stage 2 (reach = 110)</text>
   <text class="small" x="544" y="342">reach &gt;= target (100)</text>
   <text class="monob" x="544" y="364">Heap: [30, 30]</text>

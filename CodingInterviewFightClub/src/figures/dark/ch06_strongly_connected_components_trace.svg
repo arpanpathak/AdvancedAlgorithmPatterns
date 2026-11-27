@@ -118,11 +118,11 @@
   <text class="monob" x="248" y="324" text-anchor="middle">2</text>
   <rect class="c-green" x="284" y="304" width="48" height="30" rx="6" />
   <text class="monob" x="308" y="324" text-anchor="middle">0</text>
-  <text class="small muted" x="308" y="352" text-anchor="middle">top (pop first)</text>
+  <text class="small muted" x="308" y="352" text-anchor="middle" font-size="9.0">top (pop first)</text>
   <text class="monob t-teal" x="390" y="92">2. Pass 2: DFS on Transpose G^T</text>
   <rect class="c-blue" x="390" y="114" width="166" height="134" rx="10" />
   <text class="monob t-blue" x="473" y="134" text-anchor="middle">SCC 1: {0, 1, 2}</text>
-  <text class="small muted" x="473" y="238" text-anchor="middle">sink in G^T (trapped)</text>
+  <text class="small muted" x="473" y="238" text-anchor="middle" font-size="11.8">sink in G^T (trapped)</text>
   <line x1="498.0" y1="168.0" x2="454.5" y2="168.0" class="w-blue" stroke-width="1.8" />
   <polygon points="448.0,168.0 456.5,164.4 454.1,168.0 456.5,171.6" class="a-blue" />
   <line x1="483.9" y1="200.3" x2="498.7" y2="184.5" class="w-blue" stroke-width="1.8" />
@@ -147,7 +147,7 @@
   <polygon points="670.0,176.0 678.5,172.4 676.1,176.0 678.5,179.6" class="a-teal" />
   <rect class="c-teal" x="390" y="266" width="382" height="96" rx="9" />
   <text class="monob t-teal" x="404" y="290">Why Reversing Edges Isolates SCCs</text>
-  <text class="small muted" x="404" y="314" font-size="10.2">1. Pop 0: DFS in G^T visits {0,1,2} (no outgoing cross-edges).</text>
-  <text class="small muted" x="404" y="334" font-size="11.7">2. Pop 3: edge 3-&gt;2 hits visited SCC 1, isolating {3}.</text>
-  <text class="small muted" x="404" y="354" font-size="11.7">3. Pop 4: edge 4-&gt;3 hits visited SCC 2, isolating {4}.</text>
+  <text class="small muted" x="404" y="314" font-size="9.4">1. Pop 0: DFS in G^T visits {0,1,2} (no outgoing cross-edges).</text>
+  <text class="small muted" x="404" y="334" font-size="10.8">2. Pop 3: edge 3-&gt;2 hits visited SCC 1, isolating {3}.</text>
+  <text class="small muted" x="404" y="354" font-size="10.8">3. Pop 4: edge 4-&gt;3 hits visited SCC 2, isolating {4}.</text>
 </svg>

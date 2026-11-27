@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="418" rx="12" />
   <text class="title" x="28" y="34">Implement Trie: Prefix Sharing and the isWord Terminator Invariant</text>
-  <text class="sub" x="28" y="54" font-size="12.7">Distinguishing exact word membership from prefix existence across insert("apple") and insert("app")</text>
+  <text class="sub" x="28" y="54" font-size="12.4">Distinguishing exact word membership from prefix existence across insert("apple") and insert("app")</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-amber" x="28" y="94">1. After insert("apple"): node "app" exists only as an intermediate prefix</text>
   <rect class="c-gray" x="34" y="108" width="92" height="46" rx="8" />
@@ -162,5 +162,5 @@
   <rect class="c-gray" x="406" y="300" width="360" height="32" rx="7" />
   <text class="mono" x="420" y="320">search("apple") -&gt; isWord == true</text>
   <rect class="c-gray" x="28" y="362" width="744" height="40" rx="8" />
-  <text class="mono muted" x="44" y="387" font-size="12.3">Operational contract: startsWith checks path existence; search additionally requires isWord == true.</text>
+  <text class="mono muted" x="44.0" y="387" font-size="11.6">Operational contract: startsWith checks path existence; search additionally requires isWord == true.</text>
 </svg>

@@ -124,7 +124,7 @@
   <polygon points="112.0,162.0 108.4,153.5 112.0,155.9 115.6,153.5" class="a-green" />
   <line x1="112.0" y1="206.0" x2="112.0" y2="205.5" class="w-green" stroke-width="1.8" />
   <polygon points="112.0,212.0 108.4,203.5 112.0,205.9 115.6,203.5" class="a-green" />
-  <text class="small t-green" x="40" y="330">Green: "oath" matched &amp; restored</text>
+  <text class="small t-green" x="40" y="335.4">Green: "oath" matched &amp; restored</text>
   <text class="monob t-purple" x="300" y="106.5">2. Lockstep Trie Pointer &amp; Deduplication</text>
   <rect class="c-gray" x="334" y="114" width="72" height="34" rx="7" />
   <text class="monob" x="370" y="136" text-anchor="middle">root</text>
@@ -133,11 +133,11 @@
   <rect class="c-green" x="294" y="238" width="72" height="34" rx="7" />
   <text class="monob" x="330" y="260" text-anchor="middle">'a'</text>
   <rect class="c-green" x="282" y="298" width="96" height="34" rx="7" />
-  <text class="monob" x="330" y="320" text-anchor="middle">'t' -&gt; 'h'*</text>
+  <text class="monob" x="330" y="320" text-anchor="middle" font-size="12.3">'t' -&gt; 'h'*</text>
   <rect class="c-teal" x="474" y="178" width="72" height="34" rx="7" />
   <text class="monob" x="510" y="200" text-anchor="middle">'e'</text>
   <rect class="c-teal" x="462" y="238" width="96" height="34" rx="7" />
-  <text class="monob" x="510" y="260" text-anchor="middle">'a' -&gt; 't'*</text>
+  <text class="monob" x="510" y="260" text-anchor="middle" font-size="12.3">'a' -&gt; 't'*</text>
   <rect class="c-red" x="634" y="178" width="72" height="34" rx="7" />
   <text class="monob" x="670" y="200" text-anchor="middle">'r'</text>
   <rect class="c-red" x="622" y="238" width="96" height="34" rx="7" />
@@ -157,8 +157,8 @@
   <line x1="670.0" y1="212.0" x2="670.0" y2="231.5" class="w-red" stroke-width="1.8" stroke-dasharray="5 4" />
   <polygon points="670.0,238.0 666.4,229.5 670.0,231.9 673.6,229.5" class="a-red" />
   <rect class="c-amber" x="456" y="294" width="316" height="44" rx="8" />
-  <text class="small" x="470" y="313" font-size="12.8">On match: append word, set isWord = false</text>
-  <text class="small muted" x="470" y="330" font-size="10.7">Prevents duplicate hits without an output HashSet</text>
+  <text class="small" x="470" y="313" font-size="11.6">On match: append word, set isWord = false</text>
+  <text class="small muted" x="470" y="330" font-size="9.7">Prevents duplicate hits without an output HashSet</text>
   <rect class="c-gray" x="28" y="358" width="744" height="44" rx="8" />
-  <text class="mono muted" x="44" y="385">Shared dictionary prefixes walk the board once; missing Trie edges prune infeasible cells in O(1).</text>
+  <text class="mono muted" x="44" y="385" font-size="11.9">Shared dictionary prefixes walk the board once; missing Trie edges prune infeasible cells in O(1).</text>
 </svg>

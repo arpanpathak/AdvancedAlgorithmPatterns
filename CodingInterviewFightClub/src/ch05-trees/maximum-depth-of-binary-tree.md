@@ -35,7 +35,7 @@ The problem exhibits exact optimal substructure over disjoint subtrees: any long
 $$
 \text{depth}(node) =
 \begin{cases}
-0 & node = null \\[1mm]
+0 & node = null \\\\[1mm]
 1 + \max\!\big(\text{depth}(node.left),\; \text{depth}(node.right)\big) & \text{otherwise}
 \end{cases}
 $$

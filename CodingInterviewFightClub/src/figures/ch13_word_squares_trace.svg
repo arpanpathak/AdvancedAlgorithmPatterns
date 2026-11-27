@@ -120,7 +120,7 @@
   <text class="monob" x="192" y="274" text-anchor="middle">?</text>
   <rect class="c-amber" x="34" y="300" width="178" height="44" rx="7" />
   <text class="small" x="44" y="318">col 1 prefix = "a"</text>
-  <text class="monob" x="44" y="335">trie("a") -&gt; ["area"]</text>
+  <text class="monob" x="44" y="335" font-size="12.4">trie("a") -&gt; ["area"]</text>
   <line x1="222.0" y1="198.0" x2="279.5" y2="198.0" class="w-amber" stroke-width="1.8" />
   <polygon points="286.0,198.0 277.5,201.6 279.9,198.0 277.5,194.4" class="a-amber" />
   <text class="monob t-teal" x="298" y="100">2. Depth k = 2</text>
@@ -158,7 +158,7 @@
   <text class="monob" x="456" y="274" text-anchor="middle">?</text>
   <rect class="c-teal" x="298" y="300" width="178" height="44" rx="7" />
   <text class="small" x="308" y="318">col 2 prefix = "le"</text>
-  <text class="monob" x="308" y="335">trie("le") -&gt; ["lead"]</text>
+  <text class="monob" x="308" y="335" font-size="11.9">trie("le") -&gt; ["lead"]</text>
   <line x1="486.0" y1="198.0" x2="543.5" y2="198.0" class="w-teal" stroke-width="1.8" />
   <polygon points="550.0,198.0 541.5,201.6 543.9,198.0 541.5,194.4" class="a-teal" />
   <text class="monob t-green" x="562" y="100">3. Depth k = 3 -&gt; 4</text>
@@ -196,7 +196,7 @@
   <text class="monob" x="720" y="274" text-anchor="middle">y</text>
   <rect class="c-green" x="562" y="300" width="178" height="44" rx="7" />
   <text class="small" x="572" y="318">col 3 prefix = "lad"</text>
-  <text class="monob" x="572" y="335">trie("lad") -&gt; ["lady"]</text>
+  <text class="monob" x="572" y="335" font-size="11.4">trie("lad") -&gt; ["lady"]</text>
   <rect class="c-gray" x="28" y="364" width="744" height="40" rx="8" />
-  <text class="mono muted" x="44" y="389" font-size="12.1">Symmetry invariant square[i][j] == square[j][i]: row k is constrained to words starting with column k.</text>
+  <text class="mono muted" x="44" y="389" font-size="11.4">Symmetry invariant square[i][j] == square[j][i]: row k is constrained to words starting with column k.</text>
 </svg>

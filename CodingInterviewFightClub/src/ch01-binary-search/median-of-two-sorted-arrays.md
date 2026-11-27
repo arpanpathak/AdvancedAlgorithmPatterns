@@ -55,7 +55,7 @@ The search ranges over `partitionX ∈ [0, m]`, where `nums1` is guaranteed to b
 $$
 \text{median} =
 \begin{cases}
-\max(\text{leftX}, \text{leftY}), & m + n \text{ odd} \\[2mm]
+\max(\text{leftX}, \text{leftY}), & m + n \text{ odd} \\\\[2mm]
 \dfrac{\max(\text{leftX},\text{leftY}) + \min(\text{rightX},\text{rightY})}{2}, & m + n \text{ even}
 \end{cases}
 $$

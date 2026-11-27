@@ -77,70 +77,70 @@
   </style>
   <defs>
     <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
-      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0"/>
-      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
     </filter>
   </defs>
-  <rect class="frame" x="1" y="1" width="798" height="378" rx="12"/>
+  <rect class="frame" x="1" y="1" width="798" height="378" rx="12" />
   <text class="title" x="28" y="34">Search-Space Pruning vs. Three-Zone Partition Invariant</text>
   <text class="sub" x="28" y="54">Why converging pointers and read/write scans achieve O(n) time and O(1) space</text>
-  <line class="hair" x1="28" y1="66" x2="772" y2="66"/>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="92">1. Converging Pointers: Row/Column Pruning</text>
   <text class="monob muted" x="96" y="106" text-anchor="middle">2</text>
   <text class="monob muted" x="148" y="106" text-anchor="middle">7</text>
   <text class="monob muted" x="200" y="106" text-anchor="middle">11</text>
   <text class="monob muted" x="252" y="106" text-anchor="middle">15</text>
   <text class="monob muted" x="54" y="144" text-anchor="middle">2</text>
-  <rect class="c-gray" x="72" y="114" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="72" y="114" width="46" height="46" rx="6" />
   <text class="monob" x="95" y="142" text-anchor="middle">-</text>
-  <rect class="c-green" x="124" y="114" width="46" height="46" rx="6"/>
+  <rect class="c-green" x="124" y="114" width="46" height="46" rx="6" />
   <text class="monob" x="147" y="142" text-anchor="middle">9*</text>
-  <rect class="c-red" x="176" y="114" width="46" height="46" rx="6"/>
+  <rect class="c-red" x="176" y="114" width="46" height="46" rx="6" />
   <text class="monob" x="199" y="142" text-anchor="middle">13</text>
-  <rect class="c-red" x="228" y="114" width="46" height="46" rx="6"/>
+  <rect class="c-red" x="228" y="114" width="46" height="46" rx="6" />
   <text class="monob" x="251" y="142" text-anchor="middle">17</text>
   <text class="monob muted" x="54" y="196" text-anchor="middle">7</text>
-  <rect class="c-gray" x="72" y="166" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="72" y="166" width="46" height="46" rx="6" />
   <text class="monob" x="95" y="194" text-anchor="middle">-</text>
-  <rect class="c-gray" x="124" y="166" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="124" y="166" width="46" height="46" rx="6" />
   <text class="monob" x="147" y="194" text-anchor="middle">-</text>
-  <rect class="c-red" x="176" y="166" width="46" height="46" rx="6"/>
+  <rect class="c-red" x="176" y="166" width="46" height="46" rx="6" />
   <text class="monob" x="199" y="194" text-anchor="middle">18</text>
-  <rect class="c-red" x="228" y="166" width="46" height="46" rx="6"/>
+  <rect class="c-red" x="228" y="166" width="46" height="46" rx="6" />
   <text class="monob" x="251" y="194" text-anchor="middle">22</text>
   <text class="monob muted" x="54" y="248" text-anchor="middle">11</text>
-  <rect class="c-gray" x="72" y="218" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="72" y="218" width="46" height="46" rx="6" />
   <text class="monob" x="95" y="246" text-anchor="middle">-</text>
-  <rect class="c-gray" x="124" y="218" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="124" y="218" width="46" height="46" rx="6" />
   <text class="monob" x="147" y="246" text-anchor="middle">-</text>
-  <rect class="c-gray" x="176" y="218" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="176" y="218" width="46" height="46" rx="6" />
   <text class="monob" x="199" y="246" text-anchor="middle">-</text>
-  <rect class="c-red" x="228" y="218" width="46" height="46" rx="6"/>
+  <rect class="c-red" x="228" y="218" width="46" height="46" rx="6" />
   <text class="monob" x="251" y="246" text-anchor="middle">26</text>
   <text class="monob muted" x="54" y="300" text-anchor="middle">15</text>
-  <rect class="c-gray" x="72" y="270" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="72" y="270" width="46" height="46" rx="6" />
   <text class="monob" x="95" y="298" text-anchor="middle">-</text>
-  <rect class="c-gray" x="124" y="270" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="124" y="270" width="46" height="46" rx="6" />
   <text class="monob" x="147" y="298" text-anchor="middle">-</text>
-  <rect class="c-gray" x="176" y="270" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="176" y="270" width="46" height="46" rx="6" />
   <text class="monob" x="199" y="298" text-anchor="middle">-</text>
-  <rect class="c-gray" x="228" y="270" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="228" y="270" width="46" height="46" rx="6" />
   <text class="monob" x="251" y="298" text-anchor="middle">-</text>
   <text class="small muted" x="28" y="340">Red columns pruned when sum &gt; 9; green hits target.</text>
   <text class="small muted" x="28" y="358">At most n - 1 steps across the n x n matrix.</text>
   <text class="monob t-purple" x="390" y="92">2. Read/Write Partition Invariant</text>
-  <rect class="c-green" x="390" y="128" width="126" height="68" rx="8"/>
-  <text class="monob" x="453" y="156" text-anchor="middle">Committed [0, w)</text>
+  <rect class="c-green" x="390" y="128" width="126" height="68" rx="8" />
+  <text class="monob" x="453" y="156" text-anchor="middle" font-size="11.5">Committed [0, w)</text>
   <text class="small muted" x="453" y="176" text-anchor="middle">Valid prefix</text>
-  <rect class="c-amber" x="522" y="128" width="116" height="68" rx="8"/>
+  <rect class="c-amber" x="522" y="128" width="116" height="68" rx="8" />
   <text class="monob" x="580" y="156" text-anchor="middle">Gap [w, r)</text>
   <text class="small muted" x="580" y="176" text-anchor="middle">Overwritable</text>
-  <rect class="c-blue" x="644" y="128" width="128" height="68" rx="8"/>
+  <rect class="c-blue" x="644" y="128" width="128" height="68" rx="8" />
   <text class="monob" x="708" y="156" text-anchor="middle">Unseen [r, n)</text>
   <text class="small muted" x="708" y="176" text-anchor="middle">Pending scan</text>
   <text class="monob t-green" x="519" y="218" text-anchor="middle">write (w)</text>
   <text class="monob t-blue" x="641" y="218" text-anchor="middle">read (r)</text>
-  <rect class="c-teal" x="390" y="242" width="382" height="90" rx="9"/>
+  <rect class="c-teal" x="390" y="242" width="382" height="90" rx="9" />
   <text class="monob t-teal" x="406" y="268">Loop Invariant: 0 &lt;= write &lt;= read &lt;= n</text>
   <text class="mono muted" x="406" y="292">1. pred(a[r]) true  -&gt; a[w] = a[r]; w++, r++</text>
   <text class="mono muted" x="406" y="314">2. pred(a[r]) false -&gt; r++ (gap expands)</text>

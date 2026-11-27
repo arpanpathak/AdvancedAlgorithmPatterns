@@ -110,6 +110,6 @@
   <text class="mono" x="506" y="326">[ 1,  3 ]  (1 is LRU)</text>
   <text class="small muted" x="28" y="360">evict 2 at put(3,3); get(3) empties bucket 1 -&gt; minFreq = 2</text>
   <rect class="c-teal" x="28" y="384" width="744" height="54" rx="10" />
-  <text class="monob t-teal" x="44" y="406">O(1) minFreq Invariant: minFreq increases only by +1 when bucket[minFreq] empties on promotion,</text>
-  <text class="small" x="44" y="426" font-size="12.8">and resets to 1 on any new insertion. LinkedHashSet preserves LRU tie-breaking inside each tier.</text>
+  <text class="monob t-teal" x="44" y="406" font-size="12.3">O(1) minFreq Invariant: minFreq increases only by +1 when bucket[minFreq] empties on promotion,</text>
+  <text class="small" x="44" y="426" font-size="12.1">and resets to 1 on any new insertion. LinkedHashSet preserves LRU tie-breaking inside each tier.</text>
 </svg>

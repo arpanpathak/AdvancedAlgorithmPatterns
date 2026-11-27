@@ -111,7 +111,7 @@
   <text class="small t-amber" x="111" y="294" text-anchor="middle">L = 1</text>
   <text class="small t-red" x="273" y="294" text-anchor="middle">R = 4</text>
   <text class="monob t-green" x="192" y="134.5" text-anchor="middle">Area = 5 x (4 - 1 - 1) = 10</text>
-  <text class="monob t-purple" x="446" y="92">Monotonic Increasing Stack Snapshots</text>
+  <text class="monob t-purple" x="446" y="107.2">Monotonic Increasing Stack Snapshots</text>
   <rect class="c-blue" x="446" y="106" width="326" height="38" rx="8" />
   <text class="monob t-blue" x="456" y="122">i = 3 (h=6)</text>
   <text class="monob" x="572" y="122">[1, 2, 3]</text>
@@ -130,6 +130,6 @@
   <text class="small muted" x="456" y="276">areas: 3x1, 2x4=8, 1x6=6</text>
   <rect class="c-gray" x="28" y="314" width="744" height="84" rx="10" />
   <text class="monob t-blue" x="46" y="338">Boundary Resolution Invariant</text>
-  <text class="mono muted" x="46" y="360">When bar i pops top p: R = i is the first strictly shorter bar to the right; L = new stack.top</text>
-  <text class="mono muted" x="46" y="382">is the first shorter bar to the left (or -1 if empty). Width = R - L - 1; sentinel 0 flushes all.</text>
+  <text class="mono muted" x="46" y="360" font-size="12.4">When bar i pops top p: R = i is the first strictly shorter bar to the right; L = new stack.top</text>
+  <text class="mono muted" x="46" y="382" font-size="12.0">is the first shorter bar to the left (or -1 if empty). Width = R - L - 1; sentinel 0 flushes all.</text>
 </svg>

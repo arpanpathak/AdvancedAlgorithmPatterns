@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="418" rx="12" />
   <text class="title" x="28" y="34">Trapping Rain Water II: Min-Heap Perimeter Contraction Trace</text>
-  <text class="sub" x="28" y="54" font-size="13.0">Expanding inward from the lowest boundary wall finalizes each interior cell's minimax water level</text>
+  <text class="sub" x="28" y="54" font-size="12.6">Expanding inward from the lowest boundary wall finalizes each interior cell's minimax water level</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="head" x="28" y="92">Elevation Grid &amp; Trapped Cells</text>
   <rect class="c-gray" x="28" y="106" width="54" height="52" rx="7" />
@@ -152,7 +152,7 @@
   <text class="small muted" x="418" y="241">Discover (1,1): h=3 &gt; 2 -&gt; +1 water, push 3</text>
   <rect class="c-green" x="404" y="256" width="368" height="44" rx="8" />
   <text class="monob t-green" x="418" y="274">Expand h = 3 into (1,2),(1,4)</text>
-  <text class="small muted" x="418" y="291">(1,2): 3-1 = +2 water; (1,4): 3-2 = +1 water</text>
+  <text class="small muted" x="418" y="291" font-size="12.8">(1,2): 3-1 = +2 water; (1,4): 3-2 = +1 water</text>
   <rect class="c-gray" x="28" y="316" width="744" height="84" rx="10" />
   <text class="monob t-blue" x="46" y="340">Weakest-Wall Contraction Invariant (Total Water = 1 + 2 + 1 = 4)</text>
   <text class="mono muted" x="46" y="362">1. Popping minimum boundary cell h guarantees no escape path exists below elevation h.</text>

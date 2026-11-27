@@ -127,16 +127,16 @@
   <text class="monob t-purple" x="320" y="92">2. DFS Frame Trace for search(".ad")</text>
   <rect class="c-amber" x="320" y="114" width="452" height="46" rx="8" />
   <text class="monob" x="334" y="133">Frame 0: dfs(idx=0, root)   ch = '.'</text>
-  <text class="small muted" x="334" y="151" font-size="11.0">Wildcard: iterate populated children {b, d, m} (skip 23 empty slots)</text>
+  <text class="small muted" x="334" y="151" font-size="10.2">Wildcard: iterate populated children {b, d, m} (skip 23 empty slots)</text>
   <rect class="c-teal" x="320" y="172" width="452" height="46" rx="8" />
   <text class="monob" x="334" y="191">Frame 1: dfs(idx=1, 'b')    ch = 'a'</text>
-  <text class="small muted" x="334" y="209" font-size="11.9">Literal edge: deterministic O(1) lookup children['a'] -&gt; exists</text>
+  <text class="small muted" x="334" y="209" font-size="11.1">Literal edge: deterministic O(1) lookup children['a'] -&gt; exists</text>
   <rect class="c-teal" x="320" y="230" width="452" height="46" rx="8" />
   <text class="monob" x="334" y="249">Frame 2: dfs(idx=2, 'a')    ch = 'd'</text>
-  <text class="small muted" x="334" y="267" font-size="11.9">Literal edge: deterministic O(1) lookup children['d'] -&gt; exists</text>
+  <text class="small muted" x="334" y="267" font-size="11.1">Literal edge: deterministic O(1) lookup children['d'] -&gt; exists</text>
   <rect class="c-green" x="320" y="288" width="452" height="46" rx="8" />
   <text class="monob" x="334" y="307">Frame 3: dfs(idx=3, 'd')    idx == len</text>
-  <text class="small muted" x="334" y="325" font-size="11.2">Base case: return node.isEnd == true -&gt; short-circuits 'd' and 'm'!</text>
+  <text class="small muted" x="334" y="325" font-size="10.4">Base case: return node.isEnd == true -&gt; short-circuits 'd' and 'm'!</text>
   <line x1="352.0" y1="160.0" x2="352.0" y2="165.5" class="w-teal" stroke-width="1.8" />
   <polygon points="352.0,172.0 348.4,163.5 352.0,165.9 355.6,163.5" class="a-teal" />
   <line x1="352.0" y1="218.0" x2="352.0" y2="223.5" class="w-teal" stroke-width="1.8" />
@@ -144,5 +144,5 @@
   <line x1="352.0" y1="276.0" x2="352.0" y2="281.5" class="w-teal" stroke-width="1.8" />
   <polygon points="352.0,288.0 348.4,279.5 352.0,281.9 355.6,279.5" class="a-teal" />
   <rect class="c-gray" x="28" y="362" width="744" height="40" rx="8" />
-  <text class="mono muted" x="44" y="387" font-size="11.6">Pass (index, node) without slicing substrings; any(...) short-circuits as soon as one branch returns true.</text>
+  <text class="mono muted" x="44" y="387" font-size="11.0">Pass (index, node) without slicing substrings; any(...) short-circuits as soon as one branch returns true.</text>
 </svg>

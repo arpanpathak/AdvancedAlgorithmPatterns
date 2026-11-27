@@ -83,20 +83,20 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="438" rx="12" />
   <text class="title" x="28" y="34">Reconstruct Itinerary (Hierholzer): Post-Order Dead-End Deferral</text>
-  <text class="sub" x="28" y="54" font-size="12.7">Prepending airports upon exhausting outgoing edges splices side cycles ahead of the terminal suffix</text>
+  <text class="sub" x="28" y="54" font-size="12.4">Prepending airports upon exhausting outgoing edges splices side cycles ahead of the terminal suffix</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="90">Dead-End Trap: tickets = [["JFK","KUL"], ["JFK","NRT"], ["NRT","JFK"]]</text>
   <rect class="c-red" x="28" y="108" width="356" height="122" rx="10" />
   <text class="monob t-red" x="44" y="132">1. Greedy Pre-Order Fails</text>
   <text class="small" x="44" y="154">At JFK, min-heap offers "KUL" &lt; "NRT".</text>
-  <text class="small" x="44" y="174">Pre-order emits ["JFK", "KUL"] and stalls:</text>
-  <text class="small" x="44" y="194">KUL has out-degree 0, leaving ["JFK","NRT"]</text>
+  <text class="small" x="44" y="174" font-size="12.8">Pre-order emits ["JFK", "KUL"] and stalls:</text>
+  <text class="small" x="44" y="194" font-size="12.5">KUL has out-degree 0, leaving ["JFK","NRT"]</text>
   <text class="small" x="44" y="214">and ["NRT","JFK"] permanently unused.</text>
   <rect class="c-green" x="404" y="108" width="368" height="122" rx="10" />
   <text class="monob t-green" x="420" y="132">2. Hierholzer Post-Order Splices Cycles</text>
-  <text class="small" x="420" y="154" font-size="12.9">Dead-end KUL finishes first -&gt; addFirst("KUL").</text>
-  <text class="small" x="420" y="174" font-size="12.1">DFS returns to JFK, which still has "NRT" in heap.</text>
-  <text class="small" x="420" y="194">Traverses JFK -&gt; NRT -&gt; JFK, then prepends in</text>
+  <text class="small" x="420" y="154" font-size="11.9">Dead-end KUL finishes first -&gt; addFirst("KUL").</text>
+  <text class="small" x="420" y="174" font-size="11.2">DFS returns to JFK, which still has "NRT" in heap.</text>
+  <text class="small" x="420" y="194" font-size="12.4">Traverses JFK -&gt; NRT -&gt; JFK, then prepends in</text>
   <text class="small" x="420" y="214">reverse unwind order before "KUL".</text>
   <rect class="c-gray" x="28" y="246" width="744" height="26" rx="6" />
   <text class="monob muted" x="34" y="264">Step</text>
@@ -126,6 +126,6 @@
   <rect class="c-green" x="28" y="394" width="744" height="25" rx="5" opacity="0.65" />
   <text class="monob" x="34" y="411">5</text>
   <text class="small" x="124" y="411">Unwind JFK, NRT, JFK -&gt; addFirst</text>
-  <text class="mono t-blue" x="374" y="411">[]</text>
+  <text class="mono t-blue" x="374" y="426.5">[]</text>
   <text class="monob t-green" x="516" y="411">[JFK, NRT, JFK, KUL]</text>
 </svg>

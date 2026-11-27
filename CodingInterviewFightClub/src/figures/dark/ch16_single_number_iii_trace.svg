@@ -83,14 +83,14 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="438" rx="12" />
   <text class="title" x="28" y="34">Single Number III: Lowbit Extraction and Disjoint Bucket Partition</text>
-  <text class="sub" x="28" y="54" font-size="12.0">Isolating a distinguishing bit via xorSum &amp; (-xorSum) reduces two singletons to two independent XOR scans</text>
+  <text class="sub" x="28" y="54" font-size="11.7">Isolating a distinguishing bit via xorSum &amp; (-xorSum) reduces two singletons to two independent XOR scans</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="92">1. Pass 1: Global XOR and Two's-Complement Lowbit Extraction</text>
   <rect class="c-blue" x="28" y="104" width="356" height="106" rx="10" />
   <text class="small muted" x="44" y="126">Input: nums = [1, 2, 1, 3, 2, 5]</text>
   <text class="monob" x="44" y="150">xorSum = 1^2^1^3^2^5 = 3 ^ 5</text>
-  <text class="monob t-blue" x="44" y="174">3 = 011_2,  5 = 101_2  -&gt;  xorSum = 110_2 (6)</text>
-  <text class="small muted" x="44" y="209.5">Set bits in xorSum mark positions where 3 and 5 differ.</text>
+  <text class="monob t-blue" x="44" y="174" font-size="12.0">3 = 011_2,  5 = 101_2  -&gt;  xorSum = 110_2 (6)</text>
+  <text class="small muted" x="44" y="209.5" font-size="9.8">Set bits in xorSum mark positions where 3 and 5 differ.</text>
   <line x1="384.0" y1="157.0" x2="407.5" y2="157.0" class="w-purple" stroke-width="1.8" />
   <polygon points="414.0,157.0 405.5,160.6 407.9,157.0 405.5,153.4" class="a-purple" />
   <rect class="c-purple" x="416" y="104" width="356" height="106" rx="10" />
@@ -124,6 +124,6 @@
   <text class="small muted" x="632" y="320.5" text-anchor="middle">101</text>
   <text class="monob t-amber" x="432" y="346">XOR = 1 ^ 1 ^ 5 = 5  (pair 1 cancels)</text>
   <rect class="c-gray" x="28" y="374" width="744" height="46" rx="10" />
-  <text class="small" x="44" y="395" font-size="10.0">Partition Invariant: Identical pairs share bit 1 and land in the same bucket; distinct singletons differ at bit 1 and split.</text>
+  <text class="small" x="44" y="395" font-size="9.4">Partition Invariant: Identical pairs share bit 1 and land in the same bucket; distinct singletons differ at bit 1 and split.</text>
   <text class="monob t-blue" x="44" y="412">Result: [3, 5]   |   Time: O(n) (two linear passes)   |   Auxiliary Space: O(1)</text>
 </svg>

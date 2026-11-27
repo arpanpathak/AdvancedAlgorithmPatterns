@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="438" rx="12" />
   <text class="title" x="28" y="34">Fenwick Tree: Bitwise Responsibility Spans and O(log n) Jumps</text>
-  <text class="sub" x="28" y="54" font-size="12.0">Each tree[i] aggregates the suffix of length (i &amp; -i) ending at i; updates climb while queries strip LSBs</text>
+  <text class="sub" x="28" y="54" font-size="11.7">Each tree[i] aggregates the suffix of length (i &amp; -i) ending at i; updates climb while queries strip LSBs</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="92">1. Fenwick Tree (BIT) Responsibility Spans: tree[i] covers (i - (i &amp; -i), i]</text>
   <rect class="c-gray" x="120" y="106" width="68" height="28" rx="6" />
@@ -135,7 +135,7 @@
   <text class="monob t-blue" x="44" y="344">2. Point Update: update(i = 3, +delta)</text>
   <text class="mono" x="44" y="368">i = 3 (0011) -&gt; +1 -&gt; 4 (0100)</text>
   <text class="mono" x="44" y="388">i = 4 (0100) -&gt; +4 -&gt; 8 (1000)</text>
-  <text class="small muted" x="44" y="410">Touches every ancestor span covering a[3].</text>
+  <text class="small muted" x="44.0" y="410" font-size="12.9">Touches every ancestor span covering a[3].</text>
   <rect class="c-green" x="414" y="320" width="358" height="104" rx="10" />
   <text class="monob t-green" x="430" y="344">3. Prefix Query: query(i = 7) = sum(1..7)</text>
   <text class="mono" x="430" y="368">tree[7] (7..7) + tree[6] (5..6)</text>

@@ -240,5 +240,5 @@
   <text class="monob" x="665" y="367" text-anchor="middle">C</text>
   <text class="small muted" x="92" y="392">s[12]='C' -&gt; formed=3; contract O,D,E -&gt; [9..12] "BANC" (len 4)</text>
   <rect class="c-gray" x="28" y="398" width="744" height="30" rx="8" />
-  <text class="mono muted" x="44" y="418" font-size="11.7">Invariant: formed increments only when window[c] == target[c], and decrements only when leaving equality.</text>
+  <text class="mono muted" x="44" y="418" font-size="11.1">Invariant: formed increments only when window[c] == target[c], and decrements only when leaving equality.</text>
 </svg>

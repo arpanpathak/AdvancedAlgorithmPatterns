@@ -1,10 +1,9 @@
 #!/usr/bin/env python3
 """Sanitize and fix all Light + Dark SVG diagrams in src/figures/:
 1. Escape raw `<` / `&` inside <text> elements (zero XML parse errors).
-2. Remove ugly stretched/squished `textLength` / `lengthAdjust` attributes and
-   instead gently scale `font-size` (min 10px) or cleanly wrap/fit so text
-   never overflows its box or looks compressed.
-3. Resolve any text-on-text collisions by nudging colliding labels vertically.
+2. Fit every <text> strictly inside BOTH the SVG viewBox AND its smallest
+   enclosing <rect> box (scaling font-size cleanly, zero glyph squishing).
+3. Resolve any text-on-text collisions vertically.
 """
 import pathlib
 import re
@@ -36,6 +35,20 @@ def fix_svg_file(path: pathlib.Path) -> tuple[bool, int, int]:
     W = float(vb[2]) if len(vb) >= 4 else 800.0
     H = float(vb[3]) if len(vb) >= 4 else 400.0
 
+    # Collect all non-frame container rects
+    rects = []
+    for el in root.iter():
+        if el.tag.endswith("rect") and el.attrib.get("class") != "frame":
+            try:
+                rx = float(el.attrib.get("x", "0"))
+                ry = float(el.attrib.get("y", "0"))
+                rw = float(el.attrib.get("width", "0"))
+                rh = float(el.attrib.get("height", "0"))
+                if rw >= 36 and rh >= 18:
+                    rects.append((rx, ry, rx + rw, ry + rh, rw))
+            except ValueError:
+                pass
+
     fixed_overflow = 0
     fixed_overlap = 0
     changed = cleaned != raw
@@ -44,12 +57,10 @@ def fix_svg_file(path: pathlib.Path) -> tuple[bool, int, int]:
     for el in root.iter():
         if not el.tag.endswith("text"):
             continue
-        if "textLength" in el.attrib:
-            del el.attrib["textLength"]
-            changed = True
-        if "lengthAdjust" in el.attrib:
-            del el.attrib["lengthAdjust"]
-            changed = True
+        for attr in ("textLength", "lengthAdjust"):
+            if attr in el.attrib:
+                del el.attrib[attr]
+                changed = True
         txt = "".join(el.itertext()).strip()
         if not txt:
             continue
@@ -58,6 +69,7 @@ def fix_svg_file(path: pathlib.Path) -> tuple[bool, int, int]:
             y = float(el.attrib.get("y", "0"))
         except ValueError:
             continue
+
         anchor = el.attrib.get("text-anchor", "start")
         cls = el.attrib.get("class", "")
         base_fs = 12.5 if "mono" in cls else (17.0 if "title" in cls else 13.0)
@@ -66,28 +78,33 @@ def fix_svg_file(path: pathlib.Path) -> tuple[bool, int, int]:
                 base_fs = float(re.sub(r"[^0-9.]", "", el.attrib["font-size"]))
             except ValueError:
                 pass
-        est_w = len(txt) * base_fs * 0.60
+
+        # Determine tightest horizontal bounds (outer frame AND smallest enclosing rect)
+        left_bound, right_bound = 12.0, W - 12.0
+        enclosing = [r for r in rects if r[0] <= x <= r[2] and r[1] <= y <= r[3]]
+        if enclosing:
+            r = min(enclosing, key=lambda rr: rr[4])
+            left_bound = max(left_bound, r[0] + 6.0)
+            right_bound = min(right_bound, r[2] - 6.0)
 
         if anchor == "middle":
-            max_avail = min(x - 12, W - 12 - x) * 2
+            max_avail = min(x - left_bound, right_bound - x) * 2.0
         elif anchor == "end":
-            max_avail = x - 12
+            max_avail = x - left_bound
         else:
-            max_avail = W - 16 - x
+            max_avail = right_bound - x
 
         fs = base_fs
-        if max_avail > 40 and est_w > max_avail:
-            ratio = max_avail / est_w
-            fs = max(10.0, base_fs * ratio)
+        est_w = len(txt) * fs * 0.62
+        if max_avail > 24 and est_w > max_avail:
+            fs = max(8.5, base_fs * (max_avail / est_w))
             el.attrib["font-size"] = f"{fs:.1f}"
             fixed_overflow += 1
             changed = True
-            est_w = len(txt) * fs * 0.60
-            # If still slightly wider at 10px, gently shift start x left if room
-            if anchor == "start" and x + est_w > W - 10 and x > 24:
-                new_x = max(16.0, W - 12 - est_w)
-                el.attrib["x"] = f"{new_x:.1f}"
-                x = new_x
+            est_w = len(txt) * fs * 0.62
+            if anchor == "start" and x + est_w > right_bound and right_bound - est_w >= left_bound:
+                x = right_bound - est_w
+                el.attrib["x"] = f"{x:.1f}"
 
         if anchor == "middle":
             x1, x2 = x - est_w / 2, x + est_w / 2
@@ -98,13 +115,13 @@ def fix_svg_file(path: pathlib.Path) -> tuple[bool, int, int]:
 
         text_els.append([el, y, x1, x2, fs])
 
-    # Resolve pairwise text-on-text collisions cleanly
+    # Resolve pairwise text-on-text collisions
     text_els.sort(key=lambda item: (item[1], item[2]))
     for i in range(len(text_els)):
         el1, y1, a1, b1, fs1 = text_els[i]
         for j in range(i + 1, len(text_els)):
             el2, y2, a2, b2, fs2 = text_els[j]
-            min_dy = max(12.5, (fs1 + fs2) * 0.55)
+            min_dy = max(12.0, (fs1 + fs2) * 0.55)
             if abs(y2 - y1) < min_dy and a1 < b2 - 2 and a2 < b1 - 2:
                 new_y2 = min(H - 8, y1 + min_dy + 1.5)
                 el2.attrib["y"] = f"{new_y2:.1f}"
@@ -130,7 +147,7 @@ def main():
                 ok += 1
             ov += f_ov
             ol += f_ol
-    print(f"Processed {total} SVGs ({ok} valid XML). Scaled {ov} long labels cleanly (zero glyph squishing), resolved {ol} overlaps.")
+    print(f"Processed {total} SVGs ({ok} valid XML). Fitted {ov} box-overflow labels cleanly, resolved {ol} overlaps.")
 
 
 if __name__ == "__main__":

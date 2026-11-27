@@ -107,7 +107,7 @@
   <rect class="card" x="316" y="144" width="140" height="36" rx="6" />
   <text class="mono" x="386" y="166" text-anchor="middle">2.0  (2^1)</text>
   <rect class="card" x="462" y="144" width="198" height="36" rx="6" />
-  <text class="mono" x="561" y="166" text-anchor="middle">skip multiply; square base</text>
+  <text class="mono" x="561" y="166" text-anchor="middle" font-size="11.5">skip multiply; square base</text>
   <rect class="card" x="666" y="144" width="106" height="36" rx="6" />
   <text class="mono" x="719" y="166" text-anchor="middle">1.0</text>
   <rect class="c-green" x="28" y="188" width="70" height="36" rx="6" />
@@ -119,7 +119,7 @@
   <rect class="c-green" x="316" y="188" width="140" height="36" rx="6" />
   <text class="mono" x="386" y="210" text-anchor="middle">4.0  (2^2)</text>
   <rect class="c-green" x="462" y="188" width="198" height="36" rx="6" />
-  <text class="mono" x="561" y="210" text-anchor="middle">result *= 4.0; square base</text>
+  <text class="mono" x="561" y="210" text-anchor="middle" font-size="11.5">result *= 4.0; square base</text>
   <rect class="c-green" x="666" y="188" width="106" height="36" rx="6" />
   <text class="mono" x="719" y="210" text-anchor="middle">4.0</text>
   <rect class="card" x="28" y="232" width="70" height="36" rx="6" />
@@ -131,7 +131,7 @@
   <rect class="card" x="316" y="232" width="140" height="36" rx="6" />
   <text class="mono" x="386" y="254" text-anchor="middle">16.0 (2^4)</text>
   <rect class="card" x="462" y="232" width="198" height="36" rx="6" />
-  <text class="mono" x="561" y="254" text-anchor="middle">skip multiply; square base</text>
+  <text class="mono" x="561" y="254" text-anchor="middle" font-size="11.5">skip multiply; square base</text>
   <rect class="card" x="666" y="232" width="106" height="36" rx="6" />
   <text class="mono" x="719" y="254" text-anchor="middle">4.0</text>
   <rect class="c-green" x="28" y="276" width="70" height="36" rx="6" />
@@ -143,15 +143,15 @@
   <rect class="c-green" x="316" y="276" width="140" height="36" rx="6" />
   <text class="mono" x="386" y="298" text-anchor="middle">256.0(2^8)</text>
   <rect class="c-green" x="462" y="276" width="198" height="36" rx="6" />
-  <text class="mono" x="561" y="298" text-anchor="middle">result *= 256; square base</text>
+  <text class="mono" x="561" y="298" text-anchor="middle" font-size="11.5">result *= 256; square base</text>
   <rect class="c-green" x="666" y="276" width="106" height="36" rx="6" />
   <text class="mono" x="719" y="298" text-anchor="middle">1024.0</text>
   <rect class="c-purple" x="28" y="328" width="364" height="72" rx="10" />
   <text class="monob t-purple" x="44" y="350">Loop Invariant</text>
   <text class="small" x="44" y="370">At every step: result * base^exp = x^n</text>
-  <text class="small muted" x="44" y="388">When exp reaches 0, base^0 = 1, so result = x^n.</text>
+  <text class="small muted" x="44" y="388" font-size="11.5">When exp reaches 0, base^0 = 1, so result = x^n.</text>
   <rect class="c-red" x="408" y="328" width="364" height="72" rx="10" />
   <text class="monob t-red" x="424" y="350">32-Bit Negation Overflow Trap</text>
-  <text class="small" x="424" y="370" font-size="11.8">n = -2^31 (Int.MIN_VALUE): -n overflows 32-bit Int.</text>
-  <text class="monob t-red" x="424" y="388">Fix: widen n to 64-bit i64/Long before negating.</text>
+  <text class="small" x="424" y="370" font-size="10.8">n = -2^31 (Int.MIN_VALUE): -n overflows 32-bit Int.</text>
+  <text class="monob t-red" x="424" y="388" font-size="11.5">Fix: widen n to 64-bit i64/Long before negating.</text>
 </svg>

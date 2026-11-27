@@ -112,11 +112,11 @@
   <text class="monob t-purple" x="436" y="107.2">2. Two Regimes of the Lower Bound</text>
   <rect class="c-amber" x="436" y="114" width="336" height="90" rx="8" />
   <text class="monob t-amber" x="450" y="138">Regime A: Cooldown-Bound (Idle Slots)</text>
-  <text class="small" x="450" y="160">Few distinct tasks relative to cooldown n.</text>
+  <text class="small" x="450" y="160" font-size="12.1">Few distinct tasks relative to cooldown n.</text>
   <text class="mono" x="450" y="182">time = (maxFreq - 1)*(n + 1) + maxCount</text>
   <rect class="c-green" x="436" y="218" width="336" height="90" rx="8" />
   <text class="monob t-green" x="450" y="242">Regime B: Task-Bound (Zero Idle Slots)</text>
-  <text class="small" x="450" y="264" font-size="12.9">Remaining tasks fill and expand all frames.</text>
+  <text class="small" x="450" y="264" font-size="11.9">Remaining tasks fill and expand all frames.</text>
   <text class="mono" x="450" y="286">time = tasks.len()  (never shorter)</text>
   <rect class="c-gray" x="28" y="334" width="744" height="50" rx="8" />
   <text class="monob" x="44" y="364">Exact Formula:  max(tasks.len(),  (maxFreq - 1) * (n + 1) + maxCount)</text>

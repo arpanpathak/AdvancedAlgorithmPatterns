@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="358" rx="12" />
   <text class="title" x="28" y="34">Rolling-Array Scan Direction: 0/1 vs. Unbounded Knapsack</text>
-  <text class="sub" x="28" y="54" font-size="13.0">Loop direction determines whether dp[c - w] holds the previous row (i - 1) or the current row (i)</text>
+  <text class="sub" x="28" y="54" font-size="12.6">Loop direction determines whether dp[c - w] holds the previous row (i - 1) or the current row (i)</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="92">1. 0/1 Knapsack (item w = 2, v = 3): Backward Capacity Sweep (c = 6 down to 2)</text>
   <rect class="c-gray" x="36" y="106" width="88" height="44" rx="7" />
@@ -108,7 +108,7 @@
   <text class="monob" x="704" y="126" text-anchor="middle">dp[6]</text>
   <text class="small muted" x="704" y="143" text-anchor="middle">updated</text>
   <path class="w-blue" d="M 392 152 Q 496 184 596 152" stroke-width="2" />
-  <text class="small t-blue" x="496" y="182" text-anchor="middle" font-size="12.2">dp[5] reads untouched dp[3] from previous item i-1 (each item used at most once)</text>
+  <text class="small t-blue" x="496" y="182" text-anchor="middle" font-size="11.8">dp[5] reads untouched dp[3] from previous item i-1 (each item used at most once)</text>
   <text class="monob t-amber" x="28" y="218">2. Unbounded Knapsack (item w = 2, v = 3): Forward Capacity Sweep (c = 2 up to 6)</text>
   <rect class="c-gray" x="36" y="232" width="88" height="44" rx="7" />
   <text class="monob" x="80" y="252" text-anchor="middle">dp[0]</text>
@@ -132,6 +132,6 @@
   <text class="monob" x="704" y="252" text-anchor="middle">dp[6]</text>
   <text class="small muted" x="704" y="269" text-anchor="middle">pending</text>
   <path class="w-amber" d="M 392 278 Q 496 310 596 278" stroke-width="2" />
-  <text class="small t-amber" x="496" y="308" text-anchor="middle" font-size="11.3">dp[5] reads already-updated dp[3] from current item i (item may be reused arbitrarily)</text>
-  <text class="mono muted" x="400" y="342" text-anchor="middle" font-size="12.1">Single loop-direction reversal encodes the entire structural difference between 0/1 and Unbounded Knapsack.</text>
+  <text class="small t-amber" x="496" y="308" text-anchor="middle" font-size="11.0">dp[5] reads already-updated dp[3] from current item i (item may be reused arbitrarily)</text>
+  <text class="mono muted" x="400" y="342" text-anchor="middle" font-size="11.7">Single loop-direction reversal encodes the entire structural difference between 0/1 and Unbounded Knapsack.</text>
 </svg>

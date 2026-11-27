@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="398" rx="12" />
   <text class="title" x="28" y="34">Largest Rectangle in Histogram: Monotonic Stack Spans</text>
-  <text class="sub" x="28" y="54" font-size="12.9">heights = [2, 1, 5, 6, 2, 3]  |  Each bar popped exactly once when first shorter right bar arrives</text>
+  <text class="sub" x="28" y="54" font-size="12.5">heights = [2, 1, 5, 6, 2, 3]  |  Each bar popped exactly once when first shorter right bar arrives</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="90">Histogram Bars &amp; Monotonic Increasing Stack (heights = [2, 1, 5, 6, 2, 3])</text>
   <rect class="c-blue" x="64" y="218" width="54" height="48" rx="6" />
@@ -112,6 +112,6 @@
   <text class="monob t-teal" x="544" y="206">i=4 (h=2): pop 5 -&gt; 5*2 = 10</text>
   <text class="mono" x="544" y="230">flush: pop 3,2,1 -&gt; max=10</text>
   <rect class="c-teal" x="28" y="302" width="744" height="72" rx="9" />
-  <text class="monob t-teal" x="46" y="328">Invariant: When bar j pops stack top t, left boundary is new stack top and right boundary is j.</text>
+  <text class="monob t-teal" x="46" y="328" font-size="12.2">Invariant: When bar j pops stack top t, left boundary is new stack top and right boundary is j.</text>
   <text class="mono" x="46" y="352">Width = j - stack.top() - 1  |  Max Area = 5 × 2 = 10  |  Time: O(n) amortized, Space: O(n)</text>
 </svg>

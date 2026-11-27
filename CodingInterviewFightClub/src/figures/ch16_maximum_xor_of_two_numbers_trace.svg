@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="448" rx="12" />
   <text class="title" x="28" y="34">Maximum XOR Of Two Numbers: Binary Trie Greedy Query Trace</text>
-  <text class="sub" x="28" y="54" font-size="13.0">Traversing from MSB to LSB selects the opposite child whenever present to maximize XOR bit by bit</text>
+  <text class="sub" x="28" y="54" font-size="12.6">Traversing from MSB to LSB selects the opposite child whenever present to maximize XOR bit by bit</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="92">Binary Trie (5-bit prefixes) for nums = [3, 10, 5, 25, 2, 8]  |  Query: num = 5 (00101_2)</text>
   <line x1="280.0" y1="136.0" x2="166.4" y2="158.7" class="w-wire" stroke-width="1.8" />
@@ -193,5 +193,5 @@
   <text class="monob t-green" x="482" y="368">Partner = 25 (11001)</text>
   <text class="monob t-blue" x="482" y="384">5 XOR 25 = 11100_2 = 28</text>
   <rect class="c-gray" x="28" y="404" width="744" height="32" rx="8" />
-  <text class="small" x="20.0" y="425" font-size="10.0">Exchange Argument: 2^i &gt; (2^i - 1) = sum_{j &lt; i} 2^j, so taking an available opposite child at bit i is unconditionally optimal.</text>
+  <text class="small" x="20.0" y="425" font-size="9.7">Exchange Argument: 2^i &gt; (2^i - 1) = sum_{j &lt; i} 2^j, so taking an available opposite child at bit i is unconditionally optimal.</text>
 </svg>

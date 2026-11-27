@@ -62,7 +62,7 @@ Combining both cases yields the classical Levenshtein recurrence:
 $$
 dp[i][j] =
 \begin{cases}
-dp[i-1][j-1] & \text{match} \\[1mm]
+dp[i-1][j-1] & \text{match} \\\\[1mm]
 1 + \min(dp[i-1][j-1],\; dp[i-1][j],\; dp[i][j-1]) & \text{mismatch}
 \end{cases}
 $$

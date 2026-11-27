@@ -77,14 +77,14 @@
   </style>
   <defs>
     <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
-      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14"/>
-      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10" />
     </filter>
   </defs>
-  <rect class="frame" x="1" y="1" width="798" height="418" rx="12"/>
+  <rect class="frame" x="1" y="1" width="798" height="418" rx="12" />
   <text class="title" x="28" y="34">Longest Substring Without Repeating Characters: Last-Index Jump Trace</text>
   <text class="sub" x="28" y="54">Advancing the left boundary directly past duplicates while guarding against stale indices</text>
-  <line class="hair" x1="28" y1="66" x2="772" y2="66"/>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="92">1. Direct Boundary Jump on s = "pwwkew"</text>
   <text class="small muted" x="105" y="114" text-anchor="middle">0</text>
   <text class="small muted" x="147" y="114" text-anchor="middle">1</text>
@@ -93,63 +93,63 @@
   <text class="small muted" x="273" y="114" text-anchor="middle">4</text>
   <text class="small muted" x="315" y="114" text-anchor="middle">5</text>
   <text class="monob muted" x="28" y="144">i=1</text>
-  <rect class="c-blue" x="84" y="124" width="38" height="30" rx="6"/>
+  <rect class="c-blue" x="84" y="124" width="38" height="30" rx="6" />
   <text class="monob" x="103" y="144" text-anchor="middle">p</text>
-  <rect class="c-blue" x="126" y="124" width="38" height="30" rx="6"/>
+  <rect class="c-blue" x="126" y="124" width="38" height="30" rx="6" />
   <text class="monob" x="145" y="144" text-anchor="middle">w</text>
-  <rect class="c-gray" x="168" y="124" width="38" height="30" rx="6"/>
+  <rect class="c-gray" x="168" y="124" width="38" height="30" rx="6" />
   <text class="monob" x="187" y="144" text-anchor="middle">w</text>
-  <rect class="c-gray" x="210" y="124" width="38" height="30" rx="6"/>
+  <rect class="c-gray" x="210" y="124" width="38" height="30" rx="6" />
   <text class="monob" x="229" y="144" text-anchor="middle">k</text>
-  <rect class="c-gray" x="252" y="124" width="38" height="30" rx="6"/>
+  <rect class="c-gray" x="252" y="124" width="38" height="30" rx="6" />
   <text class="monob" x="271" y="144" text-anchor="middle">e</text>
-  <rect class="c-gray" x="294" y="124" width="38" height="30" rx="6"/>
+  <rect class="c-gray" x="294" y="124" width="38" height="30" rx="6" />
   <text class="monob" x="313" y="144" text-anchor="middle">w</text>
   <text class="small muted" x="346" y="144">start=0, len=2 (pw)</text>
   <text class="monob muted" x="28" y="192">i=2</text>
-  <rect class="c-gray" x="84" y="172" width="38" height="30" rx="6"/>
+  <rect class="c-gray" x="84" y="172" width="38" height="30" rx="6" />
   <text class="monob" x="103" y="192" text-anchor="middle">p</text>
-  <rect class="c-gray" x="126" y="172" width="38" height="30" rx="6"/>
+  <rect class="c-gray" x="126" y="172" width="38" height="30" rx="6" />
   <text class="monob" x="145" y="192" text-anchor="middle">w</text>
-  <rect class="c-amber" x="168" y="172" width="38" height="30" rx="6"/>
+  <rect class="c-amber" x="168" y="172" width="38" height="30" rx="6" />
   <text class="monob" x="187" y="192" text-anchor="middle">w</text>
-  <rect class="c-gray" x="210" y="172" width="38" height="30" rx="6"/>
+  <rect class="c-gray" x="210" y="172" width="38" height="30" rx="6" />
   <text class="monob" x="229" y="192" text-anchor="middle">k</text>
-  <rect class="c-gray" x="252" y="172" width="38" height="30" rx="6"/>
+  <rect class="c-gray" x="252" y="172" width="38" height="30" rx="6" />
   <text class="monob" x="271" y="192" text-anchor="middle">e</text>
-  <rect class="c-gray" x="294" y="172" width="38" height="30" rx="6"/>
+  <rect class="c-gray" x="294" y="172" width="38" height="30" rx="6" />
   <text class="monob" x="313" y="192" text-anchor="middle">w</text>
-  <text class="small muted" x="346" y="192">dup &#x27;w&#x27; at 1 -&gt; start=2</text>
+  <text class="small muted" x="346" y="192">dup 'w' at 1 -&gt; start=2</text>
   <text class="monob muted" x="28" y="240">i=4</text>
-  <rect class="c-gray" x="84" y="220" width="38" height="30" rx="6"/>
+  <rect class="c-gray" x="84" y="220" width="38" height="30" rx="6" />
   <text class="monob" x="103" y="240" text-anchor="middle">p</text>
-  <rect class="c-gray" x="126" y="220" width="38" height="30" rx="6"/>
+  <rect class="c-gray" x="126" y="220" width="38" height="30" rx="6" />
   <text class="monob" x="145" y="240" text-anchor="middle">w</text>
-  <rect class="c-teal" x="168" y="220" width="38" height="30" rx="6"/>
+  <rect class="c-teal" x="168" y="220" width="38" height="30" rx="6" />
   <text class="monob" x="187" y="240" text-anchor="middle">w</text>
-  <rect class="c-teal" x="210" y="220" width="38" height="30" rx="6"/>
+  <rect class="c-teal" x="210" y="220" width="38" height="30" rx="6" />
   <text class="monob" x="229" y="240" text-anchor="middle">k</text>
-  <rect class="c-teal" x="252" y="220" width="38" height="30" rx="6"/>
+  <rect class="c-teal" x="252" y="220" width="38" height="30" rx="6" />
   <text class="monob" x="271" y="240" text-anchor="middle">e</text>
-  <rect class="c-gray" x="294" y="220" width="38" height="30" rx="6"/>
+  <rect class="c-gray" x="294" y="220" width="38" height="30" rx="6" />
   <text class="monob" x="313" y="240" text-anchor="middle">w</text>
   <text class="small muted" x="346" y="240">start=2, len=3 (wke)</text>
   <text class="monob muted" x="28" y="288">i=5</text>
-  <rect class="c-gray" x="84" y="268" width="38" height="30" rx="6"/>
+  <rect class="c-gray" x="84" y="268" width="38" height="30" rx="6" />
   <text class="monob" x="103" y="288" text-anchor="middle">p</text>
-  <rect class="c-gray" x="126" y="268" width="38" height="30" rx="6"/>
+  <rect class="c-gray" x="126" y="268" width="38" height="30" rx="6" />
   <text class="monob" x="145" y="288" text-anchor="middle">w</text>
-  <rect class="c-gray" x="168" y="268" width="38" height="30" rx="6"/>
+  <rect class="c-gray" x="168" y="268" width="38" height="30" rx="6" />
   <text class="monob" x="187" y="288" text-anchor="middle">w</text>
-  <rect class="c-green" x="210" y="268" width="38" height="30" rx="6"/>
+  <rect class="c-green" x="210" y="268" width="38" height="30" rx="6" />
   <text class="monob" x="229" y="288" text-anchor="middle">k</text>
-  <rect class="c-green" x="252" y="268" width="38" height="30" rx="6"/>
+  <rect class="c-green" x="252" y="268" width="38" height="30" rx="6" />
   <text class="monob" x="271" y="288" text-anchor="middle">e</text>
-  <rect class="c-green" x="294" y="268" width="38" height="30" rx="6"/>
+  <rect class="c-green" x="294" y="268" width="38" height="30" rx="6" />
   <text class="monob" x="313" y="288" text-anchor="middle">w</text>
-  <text class="small muted" x="346" y="288">dup &#x27;w&#x27; at 2 -&gt; start=3 (kew)</text>
-  <rect class="c-red" x="28" y="324" width="744" height="76" rx="10"/>
+  <text class="small muted" x="346" y="288">dup 'w' at 2 -&gt; start=3 (kew)</text>
+  <rect class="c-red" x="28" y="324" width="744" height="76" rx="10" />
   <text class="monob t-red" x="44" y="348">Monotonicity Guard on s = "abba" (Stale lastIndex Trap)</text>
-  <text class="small" x="44" y="370">At i=2 ('b'): start jumps to last['b']+1 = 2.  At i=3 ('a'): last['a'] = 0 is OUTSIDE [2, 3].</text>
-  <text class="monob t-blue" x="44" y="390">start = max(2, 0 + 1) = 2   (without max, start would retreat to 1 and include duplicate 'b's)</text>
+  <text class="small" x="44" y="370" font-size="12.5">At i=2 ('b'): start jumps to last['b']+1 = 2.  At i=3 ('a'): last['a'] = 0 is OUTSIDE [2, 3].</text>
+  <text class="monob t-blue" x="44.0" y="390" font-size="12.4">start = max(2, 0 + 1) = 2   (without max, start would retreat to 1 and include duplicate 'b's)</text>
 </svg>

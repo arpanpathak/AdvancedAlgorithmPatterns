@@ -108,7 +108,7 @@
   <rect class="c-amber" x="156.0" y="194" width="60.0" height="34" rx="8" />
   <text class="monob t-amber" x="186.0" y="216" text-anchor="middle">[5,10]</text>
   <rect class="c-green" x="276.0" y="194" width="60.0" height="34" rx="8" />
-  <text class="monob t-green" x="306.0" y="216" text-anchor="middle">[15,20]</text>
+  <text class="monob t-green" x="306.0" y="216" text-anchor="middle" font-size="11.1">[15,20]</text>
   <line x1="218.0" y1="211.0" x2="267.5" y2="211.0" class="w-green" stroke-width="1.8" stroke-dasharray="5 4" />
   <polygon points="274.0,211.0 265.5,214.6 267.9,211.0 265.5,207.4" class="a-green" />
   <text class="small t-green" x="246.0" y="246" text-anchor="middle">reuse (15 &gt;= 10)</text>
@@ -127,5 +127,5 @@
   <text class="monob" x="760" y="273" text-anchor="end">Heap: [20, 30]</text>
   <rect class="c-gray" x="28" y="344" width="744" height="54" rx="8" />
   <text class="monob" x="44" y="366">Heap-Top Sufficiency Invariant</text>
-  <text class="small muted" x="44" y="386" font-size="10.1">Only the earliest-ending active room (min-heap root) needs comparison; if it is still busy, every other room is also busy.</text>
+  <text class="small muted" x="44" y="386" font-size="9.5">Only the earliest-ending active room (min-heap root) needs comparison; if it is still busy, every other room is also busy.</text>
 </svg>

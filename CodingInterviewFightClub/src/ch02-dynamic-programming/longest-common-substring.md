@@ -47,7 +47,7 @@ Under this anchored definition, for every $1 \le i \le m$ and $1 \le j \le n$, t
 $$
 dp[i][j] =
 \begin{cases}
-dp[i-1][j-1] + 1 & s1[i-1] = s2[j-1] \\[1mm]
+dp[i-1][j-1] + 1 & s1[i-1] = s2[j-1] \\\\[1mm]
 0 & \text{otherwise}
 \end{cases}
 $$

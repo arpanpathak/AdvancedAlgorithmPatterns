@@ -119,7 +119,7 @@
   <rect class="c-green" x="340" y="170" width="432" height="28" rx="5" />
   <text class="monob" x="348" y="188">(0, 2)</text>
   <text class="mono" x="446" y="188">[1, 0, 1, INF]</text>
-  <text class="small" x="590" y="188" font-size="11.1">Relax 1,3 -&gt; PQ:[(1,1),(1,3)]</text>
+  <text class="small" x="590" y="188" font-size="9.8">Relax 1,3 -&gt; PQ:[(1,1),(1,3)]</text>
   <rect class="c-blue" x="340" y="204" width="432" height="28" rx="5" />
   <text class="monob" x="348" y="222">(1, 1)</text>
   <text class="mono" x="446" y="222">[1, 0, 1, INF]</text>
@@ -131,8 +131,8 @@
   <rect class="c-purple" x="340" y="272" width="432" height="28" rx="5" />
   <text class="monob" x="348" y="290">(2, 4)</text>
   <text class="mono" x="446" y="290">[1, 0, 1, 2]</text>
-  <text class="small" x="590" y="290" font-size="12.0">All 4 settled; maxDelay = 2</text>
+  <text class="small" x="590" y="290" font-size="10.5">All 4 settled; maxDelay = 2</text>
   <rect class="c-amber" x="340" y="314" width="432" height="54" rx="8" />
   <text class="monob t-amber" x="352" y="336">Lazy Deletion: skip popped (t, u) if t &gt; dist[u]</text>
-  <text class="small muted" x="352" y="356" font-size="10.4">Non-negative weights ensure first settled pop equals optimal dist[u].</text>
+  <text class="small muted" x="352" y="356" font-size="9.7">Non-negative weights ensure first settled pop equals optimal dist[u].</text>
 </svg>

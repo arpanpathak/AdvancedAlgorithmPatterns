@@ -108,7 +108,7 @@
   <text class="monob" x="365" y="146" text-anchor="middle">B</text>
   <rect class="c-gray" x="394" y="126" width="46" height="30" rx="6" />
   <text class="monob" x="417" y="146" text-anchor="middle">A</text>
-  <text class="small muted" x="454" y="146" font-size="12.2">len=3, maxC=2 (A:2,B:1) -&gt; 3-2=1 &lt;= 1  [GROW]</text>
+  <text class="small muted" x="454" y="146" font-size="12.0">len=3, maxC=2 (A:2,B:1) -&gt; 3-2=1 &lt;= 1  [GROW]</text>
   <text class="monob muted" x="28" y="190">r=3</text>
   <rect class="c-green" x="82" y="170" width="46" height="30" rx="6" />
   <text class="monob" x="105" y="190" text-anchor="middle">A</text>
@@ -124,7 +124,7 @@
   <text class="monob" x="365" y="190" text-anchor="middle">B</text>
   <rect class="c-gray" x="394" y="170" width="46" height="30" rx="6" />
   <text class="monob" x="417" y="190" text-anchor="middle">A</text>
-  <text class="small muted" x="454" y="190" font-size="11.7">len=4, maxC=3 (A:3,B:1) -&gt; 4-3=1 &lt;= 1  [BEST=4]</text>
+  <text class="small muted" x="454" y="190" font-size="11.5">len=4, maxC=3 (A:3,B:1) -&gt; 4-3=1 &lt;= 1  [BEST=4]</text>
   <text class="monob muted" x="28" y="234">r=4</text>
   <rect class="c-gray" x="82" y="214" width="46" height="30" rx="6" />
   <text class="monob" x="105" y="234" text-anchor="middle">A</text>
@@ -140,7 +140,7 @@
   <text class="monob" x="365" y="234" text-anchor="middle">B</text>
   <rect class="c-gray" x="394" y="214" width="46" height="30" rx="6" />
   <text class="monob" x="417" y="234" text-anchor="middle">A</text>
-  <text class="small muted" x="454" y="234" font-size="11.7">raw len=5, 5-3=2 &gt; 1 -&gt; shift left=1   [HOLD 4]</text>
+  <text class="small muted" x="454" y="234" font-size="11.5">raw len=5, 5-3=2 &gt; 1 -&gt; shift left=1   [HOLD 4]</text>
   <text class="monob muted" x="28" y="278">r=5</text>
   <rect class="c-gray" x="82" y="258" width="46" height="30" rx="6" />
   <text class="monob" x="105" y="278" text-anchor="middle">A</text>
@@ -156,7 +156,7 @@
   <text class="monob" x="365" y="278" text-anchor="middle">B</text>
   <rect class="c-gray" x="394" y="258" width="46" height="30" rx="6" />
   <text class="monob" x="417" y="278" text-anchor="middle">A</text>
-  <text class="small muted" x="454" y="278" font-size="11.7">raw len=5, 5-3=2 &gt; 1 -&gt; shift left=2   [HOLD 4]</text>
+  <text class="small muted" x="454" y="278" font-size="11.5">raw len=5, 5-3=2 &gt; 1 -&gt; shift left=2   [HOLD 4]</text>
   <text class="monob muted" x="28" y="322">r=6</text>
   <rect class="c-gray" x="82" y="302" width="46" height="30" rx="6" />
   <text class="monob" x="105" y="322" text-anchor="middle">A</text>
@@ -172,8 +172,8 @@
   <text class="monob" x="365" y="322" text-anchor="middle">B</text>
   <rect class="c-amber" x="394" y="302" width="46" height="30" rx="6" />
   <text class="monob" x="417" y="322" text-anchor="middle">A</text>
-  <text class="small muted" x="454" y="322" font-size="11.7">raw len=5, 5-3=2 &gt; 1 -&gt; shift left=3   [HOLD 4]</text>
+  <text class="small muted" x="454" y="322" font-size="11.5">raw len=5, 5-3=2 &gt; 1 -&gt; shift left=3   [HOLD 4]</text>
   <rect class="c-purple" x="28" y="352" width="744" height="52" rx="10" />
   <text class="monob t-purple" x="44" y="374">Why Monotonic maxCount Never Overstates the Answer</text>
-  <text class="small" x="32.0" y="394" font-size="10.0">To grow from length 4 to 5, a window needs a true frequency &gt;= 4 (since 5 - 3 = 2 &gt; 1). Stale maxCount = 3 only holds width 4.</text>
+  <text class="small" x="32.0" y="394" font-size="9.4">To grow from length 4 to 5, a window needs a true frequency &gt;= 4 (since 5 - 3 = 2 &gt; 1). Stale maxCount = 3 only holds width 4.</text>
 </svg>

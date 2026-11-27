@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="358" rx="12" />
   <text class="title" x="28" y="34">Burst Balloons: Last-Burst Independence Invariant</text>
-  <text class="sub" x="28" y="54" font-size="12.6">Keeping balloon k intact until the end freezes the boundaries of both subintervals (i, k) and (k, j)</text>
+  <text class="sub" x="28" y="54" font-size="12.3">Keeping balloon k intact until the end freezes the boundaries of both subintervals (i, k) and (k, j)</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="92">Why Choosing the LAST Balloon k Decouples Subintervals (left, k) and (k, right)</text>
   <rect class="c-gray" x="80" y="112" width="84" height="44" rx="8" />
@@ -106,7 +106,7 @@
   <text class="small muted" x="662" y="172" text-anchor="middle">sentinel</text>
   <rect class="c-teal" x="80" y="196" width="300" height="58" rx="9" />
   <text class="monob t-teal" x="230" y="220" text-anchor="middle">Left Subproblem dp[0][3]</text>
-  <text class="small muted" x="230" y="240" text-anchor="middle">bursts (3, 1) with intact walls arr[0]=1, arr[3]=5</text>
+  <text class="small muted" x="230" y="240" text-anchor="middle" font-size="9.3">bursts (3, 1) with intact walls arr[0]=1, arr[3]=5</text>
   <rect class="c-purple" x="424" y="196" width="296" height="58" rx="9" />
   <text class="monob t-purple" x="572" y="220" text-anchor="middle">Right Subproblem dp[3][5]</text>
   <text class="small muted" x="572" y="254.5" text-anchor="middle">bursts (8) with intact walls arr[3]=5, arr[5]=1</text>

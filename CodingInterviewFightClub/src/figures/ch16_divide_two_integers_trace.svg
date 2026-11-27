@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="438" rx="12" />
   <text class="title" x="28" y="34">Divide Two Integers: Doubling-Multiples Binary Long Division</text>
-  <text class="sub" x="28" y="54" font-size="12.6">Each outer round strips the largest power-of-two multiple divisor * 2^k fitting inside the remainder</text>
+  <text class="sub" x="28" y="54" font-size="12.3">Each outer round strips the largest power-of-two multiple divisor * 2^k fitting inside the remainder</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="92">Binary Long Division via Doubling Multiples: dividend = 43, divisor = 3</text>
   <rect class="c-blue" x="28" y="108" width="744" height="60" rx="10" />
@@ -104,5 +104,5 @@
   <rect class="c-amber" x="28" y="328" width="744" height="44" rx="8" />
   <text class="monob t-amber" x="44" y="355">Stop (rem = 1 &lt; 3):  43 = 3*(8 + 4 + 2) + 1  =&gt;  quotient = 14 (1110_2), remainder = 1</text>
   <rect class="c-red" x="28" y="382" width="744" height="42" rx="8" />
-  <text class="small" x="26.0" y="408" font-size="10.0">Overflow Guard: (-2^31) / (-1) = +2^31 exceeds 32-bit signed max (2^31 - 1); clamp to INT_MAX and widen to 64-bit before abs().</text>
+  <text class="small" x="26.0" y="408" font-size="9.7">Overflow Guard: (-2^31) / (-1) = +2^31 exceeds 32-bit signed max (2^31 - 1); clamp to INT_MAX and widen to 64-bit before abs().</text>
 </svg>

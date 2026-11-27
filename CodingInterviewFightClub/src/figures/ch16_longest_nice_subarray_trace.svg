@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="438" rx="12" />
   <text class="title" x="28" y="34">Longest Nice Subarray: Bitmask Collision and XOR Eviction Trace</text>
-  <text class="sub" x="28" y="54" font-size="11.7">Tracking occupied bit positions in one integer allows O(1) collision checks and exact left-boundary eviction</text>
+  <text class="sub" x="28" y="54" font-size="11.4">Tracking occupied bit positions in one integer allows O(1) collision checks and exact left-boundary eviction</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="92">Sliding Disjoint Bitmask Window on nums = [1, 3, 8, 48, 10]  (6-bit view)</text>
   <rect class="c-gray" x="28" y="106" width="56" height="28" rx="6" />
@@ -160,5 +160,5 @@
   <text class="mono" x="737" y="340" text-anchor="middle">len=2</text>
   <rect class="c-purple" x="28" y="370" width="744" height="52" rx="10" />
   <text class="monob t-purple" x="44" y="392">Why XOR Eviction Is Exact (Disjoint-Bit Invariant)</text>
-  <text class="small" x="44" y="412" font-size="10.5">Because no two elements in [left, right-1] share a set bit, mask ^= nums[left] clears only nums[left]'s bits in O(1).</text>
+  <text class="small" x="44" y="412" font-size="10.0">Because no two elements in [left, right-1] share a set bit, mask ^= nums[left] clears only nums[left]'s bits in O(1).</text>
 </svg>

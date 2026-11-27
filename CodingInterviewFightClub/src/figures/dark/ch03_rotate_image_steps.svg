@@ -77,76 +77,76 @@
   </style>
   <defs>
     <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
-      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0"/>
-      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
     </filter>
   </defs>
-  <rect class="frame" x="1" y="1" width="798" height="358" rx="12"/>
+  <rect class="frame" x="1" y="1" width="798" height="358" rx="12" />
   <text class="title" x="28" y="34">Rotate Image: Two-Stage In-Place Transformation</text>
-  <text class="sub" x="28" y="54">Composing main-diagonal transposition with horizontal row reversal rotates 90 degrees clockwise</text>
-  <line class="hair" x1="28" y1="66" x2="772" y2="66"/>
+  <text class="sub" x="28" y="54" font-size="12.9">Composing main-diagonal transposition with horizontal row reversal rotates 90 degrees clockwise</text>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob" x="122" y="102" text-anchor="middle">Original A[r][c]</text>
-  <rect class="c-gray" x="44" y="114" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="44" y="114" width="46" height="46" rx="6" />
   <text class="monob" x="67" y="142" text-anchor="middle">1</text>
-  <rect class="c-blue" x="96" y="114" width="46" height="46" rx="6"/>
+  <rect class="c-blue" x="96" y="114" width="46" height="46" rx="6" />
   <text class="monob" x="119" y="142" text-anchor="middle">2</text>
-  <rect class="c-blue" x="148" y="114" width="46" height="46" rx="6"/>
+  <rect class="c-blue" x="148" y="114" width="46" height="46" rx="6" />
   <text class="monob" x="171" y="142" text-anchor="middle">3</text>
-  <rect class="c-teal" x="44" y="166" width="46" height="46" rx="6"/>
+  <rect class="c-teal" x="44" y="166" width="46" height="46" rx="6" />
   <text class="monob" x="67" y="194" text-anchor="middle">4</text>
-  <rect class="c-gray" x="96" y="166" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="96" y="166" width="46" height="46" rx="6" />
   <text class="monob" x="119" y="194" text-anchor="middle">5</text>
-  <rect class="c-blue" x="148" y="166" width="46" height="46" rx="6"/>
+  <rect class="c-blue" x="148" y="166" width="46" height="46" rx="6" />
   <text class="monob" x="171" y="194" text-anchor="middle">6</text>
-  <rect class="c-teal" x="44" y="218" width="46" height="46" rx="6"/>
+  <rect class="c-teal" x="44" y="218" width="46" height="46" rx="6" />
   <text class="monob" x="67" y="246" text-anchor="middle">7</text>
-  <rect class="c-teal" x="96" y="218" width="46" height="46" rx="6"/>
+  <rect class="c-teal" x="96" y="218" width="46" height="46" rx="6" />
   <text class="monob" x="119" y="246" text-anchor="middle">8</text>
-  <rect class="c-gray" x="148" y="218" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="148" y="218" width="46" height="46" rx="6" />
   <text class="monob" x="171" y="246" text-anchor="middle">9</text>
   <text class="monob t-purple" x="242" y="182" text-anchor="middle">Transpose</text>
   <text class="mono muted" x="242" y="200" text-anchor="middle">(r,c)&lt;-&gt;(c,r)</text>
   <text class="monob" x="396" y="102" text-anchor="middle">Stage 1: A^T</text>
-  <rect class="c-gray" x="318" y="114" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="318" y="114" width="46" height="46" rx="6" />
   <text class="monob" x="341" y="142" text-anchor="middle">1</text>
-  <rect class="c-teal" x="370" y="114" width="46" height="46" rx="6"/>
+  <rect class="c-teal" x="370" y="114" width="46" height="46" rx="6" />
   <text class="monob" x="393" y="142" text-anchor="middle">4</text>
-  <rect class="c-teal" x="422" y="114" width="46" height="46" rx="6"/>
+  <rect class="c-teal" x="422" y="114" width="46" height="46" rx="6" />
   <text class="monob" x="445" y="142" text-anchor="middle">7</text>
-  <rect class="c-blue" x="318" y="166" width="46" height="46" rx="6"/>
+  <rect class="c-blue" x="318" y="166" width="46" height="46" rx="6" />
   <text class="monob" x="341" y="194" text-anchor="middle">2</text>
-  <rect class="c-gray" x="370" y="166" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="370" y="166" width="46" height="46" rx="6" />
   <text class="monob" x="393" y="194" text-anchor="middle">5</text>
-  <rect class="c-teal" x="422" y="166" width="46" height="46" rx="6"/>
+  <rect class="c-teal" x="422" y="166" width="46" height="46" rx="6" />
   <text class="monob" x="445" y="194" text-anchor="middle">8</text>
-  <rect class="c-blue" x="318" y="218" width="46" height="46" rx="6"/>
+  <rect class="c-blue" x="318" y="218" width="46" height="46" rx="6" />
   <text class="monob" x="341" y="246" text-anchor="middle">3</text>
-  <rect class="c-blue" x="370" y="218" width="46" height="46" rx="6"/>
+  <rect class="c-blue" x="370" y="218" width="46" height="46" rx="6" />
   <text class="monob" x="393" y="246" text-anchor="middle">6</text>
-  <rect class="c-gray" x="422" y="218" width="46" height="46" rx="6"/>
+  <rect class="c-gray" x="422" y="218" width="46" height="46" rx="6" />
   <text class="monob" x="445" y="246" text-anchor="middle">9</text>
   <text class="monob t-purple" x="518" y="182" text-anchor="middle">Reverse</text>
   <text class="mono muted" x="518" y="200" text-anchor="middle">each row</text>
   <text class="monob" x="672" y="102" text-anchor="middle">Stage 2: 90 deg CW</text>
-  <rect class="c-green" x="594" y="114" width="46" height="46" rx="6"/>
+  <rect class="c-green" x="594" y="114" width="46" height="46" rx="6" />
   <text class="monob" x="617" y="142" text-anchor="middle">7</text>
-  <rect class="c-green" x="646" y="114" width="46" height="46" rx="6"/>
+  <rect class="c-green" x="646" y="114" width="46" height="46" rx="6" />
   <text class="monob" x="669" y="142" text-anchor="middle">4</text>
-  <rect class="c-green" x="698" y="114" width="46" height="46" rx="6"/>
+  <rect class="c-green" x="698" y="114" width="46" height="46" rx="6" />
   <text class="monob" x="721" y="142" text-anchor="middle">1</text>
-  <rect class="c-green" x="594" y="166" width="46" height="46" rx="6"/>
+  <rect class="c-green" x="594" y="166" width="46" height="46" rx="6" />
   <text class="monob" x="617" y="194" text-anchor="middle">8</text>
-  <rect class="c-green" x="646" y="166" width="46" height="46" rx="6"/>
+  <rect class="c-green" x="646" y="166" width="46" height="46" rx="6" />
   <text class="monob" x="669" y="194" text-anchor="middle">5</text>
-  <rect class="c-green" x="698" y="166" width="46" height="46" rx="6"/>
+  <rect class="c-green" x="698" y="166" width="46" height="46" rx="6" />
   <text class="monob" x="721" y="194" text-anchor="middle">2</text>
-  <rect class="c-green" x="594" y="218" width="46" height="46" rx="6"/>
+  <rect class="c-green" x="594" y="218" width="46" height="46" rx="6" />
   <text class="monob" x="617" y="246" text-anchor="middle">9</text>
-  <rect class="c-green" x="646" y="218" width="46" height="46" rx="6"/>
+  <rect class="c-green" x="646" y="218" width="46" height="46" rx="6" />
   <text class="monob" x="669" y="246" text-anchor="middle">6</text>
-  <rect class="c-green" x="698" y="218" width="46" height="46" rx="6"/>
+  <rect class="c-green" x="698" y="218" width="46" height="46" rx="6" />
   <text class="monob" x="721" y="246" text-anchor="middle">3</text>
-  <rect class="c-purple" x="28" y="292" width="744" height="48" rx="9"/>
+  <rect class="c-purple" x="28" y="292" width="744" height="48" rx="9" />
   <text class="monob t-purple" x="44" y="314">Coordinate Proof: (r, c) --[transpose]--&gt; (c, r) --[row reverse]--&gt; (c, n - 1 - r)</text>
   <text class="mono muted" x="44" y="332">Only upper triangle (c &gt; r) is swapped during transpose to prevent double swaps.</text>
 </svg>

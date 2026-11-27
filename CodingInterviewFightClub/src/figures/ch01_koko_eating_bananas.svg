@@ -121,7 +121,7 @@
   <text class="small t-teal" x="738" y="139" text-anchor="middle">T</text>
   <text class="monob t-teal" x="262" y="164" text-anchor="middle">^ first true (answer = 4)</text>
   <text class="monob t-red" x="28" y="196">2a. Speed k = 3 (Infeasible: 1 + 2 + 3 + 4 = 10h &gt; 8h)</text>
-  <text class="monob t-teal" x="424" y="210.8" font-size="11.8">2b. Speed k = 4 (Optimal: 1 + 2 + 2 + 3 = 8h &lt;= 8h)</text>
+  <text class="monob t-teal" x="424" y="210.8" font-size="11.5">2b. Speed k = 4 (Optimal: 1 + 2 + 2 + 3 = 8h &lt;= 8h)</text>
   <rect class="c-red" x="36" y="283" width="66" height="27" rx="6" />
   <text class="monob" x="69" y="277" text-anchor="middle">3 (1h)</text>
   <rect class="c-teal" x="432" y="283" width="66" height="27" rx="6" />
@@ -137,10 +137,10 @@
   <rect class="c-red" x="300" y="211" width="66" height="99" rx="6" />
   <text class="monob" x="333" y="210.5" text-anchor="middle">11 (4h)</text>
   <rect class="c-teal" x="696" y="211" width="66" height="99" rx="6" />
-  <text class="monob" x="729" y="225.7" text-anchor="middle">11 (3h)</text>
+  <text class="monob" x="729" y="225.7" text-anchor="middle" font-size="12.4">11 (3h)</text>
   <line class="hair" x1="28" y1="312" x2="380" y2="312" />
   <line class="hair" x1="424" y1="312" x2="772" y2="312" />
   <rect class="c-blue" x="28" y="334" width="744" height="66" rx="9" />
-  <text class="monob t-blue" x="46" y="358" font-size="11.0">Interval Halving: [1, 11] -&gt; mid=6 (6h OK) -&gt; [1, 6] -&gt; mid=3 (10h NO) -&gt; [4, 6] -&gt; mid=5 (8h OK) -&gt; [4, 5] -&gt; 4</text>
+  <text class="monob t-blue" x="46" y="358" font-size="10.4">Interval Halving: [1, 11] -&gt; mid=6 (6h OK) -&gt; [1, 6] -&gt; mid=3 (10h NO) -&gt; [4, 6] -&gt; mid=5 (8h OK) -&gt; [4, 5] -&gt; 4</text>
   <text class="mono muted" x="46" y="382">Time: O(n log max(piles))  |  Space: O(1)  |  Ceiling hours per pile: (pile + k - 1) / k</text>
 </svg>

@@ -77,24 +77,24 @@
   </style>
   <defs>
     <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
-      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14"/>
-      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10" />
     </filter>
   </defs>
-  <rect class="frame" x="1" y="1" width="798" height="388" rx="12"/>
+  <rect class="frame" x="1" y="1" width="798" height="388" rx="12" />
   <text class="title" x="28" y="34">Copy List With Random Pointer: Explicit Map vs. Interleaved Bijection</text>
   <text class="sub" x="28" y="54">Why allocation must precede edge wiring whenever arbitrary forward random pointers are present</text>
-  <line class="hair" x1="28" y1="66" x2="772" y2="66"/>
-  <rect class="c-blue" x="28" y="88" width="362" height="218" rx="10"/>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
+  <rect class="c-blue" x="28" y="88" width="362" height="218" rx="10" />
   <text class="monob t-blue" x="44" y="114">Strategy A: Two-Pass Node Map (O(n) Space)</text>
   <text class="monob" x="44" y="142">Pass 1: Allocate all clones</text>
   <text class="mono muted" x="44" y="162">map[orig_i] = new Node(orig_i.val)</text>
   <text class="monob" x="44" y="196">Pass 2: Wire next and random</text>
   <text class="mono muted" x="44" y="216">map[c].next   = map[c.next]</text>
   <text class="mono muted" x="44" y="236">map[c].random = map[c.random]</text>
-  <text class="small muted" x="44" y="268">Forward random targets already exist in map.</text>
+  <text class="small muted" x="44" y="268" font-size="12.5">Forward random targets already exist in map.</text>
   <text class="small muted" x="44" y="286">Input list stays strictly read-only.</text>
-  <rect class="c-teal" x="410" y="88" width="362" height="218" rx="10"/>
+  <rect class="c-teal" x="410" y="88" width="362" height="218" rx="10" />
   <text class="monob t-teal" x="426" y="114">Strategy B: Interleaved Clones (O(1) Space)</text>
   <text class="monob" x="426" y="142">1. Weave: A -&gt; A' -&gt; B -&gt; B' -&gt; C -&gt; C'</text>
   <text class="mono muted" x="426" y="162">A.next stores A' directly (implicit map)</text>
@@ -102,7 +102,7 @@
   <text class="mono muted" x="426" y="216">A'.random = A.random.next</text>
   <text class="monob" x="426" y="250">3. Unweave into A-&gt;B-&gt;C and A'-&gt;B'-&gt;C'</text>
   <text class="small muted" x="426" y="286">Eliminates map; temporarily mutates input.</text>
-  <rect class="c-purple" x="28" y="322" width="744" height="52" rx="9"/>
+  <rect class="c-purple" x="28" y="322" width="744" height="52" rx="9" />
   <text class="monob t-purple" x="44" y="344">Core Invariant: Both strategies establish a bijection f(orig) = clone before wiring edges.</text>
-  <text class="mono muted" x="44" y="363">Without pre-allocating targets, a forward random pointer references a clone that does not exist.</text>
+  <text class="mono muted" x="44" y="363" font-size="12.1">Without pre-allocating targets, a forward random pointer references a clone that does not exist.</text>
 </svg>

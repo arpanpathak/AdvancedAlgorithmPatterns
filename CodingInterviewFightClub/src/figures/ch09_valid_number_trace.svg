@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="388" rx="12" />
   <text class="title" x="28" y="34">Valid Number: DFA Transitions and Boolean Flag Invariants</text>
-  <text class="sub" x="28" y="54" font-size="12.7">Tracing "-12.3e+4" through accepting states (green) and mandatory post-exponent digit reset (amber)</text>
+  <text class="sub" x="28" y="54" font-size="12.4">Tracing "-12.3e+4" through accepting states (green) and mandatory post-exponent digit reset (amber)</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="92">Deterministic State Progression for s = "-12.3e+4"</text>
   <line x1="140.0" y1="156.0" x2="161.5" y2="156.0" class="w-blue" stroke-width="1.8" />
@@ -118,5 +118,5 @@
   <text class="mono muted" x="46" y="266">After "-":      hasNum=F  hasDot=F  hasE=F  hasDigitsAfterE=F   (valid sign at index 0)</text>
   <text class="mono muted" x="46" y="290">After "12.3":   hasNum=T  hasDot=T  hasE=F  hasDigitsAfterE=T   (accepting mantissa)</text>
   <text class="mono muted" x="46" y="314">After "e+":     hasNum=T  hasDot=T  hasE=T  hasDigitsAfterE=F   (reset blocks dangling "e+")</text>
-  <text class="mono muted" x="46" y="338">After "4":      hasNum=T  hasDot=T  hasE=T  hasDigitsAfterE=T   (final return: T &amp;&amp; T = true)</text>
+  <text class="mono muted" x="46" y="338" font-size="12.5">After "4":      hasNum=T  hasDot=T  hasE=T  hasDigitsAfterE=T   (final return: T &amp;&amp; T = true)</text>
 </svg>

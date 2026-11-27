@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="378" rx="12" />
   <text class="title" x="28" y="34">Longest Increasing Subsequence: Patience-Sorting Tails Invariant</text>
-  <text class="sub" x="28" y="54" font-size="12.4">Maintaining the minimum possible tail value for each length k + 1 eliminates the O(n) predecessor scan</text>
+  <text class="sub" x="28.0" y="54" font-size="12.0">Maintaining the minimum possible tail value for each length k + 1 eliminates the O(n) predecessor scan</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="92">Patience-Sorting Tails Array Evolution on nums = [10, 9, 2, 5, 3, 7, 101, 18]</text>
   <text class="monob" x="34" y="124">num = 10</text>
@@ -139,5 +139,5 @@
   <text class="monob" x="406" y="332" text-anchor="middle">18</text>
   <text class="small muted" x="476" y="333">replace tails[3]</text>
   <rect class="c-teal" x="28" y="346" width="744" height="24" rx="6" />
-  <text class="monob t-teal" x="400" y="362" text-anchor="middle">Invariant: tails[k] is strictly increasing -&gt; binary search lower_bound in O(log n) =&gt; O(n log n) total</text>
+  <text class="monob t-teal" x="400" y="362" text-anchor="middle" font-size="11.5">Invariant: tails[k] is strictly increasing -&gt; binary search lower_bound in O(log n) =&gt; O(n log n) total</text>
 </svg>

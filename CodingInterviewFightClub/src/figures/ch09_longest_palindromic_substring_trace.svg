@@ -110,13 +110,13 @@
   <text class="small" x="312" y="205" text-anchor="middle">l=0, r=2: "bab" (len=3) </text>
   <text class="monob" x="28" y="250">Center (1, 2) [even]</text>
   <rect class="c-red" x="276" y="230" width="168" height="30" rx="7" />
-  <text class="small" x="360" y="249" text-anchor="middle">s[1]='a' != s[2]='b' -&gt; </text>
+  <text class="small" x="360" y="249" text-anchor="middle" font-size="10.9">s[1]='a' != s[2]='b' -&gt; </text>
   <text class="monob" x="28" y="294">Center (2, 2) [odd]</text>
   <rect class="c-teal" x="276" y="274" width="264" height="30" rx="7" />
   <text class="small" x="408" y="293" text-anchor="middle">l=1, r=3: "aba" (len=3) </text>
   <text class="monob" x="28" y="338">Center (3, 3) [odd]</text>
   <rect class="c-blue" x="468" y="318" width="72" height="30" rx="7" />
-  <text class="small" x="504" y="337" text-anchor="middle">l=3, r=3: "a" (len=1) -&gt;</text>
+  <text class="small" x="504" y="337" text-anchor="middle" font-size="8.5">l=3, r=3: "a" (len=1) -&gt;</text>
   <rect class="c-gray" x="28" y="344" width="744" height="42" rx="8" />
-  <text class="mono muted" x="44" y="370" font-size="12.1">O(n^2) time, O(1) space: outward expansion validates symmetry incrementally without an n x n DP table.</text>
+  <text class="mono muted" x="44" y="370" font-size="11.4">O(n^2) time, O(1) space: outward expansion validates symmetry incrementally without an n x n DP table.</text>
 </svg>

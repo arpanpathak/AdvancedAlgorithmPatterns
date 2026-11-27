@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="438" rx="12" />
   <text class="title" x="28" y="34">Partition Binary Search: Balancing Two Sorted Halves</text>
-  <text class="sub" x="28" y="54">nums1 = [1, 3, 8, 9, 15] (m=5)  |  nums2 = [7, 11, 18, 19, 21, 25] (n=6)  |  left half size = 6</text>
+  <text class="sub" x="28" y="54" font-size="12.9">nums1 = [1, 3, 8, 9, 15] (m=5)  |  nums2 = [7, 11, 18, 19, 21, 25] (n=6)  |  left half size = 6</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-red" x="28" y="92">Step 1: Probe px = 2, py = 6 - 2 = 4  (leftX=3, rightX=8 | leftY=19, rightY=21)</text>
   <text class="mono muted" x="28" y="126">nums1:</text>
@@ -115,7 +115,7 @@
   <rect class="c-red" x="526" y="104" width="246" height="78" rx="9" />
   <text class="monob t-red" x="542" y="126">CROSS-CHECK FAILS</text>
   <text class="mono" x="542" y="146">leftY (19) &gt; rightX (8)</text>
-  <text class="mono" x="542" y="166">Too few from nums1 -&gt; start=3</text>
+  <text class="mono" x="542" y="166" font-size="12.5">Too few from nums1 -&gt; start=3</text>
   <text class="monob t-teal" x="28" y="214">Step 2: Probe px = 4, py = 6 - 4 = 2  (leftX=9, rightX=15 | leftY=11, rightY=18)</text>
   <text class="mono muted" x="28" y="248">nums1:</text>
   <rect class="c-blue" x="104" y="226" width="54" height="32" rx="6" />
@@ -149,6 +149,6 @@
   <text class="mono" x="542" y="288">Odd total -&gt; max(9, 11) = 11</text>
   <rect class="c-purple" x="28" y="340" width="744" height="76" rx="10" />
   <text class="monob t-purple" x="46" y="366">Invariant: Every element left of both dashed cuts &lt;= every element right of both cuts</text>
-  <text class="mono" x="46" y="388">Left half (6 elements): {1, 3, 7, 8, 9, 11}   |   Right half (5 elements): {15, 18, 19, 21, 25}</text>
-  <text class="small muted" x="46" y="406" font-size="12.3">Each failed cross-inequality eliminates half of [0, m]: O(log min(m, n)) time, O(1) auxiliary space.</text>
+  <text class="mono" x="46" y="388" font-size="12.2">Left half (6 elements): {1, 3, 7, 8, 9, 11}   |   Right half (5 elements): {15, 18, 19, 21, 25}</text>
+  <text class="small muted" x="46" y="406" font-size="11.6">Each failed cross-inequality eliminates half of [0, m]: O(log min(m, n)) time, O(1) auxiliary space.</text>
 </svg>

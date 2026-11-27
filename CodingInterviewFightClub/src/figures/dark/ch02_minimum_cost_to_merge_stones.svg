@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="482" rx="12" />
   <text class="title" x="28" y="34">Minimum Cost To Merge Stones</text>
-  <text class="sub" x="28" y="54" font-size="12.9">Pattern: Three-dimensional interval dynamic programming  |  Time: O!&lt;=ft(n^2 k · fracnkright) = O(</text>
+  <text class="sub" x="28" y="54" font-size="12.5">Pattern: Three-dimensional interval dynamic programming  |  Time: O!&lt;=ft(n^2 k · fracnkright) = O(</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="90">Concrete Indexed State Array</text>
   <rect class="c-teal" x="236" y="116" width="76" height="40" rx="7" />

@@ -113,7 +113,7 @@
   <text class="monob" x="386.0" y="233" text-anchor="middle">4</text>
   <rect class="c-purple" x="414" y="210" width="44" height="36" rx="7" />
   <text class="monob" x="436.0" y="233" text-anchor="middle">6</text>
-  <text class="small" x="476" y="233">pivot=6 lands at idx 5 &gt; 4 -&gt; right = 4</text>
+  <text class="small" x="476" y="233" font-size="12.9">pivot=6 lands at idx 5 &gt; 4 -&gt; right = 4</text>
   <text class="monob muted" x="28" y="289">Iter 2: [0..4]</text>
   <rect class="c-gray" x="164" y="266" width="44" height="36" rx="7" />
   <text class="monob" x="186.0" y="289" text-anchor="middle">1</text>
@@ -141,7 +141,7 @@
   <text class="monob" x="386.0" y="345" text-anchor="middle">5</text>
   <rect class="c-gray" x="414" y="322" width="44" height="36" rx="7" />
   <text class="monob" x="436.0" y="345" text-anchor="middle">6</text>
-  <text class="small" x="476" y="345" font-size="11.7">pivot=5 lands at idx 4 == target -&gt; return 5</text>
+  <text class="small" x="476" y="345" font-size="11.4">pivot=5 lands at idx 4 == target -&gt; return 5</text>
   <text class="small muted" x="186" y="376" text-anchor="middle">idx 0</text>
   <text class="small muted" x="236" y="376" text-anchor="middle">idx 1</text>
   <text class="small muted" x="286" y="376" text-anchor="middle">idx 2</text>
@@ -149,5 +149,5 @@
   <text class="small t-green" x="386" y="376" text-anchor="middle">idx 4</text>
   <text class="small muted" x="436" y="376" text-anchor="middle">idx 5</text>
   <rect class="c-gray" x="28" y="390" width="744" height="36" rx="8" />
-  <text class="mono muted" x="44" y="413">Expected work = n + n/2 + n/4 + ... = O(n); gray cells are permanently discarded without sorting.</text>
+  <text class="mono muted" x="44" y="413" font-size="12.0">Expected work = n + n/2 + n/4 + ... = O(n); gray cells are permanently discarded without sorting.</text>
 </svg>

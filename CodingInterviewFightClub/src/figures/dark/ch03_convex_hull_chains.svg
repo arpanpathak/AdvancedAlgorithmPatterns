@@ -77,40 +77,40 @@
   </style>
   <defs>
     <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
-      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0"/>
-      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
     </filter>
   </defs>
-  <rect class="frame" x="1" y="1" width="798" height="378" rx="12"/>
+  <rect class="frame" x="1" y="1" width="798" height="378" rx="12" />
   <text class="title" x="28" y="34">Convex Hull: Lower and Upper Monotone Chain Construction</text>
   <text class="sub" x="28" y="54">Lexicographic sorting reduces 2D hull construction to two linear stack sweeps</text>
-  <line class="hair" x1="28" y1="66" x2="772" y2="66"/>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="90">Andrew Monotone Chain: Cross-Product Orientation Test</text>
-  <rect class="c-blue" x="28" y="108" width="360" height="176" rx="9"/>
+  <rect class="c-blue" x="28" y="108" width="360" height="176" rx="9" />
   <text class="monob t-blue" x="44" y="132">Pass 1: Lower Hull (left to right)</text>
-  <polyline points="68,210 150,256 260,248 340,180" fill="none" stroke="#1A5FC4" stroke-width="2.5"/>
-  <circle cx="68" cy="210" r="6" class="m-blue"/>
+  <polyline points="68,210 150,256 260,248 340,180" fill="none" stroke="#1A5FC4" stroke-width="2.5" />
+  <circle cx="68" cy="210" r="6" class="m-blue" />
   <text class="monob" x="68" y="198" text-anchor="middle">A</text>
-  <circle cx="150" cy="256" r="6" class="m-blue"/>
+  <circle cx="150" cy="256" r="6" class="m-blue" />
   <text class="monob" x="150" y="244" text-anchor="middle">B</text>
-  <circle cx="260" cy="248" r="6" class="m-blue"/>
+  <circle cx="260" cy="248" r="6" class="m-blue" />
   <text class="monob" x="260" y="236" text-anchor="middle">C</text>
-  <circle cx="340" cy="180" r="6" class="m-blue"/>
+  <circle cx="340" cy="180" r="6" class="m-blue" />
   <text class="monob" x="340" y="168" text-anchor="middle">D</text>
   <text class="mono muted" x="44" y="274">Pop while cross(p[-2], p[-1], cur) &lt; 0</text>
-  <rect class="c-teal" x="412" y="108" width="360" height="176" rx="9"/>
+  <rect class="c-teal" x="412" y="108" width="360" height="176" rx="9" />
   <text class="monob t-teal" x="428" y="132">Pass 2: Upper Hull (right to left)</text>
-  <polyline points="724,180 644,142 534,148 452,210" fill="none" stroke="#0E7168" stroke-width="2.5"/>
-  <circle cx="724" cy="180" r="6" class="m-teal"/>
+  <polyline points="724,180 644,142 534,148 452,210" fill="none" stroke="#0E7168" stroke-width="2.5" />
+  <circle cx="724" cy="180" r="6" class="m-teal" />
   <text class="monob" x="724" y="202" text-anchor="middle">D</text>
-  <circle cx="644" cy="142" r="6" class="m-teal"/>
+  <circle cx="644" cy="142" r="6" class="m-teal" />
   <text class="monob" x="644" y="164" text-anchor="middle">E</text>
-  <circle cx="534" cy="148" r="6" class="m-teal"/>
+  <circle cx="534" cy="148" r="6" class="m-teal" />
   <text class="monob" x="534" y="170" text-anchor="middle">F</text>
-  <circle cx="452" cy="210" r="6" class="m-teal"/>
+  <circle cx="452" cy="210" r="6" class="m-teal" />
   <text class="monob" x="452" y="232" text-anchor="middle">A</text>
-  <text class="mono muted" x="428" y="274">Retain collinear boundary points (cross == 0)</text>
-  <rect class="c-purple" x="28" y="302" width="744" height="56" rx="9"/>
+  <text class="mono muted" x="428" y="274" font-size="12.1">Retain collinear boundary points (cross == 0)</text>
+  <rect class="c-purple" x="28" y="302" width="744" height="56" rx="9" />
   <text class="monob t-purple" x="44" y="325">cross(O, A, B) = (A.x - O.x)*(B.y - O.y) - (A.y - O.y)*(B.x - O.x)</text>
   <text class="mono muted" x="44" y="345">Each point is pushed and popped at most twice: O(n log n) sort + O(n) stack scans.</text>
 </svg>

@@ -138,5 +138,5 @@
   <text class="mono" x="548" y="290">{0,1,2,3,4}       c=20</text>
   <rect class="c-teal" x="342" y="314" width="430" height="54" rx="8" />
   <text class="monob t-teal" x="354" y="336">Stop Early at n - 1 = 4 Accepted Edges</text>
-  <text class="small muted" x="354" y="356" font-size="12.4">Cut property guarantees each accepted edge is MST-optimal.</text>
+  <text class="small muted" x="354" y="356" font-size="11.5">Cut property guarantees each accepted edge is MST-optimal.</text>
 </svg>

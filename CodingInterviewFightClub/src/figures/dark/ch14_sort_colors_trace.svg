@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="438" rx="12" />
   <text class="title" x="28" y="34">Sort Colors: Dutch National Flag Four-Region Invariant</text>
-  <text class="sub" x="28" y="54" font-size="12.5">Each iteration shrinks [i..high] by 1; only 2-swaps hold i stationary to inspect the incoming element</text>
+  <text class="sub" x="28" y="54" font-size="12.1">Each iteration shrinks [i..high] by 1; only 2-swaps hold i stationary to inspect the incoming element</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="92">Dutch National Flag 4-Region Loop Invariant (maintained before every iteration)</text>
   <rect class="c-blue" x="28" y="106" width="165" height="44" rx="8" />
@@ -113,7 +113,7 @@
   <text class="monob" x="295.0" y="231" text-anchor="middle">1</text>
   <rect class="c-amber" x="320" y="208" width="38" height="32" rx="7" />
   <text class="monob" x="339.0" y="231" text-anchor="middle">0</text>
-  <text class="small" x="372" y="229" font-size="11.3">low=0, i=0, high=5 -&gt; nums[0]=2: swap(0,5), high=4, i STAYS 0</text>
+  <text class="small" x="372" y="229" font-size="11.0">low=0, i=0, high=5 -&gt; nums[0]=2: swap(0,5), high=4, i STAYS 0</text>
   <text class="monob muted" x="28" y="276">Step 2</text>
   <rect class="c-blue" x="100" y="254" width="38" height="32" rx="7" />
   <text class="monob" x="119.0" y="277" text-anchor="middle">0</text>
@@ -127,7 +127,7 @@
   <text class="monob" x="295.0" y="277" text-anchor="middle">1</text>
   <rect class="c-red" x="320" y="254" width="38" height="32" rx="7" />
   <text class="monob" x="339.0" y="277" text-anchor="middle">2</text>
-  <text class="small" x="372" y="275" font-size="11.6">nums[0]=0 -&gt; swap(0,0), low=1, i=1; nums[1]=0 -&gt; low=2, i=2</text>
+  <text class="small" x="372" y="275" font-size="11.4">nums[0]=0 -&gt; swap(0,0), low=1, i=1; nums[1]=0 -&gt; low=2, i=2</text>
   <text class="monob muted" x="28" y="322">Step 4</text>
   <rect class="c-blue" x="100" y="300" width="38" height="32" rx="7" />
   <text class="monob" x="119.0" y="323" text-anchor="middle">0</text>
@@ -141,7 +141,7 @@
   <text class="monob" x="295.0" y="323" text-anchor="middle">1</text>
   <rect class="c-red" x="320" y="300" width="38" height="32" rx="7" />
   <text class="monob" x="339.0" y="323" text-anchor="middle">2</text>
-  <text class="small" x="372" y="321" font-size="11.3">low=2, i=2, high=4 -&gt; nums[2]=2: swap(2,4), high=3, i STAYS 2</text>
+  <text class="small" x="372" y="321" font-size="11.0">low=2, i=2, high=4 -&gt; nums[2]=2: swap(2,4), high=3, i STAYS 2</text>
   <text class="monob muted" x="28" y="368">Done</text>
   <rect class="c-blue" x="100" y="346" width="38" height="32" rx="7" />
   <text class="monob" x="119.0" y="369" text-anchor="middle">0</text>
@@ -155,7 +155,7 @@
   <text class="monob" x="295.0" y="369" text-anchor="middle">2</text>
   <rect class="c-red" x="320" y="346" width="38" height="32" rx="7" />
   <text class="monob" x="339.0" y="369" text-anchor="middle">2</text>
-  <text class="small" x="372" y="367" font-size="13.0">nums[2]=1, nums[3]=1 -&gt; i=4 &gt; high=3: loop terminates</text>
+  <text class="small" x="372" y="367" font-size="12.7">nums[2]=1, nums[3]=1 -&gt; i=4 &gt; high=3: loop terminates</text>
   <rect class="c-gray" x="28" y="394" width="744" height="34" rx="8" />
-  <text class="mono muted" x="44" y="416" font-size="11.9">Why i stays on 2: incoming nums[high] is unexamined. On 0: incoming nums[low] is already known (1 or 0).</text>
+  <text class="mono muted" x="44" y="416" font-size="11.2">Why i stays on 2: incoming nums[high] is unexamined. On 0: incoming nums[low] is already known (1 or 0).</text>
 </svg>

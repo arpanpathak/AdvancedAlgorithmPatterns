@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="418" rx="12" />
   <text class="title" x="28" y="34">Sudoku Solver: 3x3 Box Indexing and Dead-End State Restoration</text>
-  <text class="sub" x="28" y="54" font-size="12.9">Local validity does not guarantee global solvability; failed subtrees restore '.' before advancing</text>
+  <text class="sub" x="28" y="54" font-size="12.5">Local validity does not guarantee global solvability; failed subtrees restore '.' before advancing</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="92">1. Local Trial at (0, 2) in Box (0, 0)</text>
   <rect class="c-gray" x="40" y="110" width="50" height="50" rx="7" />
@@ -108,13 +108,13 @@
   <text class="small t-red" x="40" y="333.5">Deeper cell hits dead end -&gt; false</text>
   <rect class="c-gray" x="242" y="106" width="276" height="224" rx="10" />
   <text class="monob t-purple" x="258" y="132">Single-Loop Constraint Check</text>
-  <text class="small muted" x="258" y="158">For i in 0..8 (checks 27 peers):</text>
+  <text class="small muted" x="258" y="158" font-size="12.8">For i in 0..8 (checks 27 peers):</text>
   <text class="monob t-blue" x="258" y="182">Row:  board[row][i] == ch</text>
   <text class="monob t-teal" x="258" y="206">Col:  board[i][col] == ch</text>
   <text class="monob t-amber" x="258" y="230">Box:  br = 3*(row/3) + i/3</text>
   <text class="monob t-amber" x="258" y="250">      bc = 3*(col/3) + i%3</text>
   <line class="hair" x1="258" y1="266" x2="502" y2="266" />
-  <text class="small t-green" x="258" y="290">Success path: return true (keep)</text>
+  <text class="small t-green" x="258" y="290" font-size="12.8">Success path: return true (keep)</text>
   <text class="small t-red" x="258" y="319.0">Failure path: board[r][c] = '.'</text>
   <text class="monob t-green" x="556" y="92">2. Rollback &amp; Next Candidate</text>
   <rect class="c-gray" x="568" y="110" width="50" height="50" rx="7" />
@@ -135,8 +135,8 @@
   <text class="monob" x="649" y="253" text-anchor="middle">9</text>
   <rect class="c-gray" x="680" y="222" width="50" height="50" rx="7" />
   <text class="monob" x="705" y="253" text-anchor="middle">8</text>
-  <text class="small t-green" x="568" y="298" font-size="11.2">Undo (0,2) = '.', advance to '4'</text>
-  <text class="small muted" x="568" y="318" font-size="11.2">return true unwinds without undo</text>
+  <text class="small t-green" x="568" y="298" font-size="11.1">Undo (0,2) = '.', advance to '4'</text>
+  <text class="small muted" x="568" y="318" font-size="11.1">return true unwinds without undo</text>
   <rect class="c-gray" x="28" y="356" width="744" height="44" rx="8" />
-  <text class="mono muted" x="44" y="383" font-size="12.0">Asymmetric undo contract: failure clears board[row][col] = '.', whereas true preserves the solved grid.</text>
+  <text class="mono muted" x="44" y="383" font-size="11.3">Asymmetric undo contract: failure clears board[row][col] = '.', whereas true preserves the solved grid.</text>
 </svg>

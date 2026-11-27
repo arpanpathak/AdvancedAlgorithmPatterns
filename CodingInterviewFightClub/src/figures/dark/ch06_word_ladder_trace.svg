@@ -125,6 +125,6 @@
   <text class="monob" x="692" y="178" text-anchor="middle">cog</text>
   <rect class="c-gray" x="28" y="256" width="744" height="98" rx="10" />
   <text class="monob t-blue" x="46" y="282">BFS Shortest-Path &amp; Eager-Removal Invariant</text>
-  <text class="mono muted" x="46" y="306" font-size="12.3">1. Queue expands in non-decreasing level order: 1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5 (first hit on cog is optimal).</text>
-  <text class="mono muted" x="46" y="328">2. wordSet.remove(w) on enqueue prunes cross-edges (dot-lot, dog-log) and redundant target visits.</text>
+  <text class="mono muted" x="46" y="306" font-size="11.6">1. Queue expands in non-decreasing level order: 1 -&gt; 2 -&gt; 3 -&gt; 4 -&gt; 5 (first hit on cog is optimal).</text>
+  <text class="mono muted" x="46" y="328" font-size="11.8">2. wordSet.remove(w) on enqueue prunes cross-edges (dot-lot, dog-log) and redundant target visits.</text>
 </svg>

@@ -77,68 +77,68 @@
   </style>
   <defs>
     <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
-      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14"/>
-      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#1B2430" flood-opacity="0.14" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#1B2430" flood-opacity="0.10" />
     </filter>
   </defs>
-  <rect class="frame" x="1" y="1" width="798" height="468" rx="12"/>
+  <rect class="frame" x="1" y="1" width="798" height="468" rx="12" />
   <text class="title" x="28" y="34">Longest Increasing Subsequence: DP DAG vs. TreeSet Patience Sorting</text>
   <text class="sub" x="28" y="54">nums = [10, 9, 2, 5, 3, 7, 101, 18]  |  O(n^2) DP table vs. O(n log n) TreeSet / BTreeSet</text>
-  <line class="hair" x1="28" y1="66" x2="772" y2="66"/>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="90">Approach 2 (O(n^2) DP): dp[i] = 1 + max(dp[j]) over all j &lt; i with nums[j] &lt; nums[i]</text>
-  <rect class="c-blue" x="34" y="114" width="76" height="54" rx="7"/>
+  <rect class="c-blue" x="34" y="114" width="76" height="54" rx="7" />
   <text class="monob" x="72" y="136" text-anchor="middle">10</text>
   <text class="small muted" x="72" y="156" text-anchor="middle">dp[0]=1</text>
-  <rect class="c-blue" x="126" y="114" width="76" height="54" rx="7"/>
+  <rect class="c-blue" x="126" y="114" width="76" height="54" rx="7" />
   <text class="monob" x="164" y="136" text-anchor="middle">9</text>
   <text class="small muted" x="164" y="156" text-anchor="middle">dp[1]=1</text>
-  <rect class="m-teal" x="218" y="114" width="76" height="54" rx="7"/>
+  <rect class="m-teal" x="218" y="114" width="76" height="54" rx="7" />
   <text class="monob" x="256" y="136" text-anchor="middle">2</text>
   <text class="small muted" x="256" y="156" text-anchor="middle">dp[2]=1</text>
-  <rect class="c-blue" x="310" y="114" width="76" height="54" rx="7"/>
+  <rect class="c-blue" x="310" y="114" width="76" height="54" rx="7" />
   <text class="monob" x="348" y="136" text-anchor="middle">5</text>
   <text class="small muted" x="348" y="156" text-anchor="middle">dp[3]=2</text>
-  <rect class="m-teal" x="402" y="114" width="76" height="54" rx="7"/>
+  <rect class="m-teal" x="402" y="114" width="76" height="54" rx="7" />
   <text class="monob" x="440" y="136" text-anchor="middle">3</text>
   <text class="small muted" x="440" y="156" text-anchor="middle">dp[4]=2</text>
-  <rect class="m-teal" x="494" y="114" width="76" height="54" rx="7"/>
+  <rect class="m-teal" x="494" y="114" width="76" height="54" rx="7" />
   <text class="monob" x="532" y="136" text-anchor="middle">7</text>
   <text class="small muted" x="532" y="156" text-anchor="middle">dp[5]=3</text>
-  <rect class="c-blue" x="586" y="114" width="76" height="54" rx="7"/>
+  <rect class="c-blue" x="586" y="114" width="76" height="54" rx="7" />
   <text class="monob" x="624" y="136" text-anchor="middle">101</text>
   <text class="small muted" x="624" y="156" text-anchor="middle">dp[6]=4</text>
-  <rect class="m-teal" x="678" y="114" width="76" height="54" rx="7"/>
+  <rect class="m-teal" x="678" y="114" width="76" height="54" rx="7" />
   <text class="monob" x="716" y="136" text-anchor="middle">18</text>
   <text class="small muted" x="716" y="156" text-anchor="middle">dp[7]=4</text>
-  <path class="w-teal" d="M 256 170 Q 348 206 440 170" stroke-width="2.2"/>
-  <path class="w-teal" d="M 440 170 Q 486 206 532 170" stroke-width="2.2"/>
-  <path class="w-teal" d="M 532 170 Q 624 206 716 170" stroke-width="2.2"/>
+  <path class="w-teal" d="M 256 170 Q 348 206 440 170" stroke-width="2.2" />
+  <path class="w-teal" d="M 440 170 Q 486 206 532 170" stroke-width="2.2" />
+  <path class="w-teal" d="M 532 170 Q 624 206 716 170" stroke-width="2.2" />
   <text class="monob t-teal" x="450" y="212" text-anchor="middle">Optimal chain of length 4: 2 -&gt; 3 -&gt; 7 -&gt; 18</text>
   <text class="monob t-purple" x="28" y="246">Approach 3 (O(n log n) Patience Sorting with TreeSet / BTreeSet): Replace ceiling(num) or Append</text>
-  <rect class="c-purple" x="28" y="260" width="366" height="30" rx="6"/>
+  <rect class="c-purple" x="28" y="260" width="366" height="30" rx="6" />
   <text class="monob" x="38" y="280">num=10 </text>
   <text class="mono" x="110" y="280">{10}            insert</text>
-  <rect class="c-purple" x="28" y="298" width="366" height="30" rx="6"/>
+  <rect class="c-purple" x="28" y="298" width="366" height="30" rx="6" />
   <text class="monob" x="38" y="318">num=9  </text>
-  <text class="mono" x="110" y="318">{9}             ceil(9)=10 -> replace</text>
-  <rect class="c-purple" x="28" y="336" width="366" height="30" rx="6"/>
+  <text class="mono" x="110" y="318" font-size="12.1">{9}             ceil(9)=10 -&gt; replace</text>
+  <rect class="c-purple" x="28" y="336" width="366" height="30" rx="6" />
   <text class="monob" x="38" y="356">num=2  </text>
-  <text class="mono" x="110" y="356">{2}             ceil(2)=9 -> replace</text>
-  <rect class="c-purple" x="28" y="374" width="366" height="30" rx="6"/>
+  <text class="mono" x="110" y="356" font-size="12.5">{2}             ceil(2)=9 -&gt; replace</text>
+  <rect class="c-purple" x="28" y="374" width="366" height="30" rx="6" />
   <text class="monob" x="38" y="394">num=5  </text>
-  <text class="mono" x="110" y="394">{2, 5}          no ceil -> extend</text>
-  <rect class="c-purple" x="406" y="260" width="366" height="30" rx="6"/>
+  <text class="mono" x="110" y="394">{2, 5}          no ceil -&gt; extend</text>
+  <rect class="c-purple" x="406" y="260" width="366" height="30" rx="6" />
   <text class="monob" x="416" y="280">num=3  </text>
-  <text class="mono" x="488" y="280">{2, 3}          ceil(3)=5 -> replace</text>
-  <rect class="c-purple" x="406" y="298" width="366" height="30" rx="6"/>
+  <text class="mono" x="488" y="280" font-size="12.5">{2, 3}          ceil(3)=5 -&gt; replace</text>
+  <rect class="c-purple" x="406" y="298" width="366" height="30" rx="6" />
   <text class="monob" x="416" y="318">num=7  </text>
-  <text class="mono" x="488" y="318">{2, 3, 7}       no ceil -> extend</text>
-  <rect class="c-purple" x="406" y="336" width="366" height="30" rx="6"/>
+  <text class="mono" x="488" y="318">{2, 3, 7}       no ceil -&gt; extend</text>
+  <rect class="c-purple" x="406" y="336" width="366" height="30" rx="6" />
   <text class="monob" x="416" y="356">num=101</text>
-  <text class="mono" x="488" y="356">{2, 3, 7, 101}  no ceil -> extend</text>
-  <rect class="c-teal" x="406" y="374" width="366" height="30" rx="6"/>
+  <text class="mono" x="488" y="356">{2, 3, 7, 101}  no ceil -&gt; extend</text>
+  <rect class="c-teal" x="406" y="374" width="366" height="30" rx="6" />
   <text class="monob" x="416" y="394">num=18 </text>
-  <text class="mono" x="488" y="394">{2, 3, 7, 18}   ceil=101 -> repl (4)</text>
-  <rect class="c-blue" x="28" y="418" width="744" height="34" rx="8"/>
-  <text class="mono" x="46" y="440">Invariant: k-th smallest element in TreeSet is the minimum possible tail of any LIS of length k.</text>
+  <text class="mono" x="488" y="394" font-size="12.5">{2, 3, 7, 18}   ceil=101 -&gt; repl (4)</text>
+  <rect class="c-blue" x="28" y="418" width="744" height="34" rx="8" />
+  <text class="mono" x="46.0" y="440" font-size="12.1">Invariant: k-th smallest element in TreeSet is the minimum possible tail of any LIS of length k.</text>
 </svg>

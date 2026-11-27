@@ -133,5 +133,5 @@
   <rect class="c-purple" x="444" y="276" width="328" height="68" rx="8" />
   <text class="monob" x="608" y="304" text-anchor="middle">Right Subtree: in[2..4]</text>
   <text class="small muted" x="608" y="326" text-anchor="middle">3 nodes (15, 20, 7), pre[2..4]</text>
-  <text class="small muted" x="28" y="372" font-size="11.0">Hash-map lookup reduces per-node split cost from O(n) linear scan to O(1), lowering total time from O(n^2) to O(n).</text>
+  <text class="small muted" x="28" y="372" font-size="10.7">Hash-map lookup reduces per-node split cost from O(n) linear scan to O(1), lowering total time from O(n^2) to O(n).</text>
 </svg>

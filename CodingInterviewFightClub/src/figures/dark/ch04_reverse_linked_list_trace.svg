@@ -77,51 +77,51 @@
   </style>
   <defs>
     <filter id="lift" x="-10%" y="-15%" width="120%" height="140%">
-      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0"/>
-      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00"/>
+      <feDropShadow dx="0" dy="1" stdDeviation="1.2" flood-color="#000000" flood-opacity="0.0" />
+      <feDropShadow dx="0" dy="3" stdDeviation="4" flood-color="#000000" flood-opacity="0.00" />
     </filter>
   </defs>
-  <rect class="frame" x="1" y="1" width="798" height="378" rx="12"/>
+  <rect class="frame" x="1" y="1" width="798" height="378" rx="12" />
   <text class="title" x="28" y="34">Reverse Linked List: Three-Pointer State Progression</text>
   <text class="sub" x="28" y="54">Each iteration moves one node from the unreversed suffix head onto the reversed prefix head</text>
-  <line class="hair" x1="28" y1="66" x2="772" y2="66"/>
+  <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="90">Three-Pointer Partition Invariant: [Reversed Prefix]  |  [Unreversed Suffix]</text>
-  <rect class="c-gray" x="28" y="104" width="744" height="30" rx="6"/>
+  <rect class="c-gray" x="28" y="104" width="744" height="30" rx="6" />
   <text class="monob" x="42" y="124">Iter</text>
   <text class="monob" x="102" y="124">prev</text>
   <text class="monob" x="172" y="124">cur</text>
   <text class="monob" x="242" y="124">saved next</text>
   <text class="monob" x="365" y="124">Reversed Prefix</text>
   <text class="monob" x="580" y="124">Unreversed Suffix</text>
-  <rect class="c-blue" x="28" y="140" width="744" height="32" rx="5"/>
+  <rect class="c-blue" x="28" y="140" width="744" height="32" rx="5" />
   <text class="mono" x="42" y="161">init</text>
   <text class="mono" x="102" y="161">null</text>
   <text class="mono" x="172" y="161">1</text>
   <text class="mono" x="242" y="161">-</text>
   <text class="mono" x="365" y="161">null</text>
   <text class="mono" x="580" y="161">1 -&gt; 2 -&gt; 3 -&gt; null</text>
-  <rect class="c-teal" x="28" y="178" width="744" height="32" rx="5"/>
+  <rect class="c-teal" x="28" y="178" width="744" height="32" rx="5" />
   <text class="mono" x="42" y="199">1</text>
   <text class="mono" x="102" y="199">1</text>
   <text class="mono" x="172" y="199">2</text>
   <text class="mono" x="242" y="199">2</text>
   <text class="mono" x="365" y="199">1 -&gt; null</text>
   <text class="mono" x="580" y="199">2 -&gt; 3 -&gt; null</text>
-  <rect class="c-teal" x="28" y="216" width="744" height="32" rx="5"/>
+  <rect class="c-teal" x="28" y="216" width="744" height="32" rx="5" />
   <text class="mono" x="42" y="237">2</text>
   <text class="mono" x="102" y="237">2</text>
   <text class="mono" x="172" y="237">3</text>
   <text class="mono" x="242" y="237">3</text>
   <text class="mono" x="365" y="237">2 -&gt; 1 -&gt; null</text>
   <text class="mono" x="580" y="237">3 -&gt; null</text>
-  <rect class="c-green" x="28" y="254" width="744" height="32" rx="5"/>
+  <rect class="c-green" x="28" y="254" width="744" height="32" rx="5" />
   <text class="mono" x="42" y="275">3</text>
   <text class="mono" x="102" y="275">3</text>
   <text class="mono" x="172" y="275">null</text>
   <text class="mono" x="242" y="275">null</text>
   <text class="mono" x="365" y="275">3 -&gt; 2 -&gt; 1 -&gt; null</text>
   <text class="mono" x="580" y="275">null (loop exit)</text>
-  <rect class="c-purple" x="28" y="298" width="744" height="62" rx="9"/>
+  <rect class="c-purple" x="28" y="298" width="744" height="62" rx="9" />
   <text class="monob t-purple" x="44" y="321">Four-Line Atomic Transition:  next = cur.next;  cur.next = prev;  prev = cur;  cur = next</text>
-  <text class="mono muted" x="44" y="343">Saving cur.next before overwriting preserves reachability of the suffix; O(n) time, O(1) space.</text>
+  <text class="mono muted" x="44" y="343" font-size="12.3">Saving cur.next before overwriting preserves reachability of the suffix; O(n) time, O(1) space.</text>
 </svg>

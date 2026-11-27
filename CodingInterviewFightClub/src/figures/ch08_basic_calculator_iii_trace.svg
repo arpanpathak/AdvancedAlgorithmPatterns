@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="408" rx="12" />
   <text class="title" x="28" y="34">Basic Calculator III: Recursive Frames and Operator Precedence</text>
-  <text class="sub" x="28" y="54" font-size="12.6">Single-pass shared-cursor evaluation folding multiplicative terms immediately and deferring addition</text>
+  <text class="sub" x="28" y="54" font-size="12.3">Single-pass shared-cursor evaluation folding multiplicative terms immediately and deferring addition</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="92">Expression:  2 * ( 5 + 5 * 2 ) / 3 + ( 6 / 2 + 8 )  =  21</text>
   <rect class="c-blue" x="28" y="108" width="744" height="192" rx="10" />
@@ -105,5 +105,5 @@
   <text class="small t-amber" x="399" y="204" text-anchor="middle">idx</text>
   <rect class="c-gray" x="28" y="316" width="744" height="74" rx="10" />
   <text class="monob t-blue" x="46" y="340">Two-Level Precedence &amp; Shared Cursor Invariant</text>
-  <text class="mono muted" x="16.0" y="364" font-size="10.0">Immediate folding of * and / collapses multiplicative terms on the local stack; + and - defer to frame return. Every index advances once: O(n).</text>
+  <text class="mono muted" x="16.0" y="364" font-size="8.7">Immediate folding of * and / collapses multiplicative terms on the local stack; + and - defer to frame return. Every index advances once: O(n).</text>
 </svg>

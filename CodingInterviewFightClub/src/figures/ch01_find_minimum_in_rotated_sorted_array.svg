@@ -114,5 +114,5 @@
   <text class="monob t-teal" x="679" y="286" text-anchor="middle">R=6</text>
   <rect class="c-purple" x="28" y="302" width="744" height="58" rx="9" />
   <text class="monob t-purple" x="46" y="325">Decision Rule: compare nums[mid] vs nums[right]</text>
-  <text class="mono" x="46" y="346" font-size="11.8">nums[mid] &gt; nums[right] =&gt; mid is on high ramp, minimum lies strictly right (L = mid + 1); else R = mid.</text>
+  <text class="mono" x="46" y="346" font-size="11.2">nums[mid] &gt; nums[right] =&gt; mid is on high ramp, minimum lies strictly right (L = mid + 1); else R = mid.</text>
 </svg>

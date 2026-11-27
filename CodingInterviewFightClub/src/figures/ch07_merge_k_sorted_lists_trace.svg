@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="418" rx="12" />
   <text class="title" x="28" y="34">Merge K Sorted Lists: K-Way Min-Heap Frontier Trace</text>
-  <text class="sub" x="28" y="54" font-size="12.7">Refilling the heap with each popped node's successor maintains an active frontier of size at most k</text>
+  <text class="sub" x="28" y="54" font-size="12.4">Refilling the heap with each popped node's successor maintains an active frontier of size at most k</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="head" x="28" y="92">Input Sorted Lists (k = 3)</text>
   <text class="monob t-blue" x="28" y="130">L0:</text>
@@ -135,9 +135,9 @@
   <rect class="c-green" x="280" y="264" width="492" height="34" rx="7" />
   <text class="monob t-green" x="292" y="285">Drain...</text>
   <text class="small" x="378" y="285">pop 3, 4, 4, 5, 6 in O(log k) each</text>
-  <text class="small muted" x="626" y="299.5" font-size="12.0">out: [1,1,2,3,4,4,5,6]</text>
+  <text class="small muted" x="626" y="299.5" font-size="11.9">out: [1,1,2,3,4,4,5,6]</text>
   <rect class="c-gray" x="28" y="316" width="744" height="84" rx="10" />
   <text class="monob t-blue" x="46" y="340">K-Way Frontier Invariant (O(N log k) Time, O(k) Auxiliary Space)</text>
   <text class="mono muted" x="46" y="362">1. At most one node per input list resides in the min-heap, bounding heap height to log2(k).</text>
-  <text class="mono muted" x="46" y="384">2. Extracting the root and pushing root.next preserves global sorted order across all k lists.</text>
+  <text class="mono muted" x="46" y="384" font-size="12.4">2. Extracting the root and pushing root.next preserves global sorted order across all k lists.</text>
 </svg>

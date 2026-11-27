@@ -159,5 +159,5 @@
   <text class="mono" x="500" y="307">evicted key 2; map = {1, 3}</text>
   <rect class="c-blue" x="28" y="366" width="744" height="64" rx="10" />
   <text class="monob t-blue" x="44" y="390">Coupling Invariant: HashMap keys == Active DLL nodes (head.next = MRU, tail.prev = LRU)</text>
-  <text class="small" x="44" y="414" font-size="12.8">Sentinel HEAD and TAIL nodes eliminate all null checks during detach, addToHead, and removeTail.</text>
+  <text class="small" x="44" y="414" font-size="12.1">Sentinel HEAD and TAIL nodes eliminate all null checks during detach, addToHead, and removeTail.</text>
 </svg>

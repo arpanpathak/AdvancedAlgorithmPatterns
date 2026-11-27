@@ -83,7 +83,7 @@
   </defs>
   <rect class="frame" x="1" y="1" width="798" height="438" rx="12" />
   <text class="title" x="28" y="34">Bellman-Ford: Pass-by-Pass Relaxation and Negative-Cycle Detection</text>
-  <text class="sub" x="28" y="54" font-size="12.6">After V-1 = 3 passes, simple paths converge; continued relaxation on Pass 4 exposes cycle 1-&gt;2-&gt;3-&gt;1</text>
+  <text class="sub" x="28" y="54" font-size="12.3">After V-1 = 3 passes, simple paths converge; continued relaxation on Pass 4 exposes cycle 1-&gt;2-&gt;3-&gt;1</text>
   <line class="hair" x1="28" y1="66" x2="772" y2="66" />
   <text class="monob t-blue" x="28" y="90">Graph: V = 4, source = 0  |  Edges: (0,1,4), (0,2,5), (1,2,-3), (2,3,4), (3,1,-6)</text>
   <rect class="c-gray" x="28" y="106" width="744" height="28" rx="6" />
@@ -130,6 +130,6 @@
   <text class="small" x="454" y="323">1-&gt;2 relaxes -11-3 = -14 &lt; -9 -&gt; CYCLE</text>
   <rect class="c-red" x="28" y="352" width="744" height="68" rx="10" />
   <text class="monob t-red" x="44" y="376">Why the V-th Pass Detects Reachable Negative Cycles</text>
-  <text class="small" x="44" y="397" font-size="11.5">Every simple path has at most V-1 = 3 edges. Any relaxation on Pass 4 proves a walk of &gt;= 4 edges (a cycle)</text>
+  <text class="small" x="44.0" y="397" font-size="10.9">Every simple path has at most V-1 = 3 edges. Any relaxation on Pass 4 proves a walk of &gt;= 4 edges (a cycle)</text>
   <text class="monob t-red" x="44" y="414">has strictly negative weight: cycle 1 -&gt; 2 -&gt; 3 -&gt; 1 sums to (-3) + 4 + (-6) = -5 &lt; 0.</text>
 </svg>

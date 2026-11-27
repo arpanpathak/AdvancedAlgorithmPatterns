@@ -88,28 +88,28 @@
   <text class="monob t-blue" x="28" y="92">Input Temperatures T[0..7] and Resolved Wait Distances</text>
   <rect class="c-blue" x="32" y="108" width="82" height="40" rx="7" />
   <text class="monob" x="73" y="126" text-anchor="middle">73</text>
-  <text class="small muted" x="73" y="141" text-anchor="middle">i=0 -&gt; +1</text>
+  <text class="small muted" x="73" y="141" text-anchor="middle" font-size="12.5">i=0 -&gt; +1</text>
   <rect class="c-blue" x="126" y="108" width="82" height="40" rx="7" />
   <text class="monob" x="167" y="126" text-anchor="middle">74</text>
-  <text class="small muted" x="167" y="141" text-anchor="middle">i=1 -&gt; +1</text>
+  <text class="small muted" x="167" y="141" text-anchor="middle" font-size="12.5">i=1 -&gt; +1</text>
   <rect class="c-amber" x="220" y="108" width="82" height="40" rx="7" />
   <text class="monob" x="261" y="126" text-anchor="middle">75</text>
-  <text class="small muted" x="261" y="141" text-anchor="middle">i=2 -&gt; +4</text>
+  <text class="small muted" x="261" y="141" text-anchor="middle" font-size="12.5">i=2 -&gt; +4</text>
   <rect class="c-amber" x="314" y="108" width="82" height="40" rx="7" />
   <text class="monob" x="355" y="126" text-anchor="middle">71</text>
-  <text class="small muted" x="355" y="141" text-anchor="middle">i=3 -&gt; +2</text>
+  <text class="small muted" x="355" y="141" text-anchor="middle" font-size="12.5">i=3 -&gt; +2</text>
   <rect class="c-amber" x="408" y="108" width="82" height="40" rx="7" />
   <text class="monob" x="449" y="126" text-anchor="middle">69</text>
-  <text class="small muted" x="449" y="141" text-anchor="middle">i=4 -&gt; +1</text>
+  <text class="small muted" x="449" y="141" text-anchor="middle" font-size="12.5">i=4 -&gt; +1</text>
   <rect class="c-amber" x="502" y="108" width="82" height="40" rx="7" />
   <text class="monob" x="543" y="126" text-anchor="middle">72</text>
-  <text class="small muted" x="543" y="141" text-anchor="middle">i=5 -&gt; +1</text>
+  <text class="small muted" x="543" y="141" text-anchor="middle" font-size="12.5">i=5 -&gt; +1</text>
   <rect class="c-green" x="596" y="108" width="82" height="40" rx="7" />
   <text class="monob" x="637" y="126" text-anchor="middle">76</text>
-  <text class="small muted" x="637" y="141" text-anchor="middle">i=6 -&gt; +0</text>
+  <text class="small muted" x="637" y="141" text-anchor="middle" font-size="12.5">i=6 -&gt; +0</text>
   <rect class="c-blue" x="690" y="108" width="82" height="40" rx="7" />
   <text class="monob" x="731" y="126" text-anchor="middle">73</text>
-  <text class="small muted" x="731" y="141" text-anchor="middle">i=7 -&gt; +0</text>
+  <text class="small muted" x="731" y="141" text-anchor="middle" font-size="12.5">i=7 -&gt; +0</text>
   <line x1="449.0" y1="166.0" x2="536.6" y2="153.0" class="w-teal" stroke-width="1.8" />
   <polygon points="543.0,152.0 535.1,156.8 536.9,152.9 534.1,149.7" class="a-teal" />
   <line x1="355.0" y1="178.0" x2="526.6" y2="152.9" class="w-amber" stroke-width="1.8" />
@@ -119,21 +119,21 @@
   <text class="small t-green" x="449" y="202" text-anchor="middle">i = 6 (76) pops i = 5 (72) and i = 2 (75)</text>
   <rect class="c-blue" x="28" y="216" width="176" height="74" rx="9" />
   <text class="monob t-blue" x="38" y="236">After i = 4 (69)</text>
-  <text class="small" x="38" y="258">Stack: [2(75), 3(71), 4(69)]</text>
-  <text class="small muted" x="38" y="287.0">Strictly decreasing wait list</text>
+  <text class="small" x="38.0" y="258" font-size="9.2">Stack: [2(75), 3(71), 4(69)]</text>
+  <text class="small muted" x="38" y="287.0" font-size="8.9">Strictly decreasing wait list</text>
   <rect class="c-amber" x="217" y="216" width="176" height="74" rx="9" />
   <text class="monob t-amber" x="227" y="236">At i = 5 (72)</text>
-  <text class="small" x="227" y="272.5">Pop 4 (+1), Pop 3 (+2)</text>
+  <text class="small" x="227" y="272.5" font-size="11.7">Pop 4 (+1), Pop 3 (+2)</text>
   <text class="small muted" x="227" y="301.5">Push 5 -&gt; [2(75), 5(72)]</text>
   <rect class="c-green" x="406" y="216" width="176" height="74" rx="9" />
   <text class="monob t-green" x="416" y="236">At i = 6 (76)</text>
-  <text class="small" x="416" y="258">Pop 5 (+1), Pop 2 (+4)</text>
+  <text class="small" x="416" y="258" font-size="11.7">Pop 5 (+1), Pop 2 (+4)</text>
   <text class="small muted" x="416" y="276">Push 6 -&gt; [6(76)]</text>
   <rect class="c-purple" x="595" y="216" width="176" height="74" rx="9" />
   <text class="monob t-purple" x="605" y="236">End i = 7 (73)</text>
-  <text class="small" x="605" y="258">Stack: [6(76), 7(73)]</text>
-  <text class="small muted" x="605" y="276" font-size="11.9">Unresolved entries stay 0</text>
+  <text class="small" x="605" y="258" font-size="12.3">Stack: [6(76), 7(73)]</text>
+  <text class="small muted" x="605" y="276" font-size="10.3">Unresolved entries stay 0</text>
   <rect class="c-gray" x="28" y="308" width="744" height="72" rx="10" />
   <text class="monob t-blue" x="46" y="332">Monotonic Decreasing Index-Stack Invariant</text>
-  <text class="mono muted" x="46" y="356" font-size="11.5">Stack indices satisfy T[s0] &gt;= T[s1] &gt;= ... &gt;= T[sk]. Each index enters once and leaves at most once: O(n).</text>
+  <text class="mono muted" x="46" y="356" font-size="10.9">Stack indices satisfy T[s0] &gt;= T[s1] &gt;= ... &gt;= T[sk]. Each index enters once and leaves at most once: O(n).</text>
 </svg>

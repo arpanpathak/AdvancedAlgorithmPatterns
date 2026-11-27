@@ -174,7 +174,7 @@
   <text class="monob" x="590" y="331" text-anchor="middle">d</text>
   <rect class="c-amber" x="624" y="310" width="56" height="32" rx="6" />
   <text class="monob" x="652" y="331" text-anchor="middle">e</text>
-  <text class="small muted" x="128" y="358" font-size="12.3">Walk back from 8: e(8) -&gt; d(7) -&gt; b(5); window [5..8] = "bdde" (len 4, tie -&gt; keep first)</text>
+  <text class="small muted" x="128" y="358" font-size="12.0">Walk back from 8: e(8) -&gt; d(7) -&gt; b(5); window [5..8] = "bdde" (len 4, tie -&gt; keep first)</text>
   <rect class="c-gray" x="28" y="376" width="744" height="32" rx="8" />
-  <text class="mono muted" x="44" y="397" font-size="10.3">Key property: backward contraction finds the rightmost start for each end; resuming at start+1 misses no shorter window.</text>
+  <text class="mono muted" x="44" y="397" font-size="9.7">Key property: backward contraction finds the rightmost start for each end; resuming at start+1 misses no shorter window.</text>
 </svg>
