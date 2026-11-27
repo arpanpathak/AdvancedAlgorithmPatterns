@@ -5,17 +5,35 @@
 
 ## The Problem
 
-Design a stack-like data structure supporting `push(val)` and `pop()`, where `pop()` removes and returns the **most frequent** element currently in the stack. If multiple elements tie for the highest frequency, the element pushed **most recently** among those tied elements must be returned. Both operations must run in $O(1)$ time.
+Design a stack-like data structure `FreqStack` supporting two $O(1)$ operations:
 
-- Constraints: at most $2 \times 10^4$ operations.
+- `FreqStack()`: constructs an empty frequency stack.
+- `push(val)`: pushes an integer `val` onto the top of the stack, incrementing its active frequency by `1`.
+- `pop()`: removes and returns the **most frequent** element currently in the stack. If multiple elements tie for the highest frequency, the element pushed **most recently** among those tied elements is removed and returned, decrementing its active frequency by `1`.
+
+- Constraints: $0 \le \text{val} \le 10^9$; at most $2 \times 10^4$ calls to `push` and `pop`; `pop()` is guaranteed to be called only when the stack is non-empty.
 
 ## Examples
 
-```
-["FreqStack","push","push","push","push","push","push","pop","pop","pop","pop"]
-[[],[5],[7],[5],[7],[4],[5],[],[],[],[]]
--> [null,null,null,null,null,null,null,5,7,5,4]
-```
+### Example 1 (Frequency Priority with Recency Tie-Breaking)
+
+- **Input:**
+  ```
+  ["FreqStack", "push", "push", "push", "push", "push", "push", "pop", "pop", "pop", "pop"]
+  [[], [5], [7], [5], [7], [4], [5], [], [], [], []]
+  ```
+- **Output:** `[null, null, null, null, null, null, null, 5, 7, 5, 4]`
+- **Explanation:** After pushing `5, 7, 5, 7, 4, 5`, frequencies are `{5: 3, 7: 2, 4: 1}` and per-frequency stacks are `groups[1] = [5, 7, 4]`, `groups[2] = [5, 7]`, and `groups[3] = [5]` with `maxFreq = 3`. The first `pop()` removes `5` from `groups[3]` (now empty, so `maxFreq` drops to `2`) and returns `5`. Now `5` and `7` tie at frequency `2`, and the second `pop()` returns `7` from the top of `groups[2]` because `7`'s second arrival occurred after `5`'s. The third `pop()` removes `5` from `groups[2]` (dropping `maxFreq` to `1`) and returns `5`. The fourth `pop()` removes `4` from the top of `groups[1]` (most recent among frequency-`1` entries) and returns `4`.
+
+### Example 2 (Re-Pushing After Popping Restores Higher Frequency Tier)
+
+- **Input:**
+  ```
+  ["FreqStack", "push", "push", "pop", "push", "push", "pop", "pop"]
+  [[], [10], [20], [], [10], [10], [], []]
+  ```
+- **Output:** `[null, null, null, 20, null, null, 10, 10]`
+- **Explanation:** Pushing `10` and `20` produces `groups[1] = [10, 20]` with `maxFreq = 1`. The first `pop()` breaks the frequency-`1` tie in favor of the more recent `20`, leaving `groups[1] = [10]` (`freq[10] = 1`, `freq[20] = 0`). Pushing `10` twice raises `freq[10]` to `2` then `3`, placing `10` onto `groups[2] = [10]` and `groups[3] = [10]` with `maxFreq = 3`. The next two `pop()` calls pop `10` from `groups[3]` and `groups[2]` respectively, returning `10` and `10` while lowering `maxFreq` from `3` to `1`.
 
 <figure>
 <img src="../figures/ch18_maximum_frequency_stack.svg" alt="Maximum Frequency Stack diagram"/>

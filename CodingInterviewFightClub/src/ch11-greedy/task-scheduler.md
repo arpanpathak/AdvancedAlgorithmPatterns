@@ -12,11 +12,21 @@ Given a character array `tasks` and an integer `n`, each task executes in one un
 ## Examples
 
 ```
-Input:  tasks = ["A","A","A","B","B","B"], n = 2
-Output: 8   (A B idle A B idle A B)
+Example 1:
+Input:  tasks = ["A", "A", "A", "B", "B", "B"], n = 2
+Output: 8
+Explanation:
+  Identical tasks must be separated by at least 2 time units.
+  One optimal schedule is: A -> B -> idle -> A -> B -> idle -> A -> B.
+  This uses 6 task slots plus 2 idle slots, for a minimum total time of 8.
 
-Input:  tasks = ["A","C","A","B","D","B"], n = 1
-Output: 6   (no idles needed; ordering avoids equal neighbors)
+Example 2:
+Input:  tasks = ["A", "C", "A", "B", "D", "B"], n = 1
+Output: 6
+Explanation:
+  Identical tasks must be separated by at least 1 time unit.
+  One optimal schedule is: A -> B -> C -> D -> A -> B.
+  No idle slots are required, so the minimum total time equals the number of tasks, 6.
 ```
 
 <figure>

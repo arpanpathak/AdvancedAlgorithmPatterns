@@ -12,8 +12,27 @@ Given two arrays `departure` and `returnPrices` of equal length $n$, a traveler 
 ## Examples
 
 ```
+Example 1:
 Input:  departure = [1, 3, 2], returnPrices = [4, 1, 2]
-Output: 2   (depart on day 0 at cost 1, return on day 1 at cost 1)
+Output: 2
+Explanation:
+  Valid round-trip pairs (i <= j) and their costs:
+    i = 0: min return in [4, 1, 2] is 1 (day 1) -> 1 + 1 = 2.
+    i = 1: min return in [1, 2]    is 1 (day 1) -> 3 + 1 = 4.
+    i = 2: min return in [2]       is 2 (day 2) -> 2 + 2 = 4.
+  The minimum total round-trip cost is 2.
+
+Example 2:
+Input:  departure = [5, 2, 4, 3], returnPrices = [1, 6, 3, 2]
+Output: 4
+Explanation:
+  Although returnPrices[0] = 1 is the cheapest return ticket overall, day 0 cannot be
+  paired with departure[1] = 2 because j >= i is required.
+  - i = 0: 5 + min(1, 6, 3, 2) = 5 + 1 = 6.
+  - i = 1: 2 + min(6, 3, 2)    = 2 + 2 = 4 (depart day 1, return day 3).
+  - i = 2: 4 + min(3, 2)       = 4 + 2 = 6.
+  - i = 3: 3 + min(2)          = 3 + 2 = 5.
+  The minimum valid round-trip cost is 4.
 ```
 
 <figure>

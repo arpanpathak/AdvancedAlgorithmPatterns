@@ -18,6 +18,19 @@ An oracle API `isBadVersion(version)` returns `true` if and only if `version` is
 
 - Constraints: $1 \le n \le 2^{31} - 1$. A linear scan over up to two billion versions is infeasible; the API-call count must remain logarithmic.
 
+## Examples
+```
+Example 1
+Input:  n = 10, bad = 7
+Output: 7
+Explanation: Versions 1 through 6 return isBadVersion(v) = false, while versions 7 through 10 return true. The earliest version for which the predicate flips to true is 7.
+
+Example 2
+Input:  n = 1, bad = 1
+Output: 1
+Explanation: There is only a single version and it is bad (isBadVersion(1) = true), so the first bad version is 1.
+```
+
 <figure>
 <img src="../figures/ch01_first_bad_version.svg" alt="First Bad Version diagram"/>
 </figure>
@@ -26,9 +39,9 @@ An oracle API `isBadVersion(version)` returns `true` if and only if `version` is
 
 Consider the 7-version build history `G G B B B B B`, where version `3` introduced the first defect. Probing the midpoint version `4` returns `true` (bad), which immediately proves that versions `5`, `6`, and `7` cannot be the first bad version and contracts the search to `[1, 4]`. Probing the new midpoint `2` returns `false` (good), which proves versions `1` and `2` are clean and narrows the search to `[3, 4]`. Probing `3` returns `true`, pinning down version `3` in three oracle calls instead of scanning sequentially.
 
-For a general release history of $n$ versions, let $v \in [1, n]$ denote a candidate version number and let $b^*$ denote the first bad version. A linear scan invokes `isBadVersion(v)` for $v = 1, 2, \dots, n$ until the first `true` response appears. Because $n$ can reach $2^{31} - 1 \approx 2.1 \times 10^9$, this baseline requires billions of oracle calls in the worst case and ignores the causal structure of the build history.
+For a general release history of $n$ versions, let $v \in [1, n]$ denote a candidate version number and let $b^{\star}$ denote the first bad version. A linear scan invokes `isBadVersion(v)` for $v = 1, 2, \dots, n$ until the first `true` response appears. Because $n$ can reach $2^{31} - 1 \approx 2.1 \times 10^9$, this baseline requires billions of oracle calls in the worst case and ignores the causal structure of the build history.
 
-The defect predicate $P(v) = \text{isBadVersion}(v)$ is **monotone by definition**: because every release inherits the state of its predecessor, once a defect enters the codebase at version $b^*$, every version $v \ge b^*$ also fails. Consequently, the oracle partitions the integer domain $[1, n]$ into a contiguous prefix of `false` values $[1, b^* - 1]$ followed by a contiguous suffix of `true` values $[b^*, n]$, with a single transition boundary at $b^*$. In the algorithm, a `true` response at `mid` prunes everything strictly after `mid` (`end = mid`), while a `false` response prunes `mid` and everything before it (`start = mid + 1`).
+The defect predicate $P(v) = \text{isBadVersion}(v)$ is **monotone by definition**: because every release inherits the state of its predecessor, once a defect enters the codebase at version $b^{\star}$, every version $v \ge b^{\star}$ also fails. Consequently, the oracle partitions the integer domain $[1, n]$ into a contiguous prefix of `false` values $[1, b^{\star} - 1]$ followed by a contiguous suffix of `true` values $[b^{\star}, n]$, with a single transition boundary at $b^{\star}$. In the algorithm, a `true` response at `mid` prunes everything strictly after `mid` (`end = mid`), while a `false` response prunes `mid` and everything before it (`start = mid + 1`).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -37,11 +50,11 @@ Evaluating the oracle at the midpoint <code>mid</code> resolves half of the vers
 
 </div>
 
-By the [Binary Search Theorem](pattern-primer.md), finding the **first `true`** in $[1, n]$ maps directly to Template A from [1.0](pattern-primer.md), with the array lookup replaced by an oracle call. At the start of every iteration, the loop invariant guarantees that all versions strictly less than `start` are good (`false`), while `end` is bad (`true`). When the loop terminates with `start == end`, that single remaining version must be $b^*$.
+By the [Binary Search Theorem](pattern-primer.md), finding the **first `true`** in $[1, n]$ maps directly to Template A from [1.0](pattern-primer.md), with the array lookup replaced by an oracle call. At the start of every iteration, the loop invariant guarantees that all versions strictly less than `start` are good (`false`), while `end` is bad (`true`). When the loop terminates with `start == end`, that single remaining version must be $b^{\star}$.
 
 This problem is the canonical instance of binary search over an abstract predicate where no backing array exists. Problems such as Koko Eating Bananas ([1.1](koko-eating-bananas.md)), Capacity to Ship Packages ([1.2](capacity-to-ship-packages.md)), and House Robber IV ([1.10](house-robber-iv.md)) reduce to this same lower-bound structure with richer feasibility predicates.
 
-The state progression table below traces how the candidate interval `[start, end]` contracts for `n = 7` with first bad version $b^* = 3$:
+The state progression table below traces how the candidate interval `[start, end]` contracts for `n = 7` with first bad version $b^{\star} = 3$:
 
 | Step | `start` | `end` | `mid` | `isBadVersion(mid)` | Invariant preserved | Next interval |
 |---|---|---|---|---|---|---|

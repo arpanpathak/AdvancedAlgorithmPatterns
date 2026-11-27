@@ -5,14 +5,30 @@
 
 ## The Problem
 
-Determine whether a 32-bit signed integer `x` reads the same forward and backward.
+Given a 32-bit signed integer `x`, return `true` if `x` is a **palindrome** and `false` otherwise. An integer is a palindrome when its base-10 decimal representation (including any leading `'-'` sign for negative numbers) reads identically from left to right and from right to left. In particular, all negative integers fail because the leading `'-'` sign cannot match a trailing digit.
 
-- Constraints: 32-bit signed integer ($-2^{31} \le x \le 2^{31} - 1$).
+- Constraints: $-2^{31} \le x \le 2^{31} - 1$ (32-bit signed integer).
 
 ## Examples
 
 ```
-Input:  x = 121   -> true.  x = -121 -> false.  x = 10 -> false.
+Input:  x = 121
+Output: true
+Explanation: Reading 121 from left to right gives "121" and from right to left also gives "121".
+```
+
+```
+Input:  x = -121
+Output: false
+Explanation: From left to right it reads "-121"; from right to left it reads "121-".
+             Negative integers are never palindromes.
+```
+
+```
+Input:  x = 10
+Output: false
+Explanation: From right to left 10 reads "01", which differs from "10".
+             Any positive integer ending in 0 cannot be a palindrome because no non-zero integer starts with 0.
 ```
 
 <figure>

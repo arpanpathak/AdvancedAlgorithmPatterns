@@ -12,9 +12,26 @@ Design a data structure whose `next(price)` operation returns the number of **co
 ## Examples
 
 ```
-["StockSpanner","next","next","next","next","next","next","next"]
-[[],[100],[80],[60],[70],[60],[75],[85]]
--> [null,1,1,1,2,1,4,6]
+Input:  operations = ["StockSpanner","next","next","next","next","next","next","next"]
+        arguments  = [[], [100], [80], [60], [70], [60], [75], [85]]
+Output: [null, 1, 1, 1, 2, 1, 4, 6]
+Explanation:
+  next(100) -> 1  ([100])
+  next(80)  -> 1  ([80]; stopped by 100 > 80)
+  next(60)  -> 1  ([60]; stopped by 80 > 60)
+  next(70)  -> 2  ([60, 70]; stopped by 80 > 70)
+  next(60)  -> 1  ([60]; stopped by 70 > 60)
+  next(75)  -> 4  ([60, 70, 60, 75]; stopped by 80 > 75)
+  next(85)  -> 6  ([80, 60, 70, 60, 75, 85]; stopped by 100 > 85)
+
+Input:  operations = ["StockSpanner","next","next","next","next"]
+        arguments  = [[], [10], [10], [20], [15]]
+Output: [null, 1, 2, 3, 1]
+Explanation:
+  next(10) -> 1  ([10])
+  next(10) -> 2  ([10, 10]; equal previous prices are included in the span)
+  next(20) -> 3  ([10, 10, 20])
+  next(15) -> 1  ([15]; stopped by 20 > 15)
 ```
 
 <figure>

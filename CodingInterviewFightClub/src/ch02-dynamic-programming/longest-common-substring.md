@@ -5,16 +5,27 @@
 
 ## The Problem
 
-Given two strings (or arrays) `s1` of length $m$ and `s2` of length $n$, return the length of the longest **contiguous** substring common to both.
+Given two strings `s1` of length $m$ and `s2` of length $n$, return the length of the longest **contiguous** substring that appears in both `s1` and `s2`. Unlike a subsequence, all characters of a common substring must occupy consecutive indices in `s1` and consecutive indices in `s2` without gaps. If the two strings share no common characters, return `0`.
 
 - Constraints: $1 \le m, n \le 10^3$.
 
 ## Examples
 
 ```
-s1 = "abcde", s2 = "abfce"   -> 2   ("ab")
-s1 = "abcd",  s2 = "bc"      -> 2   ("bc")
-s1 = "abc",   s2 = "def"     -> 0
+Example 1
+Input:  s1 = "abcde", s2 = "abfce"
+Output: 2
+Explanation:
+  The contiguous substring "ab" appears at s1[0..1] and s2[0..1] with length 2.
+  Although 'c' and 'e' also appear in both strings, 'd' in s1 and 'f' in s2
+  break contiguity, so no common contiguous substring has length 3.
+
+Example 2
+Input:  s1 = "abc", s2 = "def"
+Output: 0
+Explanation:
+  No character appears in both strings, so the longest common contiguous
+  substring is empty with length 0.
 ```
 
 <figure>

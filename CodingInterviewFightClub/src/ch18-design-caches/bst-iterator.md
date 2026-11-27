@@ -5,17 +5,42 @@
 
 ## The Problem
 
-Design an iterator over a binary search tree (BST) that yields elements in ascending inorder sequence. The iterator must provide `next()`, which returns the next smallest value in the tree, and `hasNext()`, which reports whether an unvisited element remains. Both operations must execute in $O(1)$ amortized time while consuming $O(h)$ auxiliary space, where $h$ denotes the height of the tree.
+Design an iterator over a binary search tree (BST) that yields node values in ascending inorder sequence (for every node, all values in its left subtree are strictly smaller and all values in its right subtree are strictly larger). The class `BSTIterator(root)` initializes the iterator before the smallest element in the tree and must support two methods:
 
-- Constraints: $n \le 10^5$ nodes.
+- `next()`: advances the pointer and returns the next smallest integer in the BST (guaranteed to be called only when an unvisited node exists).
+- `hasNext()`: returns `true` if at least one unvisited node remains in the traversal, and `false` otherwise.
+
+Both operations must execute in $O(1)$ amortized time while consuming $O(h)$ auxiliary space, where $h$ denotes the height of the tree.
+
+- Constraints: $1 \le n \le 10^5$ nodes; node values lie in $[0, 10^6]$; at most $10^5$ calls to `hasNext()` and `next()`.
 
 ## Examples
 
-```
-["BSTIterator","next","next","hasNext","next","hasNext","next","hasNext","next","hasNext"]
-[[[7,3,15,null,null,9,20]],[],[],[],[],[],[],[],[],[]]
--> [null,3,7,true,9,true,15,true,20,false]
-```
+### Example 1
+
+- **Input:**
+  ```
+  ["BSTIterator", "next", "next", "hasNext", "next", "hasNext", "next", "hasNext", "next", "hasNext"]
+  [[[7, 3, 15, null, null, 9, 20]], [], [], [], [], [], [], [], [], []]
+  ```
+- **Output:** `[null, 3, 7, true, 9, true, 15, true, 20, false]`
+- **Explanation:** The BST has root `7`, left child `3`, and right subtree rooted at `15` with children `9` and `20`. Its sorted inorder sequence is `[3, 7, 9, 15, 20]`.
+  1. `BSTIterator([7, 3, 15, null, null, 9, 20])` initializes the iterator before `3` (`null`).
+  2. `next()` returns `3`; `next()` returns `7`.
+  3. `hasNext()` returns `true` because `9, 15, 20` remain.
+  4. `next()` returns `9`; `hasNext()` returns `true`.
+  5. `next()` returns `15`; `hasNext()` returns `true`.
+  6. `next()` returns `20`; `hasNext()` returns `false` because all five nodes have been emitted.
+
+### Example 2 (Left-Skewed Tree)
+
+- **Input:**
+  ```
+  ["BSTIterator", "hasNext", "next", "next", "next", "hasNext"]
+  [[[5, 3, null, 1]], [], [], [], [], []]
+  ```
+- **Output:** `[null, true, 1, 3, 5, false]`
+- **Explanation:** Every node lies on the left spine (`5 -> 3 -> 1`), so the inorder sequence is `[1, 3, 5]`. Immediately after construction, `hasNext()` returns `true`. The three `next()` calls unwind the left spine from deepest to root (`1`, then `3`, then `5`), after which no nodes remain and `hasNext()` returns `false`.
 
 <figure>
 <img src="../figures/ch18_bst_iterator.svg" alt="BST Iterator diagram"/>

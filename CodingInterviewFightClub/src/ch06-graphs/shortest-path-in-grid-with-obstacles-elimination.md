@@ -5,14 +5,24 @@
 
 ## The Problem
 
-Given an $m \times n$ binary grid where `0` denotes an open cell and `1` denotes an obstacle, return the length of the shortest 4-directional path from `(0, 0)` to `(m - 1, n - 1)` that eliminates at most `k` obstacles, or `-1` if no such path exists.
+Given an $m \times n$ 0-indexed binary matrix `grid` where `0` represents an empty cell and `1` represents an obstacle, movement is 4-directional (up, down, left, or right) between adjacent cells within the grid bounds. Return the minimum number of steps (edges) in a path from the top-left cell `(0, 0)` to the bottom-right cell `(m - 1, n - 1)` that eliminates at most `k` obstacles, or `-1` if no such path exists. If $m = 1$ and $n = 1$, the start and target coincide and the shortest path length is `0`.
 
-- Constraints: grid dimensions at most $40 \times 40$.
+- Constraints: $1 \le m, n \le 40$; $0 \le k \le m \cdot n$; `grid[r][c]` is `0` or `1`; `grid[0][0] == grid[m - 1][n - 1] == 0`.
 
 ## Examples
 
 ```
-Input:  grid = [[0,0,0],[1,1,0],[0,0,0],[0,1,1],[0,0,0]], k = 1   -> Output: 6
+Input:  grid = [[0,0,0],[1,1,0],[0,0,0],[0,1,1],[0,0,0]], k = 1
+Output: 6
+Explanation: Eliminating the single obstacle at (1, 0) opens the shortest path
+             (0, 0) -> (1, 0) -> (2, 0) -> (3, 0) -> (4, 0) -> (4, 1) -> (4, 2),
+             which takes 6 steps. Avoiding all obstacles requires 10 steps.
+
+Input:  grid = [[0,1,1],[1,1,1],[1,0,0]], k = 1
+Output: -1
+Explanation: Every 4-directional path from (0, 0) to (2, 2) must pass through at least
+             2 obstacles (for example, (0, 1) and (1, 1)). With k = 1, no valid path
+             exists, so the result is -1.
 ```
 
 <figure>

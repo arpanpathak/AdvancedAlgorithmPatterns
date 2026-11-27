@@ -12,14 +12,20 @@ A strictly increasing array of **distinct** integers has been rotated at an unkn
 ## Examples
 
 ```
+Example 1
 Input:  nums = [4, 5, 6, 7, 0, 1, 2], target = 0
 Output: 4
+Explanation: The original sorted array [0, 1, 2, 4, 5, 6, 7] was rotated right by 4 positions. The value 0 lies in the right sorted run [0, 1, 2] at 0-based index 4.
 
+Example 2
 Input:  nums = [4, 5, 6, 7, 0, 1, 2], target = 3
 Output: -1
+Explanation: The left sorted run covers [4, 7] and the right sorted run covers [0, 2]; neither contains 3, so the algorithm returns -1.
 
+Example 3
 Input:  nums = [1], target = 0
 Output: -1
+Explanation: The single-element array contains only 1 != 0, so target is absent and -1 is returned.
 ```
 
 <figure>

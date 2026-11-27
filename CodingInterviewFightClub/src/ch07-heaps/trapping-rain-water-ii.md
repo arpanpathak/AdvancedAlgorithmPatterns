@@ -5,25 +5,37 @@
 
 ## The Problem
 
-Given an `m x n` matrix of elevation heights, compute the total volume of water trapped after raining. Water collects in any cell surrounded by taller boundaries and escapes over the *lowest* wall along any path leading to the grid perimeter.
+Given an `m x n` 2D integer matrix `heightMap` where `heightMap[r][c]` represents the elevation of a unit `1 x 1` cell at row `r` and column `c`, return the total volume of rainwater that the elevation map can trap after raining. Water flows orthogonally (up, down, left, and right; diagonal neighbors do not block or conduct water). Cells on the outer perimeter drain directly off the grid and trap `0` water. An interior cell traps water up to the minimum possible maximum-wall height encountered along any 4-directional path from that cell to the outer perimeter, minus its own elevation (or `0` if its elevation is already at least that wall height).
 
-- Constraints: $1 \le m, n \le 200$; $0 \le height[i][j] \le 2 \times 10^4$.
+- Constraints: $1 \le m, n \le 200$; $0 \le \text{heightMap}[r][c] \le 2 \times 10^4$.
 
 ## Examples
 
+**Example 1:**
 ```
-Input:  heightMap = [[1,4,3,1,3,2],
-                    [3,2,1,3,2,4],
-                    [2,3,3,2,3,1]]
-Output: 4   (one unit at (1,1), (1,2), (1,4) and (2,3) — the interior low spots)
+Input:  heightMap = [[1, 4, 3, 1, 3, 2],
+                     [3, 2, 1, 3, 2, 4],
+                     [2, 3, 3, 2, 3, 1]]
+Output: 4
+```
+**Explanation:** All 14 perimeter cells drain off the boundary and hold `0` water. Evaluating the four interior cells in row `1`:
+- `(1, 1)` has elevation `2`; every 4-directional escape path to the perimeter crosses a cell of height at least `3` (for example `(1, 0) = 3`), so water fills to height `3`, trapping `3 - 2 = 1` unit.
+- `(1, 2)` has elevation `1`; its lowest escape path passes through `(1, 1)` and `(1, 0)` with bottleneck height `3`, so water fills to height `3`, trapping `3 - 1 = 2` units.
+- `(1, 3)` has elevation `3` and borders `(0, 3) = 1`, so it traps `0` units.
+- `(1, 4)` has elevation `2` and is surrounded by neighbors `(0, 4) = 3`, `(1, 3) = 3`, `(1, 5) = 4`, and `(2, 4) = 3`, so water fills to height `3`, trapping `3 - 2 = 1` unit.
 
-Input:  heightMap = [[3,3,3,3,3],
-                    [3,2,2,2,3],
-                    [3,2,1,2,3],
-                    [3,2,2,2,3],
-                    [3,3,3,3,3]]
-Output: 10   (the bowl: every interior cell holds 3 - height)
+Summing across all cells yields `1 + 2 + 0 + 1 = 4`.
+
+**Example 2:**
 ```
+Input:  heightMap = [[3, 3, 3, 3, 3],
+                     [3, 2, 2, 2, 3],
+                     [3, 2, 1, 2, 3],
+                     [3, 2, 2, 2, 3],
+                     [3, 3, 3, 3, 3]]
+Output: 10
+```
+**Explanation:** The outer border forms a uniform rim of height `3`, so every interior cell in the `3 x 3` basin fills to water level `3`. The eight interior cells of elevation `2` each trap `3 - 2 = 1` unit (`8 * 1 = 8`), and the center cell `(2, 2)` of elevation `1` traps `3 - 1 = 2` units. Total trapped volume is `8 + 2 = 10`.
 
 <figure>
 <img src="../figures/ch07_trapping_rain_water_ii.svg" alt="Trapping Rain Water II diagram"/>

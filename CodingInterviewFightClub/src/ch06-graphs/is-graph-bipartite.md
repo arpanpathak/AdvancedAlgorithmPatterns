@@ -5,18 +5,26 @@
 
 ## The Problem
 
-Given an undirected graph represented as an adjacency list, return `true` if the graph is **bipartite**: its vertex set can be partitioned into two disjoint independent sets such that every edge connects a vertex in one set to a vertex in the other (equivalently, no edge connects two vertices within the same set).
+Given an undirected simple graph $G = (V, E)$ with $n = |V|$ vertices labeled `0` through `n - 1`, represented as a 0-indexed adjacency list `graph` where `graph[u]` lists every neighbor of vertex `u` (and `v` appears in `graph[u]` if and only if `u` appears in `graph[v]`), return `true` if $G$ is **bipartite** and `false` otherwise. A graph is bipartite if its vertex set $V$ can be partitioned into two disjoint independent sets $A$ and $B$ such that every edge $(u, v) \in E$ connects a vertex in $A$ to a vertex in $B$ (equivalently, no edge joins two vertices in the same set). The graph may be disconnected or contain isolated vertices with empty adjacency lists; every connected component must be independently bipartite.
 
-- Constraints: $1 \le V \le 100$; the graph may be disconnected; no self-loops are present.
+- Constraints: $1 \le |V| \le 100$; no self-loops (`u` does not appear in `graph[u]`); no parallel edges.
 
 ## Examples
 
 ```
-Input:  graph = [[1,3],[0,2],[1,3],[0,2]]      (even cycle 0-1-2-3-0)
-Output: true    (partition {0,2} | {1,3}: every edge crosses the partition)
+Input:  graph = [[1,3],[0,2],[1,3],[0,2]]
+Output: true
+Explanation: The graph is the 4-cycle 0 - 1 - 2 - 3 - 0. Assigning vertex 0 to set A
+             forces neighbors 1 and 3 into set B, which forces vertex 2 into set A.
+             The partition A = {0, 2} and B = {1, 3} satisfies every edge (0,1), (1,2),
+             (2,3), and (3,0), so the graph is bipartite.
 
-Input:  graph = [[1,2,3],[0,2],[0,1,3],[0,2]]  (triangle 0-1-2 plus edges to 3)
-Output: false   (the triangle forms an odd cycle, so the graph is not bipartite)
+Input:  graph = [[1,2,3],[0,2],[0,1,3],[0,2]]
+Output: false
+Explanation: Vertices 0, 1, and 2 form the 3-cycle (triangle) 0 - 1 - 2 - 0. Placing
+             vertex 0 in set A forces both 1 and 2 into set B, leaving edge (1, 2)
+             with both endpoints in set B. Because an odd cycle cannot be 2-colored,
+             no valid bipartition exists.
 ```
 
 <figure>

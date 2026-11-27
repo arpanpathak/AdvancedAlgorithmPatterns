@@ -12,10 +12,22 @@ Given two strings `s` and `t` of equal length, return `true` if they are **isomo
 ## Examples
 
 ```
-Input:  s = "egg", t = "add"        -> Output: true    (e->a, g->d)
-Input:  s = "foo", t = "bar"        -> Output: false   (o would map to both o and r)
-Input:  s = "paper", t = "title"    -> Output: true
-Input:  s = "ab",   t = "aa"        -> Output: false   (two different chars -> same target)
+Input:  s = "egg", t = "add"
+Output: true
+Explanation: Mapping 'e' -> 'a' and 'g' -> 'd' is one-to-one and transforms "egg" into "add" consistently at every index.
+```
+
+```
+Input:  s = "foo", t = "bar"
+Output: false
+Explanation: Index 0 maps 'f' -> 'b'. Index 1 maps 'o' -> 'a'.
+             At index 2, 'o' would need to map to 'r', contradicting 'o' -> 'a'.
+```
+
+```
+Input:  s = "ab", t = "aa"
+Output: false
+Explanation: Index 0 maps 'a' -> 'a'. At index 1, 'b' cannot also map to 'a' because two distinct characters in s may not share the same target in t.
 ```
 
 <figure>

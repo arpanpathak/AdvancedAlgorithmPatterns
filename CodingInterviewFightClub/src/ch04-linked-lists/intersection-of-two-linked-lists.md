@@ -11,10 +11,15 @@ Given the heads of two acyclic singly linked lists `headA` and `headB`, return t
 
 ## Examples
 
-```
-Input:  listA = [4,1,8,4,5], listB = [5,6,1,8,4,5]
-Output: node with value 8 (shared suffix [8,4,5])
-```
+**Example 1:**
+- **Input:** `listA = [4, 1, 8, 4, 5]`, `listB = [5, 6, 1, 8, 4, 5]` (intersecting at node `8`, with 2 unique prefix nodes in `listA` and 3 unique prefix nodes in `listB`)
+- **Output:** Node with value `8` (head of the shared suffix `[8, 4, 5]`)
+- **Explanation:** Although both lists contain a node with value `1` before `8`, those two `1` nodes are distinct objects in memory and do not qualify as an intersection. Node `8` is the first node shared by reference identity, after which both lists follow the identical chain `8 -> 4 -> 5 -> null`.
+
+**Example 2:**
+- **Input:** `listA = [2, 6, 4]`, `listB = [1, 5]` (disjoint lists)
+- **Output:** `null`
+- **Explanation:** Neither list shares any node reference with the other. After each pointer traverses its own list and switches to the opposite head, both pointers reach `null` simultaneously after $3 + 2 = 5$ node steps, returning `null`.
 
 <figure>
 <img src="../figures/ch04_intersection_of_two_linked_lists.svg" alt="Intersection Of Two Linked Lists diagram"/>

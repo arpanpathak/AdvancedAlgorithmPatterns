@@ -5,17 +5,34 @@
 
 ## The Problem
 
-The `ping(t)` operation records a new request at timestamp `t` (in milliseconds) and returns the total number of requests that have occurred within the inclusive sliding window $[t - 3000, t]$.
+Design a request counter `RecentCounter` that counts recent requests within a trailing 3000-millisecond window:
 
-- Constraints: timestamps `t` are strictly increasing across calls; at most $10^4$ calls to `ping`.
+- `RecentCounter()`: initializes the counter with zero recorded requests.
+- `ping(t)`: records a new request at timestamp `t` (in milliseconds) and returns the total number of recorded requests whose timestamps lie inside the **inclusive** window $[t - 3000, t]$.
+
+- Constraints: $1 \le t \le 10^9$; every call to `ping` uses a strictly larger value of `t` than the previous call; at most $10^4$ calls to `ping`.
 
 ## Examples
 
-```
-["RecentCounter","ping","ping","ping","ping"]
-[[],[1],[100],[3001],[3002]]
--> [null,1,2,3,3]
-```
+### Example 1 (Exact Boundary Retention at 3000 ms and Eviction at 3001 ms)
+
+- **Input:**
+  ```
+  ["RecentCounter", "ping", "ping", "ping", "ping"]
+  [[], [1], [100], [3001], [3002]]
+  ```
+- **Output:** `[null, 1, 2, 3, 3]`
+- **Explanation:** `ping(1)` enqueues `1` (`[-2999, 1]`, deque `[1]`, returns `1`). `ping(100)` enqueues `100` (`[-2900, 100]`, deque `[1, 100]`, returns `2`). `ping(3001)` checks front `1` against lower bound `3001 - 3000 = 1`: because the window `[1, 3001]` is inclusive, `1` stays and deque becomes `[1, 100, 3001]`, returning `3`. `ping(3002)` shifts the lower bound to `2`, evicting `1` (`1 < 2`) while retaining `100` and `3001`, leaving `[100, 3001, 3002]` and returning `3`.
+
+### Example 2 (Large Timestamp Jump Evicting Multiple Expired Entries)
+
+- **Input:**
+  ```
+  ["RecentCounter", "ping", "ping", "ping", "ping"]
+  [[], [10], [20], [30], [5000]]
+  ```
+- **Output:** `[null, 1, 2, 3, 1]`
+- **Explanation:** The first three calls build the deque `[10, 20, 30]`, returning `1`, `2`, and `3`. When `ping(5000)` arrives, the inclusive window becomes `[2000, 5000]`. The eviction loop pops `10`, `20`, and `30` from the front because all three are strictly less than `2000`, appends `5000`, and leaves deque `[5000]`, returning `1`.
 
 <figure>
 <img src="../figures/ch18_number_of_recent_calls.svg" alt="Number Of Recent Calls diagram"/>

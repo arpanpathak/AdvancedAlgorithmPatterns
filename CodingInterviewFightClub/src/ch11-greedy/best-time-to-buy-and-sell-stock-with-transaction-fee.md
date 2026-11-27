@@ -5,14 +5,31 @@
 
 ## The Problem
 
-Given an array `prices` where `prices[i]` is the stock price on day `i`, and a non-negative per-transaction `fee`, determine the maximum profit achievable across any number of transactions. A new share may be purchased only after the previously held share is sold, and `fee` is charged once per completed buy-sell transaction.
+Given a 0-indexed integer array `prices` where `prices[i]` is the stock price on day `i`, and a non-negative per-transaction `fee`, determine the **maximum net profit** achievable across any number of buy-sell transactions. At most one share may be held at any time, so a previously held share must be sold before purchasing another. The fixed `fee` is charged once for each completed buy-sell transaction. If no profitable transaction exists, return `0`.
 
-- Constraints: $n \le 5 \times 10^4$; $\text{fee} \ge 0$.
+- Constraints: $1 \le n \le 5 \times 10^4$; $1 \le \text{prices}[i] < 5 \times 10^4$; $0 \le \text{fee} < 5 \times 10^4$.
 
 ## Examples
 
 ```
-Input:  prices = [1,3,2,8,4,9], fee = 2   -> Output: 8   (buy 1, sell 8: 8-1-2 = 5; buy 4, sell 9: 9-4-2 = 3; total 8)
+Example 1:
+Input:  prices = [1, 3, 2, 8, 4, 9], fee = 2
+Output: 8
+Explanation:
+  Transaction 1: Buy on day 0 (price = 1) and sell on day 3 (price = 8):
+                 net profit = 8 - 1 - 2 = 5.
+  Transaction 2: Buy on day 4 (price = 4) and sell on day 5 (price = 9):
+                 net profit = 9 - 4 - 2 = 3.
+  Total net profit = 5 + 3 = 8. (Selling at 3 and rebuying at 2 would earn
+  (3 - 1 - 2) + (8 - 2 - 2) = 4 instead of 5 because of the extra fee.)
+
+Example 2:
+Input:  prices = [1, 3, 7, 5, 10, 3], fee = 3
+Output: 6
+Explanation:
+  Buy on day 0 (price = 1) and sell on day 4 (price = 10): net profit = 10 - 1 - 3 = 6.
+  Splitting at day 2 (price = 7) and rebuying at day 3 (price = 5) yields only
+  (7 - 1 - 3) + (10 - 5 - 3) = 3 + 2 = 5, because the drop from 7 to 5 is smaller than fee = 3.
 ```
 
 <figure>
@@ -25,10 +42,10 @@ On `prices = [1, 3, 2, 8, 4, 9]` with `fee = 2`, the greedy positive-difference 
 
 Let $n$ denote the number of days in `prices`. Exhaustively searching all buy-sell subsets requires $O(2^n)$ time.
 
-Finite-state dynamic programming resolves this trade-off in linear time. At the close of day $i$ ($0 \le i < n$), the entire prior trading history collapses into two optimal-profit states: let $\text{cash}_i$ denote the maximum net profit after day $i$ while holding no share, and let $\text{hold}_i$ denote the maximum net profit after day $i$ while holding one share. Recording the best transition into each state from day $i - 1$ yields the recurrence:
+Finite-state dynamic programming resolves this trade-off in linear time. At the close of day $i$ ($0 \le i < n$), the entire prior trading history collapses into two optimal-profit states: let $\text{cash}\sb{i}$ denote the maximum net profit after day $i$ while holding no share, and let $\text{hold}\sb{i}$ denote the maximum net profit after day $i$ while holding one share. Recording the best transition into each state from day $i - 1$ yields the recurrence:
 
 $$
-\text{cash}_i = \max\bigl(\text{cash}_{i - 1},\; \text{hold}_{i - 1} + \text{prices}[i] - \text{fee}\bigr), \qquad \text{hold}_i = \max\bigl(\text{hold}_{i - 1},\; \text{cash}_{i - 1} - \text{prices}[i]\bigr)
+\text{cash}\sb{i} = \max\bigl(\text{cash}\sb{i - 1},\; \text{hold}\sb{i - 1} + \text{prices}[i] - \text{fee}\bigr), \qquad \text{hold}\sb{i} = \max\bigl(\text{hold}\sb{i - 1},\; \text{cash}\sb{i - 1} - \text{prices}[i]\bigr)
 $$
 
 In the algorithm, the first assignment decides whether to stay in cash or sell the held share at `prices[i]` (paying `fee`), while the second decides whether to keep holding or buy a share from cash at `prices[i]`. Because day $i$ depends solely on day $i - 1$, the $O(n)$ DP table compresses to two scalar registers (`cash` and `hold`) updated in a single pass.

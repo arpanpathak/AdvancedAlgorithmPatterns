@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given an array `nums` of positive integers and a positive integer `target`, return the **minimum length** of a contiguous subarray whose sum is greater than or equal to `target`, or `0` if no such subarray exists.
+Given an array `nums` of strictly positive integers ($\text{nums}[i] \ge 1$) and a positive integer `target`, return the **minimum length** of a contiguous subarray whose element sum is greater than or equal to `target`. If the sum of the entire array is strictly less than `target`, no valid subarray exists and the function returns `0`.
 
-- Constraints: $1 \le n \le 10^5$; all elements in `nums` are strictly positive.
+- Constraints: $1 \le n \le 10^5$; $1 \le \text{nums}[i] \le 10^4$; $1 \le \text{target} \le 10^9$.
 
 ## Examples
 
 ```
-Input:  target = 7, nums = [2,3,1,2,4,3]   -> Output: 2   ([4,3])
-Input:  target = 11, nums = [1,1,1,1,1,1]  -> Output: 0
+Input:  target = 7, nums = [2, 3, 1, 2, 4, 3]
+Output: 2
+Explanation: Contiguous subarrays with sum >= 7 include [2, 3, 1, 2] (sum 8, length 4),
+  [3, 1, 2, 4] (sum 10, length 4), [1, 2, 4] (sum 7, length 3), and [4, 3]
+  (indices [4, 5], sum 4 + 3 = 7, length 2). No single element is >= 7, so 2 is minimal.
+```
+
+```
+Input:  target = 11, nums = [1, 1, 1, 1, 1, 1]
+Output: 0
+Explanation: The sum of the entire array is 1 + 1 + 1 + 1 + 1 + 1 = 6 < 11, so
+  no contiguous subarray reaches target = 11, and the output is 0.
 ```
 
 <figure>

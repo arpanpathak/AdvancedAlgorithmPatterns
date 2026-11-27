@@ -5,15 +5,28 @@
 
 ## The Problem
 
-Sort an array of integers in non-decreasing order using merge sort.
+Given an integer array `arr` of length `n`, sort its elements in **non-decreasing (ascending) order** using the divide-and-conquer **merge sort** algorithm. When sorting records with equal keys, a **stable** merge sort preserves the original left-to-right relative order of equal elements.
 
-- Constraints: $O(n \log n)$ worst-case time complexity; stable ordering.
+- Constraints: $0 \le n \le 10^5$; elements fit in 32-bit signed integers; guaranteed $O(n \log n)$ worst-case time complexity and $O(n)$ auxiliary space.
 
 ## Examples
 
 ```
-Input:  [38, 27, 43, 3, 9, 82, 10]
+Input:  arr = [38, 27, 43, 3, 9, 82, 10]
 Output: [3, 9, 10, 27, 38, 43, 82]
+Explanation: Splitting at mid = 3 produces left half [38, 27, 43] and right half [3, 9, 82, 10].
+             Recursively sorting each half yields L = [27, 38, 43] and R = [3, 9, 10, 82].
+             A linear two-pointer merge repeatedly takes the smaller front element from L or R,
+             producing [3, 9, 10, 27, 38, 43, 82].
+```
+
+```
+Input:  arr = [4, -2, 4, 0, -2]
+Output: [-2, -2, 0, 4, 4]
+Explanation: Splitting into [4, -2] and [4, 0, -2] recursively sorts the halves into
+             L = [-2, 4] and R = [-2, 0, 4]. Merging takes -2 from L before -2 from R
+             (when breaking ties with <= for stability), then 0, then both 4s, yielding
+             [-2, -2, 0, 4, 4].
 ```
 
 <figure>

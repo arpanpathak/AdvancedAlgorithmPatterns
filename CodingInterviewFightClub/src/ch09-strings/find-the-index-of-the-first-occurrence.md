@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given two strings `haystack` and `needle`, return the index of the first occurrence of `needle` in `haystack`, or `-1` if `needle` is not present.
+Given two non-empty strings `haystack` (length $n$) and `needle` (length $m$), return the smallest 0-based starting index `i` such that the contiguous substring `haystack[i .. i + m - 1]` equals `needle`. If `needle` does not occur anywhere in `haystack` (including when $m > n$), return `-1`.
 
-- Constraints: $1 \le n, m \le 10^4$; lowercase English letters.
+- Constraints: $1 \le n, m \le 10^4$; both strings consist of lowercase English letters.
 
 ## Examples
 
 ```
-Input:  haystack = "sadbutsad", needle = "sad"   -> Output: 0
-Input:  haystack = "leetcode", needle = "leeto"  -> Output: -1
+Input:  haystack = "sadbutsad", needle = "sad"
+Output: 0
+Explanation: The contiguous substring "sad" appears at index 0 (haystack[0..2]) and index 6 (haystack[6..8]).
+             Returning the earliest starting index gives 0.
+```
+
+```
+Input:  haystack = "leetcode", needle = "leeto"
+Output: -1
+Explanation: Every length-5 substring of "leetcode" ("leetc", "eetco", "etcod", "tcode") differs from "leeto".
+             Because no occurrence exists, return -1.
 ```
 
 <figure>

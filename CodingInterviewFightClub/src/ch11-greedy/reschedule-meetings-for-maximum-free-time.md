@@ -5,15 +5,27 @@
 
 ## The Problem
 
-Given a day of length `eventTime` containing non-overlapping meetings `[startTime[i], endTime[i]]`, reschedule up to `k` meetings while preserving their relative order so as to maximize the longest **contiguous free time** interval.
+Given an event horizon `[0, eventTime]` and `n` non-overlapping meetings sorted by start time, where meeting `i` occupies `[startTime[i], endTime[i]]` (`0 <= startTime[0] < endTime[0] <= startTime[1] < ... <= eventTime`), reschedule **at most `k`** meetings by shifting their start times while keeping each meeting's duration unchanged, keeping all meetings non-overlapping inside `[0, eventTime]`, and **preserving their original relative order**. Return the maximum length of a single **contiguous free time** interval achievable.
 
-- Constraints: $1 \le n \le 10^5$.
+- Constraints: $1 \le n \le 10^5$; $1 \le k \le n$; $1 \le \text{eventTime} \le 10^9$.
 
 ## Examples
 
 ```
-Input:  eventTime = 5, k = 1, startTime = [1,3], endTime = [2,5]   (gaps [1, 1, 0])
-Output: 2   (shift the first meeting to join the first two gaps)
+Example 1:
+Input:  eventTime = 5, k = 1, startTime = [1, 3], endTime = [2, 5]
+Output: 2
+Explanation:
+  The initial free-time gaps are [0, 1] (len 1), [2, 3] (len 1), and [5, 5] (len 0).
+  Shifting meeting 0 from [1, 2] to [2, 3] merges the first two gaps into [0, 2] of length 2.
+
+Example 2:
+Input:  eventTime = 10, k = 1, startTime = [0, 2, 9], endTime = [1, 4, 10]
+Output: 6
+Explanation:
+  The initial gaps are [0, 0] (0), [1, 2] (1), [4, 9] (5), and [10, 10] (0).
+  Shifting meeting 1 from [2, 4] left to [1, 3] merges the middle two gaps (1 + 5 = 6)
+  into the contiguous free interval [3, 9] of length 6.
 ```
 
 <figure>

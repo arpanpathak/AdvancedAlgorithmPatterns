@@ -5,18 +5,28 @@
 
 ## The Problem
 
-Given a list of envelopes represented as `[w, h]` (width and height) pairs, one envelope fits inside another if and only if **both** its width and its height are strictly smaller than those of the outer envelope. Return the maximum number of envelopes that can be nested sequentially.
+Given a list of `n` envelopes represented as `[w, h]` (width and height) pairs, one envelope fits inside another if and only if **both** its width and its height are strictly smaller than those of the outer envelope ($w_1 < w_2$ and $h_1 < h_2$). Envelopes cannot be rotated, and any single envelope forms a valid nesting chain of length `1`. Return the maximum number of envelopes that can be nested sequentially.
 
 - Constraints: $1 \le n \le 10^5$; dimensions fit in 32-bit signed integers (`Int`).
 
 ## Examples
 
 ```
-Input:  envelopes = [[5,4],[6,4],[6,7],[2,3]]
-Output: 3    ([2,3] -> [5,4] -> [6,7])
+Input:  envelopes = [[5, 4], [6, 4], [6, 7], [2, 3]]
+Output: 3
+Explanation: The longest valid nesting chain has length 3: [2, 3] fits inside [5, 4]
+             (2 < 5 and 3 < 4), which fits inside [6, 7] (5 < 6 and 4 < 7).
+             The remaining envelope [6, 4] cannot be inserted because its height 4 is not
+             strictly greater than [5, 4]'s height 4, and its width 6 is not strictly
+             smaller than [6, 7]'s width 6.
+```
 
-Input:  envelopes = [[1,1],[1,1],[1,1]]
-Output: 1    (equal dimensions can't nest)
+```
+Input:  envelopes = [[1, 1], [1, 1], [1, 1]]
+Output: 1
+Explanation: Strict inequality is required in both width and height (w1 < w2 and h1 < h2).
+             Because all three envelopes have identical dimensions [1, 1], none can fit
+             inside another, so the maximum nesting depth is 1.
 ```
 
 <figure>

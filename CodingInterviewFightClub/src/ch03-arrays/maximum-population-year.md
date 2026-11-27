@@ -12,7 +12,19 @@ Given a two-dimensional integer array `logs` where `logs[i] = [birth_i, death_i]
 ## Examples
 
 ```
-Input:  logs = [[1993,1999],[2000,2010]]   -> Output: 1993
+Example 1
+Input:  logs = [[1993, 1999], [2000, 2010]]
+Output: 1993
+Explanation: Person 0 is alive during [1993, 1998] and person 1 during [2000, 2009].
+  Because their lifespans do not overlap, the peak population is 1, and the earliest
+  year with population 1 is 1993.
+
+Example 2
+Input:  logs = [[1950, 1961], [1960, 1971], [1970, 1981]]
+Output: 1960
+Explanation: Alive intervals are [1950, 1960], [1960, 1970], and [1970, 1980].
+  Population reaches the maximum of 2 in years 1960 (persons 0 and 1) and 1970
+  (persons 1 and 2); returning the earliest peak year gives 1960.
 ```
 
 <figure>

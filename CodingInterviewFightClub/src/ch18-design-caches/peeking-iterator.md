@@ -5,16 +5,36 @@
 
 ## The Problem
 
-Design an iterator wrapper that augments a standard single-pass iterator with a **`peek()`** operation, returning the next element in the sequence **without advancing** the logical cursor.
+Design an iterator wrapper `PeekingIterator` that augments a standard forward-only integer iterator (`next` and `hasNext`) with a non-destructive lookahead operation:
 
-- Constraints: standard iterator semantics (`next` and `hasNext`); `peek`, `next`, and `hasNext` must each execute in $O(1)$ time.
+- `PeekingIterator(iterator)`: initializes the wrapper around `iterator`.
+- `peek()`: returns the next element in the sequence **without advancing** the logical cursor.
+- `next()`: returns the next element in the sequence and advances the logical cursor by one position.
+- `hasNext()`: returns `true` if at least one unconsumed element remains in the sequence, and `false` otherwise.
+
+- Constraints: $1 \le \text{nums.length} \le 1000$; $1 \le \text{nums}[i] \le 1000$; at most $1000$ calls to `peek`, `next`, and `hasNext`; every call to `peek` and `next` is guaranteed to be valid; all three operations must run in $O(1)$ time and $O(1)$ extra space.
 
 ## Examples
 
-```
-Iterator = [1,2,3];  PeekingIterator it:
-it.next() -> 1;  it.peek() -> 2;  it.next() -> 2;  it.next() -> 3;  it.hasNext() -> false
-```
+### Example 1 (Interleaved `peek`, `next`, and `hasNext` Until Exhaustion)
+
+- **Input:**
+  ```
+  ["PeekingIterator", "next", "peek", "next", "next", "hasNext"]
+  [[[1, 2, 3]], [], [], [], [], []]
+  ```
+- **Output:** `[null, 1, 2, 2, 3, false]`
+- **Explanation:** Construction primes the lookahead buffer with `nextValue = 1` (inner stream remaining: `[2, 3]`). `next()` returns `1` and refills `nextValue = 2` (remaining: `[3]`). `peek()` reads `nextValue = 2` without touching the inner stream, returning `2`. The next `next()` returns the buffered `2` and refills `nextValue = 3` (remaining: `[]`). The final `next()` returns `3` and sets `nextValue = null` because the inner stream is exhausted. Consequently, `hasNext()` checks `nextValue != null` and returns `false`.
+
+### Example 2 (Repeated `peek` Calls on a Single-Element Iterator)
+
+- **Input:**
+  ```
+  ["PeekingIterator", "hasNext", "peek", "peek", "hasNext", "next", "hasNext"]
+  [[[42]], [], [], [], [], [], []]
+  ```
+- **Output:** `[null, true, 42, 42, true, 42, false]`
+- **Explanation:** Construction pulls the sole element into `nextValue = 42`, leaving the inner iterator already exhausted (`inner.hasNext() == false`). Because `hasNext()` inspects `nextValue != null`, it returns `true`. Two consecutive `peek()` calls both read `nextValue` without advancing, returning `42` each time while `hasNext()` remains `true`. Calling `next()` consumes `42`, refills `nextValue = null`, and returns `42`, after which `hasNext()` returns `false`.
 
 <figure>
 <img src="../figures/ch18_peeking_iterator.svg" alt="Peeking Iterator diagram"/>

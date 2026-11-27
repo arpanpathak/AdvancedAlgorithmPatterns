@@ -5,15 +5,31 @@
 
 ## The Problem
 
-Given a string `s` consisting of decimal digits, count the number of distinct non-empty substrings in which every digit that appears occurs the same number of times.
+Given a string `s` consisting of decimal digits `'0'` through `'9'`, return the number of **distinct** non-empty contiguous substrings of `s` in which every digit that appears in the substring occurs the exact same number of times. Identical substrings occurring at different starting indices in `s` are counted only once.
 
-- Constraints: $1 \le n \le 1000$, where $n$ is the length of `s`.
+- Constraints: $1 \le n \le 1000$, where $n$ is the length of `s`; `s` consists of decimal digits `'0'` through `'9'`.
 
 ## Examples
 
 ```
-Input:  s = "1210"   -> Output: 7
-        Distinct balanced substrings: "1", "2", "0", "12", "21", "10", "210"
+Input:  s = "1210"
+Output: 7
+Explanation: The distinct non-empty substrings of "1210" are:
+             - Valid (equal frequency): "1", "2", "0", "12", "21", "10", "210" (each appearing digit occurs once).
+               Note that "1" appears at indices 0 and 2, but is counted once.
+             - Invalid: "121" ('1' occurs 2 times, '2' occurs 1 time) and "1210" ('1': 2, '2': 1, '0': 1).
+             Total distinct valid substrings = 7.
+```
+
+```
+Input:  s = "12321"
+Output: 9
+Explanation: Grouping valid distinct substrings by length:
+             - Length 1: "1", "2", "3" (3)
+             - Length 2: "12", "23", "32", "21" (4)
+             - Length 3: "123", "321" (2; "232" fails because '2' appears twice and '3' appears once)
+             - Length 4 and 5: "1232", "2321", "12321" all have unequal digit frequencies (0)
+             Total distinct valid substrings = 3 + 4 + 2 = 9.
 ```
 
 <figure>

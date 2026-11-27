@@ -5,20 +5,63 @@
 
 ## The Problem
 
-Design a data structure supporting `addWord(word)` and `search(word)`, where `word` in `search` may contain **`.` wildcards** that match any single lowercase letter.
+Design a `WordDictionary` data structure that stores words and supports wildcard pattern queries through three operations:
 
-- Constraints: up to $10^4$ calls; word length $\le 25$; lowercase English letters, plus `.` in search queries.
+- `WordDictionary()`: Initializes an empty dictionary.
+- `addWord(word)`: Adds the lowercase string `word` to the dictionary (duplicate additions are allowed).
+- `search(word)`: Returns `true` if there is at least one previously added word of the **exact same length** that matches `word` character by character, and `false` otherwise. In `search`, each literal lowercase letter (`'a'` through `'z'`) matches only itself, while each **`.` wildcard** matches any single lowercase letter (`'a'` through `'z'`). A `.` wildcard never matches zero characters or multiple characters, and matching a proper prefix of a longer stored word returns `false`.
+
+- Constraints: up to $10^4$ total calls; $1 \le |\text{word}| \le 25$; `addWord` receives lowercase English letters (`'a'` through `'z'`), and `search` receives lowercase English letters plus `.` wildcards.
 
 ## Examples
 
+**Example 1**
+
 ```
-WordDictionary wd = new WordDictionary();
-wd.addWord("bad"); wd.addWord("dad"); wd.addWord("mad");
-wd.search("pad") -> false
-wd.search("bad") -> true
-wd.search(".ad") -> true   (bad / dad / mad all match)
-wd.search("b..") -> true   (bad)
+Input:
+  WordDictionary wd = new WordDictionary();
+  wd.addWord("bad");
+  wd.addWord("dad");
+  wd.addWord("mad");
+  wd.search("pad");
+  wd.search("bad");
+  wd.search(".ad");
+  wd.search("b..");
+
+Output:
+  [null, null, null, false, true, true, true]
 ```
+
+Explanation: After adding `"bad"`, `"dad"`, and `"mad"`:
+1. `search("pad")` returns `false` because no stored word begins with `'p'`.
+2. `search("bad")` returns `true` via an exact match on `"bad"`.
+3. `search(".ad")` returns `true` because `.` matches `'b'`, `'d'`, or `'m'`, matching `"bad"`, `"dad"`, and `"mad"`.
+4. `search("b..")` returns `true` because `'b'` matches the first letter of `"bad"` and the two `.` wildcards match `'a'` and `'d'`.
+
+**Example 2**
+
+```
+Input:
+  WordDictionary wd = new WordDictionary();
+  wd.addWord("at");
+  wd.addWord("and");
+  wd.addWord("an");
+  wd.search("a");
+  wd.search(".");
+  wd.search("..");
+  wd.search("a.d");
+  wd.search("....");
+
+Output:
+  [null, null, null, false, false, true, true, false]
+```
+
+Explanation: After adding `"at"`, `"and"`, and `"an"`:
+1. `search("a")` returns `false` because `"a"` is a proper prefix of stored words rather than a complete stored word.
+2. `search(".")` returns `false` because no stored word has length `1`.
+3. `search("..")` returns `true` because two wildcards match any stored word of length `2` (`"at"` and `"an"`).
+4. `search("a.d")` returns `true` because `.` matches `'n'` in `"and"`.
+5. `search("....")` returns `false` because the longest stored word has length `3`.
 
 <figure>
 <img src="../figures/ch13_design_add_and_search_words.svg" alt="Design Add And Search Words diagram"/>

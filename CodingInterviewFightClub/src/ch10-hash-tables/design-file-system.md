@@ -5,19 +5,35 @@
 
 ## The Problem
 
-Design an in-memory file system supporting two operations:
+Design an in-memory file system supporting two operations on Unix-style absolute paths (each valid path starts with `'/'`, consists of one or more non-empty lowercase letter segments separated by `'/'`, and is not `"/"` itself):
 
-- `createPath(path, value)`: creates a new absolute path associated with `value` and returns `true`, provided `path` does not already exist and its immediate parent path already exists (or `path` is a top-level path such as `"/a"`). Returns `false` otherwise.
+- `createPath(path, value)`: creates a new absolute path associated with integer `value` and returns `true`, provided `path` does not already exist and its immediate parent path already exists (or `path` is a top-level path such as `"/a"`). Returns `false` otherwise.
 - `get(path)`: returns the integer value associated with `path`, or `-1` if `path` does not exist.
 
-- Constraints: at most $10^4$ calls.
+- Constraints: $2 \le \text{path.length} \le 100$; $1 \le \text{value} \le 10^9$; at most $10^4$ calls.
 
 ## Examples
 
 ```
-["FileSystem","createPath","get","createPath","get"]
-[[],["/a",1],["/a"],["/a/b",2],["/a/b"]]
--> [null,true,1,true,2]
+Example 1
+Input:  ["FileSystem", "createPath", "get", "createPath", "get"]
+        [[], ["/a", 1], ["/a"], ["/a/b", 2], ["/a/b"]]
+Output: [null, true, 1, true, 2]
+Explanation:
+  createPath("/a", 1)   -> true: top-level path is created with value 1.
+  get("/a")             -> 1: "/a" exists and maps to 1.
+  createPath("/a/b", 2) -> true: parent "/a" exists and "/a/b" is new.
+  get("/a/b")           -> 2: "/a/b" exists and maps to 2.
+
+Example 2
+Input:  ["FileSystem", "createPath", "createPath", "createPath", "get"]
+        [[], ["/leet", 1], ["/leet/code", 2], ["/c/d", 1], ["/c"]]
+Output: [null, true, true, false, -1]
+Explanation:
+  createPath("/leet", 1)      -> true: top-level path created.
+  createPath("/leet/code", 2) -> true: parent "/leet" already exists.
+  createPath("/c/d", 1)       -> false: immediate parent "/c" does not exist.
+  get("/c")                   -> -1: "/c" was never created.
 ```
 
 <figure>

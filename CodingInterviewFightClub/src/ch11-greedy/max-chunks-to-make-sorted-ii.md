@@ -12,8 +12,22 @@ Given an integer array `arr` that may contain duplicate values, partition `arr` 
 ## Examples
 
 ```
-Input:  arr = [2,1,3,4,4]   -> Output: 4   ([2,1],[3],[4],[4])
-Input:  arr = [5,4,3,2,1]   -> Output: 1
+Example 1:
+Input:  arr = [2, 1, 3, 4, 4]
+Output: 4
+Explanation:
+  Partition into 4 contiguous chunks: [2, 1], [3], [4], [4].
+  Sorting each chunk independently gives [1, 2], [3], [4], [4], which concatenates to
+  [1, 2, 3, 4, 4] (globally sorted). Splitting [2, 1] into [2] and [1] would yield
+  [2, 1, 3, 4, 4], which is not sorted, so 4 is the maximum number of chunks.
+
+Example 2:
+Input:  arr = [5, 4, 3, 2, 1]
+Output: 1
+Explanation:
+  Because 5 is at index 0 and 1 is at the last index, any split into 2 or more chunks places
+  5 in an earlier chunk than 1. Sorting chunks independently can never move 1 before 5, so
+  the entire array must remain a single chunk.
 ```
 
 <figure>

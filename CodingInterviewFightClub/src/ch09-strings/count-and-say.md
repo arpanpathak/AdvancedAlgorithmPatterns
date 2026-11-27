@@ -12,11 +12,23 @@ The count-and-say sequence is defined recursively with base case `countAndSay(1)
 ## Examples
 
 ```
-1: "1"
-2: "11"      (one 1)
-3: "21"      (two 1s)
-4: "1211"    (one 2, one 1)
-5: "111221"  (one 1, one 2, two 1s)
+Input:  n = 4
+Output: "1211"
+Explanation: Starting from the base case:
+             - n = 1: "1"
+             - n = 2: "1" has one '1' -> "11"
+             - n = 3: "11" has two '1's -> "21"
+             - n = 4: "21" has one '2' followed by one '1' -> "1211"
+```
+
+```
+Input:  n = 5
+Output: "111221"
+Explanation: Term 4 is "1211". Splitting "1211" into maximal contiguous runs gives:
+             - "1"  -> one '1'  -> "11"
+             - "2"  -> one '2'  -> "12"
+             - "11" -> two '1's -> "21"
+             Concatenating these run-length encodings produces "111221".
 ```
 
 <figure>

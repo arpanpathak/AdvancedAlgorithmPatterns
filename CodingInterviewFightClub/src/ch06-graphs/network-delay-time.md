@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given a list of directed weighted edges `times[i] = [u, v, w]` representing a signal traveling from node `u` to node `v` in `w` milliseconds, a total of `n` nodes, and a source node `k`, return the **minimum time required for all nodes to receive the signal**, or `-1` if at least one node is unreachable.
+Given a directed weighted network of `n` nodes labeled `1` through `n`, a list of directed edges `times` where `times[i] = [u, v, w]` indicates that a signal takes `w` milliseconds to travel from source node `u` to target node `v`, and a starting node `k` (`1 <= k <= n`), send a signal from `k` at time `0`. The signal propagates simultaneously along all outgoing edges. Return the **minimum time required for all `n` nodes to receive the signal**, or `-1` if at least one node cannot be reached from `k`.
 
-- Constraints: $1 \le n \le 100$; non-negative edge weights fitting in `Int`.
+- Constraints: $1 \le k \le n \le 100$; $1 \le |\text{times}| \le 6000$; $1 \le u, v \le n$ with $u \ne v$; $0 \le w \le 100$ (non-negative edge weights fitting in `Int`).
 
 ## Examples
 
 ```
 Input:  times = [[2,1,1],[2,3,1],[3,4,1]], n = 4, k = 2
-Output: 2   (node 1 at 1ms, node 3 at 1ms, node 4 at 2ms)
+Output: 2
+Explanation: The signal starts at node 2 at time 0. Along directed edges 2->1 and 2->3,
+             nodes 1 and 3 both receive the signal at time 1. From node 3, edge 3->4
+             delivers the signal to node 4 at time 1 + 1 = 2. All 4 nodes are reached,
+             so the completion time is max(0, 1, 1, 2) = 2.
+
+Input:  times = [[1,2,1]], n = 2, k = 2
+Output: -1
+Explanation: The single edge 1->2 is directed from node 1 to node 2. Starting from k = 2,
+             no outgoing edges exist, so node 1 is unreachable and the result is -1.
 ```
 
 <figure>
@@ -301,22 +310,32 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `times = [[2,1,1],[2,3,1],[3,4,1]]`, `n = 4`, `k = 2`.
 
 ```
-adj: 2->[(1,1),(3,1)], 3->[(4,1)]
-dist = [_, 2:0, 1:INF, 3:INF, 4:INF].  pq = [(0,2)]
+adj:   2 -> [(1, 1), (3, 1)],  3 -> [(4, 1)]
+init:  dists = [_, INF, 0, INF, INF]   pq = [(0, 2)]   visited = 0   maxDelay = 0
 
-pop (0,2): time 0 <= dist[2]=0 -> settle.  visited=1, maxDelay=0.
-  2->1: 0+1 < INF -> dist[1]=1.  pq+=(1,1)
-  2->3: 0+1 < INF -> dist[3]=1.  pq+=(1,3)
-pop (1,1): settle.  visited=2, maxDelay=1.  (no outgoing edges)
-pop (1,3): settle.  visited=3, maxDelay=1.  3->4: 1+1 < INF -> dist[4]=2.  pq+=(2,4)
-pop (2,4): settle.  visited=4, maxDelay=2.
+step 1: pop (0, 2) -> settle node 2    visited = 1   maxDelay = 0
+        relax 2->1: 0 + 1 < INF -> dists[1] = 1, push (1, 1)
+        relax 2->3: 0 + 1 < INF -> dists[3] = 1, push (1, 3)
+        pq = [(1, 1), (1, 3)]
 
-visited == n -> Output: 2 ✓   (node 1 and 3 at 1ms, node 4 at 2ms)
+step 2: pop (1, 1) -> settle node 1    visited = 2   maxDelay = 1
+        no outgoing edges
+        pq = [(1, 3)]
+
+step 3: pop (1, 3) -> settle node 3    visited = 3   maxDelay = 1
+        relax 3->4: 1 + 1 < INF -> dists[4] = 2, push (2, 4)
+        pq = [(2, 4)]
+
+step 4: pop (2, 4) -> settle node 4    visited = 4   maxDelay = 2
+        no outgoing edges
+        pq = []
+
+visited == n (4 == 4) -> return maxDelay = 2
 ```
 
 Under parallel propagation, nodes `1` and `3` both receive the signal at `1` ms, and node `4` receives it at `2` ms. The variable `maxDelay` records the final settlement time across all reachable nodes. Although no stale entries are encountered in this example, the stale-entry check bounds the number of edge-relaxation loops to at most one per vertex on general graphs with multiple relaxations.

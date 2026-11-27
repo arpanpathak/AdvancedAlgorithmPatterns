@@ -12,8 +12,23 @@ Given two strings `str1` and `str2`, return the largest string `x` that divides 
 ## Examples
 
 ```
-Input:  str1 = "ABCABC", str2 = "ABC"   -> Output: "ABC"
-Input:  str1 = "ABABAB", str2 = "ABAB"  -> Output: "AB"
+Input:  str1 = "ABCABC", str2 = "ABC"
+Output: "ABC"
+Explanation: "ABC" repeated twice yields "ABCABC", and repeated once yields "ABC".
+             No longer string can divide "ABC" because its length is 3, so the greatest common divisor is "ABC".
+```
+
+```
+Input:  str1 = "ABABAB", str2 = "ABAB"
+Output: "AB"
+Explanation: gcd(|str1|, |str2|) = gcd(6, 4) = 2.
+             The prefix of length 2 is "AB": repeating "AB" 3 times gives "ABABAB" and repeating it 2 times gives "ABAB".
+```
+
+```
+Input:  str1 = "LEET", str2 = "CODE"
+Output: ""
+Explanation: str1 + str2 = "LEETCODE" differs from str2 + str1 = "CODELEET", so no non-empty common divisor string exists.
 ```
 
 <figure>

@@ -5,18 +5,26 @@
 
 ## The Problem
 
-This problem matches the 0/1 Knapsack formulation ([2.4](zero-one-knapsack.md)), except each item may be selected **any number of times**. Maximize the total value of selected items subject to total weight at most `capacity`.
+Given `n` item types, where item type $i$ has a positive integer weight `weights[i]` and integer value `values[i]`, together with a knapsack of integer `capacity`, select a multiset of items whose total weight is at most `capacity` while maximizing total value. Unlike the 0/1 Knapsack formulation ([2.4](zero-one-knapsack.md)), each item type has unlimited supply and may be selected **any number of times** (zero, one, or more).
+
+- Constraints: $1 \le n \le 100$; $0 \le \text{capacity} \le 10^4$; $\text{weights}[i] \ge 1$.
 
 ## Examples
 
 ```
-items = [(w=5, v=10), (w=10, v=30), (w=15, v=20)], capacity = 100
+Example 1
+Input:  items = [(w=5, v=10), (w=10, v=30), (w=15, v=20)], capacity = 100
 Output: 300
-Explanation: take item 2 (w=10, v=30) ten times: value 300, weight exactly 100.
+Explanation:
+  Take item 2 (w=10, v=30) ten times for total weight 10 * 10 = 100
+  and total value 10 * 30 = 300.
 
-items = [(w=1, v=1), (w=50, v=30)], capacity = 100
+Example 2
+Input:  items = [(w=1, v=1), (w=50, v=30)], capacity = 100
 Output: 100
-Explanation: 100 × item 1 = 100 value beats 2 × item 2 = 60.
+Explanation:
+  Taking item 1 one hundred times yields value 100 * 1 = 100 (weight 100),
+  which beats taking item 2 twice (value 2 * 30 = 60, weight 100).
 ```
 
 <figure>
@@ -38,7 +46,7 @@ Greedy selection by maximum value-to-weight density $v_i / w_i$ also fails under
 In the full 2-D formulation, let $i$ ($1 \le i \le n$) index the prefix of the first $i$ item types, let $c$ ($0 \le c \le W$) denote the current weight capacity, and let $dp[i][c]$ denote the maximum value achievable using unlimited copies of the first $i$ items within capacity $c$. At item $i$ (with weight $w_i \le c$ and value $v_i$), skipping it reads row $i - 1$, whereas taking one copy of it leaves item $i$ still available for further selection, so the take branch reads **row $i$ itself** at capacity $c - w_i$:
 
 $$
-dp[i][c] = \max\!\big(\underbrace{dp[i-1][c]}_{\text{skip } i}, \underbrace{dp[i][c - w_i] + v_i}_{\text{take } i \text{ (reusable)}}\big)
+dp[i][c] = \max\!\big(\underset{\text{skip } i}{\underbrace{dp[i-1][c]}}, \underset{\text{take } i \text{ (reusable)}}{\underbrace{dp[i][c - w_i] + v_i}}\big)
 $$
 
 In table terms, cell `dp[i][c]` either copies the value directly above it (`dp[i - 1][c]`) or adds `v_i` to an already computed cell to its left on the *same* row (`dp[i][c - w_i]`), enabling arbitrary reuse of item $i$.

@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given an array of meeting time intervals `intervals[i] = [start, end]` (half-open, with `end` exclusive), return `true` if a single person can attend all meetings, meaning no two intervals overlap.
+Given an array of meeting time intervals `intervals[i] = [start, end]` representing half-open intervals `[start, end)` (so touching endpoints such as `[0, 5]` and `[5, 10]` do not conflict), return `true` if a single person can attend **all** meetings without any overlap, and `false` otherwise.
 
-- Constraints: $0 \le n \le 10^4$; `0 <= start < end <= 10^6`.
+- Constraints: $0 \le n \le 10^4$; $0 \le \text{start} < \text{end} \le 10^6$.
 
 ## Examples
 
 ```
-Input:  intervals = [[0,30],[5,10],[15,20]]   -> Output: false  ([0,30] swallows the others)
-Input:  intervals = [[7,10],[2,4]]            -> Output: true   (disjoint)
+Example 1:
+Input:  intervals = [[0, 30], [5, 10], [15, 20]]
+Output: false
+Explanation:
+  Meeting [0, 30] runs while [5, 10] begins at time 5 (5 < 30).
+  Because a single person cannot attend overlapping meetings, return false.
+
+Example 2:
+Input:  intervals = [[7, 10], [2, 4]]
+Output: true
+Explanation:
+  Sorted by start time, the schedule is [2, 4] followed by [7, 10].
+  Because 4 <= 7, no meetings overlap and one person can attend all of them.
 ```
 
 <figure>

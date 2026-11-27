@@ -5,16 +5,33 @@
 
 ## The Problem
 
-Given an $m \times n$ grid of characters `board` and an array of strings `words`, return **all** words from `words` that can be formed by sequentially adjacent (4-connected) cells on the board, where the same cell may not be used more than once in a single word.
+Given an $m \times n$ grid of lowercase English characters `board` and an array of distinct strings `words`, return **all** words from `words` that can be formed by sequentially adjacent (4-connected: up, down, left, or right) cells on the board, where the same cell may not be used more than once in a single word. Each matching word should appear at most once in the result, and words may be returned in any order.
 
-- Constraints: $1 \le m, n \le 12$; $1 \le |\text{words}| \le 3 \times 10^4$.
+- Constraints: $1 \le m, n \le 12$; $1 \le |\text{words}| \le 3 \times 10^4$; $1 \le |\text{words}[i]| \le 10$.
 
 ## Examples
 
 ```
-Input:  board = [["o","a","a","n"],["e","t","a","e"],["i","h","k","r"],["i","f","l","v"]],
-        words = ["oath","pea","eat","rain"]
-Output: ["eat","oath"]
+Input:  board = [["o","a","a","n"],
+                 ["e","t","a","e"],
+                 ["i","h","k","r"],
+                 ["i","f","l","v"]],
+        words = ["oath", "pea", "eat", "rain"]
+Output: ["eat", "oath"]
+Explanation: "oath" traces the 4-connected path (0,0)'o' -> (0,1)'a' -> (1,1)'t' -> (2,1)'h',
+             and "eat" traces (1,3)'e' -> (1,2)'a' -> (1,1)'t'. "pea" is absent because 'p'
+             never appears on the board, and "rain" fails because the only 'r' at (2,3) has
+             no adjacent 'a'.
+```
+
+```
+Input:  board = [["a","b"],
+                 ["c","d"]],
+        words = ["abcb"]
+Output: []
+Explanation: Starting at (0,0)'a' -> (0,1)'b', cell (1,0)'c' is diagonal (not 4-adjacent
+             to (0,1)), and revisiting (0,1)'b' is also forbidden because each cell may be
+             used at most once per word.
 ```
 
 <figure>

@@ -12,8 +12,23 @@ Given an array `nums` of length $n$ representing balloon values, each balloon mu
 ## Examples
 
 ```
-Input:  nums = [3,1,5,8]   -> Output: 167   (burst order 1, 5, 3, 8)
-Input:  nums = [1,5]       -> Output: 10    (5 + 1·5·1... the padded view: burst 5 then 1)
+Example 1
+Input:  nums = [3, 1, 5, 8]
+Output: 167
+Explanation:
+  Burst 1 (neighbors 3, 5) -> 3 * 1 * 5 = 15, remaining [3, 5, 8].
+  Burst 5 (neighbors 3, 8) -> 3 * 5 * 8 = 120, remaining [3, 8].
+  Burst 3 (neighbors 1, 8) -> 1 * 3 * 8 = 24, remaining [8].
+  Burst 8 (neighbors 1, 1) -> 1 * 8 * 1 = 8, remaining [].
+  Total score: 15 + 120 + 24 + 8 = 167.
+
+Example 2
+Input:  nums = [1, 5]
+Output: 10
+Explanation:
+  Burst 1 first (padded neighbors 1, 5) -> 1 * 1 * 5 = 5, remaining [5].
+  Burst 5 last  (padded neighbors 1, 1) -> 1 * 5 * 1 = 5, remaining [].
+  Total score: 5 + 5 = 10 (bursting 5 first yields only 5 + 1 = 6).
 ```
 
 <figure>

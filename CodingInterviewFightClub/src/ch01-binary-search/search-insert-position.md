@@ -5,17 +5,32 @@
 
 ## The Problem
 
-Given a **sorted** array of **distinct** integers and a `target`, return the index where `target` is found, or the index where it would be inserted to maintain sorted order.
+Given a 0-indexed **sorted** array `nums` of **distinct** integers in strictly ascending order and a `target` integer, return the index where `target` is found. If `target` is absent, return the index in the closed range $[0, n]$ where it would be inserted to preserve ascending order. The algorithm must run in $O(\log n)$ time.
 
-- Constraints: $1 \le n \le 10^4$.
+- Constraints: $1 \le n \le 10^4$, $-10^4 \le nums[i], target \le 10^4$, with all elements pairwise distinct.
 
 ## Examples
 
 ```
-Input:  nums = [1, 3, 5, 6], target = 5  -> Output: 2   (found at index 2)
-Input:  nums = [1, 3, 5, 6], target = 2  -> Output: 1   (would sit between 1 and 3)
-Input:  nums = [1, 3, 5, 6], target = 7  -> Output: 4   (would be appended)
-Input:  nums = [1, 3, 5, 6], target = 0  -> Output: 0   (would be prepended)
+Example 1
+Input:  nums = [1, 3, 5, 6], target = 5
+Output: 2
+Explanation: Target 5 is present in nums at 0-based index 2 (nums[2] = 5).
+
+Example 2
+Input:  nums = [1, 3, 5, 6], target = 2
+Output: 1
+Explanation: Target 2 is absent. Because nums[0] = 1 < 2 < 3 = nums[1], inserting 2 at index 1 produces the sorted array [1, 2, 3, 5, 6].
+
+Example 3
+Input:  nums = [1, 3, 5, 6], target = 7
+Output: 4
+Explanation: Target 7 exceeds every element in nums, so it would be appended at index n = 4.
+
+Example 4
+Input:  nums = [1, 3, 5, 6], target = 0
+Output: 0
+Explanation: Target 0 is smaller than nums[0] = 1, so it would be prepended at index 0.
 ```
 
 <figure>

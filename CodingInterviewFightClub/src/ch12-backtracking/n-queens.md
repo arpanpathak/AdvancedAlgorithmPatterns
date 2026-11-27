@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Place `n` queens on an $n \times n$ chessboard so that no two queens attack each other (no two share a row, column, or diagonal). Return all distinct valid board configurations.
+Place `n` chess queens on an $n \times n$ chessboard so that no two queens attack each other: no two queens may share the same row, the same column, or either diagonal (main diagonal `row - col` or anti-diagonal `row + col`). Return all distinct valid board configurations in any order. Each configuration is represented as a list of `n` strings of length `n`, where `'Q'` marks a queen and `'.'` marks an empty square.
 
 - Constraints: $1 \le n \le 9$.
 
@@ -13,11 +13,18 @@ Place `n` queens on an $n \times n$ chessboard so that no two queens attack each
 
 ```
 Input:  n = 4
-Output: [[".Q..","...Q","Q...","..Q."],
-         ["..Q.","Q...","...Q",".Q.."]]   (two solutions)
+Output: [[".Q..", "...Q", "Q...", "..Q."],
+         ["..Q.", "Q...", "...Q", ".Q.."]]
+Explanation: Two distinct 4x4 boards place 4 non-attacking queens:
+             Board 1 places queens at (0, 1), (1, 3), (2, 0), (3, 2);
+             Board 2 is its horizontal mirror at (0, 2), (1, 0), (2, 3), (3, 1).
+             In both boards, no two queens share a row, column, or diagonal.
+```
 
+```
 Input:  n = 1
 Output: [["Q"]]
+Explanation: On a 1x1 board, placing the single queen at (0, 0) yields 1 valid board.
 ```
 
 <figure>

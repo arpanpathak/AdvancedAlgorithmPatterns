@@ -12,8 +12,28 @@ Given a string `s`, determine whether `s` represents a valid decimal number, per
 ## Examples
 
 ```
-Input:  "0"       -> true.   "e" -> false.   "." -> false.
-Input:  "2e10"    -> true.   "1e" -> false.
+Input:  s = "2e10"
+Output: true
+Explanation: "2" is a valid integer before 'e', and "10" is a valid integer exponent after 'e'.
+```
+
+```
+Input:  s = "-.7e+2"
+Output: true
+Explanation: Leading sign '-' precedes the valid decimal ".7" (digits after '.'), followed by exponent 'e'
+             and signed integer "+2".
+```
+
+```
+Input:  s = "1e"
+Output: false
+Explanation: The exponent marker 'e' must be followed by at least one decimal digit, but the string ends immediately.
+```
+
+```
+Input:  s = "."
+Output: false
+Explanation: A decimal point alone contains zero digits before or after '.', so it is not a valid number.
 ```
 
 <figure>

@@ -5,14 +5,32 @@
 
 ## The Problem
 
-Given two binary strings `a` and `b`, return their sum as a binary string.
+Given two non-empty binary strings `a` and `b` representing non-negative integers in base 2, return their sum as a binary string. Neither input contains leading zeros except for the string `"0"` itself, and the returned sum must also omit leading zeros (unless the sum is zero). Because inputs can contain up to $10^4$ bits, the addition cannot rely on fixed-width 32-bit or 64-bit integer conversion.
 
-- Constraints: $1 \le |a|, |b| \le 10^4$; each string consists of `'0'` and `'1'` characters.
+- Constraints: $1 \le |a|, |b| \le 10^4$; each string consists of `'0'` and `'1'` characters only, with no leading zeros except `"0"`.
 
 ## Examples
 
 ```
-Input:  a = "11", b = "1"   -> Output: "100"
+Input:  a = "11", b = "1"
+Output: "100"
+Explanation: In base 10, "11" is 3 and "1" is 1, so their sum is 4 ("100" in base 2).
+             Bit-by-bit from right to left:
+             - Bit 0: 1 + 1 = 2 -> write 0, carry 1.
+             - Bit 1: 1 + 0 + carry 1 = 2 -> write 0, carry 1.
+             - Final carry: write 1 -> reversing "001" yields "100".
+```
+
+```
+Input:  a = "1010", b = "1011"
+Output: "10101"
+Explanation: In base 10, "1010" is 10 and "1011" is 11, so their sum is 21 ("10101").
+             Bit-by-bit from right to left:
+             - Bit 0: 0 + 1 = 1 -> write 1, carry 0.
+             - Bit 1: 1 + 1 + 0 = 2 -> write 0, carry 1.
+             - Bit 2: 0 + 0 + 1 = 1 -> write 1, carry 0.
+             - Bit 3: 1 + 1 + 0 = 2 -> write 0, carry 1.
+             - Final carry: write 1 -> reversing "10101" yields "10101".
 ```
 
 <figure>

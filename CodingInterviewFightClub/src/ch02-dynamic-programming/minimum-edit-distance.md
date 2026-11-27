@@ -16,12 +16,25 @@ Given two strings `word1` (of length $m$) and `word2` (of length $n$), compute t
 ## Examples
 
 ```
-word1 = "horse", word2 = "ros"   -> 3
+Example 1
+Input:  word1 = "horse", word2 = "ros"
+Output: 3
+Explanation:
   horse -> rorse (replace 'h' with 'r')
-  rorse -> rose   (delete 'r')
-  rose  -> ros    (delete 'e')
+  rorse -> rose  (delete 'r')
+  rose  -> ros   (delete 'e')
+  Total: 3 single-character edit operations.
 
-word1 = "intention", word2 = "execution" -> 5
+Example 2
+Input:  word1 = "intention", word2 = "execution"
+Output: 5
+Explanation:
+  intention -> inention  (delete 't')
+  inention  -> enention  (replace 'i' with 'e')
+  enention  -> exention  (replace 'n' with 'x')
+  exention  -> exection  (replace 'n' with 'c')
+  exection  -> execution (insert 'u')
+  Total: 5 single-character edit operations.
 ```
 
 <figure>

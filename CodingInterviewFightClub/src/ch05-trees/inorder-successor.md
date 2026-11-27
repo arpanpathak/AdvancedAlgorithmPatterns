@@ -12,8 +12,19 @@ Given the root of a binary search tree (BST) and a node `p` in the tree, return 
 ## Examples
 
 ```
-Input:  root = [2,1,3], p = 1   -> Output: 2
-Input:  root = [5,3,6,2,4,null,null,1], p = 6 -> Output: null
+Example 1:
+Input:  root = [2, 1, 3], p = 1
+Output: 2
+Explanation:
+- The sorted inorder sequence of keys is [1, 2, 3].
+- The smallest key strictly greater than p = 1 is node 2.
+
+Example 2:
+Input:  root = [5, 3, 6, 2, 4, null, null, 1], p = 6
+Output: null
+Explanation:
+- The sorted inorder sequence of keys is [1, 2, 3, 4, 5, 6].
+- Node 6 holds the maximum key in the BST, so no node has a strictly greater value; return null.
 ```
 
 <figure>

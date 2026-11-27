@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given a string `s`, determine whether `s` can become a palindrome after deleting at most one character.
+Given a non-empty string `s`, return `true` if `s` can become a **palindrome** (reading identically from left to right and from right to left) after deleting **at most one** character, and `false` otherwise. Strings that are already palindromes require zero deletions and return `true`.
 
 - Constraints: $1 \le n \le 10^5$, where $n$ is the length of `s`; `s` consists of lowercase English letters.
 
 ## Examples
 
 ```
-Input:  s = "abca"   -> Output: true   (delete 'c' or 'b')
-Input:  s = "abc"    -> Output: false
+Input:  s = "abca"
+Output: true
+Explanation: Outer characters s[0] = 'a' and s[3] = 'a' match.
+             At the inner mismatch s[1] = 'b' vs s[2] = 'c', deleting 'c' leaves "aba" (palindrome)
+             and deleting 'b' leaves "aca" (palindrome), so at most one deletion suffices.
+```
+
+```
+Input:  s = "abc"
+Output: false
+Explanation: Deleting any single character yields "bc", "ac", or "ab".
+             None of these three strings reads the same forwards and backwards.
 ```
 
 <figure>

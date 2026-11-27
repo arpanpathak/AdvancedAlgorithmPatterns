@@ -18,9 +18,20 @@ The input `arr` is guaranteed to be a mountain array. Return the **peak index** 
 ## Examples
 
 ```
-Input:  arr = [0, 1, 0]          -> Output: 1
-Input:  arr = [0, 2, 1, 0]       -> Output: 1
-Input:  arr = [0, 1, 2, 3, 6, 5, 4, 3]  -> Output: 4
+Example 1
+Input:  arr = [0, 1, 0]
+Output: 1
+Explanation: The values strictly increase from arr[0] = 0 to arr[1] = 1 and strictly decrease to arr[2] = 0, so the unique peak index is 1.
+
+Example 2
+Input:  arr = [0, 2, 1, 0]
+Output: 1
+Explanation: arr[0] = 0 < arr[1] = 2 > arr[2] = 1 > arr[3] = 0, so the maximum occurs at 0-based index 1.
+
+Example 3
+Input:  arr = [0, 1, 2, 3, 6, 5, 4, 3]
+Output: 4
+Explanation: The array climbs strictly through indices 0..4 (0 < 1 < 2 < 3 < 6) and descends strictly through indices 4..7 (6 > 5 > 4 > 3), placing the peak at index 4.
 ```
 
 <figure>

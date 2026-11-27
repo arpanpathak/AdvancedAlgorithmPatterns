@@ -10,11 +10,20 @@ Given an unsorted array of integers `nums`, return the length of the longest seq
 ## Examples
 
 ```
-Input:  nums = [100,4,200,1,3,2]
-Output: 4    (the run 1,2,3,4)
+Example 1
+Input:  nums = [100, 4, 200, 1, 3, 2]
+Output: 4
+Explanation:
+  The distinct values partition into three maximal consecutive runs:
+  [1, 2, 3, 4] (length 4), [100] (length 1), and [200] (length 1).
+  The longest consecutive sequence has length 4.
 
-Input:  nums = [0,3,7,2,5,8,4,6,0,1]
-Output: 9    (0..8, duplicates ignored)
+Example 2
+Input:  nums = [0, 3, 7, 2, 5, 8, 4, 6, 0, 1]
+Output: 9
+Explanation:
+  Ignoring the duplicate 0, the distinct elements are {0, 1, 2, 3, 4, 5, 6, 7, 8},
+  which form a single consecutive run from 0 through 8 of length 9.
 ```
 
 <figure>

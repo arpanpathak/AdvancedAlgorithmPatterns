@@ -12,14 +12,22 @@ Given an integer array `nums`, return **all** triples `[nums[i], nums[j], nums[k
 ## Examples
 
 ```
+Example 1
 Input:  nums = [-1, 0, 1, 2, -1, -4]
 Output: [[-1, -1, 2], [-1, 0, 1]]
+Explanation: Two distinct value triples sum to 0 using distinct indices:
+  -1 + (-1) + 2 = 0 and -1 + 0 + 1 = 0. Although -1 appears twice, duplicate
+  triples equivalent to [-1, 0, 1] are emitted once.
 
+Example 2
 Input:  nums = [0, 1, 1]
-Output: []            (0+1+1 = 2, no zero triple)
+Output: []
+Explanation: The only possible triple sums to 0 + 1 + 1 = 2 != 0, so no valid triple exists.
 
+Example 3
 Input:  nums = [0, 0, 0]
 Output: [[0, 0, 0]]
+Explanation: The unique triple uses all three indices and sums to 0 + 0 + 0 = 0.
 ```
 
 <figure>

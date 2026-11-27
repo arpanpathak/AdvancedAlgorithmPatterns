@@ -5,16 +5,21 @@
 
 ## The Problem
 
-Given an array of integers, return the **maximum XOR** of any two elements.
+Given a non-empty integer array `nums` of length $n$, return the **maximum bitwise XOR** `nums[i] ^ nums[j]` over all index pairs $(i, j)$ satisfying $0 \le i \le j < n$. Choosing the same index ($i = j$) is allowed and evaluates to `0` (which determines the answer when $n = 1$). At each bit position $k$, bitwise XOR produces `1` if and only if the two operands differ at bit $k$.
 
-- Constraints: $1 \le n \le 2 \times 10^5$; values fit in 32-bit signed integers.
+- Constraints: $1 \le n \le 2 \times 10^5$; $0 \le \text{nums}[i] \le 2^{31} - 1$.
 
 ## Examples
 
-```
-Input:  nums = [3,10,5,25,2,8]   -> Output: 28   (5 XOR 25 = 11100)
-Input:  nums = [14,70,53,83,49,91,36,80,92,51,66,70] -> Output: 127
-```
+**Example 1:**
+- `Input:` `nums = [3, 10, 5, 25, 2, 8]`
+- `Output:` `28`
+- `Explanation:` Writing `5` and `25` in 5-bit binary gives `5 = 00101_2` and `25 = 11001_2`. Their bitwise XOR is `00101_2 ^ 11001_2 = 11100_2 = 16 + 8 + 4 = 28`. Every other pair yields a smaller value (for example, `3 ^ 25 = 00011_2 ^ 11001_2 = 11010_2 = 26` and `10 ^ 25 = 01010_2 ^ 11001_2 = 10011_2 = 19`), so `28` is the global maximum.
+
+**Example 2:**
+- `Input:` `nums = [14, 70, 53, 83, 49, 91, 36, 80, 92, 51, 66, 70]`
+- `Output:` `127`
+- `Explanation:` The largest element in `nums` is `92`, which fits in 7 bits, so no pairwise XOR can exceed `1111111_2 = 127`. Pairing `36 = 0100100_2` with `91 = 1011011_2` produces opposite bits at all seven low positions: `0100100_2 ^ 1011011_2 = 1111111_2 = 127`, achieving the theoretical upper bound.
 
 <figure>
 <img src="../figures/ch16_maximum_xor_of_two_numbers.svg" alt="Maximum XOR Of Two Numbers diagram"/>

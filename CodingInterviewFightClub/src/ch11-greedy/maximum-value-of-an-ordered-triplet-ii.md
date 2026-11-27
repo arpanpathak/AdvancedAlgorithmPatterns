@@ -5,15 +5,32 @@
 
 ## The Problem
 
-Given an integer array `nums`, return the maximum value of `(nums[i] - nums[j]) * nums[k]` over all ordered index triples `i < j < k`. If all such triplet values are negative, return `0`.
+Given a 0-indexed integer array `nums` of length `n`, return the **maximum value** of the expression `(nums[i] - nums[j]) * nums[k]` over all strictly increasing index triples `0 <= i < j < k < n`. If every valid triplet produces a negative value, return `0`. Because products can exceed 32-bit signed range, return the answer as a 64-bit integer.
 
-- Constraints: $3 \le n \le 10^5$.
+- Constraints: $3 \le n \le 10^5$; $1 \le \text{nums}[i] \le 10^6$.
 
 ## Examples
 
 ```
-Input:  nums = [12,6,1,2,7]   -> Output: 77   ((12-6)*7? no: 12-1=11 *7 = 77)
-Input:  nums = [1,10,3,4,19]  -> Output: 133  ((10-3)*19 = 133)
+Example 1:
+Input:  nums = [12, 6, 1, 2, 7]
+Output: 77
+Explanation:
+  Choosing (i, j, k) = (0, 2, 4) yields (nums[0] - nums[2]) * nums[4] = (12 - 1) * 7 = 77.
+  No other ordered triple (i < j < k) produces a larger product.
+
+Example 2:
+Input:  nums = [1, 10, 3, 4, 19]
+Output: 133
+Explanation:
+  Choosing (i, j, k) = (1, 2, 4) yields (nums[1] - nums[2]) * nums[4] = (10 - 3) * 19 = 133.
+
+Example 3:
+Input:  nums = [1, 2, 3]
+Output: 0
+Explanation:
+  The only valid index triple is (0, 1, 2), with value (1 - 2) * 3 = -3.
+  Because all triplet values are negative, return 0.
 ```
 
 <figure>

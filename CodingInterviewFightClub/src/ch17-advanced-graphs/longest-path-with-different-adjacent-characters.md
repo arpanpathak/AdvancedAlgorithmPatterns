@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given a tree rooted at vertex 0 (represented by a `parent` array) and a character string `s` labeling each vertex, find the length (in vertices) of the longest path in which **no two adjacent vertices share the same character**.
+Given a tree of `n` vertices labeled `0` through `n - 1` rooted at vertex `0` (represented by a `parent` array where `parent[0] = -1` and `parent[i]` is the parent of vertex `i` for $i \ge 1$) and a string `s` of length `n` assigning character `s[i]` to vertex `i`, return the length (in number of vertices) of the longest simple path in which **no two adjacent vertices share the same character**. The path may start and end at any vertices; a single vertex forms a valid path of length `1`.
 
-- Constraints: $n \le 10^5$.
+- Constraints: $1 \le n \le 10^5$; `s` consists of lowercase English letters.
 
 ## Examples
 
 ```
 Input:  parent = [-1,0,0,1,1,2], s = "abacbe"
-Output: 3   (e.g. 1→3: a→c or 0→1→4: a→a? no... the answer path is 3)
+Output: 3
+Explanation: Vertex labels are 0:'a', 1:'b', 2:'a', 3:'c', 4:'b', 5:'e'. Edges
+             0('a')-2('a') and 1('b')-4('b') connect equal characters and cannot be
+             used. The remaining valid edges form components {0-1-3} and {2-5}, so the
+             longest valid path is 0 -> 1 -> 3 ('a' -> 'b' -> 'c') with 3 vertices.
+
+Input:  parent = [-1,0,0,0], s = "aabc"
+Output: 3
+Explanation: Vertex 0 ('a') connects to children 1 ('a'), 2 ('b'), and 3 ('c'). Edge
+             0-1 is blocked because both endpoints have label 'a', while 0-2 and 0-3
+             are valid. Joining the two valid child chains through root 0 yields the
+             path 2 -> 0 -> 3 ('b' -> 'a' -> 'c') of length 3.
 ```
 
 <figure>

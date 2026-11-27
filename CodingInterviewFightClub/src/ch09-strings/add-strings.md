@@ -12,8 +12,23 @@ Given two non-negative integers represented as strings `num1` and `num2`, return
 ## Examples
 
 ```
-Input:  num1 = "11", num2 = "123"   -> Output: "134"
-Input:  num1 = "456", num2 = "77"   -> Output: "533"
+Input:  num1 = "11", num2 = "123"
+Output: "134"
+Explanation: Adding column by column from right to left:
+             - Ones: 1 + 3 = 4 (carry 0).
+             - Tens: 1 + 2 + 0 = 3 (carry 0).
+             - Hundreds: 0 + 1 + 0 = 1 (carry 0).
+             Reversing the emitted digits "431" gives "134".
+```
+
+```
+Input:  num1 = "456", num2 = "77"
+Output: "533"
+Explanation: Adding column by column from right to left:
+             - Ones: 6 + 7 = 13 -> write 3, carry 1.
+             - Tens: 5 + 7 + carry 1 = 13 -> write 3, carry 1.
+             - Hundreds: 4 + 0 + carry 1 = 5 -> write 5, carry 0.
+             Reversing the emitted digits "335" gives "533".
 ```
 
 <figure>

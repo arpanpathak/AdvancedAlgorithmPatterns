@@ -12,15 +12,24 @@ Design an algorithm to **serialize** a binary tree into a string and **deseriali
 ## Examples
 
 ```
+Example 1:
 Input:       1
             / \
            2   3
               / \
              4   5
-serialize   -> "1,2,null,null,3,4,null,null,5,null,null,"
-deserialize -> the same tree
+Output: serialize   -> "1,2,null,null,3,4,null,null,5,null,null,"
+        deserialize -> [1, 2, 3, null, null, 4, 5]
+Explanation:
+- Pre-order writes root 1, then left subtree "2,null,null," (leaf 2 with two null children), then right subtree "3,4,null,null,5,null,null,".
+- Reading the same token stream in pre-order reconstructs every node and null pointer in exact position.
 
-Input:  root = []          -> serialize -> "null," -> deserialize -> []
+Example 2:
+Input:  root = []
+Output: serialize   -> "null,"
+        deserialize -> []
+Explanation:
+- An empty tree emits a single "null," sentinel, which deserialize immediately decodes back to a null root.
 ```
 
 <figure>

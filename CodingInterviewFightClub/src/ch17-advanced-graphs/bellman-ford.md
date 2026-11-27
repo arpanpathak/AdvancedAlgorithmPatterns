@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given a weighted directed graph whose edges may carry **negative** weights, along with a `source` vertex, compute the shortest-path distances to all vertices or detect the presence of a **negative-weight cycle**.
+Given a weighted directed graph with `vertices` nodes labeled `0` through `vertices - 1`, a list of directed edges `(from, to, weight)` whose weights may be **negative**, and a `source` vertex, compute the shortest-path distances from `source` to every vertex and detect whether a **negative-weight cycle** is reachable from `source`. Unreachable vertices retain distance `INF` (`Int.MAX_VALUE`). Return `(distances, hasNegativeCycle)`.
 
-- Constraints: small-to-medium graphs; edge weights fit within 32-bit signed integers (`Int`).
+- Constraints: $1 \le \text{vertices} \le 10^3$; edge weights fit within 32-bit signed integers (`Int`).
 
 ## Examples
 
 ```
-vertices = 4, edges = [(0,1,4), (0,2,5), (1,2,-3), (2,3,4), (3,1,-6)], source = 0
-Output: a negative cycle exists (1 -> 2 -> 3 -> 1 = -3 + 4 - 6 = -5)
+Input:  vertices = 4, edges = [(0,1,4), (0,2,5), (1,2,-3), (2,3,4), (3,1,-6)], source = 0
+Output: hasNegativeCycle = true
+Explanation: The cycle 1 -> 2 -> 3 -> 1 is reachable from source 0 via 0 -> 1 and has
+             total weight -3 + 4 + (-6) = -5 < 0. Each traversal around this cycle
+             decreases path cost by 5, so no finite shortest path exists to {1, 2, 3}.
+
+Input:  vertices = 4, edges = [(0,1,4), (0,2,5), (1,2,-3), (2,3,2)], source = 0
+Output: distances = [0, 4, 1, 3], hasNegativeCycle = false
+Explanation: From source 0, dist[0] = 0 and dist[1] = 4 via 0 -> 1. The path 0 -> 1 -> 2
+             costs 4 + (-3) = 1 (beating the direct edge 0 -> 2 of weight 5), and
+             0 -> 1 -> 2 -> 3 costs 1 + 2 = 3. The 4th pass performs no relaxations,
+             confirming no negative cycle exists.
 ```
 
 <figure>

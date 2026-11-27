@@ -12,14 +12,21 @@ Given an array of tokens representing an arithmetic expression in **Reverse Poli
 ## Examples
 
 ```
-Input:  tokens = ["2","1","+","3","*"]
-Output: 9    ((2 + 1) * 3)
+Input:  tokens = ["2", "1", "+", "3", "*"]
+Output: 9
+Explanation: Push 2 and 1; '+' pops both and pushes 2 + 1 = 3; push 3; '*' pops
+  both and pushes 3 * 3 = 9.
 
-Input:  tokens = ["4","13","5","/","+"]
-Output: 6    (4 + (13 / 5) = 4 + 2)
+Input:  tokens = ["4", "13", "5", "/", "+"]
+Output: 6
+Explanation: '/' applies to 13 and 5 giving 13 / 5 = 2 (truncated toward zero);
+  then '+' evaluates 4 + 2 = 6.
 
-Input:  tokens = ["10","6","9","3","+","-11","*","/","*","17","+","5","+"]
-Output: 22   (the classic long one)
+Input:  tokens = ["10", "6", "9", "3", "+", "-11", "*", "/", "*", "17", "+", "5", "+"]
+Output: 22
+Explanation: Step-by-step evaluation:
+  9 + 3 = 12 -> 12 * (-11) = -132 -> 6 / (-132) = 0 (truncated toward zero)
+  -> 10 * 0 = 0 -> 0 + 17 = 17 -> 17 + 5 = 22.
 ```
 
 <figure>

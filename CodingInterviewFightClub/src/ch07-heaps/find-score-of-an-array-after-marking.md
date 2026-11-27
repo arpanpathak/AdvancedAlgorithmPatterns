@@ -5,19 +5,31 @@
 
 ## The Problem
 
-Given an integer array `nums` of length $n$, repeatedly select the **smallest unmarked** element (breaking ties by smallest index), add its value to the running score, and mark the selected element together with its immediate neighbors (`i - 1` and `i + 1`, when in bounds). Continue until all elements are marked and return the total score.
+Given a 0-indexed array `nums` of $n$ positive integers, initialize `score = 0` with all indices unmarked and repeat the following step until every element in `nums` is marked: select the **smallest unmarked** element (breaking ties by **smallest index** `i`), add `nums[i]` to `score`, and mark index `i` together with its immediate neighbors `i - 1` and `i + 1` (whenever those indices lie within `0..n - 1`; marking an already-marked neighbor has no additional effect). Return the final `score` as a 64-bit signed integer.
 
-- Constraints: $n \le 10^5$; the resulting score fits in a 64-bit signed integer (`Long`).
+- Constraints: $1 \le n \le 10^5$; $1 \le \text{nums}[i] \le 10^6$; the resulting score fits in a 64-bit signed integer (`Long`).
 
 ## Examples
 
+**Example 1:**
 ```
 Input:  nums = [2, 1, 3, 4, 5, 2]
-Step 1: select 1 (idx 1), score = 1, mark indices {0, 1, 2}
-Step 2: select 2 (idx 5), score = 3, mark indices {4, 5}
-Step 3: select 4 (idx 3), score = 7, mark index {3}
 Output: 7
 ```
+**Explanation:**
+- Step 1: the smallest unmarked element is `1` at index `1`; add `1` (`score = 1`) and mark indices `{0, 1, 2}`. Unmarked elements remaining: `nums[3] = 4, nums[4] = 5, nums[5] = 2`.
+- Step 2: the smallest unmarked element is `2` at index `5`; add `2` (`score = 3`) and mark indices `{4, 5}` (index `6` is out of bounds). Unmarked element remaining: `nums[3] = 4`.
+- Step 3: select `4` at index `3`; add `4` (`score = 7`) and mark `{2, 3, 4}`. All indices are now marked, returning `7`.
+
+**Example 2:**
+```
+Input:  nums = [2, 3, 5, 1, 3, 2]
+Output: 5
+```
+**Explanation:**
+- Step 1: the smallest unmarked element is `1` at index `3`; add `1` (`score = 1`) and mark `{2, 3, 4}`. Unmarked elements remaining: `nums[0] = 2, nums[1] = 3, nums[5] = 2`.
+- Step 2: indices `0` and `5` tie for the smallest unmarked value `2`; breaking the tie by smallest index selects index `0`, adds `2` (`score = 3`), and marks `{0, 1}`.
+- Step 3: only index `5` (`value = 2`) remains unmarked; add `2` (`score = 5`) and mark `{4, 5}`. All indices are marked, returning `5`.
 
 <figure>
 <img src="../figures/ch07_find_score_of_an_array_after_marking.svg" alt="Find Score Of An Array After Marking All Elements diagram"/>

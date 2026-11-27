@@ -12,7 +12,18 @@ Given an array `heights` of building heights facing an ocean to the right, retur
 ## Examples
 
 ```
-Input:  heights = [4,2,3,1]   -> Output: [0,2,3]
+Input:  heights = [4, 2, 3, 1]
+Output: [0, 2, 3]
+Explanation:
+  Index 0 (height 4): taller than all buildings to its right (2, 3, 1) -> ocean view.
+  Index 1 (height 2): blocked by index 2 (height 3 >= 2) -> no view.
+  Index 2 (height 3): taller than index 3 (height 1) -> ocean view.
+  Index 3 (height 1): rightmost building, nothing blocks it -> ocean view.
+
+Input:  heights = [1, 3, 2, 4]
+Output: [3]
+Explanation: Building 3 (height 4) is taller than every building to its left,
+  blocking indices 0, 1, and 2, so only index 3 has an ocean view.
 ```
 
 <figure>

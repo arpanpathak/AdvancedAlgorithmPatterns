@@ -5,17 +5,35 @@
 
 ## The Problem
 
-Design a hit counter that supports two operations: `hit(timestamp)` records an event at the given timestamp (in seconds), and `getHits(timestamp)` returns the number of hits recorded within the preceding 300 seconds, inclusive of the current timestamp and exclusive of `timestamp - 300`.
+Design a `HitCounter` class that counts hits received within the past 5 minutes (300 seconds) and supports two operations:
 
-- Constraints: timestamps are monotonically non-decreasing; at most 300 operations occur per second.
+- `hit(timestamp)`: records a hit at the given positive integer `timestamp` (in seconds). Multiple hits may arrive at the exact same timestamp, and each call counts as a distinct hit.
+- `getHits(timestamp)`: returns the total number of hits recorded within the preceding 300 seconds, covering the half-open interval `(timestamp - 300, timestamp]` (inclusive of `timestamp` and exclusive of `timestamp - 300`). Returns `0` if no hits fall inside that window.
+
+All calls to `hit` and `getHits` are made in chronologically non-decreasing order of `timestamp`.
+
+- Constraints: $1 \le \text{timestamp} \le 2 \times 10^9$; at most 300 calls total (and in follow-up scaling, multiple hits per second).
 
 ## Examples
 
+**Example 1:**
 ```
-hit(1); hit(2); hit(3); getHits(4) -> 3
-getHits(300) -> 3   (hits 1, 2, 3 are all within (0, 300])
-hit(301); getHits(301) -> 3   (hit(1) expired; hits 2, 3, 301 remain)
+Input:  ["HitCounter", "hit", "hit", "hit", "getHits", "getHits", "hit", "getHits"]
+        [[], [1], [2], [3], [4], [300], [301], [301]]
+Output: [null, null, null, null, 3, 3, null, 3]
 ```
+**Explanation:** After `hit(1)`, `hit(2)`, and `hit(3)`, the recorded hits are `[1, 2, 3]`.
+- `getHits(4)` checks the window `(-296, 4]`: all `3` hits (`1, 2, 3`) qualify, returning `3`.
+- `getHits(300)` checks the window `(0, 300]`: because `1 > 0`, all `3` hits still qualify, returning `3`.
+- After `hit(301)`, `getHits(301)` checks the window `(1, 301]`: timestamp `1` expires (`1 <= 301 - 300`), leaving `[2, 3, 301]` and returning `3`.
+
+**Example 2:**
+```
+Input:  ["HitCounter", "hit", "hit", "getHits", "getHits"]
+        [[], [10], [10], [10], [310]]
+Output: [null, null, null, 2, 0]
+```
+**Explanation:** Two separate hits occur at `t = 10`, so `getHits(10)` counts both within `(-290, 10]` and returns `2`. At `getHits(310)`, the window is `(10, 310]`, which excludes both hits at `t = 10` (`10 <= 310 - 300`), returning `0`.
 
 <figure>
 <img src="../figures/ch07_design_hit_counter.svg" alt="Design Hit Counter diagram"/>

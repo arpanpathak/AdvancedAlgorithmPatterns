@@ -12,8 +12,20 @@ Given a general binary tree (not necessarily perfect), populate each node's `nex
 ## Examples
 
 ```
-Input:  root = [1,2,3,4,5,null,7]
-Output: the tree with next pointers: 1->null, 2->3, 3->null, 4->5, 5->7, 7->null
+Example 1:
+Input:  root = [1, 2, 3, 4, 5, null, 7]
+Output: 1 -> null; 2 -> 3 -> null; 4 -> 5 -> 7 -> null
+Explanation:
+- Level 0 has only node 1, so 1.next = null.
+- Level 1 links 2.next = 3 and 3.next = null.
+- Level 2 links 4.next = 5, skips the missing left child of 3 to set 5.next = 7, and leaves 7.next = null.
+
+Example 2:
+Input:  root = [1, 2, 3, 4, null, null, 5]
+Output: 1 -> null; 2 -> 3 -> null; 4 -> 5 -> null
+Explanation:
+- Level 1 links 2.next = 3 -> null.
+- Level 2 bridges two missing interior children (2.right and 3.left) to link 4.next = 5 -> null.
 ```
 
 <figure>

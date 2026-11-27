@@ -12,8 +12,24 @@ Given a string `s`, partition it into as many contiguous parts as possible such 
 ## Examples
 
 ```
-Input:  s = "ababcbacadefegdehijhklij"   -> Output: [9,7,8]
-Input:  s = "eccbbbbdec"                 -> Output: [10]
+Example 1:
+Input:  s = "ababcbacadefegdehijhklij"
+Output: [9, 7, 8]
+Explanation:
+  The string partitions into 3 contiguous substrings:
+    "ababcbaca" (length 9, uses only {a, b, c}),
+    "defegde"   (length 7, uses only {d, e, f, g}),
+    "hijhklij"  (length 8, uses only {h, i, j, k, l}).
+  No letter appears in more than one part, and no part can be split further without
+  separating two occurrences of the same letter.
+
+Example 2:
+Input:  s = "eccbbbbdec"
+Output: [10]
+Explanation:
+  'e' appears at indices 0 and 8, forcing the first part to reach at least index 8.
+  Inside that range, 'c' appears at indices 1 and 9, extending the boundary to the end.
+  Therefore, the entire string must stay in a single part of length 10.
 ```
 
 <figure>

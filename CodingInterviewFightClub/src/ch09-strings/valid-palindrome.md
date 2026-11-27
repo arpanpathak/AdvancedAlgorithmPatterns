@@ -12,8 +12,17 @@ Given a string `s`, determine whether it reads the same forward and backward aft
 ## Examples
 
 ```
-Input:  s = "A man, a plan, a canal: Panama"   -> Output: true
-Input:  s = "race a car"                       -> Output: false
+Input:  s = "A man, a plan, a canal: Panama"
+Output: true
+Explanation: Removing non-alphanumeric characters (spaces, commas, colon) and lowercasing every letter
+             yields "amanaplanacanalpanama", which reads identically forwards and backwards.
+```
+
+```
+Input:  s = "race a car"
+Output: false
+Explanation: Removing spaces yields "raceacar". Comparing symmetrically from both ends matches
+             'r'=='r', 'a'=='a', 'c'=='c', then mismatches at 'e' != 'a'.
 ```
 
 <figure>

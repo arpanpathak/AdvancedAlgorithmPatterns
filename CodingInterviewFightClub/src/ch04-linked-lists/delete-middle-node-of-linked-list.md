@@ -11,10 +11,15 @@ Given the head of a singly linked list of length $n$, delete the middle node at 
 
 ## Examples
 
-```
-Input:  head = [1,3,4,7,1,2,6]   -> Output: [1,3,4,1,2,6]  (delete 7 at index 3)
-Input:  head = [1,2,3,4]         -> Output: [1,2,4]        (delete 3 at index 2)
-```
+**Example 1:**
+- **Input:** `head = [1, 3, 4, 7, 1, 2, 6]`
+- **Output:** `[1, 3, 4, 1, 2, 6]`
+- **Explanation:** The list contains $n = 7$ nodes at 0-based indices `0` through `6`. The middle index is $\lfloor 7 / 2 \rfloor = 3$, which holds value `7`. Redirecting the `next` pointer of its predecessor `4` (index `2`) to its successor `1` (index `4`) unlinks `7` and yields `[1, 3, 4, 1, 2, 6]`.
+
+**Example 2:**
+- **Input:** `head = [1, 2, 3, 4]`
+- **Output:** `[1, 2, 4]`
+- **Explanation:** The list has even length $n = 4$, so the two central nodes sit at indices `1` (value `2`) and `2` (value `3`). The rule $\lfloor 4 / 2 \rfloor = 2$ selects the second central node (`3`). Unlinking `3` connects `2` directly to `4`, yielding `[1, 2, 4]`.
 
 <figure>
 <img src="../figures/ch04_delete_middle_node_of_linked_list.svg" alt="Delete Middle Node Of A Linked List diagram"/>

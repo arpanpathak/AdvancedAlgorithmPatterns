@@ -12,8 +12,23 @@ Given a non-empty word consisting of English letters, determine whether its capi
 ## Examples
 
 ```
-Input:  "USA"   -> true.  "leetcode" -> true.  "Google" -> true.
-Input:  "FlaG"  -> false.
+Input:  word = "Google"
+Output: true
+Explanation: Only the first letter 'G' (index 0) is uppercase, while the remaining 5 letters are lowercase.
+             This satisfies the title-case rule (1 uppercase letter at index 0).
+```
+
+```
+Input:  word = "FlaG"
+Output: false
+Explanation: The word has length 4 and contains 2 uppercase letters ('F' at index 0 and 'G' at index 3).
+             It is neither all uppercase (2 != 4), nor all lowercase (2 != 0), nor title case (2 != 1).
+```
+
+```
+Input:  word = "USA"
+Output: true
+Explanation: All 3 letters are uppercase (capitals = 3 == word.length), satisfying the all-uppercase rule.
 ```
 
 <figure>
@@ -179,10 +194,20 @@ impl Solution {
 
 ## Dry Run
 
-**Input:** `"FlaG"`.
+**Input:** `word = "FlaG"` (length `4`).
 
 ```
-caps = 2.  len 4.  caps == 0? no.  caps == 1? no.
+idx | char | isUpperCase | capitals
+----+------+-------------+---------
+  0 | 'F'  | true        | 1
+  1 | 'l'  | false       | 1
+  2 | 'a'  | false       | 1
+  3 | 'G'  | true        | 2
+
+Check predicates with capitals = 2, length = 4, word[0].isUpperCase() = true:
+  capitals == 4 -> false
+  capitals == 0 -> false
+  capitals == 1 && true -> false
 Output: false ✓
 ```
 

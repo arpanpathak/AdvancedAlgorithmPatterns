@@ -5,7 +5,37 @@
 
 ## The Problem
 
-Support **point updates** and **range-sum queries** on a mutable array in $O(\log n)$ time per operation. These two structures form the computational backbone for order-statistics counting in [14.9](count-of-smaller-numbers-after-self.md), sweep-line intervals related to [7.8](../ch07-heaps/the-skyline-problem.md), and dynamic range-aggregation problems in general.
+Support **point updates** and **range-sum queries** on a mutable integer array `nums` of length `n` in $O(\log n)$ time per operation:
+
+- **Point update:** modify a single entry (adding `delta` at 1-based index `index` in a Fenwick tree, or assigning `value` at 0-based index `idx` in a Segment Tree).
+- **Range-sum query:** compute the sum of all elements across an inclusive interval `[l, r]` (evaluated in a Fenwick tree as `query(r) - query(l - 1)` over 1-based prefix sums, and in a Segment Tree via `query(0, n - 1, 0, ql, qr)` over 0-based indices).
+- Constraints: $1 \le n \le 10^5$; up to $10^5$ interleaved updates and queries; 64-bit accumulators (`Long`) prevent overflow when summing 32-bit integers.
+
+These two structures form the computational backbone for order-statistics counting in [14.9](count-of-smaller-numbers-after-self.md), sweep-line intervals related to [7.8](../ch07-heaps/the-skyline-problem.md), and dynamic range-aggregation problems in general.
+
+## Examples
+
+```
+Input:  nums = [1, 3, 5] (1-based indices 1..3)
+        operations = [query(3), rangeSum(2, 3), update(2, +4), rangeSum(2, 3)]
+Output: [9, 8, 12]
+Explanation:
+  - Initial array is [1, 3, 5].
+  - query(3) sums indices 1..3: 1 + 3 + 5 = 9.
+  - rangeSum(2, 3) = query(3) - query(1) = 9 - 1 = 8 (elements 3 + 5).
+  - update(2, +4) adds 4 to index 2, changing the array to [1, 7, 5].
+  - rangeSum(2, 3) = query(3) - query(1) = (1 + 7 + 5) - 1 = 12 (elements 7 + 5).
+```
+
+```
+Input:  arr = [2, 4, 5, 7, 8, 9] (0-based indices 0..5)
+        operations = [query(1, 4), update(idx = 2, value = 10), query(1, 4)]
+Output: [24, 29]
+Explanation:
+  - query(1, 4) sums arr[1..4] = 4 + 5 + 7 + 8 = 24.
+  - update(2, 10) replaces arr[2] = 5 with 10, yielding [2, 4, 10, 7, 8, 9].
+  - query(1, 4) now sums arr[1..4] = 4 + 10 + 7 + 8 = 29.
+```
 
 <figure>
 <img src="../figures/ch14_segment_tree_and_fenwick.svg" alt="Range Query Structures: Segment Tree & Fenwick Tree diagram"/>

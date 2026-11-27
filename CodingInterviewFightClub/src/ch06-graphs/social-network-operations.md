@@ -5,11 +5,11 @@
 
 ## The Problem
 
-Design a dynamic social network supporting three operations over user IDs (strings):
+Design a dynamic social network starting with an empty undirected graph over user IDs (non-empty strings) that supports three operations:
 
-1. `friend(a, b)`: Add an undirected friendship edge between users `a` and `b`.
-2. `unfriend(a, b)`: Remove the undirected friendship edge between users `a` and `b`.
-3. `connected(a, b)`: Return `true` if `a` and `b` are currently in the same connected component of the friendship graph, and `false` otherwise.
+1. `friend(a, b)`: Add an undirected friendship edge between users `a` and `b` (symmetric, so `(a, b)` and `(b, a)` represent the same edge).
+2. `unfriend(a, b)`: Remove the undirected friendship edge between users `a` and `b` if it is currently active (a no-op if absent).
+3. `connected(a, b)`: Return `true` if `a` and `b` currently belong to the same connected component of the friendship graph (including the reflexive case `a == b`), and `false` otherwise.
 
 Because friendships can be both **added and removed**, standard Union-Find alone cannot answer `connected(a, b)` after deletions without either rebuilding the structure or using a dynamic connectivity technique.
 
@@ -18,14 +18,29 @@ Because friendships can be both **added and removed**, standard Union-Find alone
 ## Examples
 
 ```
-Operations:
-  friend("Alice", "Bob")
-  friend("Bob", "Carol")
-  connected("Alice", "Carol")   -> true   (path Alice - Bob - Carol)
-  unfriend("Bob", "Carol")
-  connected("Alice", "Carol")   -> false  (edge Bob - Carol removed)
-  friend("Alice", "Carol")
-  connected("Alice", "Carol")   -> true   (direct edge restored)
+Input:  ops = [friend("Alice", "Bob"),
+               friend("Bob", "Carol"),
+               connected("Alice", "Carol"),
+               unfriend("Bob", "Carol"),
+               connected("Alice", "Carol"),
+               friend("Alice", "Carol"),
+               connected("Alice", "Carol")]
+Output: [true, false, true]
+Explanation: Adding Alice-Bob and Bob-Carol connects Alice to Carol via Bob (true).
+             Removing Bob-Carol isolates Carol from {Alice, Bob} (false).
+             Adding the direct edge Alice-Carol reconnects them (true).
+
+Input:  ops = [connected("Dan", "Dan"),
+               friend("Dan", "Eve"),
+               friend("Eve", "Fay"),
+               unfriend("Eve", "Dan"),
+               connected("Dan", "Fay"),
+               connected("Eve", "Fay")]
+Output: [true, false, true]
+Explanation: Every user is connected to themselves, so connected("Dan", "Dan") is true.
+             Because friendships are undirected, unfriend("Eve", "Dan") removes edge
+             Dan-Eve, disconnecting Dan from {Eve, Fay} (false) while Eve and Fay remain
+             directly connected (true).
 ```
 
 <figure>

@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given an $m \times n$ grid in which `-1` denotes a wall, `0` denotes a gate, and `INF` ($2^{31} - 1$) denotes an empty room, fill every reachable empty room in place with the **shortest distance to its nearest gate**. Unreachable rooms remain `INF`.
+Given an $m \times n$ `0`-indexed grid `rooms` modeling an unweighted 4-directional grid graph (horizontal and vertical steps of cost `1`), where `-1` denotes an impassable wall, `0` denotes a gate, and `INF` ($2^{31} - 1 = 2147483647$) denotes an empty room, modify `rooms` **in place** so that every reachable empty room contains the **shortest distance to its nearest gate**. Any empty room that cannot reach a gate remains `INF`.
 
-- Constraints: $m, n \le 250$; grid entries are `-1`, `0`, or `2147483647`.
+- Constraints: $1 \le m, n \le 250$; grid entries are `-1`, `0`, or `2147483647`.
 
 ## Examples
 
 ```
 Input:  rooms = [[INF,-1,0,INF],[INF,INF,INF,-1],[INF,-1,INF,-1],[0,-1,INF,INF]]
 Output: [[3,-1,0,1],[2,2,1,-1],[1,-1,2,-1],[0,-1,3,4]]
+Explanation: Multi-source BFS expands simultaneously from gates (0,2) and (3,0). Gate
+             (0,2) fills (0,3) and (1,2) at distance 1, (1,1) and (2,2) at distance 2,
+             (3,2) at distance 3, and (3,3) at distance 4; gate (3,0) fills (2,0) at
+             distance 1, (1,0) at distance 2, and (0,0) at distance 3, while walls (-1)
+             block direct shortcuts.
+
+Input:  rooms = [[0,-1,INF],[-1,-1,INF]]
+Output: [[0,-1,INF],[-1,-1,INF]]
+Explanation: Column 1 consists entirely of walls (-1), isolating the empty rooms at
+             (0,2) and (1,2) from the gate at (0,0). Because no 4-directional path can
+             reach column 2, both empty rooms remain INF.
 ```
 
 <figure>

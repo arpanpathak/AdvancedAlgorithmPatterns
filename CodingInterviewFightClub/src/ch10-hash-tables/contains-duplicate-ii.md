@@ -5,16 +5,35 @@
 
 ## The Problem
 
-Given an integer array `nums` and an integer `k`, return `true` if there exist two **distinct** indices `i` and `j` such that `nums[i] == nums[j]` and `|i - j| <= k`.
+Given a $0$-indexed integer array `nums` of length $n$ and a non-negative integer `k`, return `true` if there exist two **distinct** indices `i` and `j` ($0 \le i < j < n$) such that `nums[i] == nums[j]` and `|i - j| <= k`. Otherwise, return `false`. When `k == 0`, no two distinct indices can satisfy `|i - j| <= 0`, so the result is always `false`.
 
-- Constraints: $1 \le n \le 10^5$; $0 \le k \le 10^5$.
+- Constraints: $1 \le n \le 10^5$; $-10^9 \le \text{nums}[i] \le 10^9$; $0 \le k \le 10^5$.
 
 ## Examples
 
 ```
-Input:  nums = [1,2,3,1], k = 3    -> Output: true   (the two 1s are 3 apart)
-Input:  nums = [1,0,1,1], k = 1    -> Output: true   (adjacent 1s)
-Input:  nums = [1,2,3,1,2,3], k = 2 -> Output: false  (nearest equal pair is 3 apart)
+Example 1
+Input:  nums = [1, 2, 3, 1], k = 3
+Output: true
+Explanation:
+  Value 1 appears at indices 0 and 3.
+  Their index distance is |3 - 0| = 3 <= 3, so a valid nearby duplicate exists.
+
+Example 2
+Input:  nums = [1, 0, 1, 1], k = 1
+Output: true
+Explanation:
+  Value 1 appears at indices 0, 2, and 3.
+  The pair (0, 2) has distance |2 - 0| = 2 > 1, which is too far,
+  but the pair (2, 3) has distance |3 - 2| = 1 <= 1, returning true.
+
+Example 3
+Input:  nums = [1, 2, 3, 1, 2, 3], k = 2
+Output: false
+Explanation:
+  Every repeated value is separated by distance 3:
+  1 at (0, 3), 2 at (1, 4), and 3 at (2, 5).
+  Because 3 > 2 for all equal pairs, no valid pair exists.
 ```
 
 <figure>

@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given an integer array `nums` and a positive integer `k`, return the **number of contiguous subarrays** whose sum is divisible by `k`.
+Given a $0$-indexed integer array `nums` of length $n$ and a positive integer `k`, return the total number of non-empty **contiguous subarrays** `nums[l..r]` ($0 \le l \le r < n$) whose sum is divisible by `k` (that is, $\sum_{m=l}^{r} \text{nums}[m] \equiv 0 \pmod k$, including subarrays whose sum is `0` or negative multiples of `k`).
 
-- Constraints: $1 \le n \le 3 \times 10^4$; elements may be **negative**; $1 \le k \le 10^4$.
+- Constraints: $1 \le n \le 3 \times 10^4$; $-10^4 \le \text{nums}[i] \le 10^4$; $1 \le k \le 10^4$.
 
 ## Examples
 
 ```
-Input:  nums = [4,5,0,-2,-3,1], k = 5   -> Output: 7
-Input:  nums = [5], k = 9               -> Output: 0
+Example 1
+Input:  nums = [4, 5, 0, -2, -3, 1], k = 5
+Output: 7
+Explanation:
+  There are 7 contiguous subarrays whose sum is a multiple of 5:
+  [4, 5, 0, -2, -3, 1] (sum 5), [5] (sum 5), [5, 0] (sum 5),
+  [5, 0, -2, -3] (sum 0), [0] (sum 0), [0, -2, -3] (sum -5), and [-2, -3] (sum -5).
+
+Example 2
+Input:  nums = [5], k = 9
+Output: 0
+Explanation:
+  The only non-empty contiguous subarray is [5], whose sum 5 is not divisible by 9.
 ```
 
 <figure>

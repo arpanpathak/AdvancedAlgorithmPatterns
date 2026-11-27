@@ -12,8 +12,17 @@ Given two strings `haystack` and `needle`, return the index of the first occurre
 ## Examples
 
 ```
-Input:  haystack = "sadbutsad", needle = "sad"   -> Output: 0
-Input:  haystack = "aabaabaafa", needle = "aabaaf" -> Output: 3
+Input:  haystack = "sadbutsad", needle = "sad"
+Output: 0
+Explanation: The substring "sad" occurs at 0-based index 0 ("sad"butsad) and again at index 6 (sadbut"sad").
+             The first occurrence starts at index 0.
+```
+
+```
+Input:  haystack = "aabaabaafa", needle = "aabaaf"
+Output: 3
+Explanation: Matching from index 0 succeeds for "aabaa" (5 characters) before mismatching at haystack[5] = 'b' vs needle[5] = 'f'.
+             The earliest full match of length 6 begins at index 3: haystack[3..8] = "aabaaf".
 ```
 
 <figure>

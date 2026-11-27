@@ -5,14 +5,30 @@
 
 ## The Problem
 
-Given a nested list of integers `nestedList`, return the sum of each integer multiplied by its nesting depth, where top-level elements have depth $1$.
+Given a nested list of integers `nestedList`, where each element is a `NestedInteger` holding either a single integer or a list of `NestedInteger` elements, return the sum of every integer multiplied by its **nesting depth**. Top-level elements in `nestedList` have depth `1`, and each enclosing list increases the depth of its direct children by `1`. Empty nested lists contribute `0`, and integers may be negative, zero, or positive.
 
-- Constraints: maximum depth $\le 50$.
+- Constraints: $1 \le |\text{nestedList}| \le 50$; integer values in $[-100, 100]$; maximum nesting depth $\le 50$.
 
 ## Examples
 
 ```
-Input:  [[1,1],2,[1,1]]   -> Output: 10   (1×1×2 + 2×1 + 1×1×2)
+Input:  nestedList = [[1, 1], 2, [1, 1]]
+Output: 10
+Explanation: Four 1s lie at depth 2 and one 2 lies at depth 1:
+             - First [1, 1] at depth 2:  1*2 + 1*2 = 4
+             - Standalone 2 at depth 1:  2*1       = 2
+             - Second [1, 1] at depth 2: 1*2 + 1*2 = 4
+             Total weighted sum = 4 + 2 + 4 = 10.
+```
+
+```
+Input:  nestedList = [1, [4, [6]]]
+Output: 27
+Explanation: Each integer is multiplied by its nesting depth:
+             - 1 at depth 1: 1 * 1 = 1
+             - 4 at depth 2: 4 * 2 = 8
+             - 6 at depth 3: 6 * 3 = 18
+             Total weighted sum = 1 + 8 + 18 = 27.
 ```
 
 <figure>
@@ -34,7 +50,7 @@ A `NestedInteger` collection represents a rooted forest in which every integer i
 $$
 W(L, d) = \sum_{e \in L}
 \begin{cases}
-e \cdot d & \text{if } e \text{ is an integer}, \\
+e \cdot d & \text{if } e \text{ is an integer}, \\\\
 W(e, d + 1) & \text{if } e \text{ is a nested list}.
 \end{cases}
 $$
@@ -208,10 +224,19 @@ impl Solution {
 
 ## Dry Run
 
-**Input:** `[[1,1],2,[1,1]]`.
+**Input:** `nestedList = [[1, 1], 2, [1, 1]]`.
 
 ```
-depth 1: [1,1]: 1*2 + 1*2 = 4.  2: 2*1 = 2.  [1,1]: 4.
+call                        | element | depth | contribution | running sum
+----------------------------+---------+-------+--------------+------------
+dfs([[1,1], 2, [1,1]], 1)   | [1, 1]  |   1   | recurse(d=2) |  0
+  dfs([1, 1], 2)            | 1       |   2   | 1 * 2 = 2    |  2
+  dfs([1, 1], 2)            | 1       |   2   | 1 * 2 = 2    |  4 (returns 4)
+dfs([[1,1], 2, [1,1]], 1)   | 2       |   1   | 2 * 1 = 2    |  6
+dfs([[1,1], 2, [1,1]], 1)   | [1, 1]  |   1   | recurse(d=2) |  6
+  dfs([1, 1], 2)            | 1       |   2   | 1 * 2 = 2    |  8
+  dfs([1, 1], 2)            | 1       |   2   | 1 * 2 = 2    | 10 (returns 4)
+
 Output: 10 ✓
 ```
 

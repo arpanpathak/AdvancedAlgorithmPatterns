@@ -12,7 +12,17 @@ Given an integer array `nums` sorted in non-decreasing order, remove duplicate e
 ## Examples
 
 ```
-Input:  nums = [0,0,1,1,1,2,2,3,3,4]   -> Output: 5, nums = [0,1,2,3,4,...]
+Example 1
+Input:  nums = [0, 0, 1, 1, 1, 2, 2, 3, 3, 4]
+Output: 5, nums = [0, 1, 2, 3, 4, _, _, _, _, _]
+Explanation: The five distinct values in non-decreasing order are 0, 1, 2, 3, and 4.
+  Compacting them into indices 0 through 4 returns k = 5; trailing entries are ignored.
+
+Example 2
+Input:  nums = [1, 1, 2]
+Output: 2, nums = [1, 2, _]
+Explanation: The duplicate 1 is collapsed to a single copy, leaving k = 2 unique
+  elements [1, 2] at the front of nums.
 ```
 
 <figure>

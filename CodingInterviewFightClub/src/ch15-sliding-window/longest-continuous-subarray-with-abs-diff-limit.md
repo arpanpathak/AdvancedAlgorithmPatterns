@@ -47,7 +47,7 @@ Let $n = |\text{nums}|$. Checking every pair of endpoints $(l, r)$ takes $O(n^2)
 
 ### The Structural Invariant
 
-The validity condition $\max(l, r) - \min(l, r) \le \text{limit}$ is **hereditary** (monotone under subarrays): if `[l, r]` is valid, every sub-interval `[l', r']` inside `[l, r]` is also valid because shrinking a window can only decrease its maximum and increase its minimum. Consequently, the leftmost valid boundary $l^*(r)$ is monotone non-decreasing in $r$, justifying a two-pointer sliding window.
+The validity condition $\max(l, r) - \min(l, r) \le \text{limit}$ is **hereditary** (monotone under subarrays): if `[l, r]` is valid, every sub-interval `[l', r']` inside `[l, r]` is also valid because shrinking a window can only decrease its maximum and increase its minimum. Consequently, the leftmost valid boundary $l^{\star}(r)$ is monotone non-decreasing in $r$, justifying a two-pointer sliding window.
 
 To query $\max(l, r)$ and $\min(l, r)$ in $O(1)$ time while supporting $O(1)$ amortized insertion at `right` and removal at `left`:
 

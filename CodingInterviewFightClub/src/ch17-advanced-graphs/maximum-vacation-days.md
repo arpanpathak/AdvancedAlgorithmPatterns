@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given an adjacency matrix `flights` among $c$ cities and a matrix `days[city][week]` representing the vacation days available in each city during each of $w$ weeks, compute the maximum total vacation days obtainable starting from city 0. At the beginning of each week, the traveler may either remain in the current city or take a direct flight to an adjacent city, and then collects the vacation days for the chosen city in that week.
+Given a directed graph of $c$ cities labeled `0` through `c - 1` represented by a $c \times c$ binary adjacency matrix `flights` (where `flights[i][j] == 1` indicates a direct flight from city `i` to city `j` and `0` indicates no direct flight) and a $c \times w$ integer matrix `days` (where `days[city][week]` is the non-negative number of vacation days available in `city` during `0`-indexed `week`), compute the **maximum total vacation days** obtainable over all $w$ weeks starting in city `0` at the beginning of week `0`. At the start of each week, the traveler may either remain in the current city (even when `flights[city][city] == 0`) or take one direct flight to an adjacent city, and then collects the vacation days for the chosen city in that week.
 
-- Constraints: $c \le 100$ cities; $w \le 20$ weeks.
+- Constraints: $1 \le c \le 100$ cities; $1 \le w \le 20$ weeks; `flights[i][j]` $\in \{0, 1\}$; $0 \le \text{days}[i][j] \le 7$.
 
 ## Examples
 
 ```
 Input:  flights = [[0,1,1],[1,0,1],[1,1,0]], days = [[1,3,1],[6,0,3],[3,3,3]]
 Output: 12
+Explanation: Starting at city 0, the traveler flies 0 -> 1 in week 0 (earning 6 days),
+             flies 1 -> 2 in week 1 (earning 3 days), and stays in city 2 in week 2
+             (earning 3 days). The total is 6 + 3 + 3 = 12, which is the maximum across
+             all valid 3-week itineraries.
+
+Input:  flights = [[0,0,0],[0,0,0],[0,0,0]], days = [[1,1,1],[7,7,7],[7,7,7]]
+Output: 3
+Explanation: No outgoing flights leave city 0, so the traveler must stay in city 0 for
+             all 3 weeks despite cities 1 and 2 offering 7 days per week. Collecting
+             days[0][0] + days[0][1] + days[0][2] = 1 + 1 + 1 yields 3 vacation days.
 ```
 
 <figure>

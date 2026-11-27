@@ -12,8 +12,17 @@ Given two non-decreasing integer arrays `nums1` and `nums2` with valid lengths `
 ## Examples
 
 ```
-Input:  nums1 = [1,2,3,0,0,0], m = 3, nums2 = [2,5,6], n = 3
-Output: [1,2,2,3,5,6]
+Example 1
+Input:  nums1 = [1, 2, 3, 0, 0, 0], m = 3, nums2 = [2, 5, 6], n = 3
+Output: [1, 2, 2, 3, 5, 6]
+Explanation: Merging the valid prefix [1, 2, 3] of nums1 with [2, 5, 6] of nums2
+  in non-decreasing order produces [1, 2, 2, 3, 5, 6] stored in place inside nums1.
+
+Example 2
+Input:  nums1 = [0], m = 0, nums2 = [1], n = 1
+Output: [1]
+Explanation: With m = 0, nums1 holds no valid elements and one placeholder slot.
+  Copying the single element from nums2 places [1] into nums1.
 ```
 
 <figure>

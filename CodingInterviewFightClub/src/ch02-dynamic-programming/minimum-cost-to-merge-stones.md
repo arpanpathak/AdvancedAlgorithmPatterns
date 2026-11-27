@@ -12,18 +12,22 @@ Given $n$ piles of stones arranged in a row where `stones[i]` denotes the number
 ## Examples
 
 ```
-stones = [3, 2, 4, 1], k = 2
+Example 1
+Input:  stones = [3, 2, 4, 1], k = 2
 Output: 20
-Explanation: Merge [3, 2] -> 5 (cost 5), giving [5, 4, 1].
-             Merge [4, 1] -> 5 (cost 5), giving [5, 5].
-             Merge [5, 5] -> 10 (cost 10), giving [10].
-             Total cost = 5 + 5 + 10 = 20.
+Explanation:
+  Merge [3, 2] -> 5 (cost 5), giving [5, 4, 1].
+  Merge [4, 1] -> 5 (cost 5), giving [5, 5].
+  Merge [5, 5] -> 10 (cost 10), giving [10].
+  Total cost: 5 + 5 + 10 = 20.
 
-stones = [3, 2, 4, 1], k = 3
+Example 2
+Input:  stones = [3, 2, 4, 1], k = 3
 Output: -1
-Explanation: Each merge reduces the pile count by k - 1 = 2. Starting from 4 piles,
-             reachable pile counts are 4 and 2; reducing to 1 pile is impossible
-             because (4 - 1) mod (3 - 1) = 3 mod 2 = 1 != 0.
+Explanation:
+  Each merge reduces the pile count by k - 1 = 2. Starting from 4 piles,
+  reachable pile counts are 4 and 2; reducing to 1 pile is impossible
+  because (4 - 1) mod (3 - 1) = 3 mod 2 = 1 != 0.
 ```
 
 <figure>

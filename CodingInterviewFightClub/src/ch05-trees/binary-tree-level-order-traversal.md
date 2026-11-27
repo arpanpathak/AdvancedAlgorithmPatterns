@@ -5,19 +5,30 @@
 
 ## The Problem
 
-Given the root of a binary tree, return its node values in **level order**: top to bottom, left to right, grouped by level.
+Given the `root` of a binary tree, return the **level-order traversal** of its node values as a list of lists: nodes are grouped by depth from depth `0` (the root) downward to the deepest level, and ordered from left to right within each level. If the tree is empty (`root == null`), return an empty list `[]`.
 
-- Constraints: $0 \le n \le 2000$.
+- Constraints: $0 \le n \le 2000$, where $n$ is the number of nodes; $-1000 \le \text{node.val} \le 1000$.
 
 ## Examples
 
 ```
+Example 1:
 Input:      3
            / \
           9  20
              /  \
             15   7
 Output: [[3], [9, 20], [15, 7]]
+Explanation:
+- Depth 0 contains only the root: [3].
+- Depth 1 contains the children of 3 from left to right: [9, 20].
+- Depth 2 contains the children of 20 from left to right: [15, 7].
+
+Example 2:
+Input:  root = [1, 2, null, 3]
+Output: [[1], [2], [3]]
+Explanation:
+- Each depth holds a single node along the left spine: depth 0 -> [1], depth 1 -> [2], depth 2 -> [3].
 ```
 
 <figure>

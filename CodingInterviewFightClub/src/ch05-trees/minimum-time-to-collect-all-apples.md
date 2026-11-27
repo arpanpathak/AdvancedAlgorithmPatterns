@@ -12,9 +12,21 @@ Given an undirected tree of `n` vertices numbered `0` through `n - 1`, an edge l
 ## Examples
 
 ```
+Example 1:
 Input:  n = 7, edges = [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]],
         hasApple = [false,false,true,false,true,false,false]
-Output: 6   (edges (0,1), (1,4), and (0,2) are each traversed twice: 3 * 2 = 6)
+Output: 6
+Explanation:
+- Apples are located at vertices 2 and 4.
+- Collecting them from vertex 0 requires crossing edges (0, 1), (1, 4), and (0, 2) once downward and once back up: 3 * 2 = 6 seconds.
+- Branches to vertices 3, 5, and 6 contain no apples and are never entered.
+
+Example 2:
+Input:  n = 4, edges = [[0,1],[1,2],[0,3]],
+        hasApple = [true,false,false,false]
+Output: 0
+Explanation:
+- The only apple sits at the starting vertex 0, so zero edges are traversed and the total time is 0 seconds.
 ```
 
 <figure>

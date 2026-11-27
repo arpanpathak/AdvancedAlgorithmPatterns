@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given an $m \times n$ binary matrix filled with `'0'` and `'1'`, return the area of the largest rectangle containing exclusively `'1'`s.
+Given an $m \times n$ binary character matrix filled with `'0'` and `'1'`, find the largest axis-aligned contiguous submatrix containing exclusively `'1'` characters and return its area (number of cells, `height * width`). If the matrix contains no `'1'`, return `0`.
 
-- Constraints: $1 \le m, n \le 200$.
+- Constraints: $1 \le m, n \le 200$; `matrix[r][c]` is either `'0'` or `'1'`.
 
 ## Examples
 
 ```
-Input:  [["1","0","1","0","0"],["1","0","1","1","1"],["1","1","1","1","1"],["1","0","0","1","0"]]
+Input:  matrix = [
+          ["1","0","1","0","0"],
+          ["1","0","1","1","1"],
+          ["1","1","1","1","1"],
+          ["1","0","0","1","0"]
+        ]
 Output: 6
+Explanation: Rows 1..2 and columns 2..4 form a 2 x 3 contiguous block of '1's,
+  giving area 2 * 3 = 6. No larger all-'1' rectangle exists in the matrix.
+
+Input:  matrix = [["0"]]
+Output: 0
+Explanation: No cell contains '1', so the largest all-'1' rectangle has area 0.
 ```
 
 <figure>

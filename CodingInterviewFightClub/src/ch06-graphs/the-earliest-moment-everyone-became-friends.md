@@ -5,16 +5,27 @@
 
 ## The Problem
 
-Given an array of friendship records `logs[i] = [timestamp, x, y]` indicating that individuals `x` and `y` became friends at time `timestamp`, together with an integer `n` denoting the total number of individuals labeled $0$ through $n - 1$, return the earliest timestamp at which every person becomes acquainted with every other person (directly or transitively), or `-1` if full connectivity is never achieved.
+Given an array of friendship records `logs[i] = [timestamp, x, y]` indicating that individuals `x` and `y` became friends at time `timestamp`, together with an integer `n` denoting the total number of 0-indexed individuals labeled $0$ through $n - 1$, return the earliest timestamp at which every person becomes acquainted with every other person (directly or transitively), or `-1` if full connectivity is never achieved. Friendship is undirected (symmetric) and transitive, and `logs` may appear in arbitrary timestamp order.
 
-- Constraints: $1 \le n \le 100$; `logs` is not guaranteed to be sorted by timestamp; friendship is symmetric and transitive.
+- Constraints: $2 \le n \le 100$; $1 \le \lvert \text{logs} \rvert \le 10^4$; $0 \le \text{timestamp} \le 10^9$ (all timestamps are distinct); $0 \le x, y < n$ with $x \ne y$.
 
 ## Examples
 
 ```
-logs = [[20190101,0,1],[20190104,3,4],[20190107,2,3],[20190211,1,5],
-        [20190224,2,4],[20190301,0,3],[20190312,1,2],[20190322,4,5]], n = 6
-Output: 20190301   (the union that merges the last two components)
+Input:  logs = [[20190101,0,1],[20190104,3,4],[20190107,2,3],[20190211,1,5],
+                [20190224,2,4],[20190301,0,3],[20190312,1,2],[20190322,4,5]], n = 6
+Output: 20190301
+Explanation: Sorting logs by timestamp and merging components yields:
+             20190101 (0,1) -> 5 components; 20190104 (3,4) -> 4;
+             20190107 (2,3) -> 3; 20190211 (1,5) -> 2 ({0,1,5} and {2,3,4});
+             20190224 (2,4) is redundant within {2,3,4};
+             20190301 (0,3) merges the final two components into 1.
+
+Input:  logs = [[5,0,1],[1,1,2],[3,0,2]], n = 4
+Output: -1
+Explanation: After sorting to [1,1,2], [3,0,2], [5,0,1], the edges connect only
+             {0, 1, 2}. Person 3 remains isolated in a second component, so full
+             connectivity is never reached and -1 is returned.
 ```
 
 <figure>

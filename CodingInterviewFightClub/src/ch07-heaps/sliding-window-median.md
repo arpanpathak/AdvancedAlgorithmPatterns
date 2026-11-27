@@ -5,22 +5,34 @@
 
 ## The Problem
 
-Given an array `nums` and a window size `k`, return an array of the **medians of every window** of size `k` as it slides from left to right.
+Given an integer array `nums` of length $n$ and a window size `k`, consider every contiguous subarray (window) of length `k` as it slides from left to right by one index at a time, starting at `nums[0..k - 1]` and ending at `nums[n - k..n - 1]`. For each of the $n - k + 1$ windows, compute its **median** as a floating-point value: when `k` is odd, the median is the middle element of the sorted window; when `k` is even, the median is the arithmetic mean of the two middle elements of the sorted window. Return an array of all $n - k + 1$ medians in left-to-right window order (answers within $10^{-5}$ of the exact value are accepted).
 
-- Constraints: $1 \le k \le n \le 10^5$; $-2^{31} \le nums[i] \le 2^{31} - 1$.
+- Constraints: $1 \le k \le n \le 10^5$; $-2^{31} \le \text{nums}[i] \le 2^{31} - 1$.
 
 ## Examples
 
+**Example 1:**
 ```
-Input:  nums = [1,3,-1,-3,5,3,6,7], k = 3
-Output: [1, -1, -1, 3, 5, 6]
-        window [1,3,-1]  -> median 1
-        window [3,-1,-3] -> median -1
-        window [-1,-3,5] -> median -1
-        window [-3,5,3]  -> median 3
-        window [5,3,6]   -> median 5
-        window [3,6,7]   -> median 6
+Input:  nums = [1, 3, -1, -3, 5, 3, 6, 7], k = 3
+Output: [1.0, -1.0, -1.0, 3.0, 5.0, 6.0]
 ```
+**Explanation:** Because `n = 8` and `k = 3` (odd), there are `8 - 3 + 1 = 6` windows, and each median is the 2nd element of the sorted 3-element window:
+- `[1, 3, -1]` sorted is `[-1, 1, 3]` -> median `1.0`
+- `[3, -1, -3]` sorted is `[-3, -1, 3]` -> median `-1.0`
+- `[-1, -3, 5]` sorted is `[-3, -1, 5]` -> median `-1.0`
+- `[-3, 5, 3]` sorted is `[-3, 3, 5]` -> median `3.0`
+- `[5, 3, 6]` sorted is `[3, 5, 6]` -> median `5.0`
+- `[3, 6, 7]` sorted is `[3, 6, 7]` -> median `6.0`
+
+**Example 2:**
+```
+Input:  nums = [1, 4, 2, 3, 8, 2], k = 4
+Output: [2.5, 3.5, 2.5]
+```
+**Explanation:** Because `k = 4` is even, each of the `6 - 4 + 1 = 3` windows averages its two middle elements after sorting:
+- `[1, 4, 2, 3]` sorted is `[1, 2, 3, 4]` -> `(2 + 3) / 2.0 = 2.5`
+- `[4, 2, 3, 8]` sorted is `[2, 3, 4, 8]` -> `(3 + 4) / 2.0 = 3.5`
+- `[2, 3, 8, 2]` sorted is `[2, 2, 3, 8]` -> `(2 + 3) / 2.0 = 2.5`
 
 <figure>
 <img src="../figures/ch07_sliding_window_median.svg" alt="Sliding Window Median diagram"/>
@@ -37,7 +49,7 @@ More formally, let $n$ be the length of `nums` and $k$ be the window size. Each 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Logical-balance and root-pruning invariant:** Let $|\text{lower}_{\text{live}}|$ and $|\text{upper}_{\text{live}}|$ denote the counts of non-expired elements in the lower max-heap and upper min-heap. Maintain $|\text{lower}_{\text{live}}| - |\text{upper}_{\text{live}}| \in \{0, 1\}$, and call `prune()` on both heaps before reading their roots. Physically, `prune()` pops any stale root whose entry in `deadCount` is positive so that `maxHeap.peek()` and `minHeap.peek()` always expose live window values, and because every element enters once and is popped at most once, total pruning work across all $n$ elements stays bounded by $O(n \log k)$.
+**Logical-balance and root-pruning invariant:** Let $|\text{lower}\sb{{\text{live}}}|$ and $|\text{upper}\sb{{\text{live}}}|$ denote the counts of non-expired elements in the lower max-heap and upper min-heap. Maintain $|\text{lower}\sb{{\text{live}}}| - |\text{upper}\sb{{\text{live}}}| \in \{0, 1\}$, and call `prune()` on both heaps before reading their roots. Physically, `prune()` pops any stale root whose entry in `deadCount` is positive so that `maxHeap.peek()` and `minHeap.peek()` always expose live window values, and because every element enters once and is popped at most once, total pruning work across all $n$ elements stays bounded by $O(n \log k)$.
 
 </div>
 

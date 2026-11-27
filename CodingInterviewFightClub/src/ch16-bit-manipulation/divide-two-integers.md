@@ -5,17 +5,26 @@
 
 ## The Problem
 
-Implement `divide(dividend, divisor)` to perform integer division **without `*`, `/`, or `%`**, truncating the quotient toward zero.
+Implement `divide(dividend, divisor)` to compute the integer quotient of `dividend` divided by `divisor` **without using multiplication (`*`), division (`/`), or modulo (`%`) operators**. The quotient must be **truncated toward zero**, meaning any fractional part is discarded (for example, $8.345$ truncates to $8$ and $-2.7335$ truncates to $-2$).
 
-- Constraints: inputs and outputs are 32-bit signed integers; `divisor != 0`. If the quotient overflows the 32-bit signed range $[-2^{31}, 2^{31} - 1]$, clamp the result to the nearest bound.
+- Constraints: $-2^{31} \le \text{dividend}, \text{divisor} \le 2^{31} - 1$; `divisor != 0`. If the exact truncated quotient falls outside the 32-bit signed integer range $[-2^{31}, 2^{31} - 1]$ (which occurs only when `dividend = -2147483648` and `divisor = -1`), clamp and return `2147483647` ($2^{31} - 1$).
 
 ## Examples
 
-```
-Input:  dividend = 10, divisor = 3   -> Output: 3
-Input:  dividend = 7, divisor = -3   -> Output: -2
-Input:  dividend = -2147483648, divisor = -1 -> Output: 2147483647 (clamped)
-```
+**Example 1:**
+- `Input:` `dividend = 10, divisor = 3`
+- `Output:` `3`
+- `Explanation:` Exact real division gives $10 / 3 = 3.\overline{3}$. Truncating toward zero discards the fractional part $0.\overline{3}$ to produce `3` (equivalently, $10 = 3 \times 3 + 1$ with remainder $1 < 3$).
+
+**Example 2:**
+- `Input:` `dividend = 7, divisor = -3`
+- `Output:` `-2`
+- `Explanation:` Exact real division gives $7 / (-3) = -2.\overline{3}$. Because truncation moves toward zero rather than toward $-\infty$, the fractional part is dropped to produce `-2` rather than `-3`.
+
+**Example 3:**
+- `Input:` `dividend = -2147483648, divisor = -1`
+- `Output:` `2147483647`
+- `Explanation:` Exact division yields $(-2^{31}) / (-1) = 2^{31} = 2147483648$, which exceeds the maximum 32-bit signed integer $2^{31} - 1 = 2147483647$. Clamping to the upper bound returns `2147483647`.
 
 <figure>
 <img src="../figures/ch16_divide_two_integers.svg" alt="Divide Two Integers diagram"/>

@@ -5,15 +5,29 @@
 
 ## The Problem
 
-Given a $2 \times 3$ sliding puzzle board containing the digits `0` through `5`, where `0` represents the empty slot, return the minimum number of orthogonal swaps of `0` with an adjacent tile required to reach the solved configuration `"123450"`, or `-1` if the board is unsolvable.
+Given a $2 \times 3$ sliding puzzle `board` containing a permutation of the digits `0` through `5`, where `0` represents the empty slot, one legal move swaps `0` with any 4-directionally (orthogonally) adjacent tile (up, down, left, or right; diagonal swaps are forbidden). Return the minimum number of moves required to reach the solved configuration `[[1, 2, 3], [4, 5, 0]]` (row-major string `"123450"`), or `-1` if the board is unsolvable. If `board` is already solved, return `0`.
 
-- Constraints: 6 tiles arranged in a $2 \times 3$ grid.
+- Constraints: `board.length == 2` and `board[i].length == 3`; `board` contains each integer in $\{0, 1, 2, 3, 4, 5\}$ exactly once.
 
 ## Examples
 
 ```
-Input:  board = [[1,2,3],[4,0,5]]   -> Output: 1
-Input:  board = [[4,1,2],[5,0,3]]   -> Output: 5
+Input:  board = [[1,2,3],[4,0,5]]
+Output: 1
+Explanation: Swapping 0 with the adjacent tile 5 on its right reaches [[1,2,3],[4,5,0]]
+             in 1 move.
+
+Input:  board = [[4,1,2],[5,0,3]]
+Output: 5
+Explanation: Swapping 0 along the sequence left (5), up (4), right (1), right (2), and
+             down (3) transitions 412503 -> 412053 -> 012453 -> 102453 -> 120453 -> 123450
+             in 5 moves, which is minimal.
+
+Input:  board = [[1,2,3],[5,4,0]]
+Output: -1
+Explanation: Ignoring 0, [1,2,3,5,4] has 1 inversion (odd parity), whereas the solved
+             state [1,2,3,4,5] has 0 inversions (even parity). Every legal move preserves
+             inversion parity on a 2x3 board, so no sequence of moves can solve it.
 ```
 
 <figure>

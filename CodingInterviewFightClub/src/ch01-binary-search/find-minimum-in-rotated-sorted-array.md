@@ -12,17 +12,25 @@ An ascending sorted array of **distinct** integers has been rotated at an unknow
 ## Examples
 
 ```
+Example 1
 Input:  nums = [3, 4, 5, 1, 2]
 Output: 1
+Explanation: The original sorted array [1, 2, 3, 4, 5] was rotated right by 3 positions (equivalently, left by 2). The pivot drop occurs between 5 and 1, making 1 the smallest element.
 
+Example 2
 Input:  nums = [4, 5, 6, 7, 0, 1, 2]
 Output: 0
+Explanation: The original sorted array [0, 1, 2, 4, 5, 6, 7] was rotated right by 4 positions. Comparing against the right endpoint 2 separates the left sorted run [4, 5, 6, 7] from the right sorted run [0, 1, 2], whose first element is 0.
 
+Example 3
 Input:  nums = [11, 13, 15, 17]
-Output: 11        (rotation by 0 — array is still sorted)
+Output: 11
+Explanation: The array was rotated by 0 (or 4) positions and remains strictly increasing, so the minimum element sits at index 0 with value 11.
 
+Example 4
 Input:  nums = [2, 1]
 Output: 1
+Explanation: The two-element sorted array [1, 2] was rotated by 1 position; index 1 holds the minimum value 1.
 ```
 
 <figure>

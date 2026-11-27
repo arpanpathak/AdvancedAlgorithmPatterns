@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given `edges` of an undirected graph formed by adding one extra edge to a tree on $n$ vertices, return the redundant edge that creates a cycle. If multiple edges could be removed to restore a tree, return the edge that appears last in the input order.
+Given an undirected graph on `n` vertices labeled `1` through `n` that started as a tree and had one additional edge added between two existing vertices, return the redundant edge `[u, v]` that can be removed so the remaining graph is a tree of `n` vertices. The graph is given as an array `edges` of length `n`, where `edges[i] = [u, v]` denotes an undirected edge between `u` and `v`. If multiple edges could be removed to restore a tree, return the edge that appears **last** in the input array `edges`.
 
-- Constraints: $3 \le n \le 1000$; edges form a tree plus one extra edge.
+- Constraints: $3 \le n \le 1000$; $|\text{edges}| = n$; $1 \le u < v \le n$; no repeated edges or self-loops; the graph is connected.
 
 ## Examples
 
 ```
-Input:  edges = [[1,2],[1,3],[2,3]]   -> Output: [2,3]
-Input:  edges = [[1,2],[2,3],[3,4],[1,4],[1,5]]   -> Output: [1,4]
+Input:  edges = [[1,2],[1,3],[2,3]]
+Output: [2,3]
+Explanation: Edges [1,2] and [1,3] connect vertices 1, 2, and 3 into a tree.
+             Adding [2,3] closes the cycle 1 - 2 - 3 - 1. Removing any of the
+             three edges restores a tree, and [2,3] appears last in the input.
+
+Input:  edges = [[1,2],[2,3],[3,4],[1,4],[1,5]]
+Output: [1,4]
+Explanation: Edges [1,2], [2,3], [3,4], and [1,4] form the unique 4-cycle
+             1 - 2 - 3 - 4 - 1, while [1,5] is a tree branch outside the cycle.
+             Removing [1,5] would disconnect vertex 5, so the redundant edge must
+             belong to the cycle; among those four edges, [1,4] appears last.
 ```
 
 <figure>

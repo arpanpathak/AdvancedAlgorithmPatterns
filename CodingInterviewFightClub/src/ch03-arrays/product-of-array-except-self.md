@@ -12,8 +12,20 @@ Given an integer array `nums`, return an array `answer` such that `answer[i]` eq
 ## Examples
 
 ```
-Input:  nums = [1,2,3,4]   -> Output: [24,12,8,6]
-Input:  nums = [-1,1,0,-3,3] -> Output: [0,0,9,0,0]
+Example 1
+Input:  nums = [1, 2, 3, 4]
+Output: [24, 12, 8, 6]
+Explanation: Multiplying all elements except nums[i] at each index gives:
+  i = 0: 2 * 3 * 4 = 24;
+  i = 1: 1 * 3 * 4 = 12;
+  i = 2: 1 * 2 * 4 = 8;
+  i = 3: 1 * 2 * 3 = 6.
+
+Example 2
+Input:  nums = [-1, 1, 0, -3, 3]
+Output: [0, 0, 9, 0, 0]
+Explanation: Every index except i = 2 includes nums[2] = 0 in its product, yielding 0.
+  At i = 2, excluding 0 leaves (-1) * 1 * (-3) * 3 = 9.
 ```
 
 <figure>

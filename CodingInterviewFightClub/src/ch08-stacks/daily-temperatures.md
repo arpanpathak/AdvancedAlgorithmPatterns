@@ -12,12 +12,21 @@ Given an integer array `temperatures` representing daily high temperatures, retu
 ## Examples
 
 ```
-Input:  temperatures = [73,74,75,71,69,72,76,73]
-Output: [1,1,4,2,1,1,0,0]
-        73 -> 74 (1 day), 75 -> 76 (4 days), 71 -> 72 (1 day)... last two never warmer
+Input:  temperatures = [73, 74, 75, 71, 69, 72, 76, 73]
+Output: [1, 1, 4, 2, 1, 1, 0, 0]
+Explanation:
+  Day 0 (73) -> Day 1 (74): wait 1 - 0 = 1 day.
+  Day 1 (74) -> Day 2 (75): wait 2 - 1 = 1 day.
+  Day 2 (75) -> Day 6 (76): wait 6 - 2 = 4 days.
+  Day 3 (71) -> Day 5 (72): wait 5 - 3 = 2 days.
+  Day 4 (69) -> Day 5 (72): wait 5 - 4 = 1 day.
+  Day 5 (72) -> Day 6 (76): wait 6 - 5 = 1 day.
+  Days 6 (76) and 7 (73) have no strictly warmer future day -> 0.
 
-Input:  temperatures = [30,40,50,60]
-Output: [1,1,1,0]
+Input:  temperatures = [30, 40, 50, 60]
+Output: [1, 1, 1, 0]
+Explanation: Days 0, 1, and 2 are each immediately followed by a warmer day (wait 1),
+  while day 3 has no subsequent warmer day (0).
 ```
 
 <figure>

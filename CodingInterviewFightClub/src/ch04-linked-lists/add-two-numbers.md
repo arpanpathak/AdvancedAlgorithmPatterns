@@ -5,16 +5,21 @@
 
 ## The Problem
 
-Given two non-empty linked lists representing two non-negative integers stored in reverse digit order (for example, `2 -> 4 -> 3` represents $342$), return their sum as a linked list in the same reverse order (`7 -> 0 -> 8` represents $807$).
+Given two non-empty singly linked lists representing two non-negative integers stored in reverse digit order (the least-significant digit sits at the head; for example, `2 -> 4 -> 3` represents $342$), return their sum as a linked list in the same reverse digit order (`7 -> 0 -> 8` represents $807$). Neither input integer contains leading zeros, except for the number $0$ itself.
 
 - **Constraints:** $1 \le n, m \le 100$; each node holds a single decimal digit in $[0, 9]$.
 
 ## Examples
 
-```
-Input:  l1 = [2,4,3], l2 = [5,6,4]           -> Output: [7,0,8]           (342 + 465 = 807)
-Input:  l1 = [9,9,9,9,9,9,9], l2 = [9,9,9,9] -> Output: [8,9,9,9,0,0,0,1]
-```
+**Example 1:**
+- **Input:** `l1 = [2, 4, 3]`, `l2 = [5, 6, 4]`
+- **Output:** `[7, 0, 8]`
+- **Explanation:** List `l1` encodes $342$ and `l2` encodes $465$ in reverse digit order. Adding column by column from least-significant digit to most-significant digit gives: units $2 + 5 = 7$ (emit `7`, carry `0`), tens $4 + 6 = 10$ (emit `0`, carry `1`), and hundreds $3 + 4 + 1 = 8$ (emit `8`, carry `0`). The resulting list `[7, 0, 8]` represents $807 = 342 + 465$.
+
+**Example 2:**
+- **Input:** `l1 = [9, 9, 9, 9, 9, 9, 9]`, `l2 = [9, 9, 9, 9]`
+- **Output:** `[8, 9, 9, 9, 0, 0, 0, 1]`
+- **Explanation:** List `l1` encodes $9{,}999{,}999$ and `l2` encodes $9{,}999$. Position $10^0$ gives $9 + 9 = 18$ (emit `8`, carry `1`); positions $10^1$ through $10^3$ each give $9 + 9 + 1 = 19$ (emit `9`, carry `1`); positions $10^4$ through $10^6$ treat exhausted `l2` as $0$ and give $9 + 0 + 1 = 10$ (emit `0`, carry `1`); finally, the remaining carry `1` appends a new most-significant node `1`. Reading `[8, 9, 9, 9, 0, 0, 0, 1]` in reverse order gives $10{,}009{,}998 = 9{,}999{,}999 + 9{,}999$.
 
 <figure>
 <img src="../figures/ch04_add_two_numbers.svg" alt="Add Two Numbers diagram"/>

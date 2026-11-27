@@ -5,20 +5,24 @@
 
 ## The Problem
 
-Given an $n \times n$ two-dimensional integer matrix, rotate the matrix by 90 degrees clockwise in place using $O(1)$ auxiliary space.
+Given an $n \times n$ two-dimensional integer matrix `matrix`, rotate the matrix by 90 degrees clockwise in place using $O(1)$ auxiliary space (without allocating a second $n \times n$ matrix). Under a 90-degree clockwise rotation, the value originally at `(row, col)` moves to `(col, n - 1 - row)`.
 
-- Constraints: $1 \le n \le 20$.
+- Constraints: $1 \le n \le 20$; $-1000 \le \text{matrix}[r][c] \le 1000$.
 
 ## Examples
 
 ```
+Example 1
 Input:  [[1, 2, 3],
          [4, 5, 6],
          [7, 8, 9]]
 Output: [[7, 4, 1],
          [8, 5, 2],
          [9, 6, 3]]
+Explanation: Mapping each cell (r, c) to (c, 2 - r) turns row 0 [1, 2, 3] into column 2,
+  row 1 [4, 5, 6] into column 1, and row 2 [7, 8, 9] into column 0.
 
+Example 2
 Input:  [[5, 1, 9, 11],
          [2, 4, 8, 10],
          [13, 3, 6, 7],
@@ -27,6 +31,8 @@ Output: [[15, 13, 2, 5],
          [14, 3, 4, 1],
          [12, 6, 8, 9],
          [16, 7, 10, 11]]
+Explanation: Mapping (r, c) to (c, 3 - r) cycles each concentric ring 90 degrees clockwise;
+  for example, outer corners move 5 -> 11 -> 16 -> 15 -> 5, and row 0 becomes column 3.
 ```
 
 <figure>

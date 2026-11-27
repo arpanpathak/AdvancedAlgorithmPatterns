@@ -5,16 +5,21 @@
 
 ## The Problem
 
-Given the head of a singly linked list and a non-negative integer $k$, rotate the list to the right by $k$ places and return the new head.
+Given the head of a singly linked list of length $n$ and a non-negative integer $k$, rotate the list to the right by $k$ places and return the new head. Each single right rotation moves the current tail node to the front of the list; rotating by $k$ places repeats this shift $k$ times, equivalently moving the last $k \bmod n$ nodes as an intact block to the front. If the list is empty (`null`), has one node, or $k \bmod n = 0$, return `head` unchanged.
 
 - **Constraints:** $0 \le n \le 500$; $0 \le k \le 2 \times 10^9$.
 
 ## Examples
 
-```
-Input:  head = [1,2,3,4,5], k = 2   -> Output: [4,5,1,2,3]
-Input:  head = [0,1,2], k = 4       -> Output: [2,0,1]
-```
+**Example 1:**
+- **Input:** `head = [1, 2, 3, 4, 5]`, `k = 2`
+- **Output:** `[4, 5, 1, 2, 3]`
+- **Explanation:** Rotating right once moves `5` to the front (`[5, 1, 2, 3, 4]`), and rotating a second time moves `4` to the front (`[4, 5, 1, 2, 3]`). Equivalently, the final $2 \bmod 5 = 2$ nodes `[4, 5]` move ahead of `[1, 2, 3]`.
+
+**Example 2:**
+- **Input:** `head = [0, 1, 2]`, `k = 4`
+- **Output:** `[2, 0, 1]`
+- **Explanation:** Because the list has length $n = 3$, every $3$ right rotations restore the original sequence `[0, 1, 2]`. Thus $k = 4$ reduces to $4 \bmod 3 = 1$ effective right rotation, moving the tail node `2` to the front to yield `[2, 0, 1]`.
 
 <figure>
 <img src="../figures/ch04_rotate_list.svg" alt="Rotate List diagram"/>

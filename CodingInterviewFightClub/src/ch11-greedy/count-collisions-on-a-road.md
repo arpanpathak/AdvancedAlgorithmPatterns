@@ -5,16 +5,36 @@
 
 ## The Problem
 
-There are `n` cars on an infinitely long one-lane road. Each car is described by a character in `directions`: `'L'` (moving left), `'R'` (moving right), or `'S'` (stationary). When two moving cars collide, both stop and remain stationary (contributing 2 to the collision count); when a moving car hits a stationary car, it stops (contributing 1 to the collision count). Return the total number of collisions.
+There are `n` cars placed from left to right (indices `0` to `n - 1`) on an infinitely long one-lane road. All moving cars travel at the same constant speed. Each car is described by a character in `directions`: `'L'` (moving left), `'R'` (moving right), or `'S'` (stationary). When two moving cars collide head-on, both stop and remain stationary at that point (adding `2` to the collision count); when a moving car hits a stationary car, it stops and remains stationary (adding `1` to the collision count). Return the **total number of collisions** that occur on the road.
 
-- Constraints: $1 \le n \le 10^5$.
+- Constraints: $1 \le n \le 10^5$; `directions[i]` is `'L'`, `'R'`, or `'S'`.
 
 ## Examples
 
 ```
-Input:  directions = "RLRSLL"   -> Output: 5
-Input:  directions = "LLRR"     -> Output: 0
-Input:  directions = "SSR"      -> Output: 0
+Example 1:
+Input:  directions = "RLRSLL"
+Output: 5
+Explanation:
+  - Cars 0 ('R') and 1 ('L') collide head-on -> +2 collisions (both become stationary).
+  - Car 2 ('R') hits stationary car 3 ('S') -> +1 collision (car 2 stops).
+  - Car 4 ('L') hits the stationary car 3 -> +1 collision (car 4 stops).
+  - Car 5 ('L') hits the stationary car 4 -> +1 collision (car 5 stops).
+  Total collisions = 2 + 1 + 1 + 1 = 5.
+
+Example 2:
+Input:  directions = "LLRR"
+Output: 0
+Explanation:
+  Cars 0 and 1 move left with no vehicles ahead of them, and cars 2 and 3 move right with
+  no vehicles ahead of them. No cars ever meet, so total collisions = 0.
+
+Example 3:
+Input:  directions = "SSR"
+Output: 0
+Explanation:
+  Cars 0 and 1 are stationary, and car 2 moves right away from them into open road.
+  No collisions occur, so the output is 0.
 ```
 
 <figure>

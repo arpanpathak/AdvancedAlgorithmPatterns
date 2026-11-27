@@ -5,17 +5,44 @@
 
 ## The Problem
 
-Given a string `s` and a dictionary `wordDict`, return `true` if `s` can be **segmented** into a space-separated sequence of one or more dictionary words, where each dictionary word may be reused any number of times.
+Given a non-empty string `s` of length $n$ and a dictionary of non-empty unique strings `wordDict`, determine whether `s` can be **segmented** into a contiguous sequence of one or more dictionary words covering every character from index `0` to `n - 1` with no gaps or overlaps. Return `true` if at least one valid segmentation exists, and `false` otherwise.
 
-- Constraints: $1 \le n \le 300$; $1 \le \text{dict size} \le 1000$; lowercase English letters.
+Each word in `wordDict` may be reused any number of times in the segmentation, and dictionary words need not all be used.
+
+- Constraints: $1 \le n \le 300$; $1 \le |\text{wordDict}| \le 1000$; all strings consist of lowercase English letters (`'a'` through `'z'`).
 
 ## Examples
 
+**Example 1**
+
 ```
-Input:  s = "leetcode", wordDict = ["leet","code"]      -> Output: true   (leet | code)
-Input:  s = "applepenapple", wordDict = ["apple","pen"] -> Output: true
-Input:  s = "catsandog", wordDict = ["cats","dog","sand","and","cat"] -> Output: false
+Input:  s = "leetcode", wordDict = ["leet", "code"]
+Output: true
 ```
+
+Explanation: The string `"leetcode"` splits cleanly at index `4` into `"leet"` (`s[0..3]`) followed by `"code"` (`s[4..7]`). Both substrings belong to `wordDict`, covering all 8 characters with no remainder.
+
+**Example 2**
+
+```
+Input:  s = "applepenapple", wordDict = ["apple", "pen"]
+Output: true
+```
+
+Explanation: The string `"applepenapple"` segments into `"apple"` (`s[0..4]`), `"pen"` (`s[5..7]`), and `"apple"` (`s[8..12]`). Reusing `"apple"` twice is permitted, so the entire string is covered.
+
+**Example 3**
+
+```
+Input:  s = "catsandog", wordDict = ["cats", "dog", "sand", "and", "cat"]
+Output: false
+```
+
+Explanation: Starting from index `0`, two dictionary prefixes match:
+- Choosing `"cat"` (`s[0..2]`) leaves `"sandog"`, which matches `"sand"` (`s[3..6]`) and leaves `"og"` (`s[7..8]`).
+- Choosing `"cats"` (`s[0..3]`) leaves `"andog"`, which matches `"and"` (`s[4..6]`) and also leaves `"og"` (`s[7..8]`).
+
+No dictionary word starts with `'o'`, so `"og"` cannot be segmented and the result is `false`.
 
 <figure>
 <img src="../figures/ch13_word_break.svg" alt="Word Break diagram"/>

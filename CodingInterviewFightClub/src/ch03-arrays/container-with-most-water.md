@@ -12,8 +12,18 @@ Given an array `height` where `height[i]` denotes the height of a vertical line 
 ## Examples
 
 ```
-Input:  height = [1,8,6,2,5,4,8,3,7]   -> Output: 49   (walls at 1 and 8: 7 * 7)
-Input:  height = [1,1]                 -> Output: 1
+Example 1
+Input:  height = [1, 8, 6, 2, 5, 4, 8, 3, 7]
+Output: 49
+Explanation: Choosing indices a = 1 (height 8) and b = 8 (height 7) gives width
+  b - a = 8 - 1 = 7 and water height min(8, 7) = 7, for an area of 7 * 7 = 49.
+  No other pair produces a larger area (for example, a = 1 and b = 6 gives 8 * 5 = 40).
+
+Example 2
+Input:  height = [1, 1]
+Output: 1
+Explanation: The unique pair (a = 0, b = 1) has width 1 - 0 = 1 and water height
+  min(1, 1) = 1, yielding area 1 * 1 = 1.
 ```
 
 <figure>

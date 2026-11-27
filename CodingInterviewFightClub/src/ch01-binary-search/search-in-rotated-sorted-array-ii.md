@@ -5,15 +5,22 @@
 
 ## The Problem
 
-Given a non-decreasing array that has been rotated at an unknown pivot and may contain **duplicate** values, determine whether a `target` value exists in the array.
+Given an integer array `nums` sorted in **non-decreasing** order that has been rotated at an unknown pivot index $k$ (so the array becomes `[nums[k], ..., nums[n-1], nums[0], ..., nums[k-1]]`) and may contain **duplicate** values, determine whether a given integer `target` appears in `nums`. Return `true` if `target` is present and `false` otherwise, minimizing operations compared to a linear scan whenever possible.
 
-- Constraints: $1 \le n \le 5000$.
+- Constraints: $1 \le n \le 5000$, $-10^4 \le nums[i], target \le 10^4$.
 
 ## Examples
 
 ```
-Input:  nums = [2,5,6,0,0,1,2], target = 0   -> Output: true
-Input:  nums = [2,5,6,0,0,1,2], target = 3   -> Output: false
+Example 1
+Input:  nums = [2, 5, 6, 0, 0, 1, 2], target = 0
+Output: true
+Explanation: The original non-decreasing array [0, 0, 1, 2, 2, 5, 6] was rotated at pivot index 4. Value 0 appears at indices 3 and 4, so the search returns true.
+
+Example 2
+Input:  nums = [2, 5, 6, 0, 0, 1, 2], target = 3
+Output: false
+Explanation: Neither sorted run ([2, 5, 6] nor [0, 0, 1, 2]) contains 3, so the search terminates with false.
 ```
 
 <figure>

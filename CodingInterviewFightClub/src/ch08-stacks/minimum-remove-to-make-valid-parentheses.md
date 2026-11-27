@@ -5,16 +5,29 @@
 
 ## The Problem
 
-Given a string `s` containing lowercase English letters and parentheses `'('` and `')'`, remove the **fewest** parentheses so that the resulting string is valid.
+Given a string `s` consisting of lowercase English letters and parentheses `'('` and `')'`, remove the **minimum** number of parentheses so that the remaining string is valid, and return any valid resulting string. A string is valid if it is empty or contains only lowercase letters, can be written as a concatenation `AB` of two valid strings, or can be written as `(A)` where `A` is a valid string. Lowercase letters must not be removed.
 
-- Constraints: $1 \le n \le 10^5$.
+- Constraints: $1 \le n \le 10^5$; each character of `s` is `'('`, `')'`, or a lowercase English letter `'a'..'z'`.
 
 ## Examples
 
 ```
-Input:  s = "lee(t(c)o)de)"   -> Output: "lee(t(c)o)de"
-Input:  s = "a)b(c)d"         -> Output: "ab(c)d"
-Input:  s = "))(("           -> Output: ""
+Input:  s = "lee(t(c)o)de)"
+Output: "lee(t(c)o)de"
+Explanation: The two '(' characters match the first two ')' characters, leaving
+  the trailing ')' at index 12 unmatched. Removing that 1 ')' yields a valid
+  string (other 1-removal strings such as "lee(t(co)de)" are also valid).
+
+Input:  s = "a)b(c)d"
+Output: "ab(c)d"
+Explanation: The ')' at index 1 has no preceding '(' to match it. Removing it
+  leaves "ab(c)d", where "(c)" is properly balanced.
+
+Input:  s = "))(("
+Output: ""
+Explanation: The two leading ')' have no opening '(' to their left and the two
+  trailing '(' have no closing ')' to their right. All 4 parentheses must be
+  removed, producing the empty string "".
 ```
 
 <figure>

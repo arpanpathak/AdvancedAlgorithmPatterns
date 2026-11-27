@@ -5,15 +5,28 @@
 
 ## The Problem
 
-A vehicle with `capacity` empty seats drives only in one direction along a route. Given a list of `trips`, where `trips[i] = [passengers, from, to]` specifies the number of passengers boarding at location `from` and alighting at location `to`, determine whether the vehicle can complete all trips without exceeding `capacity` at any point.
+A vehicle with `capacity` empty seats drives only in one direction (east) along a linear route. Given a list of `trips`, where `trips[i] = [passengers, from, to]` specifies that `passengers` board at mile `from` and alight at mile `to` (occupying seats over the half-open interval `[from, to)`, so passengers drop off at mile `to` before any new passengers board at mile `to`), return `true` if the vehicle can complete all trips without ever exceeding `capacity` passengers on board, and `false` otherwise.
 
-- Constraints: $|\text{trips}| \le 1000$; $0 \le \text{from} < \text{to} \le 1000$.
+- Constraints: $1 \le |\text{trips}| \le 1000$; $1 \le \text{passengers} \le 100$; $0 \le \text{from} < \text{to} \le 1000$; $1 \le \text{capacity} \le 10^5$.
 
 ## Examples
 
 ```
-Input:  trips = [[2,1,5],[3,3,7]], capacity = 4   -> Output: false (peak 5 at mile 3)
-Input:  trips = [[2,1,5],[3,3,7]], capacity = 5   -> Output: true
+Example 1:
+Input:  trips = [[2, 1, 5], [3, 3, 7]], capacity = 4
+Output: false
+Explanation:
+  At mile 1, 2 passengers board -> occupancy = 2 (<= 4).
+  At mile 3, 3 more passengers board while the first 2 are still on board
+             -> occupancy = 2 + 3 = 5 (> 4), exceeding capacity.
+  Because peak occupancy (5) exceeds capacity (4), return false.
+
+Example 2:
+Input:  trips = [[2, 1, 5], [3, 3, 7]], capacity = 5
+Output: true
+Explanation:
+  Occupancy is 2 on [1, 3), 5 on [3, 5), 3 on [5, 7), and 0 afterward.
+  Peak occupancy is 5 <= capacity (5), so all trips fit and the result is true.
 ```
 
 <figure>
@@ -216,12 +229,21 @@ impl Solution {
 
 ## Dry run
 
-**Input:** `trips = [[2,1,5],[3,3,7]], capacity = 4`.
+**Input:** `trips = [[2, 1, 5], [3, 3, 7]]`, `capacity = 4`.
 
 ```
-diff: [1]+=2, [5]-=2, [3]+=3, [7]-=3.
-prefix: mile 1: 2.  mile 2: 2.  mile 3: 5 > 4 -> false
+Difference array updates:
+  trip [2, 1, 5]: diff[1] += 2, diff[5] -= 2
+  trip [3, 3, 7]: diff[3] += 3, diff[7] -= 3
+
+Prefix-sum sweep (capacity = 4):
+  mile 0: delta =  0 -> onBoard = 0 <= 4
+  mile 1: delta = +2 -> onBoard = 2 <= 4
+  mile 2: delta =  0 -> onBoard = 2 <= 4
+  mile 3: delta = +3 -> onBoard = 5 >  4 -> return false
 ```
+
+The sweep terminates as soon as the running occupancy exceeds `capacity`. With `capacity = 5`, the sweep continues through mile 5 (`onBoard = 3`) and mile 7 (`onBoard = 0`), returning `true`.
 
 ## Complexity
 

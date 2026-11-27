@@ -5,14 +5,26 @@
 
 ## The Problem
 
-Given an integer array `nums` and an integer `k`, return the `k` most frequent elements in any order (the answer is guaranteed to be unique).
+Given an integer array `nums` of length `n` and an integer `k`, return an array containing the `k` distinct elements with the highest occurrence counts (frequencies) in `nums`. Each selected distinct value appears once in the output, the returned elements may be in any order, and the set of top `k` frequent elements is guaranteed to be unique.
 
 - Constraints: $1 \le n \le 10^5$; $1 \le k \le \text{number of distinct elements}$.
 
 ## Examples
 
 ```
-Input:  nums = [1,1,1,2,2,3], k = 2   -> Output: [1,2]
+Input:  nums = [1, 1, 1, 2, 2, 3], k = 2
+Output: [1, 2]
+Explanation: Counting occurrences yields the frequency map {1: 3, 2: 2, 3: 1}.
+             The two highest frequencies are 3 (for value 1) and 2 (for value 2),
+             so the top 2 most frequent elements are [1, 2] (in any order).
+```
+
+```
+Input:  nums = [4, -1, 2, -1, 2, 3, -1], k = 2
+Output: [-1, 2]
+Explanation: Counting occurrences yields the frequency map {-1: 3, 2: 2, 4: 1, 3: 1}.
+             Value -1 appears 3 times and value 2 appears 2 times, while 4 and 3 each
+             appear once. The top 2 most frequent elements are [-1, 2] (in any order).
 ```
 
 <figure>

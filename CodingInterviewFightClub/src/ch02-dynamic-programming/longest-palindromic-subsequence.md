@@ -12,8 +12,20 @@ Given a string `s` of length `n`, determine the length of the **longest palindro
 ## Examples
 
 ```
-Input:  s = "bbbab"   -> Output: 4   ("bbbb")
-Input:  s = "cbbd"    -> Output: 2   ("bb")
+Example 1
+Input:  s = "bbbab"
+Output: 4
+Explanation:
+  Deleting 'a' at index 3 leaves the subsequence "bbbb" (indices 0, 1, 2, 4),
+  which reads identically forwards and backwards with length 4. The full string
+  "bbbab" is not a palindrome, so 4 is the maximum length.
+
+Example 2
+Input:  s = "cbbd"
+Output: 2
+Explanation:
+  The subsequence "bb" (indices 1, 2) is a palindrome of length 2. Neither 'c'
+  nor 'd' has a matching character, so no palindromic subsequence exceeds length 2.
 ```
 
 <figure>

@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given `n` functions running on a single-threaded CPU and a list of execution logs formatted as `"id:start:timestamp"` or `"id:end:timestamp"`, compute the **exclusive** execution time of each function (excluding time spent in nested callees).
+Given `n` functions (numbered `0` to `n - 1`) running on a single-threaded CPU and a chronologically ordered list of execution logs formatted as `"id:start:timestamp"` or `"id:end:timestamp"`, return an array of length `n` where index `i` holds the **exclusive** execution time of function `i` (the total time spent executing function `i` itself, excluding time spent in nested callees). A `"start"` event occurs at the beginning of its timestamp unit and an `"end"` event occurs at the end of its timestamp unit, so a call starting at `t1` and ending at `t2` with no preemption runs for `t2 - t1 + 1` units. A function may call itself recursively or be invoked multiple times.
 
-- Constraints: logs are ordered chronologically by timestamp; function identifiers satisfy $0 \le \text{id} < n \le 100$.
+- Constraints: $1 \le n \le 100$; $1 \le \text{logs.length} \le 500$; timestamps are non-negative integers; every `"start"` has a matching `"end"` in valid call-stack order.
 
 ## Examples
 
 ```
-Input:  n = 2, logs = ["0:start:0","1:start:2","1:end:5","0:end:6"]
-Output: [3,4]   (fn 0: [0,2) + [5,6] = 3; fn 1: [2,5] = 4)
+Input:  n = 2, logs = ["0:start:0", "1:start:2", "1:end:5", "0:end:6"]
+Output: [3, 4]
+Explanation:
+  Function 0 runs during time units [0, 1] (2 units), then is preempted at t = 2.
+  Function 1 runs during [2, 5] (5 - 2 + 1 = 4 units) and ends at t = 5.
+  Function 0 resumes at t = 6 and ends at t = 6 (1 unit).
+  Exclusive totals: function 0 = 2 + 1 = 3, function 1 = 4.
+
+Input:  n = 1, logs = ["0:start:0", "0:start:2", "0:end:5", "0:start:6", "0:end:6", "0:end:7"]
+Output: [8]
+Explanation: Function 0 invokes itself recursively across time units 0 through 7
+  inclusive: outer [0, 1] (2) + inner [2, 5] (4) + inner [6, 6] (1) + outer [7, 7] (1) = 8.
 ```
 
 <figure>

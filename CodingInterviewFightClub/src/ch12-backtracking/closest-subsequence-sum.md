@@ -5,15 +5,32 @@
 
 ## The Problem
 
-Given an integer array `nums` and an integer `goal`, find a subsequence of `nums` whose sum is as close as possible to `goal`, and return the minimum possible value of $|\text{sum} - \text{goal}|$.
+Given an integer array `nums` of length `n` and an integer `goal`, select any subsequence of `nums` (preserving relative order; the empty subsequence is permitted and has sum `0`) whose element sum is as close as possible to `goal`. Return the minimum possible value of $|\text{sum} - \text{goal}|$.
 
-- Constraints: $1 \le n \le 40$ ($2^{40}$ exceeds practical time limits for direct enumeration).
+- Constraints: $1 \le n \le 40$ ($2^{40}$ exceeds practical time limits for direct enumeration); $-10^7 \le \text{nums}[i] \le 10^7$; $-10^9 \le \text{goal} \le 10^9$.
 
 ## Examples
 
 ```
+Input:  nums = [5, -7, 8], goal = 6
+Output: 0
+Explanation: Choosing the full subsequence [5, -7, 8] gives sum 5 + (-7) + 8 = 6,
+             yielding |6 - 6| = 0, which is the minimum possible absolute difference.
+```
+
+```
+Input:  nums = [7, -9, 15, -2], goal = -5
+Output: 1
+Explanation: Choosing the subsequence [7, -9, -2] gives sum 7 + (-9) + (-2) = -4,
+             yielding |-4 - (-5)| = 1. No subsequence of nums sums to -5.
+```
+
+```
 Input:  nums = [5, -7, 8], goal = 0
-Output: 0   (the empty subsequence has sum 0, giving |0 - 0| = 0)
+Output: 0
+Explanation: Choosing the empty subsequence [] gives sum 0, yielding |0 - 0| = 0.
+             All non-empty subsequences have sums in {-7, -2, 1, 5, 6, 8, 13}, which
+             are strictly farther from 0.
 ```
 
 <figure>

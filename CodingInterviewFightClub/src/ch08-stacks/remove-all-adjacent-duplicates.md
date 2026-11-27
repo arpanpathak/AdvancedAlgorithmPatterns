@@ -5,14 +5,23 @@
 
 ## The Problem
 
-Given a string `s`, repeatedly remove **adjacent equal** character pairs until no such pairs remain, and return the resulting string.
+Given a string `s` consisting of lowercase English letters, repeatedly choose two adjacent equal characters and delete both of them until no adjacent equal pairs remain. Return the final string after all such duplicate removals have been performed. The resulting string is guaranteed to be unique regardless of the order in which pairs are removed.
 
-- Constraints: $1 \le n \le 10^5$.
+- Constraints: $1 \le n \le 10^5$; `s` consists of lowercase English letters `'a'..'z'`.
 
 ## Examples
 
 ```
-Input:  s = "abbaca"   -> Output: "ca"   ("bb" removed -> "aaca" -> "aa" removed -> "ca")
+Input:  s = "abbaca"
+Output: "ca"
+Explanation: Removing the adjacent pair "bb" leaves "aaca". Next, the two 'a'
+  characters become adjacent; removing "aa" leaves "ca", which has no adjacent
+  equal characters.
+
+Input:  s = "azxxzy"
+Output: "ay"
+Explanation: Removing "xx" yields "azzy"; removing the newly adjacent "zz"
+  yields "ay", where no further removals are possible.
 ```
 
 <figure>

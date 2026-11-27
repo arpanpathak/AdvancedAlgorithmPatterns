@@ -5,19 +5,52 @@
 
 ## The Problem
 
-Given an array of `words` and a string `prefix`, return the **number of words** in `words` that have `prefix` as a prefix (counting each occurrence in `words` once).
+Given an array of strings `words` of length $n$ and a target string `prefix` of length $L$, return the **count of strings** in `words` that begin with `prefix`. Formally, a string $w \in \text{words}$ has `prefix` as a prefix if and only if $|w| \ge L$ and $w[0..L-1] = \text{prefix}$.
 
-- Constraints: $1 \le n \le 100$; word lengths $\le 100$.
+An exact match ($w = \text{prefix}$) counts as a valid prefix match. A substring appearing strictly after index `0` (in the middle or at the end of $w$) does not qualify. If `words` contains duplicate entries, each matching index in `words` is counted separately.
+
+- Constraints: $1 \le n \le 100$; $1 \le |w|, |prefix| \le 100$; all strings consist of lowercase English letters (`'a'` through `'z'`).
 
 ## Examples
 
-```
-Input:  words = ["pay","attention","practice","attend"], prefix = "at"
-Output: 2    (attention, attend)
+**Example 1**
 
-Input:  words = ["leetcode","win","loops","success"], prefix = "code"
+```
+Input:  words = ["pay", "attention", "practice", "attend"], prefix = "at"
+Output: 2
+```
+
+Explanation: Checking the first 2 characters of each word against `"at"`:
+- `"pay"` starts with `"pa"` (no match).
+- `"attention"` starts with `"at"` (match 1).
+- `"practice"` starts with `"pr"` (no match).
+- `"attend"` starts with `"at"` (match 2).
+
+Exactly 2 words start with `"at"`.
+
+**Example 2**
+
+```
+Input:  words = ["leetcode", "win", "loops", "success"], prefix = "code"
 Output: 0
 ```
+
+Explanation: None of the four words begins with `"code"`. Although `"leetcode"` contains `"code"` at indices `4..7`, that occurrence is a suffix rather than a leading prefix starting at index `0`, so the count is `0`.
+
+**Example 3**
+
+```
+Input:  words = ["app", "apple", "app", "ap"], prefix = "app"
+Output: 3
+```
+
+Explanation:
+- Index `0` (`"app"`): exact match of length 3 (match 1).
+- Index `1` (`"apple"`): starts with `"app"` (match 2).
+- Index `2` (`"app"`): duplicate entry counted separately (match 3).
+- Index `3` (`"ap"`): length is $2 < 3$, so it cannot have `"app"` as a prefix.
+
+Total matching entries: `3`.
 
 <figure>
 <img src="../figures/ch13_count_words_with_a_given_prefix.svg" alt="Count Words With A Given Prefix diagram"/>

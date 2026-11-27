@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given an array of planar coordinates `points[i] = [x, y]`, return the **minimum total cost** required to connect all points into a single spanning tree, where the weight of the edge between any two points is their **Manhattan distance** $|x_i - x_j| + |y_i - y_j|$.
+Given an array `points` of $n$ planar coordinates `points[i] = [x_i, y_i]` (`0`-indexed from `0` to `n - 1`), model a complete undirected weighted graph in which every pair of points `(i, j)` is joined by an undirected edge whose weight is their **Manhattan distance** $|x_i - x_j| + |y_i - y_j|$. Return the **minimum total edge weight** required to connect all $n$ points into a single spanning tree (returning `0` when $n = 1$).
 
-- Constraints: $1 \le n \le 1000$; coordinates fit within 32-bit signed integers.
+- Constraints: $1 \le n \le 1000$; $-10^6 \le x_i, y_i \le 10^6$; all point coordinates are distinct.
 
 ## Examples
 
 ```
 Input:  points = [[0,0],[2,2],[3,10],[5,2],[7,0]]
-Output: 20    (the MST weight — see [6.6](../ch06-graphs/min-cost-to-connect-all-points.md) for the Kruskal trace)
+Output: 20
+Explanation: Selecting edges (0,1) of weight |0-2|+|0-2| = 4, (1,3) of weight
+             |2-5|+|2-2| = 3, (3,4) of weight |5-7|+|2-0| = 4, and (1,2) of weight
+             |2-3|+|2-10| = 9 connects all 5 points with 4 edges at minimum total
+             spanning tree cost 4 + 3 + 4 + 9 = 20.
+
+Input:  points = [[3,12],[-2,5],[-4,1]]
+Output: 18
+Explanation: Pairwise Manhattan distances are d(0,1) = |3-(-2)|+|12-5| = 12,
+             d(1,2) = |-2-(-4)|+|5-1| = 6, and d(0,2) = |3-(-4)|+|12-1| = 18.
+             Choosing the two lightest edges (1,2) and (0,1) connects all 3 points
+             at total cost 6 + 12 = 18.
 ```
 
 <figure>

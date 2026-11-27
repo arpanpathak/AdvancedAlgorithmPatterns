@@ -16,8 +16,17 @@ $$
 ## Examples
 
 ```
-w = [1, 3]
-P(0) = 1/4, P(1) = 3/4.  pickIndex() should return 1 about 75% of the time.
+Example 1
+Input:  w = [1, 3], calls = [pickIndex(), pickIndex(), pickIndex(), pickIndex()]
+Output: [1, 1, 1, 0] (one valid random outcome)
+Explanation: Total weight is 1 + 3 = 4, yielding prefix sums [1, 4].
+  A uniform integer draw in [1, 4] maps 1 -> index 0 (probability 1/4 = 25%) and {2, 3, 4} -> index 1 (probability 3/4 = 75%).
+
+Example 2
+Input:  w = [2, 5, 3], calls = [pickIndex()]
+Output: 1 (if the uniform draw in [1, 10] falls in {3, 4, 5, 6, 7})
+Explanation: Total weight is 2 + 5 + 3 = 10, yielding prefix sums [2, 7, 10].
+  Draws in [1, 2] map to index 0 (20%), draws in [3, 7] map to index 1 (50%), and draws in [8, 10] map to index 2 (30%).
 ```
 
 <figure>

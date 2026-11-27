@@ -17,8 +17,20 @@ Given a positive integer `target`, determine the minimum length of an instructio
 ## Examples
 
 ```
-Input:  target = 3   -> Output: 2   (A A: 0 -> 1 -> 3, final speed 4)
-Input:  target = 6   -> Output: 5   (A A A R A: 0 -> 1 -> 3 -> 7 -> 7 [speed -1] -> 6)
+Example 1
+Input:  target = 3
+Output: 2
+Explanation:
+  Starting from (pos = 0, speed = 1), executing "AA" transitions
+  (0, 1) -> (1, 2) -> (3, 4), reaching target 3 in 2 instructions.
+
+Example 2
+Input:  target = 6
+Output: 5
+Explanation:
+  Executing "AAARA" transitions
+  (0, 1) -> (1, 2) -> (3, 4) -> (7, 8) -> (7, -1) -> (6, -2),
+  overshooting to 7, reversing once, and stepping back 1 unit to 6 in 5 instructions.
 ```
 
 <figure>

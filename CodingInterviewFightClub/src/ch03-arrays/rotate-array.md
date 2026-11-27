@@ -5,15 +5,23 @@
 
 ## The Problem
 
-Given an integer array `nums` and a non-negative integer `k`, rotate the elements of `nums` to the right by `k` positions in place using $O(1)$ auxiliary space.
+Given an integer array `nums` of length $n$ and a non-negative integer `k`, rotate the elements of `nums` to the right by `k` steps in place using $O(1)$ auxiliary space. A right rotation by `1` moves `nums[n - 1]` to index `0` and shifts every other element one index right; after `k` steps, each original element at index `i` lands at index `(i + k) % n`.
 
-- Constraints: $1 \le n \le 10^5$; $k$ may exceed $n$.
+- Constraints: $1 \le n \le 10^5$; $0 \le k \le 10^5$ (`k` may be `0` or exceed `n`).
 
 ## Examples
 
 ```
-Input:  nums = [1,2,3,4,5,6,7], k = 3   -> Output: [5,6,7,1,2,3,4]
-Input:  nums = [-1,-100,3,99], k = 2    -> Output: [3,99,-1,-100]
+Example 1
+Input:  nums = [1, 2, 3, 4, 5, 6, 7], k = 3
+Output: [5, 6, 7, 1, 2, 3, 4]
+Explanation: Rotating right by 3 moves the last 3 elements [5, 6, 7] to indices 0..2
+  and shifts [1, 2, 3, 4] right by 3 slots to indices 3..6.
+
+Example 2
+Input:  nums = [-1, -100, 3, 99], k = 2
+Output: [3, 99, -1, -100]
+Explanation: Rotating right by 2 places [3, 99] at indices 0..1 and [-1, -100] at indices 2..3.
 ```
 
 <figure>

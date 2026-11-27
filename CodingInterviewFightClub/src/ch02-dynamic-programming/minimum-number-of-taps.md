@@ -12,8 +12,20 @@ A one-dimensional garden spans the closed interval $[0, n]$ on the real line, wi
 ## Examples
 
 ```
-Input:  n = 5, ranges = [3,4,1,1,0,0]   -> Output: 1   (tap 1 covers [0, 5])
-Input:  n = 3, ranges = [0,0,0,0]       -> Output: -1
+Example 1
+Input:  n = 5, ranges = [3, 4, 1, 1, 0, 0]
+Output: 1
+Explanation:
+  Opening tap 1 (coordinate 1, radius 4) covers [1 - 4, 1 + 4] = [-3, 5],
+  which spans the entire garden [0, 5] using 1 tap.
+
+Example 2
+Input:  n = 3, ranges = [0, 0, 0, 0]
+Output: -1
+Explanation:
+  Every tap has radius 0, watering only isolated points [0, 0], [1, 1],
+  [2, 2], and [3, 3]. None of the open intervals (0, 1), (1, 2), or (2, 3)
+  is covered, so the function returns -1.
 ```
 
 <figure>
@@ -276,4 +288,4 @@ The algorithm allocates only the single integer array `maxReach` of size $n + 1$
 
 - **Jump Game II ([11.2](../ch11-greedy/jump-game-ii.md)):** Shares the identical frontier-expansion greedy engine, where each index specifies a maximum jump distance rather than a clamped interval endpoint.
 - **Video Stitching (`array/greedy/VideoStitching.kt`):** Applies the same interval-covering reduction to select the minimum number of overlapping video clips spanning $[0, T]$.
-- **Follow-Up Analysis on Left-Endpoint Dominance:** Collapsing all taps sharing the same clamped left endpoint $\ell$ to a single maximum right endpoint $r^*$ is lossless because any interval $[\ell, r]$ with $r \le r^*$ is a subset of $[\ell, r^*]$. Replacing $[\ell, r]$ with $[\ell, r^*]$ in any valid cover preserves coverage of $[0, n]$ without increasing cardinality.
+- **Follow-Up Analysis on Left-Endpoint Dominance:** Collapsing all taps sharing the same clamped left endpoint $\ell$ to a single maximum right endpoint $r^{\star}$ is lossless because any interval $[\ell, r]$ with $r \le r^{\star}$ is a subset of $[\ell, r^{\star}]$. Replacing $[\ell, r]$ with $[\ell, r^{\star}]$ in any valid cover preserves coverage of $[0, n]$ without increasing cardinality.

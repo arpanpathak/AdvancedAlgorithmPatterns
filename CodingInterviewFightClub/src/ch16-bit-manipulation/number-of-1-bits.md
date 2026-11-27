@@ -5,16 +5,26 @@
 
 ## The Problem
 
-Return the **number of set bits** (the Hamming weight or population count) of an unsigned 32-bit integer `n`.
+Given an unsigned 32-bit integer `n`, return the **number of set bits** (the number of `1` bits in its 32-bit binary representation, also known as the **Hamming weight** or **population count**). Each bit position $i \in \{0, 1, \dots, 31\}$ contributes `1` to the sum if bit $i$ is `1` and `0` otherwise.
 
-- Constraints: `n` is a 32-bit unsigned integer.
+- Constraints: `n` is a 32-bit unsigned integer ($0 \le n \le 2^{32} - 1$). In languages without native unsigned 32-bit integers (such as Java and Kotlin), `n` is passed as a signed 32-bit `int` whose raw 32-bit pattern represents the unsigned value.
 
 ## Examples
 
-```
-Input:  n = 11  (binary 1011)   -> Output: 3
-Input:  n = 128 (10000000)      -> Output: 1
-```
+**Example 1:**
+- `Input:` `n = 11`
+- `Output:` `3`
+- `Explanation:` In 32-bit binary, `11` is `00000000000000000000000000001011_2` ($8 + 2 + 1 = 11$). Bits 3, 1, and 0 are set to `1`, and the remaining 29 bits are `0`, so the Hamming weight is `3`.
+
+**Example 2:**
+- `Input:` `n = 128`
+- `Output:` `1`
+- `Explanation:` Because $128 = 2^7$, its 32-bit binary representation is `00000000000000000000000010000000_2`. Exactly one bit (bit 7) is set to `1`, yielding `1`.
+
+**Example 3:**
+- `Input:` `n = 2147483645`
+- `Output:` `30`
+- `Explanation:` Because $2147483645 = (2^{31} - 1) - 2$, its 32-bit binary representation is `01111111111111111111111111111101_2`. Bits 0 through 30 are all `1` except bit 1 (and bit 31 is `0`), leaving `31 - 1 = 30` set bits.
 
 <figure>
 <img src="../figures/ch16_number_of_1_bits.svg" alt="Number Of 1 Bits diagram"/>

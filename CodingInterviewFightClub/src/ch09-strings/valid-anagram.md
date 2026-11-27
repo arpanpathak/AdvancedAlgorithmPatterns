@@ -12,8 +12,17 @@ Given two strings `s` and `t`, return `true` if `t` is an **anagram** of `s`, me
 ## Examples
 
 ```
-Input:  s = "anagram", t = "nagaram"   -> Output: true
-Input:  s = "rat",     t = "car"       -> Output: false
+Input:  s = "anagram", t = "nagaram"
+Output: true
+Explanation: Both strings have length 7 and identical character frequencies:
+             {'a': 3, 'g': 1, 'm': 1, 'n': 1, 'r': 1}.
+```
+
+```
+Input:  s = "rat", t = "car"
+Output: false
+Explanation: s has {'a': 1, 'r': 1, 't': 1} whereas t has {'a': 1, 'c': 1, 'r': 1}.
+             The counts for 't' and 'c' differ, so t is not an anagram of s.
 ```
 
 <figure>

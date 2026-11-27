@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given an $m \times n$ binary grid containing a single 4-directionally connected island of `1`s surrounded by `0`s (water), compute the total perimeter of the island.
+Given a 0-indexed $m \times n$ binary grid `grid` where `grid[r][c] == 1` represents a unit square of land (side length `1`) and `grid[r][c] == 0` represents water, land cells are connected 4-directionally (horizontally and vertically, never diagonally) and the region outside the grid is entirely water. Return an integer equal to the total **perimeter** of the single island: the count of unit-length land-cell sides that border either a water cell or the outer grid boundary. A single isolated land cell has perimeter `4`.
 
-- Constraints: $m, n \le 100$; the grid contains exactly one connected island with no internal lakes.
+- Constraints: $1 \le m, n \le 100$; `grid[r][c]` is `0` or `1`; the grid contains exactly one 4-directionally connected island with no internal lakes.
 
 ## Examples
 
 ```
 Input:  grid = [[0,1,0,0],[1,1,1,0],[0,1,0,0],[1,1,0,0]]
 Output: 16
+Explanation: The island contains 7 land cells: (0,1), (1,0), (1,1), (1,2), (2,1), (3,0),
+             and (3,1). Counting exposed sides per cell in row-major order yields
+             3 + 3 + 0 + 3 + 2 + 3 + 2 = 16 (equivalently, 4 * 7 - 2 * 6 = 16 across
+             6 shared internal edges).
+
+Input:  grid = [[1,0]]
+Output: 4
+Explanation: The single land cell at (0, 0) borders the top, bottom, and left grid
+             boundaries and the water cell at (0, 1) on the right, contributing all
+             4 of its unit sides to the perimeter.
 ```
 
 <figure>

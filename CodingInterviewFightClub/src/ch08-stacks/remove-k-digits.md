@@ -13,13 +13,18 @@ Given a non-negative integer represented as a string `num` (without leading zero
 
 ```
 Input:  num = "1432219", k = 3
-Output: "1219"     (remove 4, 3, and 2)
+Output: "1219"
+Explanation: Removing the three digits '4', '3', and '2' (indices 1, 2, 3) leaves
+  "1219", which is the smallest 4-digit integer obtainable while preserving order.
 
 Input:  num = "10200", k = 1
-Output: "200"      (removing the leading 1 leaves "0200", which simplifies to "200")
+Output: "200"
+Explanation: Removing the leading '1' leaves "0200"; stripping leading zeros
+  produces "200".
 
 Input:  num = "10", k = 2
 Output: "0"
+Explanation: Removing all 2 digits leaves an empty sequence, which represents "0".
 ```
 
 <figure>

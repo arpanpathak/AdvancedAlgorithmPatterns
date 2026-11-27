@@ -5,15 +5,23 @@
 
 ## The Problem
 
-Given an array `routes`, where `routes[i]` lists the stops visited by bus `i`, compute the minimum number of **buses** required to travel from `source` to `target` (stops may be shared across multiple bus routes). Return `-1` if `target` is unreachable.
+Given an array `routes`, where `routes[i]` lists the stops visited cyclically by bus `i`, compute the minimum number of **buses** required to travel from `source` to `target` (stops may be shared across multiple bus routes). Boarding a bus counts as 1 regardless of how many stops are traversed along that route; if `source == target`, no bus is needed and the answer is `0`. Return `-1` if `target` is unreachable.
 
-- Constraints: $1 \le$ stops; up to $10^5$ distinct stops.
+- Constraints: $1 \le \text{routes.length} \le 500$; total stop entries across all routes $\le 10^5$; $0 \le \text{stop} < 10^6$.
 
 ## Examples
 
 ```
 Input:  routes = [[1,2,7],[3,6,7]], source = 1, target = 6
-Output: 2   (bus 0 to stop 7, then bus 1 to stop 6)
+Output: 2
+Explanation: Board bus 0 at stop 1 and ride to stop 7 (1 bus). Transfer to bus 1 at
+             stop 7 and ride to stop 6 (2 buses). No single route contains both stop 1
+             and stop 6, so 2 buses is minimal.
+
+Input:  routes = [[7,12],[4,5,15],[6],[15,19],[9,12,13]], source = 15, target = 12
+Output: -1
+Explanation: From stop 15, buses 1 and 3 reach only stops {4, 5, 15, 19}. None of those
+             stops appear on buses 0, 2, or 4, so stop 12 cannot be reached.
 ```
 
 <figure>

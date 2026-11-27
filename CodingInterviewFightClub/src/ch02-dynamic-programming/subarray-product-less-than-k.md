@@ -5,14 +5,29 @@
 
 ## The Problem
 
-Given an array of positive integers `nums` and an integer `k`, count the number of contiguous subarrays whose element product is strictly less than `k`.
+Given an array `nums` of strictly positive integers and an integer `k`, return the number of non-empty **contiguous** subarrays whose element product is **strictly less than `k`** (`product < k`). If `k <= 1`, no subarray of positive integers can have a product strictly below `k`, so return `0`.
 
-- Constraints: $n \le 3 \times 10^4$; $k \le 10^6$.
+- Constraints: $1 \le n \le 3 \times 10^4$; $1 \le \text{nums}[i] \le 1000$; $0 \le k \le 10^6$.
 
 ## Examples
 
 ```
-Input:  nums = [10,5,2,6], k = 100   -> Output: 8
+Example 1
+Input:  nums = [10, 5, 2, 6], k = 100
+Output: 8
+Explanation:
+  The 8 contiguous subarrays with product strictly less than 100 are:
+  [10] (10), [5] (5), [2] (2), [6] (6), [10, 5] (50), [5, 2] (10),
+  [2, 6] (12), and [5, 2, 6] (60).
+  The subarray [10, 5, 2] has product 100, which is excluded because 100 is
+  not strictly less than k = 100.
+
+Example 2
+Input:  nums = [1, 2, 3], k = 0
+Output: 0
+Explanation:
+  Every non-empty subarray of positive integers has product at least 1,
+  so no subarray satisfies product < 0.
 ```
 
 <figure>
@@ -25,7 +40,7 @@ Input:  nums = [10,5,2,6], k = 100   -> Output: 8
 
 **Why exhaustive enumeration fails and why positivity enables monotonicity.** Let $n$ denote the length of `nums`. Enumerating every contiguous pair $(l, r)$ with inclusive start index $l$ and end index $r$ ($0 \le l \le r < n$) requires checking $\Theta(n^2)$ windows (up to $4.5 \times 10^8$ multiplications for $n = 3 \times 10^4$) and risks rapid integer overflow on long subarrays. Because all array elements are strictly positive integers ($\text{nums}[i] \ge 1$ for every index $i$), extending a window to the right monotonically increases (or preserves) its product, and shrinking it from the left monotonically decreases (or preserves) its product.
 
-**Minimal-left-boundary invariant.** For each right endpoint `right` (with $0 \le \text{right} < n$), let `left` denote the smallest starting index in $[0, \text{right} + 1]$ such that the window product over indices $t$ from `left` to `right` satisfies $\prod_{t=\text{left}}^{\text{right}} \text{nums}[t] < k$. Let $\text{left}_{r}$ denote this minimal valid left boundary at right endpoint $r$. Because every factor is at least $1$, advancing `right` from $r - 1$ to $r$ can only increase or maintain the product, so the minimal valid left boundary never moves leftward ($\text{left}_{r} \ge \text{left}_{r-1}$); in code, the `while (product >= k)` loop divides out `nums[left]` and increments `left` monotonically without ever resetting `left` backward. Once the inner loop restores `product < k`, *every* suffix `[i, right]` with starting index $i$ satisfying $\text{left} \le i \le \text{right}$ has product at most `product < k`, so adding `right - left + 1` tallies all valid subarrays ending at `right` in one step.
+**Minimal-left-boundary invariant.** For each right endpoint `right` (with $0 \le \text{right} < n$), let `left` denote the smallest starting index in $[0, \text{right} + 1]$ such that the window product over indices $t$ from `left` to `right` satisfies $\prod_{t=\text{left}}^{\text{right}} \text{nums}[t] < k$. Let $\text{left}\sb{r}$ denote this minimal valid left boundary at right endpoint $r$. Because every factor is at least $1$, advancing `right` from $r - 1$ to $r$ can only increase or maintain the product, so the minimal valid left boundary never moves leftward ($\text{left}\sb{r} \ge \text{left}\sb{r-1}$); in code, the `while (product >= k)` loop divides out `nums[left]` and increments `left` monotonically without ever resetting `left` backward. Once the inner loop restores `product < k`, *every* suffix `[i, right]` with starting index $i$ satisfying $\text{left} \le i \le \text{right}$ has product at most `product < k`, so adding `right - left + 1` tallies all valid subarrays ending at `right` in one step.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

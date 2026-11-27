@@ -5,16 +5,34 @@
 
 ## The Problem
 
-Given an unbounded stream of events each with a **weight** `w`, maintain a fixed-size reservoir of `k` events so that the probability an event is in the final sample is **proportional to its weight**.
+Given an unbounded online stream of items `(item, weight)` where each item carries a strictly positive integer weight $w_i > 0$, implement `weightedReservoirSample(stream, k)` to maintain a fixed-size reservoir of `k` distinct items sampled **without replacement** such that every item's inclusion probability is proportional to its weight:
 
-- Constraints: O(log k) per event; O(k) space regardless of stream length.
+- `weightedReservoirSample(stream, k)`: processes each `(item, weight)` event in a single pass without knowing the total stream length $N$ or total weight $\sum w_i$ in advance, and returns the `k` sampled item names (or all $N$ items if $N \le k$).
+
+- Constraints: $k \ge 1$; $w_i > 0$; $O(\log k)$ time per incoming event and $O(k)$ auxiliary space regardless of stream length $N$.
 
 ## Examples
 
-```
-stream: Scroll(1), Scroll(1), CLICK(100), Scroll(1), CLICK(100), Scroll(1), Purchase(500), k = 2
-Result: the two high-weight events dominate the reservoir (CLICK_E, Purchase_G in the notes' run)
-```
+### Example 1 (High-Weight Events Displacing Low-Weight Scrolls, `k = 2`)
+
+- **Input:**
+  ```
+  stream = [("Scroll_A", 1), ("Scroll_B", 1), ("CLICK_C", 100), ("Scroll_D", 1), ("Purchase_G", 500)]
+  k = 2
+  Representative uniform draws U_i = [0.42, 0.15, 0.30, 0.71, 0.25]
+  ```
+- **Output:** `["CLICK_C", "Purchase_G"]`
+- **Explanation:** Under Algorithm A-Res, each item receives key $K_i = U_i^{1 / w_i}$. The first two events fill the size-`2` min-heap with `Scroll_B (0.1500)` at the root and `Scroll_A (0.4200)`. Next, `CLICK_C` computes $0.30^{1/100} \approx 0.9880 > 0.1500$, evicting `Scroll_B` and raising the heap root to `0.4200`. `Scroll_D` computes $0.71^{1/1} = 0.7100 > 0.4200$, evicting `Scroll_A` and raising the root to `0.7100`. Finally, `Purchase_G` computes $0.25^{1/500} \approx 0.9972 > 0.7100$, evicting `Scroll_D` and leaving `["CLICK_C", "Purchase_G"]` in the reservoir.
+
+### Example 2 (Stream Shorter Than or Equal to Reservoir Size `k`)
+
+- **Input:**
+  ```
+  stream = [("Ad_1", 10), ("Ad_2", 50)]
+  k = 3
+  ```
+- **Output:** `["Ad_1", "Ad_2"]` (in heap order)
+- **Explanation:** Because the stream terminates after `2` events and `reservoir.size < k` (`2 < 3`) holds for both arrivals, both `Ad_1` and `Ad_2` are admitted directly into the min-heap with zero evictions, returning all `2` items regardless of their random keys.
 
 <figure>
 <img src="../figures/ch18_weighted_reservoir_sampling.svg" alt="Weighted Reservoir Sampling (A-Res) diagram"/>

@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given a non-negative integer represented as a big-endian array of decimal digits `digits`, increment the integer by one and return the resulting digit array.
+Given a non-negative integer represented as a big-endian array `digits` of decimal digits (most significant digit at index `0`, least significant digit at index `n - 1`, with no leading zeros except for `0` itself), increment the integer by `1` and return the resulting array of digits. If adding `1` propagates a carry past index `0`, prepend `1` so the returned array has length $n + 1$.
 
-- Constraints: $1 \le n \le 100$.
+- Constraints: $1 \le n \le 100$; $0 \le \text{digits}[i] \le 9$.
 
 ## Examples
 
 ```
-Input:  digits = [1,2,3]   -> Output: [1,2,4]
-Input:  digits = [9,9,9]   -> Output: [1,0,0,0]
+Example 1
+Input:  digits = [1, 2, 3]
+Output: [1, 2, 4]
+Explanation: The array represents 123. Adding 1 to the least significant digit 3 gives 4
+  with no carry, producing [1, 2, 4].
+
+Example 2
+Input:  digits = [9, 9, 9]
+Output: [1, 0, 0, 0]
+Explanation: Adding 1 to 999 produces a carry at every position (9 + 1 = 10), turning all
+  three 9s into 0 and prepending a new leading digit 1 to represent 1000.
 ```
 
 <figure>

@@ -12,8 +12,18 @@ Compress a lowercase string `word` into consecutive `count + char` pairs, where 
 ## Examples
 
 ```
-Input:  word = "abcde"        -> Output: "1a1b1c1d1e"
-Input:  word = "aaaaaaaaaaaaa" -> Output: "9a4a"   (13 a's -> 9 + 4)
+Input:  word = "abcde"
+Output: "1a1b1c1d1e"
+Explanation: Each consecutive character differs from the next, forming five runs of length 1:
+             1 'a' ("1a"), 1 'b' ("1b"), 1 'c' ("1c"), 1 'd' ("1d"), and 1 'e' ("1e").
+```
+
+```
+Input:  word = "aaaaaaaaaaaaa"
+Output: "9a4a"
+Explanation: The input consists of 13 consecutive 'a' characters.
+             Because each emitted chunk has maximum length 9, the run splits into 9 'a's ("9a")
+             followed by the remaining 4 'a's ("4a"), producing "9a4a".
 ```
 
 <figure>

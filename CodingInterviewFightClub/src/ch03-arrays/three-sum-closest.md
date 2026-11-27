@@ -5,14 +5,27 @@
 
 ## The Problem
 
-Given an integer array `nums` and an integer `target`, find three integers in `nums` such that their sum is **closest** to `target`, and return that sum.
+Given an integer array `nums` of length $n$ and an integer `target`, choose three distinct indices `i < j < k` such that the triplet sum `s = nums[i] + nums[j] + nums[k]` minimizes the absolute distance `|s - target|`, and return that sum `s` (not the indices or the difference). Assume that each input has a unique closest sum.
 
-- Constraints: $3 \le n \le 500$.
+- Constraints: $3 \le n \le 500$; $-1000 \le \text{nums}[i] \le 1000$; $-10^4 \le \text{target} \le 10^4$.
 
 ## Examples
 
 ```
-Input:  nums = [-1,2,1,-4], target = 1   -> Output: 2  (-1+2+1)
+Example 1
+Input:  nums = [-1, 2, 1, -4], target = 1
+Output: 2
+Explanation: The four possible triplet sums are:
+  -1 + 2 + 1 = 2 (distance |2 - 1| = 1),
+  -1 + 2 + (-4) = -3 (distance 4),
+  -1 + 1 + (-4) = -4 (distance 5),
+   2 + 1 + (-4) = -1 (distance 2).
+  The closest sum to target = 1 is 2.
+
+Example 2
+Input:  nums = [0, 0, 0], target = 1
+Output: 0
+Explanation: Only one triplet (0, 0, 0) exists, giving sum 0 + 0 + 0 = 0.
 ```
 
 <figure>

@@ -5,15 +5,27 @@
 
 ## The Problem
 
-Given the root of a binary search tree (BST), transform it in place into a Greater Sum Tree such that every node's original key is replaced by the sum of all keys greater than or equal to it in the tree.
+Given the `root` of a Binary Search Tree (BST) with distinct integer keys, transform it in place into a **Greater Sum Tree** such that every node's original key is replaced by the sum of all keys in the BST that are greater than or equal to that original key. Return the root of the modified tree.
 
-- Constraints: $1 \le n \le 100$.
+- Constraints: $1 \le n \le 100$, where $n$ is the number of nodes; $0 \le \text{node.val} \le 100$; all node values are unique.
 
 ## Examples
 
 ```
-Input:  root = [4,1,6,0,2,5,7,null,null,null,3,null,null,null,8]
-Output: [30,36,21,36,35,26,15,null,null,null,33,null,null,null,8]
+Example 1:
+Input:  root = [4, 1, 6, 0, 2, 5, 7, null, null, null, 3, null, null, null, 8]
+Output: [30, 36, 21, 36, 35, 26, 15, null, null, null, 33, null, null, null, 8]
+Explanation:
+- Descending keys are 8, 7, 6, 5, 4, 3, 2, 1, 0.
+- Suffix sums replace each key: 8 -> 8, 7 -> 8+7 = 15, 6 -> 15+6 = 21, 5 -> 21+5 = 26,
+  4 -> 26+4 = 30, 3 -> 30+3 = 33, 2 -> 33+2 = 35, 1 -> 35+1 = 36, 0 -> 36+0 = 36.
+
+Example 2:
+Input:  root = [0, null, 1]
+Output: [1, null, 1]
+Explanation:
+- Descending keys are 1, 0.
+- Key 1 has no larger keys, so it remains 1; key 0 becomes 0 + 1 = 1.
 ```
 
 <figure>

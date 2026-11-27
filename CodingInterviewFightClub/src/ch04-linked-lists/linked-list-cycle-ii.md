@@ -5,17 +5,25 @@
 
 ## The Problem
 
-Given the head of a singly linked list, return the node where the cycle begins, or `null` if no cycle exists. The algorithm must use $O(1)$ auxiliary space and leave the list unmodified.
+Given the head of a singly linked list, return the node where the cycle begins (the first node reached twice when following `next` pointers from `head`), or `null` if the list terminates at `null` without a cycle. The algorithm must use $O(1)$ auxiliary space and leave the input list unmodified.
 
-- **Constraints:** $0 \le n \le 10^4$.
+- **Constraints:** $0 \le n \le 10^4$; node values are not guaranteed to be unique.
 
 ## Examples
 
+**Example 1:**
+- **Input:** `head = [3, 2, 0, -4]` where tail `-4` links back to index `1` (node `2`):
 ```
-Input:  3 -> 2 -> 0 -> -4 -+
-             ^_____________|     (cycle starts at node 2)
-Output: node with value 2
+3 -> 2 -> 0 -> -4 -+
+     ^_____________|
 ```
+- **Output:** Node with value `2` (at 0-based index `1`)
+- **Explanation:** Following `next` pointers from `head` traces `3 -> 2 -> 0 -> -4 -> 2 -> ...`. Node `2` is the first node visited twice, making it the entry point of the 3-node cycle `2 -> 0 -> -4 -> 2`.
+
+**Example 2:**
+- **Input:** `head = [1, 2]` with `2.next = null`
+- **Output:** `null`
+- **Explanation:** Following `next` pointers visits `1`, then `2`, and terminates at `null` without revisiting any node. Because no cycle exists, the function returns `null`.
 
 <figure>
 <img src="../figures/ch04_linked_list_cycle_ii.svg" alt="Linked List Cycle II diagram"/>

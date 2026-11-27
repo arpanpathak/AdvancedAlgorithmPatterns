@@ -5,16 +5,31 @@
 
 ## The Problem
 
-Given a positive 32-bit integer `n`, find the smallest 32-bit integer strictly greater than `n` that uses the exact same digits. Return `-1` if no such 32-bit integer exists.
+Given a positive 32-bit signed integer `n`, find the smallest integer strictly greater than `n` that uses the exact same decimal digits (with the exact same multiplicity of each digit) and fits in a 32-bit signed integer (at most $2^{31} - 1 = 2{,}147{,}483{,}647$). Return `-1` if no strictly greater arrangement exists or if the smallest greater arrangement exceeds the 32-bit signed integer limit.
 
 - Constraints: $1 \le n \le 2^{31} - 1$.
 
 ## Examples
 
 ```
-Input:  n = 12         -> Output: 21
-Input:  n = 21         -> Output: -1
-Input:  n = 1999999999 -> Output: -1   (next permutation 9199999999 exceeds 32-bit signed Int)
+Input:  n = 12
+Output: 21
+Explanation: The digits {1, 2} form two integers, 12 and 21. The smallest arrangement
+             strictly greater than 12 is 21, which fits in a 32-bit signed integer.
+```
+
+```
+Input:  n = 21
+Output: -1
+Explanation: The digits ['2', '1'] are already in descending order, so 21 is the
+             largest integer formable from {1, 2}. No strictly greater integer exists.
+```
+
+```
+Input:  n = 1999999999
+Output: -1
+Explanation: The next lexicographically greater rearrangement of the digits is
+             9199999999, which exceeds 2^31 - 1 = 2,147,483,647, so -1 is returned.
 ```
 
 <figure>

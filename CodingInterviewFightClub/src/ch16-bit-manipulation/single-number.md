@@ -5,16 +5,21 @@
 
 ## The Problem
 
-Given a non-empty array of integers `nums` where every element appears **twice** except for one element that appears once, return that single element.
+Given a non-empty integer array `nums` of length $n$ in which every element appears **exactly twice** except for **one** element that appears **exactly once**, return that single element.
 
-- Constraints: $1 \le n \le 3 \times 10^4$; linear time and **constant auxiliary space** required.
+- Constraints: $1 \le n \le 3 \times 10^4$; $-3 \times 10^4 \le \text{nums}[i] \le 3 \times 10^4$; linear $O(n)$ time and **constant $O(1)$ auxiliary space** are required.
 
 ## Examples
 
-```
-Input:  nums = [2,2,1]         -> Output: 1
-Input:  nums = [4,1,2,1,2]     -> Output: 4
-```
+**Example 1:**
+- `Input:` `nums = [2, 2, 1]`
+- `Output:` `1`
+- `Explanation:` The value `2` appears twice and cancels itself under XOR (`2 ^ 2 = 0`), while `1` appears once. Folding the array with XOR yields `2 ^ 2 ^ 1 = 0 ^ 1 = 1`.
+
+**Example 2:**
+- `Input:` `nums = [4, 1, 2, 1, 2]`
+- `Output:` `4`
+- `Explanation:` The values `1` and `2` each appear twice, whereas `4` appears once. By commutativity and associativity of XOR, `4 ^ 1 ^ 2 ^ 1 ^ 2 = 4 ^ (1 ^ 1) ^ (2 ^ 2) = 4 ^ 0 ^ 0 = 4`.
 
 <figure>
 <img src="../figures/ch16_single_number.svg" alt="Single Number diagram"/>

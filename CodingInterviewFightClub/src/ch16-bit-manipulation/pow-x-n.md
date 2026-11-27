@@ -5,17 +5,26 @@
 
 ## The Problem
 
-Implement `pow(x, n)` to compute $x^n$ in **$O(\log |n|)$ time**, handling negative exponents and 32-bit signed integer boundary cases (including `n = Int.MIN_VALUE`, where `-n` overflows a 32-bit signed integer).
+Implement `pow(x, n)` to compute $x^n$ (the base `x` raised to the integer power `n`) in **$O(\log |n|)$ time**. By definition, $x^0 = 1.0$, and for negative exponents $n < 0$, $x^n = (1 / x)^{|n|}$. The implementation must handle all 32-bit signed integer boundary cases, including `n = -2147483648` (`Int.MIN_VALUE`), where negating `n` directly overflows a 32-bit signed integer.
 
-- Constraints: $-2^{31} \le n \le 2^{31}-1$; $x$ is a 64-bit floating-point number.
+- Constraints: $-100.0 < x < 100.0$; $-2^{31} \le n \le 2^{31} - 1$; either $x \ne 0$ or $n > 0$; $-10^4 \le x^n \le 10^4$.
 
 ## Examples
 
-```
-Input:  x = 2.0, n = 10   -> Output: 1024.0
-Input:  x = 2.1, n = 3    -> Output: 9.26100
-Input:  x = 2.0, n = -2   -> Output: 0.25
-```
+**Example 1:**
+- `Input:` `x = 2.0, n = 10`
+- `Output:` `1024.0`
+- `Explanation:` Writing the exponent `10` in binary as `1010_2 = 8 + 2` decomposes the product into $2^{10} = 2^8 \times 2^2 = 256.0 \times 4.0 = 1024.0$.
+
+**Example 2:**
+- `Input:` `x = 2.1, n = 3`
+- `Output:` `9.26100`
+- `Explanation:` Because $3 = 11_2 = 2 + 1$, raising `2.1` to the third power evaluates $2.1^2 \times 2.1^1 = 4.41 \times 2.1 = 9.261$.
+
+**Example 3:**
+- `Input:` `x = 2.0, n = -2`
+- `Output:` `0.25`
+- `Explanation:` A negative exponent inverts the base and negates the exponent: $2.0^{-2} = (1 / 2.0)^2 = 0.5^2 = 0.25$.
 
 <figure>
 <img src="../figures/ch16_pow_x_n.svg" alt="Pow(x, n) diagram"/>
@@ -34,7 +43,7 @@ Multiplying `result` by `x` in a linear loop $|n|$ times requires $\Theta(|n|)$ 
 For a non-negative integer exponent $n$, let $m = \lfloor \log_2 n \rfloor$ be the index of its highest set bit and let $b_k \in \{0, 1\}$ denote bit $k$ of $n$ so that $n = \sum_{k=0}^{m} b_k 2^k$. This binary expansion decomposes $x^n$ into a product of at most $m + 1$ repeated squares of $x$:
 
 $$
-x^n \;=\; \prod_{k : b_k = 1} x^{2^k}, \qquad x^n = \begin{cases} (x^{n/2})^2 & n \text{ even} \\ x \cdot (x^{n/2})^2 & n \text{ odd} \end{cases}
+x^n \;=\; \prod_{k : b_k = 1} x^{2^k}, \qquad x^n = \begin{cases} (x^{n/2})^2 & n \text{ even} \\\\ x \cdot (x^{n/2})^2 & n \text{ odd} \end{cases}
 $$
 
 In the iterative loop, this decomposition means each iteration inspects the lowest remaining bit of `exp` (multiplying `result` by `base` when `exp` is odd), then squares `base` to $x^{2^{k+1}}$ and halves `exp` to expose bit $k + 1$, preserving the loop invariant $\text{result} \cdot \text{base}^{\text{exp}} = x^{|n|}$ until `exp` reaches 0 and `result` equals $x^{|n|}$.

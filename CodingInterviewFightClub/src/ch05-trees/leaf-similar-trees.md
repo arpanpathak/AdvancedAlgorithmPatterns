@@ -5,15 +5,28 @@
 
 ## The Problem
 
-Given the roots of two binary trees `root1` and `root2`, determine whether their **leaf-value sequences** (ordered from left to right) are identical.
+Given the roots of two binary trees `root1` and `root2`, return `true` if and only if the two trees are **leaf-similar**. A node is a *leaf* if both its left and right children are `null`. The *leaf-value sequence* of a tree is the ordered list of all leaf values read from left to right regardless of depth; two trees are leaf-similar when their leaf-value sequences are identical.
 
-- Constraints: $1 \le n \le 200$.
+- Constraints: $1 \le n_1, n_2 \le 200$, where $n_1$ and $n_2$ are the node counts of the two trees; $0 \le \text{node.val} \le 200$.
 
 ## Examples
 
 ```
-Input:  root1 = [3,5,1,6,2,9,8,null,null,7,4], root2 = [3,5,1,6,7,4,2,null,null,null,null,null,null,9,8]
-Output: true   (both leaf sequences are [6,7,4,9,8])
+Example 1:
+Input:  root1 = [3, 5, 1, 6, 2, 9, 8, null, null, 7, 4],
+        root2 = [3, 5, 1, 6, 7, 4, 2, null, null, null, null, null, null, 9, 8]
+Output: true
+Explanation:
+- In root1, the leaves from left to right are 6, 7, 4, 9, 8.
+- In root2, the leaves from left to right are also 6, 7, 4, 9, 8, even though their depths differ.
+- Because [6, 7, 4, 9, 8] == [6, 7, 4, 9, 8], return true.
+
+Example 2:
+Input:  root1 = [1, 2, 3], root2 = [1, 3, 2]
+Output: false
+Explanation:
+- root1 has leaf-value sequence [2, 3], while root2 has leaf-value sequence [3, 2].
+- Order matters, so [2, 3] != [3, 2] and the result is false.
 ```
 
 <figure>

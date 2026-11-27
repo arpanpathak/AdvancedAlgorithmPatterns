@@ -5,17 +5,35 @@
 
 ## The Problem
 
-Design a stream data structure supporting two operations: `add(num)` appends an integer to the back of the stream, and `getProduct(k)` returns the product of the last `k` appended integers.
+Design a stream data structure `ProductOfNumbers` supporting two $O(1)$ operations:
 
-- Constraints: at most $4 \times 10^4$ operations; `k` never exceeds the number of elements added so far; the product of any contiguous suffix fits within a 32-bit signed integer.
+- `ProductOfNumbers()`: initializes an empty stream.
+- `add(num)`: appends the non-negative integer `num` to the back of the stream.
+- `getProduct(k)`: returns the product of the last `k` integers appended to the stream.
+
+- Constraints: $0 \le \text{num} \le 100$; $1 \le k \le 4 \times 10^4$; at most $4 \times 10^4$ calls to `add` and `getProduct`; `k` never exceeds the number of integers added so far; the product of any contiguous suffix fits within a 32-bit signed integer.
 
 ## Examples
 
-```
-["ProductOfNumbers","add","add","add","add","add","getProduct","getProduct","getProduct","add","getProduct"]
-[[],[3],[0],[2],[5],[4],[2],[3],[4],[8],[2]]
--> [null,null,null,null,null,null,20,40,0,null,32]
-```
+### Example 1 (Zero-Reset Followed by Non-Zero Suffix Queries)
+
+- **Input:**
+  ```
+  ["ProductOfNumbers", "add", "add", "add", "add", "add", "getProduct", "getProduct", "getProduct", "add", "getProduct"]
+  [[], [3], [0], [2], [5], [4], [2], [3], [4], [8], [2]]
+  ```
+- **Output:** `[null, null, null, null, null, null, 20, 40, 0, null, 32]`
+- **Explanation:** Starting with `prefix = [1]`, `add(3)` yields `[1, 3]`, and `add(0)` resets `prefix` to `[1]`. Appending `2, 5, 4` extends `prefix` to `[1, 2, 10, 40]` (`size = 4`, recording `3` non-zero numbers since the last zero). `getProduct(2)` computes `40 / prefix[4 - 2 - 1] = 40 / 2 = 20` (`5 * 4`). `getProduct(3)` computes `40 / prefix[0] = 40` (`2 * 5 * 4`). `getProduct(4)` sees `k = 4 >= size = 4`, meaning the suffix spans the zero, and returns `0`. Next, `add(8)` updates `prefix` to `[1, 2, 10, 40, 320]`, so `getProduct(2)` computes `320 / prefix[5 - 2 - 1] = 320 / 10 = 32` (`4 * 8`).
+
+### Example 2 (Consecutive Zeros and Trailing Zero Boundary)
+
+- **Input:**
+  ```
+  ["ProductOfNumbers", "add", "add", "getProduct", "add", "getProduct", "getProduct"]
+  [[], [7], [0], [1], [6], [1], [2]]
+  ```
+- **Output:** `[null, null, null, 0, null, 6, 0]`
+- **Explanation:** `add(7)` produces `prefix = [1, 7]`. `add(0)` resets `prefix` back to `[1]` (`size = 1`). Calling `getProduct(1)` finds `k = 1 >= size = 1` and returns `0` because the last element itself is `0`. Calling `add(6)` extends `prefix` to `[1, 6]` (`size = 2`), so `getProduct(1)` returns `6 / prefix[0] = 6`, whereas `getProduct(2)` sees `k = 2 >= size = 2` (crossing the zero) and returns `0`.
 
 <figure>
 <img src="../figures/ch18_product_of_last_k_numbers.svg" alt="Product Of Last K Numbers diagram"/>

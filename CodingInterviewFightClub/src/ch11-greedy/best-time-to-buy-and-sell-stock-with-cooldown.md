@@ -5,14 +5,28 @@
 
 ## The Problem
 
-Given an array `prices` of daily stock prices, compute the maximum profit achievable with unlimited non-overlapping transactions subject to a **one-day cooldown** after each sale before the next purchase.
+Given a 0-indexed integer array `prices` where `prices[i]` is the stock price on day `i`, compute the **maximum total profit** achievable with unlimited non-overlapping transactions subject to a mandatory **one-day cooldown** after each sale. Specifically, at most one share may be held at any time, and after selling a share on day `d`, no new share may be purchased on day `d + 1` (the earliest eligible next buy day is `d + 2`). If no profitable transaction exists, return `0`.
 
-- Constraints: $n \le 5000$.
+- Constraints: $1 \le n \le 5000$; $0 \le \text{prices}[i] \le 1000$.
 
 ## Examples
 
 ```
-Input:  prices = [1,2,3,0,2]   -> Output: 3   (buy 1, sell 2; cooldown; buy 0, sell 2)
+Example 1:
+Input:  prices = [1, 2, 3, 0, 2]
+Output: 3
+Explanation:
+  Buy on day 0 (price = 1) and sell on day 1 (price = 2): profit = 2 - 1 = 1.
+  Day 2 is a mandatory cooldown day (no purchase allowed).
+  Buy on day 3 (price = 0) and sell on day 4 (price = 2): profit = 2 - 0 = 2.
+  Total profit = 1 + 2 = 3. (Holding until day 2 to sell at 3 would earn 3 - 1 = 2,
+  but day 3 would become a cooldown day, preventing the purchase at 0.)
+
+Example 2:
+Input:  prices = [1]
+Output: 0
+Explanation:
+  Only one day is available, so no buy-then-sell pair can be completed. The maximum profit is 0.
 ```
 
 <figure>

@@ -10,8 +10,27 @@ Given an integer array `arr`, replace every element with its **dense 1-based ran
 ## Examples
 
 ```
-Input:  arr = [40,10,20,30]        -> Output: [4,1,2,3]
-Input:  arr = [100,100,100]        -> Output: [1,1,1]
+Example 1
+Input:  arr = [40, 10, 20, 30]
+Output: [4, 1, 2, 3]
+Explanation:
+  Sorted unique values are [10, 20, 30, 40], giving rank map
+  {10: 1, 20: 2, 30: 3, 40: 4}.
+  Replacing each element in original order yields [4, 1, 2, 3].
+
+Example 2
+Input:  arr = [100, 100, 100]
+Output: [1, 1, 1]
+Explanation:
+  There is only one distinct value (100), so it receives rank 1.
+  Every occurrence is replaced with 1, producing [1, 1, 1].
+
+Example 3
+Input:  arr = [40, 10, 20, 20, 30]
+Output: [4, 1, 2, 2, 3]
+Explanation:
+  Sorted unique values are [10, 20, 30, 40], so 20 receives rank 2 at both
+  indices and 30 still receives rank 3 (dense ranking with no skipped rank).
 ```
 
 <figure>

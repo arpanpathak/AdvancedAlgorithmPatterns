@@ -12,8 +12,18 @@ Given an integer array `nums`, determine whether it was originally sorted in non
 ## Examples
 
 ```
-Input:  nums = [3,4,5,1,2]   -> Output: true
-Input:  nums = [2,1,3,4]     -> Output: false
+Example 1
+Input:  nums = [3, 4, 5, 1, 2]
+Output: true
+Explanation: Starting from the sorted array [1, 2, 3, 4, 5], rotating right by
+  3 positions produces [3, 4, 5, 1, 2]. Checking circularly adjacent pairs shows
+  one descent (5 > 1), which matches a valid rotation.
+
+Example 2
+Input:  nums = [2, 1, 3, 4]
+Output: false
+Explanation: Circularly adjacent pairs contain two descents: 2 > 1 (index 0 to 1)
+  and 4 > 2 (wrapping from index 3 to 0). No rotation of [1, 2, 3, 4] yields [2, 1, 3, 4].
 ```
 
 <figure>

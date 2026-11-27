@@ -12,10 +12,21 @@ Given `n` items, each with an integer `weight` and `value`, and a knapsack of in
 ## Examples
 
 ```
-items = [(w=10, v=60), (w=20, v=100), (w=30, v=120)], capacity = 50
+Example 1
+Input:  items = [(w=10, v=60), (w=20, v=100), (w=30, v=120)], capacity = 50
 Output: 220
-Explanation: take items 2 and 3: weight 20+30=50, value 100+120=220.
-             Taking item 1+3 gives 60+120=180 (weight 40, worse); 1+2 gives 160. 220 wins.
+Explanation:
+  Taking items 2 and 3 uses weight 20 + 30 = 50 <= 50 and achieves value
+  100 + 120 = 220. Taking items 1 and 3 gives 60 + 120 = 180 (weight 40),
+  and taking items 1 and 2 gives 60 + 100 = 160 (weight 30), so 220 is optimal.
+
+Example 2
+Input:  items = [(w=4, v=10), (w=3, v=7), (w=2, v=5)], capacity = 5
+Output: 12
+Explanation:
+  Taking items 2 and 3 uses weight 3 + 2 = 5 <= 5 for total value 7 + 5 = 12.
+  Taking item 1 alone yields value 10 with remaining capacity 1, which cannot
+  fit any other item, so 12 is optimal.
 ```
 
 <figure>
@@ -39,7 +50,7 @@ When items are processed sequentially, decisions made on the first $i$ items aff
 Let $n$ be the total number of items, $W$ be the total knapsack capacity, and $(w_i, v_i)$ be the weight and value of the $i$-th item ($1 \le i \le n$). For any item prefix count $i$ ($0 \le i \le n$) and capacity budget $c$ ($0 \le c \le W$), define $dp[i][c]$ as the maximum value achievable using the **first `i` items** with **capacity at most `c`**. At item `i`, there are two mutually exclusive choices: skip item `i` or take item `i`:
 
 $$
-dp[i][c] = \max\!\big(\underbrace{dp[i-1][c]}_{\text{skip } i}, \underbrace{dp[i-1][c - w_i] + v_i}_{\text{take } i \text{ (if } w_i \le c\text{)}}\big)
+dp[i][c] = \max\!\big(\underset{\text{skip } i}{\underbrace{dp[i-1][c]}}, \underset{\text{take } i \text{ (if } w_i \le c\text{)}}{\underbrace{dp[i-1][c - w_i] + v_i}}\big)
 $$
 
 When computing cell `(i, c)` of the table, the algorithm reads two finalized entries from row `i - 1` (the cell directly above at column `c` for skipping, and the cell shifted left by $w_i$ at column `c - w_i` for taking) and writes the larger value into `dp[i][c]`.

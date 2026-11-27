@@ -5,14 +5,27 @@
 
 ## The Problem
 
-Given an integer `n`, generate and return all structurally unique binary search trees (BSTs) that store the values `1` through `n`.
+Given an integer `n`, generate and return a list of the roots of all structurally unique **Binary Search Trees (BSTs)** that store the distinct integer values `1` through `n`. In every BST, all keys in a node's left subtree are strictly less than the node's key, and all keys in its right subtree are strictly greater. The trees may be returned in any order.
 
-- Constraints: $1 \le n \le 8$ (bounded by Catalan growth).
+- Constraints: $1 \le n \le 8$ (bounded by Catalan growth, $C_8 = 1430$).
 
 ## Examples
 
 ```
-Input:  n = 3   -> Output: 5 structurally unique BSTs
+Example 1:
+Input:  n = 3
+Output: [[1, null, 2, null, 3], [1, null, 3, 2], [2, 1, 3], [3, 1, null, null, 2], [3, 2, null, 1]]
+Explanation:
+- Root 1 (left = empty, right = {2, 3}): produces 1 * 2 = 2 trees: 1 -> R:2 -> R:3 and 1 -> R:3 -> L:2.
+- Root 2 (left = {1}, right = {3}): produces 1 * 1 = 1 balanced tree: 2 with L:1 and R:3.
+- Root 3 (left = {1, 2}, right = empty): produces 2 * 1 = 2 trees: 3 -> L:1 -> R:2 and 3 -> L:2 -> L:1.
+- Total = 2 + 1 + 2 = 5 structurally unique BSTs.
+
+Example 2:
+Input:  n = 1
+Output: [[1]]
+Explanation:
+- With a single key 1, there is only one possible BST consisting of root node 1 with no children.
 ```
 
 <figure>

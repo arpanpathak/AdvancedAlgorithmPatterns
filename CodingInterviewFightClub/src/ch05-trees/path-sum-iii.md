@@ -12,8 +12,22 @@ Given the root of a binary tree and an integer `targetSum`, return the number of
 ## Examples
 
 ```
-Input:  root = [10,5,-3,3,2,null,11,3,-2,null,1], targetSum = 8
-Output: 3   (paths: 5 -> 3, 5 -> 2 -> 1, and -3 -> 11)
+Example 1:
+Input:  root = [10, 5, -3, 3, 2, null, 11, 3, -2, null, 1], targetSum = 8
+Output: 3
+Explanation:
+- Three downward paths sum to 8:
+  1. 5 -> 3          (5 + 3 = 8)
+  2. 5 -> 2 -> 1     (5 + 2 + 1 = 8)
+  3. -3 -> 11        (-3 + 11 = 8)
+- No other downward path sums to 8, so the count is 3.
+
+Example 2:
+Input:  root = [1, -2, -3], targetSum = -1
+Output: 1
+Explanation:
+- All downward paths and their sums: [1] = 1, [1, -2] = -1, [-2] = -2, [1, -3] = -2, [-3] = -3.
+- Only the path 1 -> -2 sums to -1, giving 1.
 ```
 
 <figure>

@@ -5,14 +5,27 @@
 
 ## The Problem
 
-Given an integer array `nums`, return the sum of $\max(b) - \min(b)$ over every contiguous subarray $b$ of `nums`.
+Given an integer array `nums` of length $n$, define the **range** of a contiguous subarray $b = \text{nums}[l..r]$ ($0 \le l \le r < n$) as $\max(b) - \min(b)$, the difference between its largest and smallest elements. Return the sum of ranges over all non-empty contiguous subarrays of `nums` as a 64-bit integer.
 
-- Constraints: $1 \le n \le 1000$.
+- Constraints: $1 \le n \le 1000$; $-10^9 \le \text{nums}[i] \le 10^9$.
 
 ## Examples
 
 ```
-Input:  nums = [1, 2, 3]   -> Output: 4   ([1,2]=1, [2,3]=1, [1,2,3]=2)
+Input:  nums = [1, 2, 3]
+Output: 4
+Explanation: All 6 contiguous subarrays and their ranges (max - min) are:
+  Length 1: [1] -> 0, [2] -> 0, [3] -> 0
+  Length 2: [1,2] -> 2 - 1 = 1, [2,3] -> 3 - 2 = 1
+  Length 3: [1,2,3] -> 3 - 1 = 2
+  Total = 0 + 0 + 0 + 1 + 1 + 2 = 4.
+
+Input:  nums = [1, 3, 3]
+Output: 4
+Explanation: The 6 contiguous subarrays and their ranges are:
+  [1] -> 0, [3] -> 0, [3] -> 0, [1,3] -> 3 - 1 = 2, [3,3] -> 3 - 3 = 0,
+  [1,3,3] -> 3 - 1 = 2.
+  Total = 0 + 0 + 0 + 2 + 0 + 2 = 4.
 ```
 
 <figure>

@@ -5,17 +5,34 @@
 
 ## The Problem
 
-The `book(start, end)` operation determines whether a half-open interval $[start, end)$ can be added to a calendar without creating a **triple-booking**. Up to two intervals may overlap at any point in time, whereas any booking that would cause three intervals to intersect at a common point must be rejected.
+Design a calendar `MyCalendarTwo` that permits double-bookings while forbidding triple-bookings:
+
+- `MyCalendarTwo()`: initializes an empty calendar.
+- `book(start, end)`: attempts to add the half-open interval $[start, end)$ to the calendar. Returns `true` and commits the interval if adding it does not cause any integer timestamp to be covered by **three or more** booked intervals; otherwise returns `false` and leaves the calendar state unchanged.
 
 - Constraints: at most $1000$ calls to `book`; timestamps satisfy $0 \le start < end \le 10^9$.
 
 ## Examples
 
-```
-["MyCalendarTwo","book","book","book","book","book","book"]
-[[],[10,20],[50,60],[10,40],[5,15],[5,10],[25,55]]
--> [null,true,true,true,false,true,true]
-```
+### Example 1 (Double-Booking Allowed, Triple-Booking Rejected, Touching Boundaries Allowed)
+
+- **Input:**
+  ```
+  ["MyCalendarTwo", "book", "book", "book", "book", "book", "book"]
+  [[], [10, 20], [50, 60], [10, 40], [5, 15], [5, 10], [25, 55]]
+  ```
+- **Output:** `[null, true, true, true, false, true, true]`
+- **Explanation:** `book(10, 20)` and `book(50, 60)` encounter peak overlap `0` and are added, giving overlap count `1` on `[10, 20)` and `[50, 60)`. `book(10, 40)` sees peak overlap `1` on `[10, 39]`, so it succeeds and raises `[10, 20)` to count `2` while setting `[20, 40)` to `1`. `book(5, 15)` queries `[5, 14]` and finds peak overlap `2` on `[10, 14]`, so it returns `false` without mutating state. `book(5, 10)` touches `[10, 20)` at exclusive endpoint `10` (peak `0` on `[5, 9]`), returning `true`. Finally, `book(25, 55)` sees peak `1` across `[25, 54]` (doubling `[25, 40)` and `[50, 55)` without tripling any point), returning `true`.
+
+### Example 2 (Identical Intervals Succeed Twice and Fail on Third Attempt)
+
+- **Input:**
+  ```
+  ["MyCalendarTwo", "book", "book", "book", "book"]
+  [[], [20, 30], [20, 30], [20, 30], [30, 40]]
+  ```
+- **Output:** `[null, true, true, false, true]`
+- **Explanation:** The first `book(20, 30)` sees peak `0` on `[20, 29]` and raises that range to `1`, returning `true`. The second `book(20, 30)` sees peak `1` and raises `[20, 29]` to `2`, returning `true`. The third `book(20, 30)` sees peak `2`, so adding it would create a triple-booking and it returns `false`. The adjacent interval `book(30, 40)` queries `[30, 39]`, sees peak `0`, and returns `true`.
 
 <figure>
 <img src="../figures/ch18_my_calendar_ii.svg" alt="My Calendar II diagram"/>

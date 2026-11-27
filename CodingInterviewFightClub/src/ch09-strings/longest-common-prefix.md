@@ -5,16 +5,27 @@
 
 ## The Problem
 
-Given an array of strings, return the **longest common prefix** shared by all strings in the array, or `""` if no common prefix exists.
+Given an array of strings `strs`, return the **longest common prefix** shared by every string in `strs` (that is, the longest contiguous substring starting at index `0` that appears at the start of every `strs[i]`). If no non-empty common prefix exists (including when any string in `strs` is empty), return the empty string `""`.
 
-- Constraints: $1 \le n \le 200$; $0 \le L \le 200$; lowercase letters.
+- Constraints: $1 \le n \le 200$; $0 \le L \le 200$; lowercase English letters only.
 
 ## Examples
 
 ```
-Input:  strs = ["flower","flow","flight"]   -> Output: "fl"
-Input:  strs = ["dog","racecar","car"]      -> Output: ""   (no common first letter)
-Input:  strs = ["", "a"]                    -> Output: ""   (empty string short-circuits)
+Input:  strs = ["flower", "flow", "flight"]
+Output: "fl"
+Explanation: Comparing character by character from index 0:
+             - Index 0: 'f' matches across all three strings.
+             - Index 1: 'l' matches across all three strings.
+             - Index 2: 'o' ("flower", "flow") != 'i' ("flight"), so comparison stops.
+             The longest common prefix is "fl".
+```
+
+```
+Input:  strs = ["dog", "racecar", "car"]
+Output: ""
+Explanation: At index 0, the strings begin with 'd', 'r', and 'c', which do not match.
+             No common prefix exists, so return "".
 ```
 
 <figure>

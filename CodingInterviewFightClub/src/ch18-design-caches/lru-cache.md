@@ -5,15 +5,35 @@
 
 ## The Problem
 
-Design a cache supporting `get(key)` and `put(key, value)` in $O(1)$ time each. When the number of stored entries exceeds the cache capacity, evict the **least recently used** key before inserting the new entry.
+Design a fixed-capacity Least Recently Used (LRU) cache supporting the following operations in $O(1)$ average time each:
 
-- Constraints: capacity up to $3 \times 10^3$; up to $3 \times 10^5$ operations.
+- `LRUCache(capacity)`: initializes the cache with a positive integer capacity `capacity`.
+- `get(key)`: returns the integer value associated with `key` if present in the cache and marks `key` as the most recently used entry; otherwise returns `-1`.
+- `put(key, value)`: updates the value of `key` and marks it as most recently used if `key` already exists; otherwise inserts `(key, value)` as the most recently used entry. If the insertion causes the number of stored keys to exceed `capacity`, evicts the **least recently used** key before completing the operation.
+
+- Constraints: $1 \le \text{capacity} \le 3 \times 10^3$; $0 \le \text{key} \le 10^4$; $0 \le \text{value} \le 10^5$; at most $3 \times 10^5$ calls to `get` and `put`.
 
 ## Examples
 
-```
-LRUCache(2);  put(1,1); put(2,2); get(1) -> 1;  put(3,3) evicts 2;  get(2) -> -1
-```
+### Example 1 (Eviction After `get` Promotion)
+
+- **Input:**
+  ```
+  ["LRUCache", "put", "put", "get", "put", "get", "put", "get", "get", "get"]
+  [[2], [1, 1], [2, 2], [1], [3, 3], [2], [4, 4], [1], [3], [4]]
+  ```
+- **Output:** `[null, null, null, 1, null, -1, null, -1, 3, 4]`
+- **Explanation:** Initializing `LRUCache(2)` creates an empty cache of capacity `2`. Calling `put(1, 1)` and `put(2, 2)` yields recency order (MRU to LRU) `[2:2, 1:1]`. Calling `get(1)` returns `1` and promotes key `1` to MRU, giving `[1:1, 2:2]`. Calling `put(3, 3)` exceeds capacity `2`, so the LRU key `2` is evicted and the cache holds `[3:3, 1:1]`; consequently `get(2)` returns `-1`. Next, `put(4, 4)` evicts the new LRU key `1`, leaving `[4:4, 3:3]`. Thus `get(1)` returns `-1`, `get(3)` returns `3` (promoting `3`), and `get(4)` returns `4`.
+
+### Example 2 (In-Place Update Refreshes Recency Without Eviction)
+
+- **Input:**
+  ```
+  ["LRUCache", "put", "put", "put", "put", "get", "get"]
+  [[2], [1, 10], [2, 20], [1, 15], [3, 30], [1], [2]]
+  ```
+- **Output:** `[null, null, null, null, null, 15, -1]`
+- **Explanation:** `put(1, 10)` and `put(2, 20)` fill the cache with MRU-to-LRU order `[2:20, 1:10]`. Calling `put(1, 15)` overwrites key `1` in place without increasing cache size and promotes key `1` ahead of key `2`, giving `[1:15, 2:20]`. Calling `put(3, 30)` then evicts key `2` (the LRU entry), leaving `[3:30, 1:15]`. Therefore `get(1)` returns `15` and `get(2)` returns `-1`.
 
 <figure>
 <img src="../figures/ch18_lru_cache.svg" alt="LRU Cache diagram"/>

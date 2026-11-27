@@ -5,16 +5,25 @@
 
 ## The Problem
 
-Given `buildings[i] = [left, right, height]`, return the **skyline**, defined as the sequence of `[x, height]` key points marking every horizontal coordinate at which the outer silhouette changes elevation.
+Given an array `buildings` where `buildings[i] = [left_i, right_i, height_i]` describes an axis-aligned rectangular building spanning horizontally from `left_i` to `right_i` with elevation `height_i` above ground level `0` (sorted in non-decreasing order of `left_i`), return the **skyline** formed by these buildings collectively. The skyline is represented as a list of `[x, y]` key points sorted by ascending `x`, where each key point is the left endpoint of a horizontal segment of height `y`. No two consecutive key points may share the same `y`-coordinate (adjacent segments of equal height must be merged into a single horizontal line), and the final key point terminates the rightmost building at ground level `[maxRight, 0]`.
 
-- Constraints: $1 \le n \le 10^4$; coordinates fit in `Int`.
+- Constraints: $1 \le n \le 10^4$; $0 \le \text{left}_i < \text{right}_i \le 2^{31} - 1$; $1 \le \text{height}_i \le 2^{31} - 1$.
 
 ## Examples
 
+**Example 1:**
 ```
-Input:  buildings = [[2,9,10],[3,7,15],[5,12,12],[15,20,10],[19,24,8]]
-Output: [[2,10],[3,15],[7,12],[12,0],[15,10],[20,8],[24,0]]
+Input:  buildings = [[2, 9, 10], [3, 7, 15], [5, 12, 12], [15, 20, 10], [19, 24, 8]]
+Output: [[2, 10], [3, 15], [7, 12], [12, 0], [15, 10], [20, 8], [24, 0]]
 ```
+**Explanation:** The first overlapping cluster spans `x` in `[2, 12]`: the outer contour rises from `0` to `10` at `x = 2` (`[2, 10]`), rises to `15` at `x = 3` (`[3, 15]`), drops to `12` when `[3, 7, 15]` ends at `x = 7` (`[7, 12]`; the end of `[2, 9, 10]` at `x = 9` is hidden beneath height `12`), and drops to ground `0` at `x = 12` (`[12, 0]`). The second cluster spans `[15, 24]`: the contour rises to `10` at `x = 15` (`[15, 10]`), drops to `8` when `[15, 20, 10]` ends at `x = 20` (`[20, 8]`), and returns to `0` at `x = 24` (`[24, 0]`).
+
+**Example 2:**
+```
+Input:  buildings = [[0, 2, 3], [2, 5, 3]]
+Output: [[0, 3], [5, 0]]
+```
+**Explanation:** The two buildings touch at `x = 2` with identical height `3`. Because the silhouette never drops to `0` between them and consecutive key points cannot share the same elevation, neither `[2, 0]` nor `[2, 3]` is emitted; the merged skyline is `[[0, 3], [5, 0]]`.
 
 <figure>
 <img src="../figures/ch07_the_skyline_problem.svg" alt="The Skyline Problem diagram"/>

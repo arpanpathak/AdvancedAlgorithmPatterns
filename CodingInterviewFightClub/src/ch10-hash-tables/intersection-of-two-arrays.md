@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given two integer arrays `nums1` and `nums2`, return an array containing the **distinct** values present in both arrays.
+Given two integer arrays `nums1` of length $n$ and `nums2` of length $m$, return an array containing their **set intersection**: every integer that appears in both `nums1` and `nums2`, with each common value included **exactly once** (duplicates removed). The elements of the returned array may appear in any order. If the two arrays share no common elements, return an empty array `[]`.
 
-- Constraints: $0 \le n, m \le 1000$.
+- Constraints: $0 \le n, m \le 1000$; $0 \le \text{nums1}[i], \text{nums2}[j] \le 1000$.
 
 ## Examples
 
 ```
-Input:  nums1 = [1,2,2,1], nums2 = [2,2]     -> Output: [2]
-Input:  nums1 = [4,9,5], nums2 = [9,4,9,8,4] -> Output: [9,4]
+Example 1
+Input:  nums1 = [1, 2, 2, 1], nums2 = [2, 2]
+Output: [2]
+Explanation:
+  Distinct elements of nums1 are {1, 2}; distinct elements of nums2 are {2}.
+  Their intersection is {1, 2} intersect {2} = {2}, returned once as [2].
+
+Example 2
+Input:  nums1 = [4, 9, 5], nums2 = [9, 4, 9, 8, 4]
+Output: [9, 4]
+Explanation:
+  Distinct elements of nums1 are {4, 5, 9}; distinct elements of nums2 are {4, 8, 9}.
+  The common elements are 4 and 9 (either [9, 4] or [4, 9] is valid).
 ```
 
 <figure>

@@ -15,10 +15,26 @@ Given an input string `s` and a pattern `p`, determine whether `p` matches the e
 ## Examples
 
 ```
-Input:  s = "aa", p = "a"      -> Output: false
-Input:  s = "aa", p = "a*"     -> Output: true
-Input:  s = "ab", p = ".*"     -> Output: true
-Input:  s = "aab", p = "c*a*b" -> Output: true
+Example 1
+Input:  s = "aa", p = "a"
+Output: false
+Explanation:
+  Pattern "a" matches a single 'a', leaving the second 'a' of "aa" unmatched
+  under full-string matching.
+
+Example 2
+Input:  s = "aa", p = "a*"
+Output: true
+Explanation:
+  The token "a*" matches zero or more 'a' characters; repeating 'a' twice
+  matches the entire string "aa".
+
+Example 3
+Input:  s = "aab", p = "c*a*b"
+Output: true
+Explanation:
+  Matching "c*" to zero 'c's, "a*" to "aa", and "b" to 'b' matches the entire
+  string "aab".
 ```
 
 <figure>
@@ -83,7 +99,7 @@ fun dfs(s: String, p: String, i: Int, j: Int): Boolean {
 
 ## Approach 1: Unmemoized Backtracking (Exponential)
 
-Exploring all zero-versus-consume splits without memoization evaluates overlapping `(i, j)` suffixes repeatedly. On adversarial inputs such as $s = \text{"aaa...a"}$ and $p = \text{"a*a*...b"}$, the recursion tree grows exponentially in $|s| + |p|$.
+Exploring all zero-versus-consume splits without memoization evaluates overlapping `(i, j)` suffixes repeatedly. On adversarial inputs such as $s = \text{"aaa...a"}$ and $p = \text{"a\ast a\ast ...b"}$, the recursion tree grows exponentially in $|s| + |p|$.
 
 ## Approach 2: Memoized Top-Down Dynamic Programming (Optimal)
 

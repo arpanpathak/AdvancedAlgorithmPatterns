@@ -12,7 +12,18 @@ Given $k$ sorted integer arrays, select two integers $a$ and $b$ from two **diff
 ## Examples
 
 ```
-Input:  arrays = [[1,2,3],[4,5],[1,2,3]]   -> Output: 4
+Example 1
+Input:  arrays = [[1, 2, 3], [4, 5], [1, 2, 3]]
+Output: 4
+Explanation: Selecting 1 from array 0 (or array 2) and 5 from array 1 gives
+  |5 - 1| = 4. Choosing 1 and 3 from different arrays yields only |3 - 1| = 2.
+
+Example 2
+Input:  arrays = [[1, 4], [0, 5]]
+Output: 4
+Explanation: The global minimum 0 and global maximum 5 both belong to array 1,
+  so they cannot be paired. Valid cross-array endpoint pairs give |5 - 1| = 4
+  and |4 - 0| = 4, making 4 the maximum achievable distance.
 ```
 
 <figure>

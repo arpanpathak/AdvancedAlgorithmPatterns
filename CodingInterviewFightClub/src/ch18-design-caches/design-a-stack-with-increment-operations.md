@@ -5,16 +5,44 @@
 
 ## The Problem
 
-Design a bounded stack of capacity `maxSize` supporting three operations: `push(x)` (which ignores the insertion when the stack is full), `pop()` (which returns the top element or `-1` when empty), and `increment(k, val)` (which adds `val` to the **bottom `k`** elements of the stack, or to all elements if fewer than `k` are present). All three operations must execute in $O(1)$ time.
+Design a bounded LIFO stack initialized with `CustomStack(maxSize)` that supports three operations, each in $O(1)$ time:
 
-- Constraints: up to $10^5$ operations; `maxSize` $\le 10^5$.
+- `push(x)`: adds integer `x` to the top of the stack if the current size is strictly less than `maxSize`; otherwise ignores the call.
+- `pop()`: removes and returns the top element of the stack, or returns `-1` if the stack is empty.
+- `increment(k, val)`: adds `val` to the **bottom `k`** elements of the stack. If the stack contains fewer than `k` elements, every element currently in the stack is incremented by `val`.
+
+- Constraints: $1 \le \text{maxSize} \le 10^5$; up to $10^5$ total calls across all operations; $1 \le k \le 10^5$; $0 \le x, \text{val} \le 10^4$.
 
 ## Examples
 
-```
-CustomStack(3);  push(1); push(2); pop() -> 2;  push(2); push(3); push(4) (ignored, full);
-increment(5,100); increment(2,100); pop() -> 103;  pop() -> 202;  pop() -> 201;  pop() -> -1
-```
+### Example 1
+
+- **Input:**
+  ```
+  ["CustomStack", "push", "push", "pop", "push", "push", "push", "increment", "increment", "pop", "pop", "pop", "pop"]
+  [[3], [1], [2], [], [2], [3], [4], [5, 100], [2, 100], [], [], [], []]
+  ```
+- **Output:** `[null, null, null, 2, null, null, null, null, null, 103, 202, 201, -1]`
+- **Explanation:** Tracing the stack from bottom to top:
+  1. `push(1)`, `push(2)` -> `[1, 2]`; `pop()` removes and returns `2` -> `[1]`.
+  2. `push(2)`, `push(3)` -> `[1, 2, 3]`; `push(4)` is ignored because the stack is already at capacity `3`.
+  3. `increment(5, 100)` adds `100` to all `min(5, 3) = 3` elements -> `[101, 102, 103]`.
+  4. `increment(2, 100)` adds `100` to the bottom `2` elements -> `[201, 202, 103]`.
+  5. Three `pop()` calls return `103`, `202`, and `201` in LIFO order; the fourth `pop()` sees an empty stack and returns `-1`.
+
+### Example 2 (Empty Increment and Selective Bottom Update)
+
+- **Input:**
+  ```
+  ["CustomStack", "increment", "pop", "push", "increment", "push", "increment", "pop", "pop"]
+  [[2], [3, 10], [], [5], [1, 7], [9], [1, 3], [], []]
+  ```
+- **Output:** `[null, null, -1, null, null, null, null, 9, 15]`
+- **Explanation:**
+  1. `increment(3, 10)` on an empty stack has no effect; `pop()` returns `-1`.
+  2. `push(5)` gives `[5]`, and `increment(1, 7)` updates the bottom element to `[12]`.
+  3. `push(9)` gives `[12, 9]`, and `increment(1, 3)` adds `3` to the bottom `1` element (`12 + 3 = 15`), leaving the top `9` unchanged -> `[15, 9]`.
+  4. The two `pop()` calls return `9` first, then `15`.
 
 <figure>
 <img src="../figures/ch18_design_a_stack_with_increment_operations.svg" alt="Design A Stack With Increment Operations diagram"/>

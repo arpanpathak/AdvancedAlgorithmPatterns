@@ -12,11 +12,16 @@ Given an integer array `nums`, move all `0` elements to the end of the array whi
 ## Examples
 
 ```
+Example 1
 Input:  nums = [0, 1, 0, 3, 12]
 Output: [1, 3, 12, 0, 0]
+Explanation: The non-zero elements in original relative order are 1, 3, and 12.
+  Compacting them to indices 0 through 2 places the two 0s at indices 3 and 4.
 
+Example 2
 Input:  nums = [0]
 Output: [0]
+Explanation: The array contains a single zero and no non-zero elements, so it remains [0].
 ```
 
 <figure>

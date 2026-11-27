@@ -5,18 +5,24 @@
 
 ## The Problem
 
-Given a list of directed flight `tickets` represented as `[from, to]` pairs, reconstruct a valid itinerary starting at `"JFK"` that traverses **every ticket exactly once**. When multiple valid itineraries exist, return the **lexicographically smallest** sequence of airport codes.
+Given a list of directed flight `tickets` represented as `[from, to]` pairs (where duplicate tickets between the same pair of airports may occur), reconstruct a valid itinerary starting at `"JFK"` that traverses **every ticket exactly once** (a directed Eulerian path). When multiple valid itineraries exist, return the **lexicographically smallest** sequence of airport codes compared left to right.
 
-- Constraints: the given tickets are guaranteed to form at least one valid Eulerian path starting from `"JFK"`.
+- Constraints: $1 \le \text{tickets.size} \le 300$; each airport code has 3 uppercase English letters; `from != to`; at least one valid Eulerian path starting from `"JFK"` is guaranteed to exist.
 
 ## Examples
 
 ```
 Input:  tickets = [["MUC","LHR"],["JFK","MUC"],["SFO","SJC"],["LHR","SFO"]]
 Output: ["JFK","MUC","LHR","SFO","SJC"]
+Explanation: Each airport has at most one outgoing ticket, forming a unique directed
+             chain JFK -> MUC -> LHR -> SFO -> SJC that consumes all 4 tickets once.
 
 Input:  tickets = [["JFK","SFO"],["JFK","ATL"],["SFO","ATL"],["ATL","JFK"],["ATL","SFO"]]
 Output: ["JFK","ATL","JFK","SFO","ATL","SFO"]
+Explanation: Two valid Eulerian paths use all 5 tickets:
+             ["JFK","ATL","JFK","SFO","ATL","SFO"] and
+             ["JFK","SFO","ATL","JFK","ATL","SFO"]. Comparing at index 1, "ATL" < "SFO",
+             so the first sequence is the lexicographically smallest itinerary.
 ```
 
 <figure>

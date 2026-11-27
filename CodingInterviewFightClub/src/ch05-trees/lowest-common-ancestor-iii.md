@@ -5,15 +5,28 @@
 
 ## The Problem
 
-Given two nodes `p` and `q` in a binary tree where every node maintains a `parent` pointer, return their lowest common ancestor (LCA). Both `p` and `q` are guaranteed to exist in the tree.
+Given references to two distinct nodes `p` and `q` in a binary tree where every node maintains a `parent` pointer (with `root.parent == null`), return their **lowest common ancestor (LCA)**. The LCA is the deepest node in the tree that has both `p` and `q` as descendants, where a node is allowed to be a descendant of itself. The `root` is not passed as an argument; both `p` and `q` are guaranteed to exist in the same tree.
 
-- Constraints: $2 \le n \le 10^4$.
+- Constraints: $2 \le n \le 10^4$, where $n$ is the number of nodes; all node values are unique; `p != q`.
 
 ## Examples
 
 ```
-Input:  a binary tree with parent pointers; target nodes p and q
-Output: the lowest common ancestor of p and q
+Example 1:
+Input:  root = [3, 5, 1, 6, 2, 0, 8, null, null, 7, 4], p = 5, q = 1
+Output: 3
+Explanation:
+- Ancestors of p = 5 climbing parent pointers: 5 -> 3.
+- Ancestors of q = 1 climbing parent pointers: 1 -> 3.
+- The deepest common node on both upward paths is 3.
+
+Example 2:
+Input:  root = [3, 5, 1, 6, 2, 0, 8, null, null, 7, 4], p = 5, q = 4
+Output: 5
+Explanation:
+- Ancestors of p = 5: 5 -> 3.
+- Ancestors of q = 4: 4 -> 2 -> 5 -> 3.
+- Node 5 is a descendant of itself and an ancestor of 4, so the LCA is 5.
 ```
 
 <figure>

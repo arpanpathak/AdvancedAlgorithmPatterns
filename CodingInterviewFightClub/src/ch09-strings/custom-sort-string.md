@@ -12,7 +12,19 @@ Given two strings `order` and `s`, where all characters in `order` are distinct 
 ## Examples
 
 ```
-Input:  order = "cba", s = "abcd"   -> Output: "cbad"
+Input:  order = "cba", s = "abcd"
+Output: "cbad"
+Explanation: The string order assigns ranks c -> 0, b -> 1, a -> 2.
+             In s = "abcd", the characters 'c', 'b', and 'a' must appear in the relative order "cba".
+             Character 'd' is absent from order and may appear anywhere; placing it at the end yields "cbad".
+```
+
+```
+Input:  order = "bcafg", s = "abcd"
+Output: "bcad"
+Explanation: Characters 'f' and 'g' in order do not appear in s and are skipped.
+             The remaining characters of s that appear in order are 'b', 'c', and 'a', ranked b -> 0, c -> 1, a -> 2.
+             Ordering them as "bca" and appending the unranked character 'd' produces "bcad".
 ```
 
 <figure>

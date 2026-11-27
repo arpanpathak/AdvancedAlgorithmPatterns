@@ -12,8 +12,19 @@ Given a binary tree where each node stores a non-negative integer value represen
 ## Examples
 
 ```
-Input:  root = [3,2,3,null,3,null,1]   -> Output: 7   (3 + 3 + 1)
-Input:  root = [3,4,5,1,3,null,1]      -> Output: 9   (4 + 5)
+Example 1:
+Input:  root = [3, 2, 3, null, 3, null, 1]
+Output: 7
+Explanation:
+- Robbing root 3 forces skipping its children (2 and 3), allowing grandchildren 3 and 1 to be robbed: 3 + 3 + 1 = 7.
+- Skipping root 3 allows robbing at most max(2, 3) + max(3, 1) = 6, so the maximum is 7.
+
+Example 2:
+Input:  root = [3, 4, 5, 1, 3, null, 1]
+Output: 9
+Explanation:
+- Skipping root 3 allows robbing both children 4 and 5: 4 + 5 = 9.
+- Robbing root 3 instead yields 3 + 1 + 3 + 1 = 8 < 9, so the maximum is 9.
 ```
 
 <figure>

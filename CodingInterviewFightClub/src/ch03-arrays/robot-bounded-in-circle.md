@@ -12,9 +12,23 @@ A robot starts at the origin $(0, 0)$ on an infinite 2D plane facing north. Give
 ## Examples
 
 ```
-Input:  instructions = "GGLLGG"   -> Output: true   (returns to origin each cycle)
-Input:  instructions = "GG"       -> Output: false  (walks away)
-Input:  instructions = "GL"       -> Output: true   (square after 4 cycles)
+Example 1
+Input:  instructions = "GGLLGG"
+Output: true
+Explanation: The robot walks from (0, 0) north to (0, 2), turns 180 degrees to face south,
+  and walks back to (0, 0). Returning to the origin after one cycle bounds the path within radius 2.
+
+Example 2
+Input:  instructions = "GG"
+Output: false
+Explanation: After one cycle the robot stands at (0, 2) still facing north.
+  Every repetition shifts its position by (0, +2), so it diverges to infinity.
+
+Example 3
+Input:  instructions = "GL"
+Output: true
+Explanation: One cycle ends at (0, 1) facing west. Repeating four times traces a unit square
+  (0, 0) -> (0, 1) -> (-1, 1) -> (-1, 0) -> (0, 0), returning to the origin facing north.
 ```
 
 <figure>

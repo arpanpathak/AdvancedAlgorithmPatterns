@@ -5,18 +5,33 @@
 
 ## The Problem
 
-Design a stack data structure that supports `push`, `pop`, `top`, and **`getMin`** in **$O(1)$** worst-case time per operation.
+Design a stack data structure `MinStack` that supports four operations in **$O(1)$** worst-case time each:
+- `push(val)`: push integer `val` onto the top of the stack.
+- `pop()`: remove the element on the top of the stack.
+- `top()`: return the element on the top of the stack without removing it.
+- `getMin()`: return the minimum element currently stored in the stack.
 
-- Constraints: up to $3 \times 10^4$ operations; $-2^{31} \le \text{val} \le 2^{31} - 1$.
+- Constraints: at most $3 \times 10^4$ total operations; $-2^{31} \le \text{val} \le 2^{31} - 1$; `pop`, `top`, and `getMin` are always called on a non-empty stack.
 
 ## Examples
 
 ```
-push(-2), push(0), push(-3)
-getMin() -> -3
-pop()               (pops -3)
-top()    -> 0
-getMin() -> -2
+Input:  operations = ["MinStack","push","push","push","getMin","pop","top","getMin"]
+        arguments  = [[], [-2], [0], [-3], [], [], [], []]
+Output: [null, null, null, null, -3, null, 0, -2]
+Explanation:
+  push(-2), push(0), push(-3) -> stack is [-2, 0, -3], minimum is -3.
+  getMin() returns -3.
+  pop() removes -3 -> stack is [-2, 0], minimum reverts to -2.
+  top() returns 0; getMin() returns -2.
+
+Input:  operations = ["MinStack","push","push","push","getMin","pop","getMin","pop","getMin"]
+        arguments  = [[], [5], [3], [3], [], [], [], [], []]
+Output: [null, null, null, null, 3, null, 3, null, 5]
+Explanation:
+  push(5), push(3), push(3) -> stack is [5, 3, 3], minimum is 3.
+  First pop() removes one copy of 3, so getMin() still returns 3.
+  Second pop() removes the remaining 3, so getMin() reverts to 5.
 ```
 
 <figure>

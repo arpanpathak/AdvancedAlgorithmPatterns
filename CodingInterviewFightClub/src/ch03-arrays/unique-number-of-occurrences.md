@@ -12,8 +12,17 @@ Given an integer array `arr`, determine whether the number of occurrences of eac
 ## Examples
 
 ```
-Input:  arr = [1,2,2,1,1,3]   -> Output: true  (3, 2, 1 all distinct)
-Input:  arr = [1,2]           -> Output: false (both once)
+Example 1
+Input:  arr = [1, 2, 2, 1, 1, 3]
+Output: true
+Explanation: Value frequencies are {1: 3, 2: 2, 3: 1}. Because the counts 3, 2, and 1
+  are all distinct, no two values share a frequency.
+
+Example 2
+Input:  arr = [1, 2]
+Output: false
+Explanation: Value frequencies are {1: 1, 2: 1}. Both 1 and 2 appear once, so the
+  occurrence counts are not unique.
 ```
 
 <figure>

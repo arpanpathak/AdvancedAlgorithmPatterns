@@ -15,9 +15,20 @@ Return the value of **any** valley element, or `null` / `-1` if the array is emp
 ## Examples
 
 ```
-Input:  nums = [5, 3, 1, 2, 4]      -> Output: 1   (the minimum, and a valley)
-Input:  nums = [5, 4, 3, 2, 1]      -> Output: 1   (monotone decreasing; last element is a valley: right neighbor = +∞)
-Input:  nums = [1, 2, 3, 4, 5]      -> Output: 1   (monotone increasing; first element is a valley: left neighbor = +∞)
+Example 1
+Input:  nums = [5, 3, 1, 2, 4]
+Output: 1
+Explanation: Value 1 at index 2 is strictly smaller than both immediate neighbors (nums[1] = 3 and nums[3] = 2), so 1 is returned as a valley element.
+
+Example 2
+Input:  nums = [5, 4, 3, 2, 1]
+Output: 1
+Explanation: The array is strictly decreasing. Treating the out-of-bounds right sentinel nums[5] as +infinity, nums[4] = 1 satisfies 2 > 1 < +infinity, making 1 a valley element.
+
+Example 3
+Input:  nums = [1, 2, 3, 4, 5]
+Output: 1
+Explanation: The array is strictly increasing. Treating the out-of-bounds left sentinel nums[-1] as +infinity, nums[0] = 1 satisfies +infinity > 1 < 2, making 1 a valley element.
 ```
 
 <figure>

@@ -12,8 +12,20 @@ Given an integer array `nums` where `nums[i]` represents the amount of money in 
 ## Examples
 
 ```
-Input:  nums = [2,7,9,3,1]   -> Output: 12   (rob houses 0, 2, 4)
-Input:  nums = [2,1,1,2]     -> Output: 4    (rob 0 and 3)
+Example 1
+Input:  nums = [2, 7, 9, 3, 1]
+Output: 12
+Explanation:
+  Robbing non-adjacent houses at indices 0, 2, and 4 collects 2 + 9 + 1 = 12.
+  Any valid subset containing house 1 (7) or house 3 (3) sums to at most 10,
+  so 12 is the maximum total.
+
+Example 2
+Input:  nums = [2, 1, 1, 2]
+Output: 4
+Explanation:
+  Robbing houses 0 and 3 skips two consecutive middle houses and yields
+  2 + 2 = 4, beating every strictly alternating choice (2 + 1 = 3).
 ```
 
 <figure>

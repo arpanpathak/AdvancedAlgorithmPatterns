@@ -5,14 +5,27 @@
 
 ## The Problem
 
-Given an integer `n`, return the number of structurally unique binary search trees (BSTs) that store the values `1` through `n`.
+Given an integer `n`, return the number of structurally unique **Binary Search Trees (BSTs)** that store the distinct integer values `1` through `n`. Two BSTs are structurally distinct if they differ in topology (shape) or in the placement of keys at any node position, while satisfying the BST invariant (left subtree keys strictly smaller, right subtree keys strictly larger).
 
-- Constraints: $1 \le n \le 19$.
+- Constraints: $1 \le n \le 19$ (the result fits in a 32-bit signed integer).
 
 ## Examples
 
 ```
-Input:  n = 3   -> Output: 5
+Example 1:
+Input:  n = 3
+Output: 5
+Explanation:
+- Root 1: 0 keys on left (1 way) and 2 keys {2, 3} on right (2 ways) -> 1 * 2 = 2 trees.
+- Root 2: 1 key {1} on left (1 way) and 1 key {3} on right (1 way) -> 1 * 1 = 1 tree.
+- Root 3: 2 keys {1, 2} on left (2 ways) and 0 keys on right (1 way) -> 2 * 1 = 2 trees.
+- Summing across all root choices gives 2 + 1 + 2 = 5 unique BSTs.
+
+Example 2:
+Input:  n = 1
+Output: 1
+Explanation:
+- A single key 1 can form only 1 BST (a single root node with empty left and right subtrees).
 ```
 
 <figure>

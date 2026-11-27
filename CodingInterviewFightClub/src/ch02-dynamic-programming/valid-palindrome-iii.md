@@ -5,15 +5,33 @@
 
 ## The Problem
 
-Given a string `s` of length $n$ and an integer `k`, determine whether `s` can be transformed into a palindrome by deleting **at most `k`** characters.
+Given a string `s` of length $n$ and a non-negative integer `k`, determine whether `s` is a **$k$-palindrome**: a string that can be transformed into a palindrome (reading identically forwards and backwards) by deleting **at most `k`** characters from any positions. Return `true` if such a deletion sequence exists, and `false` otherwise.
 
-- Constraints: $n \le 1000$.
+- Constraints: $1 \le n \le 1000$; $1 \le k \le n$; `s` consists of lowercase English letters.
 
 ## Examples
 
 ```
-Input:  s = "abcdeca", k = 2   -> Output: true
-Input:  s = "abbababa", k = 1  -> Output: true
+Example 1
+Input:  s = "abcdeca", k = 2
+Output: true
+Explanation:
+  Deleting 'b' (index 1) and 'e' (index 4) leaves "acdca", which is a
+  palindrome of length 5. Because 7 - 5 = 2 <= k, the answer is true.
+
+Example 2
+Input:  s = "abbababa", k = 1
+Output: true
+Explanation:
+  Deleting 'b' at index 1 leaves "abababa", which is a palindrome of length 7
+  (8 - 7 = 1 <= k).
+
+Example 3
+Input:  s = "abcda", k = 1
+Output: false
+Explanation:
+  The longest palindromic subsequence has length 3 (such as "aba"), so at
+  least 5 - 3 = 2 deletions are required, exceeding k = 1.
 ```
 
 <figure>
@@ -38,8 +56,8 @@ Let $i$ and $j$ denote the inclusive left and right endpoint indices of the subs
 
 $$
 \text{dp}[i][j] = \begin{cases}
-1 & \text{if } i = j, \\
-2 + \text{dp}[i + 1][j - 1] & \text{if } i < j \text{ and } s[i] = s[j], \\
+1 & \text{if } i = j, \\\\
+2 + \text{dp}[i + 1][j - 1] & \text{if } i < j \text{ and } s[i] = s[j], \\\\
 \max(\text{dp}[i + 1][j],\, \text{dp}[i][j - 1]) & \text{if } i < j \text{ and } s[i] \neq s[j].
 \end{cases}
 $$

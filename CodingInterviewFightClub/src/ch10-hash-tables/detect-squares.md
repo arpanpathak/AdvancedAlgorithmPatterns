@@ -15,9 +15,27 @@ Design a data structure on the 2-D integer plane supporting two operations:
 ## Examples
 
 ```
-["DetectSquares","add","add","add","count","count","add","count"]
-[[],[[3,10]],[[11,2]],[[3,2]],[[11,10]],[[14,8]],[[11,2]],[[11,10]]]
--> [null,null,null,null,1,0,null,2]
+Example 1
+Input:  ["DetectSquares", "add", "add", "add", "count", "count", "add", "count"]
+        [[], [[3,10]], [[11,2]], [[3,2]], [[11,10]], [[14,8]], [[11,2]], [[11,10]]]
+Output: [null, null, null, null, 1, 0, null, 2]
+Explanation:
+  add([3,10]), add([11,2]), add([3,2]) store three points with multiplicity 1 each.
+  count([11,10]) -> 1: diagonal partner (3,2) has |11-3| == |10-2| == 8, and both
+    remaining corners (11,2) and (3,10) exist with count 1, yielding 1 * 1 * 1 = 1 square.
+  count([14,8]) -> 0: no stored point forms an equal-side axis-aligned diagonal with (14,8).
+  add([11,2]) increases the multiplicity of (11,2) from 1 to 2.
+  count([11,10]) -> 2: (3,2) again pairs with (11,10), contributing 1 * 2 * 1 = 2 squares
+    because the two duplicate points at (11,2) are counted distinctly.
+
+Example 2
+Input:  ["DetectSquares", "add", "add", "add", "add", "count"]
+        [[], [[0,0]], [[0,2]], [[3,0]], [[3,2]], [[0,0]]]
+Output: [null, null, null, null, null, 0]
+Explanation:
+  The stored points form a 3 x 2 axis-aligned rectangle, not a square (|3-0| != |2-0|).
+  Querying count([0,0]) also ignores the stored point at (0,0) itself because
+  zero-area squares are disallowed, returning 0.
 ```
 
 <figure>

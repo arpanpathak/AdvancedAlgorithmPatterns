@@ -5,16 +5,21 @@
 
 ## The Problem
 
-Given the head of a non-empty singly linked list, return its middle node. If the list contains an even number of nodes and therefore has two middle nodes, return the second middle node.
+Given the head of a non-empty singly linked list of length $n$, return a reference to its middle node at 0-based index $\lfloor n / 2 \rfloor$. If $n$ is even and two central nodes exist (at indices $n / 2 - 1$ and $n / 2$), return the second middle node (index $n / 2$).
 
 - **Constraints:** $1 \le n \le 100$.
 
 ## Examples
 
-```
-Input:  head = [1,2,3,4,5]   -> Output: node 3
-Input:  head = [1,2,3,4,5,6] -> Output: node 4   (second of the two middles)
-```
+**Example 1:**
+- **Input:** `head = [1, 2, 3, 4, 5]`
+- **Output:** Node with value `3` (sublist `[3, 4, 5]`)
+- **Explanation:** The list has odd length $n = 5$ across 0-based indices `0` through `4`. The unique middle sits at index $\lfloor 5 / 2 \rfloor = 2$, which is node `3`.
+
+**Example 2:**
+- **Input:** `head = [1, 2, 3, 4, 5, 6]`
+- **Output:** Node with value `4` (sublist `[4, 5, 6]`)
+- **Explanation:** The list has even length $n = 6$, so the two central nodes sit at indices `2` (`3`) and `3` (`4`). By the tie-breaking rule, the algorithm returns the second central node at index $\lfloor 6 / 2 \rfloor = 3$, which is node `4`.
 
 <figure>
 <img src="../figures/ch04_middle_of_the_linked_list.svg" alt="Middle of the Linked List diagram"/>

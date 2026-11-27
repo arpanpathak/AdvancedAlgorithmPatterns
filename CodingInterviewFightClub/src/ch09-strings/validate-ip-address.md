@@ -5,18 +5,40 @@
 
 ## The Problem
 
-Given a candidate string `queryIP`, classify it as `"IPv4"` if it conforms to standard dotted-decimal IPv4 syntax without leading zeros, `"IPv6"` if it conforms to full eight-group hexadecimal IPv6 syntax, or `"Neither"` otherwise.
+Given a candidate string `queryIP`, classify it as `"IPv4"`, `"IPv6"`, or `"Neither"`:
+
+- **`"IPv4"`**: Four decimal segments separated by `'.'`, where each segment is an integer from `0` to `255` with no leading zeros (for example, `"0"` is valid, whereas `"01"` is invalid).
+- **`"IPv6"`**: Eight hexadecimal segments separated by `':'`, where each segment has length `1` to `4` and consists of hexadecimal characters (`'0'`–`'9'`, `'a'`–`'f'`, `'A'`–`'F'`); leading zeros are permitted, but `"::"` shorthand compression is not allowed.
+- **`"Neither"`**: Any string that fails both grammars.
 
 - Constraints: `queryIP` consists of English letters, digits, `'.'`, and `':'`; length is at most $100$.
 
 ## Examples
 
 ```
-Input:  "172.16.254.1"              -> "IPv4"
-Input:  "2001:0db8:85a3:0:0:8A2E:0370:7334" -> "IPv6"
-Input:  "256.256.256.256"           -> "Neither"   (256 > 255)
-Input:  "01.01.01.01"               -> "Neither"   (leading zeros)
-Input:  "1e1.4.5.6"                 -> "Neither"   (not all digits)
+Input:  queryIP = "172.16.254.1"
+Output: "IPv4"
+Explanation: Splits on '.' into 4 segments ("172", "16", "254", "1"); each consists of digits in [0, 255]
+             with no leading zeros.
+```
+
+```
+Input:  queryIP = "2001:0db8:85a3:0:0:8A2E:0370:7334"
+Output: "IPv6"
+Explanation: Splits on ':' into 8 segments, each of length 1..4 containing valid hexadecimal digits only
+             (leading zeros such as "0db8" and "0370" are allowed in IPv6).
+```
+
+```
+Input:  queryIP = "256.256.256.256"
+Output: "Neither"
+Explanation: Contains 4 dot-separated segments, but 256 exceeds the IPv4 octet upper bound of 255.
+```
+
+```
+Input:  queryIP = "01.01.01.01"
+Output: "Neither"
+Explanation: Multi-digit IPv4 segments cannot have leading zeros ("01" is invalid).
 ```
 
 <figure>

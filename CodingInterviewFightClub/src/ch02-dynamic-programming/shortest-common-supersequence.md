@@ -12,7 +12,20 @@ Given two strings `X` and `Y` of lengths $m$ and $n$, construct and return the s
 ## Examples
 
 ```
-Input:  X = "abac", Y = "cab"   -> Output: "cabac" (length 5)
+Example 1
+Input:  X = "abac", Y = "cab"
+Output: "cabac"
+Explanation:
+  "abac" appears as a subsequence at indices 1..4 (c[abac]) and "cab" appears
+  at indices 0..2 ([cab]ac). Because LCS("abac", "cab") = "ab" (length 2),
+  the minimum supersequence length is 4 + 3 - 2 = 5.
+
+Example 2
+Input:  X = "aaaaaaaa", Y = "aaaaaaaa"
+Output: "aaaaaaaa"
+Explanation:
+  Both strings are identical (LCS length 8), so the shortest common
+  supersequence has length 8 + 8 - 8 = 8, which is the string itself.
 ```
 
 <figure>

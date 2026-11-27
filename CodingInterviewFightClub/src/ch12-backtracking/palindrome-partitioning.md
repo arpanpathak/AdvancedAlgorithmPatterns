@@ -5,18 +5,26 @@
 
 ## The Problem
 
-Given a string `s`, return **all possible palindrome partitions**, meaning every way to split `s` into contiguous substrings such that each substring is a palindrome.
+Given a string `s` of length `n` consisting of lowercase English letters, return **all possible palindrome partitions** of `s`. A partition splits `s` into one or more non-empty contiguous substrings whose concatenation equals `s`, and a palindrome partition requires every substring in the split to read the same forward and backward (every 1-character substring is a palindrome). Partitions may be returned in any order.
 
-- Constraints: $1 \le n \le 16$.
+- Constraints: $1 \le n \le 16$; `s` consists of lowercase English letters.
 
 ## Examples
 
 ```
 Input:  s = "aab"
-Output: [["a","a","b"],["aa","b"]]
+Output: [["a", "a", "b"], ["aa", "b"]]
+Explanation: Splitting "aab" into single characters yields ["a", "a", "b"], where every
+             piece is a palindrome. Grouping the first two characters yields ["aa", "b"],
+             where both "aa" and "b" are palindromes. Neither "ab" nor "aab" is a
+             palindrome, so no other valid partition exists.
+```
 
+```
 Input:  s = "a"
 Output: [["a"]]
+Explanation: A 1-character string has only one possible partition, ["a"], and "a" reads
+             the same forward and backward.
 ```
 
 <figure>

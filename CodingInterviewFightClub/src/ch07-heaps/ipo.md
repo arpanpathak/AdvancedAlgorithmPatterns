@@ -5,19 +5,25 @@
 
 ## The Problem
 
-Given an initial capital `w`, a limit of at most `k` distinct projects, and two arrays `profits` and `capital` where project `i` requires at least `capital[i]` to start and yields `profit[i]` upon completion (added directly to current capital), determine the maximum capital achievable after completing at most `k` projects.
+Given an initial capital `w`, a limit of at most `k` distinct projects, and two length-$n$ integer arrays `profits` and `capital` representing `n` projects indexed `0` through `n - 1`, determine the maximum final capital achievable after completing at most `k` projects. Project `i` can be started whenever current capital is at least `capital[i]` (the requirement is a minimum threshold and is not deducted when starting the project), can be completed at most once, and adds `profits[i]` directly to current capital upon completion. If fewer than `k` projects can be afforded or `k > n`, the process stops early and returns the capital accumulated so far.
 
-- Constraints: $1 \le k \le 10^5$; $0 \le w \le 10^9$; $n \le 10^5$.
+- Constraints: $1 \le k \le 10^5$; $0 \le w \le 10^9$; $1 \le n = \text{profits.length} = \text{capital.length} \le 10^5$; $0 \le \text{profits}[i] \le 10^4$; $0 \le \text{capital}[i] \le 10^9$.
 
 ## Examples
 
+**Example 1:**
 ```
 Input:  k = 2, w = 0, profits = [1, 2, 3], capital = [0, 1, 1]
-Output: 4   (project 0 requires 0 -> capital 1; project 2 requires 1 -> capital 4)
-
-Input:  k = 3, w = 0, profits = [1, 2, 3], capital = [0, 1, 2]
-Output: 6   (0 -> 1 -> 2: capital 0 -> 1 -> 3 -> 6)
+Output: 4
 ```
+**Explanation:** Starting with capital `w = 0`, only project `0` (`capital[0] = 0 <= 0`) is affordable. Completing project `0` adds `profits[0] = 1`, raising capital to `0 + 1 = 1` (1 project completed). At capital `1`, both project `1` (`profit = 2`) and project `2` (`profit = 3`) are unlocked; selecting project `2` adds `3`, raising capital to `1 + 3 = 4`. Reaching the `k = 2` limit gives final capital `4`.
+
+**Example 2:**
+```
+Input:  k = 3, w = 0, profits = [1, 2, 3], capital = [0, 1, 2]
+Output: 6
+```
+**Explanation:** Starting with capital `0`, only project `0` (`capital = 0, profit = 1`) is affordable, raising capital to `0 + 1 = 1`. At capital `1`, project `1` (`capital = 1, profit = 2`) unlocks, raising capital to `1 + 2 = 3`. At capital `3`, project `2` (`capital = 2, profit = 3`) unlocks, raising capital to `3 + 3 = 6`. All `k = 3` projects are completed for final capital `6`.
 
 <figure>
 <img src="../figures/ch07_ipo.svg" alt="IPO (Maximize Capital) diagram"/>

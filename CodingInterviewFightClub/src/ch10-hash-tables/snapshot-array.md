@@ -5,16 +5,36 @@
 
 ## The Problem
 
-Design a data structure that supports an array-like interface with versioning: `set(index, val)` sets the element at `index` to `val`, `snap()` takes a snapshot of the array and returns the `snapId` (starting at $0$ and incrementing by $1$ on each call), and `get(index, snapId)` returns the value at `index` as of the given `snapId`.
+Design a data structure `SnapshotArray(length)` that supports an array-like interface of length `length` (0-indexed, with every element initially set to `0`) with versioning:
 
-- Constraints: $1 \le \text{length}, \text{ops} \le 5 \times 10^4$.
+- `set(index, val)`: sets the element at `index` to `val`.
+- `snap()`: takes a snapshot of the array and returns the `snapId` (starting at `0` and incrementing by `1` on each call).
+- `get(index, snapId)`: returns the value at `index` at the time the snapshot with identifier `snapId` was taken.
+
+- Constraints: $1 \le \text{length} \le 5 \times 10^4$; $0 \le \text{index} < \text{length}$; $0 \le \text{val} \le 10^9$; at most $5 \times 10^4$ total calls; every `snapId` passed to `get` is strictly less than the number of prior `snap()` calls.
 
 ## Examples
 
 ```
-["SnapshotArray","set","snap","set","get"]
-[[3],[0,5],[],[0,6],[0,0]]
--> [null,null,0,null,5]
+Example 1
+Input:  ["SnapshotArray", "set", "snap", "set", "get"]
+        [[3], [0, 5], [], [0, 6], [0, 0]]
+Output: [null, null, 0, null, 5]
+Explanation:
+  SnapshotArray(3) initializes [0, 0, 0] at snapId = 0.
+  set(0, 5) updates index 0 to 5.
+  snap() captures snapshot 0 as [5, 0, 0] and returns 0 (next snapId becomes 1).
+  set(0, 6) updates index 0 to 6 for future snapshot 1.
+  get(0, 0) queries index 0 at snapId 0 and returns 5.
+
+Example 2
+Input:  ["SnapshotArray", "set", "set", "snap", "snap", "get", "get"]
+        [[2], [0, 4], [0, 9], [], [], [0, 1], [1, 1]]
+Output: [null, null, null, 0, 1, 9, 0]
+Explanation:
+  Two writes to index 0 before the first snap() overwrite each other, leaving 9 at snapId 0.
+  The second snap() records no new writes; get(0, 1) falls back to the floor key 0 -> 9.
+  Index 1 was never modified, so get(1, 1) returns its initial value 0.
 ```
 
 <figure>

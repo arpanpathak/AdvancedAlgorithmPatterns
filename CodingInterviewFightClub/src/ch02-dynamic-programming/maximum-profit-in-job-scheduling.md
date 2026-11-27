@@ -12,15 +12,19 @@ Given $n$ jobs where job $i$ is defined by a half-open interval $[\text{startTim
 ## Examples
 
 ```
-startTime = [1, 2, 3, 3], endTime = [3, 4, 5, 6], profit = [50, 10, 40, 70]
+Example 1
+Input:  startTime = [1, 2, 3, 3], endTime = [3, 4, 5, 6], profit = [50, 10, 40, 70]
 Output: 120
-Explanation: Job 1 ([1, 3), profit 50) and Job 4 ([3, 6), profit 70) do not overlap and yield 120.
-             Jobs 3 and 4 both start at 3, so they cannot both be scheduled.
+Explanation:
+  Job 1 ([1, 3), profit 50) and Job 4 ([3, 6), profit 70) do not overlap and yield 120.
+  Jobs 3 and 4 both start at 3, so they cannot both be scheduled.
 
-startTime = [1, 2, 3, 4, 6], endTime = [3, 5, 10, 6, 9], profit = [20, 20, 100, 70, 60]
+Example 2
+Input:  startTime = [1, 2, 3, 4, 6], endTime = [3, 5, 10, 6, 9], profit = [20, 20, 100, 70, 60]
 Output: 150
-Explanation: Scheduling Job 1 ([1, 3), 20), Job 4 ([4, 6), 70), and Job 5 ([6, 9), 60)
-             produces a non-overlapping schedule with total profit 20 + 70 + 60 = 150.
+Explanation:
+  Scheduling Job 1 ([1, 3), 20), Job 4 ([4, 6), 70), and Job 5 ([6, 9), 60)
+  produces a non-overlapping schedule with total profit 20 + 70 + 60 = 150.
 ```
 
 <figure>
@@ -39,7 +43,7 @@ This problem is the classical *weighted interval scheduling* formulation that un
 Dynamic programming restores optimality through two coordinated mechanisms. First, all $n$ jobs are sorted in ascending order of end time, so job $i$ ($0 \le i < n$) has interval $[\text{start}_i, \text{end}_i)$ and weight $\text{profit}_i$. Under this ordering, any prefix of the first $i + 1$ jobs forms a well-defined subproblem, and the set of all jobs that finish on or before $\text{start}_i$ occupies a contiguous prefix of the sorted array. Let $p(i)$ denote the largest index $j < i$ such that $\text{end}_j \le \text{start}_i$ (with $p(i) = -1$ and $dp[-1] = 0$ when no earlier job finishes in time). Second, define $dp[i]$ as the maximum profit achievable using any non-overlapping subset of the first $i + 1$ jobs:
 
 $$
-dp[i] = \max\!\big(\underbrace{dp[i-1]}_{\text{skip job } i}, \underbrace{profit_i + dp[p(i)]}_{\text{take job } i}\big)
+dp[i] = \max\!\big(\underset{\text{skip job } i}{\underbrace{dp[i-1]}}, \underset{\text{take job } i}{\underbrace{profit_i + dp[p(i)]}}\big)
 $$
 
 At each index $i$, the algorithm binary-searches the sorted prefix `0..i-1` to find the predecessor index $p(i)$, adds $\text{profit}_i$ to the cached prefix optimum `dp[p(i)]`, and writes the larger of the skip and take values into `dp[i]`. Because end times are monotonically non-decreasing, $p(i)$ is located in $O(\log n)$ time via binary search over `0..i-1`, applying the boundary-search framework from [1.0](../ch01-binary-search/pattern-primer.md).

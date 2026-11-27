@@ -12,8 +12,22 @@ Given arrays `difficulty` and `profit` describing available tasks, and an array 
 ## Examples
 
 ```
-Input:  difficulty = [2,4,6,8,10], profit = [10,20,30,40,50], worker = [4,5,6,7]
-Output: 100   (worker 4 → task 2 (20); 5 → 2 (20); 6 → 3 (30); 7 → 3 (30))
+Example 1:
+Input:  difficulty = [2, 4, 6, 8, 10], profit = [10, 20, 30, 40, 50], worker = [4, 5, 6, 7]
+Output: 100
+Explanation:
+  - Worker with ability 4 can do difficulties {2, 4} -> best profit is 20 (difficulty 4).
+  - Worker with ability 5 can do difficulties {2, 4} -> best profit is 20 (difficulty 4).
+  - Worker with ability 6 can do difficulties {2, 4, 6} -> best profit is 30 (difficulty 6).
+  - Worker with ability 7 can do difficulties {2, 4, 6} -> best profit is 30 (difficulty 6).
+  Total maximum profit = 20 + 20 + 30 + 30 = 100.
+
+Example 2:
+Input:  difficulty = [85, 47, 57], profit = [24, 66, 99], worker = [40, 25, 25]
+Output: 0
+Explanation:
+  The easiest task has difficulty 47, which exceeds every worker's ability (40, 25, 25).
+  No worker can complete any task, so the total profit is 0.
 ```
 
 <figure>

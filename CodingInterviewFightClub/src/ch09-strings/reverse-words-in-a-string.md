@@ -12,9 +12,24 @@ Given a string `s`, return a string containing its words in reverse order. A wor
 ## Examples
 
 ```
-Input:  s = "the sky is blue"        -> Output: "blue is sky the"
-Input:  s = "  hello world  "        -> Output: "world hello"   (spaces trimmed)
-Input:  s = "a good   example"       -> Output: "example good a"
+Input:  s = "the sky is blue"
+Output: "blue is sky the"
+Explanation: Extracting the four words ["the", "sky", "is", "blue"], reversing their order to
+             ["blue", "is", "sky", "the"], and joining with single spaces produces "blue is sky the".
+```
+
+```
+Input:  s = "  hello world  "
+Output: "world hello"
+Explanation: Leading and trailing spaces are discarded, leaving words ["hello", "world"].
+             Reversing them and joining with a single space yields "world hello".
+```
+
+```
+Input:  s = "a good   example"
+Output: "example good a"
+Explanation: Multiple consecutive spaces between "good" and "example" collapse to one separator,
+             producing words ["a", "good", "example"] -> reversed "example good a".
 ```
 
 <figure>

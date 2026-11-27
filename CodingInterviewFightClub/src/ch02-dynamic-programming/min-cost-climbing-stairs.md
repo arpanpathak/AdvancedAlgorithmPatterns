@@ -12,8 +12,21 @@ Given an integer array `cost` where `cost[i]` is the cost of stepping on the $i$
 ## Examples
 
 ```
-Input:  cost = [10,15,20]                   -> Output: 15   (start at 1, pay 15, jump past top)
-Input:  cost = [1,100,1,1,1,100,1,1,100,1]  -> Output: 6
+Example 1
+Input:  cost = [10, 15, 20]
+Output: 15
+Explanation:
+  Start at index 1 with no entry fee, pay cost[1] = 15, and take a 2-step
+  jump directly past the last stair to the top. Starting at index 0 costs
+  at least 10 + 15 = 25 or 10 + 20 = 30.
+
+Example 2
+Input:  cost = [1, 100, 1, 1, 1, 100, 1, 1, 100, 1]
+Output: 6
+Explanation:
+  Starting at index 0 and stepping on indices 0 -> 2 -> 4 -> 6 -> 7 -> 9 -> top
+  uses only 1-step and 2-step jumps, avoids every 100-cost stair, and totals
+  1 + 1 + 1 + 1 + 1 + 1 = 6.
 ```
 
 <figure>

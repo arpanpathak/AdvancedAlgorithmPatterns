@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given two positive integers $n$ and $k$, construct a minimum-length string over the digit alphabet $\{0, 1, \dots, k - 1\}$ such that every possible $n$-digit password appears as a contiguous substring at least once. Because each consecutive window of length $n$ can overlap with its predecessor in $n - 1$ characters, the theoretical lower bound on the length of such a superstring is $k^n + n - 1$.
+A safe is protected by an unknown $n$-digit password drawn from the digit alphabet $\{0, 1, \dots, k - 1\}$. Whenever digits are entered sequentially, the safe checks the most recent $n$ digits and unlocks as soon as they match the secret password. Given positive integers $n$ and $k$, construct any **minimum-length** string over $\{0, 1, \dots, k - 1\}$ such that every one of the $k^n$ possible $n$-digit passwords appears as a contiguous substring at least once. Because each consecutive window of length $n$ can overlap with its predecessor in $n - 1$ digits, the minimum possible length of such a superstring is $k^n + n - 1$; if multiple minimum-length strings exist, return any one of them.
 
-- Constraints: $1 \le k \le 10$; $1 \le n \le 10^4$.
+- Constraints: $1 \le n \le 4$; $1 \le k \le 10$; $1 \le k^n \le 4096$.
 
 ## Examples
 
 ```
-Input:  n = 1, k = 2   -> Output: "01"   (contains "0" and "1")
-Input:  n = 2, k = 2   -> Output: "00110"  ("00","01","11","10")
+Input:  n = 2, k = 2
+Output: "01100"
+Explanation: There are 2^2 = 4 two-digit passwords over {0, 1}: "00", "01", "10",
+             and "11". The four length-2 contiguous substrings of "01100" are "01",
+             "11", "10", and "00", covering every password in the minimum length
+             2^2 + 2 - 1 = 5. ("00110" is also a valid optimal answer.)
+
+Input:  n = 1, k = 2
+Output: "01"
+Explanation: There are 2^1 = 2 single-digit passwords ("0" and "1"). Both appear in
+             "01" (and equally in "10"), achieving the minimum length 2^1 + 1 - 1 = 2.
 ```
 
 <figure>

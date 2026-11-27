@@ -5,14 +5,25 @@
 
 ## The Problem
 
-Given two integers `n` and `k`, return all possible combinations of `k` numbers chosen from the range `1..n` (in lexicographic order).
+Given two positive integers `n` and `k`, return all possible combinations of exactly `k` distinct integers chosen from the inclusive range `[1, n]`. Each combination is an unordered subset (so `[1, 2]` and `[2, 1]` represent the same combination and only one is emitted), and combinations are returned in lexicographic order. In total, there are $\binom{n}{k} = \frac{n!}{k!(n-k)!}$ combinations.
 
 - Constraints: $1 \le k \le n \le 20$.
 
 ## Examples
 
 ```
-Input:  n = 4, k = 2   -> Output: [[1,2],[1,3],[1,4],[2,3],[2,4],[3,4]]
+Input:  n = 4, k = 2
+Output: [[1, 2], [1, 3], [1, 4], [2, 3], [2, 4], [3, 4]]
+Explanation: Selecting 2 distinct integers from {1, 2, 3, 4} produces C(4, 2) = 6 pairs.
+             Pairing 1 with {2, 3, 4} yields [1, 2], [1, 3], [1, 4]; pairing 2 with
+             {3, 4} yields [2, 3], [2, 4]; pairing 3 with {4} yields [3, 4].
+```
+
+```
+Input:  n = 3, k = 3
+Output: [[1, 2, 3]]
+Explanation: When k equals n, every integer in {1, 2, 3} must be selected, producing
+             exactly C(3, 3) = 1 combination: [1, 2, 3].
 ```
 
 <figure>

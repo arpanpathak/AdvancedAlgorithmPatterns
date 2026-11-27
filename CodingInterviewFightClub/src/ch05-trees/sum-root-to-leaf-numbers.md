@@ -12,8 +12,20 @@ Given the root of a binary tree in which every node holds a single decimal digit
 ## Examples
 
 ```
-Input:  root = [1,2,3]      -> Output: 25   (12 + 13)
-Input:  root = [4,9,0,5,1]  -> Output: 1026 (495 + 491 + 40)
+Example 1:
+Input:  root = [1, 2, 3]
+Output: 25
+Explanation:
+- Root-to-leaf path 1 -> 2 forms the number 12.
+- Root-to-leaf path 1 -> 3 forms the number 13.
+- Total sum = 12 + 13 = 25.
+
+Example 2:
+Input:  root = [4, 9, 0, 5, 1]
+Output: 1026
+Explanation:
+- Root-to-leaf paths are 4 -> 9 -> 5 (495), 4 -> 9 -> 1 (491), and 4 -> 0 (40).
+- Total sum = 495 + 491 + 40 = 1026.
 ```
 
 <figure>

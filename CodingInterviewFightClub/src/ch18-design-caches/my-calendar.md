@@ -5,17 +5,34 @@
 
 ## The Problem
 
-The `book(start, end)` operation schedules a half-open interval $[start, end)$ and rejects the request if it **overlaps any existing booking** in the calendar.
+Design a calendar `MyCalendar` that stores mutually disjoint half-open time intervals:
 
-- Constraints: at most $10^3$ calls; intervals follow half-open $[start, end)$ semantics.
+- `MyCalendar()`: initializes an empty calendar.
+- `book(start, end)`: attempts to schedule the half-open interval $[start, end)$. Returns `true` and records the interval if it does **not overlap** any previously accepted booking; otherwise returns `false` and leaves the calendar unchanged. Two half-open intervals $[a, b)$ and $[c, d)$ overlap if and only if $a < d$ and $c < b$ (touching endpoints such as $[10, 20)$ and $[20, 30)$ do not overlap).
+
+- Constraints: at most $10^3$ calls to `book`; $0 \le start < end \le 10^9$.
 
 ## Examples
 
-```
-["MyCalendar","book","book","book"]
-[[],[10,20],[15,25],[20,30]]
--> [null,true,false,true]   (10-20 ok; 15-25 overlaps; 20-30 touches, no overlap)
-```
+### Example 1 (Overlap Rejection and Touching Endpoint Acceptance)
+
+- **Input:**
+  ```
+  ["MyCalendar", "book", "book", "book"]
+  [[], [10, 20], [15, 25], [20, 30]]
+  ```
+- **Output:** `[null, true, false, true]`
+- **Explanation:** `book(10, 20)` has no predecessor or successor in the empty `TreeMap`, so it inserts `10 -> 20` and returns `true`. `book(15, 25)` checks predecessor `floorEntry(15) = (10, 20)`; since `15 < 20`, the intervals overlap on `[15, 20)` and the call returns `false`. `book(20, 30)` checks predecessor `(10, 20)`: `20 < 20` is false and there is no successor, so it inserts `20 -> 30` and returns `true`.
+
+### Example 2 (Gap Insertion and Successor-Side Conflict)
+
+- **Input:**
+  ```
+  ["MyCalendar", "book", "book", "book", "book"]
+  [[], [30, 40], [10, 20], [20, 30], [5, 12]]
+  ```
+- **Output:** `[null, true, true, true, false]`
+- **Explanation:** `book(30, 40)` inserts `{30: 40}` and returns `true`. `book(10, 20)` checks successor `ceilingEntry(10) = (30, 40)`; since `30 < 20` is false, it inserts `10 -> 20` and returns `true`. `book(20, 30)` sits cleanly between predecessor `(10, 20)` (`20 < 20` false) and successor `(30, 40)` (`30 < 30` false), inserting `20 -> 30` and returning `true`. Finally, `book(5, 12)` has no predecessor, but its successor `ceilingEntry(5) = (10, 20)` satisfies `10 < 12`, so it conflicts on `[10, 12)` and returns `false`.
 
 <figure>
 <img src="../figures/ch18_my_calendar.svg" alt="My Calendar diagram"/>

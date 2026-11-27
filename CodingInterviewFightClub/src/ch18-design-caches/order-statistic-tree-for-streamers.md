@@ -5,26 +5,34 @@
 
 ## The Problem
 
-Design a real-time leaderboard for a streaming platform supporting millions of streamers whose view counts (`score`) update continuously:
+Design a real-time leaderboard `LeaderboardOrderedStatisticsTree` for a streaming platform supporting millions of streamers whose viewer counts (`score`) update continuously:
 
-1. `updateScore(id, newScore)`: insert a new streamer or update an existing streamer's score. Target time: $O(\log n)$.
-2. `getStreamerAtRank(k)`: return the streamer `id` at the 1-indexed $k$-th rank, where rank `1` corresponds to the highest score (or `null` if $k < 1$ or $k > n$). Target time: $O(\log n)$.
+- `updateScore(id, newScore)`: inserts a new streamer `id` with score `newScore`, or replaces the existing score of streamer `id` if already present, maintaining subtree sizes in $O(\log n)$ time (on a balanced tree).
+- `getStreamerAtRank(k)`: returns the streamer `id` at the 1-indexed $k$-th rank, where rank `1` corresponds to the highest score (breaking equal-score ties deterministically by streamer `id` when keyed by `(score, id)`), or `null` if $k < 1$ or $k > n$. Target time: $O(\log n)$.
 
-- Constraints: $1 \le n \le 10^6$ active streamers; $1 \le k \le n$; scores are 32-bit integers.
+- Constraints: $1 \le n \le 10^6$ active streamers; $1 \le k \le n$ for valid queries; scores are 32-bit signed integers.
 
 ## Examples
 
-```
-Operations:
-  updateScore("alice", 500)
-  updateScore("bob",   800)
-  updateScore("carol", 650)
-  getStreamerAtRank(1)        -> "bob"   (score 800)
-  getStreamerAtRank(2)        -> "carol" (score 650)
-  updateScore("alice", 900)
-  getStreamerAtRank(1)        -> "alice" (score 900)
-  getStreamerAtRank(3)        -> "carol" (score 650)
-```
+### Example 1 (Insertions, Rank Lookups, and Score Promotion)
+
+- **Input:**
+  ```
+  ["LeaderboardOrderedStatisticsTree", "updateScore", "updateScore", "updateScore", "getStreamerAtRank", "getStreamerAtRank", "updateScore", "getStreamerAtRank", "getStreamerAtRank"]
+  [[], ["alice", 500], ["bob", 800], ["carol", 650], [1], [2], ["alice", 900], [1], [3]]
+  ```
+- **Output:** `[null, null, null, null, "bob", "carol", null, "alice", "carol"]`
+- **Explanation:** After inserting `("alice", 500)`, `("bob", 800)`, and `("carol", 650)`, the descending score order is `bob (800), carol (650), alice (500)` with `root.size = 3`. `getStreamerAtRank(1)` descends to the highest score `"bob"`, and `getStreamerAtRank(2)` returns `"carol"`. Next, `updateScore("alice", 900)` looks up `"alice"`'s old score `500` in the hash map, deletes `(500, "alice")`, and inserts `(900, "alice")`, changing the descending order to `alice (900), bob (800), carol (650)`. Consequently, `getStreamerAtRank(1)` returns `"alice"` and `getStreamerAtRank(3)` returns `"carol"`.
+
+### Example 2 (Score Demotion and Out-of-Bounds Rank Queries)
+
+- **Input:**
+  ```
+  ["LeaderboardOrderedStatisticsTree", "updateScore", "updateScore", "updateScore", "getStreamerAtRank", "getStreamerAtRank", "getStreamerAtRank"]
+  [[], ["dave", 700], ["eve", 400], ["dave", 200], [1], [2], [3]]
+  ```
+- **Output:** `[null, null, null, null, "eve", "dave", null]`
+- **Explanation:** Inserting `("dave", 700)` and `("eve", 400)` places `"dave"` at rank `1` and `"eve"` at rank `2`. Calling `updateScore("dave", 200)` deletes `(700, "dave")` and reinserts `(200, "dave")`, reversing the order to `eve (400), dave (200)` with total tree size `2`. `getStreamerAtRank(1)` returns `"eve"`, `getStreamerAtRank(2)` returns `"dave"`, and `getStreamerAtRank(3)` sees `k = 3 > root.size = 2` and returns `null`.
 
 <figure>
 <img src="../figures/ch18_order_statistic_tree_for_streamers.svg" alt="Order Statistic Tree for Streamers diagram"/>

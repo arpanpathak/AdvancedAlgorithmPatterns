@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given a string `s`, return the minimum number of cuts needed to partition `s` such that every resulting substring is a palindrome.
+Given a string `s` of length $n$, partition `s` into one or more non-empty contiguous substrings such that every substring in the partition is a palindrome (reads identically forwards and backwards). Return the **minimum number of cuts** required; if `s` is already a palindrome, return `0`.
 
-- Constraints: $1 \le n \le 2000$.
+- Constraints: $1 \le n \le 2000$; `s` consists of lowercase English letters.
 
 ## Examples
 
 ```
-Input:  s = "aab"   -> Output: 1   ("aa" | "b")
-Input:  s = "a"     -> Output: 0
+Example 1
+Input:  s = "aab"
+Output: 1
+Explanation:
+  Cutting between indices 1 and 2 produces "aa" | "b", where both substrings
+  are palindromes. Because "aab" is not a palindrome, 0 cuts is impossible,
+  so 1 cut is minimal.
+
+Example 2
+Input:  s = "a"
+Output: 0
+Explanation:
+  A single-character string is already a palindrome and requires 0 cuts.
 ```
 
 <figure>
@@ -27,9 +38,9 @@ Consider the example `s = "aab"`: placing one cut after `"aa"` yields `"aa" | "b
 Optimal substructure arises when the partition is anchored at the rightmost prefix boundary. Let `end` (with $0 \le \text{end} < n$) denote the inclusive right endpoint of the prefix `s[0..end]`, let `start` (with $0 \le \text{start} \le \text{end}$) denote the inclusive left endpoint of its final palindromic segment `s[start..end]`, let `minCuts[end]` denote the minimum number of cuts needed to partition `s[0..end]` into palindromes, and let `isPalindrome[start][end]` denote a boolean flag that is true if and only if `s[start..end]` is a palindrome. In any optimal partition of `s[0..end]`, the final segment is a palindromic suffix `s[start..end]`, and the preceding prefix `s[0..start - 1]` must itself be partitioned optimally. This yields the recurrence:
 
 $$
-\text{minCuts}[\text{end}] = \min_{\substack{0 \le \text{start} \le \text{end} \\ \text{isPalindrome}[\text{start}][\text{end}]}}
+\text{minCuts}[\text{end}] = \min_{\substack{0 \le \text{start} \le \text{end} \\\\ \text{isPalindrome}[\text{start}][\text{end}]}}
 \begin{cases}
-0 & \text{if } \text{start} = 0 \\
+0 & \text{if } \text{start} = 0 \\\\
 \text{minCuts}[\text{start} - 1] + 1 & \text{if } \text{start} > 0
 \end{cases}
 $$

@@ -12,9 +12,19 @@ Given a parentheses string `s` of length $n$ consisting of `'('` and `')'` toget
 ## Examples
 
 ```
-Input:  s = "))()))", locked = "010100"   -> Output: true
-Input:  s = "()()", locked = "0000"       -> Output: true
-Input:  s = ")", locked = "0"             -> Output: false
+Input:  s = "))()))", locked = "010100"
+Output: true
+Explanation: Indices 1 and 3 are locked as ')'. Setting unlocked indices 0, 2, 4
+  to '(' and index 5 to ')' yields "()()()", which is balanced.
+
+Input:  s = "()()", locked = "0000"
+Output: true
+Explanation: The string is already balanced and requires no changes.
+
+Input:  s = ")", locked = "0"
+Output: false
+Explanation: The string has odd length 1, so no assignment of '(' or ')' can
+  produce a balanced string.
 ```
 
 <figure>

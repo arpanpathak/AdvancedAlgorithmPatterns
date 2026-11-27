@@ -5,15 +5,27 @@
 
 ## The Problem
 
-Given an $m \times n$ matrix, return `true` if every diagonal from top-left to bottom-right contains equal values, and `false` otherwise.
+Given an $m \times n$ integer matrix `matrix`, return `true` if `matrix` is a **Toeplitz matrix** and `false` otherwise. A matrix is Toeplitz if every diagonal running from top-left to bottom-right has constant elements, which is equivalent to requiring `matrix[r][c] == matrix[r - 1][c - 1]` for all $1 \le r < m$ and $1 \le c < n$.
 
-- Constraints: $1 \le m, n \le 20$.
+- Constraints: $1 \le m, n \le 20$; $0 \le \text{matrix}[r][c] \le 99$.
 
 ## Examples
 
 ```
-Input:  [[1,2,3,4],[5,1,2,3],[9,5,1,2]]   -> Output: true
-Input:  [[1,2],[2,2]]                     -> Output: false
+Example 1
+Input:  matrix = [[1, 2, 3, 4],
+                  [5, 1, 2, 3],
+                  [9, 5, 1, 2]]
+Output: true
+Explanation: The top-left to bottom-right diagonals are [9], [5, 5], [1, 1, 1],
+  [2, 2, 2], [3, 3], and [4]. Every diagonal contains identical values.
+
+Example 2
+Input:  matrix = [[1, 2],
+                  [2, 2]]
+Output: false
+Explanation: The main diagonal [1, 2] has matrix[0][0] = 1 != matrix[1][1] = 2,
+  violating the Toeplitz condition.
 ```
 
 <figure>

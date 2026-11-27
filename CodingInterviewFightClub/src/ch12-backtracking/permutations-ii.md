@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given an integer array `nums` that **may contain duplicates**, return **all unique permutations**.
+Given an integer array `nums` of length `n` that **may contain duplicate values**, return **all unique permutations** of `nums` in any order. Every permutation has length `n` and uses each element with its original multiplicity; two permutations are identical if they contain the exact same value at every position `0..n - 1`, so duplicates must appear only once in the returned list.
 
 - Constraints: $1 \le n \le 8$; values fit in `Int`.
 
 ## Examples
 
 ```
-Input:  nums = [1,1,2]   -> Output: [[1,1,2],[1,2,1],[2,1,1]]
-Input:  nums = [1,2,3]   -> Output: 6 permutations (the [12.2](permutations.md) case)
+Input:  nums = [1, 1, 2]
+Output: [[1, 1, 2], [1, 2, 1], [2, 1, 1]]
+Explanation: Although 3 elements have 3! = 6 index orderings, the two 1s are
+             indistinguishable, leaving 3! / 2! = 3 unique permutations determined by
+             which of the 3 positions holds 2.
+```
+
+```
+Input:  nums = [1, 2, 3]
+Output: [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]
+Explanation: All 3 elements are distinct, so all 3! = 6 orderings are unique (the
+             duplicate-free case from 12.2).
 ```
 
 <figure>

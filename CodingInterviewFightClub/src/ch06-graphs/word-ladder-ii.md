@@ -5,9 +5,9 @@
 
 ## The Problem
 
-As in [6.1](word-ladder.md), given `beginWord`, `endWord`, and a dictionary `wordList`, return all shortest transformation sequences from `beginWord` to `endWord` such that adjacent words differ by exactly one character and every transformed word belongs to `wordList`. Return an empty list if no valid transformation sequence exists.
+Given `beginWord`, `endWord`, and a dictionary `wordList` of unique equal-length lowercase strings, return all shortest transformation sequences from `beginWord` to `endWord` (in any order) such that every adjacent pair of words differs in exactly one character position and every transformed word (including `endWord`) belongs to `wordList`. The starting word `beginWord` does not need to belong to `wordList`. Return an empty list `[]` if no valid transformation sequence exists.
 
-- Constraints: $1 \le \lvert \text{wordList} \rvert \le 500$; all words share the same length $L$.
+- Constraints: $1 \le \lvert \text{wordList} \rvert \le 500$; all words share the same length $1 \le L \le 5$ and consist of lowercase English letters; `beginWord != endWord`.
 
 ## Examples
 
@@ -16,6 +16,15 @@ Input:  beginWord = "hit", endWord = "cog",
         wordList = ["hot","dot","dog","lot","log","cog"]
 Output: [["hit","hot","dot","dog","cog"],
          ["hit","hot","lot","log","cog"]]
+Explanation: Both sequences achieve the minimum length of 5 words (4 single-letter edits):
+             hit -> hot -> dot -> dog -> cog and hit -> hot -> lot -> log -> cog.
+             No shorter chain connects "hit" to "cog" using words in wordList.
+
+Input:  beginWord = "hit", endWord = "cog",
+        wordList = ["hot","dot","dog","lot","log"]
+Output: []
+Explanation: The target word "cog" does not appear in wordList, so no valid
+             transformation sequence exists and an empty list is returned.
 ```
 
 <figure>
@@ -403,24 +412,31 @@ DFS from cog: cog -> dog -> dot -> hot -> hit  = [hit,hot,dot,dog,cog] ✓
 
 The same-level admission condition `distance[next] == currDist + 1` is decisive at `cog`: `dog` reaches `cog` first and adds `dog` to `adj[cog]`, and `log` subsequently reaches `cog` at the identical distance `4` and adds `log` to `adj[cog]`. Without that second clause, the second shortest path would be omitted.
 
-## Dry Run (Backward BFS Variant)
+## Dry Run
 
-**Input:** `beginWord = "hit"`, `endWord = "cog"`, `wordList = ["hot","dot","dog","lot","log","cog"]`.
+Tracing the optimal backward-BFS and DFS-reconstruction algorithm on Example 1 (`beginWord = "hit"`, `endWord = "cog"`, `wordList = ["hot","dot","dog","lot","log","cog"]`):
 
 ```
-BFS from "cog" (dist from the end):
-  cog:0.  neighbors in set: dog, log -> dist 1.
-  dog:1 -> dot -> dist 2.   log:1 -> lot -> dist 2.
-  dot:2 -> hot -> dist 3.   lot:2 -> hot (already at 3).
-  hot:3 -> hit -> dist 4.   foundEnd = true.
+Phase 1: Backward BFS from "cog" (distMap[w] = distance from w to endWord)
+  Depth 0 | pop "cog" | discover "dog" (dist 1), "log" (dist 1)
+          | edges: dog -> {cog}, log -> {cog}
+  Depth 1 | pop "dog" | discover "dot" (dist 2) -> edge: dot -> {dog}
+          | pop "log" | discover "lot" (dist 2) -> edge: lot -> {log}
+  Depth 2 | pop "dot" | discover "hot" (dist 3) -> edge: hot -> {dot}
+          | pop "lot" | "hot" already at dist 3 -> admit tied edge: hot -> {dot, lot}
+  Depth 3 | pop "hot" | discover "hit" (dist 4) -> edge: hit -> {hot}, foundEnd = true
 
-graph (edges toward the end): hit->{hot}, hot->{dot, lot}, dot->{dog}, lot->{log}, dog->{cog}, log->{cog}
+Pruned DAG (edges strictly decrease distance to "cog"):
+  hit -> {hot}
+  hot -> {dot, lot}
+  dot -> {dog}        lot -> {log}
+  dog -> {cog}        log -> {cog}
 
-DFS from "hit":
-  hit -> hot -> dot -> dog -> cog      -> path [hit,hot,dot,dog,cog] ✓
-  hit -> hot -> lot -> log -> cog      -> path [hit,hot,lot,log,cog] ✓
+Phase 2: DFS reconstruction from "hit" to "cog"
+  hit -> hot -> dot -> dog -> cog  =>  ["hit","hot","dot","dog","cog"]
+  hit -> hot -> lot -> log -> cog  =>  ["hit","hot","lot","log","cog"]
 
-Output: both shortest sequences (length 5) ✓
+Output: [["hit","hot","dot","dog","cog"], ["hit","hot","lot","log","cog"]]
 ```
 
 Strict distance monotonicity guarantees optimality: every edge in the pruned DAG transitions from distance `d` to `d - 1` toward `cog`, ensuring that every completed DFS path has exact edge length 4. Because `hot` has shortest-path edges to both `dot` and `lot` (each at distance 2 from `cog`), the DFS branches cleanly into both optimal sequences.

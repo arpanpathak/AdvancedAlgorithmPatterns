@@ -12,7 +12,20 @@ Given the root of a binary search tree (BST) and two integers `low` and `high`, 
 ## Examples
 
 ```
-Input:  root = [10,5,15,3,7,null,18], low = 7, high = 15   -> Output: 32 (10+7+15)
+Example 1:
+Input:  root = [10, 5, 15, 3, 7, null, 18], low = 7, high = 15
+Output: 32
+Explanation:
+- Nodes with values in [7, 15] are 7, 10, and 15.
+- Nodes 3 (< 7) and 18 (> 15) are pruned by BST bounds, yielding 7 + 10 + 15 = 32.
+
+Example 2:
+Input:  root = [10, 5, 15, 3, 7, 13, 18, 1, null, 6], low = 6, high = 10
+Output: 23
+Explanation:
+- Because root 10 == high, its entire right subtree (15, 13, 18) is pruned immediately.
+- In the left subtree, nodes 6 and 7 lie in [6, 10], while 5, 3, and 1 fall below low = 6.
+- Total sum = 6 + 7 + 10 = 23.
 ```
 
 <figure>

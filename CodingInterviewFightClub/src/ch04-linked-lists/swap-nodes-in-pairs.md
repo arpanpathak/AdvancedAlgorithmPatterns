@@ -5,17 +5,26 @@
 
 ## The Problem
 
-Given a singly linked list, swap every two adjacent nodes and return the new head. The transformation must modify the node links themselves rather than exchanging values inside existing nodes.
+Given the head of a singly linked list of length $n$, swap every two adjacent nodes and return the new head. The transformation must rewire the node links themselves rather than exchanging values inside existing nodes. When $n$ is odd, the final unpaired node remains at the end untouched; empty and single-node lists are returned unchanged.
 
 - **Constraints:** $0 \le n \le 100$.
 
 ## Examples
 
-```
-Input:  head = [1,2,3,4]   -> Output: [2,1,4,3]
-Input:  head = []          -> Output: []
-Input:  head = [1]         -> Output: [1]
-```
+**Example 1:**
+- **Input:** `head = [1, 2, 3, 4]`
+- **Output:** `[2, 1, 4, 3]`
+- **Explanation:** Partitioning into adjacent pairs gives `(1, 2)` and `(3, 4)`. Rewiring links transforms `(1, 2)` into `2 -> 1` and `(3, 4)` into `4 -> 3`, with `1` linked to `4`, yielding `[2, 1, 4, 3]`.
+
+**Example 2:**
+- **Input:** `head = []`
+- **Output:** `[]`
+- **Explanation:** An empty list contains zero pairs, so no links are modified and `null` is returned.
+
+**Example 3:**
+- **Input:** `head = [1]`
+- **Output:** `[1]`
+- **Explanation:** A single-node list has no complete adjacent pair, so node `1` remains untouched and is returned as the head.
 
 <figure>
 <img src="../figures/ch04_swap_nodes_in_pairs.svg" alt="Swap Nodes In Pairs diagram"/>

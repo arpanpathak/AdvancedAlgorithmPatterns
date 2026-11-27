@@ -5,18 +5,37 @@
 
 ## The Problem
 
-Given a dynamic set of two-dimensional points, support two operations:
+Given a dynamic set of two-dimensional points `(x, y)` in $\mathbb{R}^2$, support two operations:
 
 - `insert(point)`: insert a 2-D point into the spatial index.
-- `findKNearestNeighbors(query, k)`: return the `k` stored points closest to `query` under Euclidean distance.
+- `findKNearestNeighbors(query, k)`: return the `k` stored points closest to `query` under Euclidean distance $\sqrt{(q_x - p_x)^2 + (q_y - p_y)^2}$ (if `k <= 0` or the tree is empty, return an empty list; if `k` exceeds the number of stored points, return all stored points).
 
 A linear scan over all stored points while maintaining the $k$ closest candidates requires $O(n)$ time per query. A **kd-tree** ($k$-dimensional binary search tree) recursively partitions the plane so that nearest-neighbor search can *prune entire half-planes*, achieving $O(\log n)$ average-case query performance on balanced point distributions.
 
 ## Examples
 
 ```
-points: (2,3), (5,4), (9,6), (4,7), (8,1), (7,2)
-query: (5,5), k = 2 -> the two nearest are (5,4) [dist 1] and (4,7) [dist √5 ≈ 2.24]
+Input:  points = [(2, 3), (5, 4), (9, 6), (4, 7), (8, 1), (7, 2)], query = (5, 5), k = 2
+Output: [(5, 4), (4, 7)]
+Explanation: Squared Euclidean distances from query (5, 5) to all six stored points are:
+               (5, 4): (5 - 5)^2 + (5 - 4)^2 = 1   (distance 1.00)
+               (4, 7): (5 - 4)^2 + (5 - 7)^2 = 5   (distance sqrt(5) ≈ 2.24)
+               (2, 3): (5 - 2)^2 + (5 - 3)^2 = 13  (distance sqrt(13) ≈ 3.61)
+               (7, 2): (5 - 7)^2 + (5 - 2)^2 = 13  (distance sqrt(13) ≈ 3.61)
+               (9, 6): (5 - 9)^2 + (5 - 6)^2 = 17  (distance sqrt(17) ≈ 4.12)
+               (8, 1): (5 - 8)^2 + (5 - 1)^2 = 25  (distance 5.00)
+             The two smallest distances belong to (5, 4) and (4, 7).
+```
+
+```
+Input:  points = [(2, 3), (5, 4), (9, 6), (4, 7), (8, 1), (7, 2)], query = (8, 0), k = 2
+Output: [(8, 1), (7, 2)]
+Explanation: Squared Euclidean distances from query (8, 0) to the nearest candidates are:
+               (8, 1): (8 - 8)^2 + (0 - 1)^2 = 1   (distance 1.00)
+               (7, 2): (8 - 7)^2 + (0 - 2)^2 = 5   (distance sqrt(5) ≈ 2.24)
+               (5, 4): (8 - 5)^2 + (0 - 4)^2 = 25  (distance 5.00)
+             All remaining points lie at squared distance >= 37, so the two closest
+             neighbors are (8, 1) and (7, 2).
 ```
 
 <figure>

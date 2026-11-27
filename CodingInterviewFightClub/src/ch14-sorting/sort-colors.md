@@ -5,14 +5,28 @@
 
 ## The Problem
 
-Given an array `nums` whose elements belong exclusively to `{0, 1, 2}` (representing three colors), sort the array **in place in a single pass** using constant auxiliary space, without relying on a two-pass counting sort.
+Given an array `nums` of length `n` whose elements belong exclusively to `{0, 1, 2}` (representing three colors: red `0`, white `1`, and blue `2`), modify the array **in place in a single pass** using $O(1)$ auxiliary space so that all `0`s appear first, followed by all `1`s, followed by all `2`s, without calling a library sort or relying on a two-pass counting sort.
 
 - Constraints: $1 \le n \le 300$; each element is $0$, $1$, or $2$.
 
 ## Examples
 
 ```
-Input:  nums = [2,0,2,1,1,0]   -> Output: [0,0,1,1,2,2]
+Input:  nums = [2, 0, 2, 1, 1, 0]
+Output: [0, 0, 1, 1, 2, 2]
+Explanation: The input contains two 0s, two 1s, and two 2s.
+             Single-pass three-way partitioning places both 0s in indices 0..1, leaves
+             both 1s in indices 2..3, and moves both 2s to indices 4..5, yielding
+             [0, 0, 1, 1, 2, 2].
+```
+
+```
+Input:  nums = [2, 0, 1]
+Output: [0, 1, 2]
+Explanation: The input contains one 0, one 1, and one 2.
+             Swapping nums[0] = 2 with nums[2] = 1 produces [1, 0, 2] and pulls the right
+             boundary to index 1; advancing past 1 and swapping nums[1] = 0 with nums[0] = 1
+             yields [0, 1, 2].
 ```
 
 <figure>

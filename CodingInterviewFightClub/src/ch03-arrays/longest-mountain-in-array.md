@@ -12,7 +12,18 @@ Given an integer array `arr`, return the length of the longest contiguous mounta
 ## Examples
 
 ```
-Input:  arr = [2,1,4,7,3,2,5]   -> Output: 5  (1,4,7,3,2)
+Example 1
+Input:  arr = [2, 1, 4, 7, 3, 2, 5]
+Output: 5
+Explanation: The contiguous subarray [1, 4, 7, 3, 2] (indices 1 through 5) strictly
+  increases up to peak 7 (1 < 4 < 7) and strictly decreases afterward (7 > 3 > 2),
+  giving length 5. No longer mountain subarray exists.
+
+Example 2
+Input:  arr = [2, 2, 2]
+Output: 0
+Explanation: Equal adjacent elements violate both strict ascent and strict descent,
+  so no valid mountain of length at least 3 exists.
 ```
 
 <figure>

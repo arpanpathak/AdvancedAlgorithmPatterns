@@ -5,18 +5,28 @@
 
 ## The Problem
 
-Given an array of planar coordinates `points[i] = [x, y]` and an integer `k`, return the `k` points closest to the origin `(0, 0)` by Euclidean distance, in any order.
+Given an array `points` of length `n` where `points[i] = [x_i, y_i]` represents a point on the 2-D Cartesian plane, and an integer `k`, return the `k` points closest to the origin `(0, 0)`. Distance to the origin is measured by the Euclidean metric $\sqrt{x_i^2 + y_i^2}$. The returned `k` points may appear in any order, and the set of `k` closest points is guaranteed to be unique.
 
-- Constraints: $1 \le k \le n \le 10^4$.
+- Constraints: $1 \le k \le n \le 10^4$; $-10^4 \le x_i, y_i \le 10^4$.
 
 ## Examples
 
 ```
-Input:  points = [[1,3],[-2,2]], k = 1
-Output: [[-2,2]]     (distance sqrt(8) vs sqrt(5))
+Input:  points = [[1, 3], [-2, 2]], k = 1
+Output: [[-2, 2]]
+Explanation: The Euclidean distance from [1, 3] to (0, 0) is sqrt(1^2 + 3^2) = sqrt(10) ≈ 3.162.
+             The Euclidean distance from [-2, 2] to (0, 0) is sqrt((-2)^2 + 2^2) = sqrt(8) ≈ 2.828.
+             Because sqrt(8) < sqrt(10), [-2, 2] is the single closest point to the origin.
+```
 
-Input:  points = [[3,3],[5,-1],[-2,4]], k = 2
-Output: [[3,3],[-2,4]]   (distances sqrt(18), sqrt(26), sqrt(20); two smallest)
+```
+Input:  points = [[3, 3], [5, -1], [-2, 4]], k = 2
+Output: [[3, 3], [-2, 4]]
+Explanation: Squared Euclidean distances to (0, 0) are:
+               [3, 3]  -> 3^2 + 3^2 = 18     (distance sqrt(18) ≈ 4.243)
+               [5, -1] -> 5^2 + (-1)^2 = 26  (distance sqrt(26) ≈ 5.099)
+               [-2, 4] -> (-2)^2 + 4^2 = 20  (distance sqrt(20) ≈ 4.472)
+             The two smallest distances belong to [3, 3] and [-2, 4], returned in any order.
 ```
 
 <figure>

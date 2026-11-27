@@ -12,6 +12,7 @@ Determine whether a $9 \times 9$ Sudoku board is **valid**: each row, each colum
 ## Examples
 
 ```
+Example 1
 Input:  board = [["5","3",".",".","7",".",".",".","."],
                  ["6",".",".","1","9","5",".",".","."],
                  [".","9","8",".",".",".",".","6","."],
@@ -22,9 +23,25 @@ Input:  board = [["5","3",".",".","7",".",".",".","."],
                  [".",".",".","4","1","9",".",".","5"],
                  [".",".",".",".","8",".",".","7","9"]]
 Output: true
+Explanation:
+  Every filled digit in rows 0..8, columns 0..8, and all nine 3 x 3 sub-boxes
+  appears at most once; empty '.' cells are ignored, so the board is valid.
 
-Input:  same board, but cell (0, 0) is "8" instead of "5"  (two '8's in column 0)
+Example 2
+Input:  board = [["8","3",".",".","7",".",".",".","."],
+                 ["6",".",".","1","9","5",".",".","."],
+                 [".","9","8",".",".",".",".","6","."],
+                 ["8",".",".",".","6",".",".",".","3"],
+                 ["4",".",".","8",".","3",".",".","1"],
+                 ["7",".",".",".","2",".",".",".","6"],
+                 [".","6",".",".",".",".","2","8","."],
+                 [".",".",".","4","1","9",".",".","5"],
+                 [".",".",".",".","8",".",".","7","9"]]
 Output: false
+Explanation:
+  Cell (0, 0) was changed from "5" to "8". Now column 0 contains two "8"s
+  at (0, 0) and (3, 0), and top-left 3 x 3 sub-box (0, 0) also contains two "8"s
+  at (0, 0) and (2, 2), violating the uniqueness rules.
 ```
 
 <figure>

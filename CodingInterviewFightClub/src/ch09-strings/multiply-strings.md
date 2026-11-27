@@ -12,7 +12,20 @@ Given two non-negative integers represented as strings `num1` and `num2`, return
 ## Examples
 
 ```
-Input:  num1 = "123", num2 = "456"   -> Output: "56088"
+Input:  num1 = "123", num2 = "456"
+Output: "56088"
+Explanation: Multiplying 123 by each digit of 456 with its place value:
+             - 123 * 6   = 738
+             - 123 * 50  = 6150
+             - 123 * 400 = 49200
+             Summing the partial products gives 738 + 6150 + 49200 = 56088 -> "56088".
+```
+
+```
+Input:  num1 = "999", num2 = "0"
+Output: "0"
+Explanation: Any integer multiplied by 0 equals 0.
+             Stripping leading zeros from the product buffer yields the single digit "0" rather than "0000".
 ```
 
 <figure>

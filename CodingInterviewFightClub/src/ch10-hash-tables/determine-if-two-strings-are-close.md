@@ -17,9 +17,29 @@ Given `word1` and `word2`, determine whether they are close.
 ## Examples
 
 ```
-Input:  word1 = "abc", word2 = "bca"   -> Output: true  (swaps suffice)
-Input:  word1 = "cabbba", word2 = "abbccc" -> Output: true (transform a->c, b->a...)
-Input:  word1 = "uau", word2 = "ssx"   -> Output: false (different char sets)
+Example 1
+Input:  word1 = "abc", word2 = "bca"
+Output: true
+Explanation:
+  Both strings have the same character set {a, b, c} and sorted frequencies [1, 1, 1].
+  Swapping index 1 and 2 gives "acb", and swapping index 0 and 2 gives "bca".
+
+Example 2
+Input:  word1 = "cabbba", word2 = "abbccc"
+Output: true
+Explanation:
+  word1 has counts {c: 1, a: 2, b: 3} and word2 has counts {a: 1, b: 2, c: 3}.
+  Both share the character set {a, b, c} and sorted frequency multiset [1, 2, 3].
+  Swapping positions turns "cabbba" into "caabbb", relabeling b <-> c yields
+  "baaccc", and relabeling a <-> b yields "abbccc".
+
+Example 3
+Input:  word1 = "uau", word2 = "ssx"
+Output: false
+Explanation:
+  word1 has character set {a, u} while word2 has {s, x}.
+  Even though both have sorted frequencies [1, 2], Operation 2 can only relabel
+  characters already present in the string, so no transformation exists.
 ```
 
 <figure>

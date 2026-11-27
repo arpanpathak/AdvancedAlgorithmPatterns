@@ -5,15 +5,34 @@
 
 ## The Problem
 
-Given a string `s` of even length $n$ containing exactly $n / 2$ opening brackets `'['` and $n / 2$ closing brackets `']'`, return the minimum number of swaps between any two indices required to make `s` a balanced bracket sequence.
+Given a 0-indexed string `s` of even length `n` containing exactly `n / 2` opening brackets `'['` and `n / 2` closing brackets `']'`, return the **minimum number of swaps** between any two indices `(i, j)` required to make `s` a balanced bracket sequence. A string is **balanced** if it is empty, can be written as `AB` where `A` and `B` are balanced, or can be written as `[A]` where `A` is balanced (equivalently, no prefix contains more `']'` than `'['`).
 
-- Constraints: $2 \le n \le 10^5$, $n$ is even.
+- Constraints: $2 \le n \le 10^5$; `n` is even; `s` has equal counts of `'['` and `']'`.
 
 ## Examples
 
 ```
-Input:  s = "][]["   -> Output: 1
-Input:  s = "]]][[[" -> Output: 2
+Example 1:
+Input:  s = "][]["
+Output: 1
+Explanation:
+  Swap index 0 (']') with index 3 ('[') to obtain "[[]]", which is balanced.
+  Since s is initially unbalanced, 1 swap is the minimum.
+
+Example 2:
+Input:  s = "]]][[["
+Output: 2
+Explanation:
+  - Swap 1: exchange index 0 (']') and index 5 ('[') -> "[]][[]".
+  - Swap 2: exchange index 2 (']') and index 3 ('[') -> "[][][]".
+  Peak excess of ']' over '[' is 3, and each swap reduces peak excess by at most 2,
+  so ceil(3 / 2) = 2 swaps is both necessary and sufficient.
+
+Example 3:
+Input:  s = "[]"
+Output: 0
+Explanation:
+  The string is already balanced, so 0 swaps are needed.
 ```
 
 <figure>
@@ -183,9 +202,18 @@ impl Solution {
 **Input:** `s = "]]][[["`.
 
 ```
-]: 1.  ]: 2.  ]: 3 (max).  [: 2.  [: 1.  [: 0.
-(3+1)/2 = 2 ✓
+Start: imbalance = 0, maxImbalance = 0
+i = 0, ch = ']': imbalance = 0 + 1 = 1 -> maxImbalance = 1
+i = 1, ch = ']': imbalance = 1 + 1 = 2 -> maxImbalance = 2
+i = 2, ch = ']': imbalance = 2 + 1 = 3 -> maxImbalance = 3
+i = 3, ch = '[': imbalance = 3 - 1 = 2 -> maxImbalance = 3
+i = 4, ch = '[': imbalance = 2 - 1 = 1 -> maxImbalance = 3
+i = 5, ch = '[': imbalance = 1 - 1 = 0 -> maxImbalance = 3
+
+Output: (maxImbalance + 1) / 2 = (3 + 1) / 2 = 2
 ```
+
+Each swap resolves up to 2 units of peak closing-bracket excess, so a peak imbalance of `3` requires `(3 + 1) / 2 = 2` swaps.
 
 ## Complexity
 

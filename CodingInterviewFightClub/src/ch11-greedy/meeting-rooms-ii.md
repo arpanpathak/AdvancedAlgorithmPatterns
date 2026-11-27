@@ -5,15 +5,28 @@
 
 ## The Problem
 
-Given meeting intervals `intervals[i] = [start, end]` (half-open, with `end` exclusive), return the minimum number of conference rooms required to host all meetings without conflict.
+Given an array of meeting time intervals `intervals[i] = [start, end]` representing half-open intervals `[start, end)` (so a meeting ending at time `t` vacates its room in time for a meeting starting at time `t`), return the **minimum number of conference rooms** required to host all meetings without any two overlapping meetings sharing a room. If `intervals` is empty, return `0`.
 
-- Constraints: $0 \le n \le 10^4$; `0 <= start < end <= 10^6`.
+- Constraints: $0 \le n \le 10^4$; $0 \le \text{start} < \text{end} \le 10^6$.
 
 ## Examples
 
 ```
-Input:  intervals = [[0,30],[5,10],[15,20]]   -> Output: 2   ([0,30] plus one of the others)
-Input:  intervals = [[7,10],[2,4]]            -> Output: 1   (disjoint; one room suffices)
+Example 1:
+Input:  intervals = [[0, 30], [5, 10], [15, 20]]
+Output: 2
+Explanation:
+  - Room 1 hosts [0, 30].
+  - At time 5, Room 1 is still busy, so [5, 10] requires Room 2.
+  - At time 15, Room 2 finished at time 10 and is free, so [15, 20] reuses Room 2.
+  Peak simultaneous occupancy is 2, so 2 rooms are required.
+
+Example 2:
+Input:  intervals = [[7, 10], [2, 4]]
+Output: 1
+Explanation:
+  Sorted by start time: [2, 4] then [7, 10]. Since 4 <= 7, the first meeting ends before
+  the second begins, so a single conference room suffices.
 ```
 
 <figure>

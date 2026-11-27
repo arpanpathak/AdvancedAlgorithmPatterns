@@ -5,17 +5,34 @@
 
 ## The Problem
 
-Given an array of positive integer weights `w`, implement `pickIndex()` to return an index `i` in `[0, w.length - 1]` with probability proportional to its weight: $P(i) = w[i] / \sum_j w[j]$.
+Given an array of positive integer weights `w`, design a class `RandomPickWithWeight` supporting weighted random index sampling:
 
-- Constraints: $n \le 5 \times 10^4$; at most $10^4$ calls to `pickIndex`; $w[i] \ge 1$.
+- `RandomPickWithWeight(w)`: initializes the sampler with the 0-indexed array of positive weights `w`.
+- `pickIndex()`: randomly selects and returns an index `i` in $[0, \text{w.length} - 1]$ with probability proportional to its weight, $P(i) = w[i] / \sum_{j=0}^{n-1} w[j]$.
+
+- Constraints: $1 \le \text{w.length} \le 5 \times 10^4$; $1 \le w[i] \le 10^5$; at most $10^4$ calls to `pickIndex`.
 
 ## Examples
 
-```
-["Solution","pickIndex","pickIndex","pickIndex"]
-[[[1,3]],[],[],[]]
--> [null,1 with prob 3/4,1 with prob 3/4,0 with prob 1/4]
-```
+### Example 1 (Two-Element Skewed Distribution)
+
+- **Input:**
+  ```
+  ["RandomPickWithWeight", "pickIndex", "pickIndex", "pickIndex", "pickIndex"]
+  [[[1, 3]], [], [], [], []]
+  ```
+- **Output:** `[null, 1, 1, 0, 1]` (index `0` has probability $1/4$; index `1` has probability $3/4$)
+- **Explanation:** Construction builds `prefixSum = [1, 4]` with `totalSum = 4`, assigning integer `1` to index `0` and integers `{2, 3, 4}` to index `1`. Each `pickIndex()` draws a uniform integer $r \in \{1, 2, 3, 4\}$ and finds the smallest index with `prefixSum[i] >= r`: `r = 1` maps to `0` (probability $1/4$), while `r in {2, 3, 4}` maps to `1` (probability $3/4$).
+
+### Example 2 (Multi-Bucket Partition with Lower-Bound Binary Search)
+
+- **Input:**
+  ```
+  ["RandomPickWithWeight", "pickIndex", "pickIndex", "pickIndex"]
+  [[[1, 3, 2]], [], [], []]
+  ```
+- **Output:** `[null, 1, 2, 0]` (probabilities are $1/6$ for `0`, $3/6 = 1/2$ for `1`, and $2/6 = 1/3$ for `2`)
+- **Explanation:** Construction computes `prefixSum = [1, 4, 6]` with `totalSum = 6`, partitioning `1..6` into `{1}` (index `0`), `{2, 3, 4}` (index `1`), and `{5, 6}` (index `2`). Suppose three calls draw `r = 3`, `r = 5`, and `r = 1`: binary search locates `prefixSum[1] = 4 >= 3` returning `1`, `prefixSum[2] = 6 >= 5` returning `2`, and `prefixSum[0] = 1 >= 1` returning `0`.
 
 <figure>
 <img src="../figures/ch18_random_pick_with_weight.svg" alt="Random Pick With Weight diagram"/>

@@ -12,8 +12,18 @@ Given the root of a binary search tree (BST) and a target integer `key`, delete 
 ## Examples
 
 ```
-Input:  root = [5,3,6,2,4,null,7], key = 3
-Output: [5,4,6,2,null,null,7]   (successor 4 takes 3's place)
+Example 1:
+Input:  root = [5, 3, 6, 2, 4, null, 7], key = 3
+Output: [5, 4, 6, 2, null, null, 7]
+Explanation:
+- Node 3 has two children (left = 2, right = 4), so its inorder successor is 4 (the minimum value in its right subtree).
+- Replacing 3 with 4 and removing the original leaf 4 yields [5, 4, 6, 2, null, null, 7], which preserves the BST invariant.
+
+Example 2:
+Input:  root = [5, 3, 6, 2, 4, null, 7], key = 0
+Output: [5, 3, 6, 2, 4, null, 7]
+Explanation:
+- Searching left from 5 -> 3 -> 2 -> null does not find 0, so the tree is returned unchanged.
 ```
 
 <figure>

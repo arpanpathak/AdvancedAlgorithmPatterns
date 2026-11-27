@@ -12,8 +12,28 @@ Two players, `A` and `B`, alternate placing marks on an initially empty $3 \time
 ## Examples
 
 ```
-Input:  moves = [[0,0],[2,0],[1,1],[2,1],[2,2]]   -> Output: "A"
-Input:  moves = [[0,0],[1,1],[0,1],[0,2],[1,0],[2,0]] -> Output: "B"
+Example 1
+Input:  moves = [[0,0], [2,0], [1,1], [2,1], [2,2]]
+Output: "A"
+Explanation:
+  Player A plays at even indices: (0,0), (1,1), (2,2).
+  Player B plays at odd indices:  (2,0), (2,1).
+  On move 4, player A completes the main diagonal (0,0)-(1,1)-(2,2) and wins.
+
+Example 2
+Input:  moves = [[0,0], [1,1], [0,1], [0,2], [1,0], [2,0]]
+Output: "B"
+Explanation:
+  Player A plays at (0,0), (0,1), (1,0).
+  Player B plays at (1,1), (0,2), (2,0).
+  On move 5, player B completes the anti-diagonal (0,2)-(1,1)-(2,0) and wins.
+
+Example 3
+Input:  moves = [[0,0], [1,1], [2,0], [1,0], [1,2], [2,1], [0,1], [0,2], [2,2]]
+Output: "Draw"
+Explanation:
+  All 9 cells of the 3 x 3 board are filled without either player forming
+  three marks in any row, column, or diagonal, so the game ends in a draw.
 ```
 
 <figure>

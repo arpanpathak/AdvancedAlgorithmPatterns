@@ -16,13 +16,32 @@ Return the index of the room that hosted the most meetings (breaking ties by sma
 
 ## Examples
 
+**Example 1:**
 ```
 Input:  n = 2, meetings = [[0, 10], [1, 5], [2, 7], [3, 4]]
-Output: 0   (room 0 hosts [0, 10] and delayed [10, 11]; room 1 hosts [1, 5] and [5, 10]; tie -> 0)
+Output: 0
+```
+**Explanation:** Meetings are processed in ascending order of `start`:
+- `[0, 10)` (duration `10`): rooms `0` and `1` are free; assign lowest-indexed room `0`, occupied on `[0, 10)`.
+- `[1, 5)` (duration `4`): room `1` is free; assign room `1`, occupied on `[1, 5)`.
+- `[2, 7)` (duration `5`): both rooms are occupied; room `1` finishes earliest at `t = 5`, so the meeting is delayed to `[5, 10)` in room `1`.
+- `[3, 4)` (duration `1`): both rooms are occupied until `t = 10`; breaking the tie by lowest index assigns it to room `0` on `[10, 11)`.
 
+Room `0` hosts `2` meetings and room `1` hosts `2` meetings. Breaking the tie by smallest room index returns `0`.
+
+**Example 2:**
+```
 Input:  n = 3, meetings = [[1, 20], [2, 10], [3, 5], [4, 9], [6, 8]]
 Output: 1
 ```
+**Explanation:**
+- `[1, 20)` (duration `19`) takes room `0` on `[1, 20)`.
+- `[2, 10)` (duration `8`) takes room `1` on `[2, 10)`.
+- `[3, 5)` (duration `2`) takes room `2` on `[3, 5)`.
+- `[4, 9)` (duration `5`): all rooms are occupied; room `2` finishes earliest at `t = 5`, so it runs `[5, 10)` in room `2`.
+- `[6, 8)` (duration `2`): all rooms are occupied; rooms `1` and `2` both finish earliest at `t = 10`, so the lowest-index tie-breaker assigns it to room `1` on `[10, 12)`.
+
+Final usage counts are `[1, 2, 2]` for rooms `0, 1, 2`. Rooms `1` and `2` tie at `2` meetings, so the smallest index `1` is returned.
 
 <figure>
 <img src="../figures/ch07_meeting_rooms_iii.svg" alt="Meeting Rooms III diagram"/>

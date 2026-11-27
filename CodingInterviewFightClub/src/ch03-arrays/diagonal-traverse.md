@@ -12,8 +12,18 @@ Given an $m \times n$ integer matrix `mat`, return an array containing all eleme
 ## Examples
 
 ```
-Input:  mat = [[1,2,3],[4,5,6],[7,8,9]]
-Output: [1,2,4,7,5,3,6,8,9]
+Example 1
+Input:  mat = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]
+Output: [1, 2, 4, 7, 5, 3, 6, 8, 9]
+Explanation: Diagonals grouped by d = r + c alternate direction:
+  d = 0 (up-right): [1]; d = 1 (down-left): [2, 4]; d = 2 (up-right): [7, 5, 3];
+  d = 3 (down-left): [6, 8]; d = 4 (up-right): [9]. Concatenating gives [1, 2, 4, 7, 5, 3, 6, 8, 9].
+
+Example 2
+Input:  mat = [[1, 2], [3, 4]]
+Output: [1, 2, 3, 4]
+Explanation: Diagonals are d = 0 (up-right): [1], d = 1 (down-left): [2, 3],
+  and d = 2 (up-right): [4], yielding [1, 2, 3, 4].
 ```
 
 <figure>

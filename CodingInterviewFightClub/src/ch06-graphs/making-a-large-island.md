@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given an $n \times n$ binary grid in which `1` denotes land and `0` denotes water, at most one `0` cell may be changed to `1`. Determine the maximum area of a 4-directionally connected island achievable after performing at most one such flip.
+Given a 0-indexed $n \times n$ binary grid `grid` in which `1` denotes land and `0` denotes water, an **island** is a maximal 4-directionally connected (up, down, left, or right; never diagonal) component of `1` cells, and its **area** is the number of cells it contains. At most one `0` cell in `grid` may be changed to `1`. Return an integer representing the maximum area of any island achievable after performing at most one such flip. If the grid contains no `0` cells (all land), no flip is required and the maximum area is $n^2$; if the grid is entirely `0`, flipping any single cell yields area `1`.
 
-- Constraints: $n \le 500$.
+- Constraints: $1 \le n \le 500$; `grid[r][c]` is `0` or `1`.
 
 ## Examples
 
 ```
-Input:  grid = [[1,0],[0,1]]   -> Output: 3   (flip (0,1) or (1,0): joins both 1s)
-Input:  grid = [[1,1],[1,0]]   -> Output: 4
+Input:  grid = [[1,0],[0,1]]
+Output: 3
+Explanation: Initially there are two separate islands of area 1 at (0, 0) and (1, 1).
+             Flipping the water cell at (0, 1) (or symmetrically (1, 0)) to 1 connects
+             both islands orthogonally into a single island of area 1 + 1 + 1 = 3.
+
+Input:  grid = [[1,1],[1,0]]
+Output: 4
+Explanation: All three land cells form one island of area 3. Flipping the only water
+             cell at (1, 1) touches that same island on both its top and left sides;
+             counting the island once gives area 1 + 3 = 4.
 ```
 
 <figure>

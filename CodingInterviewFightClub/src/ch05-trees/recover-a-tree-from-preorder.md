@@ -12,8 +12,20 @@ Given a string `traversal` encoding the preorder traversal of a binary tree, whe
 ## Examples
 
 ```
+Example 1:
 Input:  traversal = "1-2--3--4-5--6--7"
-Output: root 1 with children 2 (leaves 3,4) and 5 (leaves 6,7)
+Output: [1, 2, 5, 3, 4, 6, 7]
+Explanation:
+- "1" (0 dashes) is the root at depth 0.
+- "-2" (1 dash) is 1.left; "--3" and "--4" (2 dashes) are 2.left and 2.right.
+- "-5" (1 dash) returns to depth 1 as 1.right; "--6" and "--7" (2 dashes) are 5.left and 5.right.
+
+Example 2:
+Input:  traversal = "1-401--349---90--88"
+Output: [1, 401, null, 349, 88, 90]
+Explanation:
+- Root 1 has only one depth-1 child "-401", so 401 is placed as 1.left (1.right is null).
+- Node 401 has depth-2 children "--349" (left) and "--88" (right); node 349 has single depth-3 child "---90" as 349.left.
 ```
 
 <figure>

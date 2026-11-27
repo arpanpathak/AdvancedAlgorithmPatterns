@@ -12,8 +12,20 @@ Given an integer array `nums` and an integer `target`, assign either `+` or `-` 
 ## Examples
 
 ```
-Input:  nums = [1,1,1,1,1], target = 3   -> Output: 5   (four +1 and one -1: C(5,1))
-Input:  nums = [1], target = 1           -> Output: 1
+Example 1
+Input:  nums = [1, 1, 1, 1, 1], target = 3
+Output: 5
+Explanation:
+  Evaluating to 3 requires four '+' signs and one '-' sign (4 - 1 = 3).
+  There are C(5, 1) = 5 choices for the single '-' position:
+  -1+1+1+1+1, +1-1+1+1+1, +1+1-1+1+1, +1+1+1-1+1, and +1+1+1+1-1.
+
+Example 2
+Input:  nums = [1], target = 1
+Output: 1
+Explanation:
+  Assigning '+' yields +1 = 1 (valid), whereas assigning '-' yields -1 != 1,
+  so there is exactly 1 valid sign assignment.
 ```
 
 <figure>

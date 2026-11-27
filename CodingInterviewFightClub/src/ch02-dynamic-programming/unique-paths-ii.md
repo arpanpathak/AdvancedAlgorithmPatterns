@@ -12,7 +12,21 @@ Given an $m \times n$ grid where `0` represents an open cell and `1` represents 
 ## Examples
 
 ```
-Input:  obstacleGrid = [[0,0,0],[0,1,0],[0,0,0]]   -> Output: 2
+Example 1
+Input:  obstacleGrid = [[0, 0, 0], [0, 1, 0], [0, 0, 0]]
+Output: 2
+Explanation:
+  The obstacle at (1, 1) blocks every path through the center cell, leaving
+  exactly 2 valid right/down paths from (0, 0) to (2, 2):
+  1. (0,0) -> (0,1) -> (0,2) -> (1,2) -> (2,2)
+  2. (0,0) -> (1,0) -> (2,0) -> (2,1) -> (2,2)
+
+Example 2
+Input:  obstacleGrid = [[0, 1], [0, 0]]
+Output: 1
+Explanation:
+  Cell (0, 1) is blocked, so only the single path (0,0) -> (1,0) -> (1,1)
+  reaches the destination.
 ```
 
 <figure>
@@ -29,8 +43,8 @@ Dynamic programming over the grid DAG handles arbitrary obstacles without struct
 
 $$
 dp[r][c] = \begin{cases}
-0 & \text{if } \text{obstacleGrid}[r][c] = 1, \\
-1 & \text{if } (r, c) = (0, 0) \text{ and } \text{obstacleGrid}[0][0] = 0, \\
+0 & \text{if } \text{obstacleGrid}[r][c] = 1, \\\\
+1 & \text{if } (r, c) = (0, 0) \text{ and } \text{obstacleGrid}[0][0] = 0, \\\\
 dp[r - 1][c] + dp[r][c - 1] & \text{otherwise (omitting out-of-bounds indices)}.
 \end{cases}
 $$

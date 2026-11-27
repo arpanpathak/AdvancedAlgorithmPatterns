@@ -5,17 +5,31 @@
 
 ## The Problem
 
-Given an $m \times n$ binary grid in which `1` represents land and `0` represents water, find the maximum area of an island, defined as a maximal 4-directionally connected component of land cells. If the grid contains no land, return `0`.
+Given a 0-indexed $m \times n$ binary grid `grid` in which `grid[r][c] == 1` represents land and `grid[r][c] == 0` represents water, an **island** is a maximal 4-directionally connected component of land cells (adjacent horizontally or vertically, never diagonally), and its **area** is the number of land cells in that component. Return an integer equal to the maximum area among all islands in `grid`. If the grid contains no land cells, return `0`.
 
-- Constraints: $m, n \le 50$.
+- Constraints: $1 \le m, n \le 50$; `grid[r][c]` is `0` or `1`.
 
 ## Examples
 
 ```
 Input:  grid = [[0,0,1,0,0,0,0,1,0,0,0,0,0],
                 [0,0,0,0,0,0,0,1,1,1,0,0,0],
-                [0,1,1,0,1,0,0,0,0,0,0,0,0], ...]
-Output: 6   (the big island at the top-right)
+                [0,1,1,0,1,0,0,0,0,0,0,0,0],
+                [0,1,0,0,1,1,0,0,1,0,1,0,0],
+                [0,1,0,0,1,1,0,0,1,1,1,0,0],
+                [0,0,0,0,0,0,0,0,0,0,1,0,0],
+                [0,0,0,0,0,0,0,1,1,1,0,0,0],
+                [0,0,0,0,0,0,0,1,1,0,0,0,0]]
+Output: 6
+Explanation: The six islands have areas 1, 4, 4, 5, 6, and 5. The largest island
+             occupies cells (3,8), (3,10), (4,8), (4,9), (4,10), and (5,10) for
+             area 6. Cell (5, 10) is only diagonally adjacent to (6, 9), so the
+             5-cell island below it is a separate component.
+
+Input:  grid = [[0,0,0,0,0,0,0,0]]
+Output: 0
+Explanation: Every cell in the 1 x 8 grid is water (0), so no island exists and the
+             maximum island area is 0.
 ```
 
 <figure>

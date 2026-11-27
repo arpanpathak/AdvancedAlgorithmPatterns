@@ -5,17 +5,31 @@
 
 ## The Problem
 
-Given the head of a singly linked list of unknown length $n$, implement `getRandom()` so that every node's value is returned with equal probability $1 / n$, using $O(1)$ auxiliary space in a single pass.
+Given the head of a non-empty singly linked list of unknown length $n$ (node values are not necessarily distinct), implement `Solution(head)` with a `getRandom()` method that returns the value of a uniformly randomly chosen node. Every node in the list must have selection probability exactly $1 / n$, achieved in a single pass using $O(1)$ auxiliary space without modifying the list.
 
-- Constraints: $n \le 10^4$ nodes; at most $10^4$ calls to `getRandom()`.
+- Constraints: $1 \le n \le 10^4$ nodes; $-10^4 \le \text{node.val} \le 10^4$; at most $10^4$ calls to `getRandom()`.
 
 ## Examples
 
-```
-["Solution","getRandom","getRandom","getRandom"]
-[[[1,2,3]],[],[],[]]
--> [null,1/2/3 each with prob 1/3]
-```
+### Example 1
+
+- **Input:**
+  ```
+  ["Solution", "getRandom", "getRandom", "getRandom"]
+  [[[1, 2, 3]], [], [], []]
+  ```
+- **Output:** `[null, 2, 1, 3]` (one valid stochastic run; each call independently returns `1`, `2`, or `3` with probability `1/3`).
+- **Explanation:** The list has `n = 3` nodes. On each `getRandom()` call, reservoir sampling selects node `1` with probability `1`, replaces it with node `2` with probability `1/2`, and replaces the current choice with node `3` with probability `1/3`. The final probabilities are $P(1) = 1 \cdot \tfrac{1}{2} \cdot \tfrac{2}{3} = \tfrac{1}{3}$, $P(2) = \tfrac{1}{2} \cdot \tfrac{2}{3} = \tfrac{1}{3}$, and $P(3) = \tfrac{1}{3}$.
+
+### Example 2 (Duplicate Node Values)
+
+- **Input:**
+  ```
+  ["Solution", "getRandom", "getRandom"]
+  [[[5, 5, 8]], [], []]
+  ```
+- **Output:** `[null, 5, 8]` (one valid stochastic run; value `5` has probability `2/3` and value `8` has probability `1/3`).
+- **Explanation:** Uniformity applies to **nodes**, not distinct values. Each of the `3` nodes is selected with probability `1/3`. Because two nodes carry `5` and one carries `8`, `getRandom()` emits `5` with probability $2/3$ and `8` with probability $1/3$.
 
 <figure>
 <img src="../figures/ch18_linked_list_random_node.svg" alt="Linked List Random Node diagram"/>

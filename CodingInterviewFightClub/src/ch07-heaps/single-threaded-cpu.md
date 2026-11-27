@@ -5,22 +5,31 @@
 
 ## The Problem
 
-A single-threaded CPU processes tasks specified as `tasks[i] = [enqueueTime, processingTime]`. The CPU is idle at time `0`, begins a task at the earliest moment one is available, and executes it to completion without preemption. When multiple tasks are ready simultaneously, the CPU selects the task with the **shortest processing time**, breaking ties by **smallest original index**. Return the sequence of executed task indices.
+A single-threaded CPU processes `n` tasks indexed `0` through `n - 1`, where `tasks[i] = [enqueueTime, processingTime]` specifies the time task `i` becomes available and the duration required to complete it. The CPU starts idle at time `0`, begins a task at the earliest moment one is available (jumping forward to the next arrival time when idle), and executes each task to completion without preemption. Upon finishing a task at time `t`, the CPU immediately selects the next task among all unexecuted tasks with `enqueueTime <= t` by **shortest processing time**, breaking ties by **smallest original index**. Return the length-`n` array of original task indices in the exact order executed.
 
 - Constraints: $1 \le n \le 10^5$; $1 \le \text{enqueueTime}, \text{processingTime} \le 10^9$.
 
 ## Examples
 
+**Example 1:**
 ```
 Input:  tasks = [[1, 2], [2, 4], [3, 2], [4, 1]]
 Output: [0, 2, 3, 1]
-        t = 1: start task 0 (dur 2); t = 3: tasks 1, 2 ready, pick 2 (dur 2);
-        t = 5: pick 3 (dur 1); t = 6: pick 1 (dur 4)
+```
+**Explanation:**
+- `t = 1`: task `0` (`[1, 2]`) is the only available task; it executes on `[1, 3)`.
+- `t = 3`: tasks `1` (`dur = 4`) and `2` (`dur = 2`) have arrived; task `2` has the shorter duration and executes on `[3, 5)`.
+- `t = 5`: task `3` (`dur = 1`) has arrived alongside waiting task `1` (`dur = 4`); task `3` is shorter and executes on `[5, 6)`.
+- `t = 6`: only task `1` remains and executes on `[6, 10)`.
 
+The resulting execution order is `[0, 2, 3, 1]`.
+
+**Example 2:**
+```
 Input:  tasks = [[7, 10], [7, 12], [7, 5], [7, 4], [7, 2]]
 Output: [4, 3, 2, 0, 1]
-        (all arrive at t = 7; CPU executes in ascending duration: 2, 4, 5, 10, 12)
 ```
+**Explanation:** The CPU stays idle until `t = 7`, when all five tasks arrive simultaneously. Because every task is already available, the CPU executes them strictly in ascending order of `processingTime`: task `4` (`dur = 2`, `[7, 9)`), task `3` (`dur = 4`, `[9, 13)`), task `2` (`dur = 5`, `[13, 18)`), task `0` (`dur = 10`, `[18, 28)`), and task `1` (`dur = 12`, `[28, 40)`), producing `[4, 3, 2, 0, 1]`.
 
 <figure>
 <img src="../figures/ch07_single_threaded_cpu.svg" alt="Single Threaded CPU diagram"/>

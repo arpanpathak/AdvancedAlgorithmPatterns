@@ -5,16 +5,31 @@
 
 ## The Problem
 
-Given an array of integers `nums`, return the **sum of the XOR totals of every subset** of `nums` (the XOR total of the empty subset is 0).
+Given an array of positive integers `nums` of length $n$, define the **XOR total** of a subset as the bitwise XOR of all elements in that subset (with the XOR total of the empty subset defined as `0`). Return the **sum of the XOR totals across all $2^n$ subsets** of `nums`. Subsets selected from distinct index sets $S \subseteq \{0, 1, \dots, n - 1\}$ are counted separately even when they contain identical values.
 
-- Constraints: $1 \le n \le 12$; element values fit in at most 20 bits.
+- Constraints: $1 \le n \le 12$; $1 \le \text{nums}[i] \le 20$ (values fit in at most 20 bits).
 
 ## Examples
 
-```
-Input:  nums = [1,3]         -> Output: 6   (subsets: 0, 1, 3, 1^3=2; sum 6)
-Input:  nums = [5,1,6]       -> Output: 28
-```
+**Example 1:**
+- `Input:` `nums = [1, 3]`
+- `Output:` `6`
+- `Explanation:` There are $2^2 = 4$ subsets of `[1, 3]`:
+  - `{}` has XOR total `0`.
+  - `{1}` has XOR total `1`.
+  - `{3}` has XOR total `3`.
+  - `{1, 3}` has XOR total `1 ^ 3 = 01_2 ^ 11_2 = 10_2 = 2`.
+  Summing all four XOR totals yields `0 + 1 + 3 + 2 = 6`.
+
+**Example 2:**
+- `Input:` `nums = [5, 1, 6]`
+- `Output:` `28`
+- `Explanation:` There are $2^3 = 8$ subsets of `[5, 1, 6]`:
+  - `{}`: `0`
+  - `{5}`: `5`, `{1}`: `1`, `{6}`: `6`
+  - `{5, 1}`: `5 ^ 1 = 4`, `{5, 6}`: `5 ^ 6 = 3`, `{1, 6}`: `1 ^ 6 = 7`
+  - `{5, 1, 6}`: `5 ^ 1 ^ 6 = 2`
+  Summing all eight XOR totals gives `0 + 5 + 1 + 6 + 4 + 3 + 7 + 2 = 28`.
 
 <figure>
 <img src="../figures/ch16_sum_of_all_subset_xor_totals.svg" alt="Sum Of All Subset XOR Totals diagram"/>

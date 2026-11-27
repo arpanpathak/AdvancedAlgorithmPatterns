@@ -12,8 +12,19 @@ Given two lists of closed intervals, `firstList` and `secondList`, where each li
 ## Examples
 
 ```
-Input:  firstList = [[0,2],[5,10],[13,23],[24,25]], secondList = [[1,5],[8,12],[15,24],[25,26]]
-Output: [[1,2],[5,5],[8,10],[15,23],[24,24],[25,25]]
+Example 1
+Input:  firstList = [[0, 2], [5, 10], [13, 23], [24, 25]]
+        secondList = [[1, 5], [8, 12], [15, 24], [25, 26]]
+Output: [[1, 2], [5, 5], [8, 10], [15, 23], [24, 24], [25, 25]]
+Explanation: Taking [max(a1, b1), min(a2, b2)] whenever max <= min yields:
+  [0,2] & [1,5] -> [1,2]; [5,10] & [1,5] -> [5,5]; [5,10] & [8,12] -> [8,10];
+  [13,23] & [15,24] -> [15,23]; [24,25] & [15,24] -> [24,24]; [24,25] & [25,26] -> [25,25].
+
+Example 2
+Input:  firstList = [[1, 3], [5, 9]], secondList = []
+Output: []
+Explanation: Because secondList contains no intervals, no pair can intersect,
+  so the output is empty.
 ```
 
 <figure>

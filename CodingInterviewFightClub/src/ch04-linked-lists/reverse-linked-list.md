@@ -5,19 +5,21 @@
 
 ## The Problem
 
-Given the head of a singly linked list, reverse the list in place and return the new head.
+Given the head of a singly linked list of length $n$, reverse the direction of all `next` pointers in place so that the original tail becomes the new head and the original head points to `null`, then return the new head. An empty list (`null`) or single-node list is returned unchanged.
 
 - **Constraints:** $0 \le n \le 5000$; each node stores an integer `val` and a `next` reference.
 
 ## Examples
 
-```
-Input:  1 -> 2 -> 3 -> 4 -> 5 -> null
-Output: 5 -> 4 -> 3 -> 2 -> 1 -> null
+**Example 1:**
+- **Input:** `head = [1, 2, 3, 4, 5]` (`1 -> 2 -> 3 -> 4 -> 5 -> null`)
+- **Output:** `[5, 4, 3, 2, 1]` (`5 -> 4 -> 3 -> 2 -> 1 -> null`)
+- **Explanation:** Redirecting every `next` link backward rewires `5 -> 4 -> 3 -> 2 -> 1 -> null`. The original tail `5` becomes the new head, and the original head `1` becomes the new tail pointing to `null`.
 
-Input:  null
-Output: null
-```
+**Example 2:**
+- **Input:** `head = []` (`null`)
+- **Output:** `[]` (`null`)
+- **Explanation:** An empty list contains zero nodes and no links to rewire, so the function returns `null` immediately.
 
 <figure>
 <img src="../figures/ch04_reverse_linked_list.svg" alt="Reverse Linked List diagram"/>

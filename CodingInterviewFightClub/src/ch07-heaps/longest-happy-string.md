@@ -5,16 +5,25 @@
 
 ## The Problem
 
-Given non-negative integers `a`, `b`, and `c` specifying the maximum available counts of `'a'`, `'b'`, and `'c'`, construct the **longest possible string** containing no three identical consecutive characters (`"aaa"`, `"bbb"`, or `"ccc"`).
+A string `s` is called **happy** if it satisfies three conditions: (1) `s` contains only the characters `'a'`, `'b'`, and `'c'`; (2) `s` contains at most `a` occurrences of `'a'`, at most `b` occurrences of `'b'`, and at most `c` occurrences of `'c'`; and (3) `s` does not contain `"aaa"`, `"bbb"`, or `"ccc"` as a contiguous substring. Given non-negative integers `a`, `b`, and `c`, return any happy string of **maximum possible length** (or `""` if no character can be placed). If multiple longest happy strings exist, any valid one is accepted.
 
-- Constraints: $0 \le a, b, c \le 100$.
+- Constraints: $0 \le a, b, c \le 100$; $a + b + c > 0$.
 
 ## Examples
 
+**Example 1:**
 ```
-Input:  a = 1, b = 1, c = 7   -> Output: "ccaccbcc"   (length 8, no "ccc")
-Input:  a = 7, b = 1, c = 0   -> Output: "aabaa"      (length 5)
+Input:  a = 1, b = 1, c = 7
+Output: "ccaccbcc"
 ```
+**Explanation:** Only `a + b = 2` non-`'c'` characters are available to separate runs of `'c'`. Because each run of `'c'` can have length at most `2`, two separators can delimit at most `3` runs of two `'c'`s (`3 * 2 = 6` copies of `'c'`), leaving one `'c'` unused. Combining `6` `'c'`s with `1` `'a'` and `1` `'b'` achieves the maximum possible length `8`, as in `"ccaccbcc"` (or `"ccbccacc"`).
+
+**Example 2:**
+```
+Input:  a = 7, b = 1, c = 0
+Output: "aabaa"
+```
+**Explanation:** With `c = 0` and only `b = 1` separator (`'b'`), `'a'` can form at most `2` runs of length `2` (one before `'b'` and one after `'b'`). At most `4` copies of `'a'` can be placed alongside `1` `'b'`, yielding maximum length `4 + 1 = 5` via `"aabaa"`.
 
 <figure>
 <img src="../figures/ch07_longest_happy_string.svg" alt="Longest Happy String diagram"/>

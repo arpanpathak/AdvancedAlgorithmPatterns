@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given `n` courses labeled `1` through `n`, a list of prerequisite pairs `dependencies`, and a per-semester limit `k` (at most `k` courses may be taken in any single semester), return the minimum number of semesters required to complete all courses.
+Given `n` courses labeled `1` through `n`, a list of directed prerequisite pairs `dependencies` where `dependencies[i] = [prevCourse, nextCourse]` indicates that `prevCourse` must be completed in a strictly earlier semester than `nextCourse`, and a per-semester limit `k` (at most `k` courses may be taken in any single semester), return the **minimum number of semesters** required to complete all `n` courses. The prerequisite graph is guaranteed to be a directed acyclic graph (DAG), so all courses can always be completed.
 
-- Constraints: $n \le 15$ (tractable for bitmask dynamic programming); $1 \le k \le n$.
+- Constraints: $1 \le n \le 15$ (tractable for bitmask dynamic programming); $1 \le k \le n$; $0 \le |\text{dependencies}| \le n(n - 1) / 2$; all pairs are distinct and form a DAG.
 
 ## Examples
 
 ```
 Input:  n = 4, dependencies = [[2,1],[3,1],[1,4]], k = 2
-Output: 3   (sem 1: 2,3; sem 2: 1; sem 3: 4)
+Output: 3
+Explanation: Courses 2 and 3 have no prerequisites, so both are taken in semester 1
+             (within limit k = 2). Completing {2, 3} unlocks course 1 for semester 2,
+             which unlocks course 4 for semester 3, yielding 3 semesters total.
+
+Input:  n = 5, dependencies = [[2,1],[3,1],[4,1],[1,5]], k = 2
+Output: 4
+Explanation: Courses 2, 3, and 4 have no prerequisites, but at most k = 2 can be
+             taken in one semester. Semester 1 takes {2, 3}, semester 2 takes {4}
+             (course 1 remains locked until all three finish), semester 3 takes {1},
+             and semester 4 takes {5}, requiring 4 semesters total.
 ```
 
 <figure>
@@ -36,7 +46,7 @@ Re-index the $n$ courses to $0, \dots, n - 1$ so each course occupies one bit po
 - If $|A(S)| > k$, the recurrence evaluates every non-empty subset $T \subseteq A(S)$ of eligible courses chosen for the current semester with size $1 \le |T| \le k$:
 
 $$
-f(S) = 1 + \min_{\substack{T \subseteq A(S) \\ 1 \le |T| \le k}} f(S \cup T), \qquad f(2^n - 1) = 0.
+f(S) = 1 + \min_{\substack{T \subseteq A(S) \\\\ 1 \le |T| \le k}} f(S \cup T), \qquad f(2^n - 1) = 0.
 $$
 
 In the algorithm, each recursive call looks up `finished` in `cache`, constructs `availableMask` via bitwise AND checks against `requirements[i]`, and transitions to `finished | subset` for each valid submask `subset` of size at most `k` (or directly to `finished | availableMask` when at most `k` courses are eligible), adding `1` semester for the current round until all $n$ bits equal `1` (`2^n - 1`).
@@ -362,18 +372,33 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `n = 4, dependencies = [[2,1],[3,1],[1,4]], k = 2`.
+**Input:** `n = 4`, `dependencies = [[2,1],[3,1],[1,4]]`, `k = 2`.
 
 ```
-prereqs: course 1 needs {2,3}, course 4 needs {1}.
-solve(0): available = {2,3} (bits 1,2).  count 2 <= k=2 -> take both:
-  1 + solve({2,3}).
-solve({2,3}): available = {1} (prereqs met).  count 1 <= 2 -> take:
-  1 + solve({2,3,1}).
-solve({2,3,1}): available = {4}.  take: 1 + solve(all) = 1.
-total: 3 ✓
+0-indexed bitmasks (bit c-1 = course c), allFinished = 1111_2:
+  requirements[0] (course 1) = 0110_2   (needs courses 2, 3)
+  requirements[1] (course 2) = 0000_2   (no prerequisites)
+  requirements[2] (course 3) = 0000_2   (no prerequisites)
+  requirements[3] (course 4) = 0001_2   (needs course 1)
+
+call 1: minSemesters(0000_2)
+        availableMask = 0110_2 (courses {2, 3}), possibleCount = 2 <= k = 2
+        take all -> 1 + minSemesters(0110_2)
+
+call 2: minSemesters(0110_2)
+        availableMask = 0001_2 (course {1}), possibleCount = 1 <= k = 2
+        take all -> 1 + minSemesters(0111_2)
+
+call 3: minSemesters(0111_2)
+        availableMask = 1000_2 (course {4}), possibleCount = 1 <= k = 2
+        take all -> 1 + minSemesters(1111_2)
+
+call 4: minSemesters(1111_2) == allFinished -> return 0
+
+unwinding: cache[0111_2] = 1 -> cache[0110_2] = 2 -> cache[0000_2] = 3
+return 3
 ```
 
 When `availableCount <= k`, taking all eligible courses immediately is always optimal and avoids submask enumeration. When the semester capacity binds (`availableCount > k`), enumerating submasks of size at most `k` resolves the precedence-constrained scheduling tradeoff, which is the NP-hard core also documented in `MinimumTimeToFinishBuildByKWorkers.kt`.

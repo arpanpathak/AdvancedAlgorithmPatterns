@@ -5,15 +5,27 @@
 
 ## The Problem
 
-Given a list of axis-aligned rectangles `[x1, y1, x2, y2]`, compute the total area of their union modulo $10^9 + 7$, counting overlapping regions once.
+Given a list `rectangles` of axis-aligned 2D rectangles where each entry `[x1, y1, x2, y2]` specifies the bottom-left corner `(x1, y1)` and top-right corner `(x2, y2)` with `x1 < x2` and `y1 < y2`, compute the total area covered by the union of all rectangles. Overlapping regions shared by two or more rectangles are counted once. Because the exact area can be large, return the result modulo $10^9 + 7$.
 
-- Constraints: at most $200$ rectangles; coordinates up to $10^9$.
+- Constraints: $1 \le n \le 200$; $0 \le x_1 < x_2 \le 10^9$ and $0 \le y_1 < y_2 \le 10^9$.
 
 ## Examples
 
 ```
-Input:  rectangles = [[0,0,2,2],[1,0,2,3],[1,0,3,1]]
+Example 1
+Input:  rectangles = [[0, 0, 2, 2], [1, 0, 2, 3], [1, 0, 3, 1]]
 Output: 6
+Explanation: Partitioning the x-axis at unique x-coordinates 0, 1, 2, 3 gives three strips:
+  x in [0, 1] (width 1): covered y-union is [0, 2] (height 2) -> area 1 * 2 = 2;
+  x in [1, 2] (width 1): covered y-union is [0, 2] U [0, 3] U [0, 1] = [0, 3] (height 3) -> area 1 * 3 = 3;
+  x in [2, 3] (width 1): covered y-union is [0, 1] (height 1) -> area 1 * 1 = 1.
+  Summing the strips yields 2 + 3 + 1 = 6.
+
+Example 2
+Input:  rectangles = [[0, 0, 1000000000, 1000000000]]
+Output: 49
+Explanation: The single square has exact area 10^9 * 10^9 = 10^18.
+  Since 10^9 == -7 (mod 10^9 + 7), 10^18 mod (10^9 + 7) = (-7)^2 = 49.
 ```
 
 <figure>

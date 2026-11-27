@@ -5,15 +5,27 @@
 
 ## The Problem
 
-Given an undirected weighted graph of $n$ vertices where each vertex $i$ carries a non-negative integer value `values[i]` and each edge $(u, v, t)$ requires $t$ units of time to traverse, determine the maximum total value that can be collected along a valid walk starting at vertex `0` and ending at vertex `0` within a total time budget `maxTime`. A walk may traverse edges and visit vertices repeatedly, but each vertex's value is added to the quality sum at most once per walk.
+Given an undirected weighted graph with $n$ vertices labeled `0` through `n - 1` (0-indexed), an integer array `values` where `values[i]` is the non-negative value of vertex `i`, and an edge list `edges` where `edges[j] = [u_j, v_j, time_j]` denotes an undirected edge between `u_j` and `v_j` requiring `time_j` units of time to traverse in either direction, determine the maximum **quality** of any valid walk within a total time budget `maxTime`. A valid walk starts at vertex `0`, ends at vertex `0`, and has total traversal time at most `maxTime` (including the zero-edge walk staying at `0` with quality `values[0]`). A walk may traverse edges and visit vertices repeatedly, yet each distinct vertex's value is added to the quality sum at most once per walk. Return the maximum achievable quality as an integer.
 
-- Constraints: $n \le 1000$; $\text{maxTime} \le 100$.
+- Constraints: $1 \le n \le 1000$; $0 \le \text{values}[i] \le 10^8$; $10 \le \text{time}_j, \text{maxTime} \le 100$; at most $4$ edges are incident to any vertex; no self-loops or parallel edges; the graph may be disconnected.
 
 ## Examples
 
 ```
 Input:  values = [0,32,10,43], edges = [[0,1,10],[1,2,15],[0,3,10]], maxTime = 49
 Output: 75
+Explanation: The optimal valid walk is 0 -> 1 -> 0 -> 3 -> 0 with total time
+             10 + 10 + 10 + 10 = 40 <= 49. The distinct vertices visited are
+             {0, 1, 3}, yielding quality values[0] + values[1] + values[3] =
+             0 + 32 + 43 = 75 (vertex 0 is credited once). Visiting vertex 2 via
+             0 -> 1 -> 2 -> 1 -> 0 would take 50 > 49 units of time.
+
+Input:  values = [5,10,15,20], edges = [[0,1,10],[1,2,10],[0,3,10]], maxTime = 30
+Output: 25
+Explanation: Walking 0 -> 3 -> 0 takes 10 + 10 = 20 <= 30 units of time and collects
+             values[0] + values[3] = 5 + 20 = 25. Visiting both 1 and 3 requires
+             40 > 30 units of time, and reaching 2 and returning via 0 -> 1 -> 2 -> 1 -> 0
+             also requires 40 > 30 units of time, so 25 is the maximum achievable quality.
 ```
 
 <figure>

@@ -12,8 +12,20 @@ Given an integer array `nums` and a positive integer `k`, determine whether ther
 ## Examples
 
 ```
-Input:  nums = [23,2,4,6,7], k = 6   -> Output: true  ([2,4])
-Input:  nums = [23,2,6,4,7], k = 6   -> Output: true  ([23,2,6,4,7])
+Example 1
+Input:  nums = [23, 2, 4, 6, 7], k = 6
+Output: true
+Explanation:
+  The contiguous subarray [2, 4] (indices 1..2) has length 2 >= 2 and
+  sum 2 + 4 = 6 = 1 * 6, which is a multiple of k = 6.
+
+Example 2
+Input:  nums = [23, 2, 6, 4, 7], k = 13
+Output: false
+Explanation:
+  Prefix sums modulo 13 are 0 (empty), 10, 12, 5, 9, 3.
+  Because all prefix remainders are distinct, no contiguous subarray
+  of length at least 2 sums to a multiple of 13.
 ```
 
 <figure>

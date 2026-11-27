@@ -12,6 +12,7 @@ Given the root of a binary tree and two nodes `p` and `q`, return their **lowest
 ## Examples
 
 ```
+Example 1:
 Input:      3
            / \
           5   1
@@ -19,8 +20,18 @@ Input:      3
         6  2 0  8
           / \
          7   4
-p = 5, q = 1      -> Output: 3
-p = 5, q = 4      -> Output: 5   (5 is an ancestor of 4, and 5 is its own descendant)
+        p = 5, q = 1
+Output: 3
+Explanation:
+- Node 5 lies in the left subtree of 3 and node 1 lies in the right subtree of 3.
+- Therefore 3 is the deepest node that has both 5 and 1 as descendants.
+
+Example 2:
+Input:  root = [3, 5, 1, 6, 2, 0, 8, null, null, 7, 4], p = 5, q = 4
+Output: 5
+Explanation:
+- Node 4 is a descendant of node 5 (5 -> 2 -> 4), and a node is allowed to be a descendant of itself.
+- Thus node 5 is the deepest common ancestor of both 5 and 4.
 ```
 
 <figure>

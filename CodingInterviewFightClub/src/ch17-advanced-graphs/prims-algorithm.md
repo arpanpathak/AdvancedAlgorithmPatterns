@@ -43,9 +43,9 @@ Enumerating all spanning trees of $G$ fails catastrophically: by Cayley's formul
 
 Let $S \subsetneq V$ be the set of vertices currently in `inMST`, and let $\delta(S) = \{(u, v) \in E \mid u \in S,\ v \notin S\}$ be the cut separating $S$ from $V \setminus S$.
 
-**Cut Property:** If $e^* = (u, v) \in \delta(S)$ has minimum weight among all edges crossing the cut $(S, V \setminus S)$, then there exists a Minimum Spanning Tree of $G$ containing $e^*$.
+**Cut Property:** If $e^{\star} = (u, v) \in \delta(S)$ has minimum weight among all edges crossing the cut $(S, V \setminus S)$, then there exists a Minimum Spanning Tree of $G$ containing $e^{\star}$.
 
-*Proof sketch (exchange argument):* Suppose an MST $T$ does not contain $e^*$. Adding $e^*$ to $T$ creates a unique cycle that must cross the cut $(S, V \setminus S)$ at some other edge $e' \in \delta(S)$. By minimality of $e^*$, $w(e^*) \le w(e')$. Replacing $e'$ with $e^*$ yields a spanning tree $T' = (T \setminus \{e'\}) \cup \{e^*\}$ with $w(T') \le w(T)$, so $T'$ is also an MST containing $e^*$.
+*Proof sketch (exchange argument):* Suppose an MST $T$ does not contain $e^{\star}$. Adding $e^{\star}$ to $T$ creates a unique cycle that must cross the cut $(S, V \setminus S)$ at some other edge $e' \in \delta(S)$. By minimality of $e^{\star}$, $w(e^{\star}) \le w(e')$. Replacing $e'$ with $e^{\star}$ yields a spanning tree $T' = (T \setminus \{e'\}) \cup \{e^{\star}\}$ with $w(T') \le w(T)$, so $T'$ is also an MST containing $e^{\star}$.
 
 Prim's min-heap holds candidate edges whose tail is in $S$. Skipping any popped edge whose destination is already in $S$ ensures that the first accepted edge popped from the heap is the globally lightest edge in $\delta(S)$. By induction, after $|V| - 1$ accepted edges (plus the initial zero-weight seed for `startVertex`), `totalWeight` equals the exact MST weight.
 

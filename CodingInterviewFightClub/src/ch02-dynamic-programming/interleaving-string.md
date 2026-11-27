@@ -12,8 +12,21 @@ Given three strings `s1`, `s2`, and `s3`, determine whether `s3` can be formed b
 ## Examples
 
 ```
-Input:  s1 = "aabcc", s2 = "dbbca", s3 = "aadbbcbcac"  -> Output: true
-Input:  s1 = "aabcc", s2 = "dbbca", s3 = "aadbbbaccc"  -> Output: false
+Example 1
+Input:  s1 = "aabcc", s2 = "dbbca", s3 = "aadbbcbcac"
+Output: true
+Explanation:
+  Splitting s1 into "aa" + "bc" + "c" and s2 into "dbbc" + "a" allows the
+  interleaving "aa" (s1) + "dbbc" (s2) + "bc" (s1) + "a" (s2) + "c" (s1)
+  = "aadbbcbcac", preserving the relative order of both strings.
+
+Example 2
+Input:  s1 = "aabcc", s2 = "dbbca", s3 = "aadbbbaccc"
+Output: false
+Explanation:
+  Matching the prefix "aadbbb" consumes "aab" from s1 and "dbb" from s2,
+  leaving suffixes "cc" and "ca". The next required character in s3 is 'a',
+  which matches neither remaining prefix, so no valid interleaving exists.
 ```
 
 <figure>

@@ -12,15 +12,28 @@ Given the root of a binary tree, return the **in-order traversal** of its node v
 ## Examples
 
 ```
+Example 1:
 Input:      1
              \
               2
              /
             3
 Output: [1, 3, 2]
+Explanation:
+- Root 1 has an empty left subtree, so visit 1 first, then descend to right child 2.
+- At node 2, visit left child 3 first, then visit 2 itself, producing [1, 3, 2].
 
-Input:  root = []    -> Output: []
-Input:  root = [1]   -> Output: [1]
+Example 2:
+Input:  root = []
+Output: []
+Explanation:
+- The tree has no nodes, so the in-order traversal is an empty list.
+
+Example 3:
+Input:  root = [1]
+Output: [1]
+Explanation:
+- Node 1 has no left or right children, so visiting left (empty), node (1), right (empty) yields [1].
 ```
 
 <figure>

@@ -12,8 +12,20 @@ Given an $n \times n$ binary grid where $n$ is a power of $2$, construct its qua
 ## Examples
 
 ```
-Input:  grid = [[0,1],[1,0]]
-Output: a root split into four leaf quadrants (0, 1, 1, 0)
+Example 1:
+Input:  grid = [[0, 1], [1, 0]]
+Output: Internal root (isLeaf = false) with four leaf children:
+        topLeft = (isLeaf = true, val = false), topRight = (isLeaf = true, val = true),
+        bottomLeft = (isLeaf = true, val = true), bottomRight = (isLeaf = true, val = false)
+Explanation:
+- The 2x2 grid contains both 0 and 1, so it is not uniform and splits into four 1x1 quadrants.
+- Each 1x1 quadrant is uniform: (0,0)=0 -> false, (0,1)=1 -> true, (1,0)=1 -> true, (1,1)=0 -> false.
+
+Example 2:
+Input:  grid = [[1, 1], [1, 1]]
+Output: Single leaf root (isLeaf = true, val = true) with all four child pointers null
+Explanation:
+- All four cells in the 2x2 grid hold the same value 1, so no subdivision is needed; a single leaf node represents the entire grid.
 ```
 
 <figure>

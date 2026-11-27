@@ -12,10 +12,26 @@ Given two strings `s` (length $m$) and `t` (length $n$), return the length of th
 ## Examples
 
 ```
-s = "abcde", t = "ace"    -> 3   ("ace")
-s = "abc",   t = "abc"    -> 3
-s = "abc",   t = "def"    -> 0
-s = "AGGTAB", t = "GXTXAYB" -> 4   ("GTAB")
+Example 1
+Input:  s = "abcde", t = "ace"
+Output: 3
+Explanation:
+  Characters at indices 0, 2, 4 of "abcde" form "ace", matching all 3
+  characters of t in relative order. No longer common subsequence is possible.
+
+Example 2
+Input:  s = "AGGTAB", t = "GXTXAYB"
+Output: 4
+Explanation:
+  The characters 'G', 'T', 'A', 'B' appear in both strings in order
+  (A[G]G[T][A][B] and [G]X[T]X[A]Y[B]), giving length 4.
+
+Example 3
+Input:  s = "abc", t = "def"
+Output: 0
+Explanation:
+  The two strings share no characters, so only the empty subsequence
+  (length 0) is common to both.
 ```
 
 <figure>
@@ -61,7 +77,7 @@ $$
 
 In the table, the algorithm copies the larger value from the cell directly above `(i - 1, j)` (skipping `s[i - 1]`) or the cell directly to the left `(i, j - 1)` (skipping `t[j - 1]`), carrying the best length forward without resetting.
 
-**Answer and base cases.** The final result is $dp[m][n]$. The base cases are $dp[0][*] = dp[*][0] = 0$, since an empty prefix shares only the empty subsequence with any string.
+**Answer and base cases.** The final result is $dp[m][n]$. The base cases are $dp[0][\ast] = dp[\ast][0] = 0$, since an empty prefix shares only the empty subsequence with any string.
 
 **Optimality of matching on equality.** Suppose an optimal common subsequence of $s[0..i)$ and $t[0..j)$ does not use `s[i - 1]`. Then it is a common subsequence of $s[0..i-1)$ and $t[0..j)$, whose length is at most $dp[i-1][j-1] + 1$ (since deleting `t[j - 1]` reduces the length by at most 1). Appending the matched character to an optimal common subsequence of $s[0..i-1)$ and $t[0..j-1)$ achieves length $dp[i-1][j-1] + 1$, which is at least as large. Matching on equality is therefore always optimal.
 

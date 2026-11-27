@@ -5,22 +5,28 @@
 
 ## The Problem
 
-Given an $m \times n$ matrix, return all elements in **spiral order** (right, down, left, up, repeating inward across concentric layers).
+Given an $m \times n$ integer matrix `matrix`, return a list containing all $m \cdot n$ elements in clockwise **spiral order** starting from the top-left corner `(0, 0)`. Each concentric layer sweeps right along the top boundary, down along the right boundary, left along the bottom boundary, and up along the left boundary, shrinking the boundaries inward and stopping cleanly on non-square matrices so no cell is visited twice.
 
-- Constraints: $1 \le m, n \le 10$; values fit in `Int`.
+- Constraints: $1 \le m, n \le 10$; $-100 \le \text{matrix}[r][c] \le 100$.
 
 ## Examples
 
 ```
+Example 1
 Input:  [[1, 2, 3],
          [4, 5, 6],
          [7, 8, 9]]
 Output: [1, 2, 3, 6, 9, 8, 7, 4, 5]
+Explanation: Outer layer visits right [1, 2, 3], down [6, 9], left [8, 7], and up [4].
+  The inner layer consists of the single center cell [5].
 
+Example 2
 Input:  [[1, 2, 3, 4],
          [5, 6, 7, 8],
          [9, 10, 11, 12]]
 Output: [1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]
+Explanation: Outer layer visits right [1, 2, 3, 4], down [8, 12], left [11, 10, 9], and up [5].
+  The remaining inner row sweeps right to visit [6, 7], after which all 12 cells are visited.
 ```
 
 <figure>

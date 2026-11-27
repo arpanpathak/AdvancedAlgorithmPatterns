@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given an $m \times n$ matrix `board` containing `'X'` and `'O'`, capture every `'O'` region that is completely surrounded by `'X'` (that is, not connected to any cell on the four borders of the grid) by flipping all `'O'` cells in those captured regions to `'X'` in place. Any `'O'` cell connected orthogonally to the border remains unchanged.
+Given an $m \times n$ 0-indexed character matrix `board` containing `'X'` and `'O'`, capture every `'O'` region that is completely surrounded by `'X'` by flipping all `'O'` cells in those captured regions to `'X'` **in place** (no return value). Two `'O'` cells belong to the same region if they are connected 4-directionally (up, down, left, or right; diagonal adjacency does not connect cells). Any `'O'` cell lying on the four borders (row `0`, row `m - 1`, column `0`, or column `n - 1`), or connected orthogonally to a border `'O'`, cannot be captured and remains `'O'`.
 
-- Constraints: $1 \le m, n \le 200$.
+- Constraints: $1 \le m, n \le 200$; `board[r][c]` is either `'X'` or `'O'`.
 
 ## Examples
 
@@ -19,7 +19,20 @@ Input:  board = [["X","X","X","X"],
 Output: [["X","X","X","X"],
          ["X","X","X","X"],
          ["X","X","X","X"],
-         ["X","O","X","X"]]   (the corner O survives; it touches the border)
+         ["X","O","X","X"]]
+Explanation: The interior 'O' region {(1, 1), (1, 2), (2, 2)} is completely enclosed by
+             'X' cells with no orthogonal path to the border, so all three cells flip to
+             'X'. Cell (3, 1) lies on the bottom border and survives unchanged.
+
+Input:  board = [["X","O","X"],
+                 ["X","O","X"],
+                 ["X","X","X"]]
+Output: [["X","O","X"],
+         ["X","O","X"],
+         ["X","X","X"]]
+Explanation: Cell (0, 1) sits on the top border and connects orthogonally to interior
+             cell (1, 1). Because the entire region {(0, 1), (1, 1)} reaches the border,
+             neither cell is captured and the board remains unchanged.
 ```
 
 <figure>

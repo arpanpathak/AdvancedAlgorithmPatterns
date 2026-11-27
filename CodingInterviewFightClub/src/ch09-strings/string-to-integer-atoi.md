@@ -12,10 +12,29 @@ Parse a string `s` into a 32-bit signed integer according to the following rules
 ## Examples
 
 ```
-Input:  s = "   -42"      -> Output: -42
-Input:  s = "4193 with words" -> Output: 4193
-Input:  s = "words and 987"  -> Output: 0
-Input:  s = "-91283472332" -> Output: -2147483648 (clamped)
+Input:  s = "   -42"
+Output: -42
+Explanation: Skip the 3 leading spaces, read sign '-', then parse digits "42" -> -42.
+```
+
+```
+Input:  s = "4193 with words"
+Output: 4193
+Explanation: No leading spaces or sign; read digits "4193" and stop at the first non-digit character ' '.
+```
+
+```
+Input:  s = "words and 987"
+Output: 0
+Explanation: After skipping 0 leading spaces, the first non-space character is 'w' (not a sign or digit),
+             so no digits are read and the result is 0.
+```
+
+```
+Input:  s = "-91283472332"
+Output: -2147483648
+Explanation: The parsed value -91283472332 is below the 32-bit signed minimum -2^31 (-2147483648),
+             so it is clamped to -2147483648.
 ```
 
 <figure>

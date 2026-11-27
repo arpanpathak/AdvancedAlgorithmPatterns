@@ -12,14 +12,23 @@ Given a sorted, non-overlapping list of inclusive intervals and a `newInterval`,
 ## Examples
 
 ```
+Example 1
 Input:  intervals = [[1, 3], [6, 9]], newInterval = [2, 5]
 Output: [[1, 5], [6, 9]]
+Explanation: [2, 5] overlaps [1, 3] because 2 <= 3, merging into [min(1, 2), max(3, 5)] = [1, 5].
+  The next interval [6, 9] starts strictly after 5 and remains unchanged.
 
+Example 2
 Input:  intervals = [[1, 2], [3, 5], [6, 7], [8, 10], [12, 16]], newInterval = [4, 8]
 Output: [[1, 2], [3, 10], [12, 16]]
+Explanation: [1, 2] ends before 4. [4, 8] overlaps [3, 5], [6, 7], and [8, 10]
+  (touching at 8), merging all four into [min(3, 4), max(8, 10)] = [3, 10].
+  [12, 16] begins after 10 and is appended as is.
 
+Example 3
 Input:  intervals = [], newInterval = [5, 7]
 Output: [[5, 7]]
+Explanation: Because intervals is empty, inserting [5, 7] produces the single-element list [[5, 7]].
 ```
 
 <figure>

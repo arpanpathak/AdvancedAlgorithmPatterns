@@ -5,14 +5,27 @@
 
 ## The Problem
 
-Given an integer array `nums` of length $2n$, partition it into two arrays of **equal size** $n$ to minimize the absolute difference between their sums.
+Given an integer array `nums` of length $2n$ (elements may be negative, zero, or positive), partition all $2n$ elements into two disjoint arrays of **equal size** $n$ using every element exactly once. Return the **minimum possible absolute difference** $|\text{sum}(A) - \text{sum}(B)|$ between the sums of the two arrays.
 
-- Constraints: $1 \le n \le 15$ (so $2n \le 30$).
+- Constraints: $1 \le n \le 15$ (so $2n \le 30$); $-10^7 \le \text{nums}[i] \le 10^7$.
 
 ## Examples
 
 ```
-Input:  nums = [3, 9, 7, 3]   -> Output: 2   ([3, 9] vs [7, 3]: 12 vs 10)
+Example 1
+Input:  nums = [3, 9, 7, 3]
+Output: 2
+Explanation:
+  Partitioning into [3, 9] (sum 12) and [7, 3] (sum 10) yields |12 - 10| = 2.
+  The other equal-size partitions give |10 - 12| = 2 and |6 - 16| = 10,
+  so 2 is the minimum absolute difference.
+
+Example 2
+Input:  nums = [-36, 36]
+Output: 72
+Explanation:
+  With n = 1, each partition must contain exactly 1 element: [-36] and [36],
+  yielding |-36 - 36| = 72.
 ```
 
 <figure>
@@ -32,7 +45,7 @@ $$
 Minimizing this difference means choosing $R$ from the right-half bucket of size $n - k$ as close as possible to the ideal complement target:
 
 $$
-R^* = \frac{S}{2} - L
+R^{\star} = \frac{S}{2} - L
 $$
 
 For each left-half sum $L$ in bucket $k$, the algorithm computes `target = (totalSum / 2) - leftSum` and binary searches the sorted right-half sums of size $n - k$, evaluating the insertion index and its immediate neighbors (`idx - 1`, `idx`, `idx + 1`) to find the closest partner $R$ in logarithmic time:

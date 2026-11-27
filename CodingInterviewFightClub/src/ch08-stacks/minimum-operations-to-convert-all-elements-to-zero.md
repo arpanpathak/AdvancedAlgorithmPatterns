@@ -12,8 +12,23 @@ Given a non-negative integer array `nums`, return the minimum number of operatio
 ## Examples
 
 ```
-Input:  nums = [1, 2, 3, 2, 1]   -> Output: 3
-Input:  nums = [3, 2, 1, 2, 3]   -> Output: 5
+Input:  nums = [1, 2, 3, 2, 1]
+Output: 3
+Explanation:
+  Op 1: decrement [0..4] -> [0, 1, 2, 1, 0].
+  Op 2: decrement [1..3] -> [0, 0, 1, 0, 0].
+  Op 3: decrement [2..2] -> [0, 0, 0, 0, 0].
+  3 operations suffice, matching the positive-rise sum 1 + (2 - 1) + (3 - 2) = 3.
+
+Input:  nums = [3, 2, 1, 2, 3]
+Output: 5
+Explanation:
+  Op 1: decrement [0..4] -> [2, 1, 0, 1, 2] (the zero at index 2 splits the array).
+  Op 2: decrement [0..1] -> [1, 0, 0, 1, 2].
+  Op 3: decrement [0..0] -> [0, 0, 0, 1, 2].
+  Op 4: decrement [3..4] -> [0, 0, 0, 0, 1].
+  Op 5: decrement [4..4] -> [0, 0, 0, 0, 0].
+  Total = 5 operations, matching 3 + 0 + 0 + (2 - 1) + (3 - 2) = 5.
 ```
 
 <figure>

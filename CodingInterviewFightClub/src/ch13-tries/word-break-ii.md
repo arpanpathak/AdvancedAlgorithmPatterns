@@ -5,16 +5,47 @@
 
 ## The Problem
 
-Given a string `s` and a dictionary `wordDict`, return **all possible sentences** formed by segmenting `s` into a sequence of space-separated dictionary words.
+Given a non-empty string `s` and a dictionary `wordDict` of unique non-empty strings, return **all possible sentences** formed by partitioning `s` contiguously from start to end into a sequence of dictionary words separated by single spaces (with no leading or trailing spaces).
 
-- Constraints: $1 \le |s| \le 20$; all dictionary words are non-empty.
+Each dictionary word in `wordDict` may be reused any number of times in a sentence, and dictionary words need not all appear. Output sentences may be returned in any order; if no valid segmentation covers all of `s`, return an empty list `[]`.
+
+- Constraints: $1 \le |s| \le 20$; all dictionary words are unique, non-empty, and consist of lowercase English letters (`'a'` through `'z'`).
 
 ## Examples
 
+**Example 1**
+
 ```
-Input:  s = "catsanddog", wordDict = ["cat","cats","and","sand","dog"]
+Input:  s = "catsanddog", wordDict = ["cat", "cats", "and", "sand", "dog"]
 Output: ["cats and dog", "cat sand dog"]
 ```
+
+Explanation: Two distinct segmentations partition `"catsanddog"` completely using dictionary words:
+- `"cat"` (`s[0..2]`) + `"sand"` (`s[3..6]`) + `"dog"` (`s[7..9]`) yields `"cat sand dog"`.
+- `"cats"` (`s[0..3]`) + `"and"` (`s[4..6]`) + `"dog"` (`s[7..9]`) yields `"cats and dog"`.
+
+Both paths cover all 10 characters with no remainder.
+
+**Example 2**
+
+```
+Input:  s = "pineapplepenapple", wordDict = ["apple", "pen", "applepen", "pine", "pineapple"]
+Output: ["pine apple pen apple", "pineapple pen apple", "pine applepen apple"]
+```
+
+Explanation: Every valid segmentation reuses `"apple"` at the end (`s[12..16]`):
+- `"pine"` (`0..3`) + `"apple"` (`4..8`) + `"pen"` (`9..11`) + `"apple"` (`12..16`) yields `"pine apple pen apple"`.
+- `"pine"` (`0..3`) + `"applepen"` (`4..11`) + `"apple"` (`12..16`) yields `"pine applepen apple"`.
+- `"pineapple"` (`0..8`) + `"pen"` (`9..11`) + `"apple"` (`12..16`) yields `"pineapple pen apple"`.
+
+**Example 3**
+
+```
+Input:  s = "catsandog", wordDict = ["cats", "dog", "sand", "and", "cat"]
+Output: []
+```
+
+Explanation: Both `"cat" + "sand"` and `"cats" + "and"` leave the remaining suffix `"og"`, which cannot be formed from `wordDict`. Because no complete segmentation exists, the output is `[]`.
 
 <figure>
 <img src="../figures/ch13_word_break_ii.svg" alt="Word Break II diagram"/>

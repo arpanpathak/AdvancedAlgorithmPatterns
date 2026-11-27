@@ -12,8 +12,21 @@ Given $n$ distinct coins labeled `0` through `n - 1`, count the number of subset
 ## Examples
 
 ```
-Input:  n = 4, k = 2, m = 3   -> Output: 2   ({0,3} and {1,2} both sum to a multiple of 3)
-Input:  n = 5, k = 3, m = 3   -> Output: 4   ({0,1,2}, {0,2,4}, {1,2,3}, and {2,3,4})
+Example 1
+Input:  n = 4, k = 2, m = 3
+Output: 2
+Explanation:
+  The coins are {0, 1, 2, 3}. Among all C(4, 2) = 6 pairs, the sums are
+  {0,1}->1, {0,2}->2, {0,3}->3, {1,2}->3, {1,3}->4, and {2,3}->5.
+  Exactly 2 subsets ({0, 3} and {1, 2}) have sums divisible by 3.
+
+Example 2
+Input:  n = 5, k = 3, m = 3
+Output: 4
+Explanation:
+  The coins are {0, 1, 2, 3, 4}. Among all C(5, 3) = 10 triples, exactly 4
+  have sums divisible by 3: {0, 1, 2} (sum 3), {0, 2, 4} (sum 6),
+  {1, 2, 3} (sum 6), and {2, 3, 4} (sum 9).
 ```
 
 <figure>

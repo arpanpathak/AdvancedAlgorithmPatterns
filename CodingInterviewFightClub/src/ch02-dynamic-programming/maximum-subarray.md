@@ -12,8 +12,20 @@ Given an integer array `nums` containing positive, zero, or negative values, fin
 ## Examples
 
 ```
-Input:  nums = [-2,1,-3,4,-1,2,1,-5,4]   -> Output: 6   (the subarray [4,-1,2,1])
-Input:  nums = [1]                       -> Output: 1
+Example 1
+Input:  nums = [-2, 1, -3, 4, -1, 2, 1, -5, 4]
+Output: 6
+Explanation:
+  The contiguous subarray [4, -1, 2, 1] (indices 3..6) has sum
+  4 + (-1) + 2 + 1 = 6. Extending left adds -3 (net negative) and extending
+  right adds -5 + 4 = -1 (net negative), so 6 is the maximum sum.
+
+Example 2
+Input:  nums = [-5, -2, -8]
+Output: -2
+Explanation:
+  The subarray must be non-empty. Every multi-element subarray sums to a more
+  negative value, so the single-element subarray [-2] achieves the maximum sum -2.
 ```
 
 <figure>

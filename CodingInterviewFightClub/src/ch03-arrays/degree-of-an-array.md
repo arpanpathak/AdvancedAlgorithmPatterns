@@ -12,8 +12,19 @@ The *degree* of a non-empty integer array `nums` is the maximum frequency of any
 ## Examples
 
 ```
-Input:  nums = [1,2,2,3,1]     -> Output: 2  ([2,2])
-Input:  nums = [1,2,2,3,1,4,2] -> Output: 6
+Example 1
+Input:  nums = [1, 2, 2, 3, 1]
+Output: 2
+Explanation: Element frequencies are {1: 2, 2: 2, 3: 1}, so the degree of nums is 2.
+  Covering both occurrences of 1 requires [1, 2, 2, 3, 1] (length 5), while covering
+  both occurrences of 2 requires [2, 2] (length 2). The minimum length is min(5, 2) = 2.
+
+Example 2
+Input:  nums = [1, 2, 2, 3, 1, 4, 2]
+Output: 6
+Explanation: Element frequencies are {1: 2, 2: 3, 3: 1, 4: 1}, so the degree is 3,
+  attained uniquely by value 2. Its first index is 1 and its last index is 6, giving
+  the shortest subarray [2, 2, 3, 1, 4, 2] of length 6 - 1 + 1 = 6.
 ```
 
 <figure>

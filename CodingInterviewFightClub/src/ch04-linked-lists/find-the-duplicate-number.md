@@ -11,10 +11,15 @@ Given an array `nums` of length $n + 1$ in which every integer lies in $[1, n]$,
 
 ## Examples
 
-```
-Input:  nums = [1,3,4,2,2]   -> Output: 2
-Input:  nums = [3,1,3,4,2]   -> Output: 3
-```
+**Example 1:**
+- **Input:** `nums = [1, 3, 4, 2, 2]`
+- **Output:** `2`
+- **Explanation:** The array has length $n + 1 = 5$, so every element lies in $[1, 4]$. Values `1`, `3`, and `4` appear once each, while `2` appears twice (at indices `3` and `4`). Treating each index `i` as a node pointing to `nums[i]` yields `0 -> 1 -> 3 -> 2 -> 4 -> 2`, where both `3` and `4` point into `2`, identifying `2` as the unique duplicate.
+
+**Example 2:**
+- **Input:** `nums = [3, 1, 3, 4, 2]`
+- **Output:** `3`
+- **Explanation:** Here $n = 4$ and value `3` appears twice (at indices `0` and `2`), while `1`, `2`, and `4` each appear once. Following `i -> nums[i]` from index `0` traces `0 -> 3 -> 4 -> 2 -> 3`, entering the cycle at node `3`, so the output is `3`.
 
 <figure>
 <img src="../figures/ch04_find_the_duplicate_number.svg" alt="Find The Duplicate Number diagram"/>

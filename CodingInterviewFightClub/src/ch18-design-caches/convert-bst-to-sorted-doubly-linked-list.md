@@ -5,16 +5,23 @@
 
 ## The Problem
 
-Convert a binary search tree (BST) in place into a **sorted circular doubly-linked list**, repurposing each node's `left` pointer as `prev` and its `right` pointer as `next`. The returned reference must point to the node holding the smallest value in the list.
+Convert a binary search tree (BST) in place into a **sorted circular doubly-linked list**, repurposing each node's `left` pointer as `prev` (predecessor) and its `right` pointer as `next` (successor). In the resulting list, values must appear in ascending inorder sequence, the smallest node (`head`) must satisfy `head.left == tail`, and the largest node (`tail`) must satisfy `tail.right == head`. Return a reference to `head`, or `null` if the input tree is empty.
 
-- Constraints: $n \le 10^4$ nodes; the transformation must occur in place without allocating new list nodes.
+- Constraints: $0 \le n \le 10^4$ nodes; node values are distinct integers; the transformation must occur in place without allocating new list nodes.
 
 ## Examples
 
-```
-Input:  root = [4,2,5,1,3]
-Output: the circular list 1 <-> 2 <-> 3 <-> 4 <-> 5 (head = 1)
-```
+### Example 1
+
+- **Input:** `root = [4, 2, 5, 1, 3]`
+- **Output:** Circular doubly-linked list `1 <-> 2 <-> 3 <-> 4 <-> 5`, returning node `1` as `head` (with `1.left = 5` and `5.right = 1`).
+- **Explanation:** An inorder traversal visits the BST nodes in sorted order `1, 2, 3, 4, 5`. Linking each adjacent pair sets `1.right = 2` and `2.left = 1`, `2.right = 3` and `3.left = 2`, `3.right = 4` and `4.left = 3`, and `4.right = 5` and `5.left = 4`. Finally, closing the ring connects the endpoints via `5.right = 1` and `1.left = 5`, and node `1` (the minimum element) is returned.
+
+### Example 2 (Single-Node Tree)
+
+- **Input:** `root = [10]`
+- **Output:** Circular doubly-linked list `10` (self-loop), returning node `10` as `head` (with `10.left = 10` and `10.right = 10`).
+- **Explanation:** With a single node, both the smallest element (`first`) and the largest element (`last`) are node `10`. Closing the circular invariant points both `10.left` and `10.right` to node `10` itself, so traversing forward or backward from `head` stays on `10`.
 
 <figure>
 <img src="../figures/ch18_convert_bst_to_sorted_doubly_linked_list.svg" alt="Convert BST To Sorted Doubly Linked List diagram"/>

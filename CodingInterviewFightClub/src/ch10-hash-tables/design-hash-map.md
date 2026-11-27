@@ -5,21 +5,37 @@
 
 ## The Problem
 
-Design a hash map supporting `put(key, value)`, `get(key)`, and `remove(key)`, mapping integer keys to integer values without using built-in hash table libraries. All operations should run in $O(1)$ average time.
+Design a hash map class `MyHashMap` without using any built-in hash-table libraries, supporting three operations in $O(1)$ average time:
 
-- Constraints: keys are **non-negative** and lie in $[0, 10^6]$; at most $10^4$ calls.
+- `put(key, value)`: inserts the `(key, value)` pair into the map; if `key` already exists, overwrites its stored value with `value`.
+- `get(key)`: returns the integer value mapped to `key`, or `-1` if `key` is not present.
+- `remove(key)`: removes the entry for `key` if it exists; does nothing if `key` is absent.
+
+- Constraints: keys and values are non-negative integers in $[0, 10^6]$; at most $10^4$ calls.
 
 ## Examples
 
 ```
-MyHashMap map = new MyHashMap();
-map.put(1, 1);     map.put(2, 2);
-map.get(1);   -> 1
-map.get(3);   -> -1   (not present)
-map.put(2, 1);       (update)
-map.get(2);   -> 1
-map.remove(2);
-map.get(2);   -> -1
+Example 1
+Input:  ["MyHashMap", "put", "put", "get", "get", "put", "get", "remove", "get"]
+        [[], [1, 1], [2, 2], [1], [3], [2, 1], [2], [2], [2]]
+Output: [null, null, null, 1, -1, null, 1, null, -1]
+Explanation:
+  put(1, 1), put(2, 2) -> map contains {1: 1, 2: 2}.
+  get(1) -> 1; get(3) -> -1 (key 3 is absent).
+  put(2, 1) -> updates key 2 to value 1; map is now {1: 1, 2: 1}.
+  get(2) -> 1.
+  remove(2) -> deletes key 2; map is now {1: 1}.
+  get(2) -> -1 (key 2 was removed).
+
+Example 2
+Input:  ["MyHashMap", "remove", "put", "get", "remove", "get"]
+        [[], [5], [0, 0], [0], [0], [0]]
+Output: [null, null, null, 0, null, -1]
+Explanation:
+  remove(5) on an empty map is a safe no-op.
+  put(0, 0) stores value 0 at boundary key 0; get(0) returns 0 (not -1).
+  remove(0) clears key 0, so the subsequent get(0) returns -1.
 ```
 
 <figure>

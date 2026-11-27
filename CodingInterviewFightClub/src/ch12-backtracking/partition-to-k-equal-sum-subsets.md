@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given an integer array `nums` and an integer `k`, determine whether `nums` can be partitioned into `k` non-empty subsets that all have **equal sums**.
+Given an array `nums` of positive integers and a positive integer `k`, determine whether `nums` can be partitioned into `k` disjoint non-empty subsets that all have **equal sums**. Every element of `nums` must be assigned to exactly one of the `k` subsets, and elements placed in the same subset need not be contiguous in `nums`. Return `true` if such a partition exists, and `false` otherwise.
 
-- Constraints: $1 \le k \le 16$; $1 \le n \le 16$; values fit in `Int`.
+- Constraints: $1 \le k \le n \le 16$; $1 \le \text{nums}[i] \le 10^4$; values fit in `Int`.
 
 ## Examples
 
 ```
-Input:  nums = [4,3,2,3,5,2,1], k = 4   -> Output: true   (each subset sums to 5)
-Input:  nums = [1,2,3,4], k = 3         -> Output: false  (sum 10 not divisible by 3)
+Input:  nums = [4, 3, 2, 3, 5, 2, 1], k = 4
+Output: true
+Explanation: The total sum is 4 + 3 + 2 + 3 + 5 + 2 + 1 = 20, so each of the 4 subsets
+             must sum to 20 / 4 = 5. One valid partition is {5}, {1, 4}, {2, 3}, {2, 3},
+             which uses every element of nums exactly once.
+```
+
+```
+Input:  nums = [1, 2, 3, 4], k = 3
+Output: false
+Explanation: The total sum is 1 + 2 + 3 + 4 = 10, which is not divisible by 3
+             (10 % 3 = 1). Because all elements are integers, no partition into 3
+             equal-sum subsets exists.
 ```
 
 <figure>

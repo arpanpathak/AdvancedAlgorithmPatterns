@@ -12,8 +12,18 @@ Given two strings `source` and `target`, return the minimum number of subsequenc
 ## Examples
 
 ```
-Input:  source = "abc", target = "abcbc"   -> Output: 2
-Input:  source = "abc", target = "acdbc"   -> Output: -1
+Input:  source = "abc", target = "abcbc"
+Output: 2
+Explanation: "abcbc" can be partitioned into "abc" + "bc".
+             Both "abc" (indices [0,1,2]) and "bc" (indices [1,2]) are subsequences of source = "abc".
+             One subsequence of length at most 3 cannot form a length-5 string, so the minimum count is 2.
+```
+
+```
+Input:  source = "abc", target = "acdbc"
+Output: -1
+Explanation: Character 'd' in target does not appear anywhere in source = "abc".
+             Therefore target cannot be constructed from any concatenation of subsequences of source.
 ```
 
 <figure>
@@ -32,13 +42,13 @@ Let $n = |\text{source}|$ and $m = |\text{target}|$. A brute-force baseline enum
 
 First verify that every character appearing in `target` exists in `source`; otherwise no concatenation of subsequences can produce `target`. When every character of `target` is present in `source`, a single left-to-right scan of `source` greedily matches the longest possible prefix of the remaining suffix `target[targetIndex..]`.
 
-To prove optimality by an exchange argument, let $k^*$ denote the minimum number of passes used by an optimal decomposition, let $r \ge 0$ count the number of passes completed so far, let $p_r^*$ denote the number of `target` characters covered after $r$ passes of the optimal decomposition, and let $p_r^{\text{greedy}}$ denote the number covered after $r$ passes of the greedy scan. By induction on $r$,
+To prove optimality by an exchange argument, let $k^{\star}$ denote the minimum number of passes used by an optimal decomposition, let $r \ge 0$ count the number of passes completed so far, let $p_r^{\star}$ denote the number of `target` characters covered after $r$ passes of the optimal decomposition, and let $p_r^{\text{greedy}}$ denote the number covered after $r$ passes of the greedy scan. By induction on $r$,
 
 $$
-p_r^{\text{greedy}} \ge p_r^*
+p_r^{\text{greedy}} \ge p_r^{\star}
 $$
 
-holds for every $r \ge 0$. In the base case $r = 0$, both start at $0$. If $p_{r-1}^{\text{greedy}} \ge p_{r-1}^*$, then the portion of the optimal $r$-th subsequence lying at or after index $p_{r-1}^{\text{greedy}}$ is itself a valid subsequence of `source`, so the greedy $r$-th scan matches at least as far as $p_r^*$. In the algorithm, this invariant means the inner loop always increments `targetIndex` on every match `source[sourceIndex] == target[targetIndex]` and never holds back a character for a later pass, guaranteeing that the outer loop reaches `target.length` in at most $k^*$ passes.
+holds for every $r \ge 0$. In the base case $r = 0$, both start at $0$. If $p_{r-1}^{\text{greedy}} \ge p_{r-1}^{\star}$, then the portion of the optimal $r$-th subsequence lying at or after index $p_{r-1}^{\text{greedy}}$ is itself a valid subsequence of `source`, so the greedy $r$-th scan matches at least as far as $p_r^{\star}$. In the algorithm, this invariant means the inner loop always increments `targetIndex` on every match `source[sourceIndex] == target[targetIndex]` and never holds back a character for a later pass, guaranteeing that the outer loop reaches `target.length` in at most $k^{\star}$ passes.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

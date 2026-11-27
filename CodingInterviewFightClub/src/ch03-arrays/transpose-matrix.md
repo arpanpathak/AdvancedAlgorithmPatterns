@@ -5,14 +5,31 @@
 
 ## The Problem
 
-Given an $m \times n$ integer matrix `matrix`, return its transpose `result`, defined by `result[j][i] = matrix[i][j]` for all $0 \le i < m$ and $0 \le j < n$.
+Given an $m \times n$ integer matrix `matrix`, return its transpose `result` of dimensions $n \times m$, defined by `result[j][i] = matrix[i][j]` for all $0 \le i < m$ and $0 \le j < n$. Transposing flips the matrix across its main diagonal, turning each row of `matrix` into a column of `result` and swapping dimensions whenever $m \neq n$.
 
-- Constraints: $1 \le m, n \le 1000$.
+- Constraints: $1 \le m, n \le 1000$; $1 \le m \cdot n \le 10^5$.
 
 ## Examples
 
 ```
-Input:  [[1,2,3],[4,5,6]]   -> Output: [[1,4],[2,5],[3,6]]
+Example 1
+Input:  matrix = [[1, 2, 3],
+                  [4, 5, 6]]
+Output: [[1, 4],
+         [2, 5],
+         [3, 6]]
+Explanation: The 2 x 3 input becomes a 3 x 2 output: column 0 [1, 4] becomes row 0,
+  column 1 [2, 5] becomes row 1, and column 2 [3, 6] becomes row 2.
+
+Example 2
+Input:  matrix = [[1, 2, 3],
+                  [4, 5, 6],
+                  [7, 8, 9]]
+Output: [[1, 4, 7],
+         [2, 5, 8],
+         [3, 6, 9]]
+Explanation: On a 3 x 3 square matrix, diagonal entries 1, 5, and 9 stay fixed while
+  symmetric off-diagonal pairs swap: (2, 4), (3, 7), and (6, 8).
 ```
 
 <figure>

@@ -12,8 +12,20 @@ Implement `mySqrt(x)` to compute the integer square root of a non-negative integ
 ## Examples
 
 ```
-Input:  x = 4   -> Output: 2
-Input:  x = 8   -> Output: 2   (2² = 4 ≤ 8 < 3² = 9)
+Example 1
+Input:  x = 4
+Output: 2
+Explanation: 2^2 = 4 <= 4 < 9 = 3^2, so the largest integer r with r^2 <= 4 is 2.
+
+Example 2
+Input:  x = 8
+Output: 2
+Explanation: The exact square root is sqrt(8) = 2.828..., and because 2^2 = 4 <= 8 < 9 = 3^2, truncating to the largest integer r satisfying r^2 <= 8 yields 2.
+
+Example 3
+Input:  x = 0
+Output: 0
+Explanation: 0^2 = 0 <= 0 < 1 = 1^2, so the integer square root of 0 is 0.
 ```
 
 <figure>

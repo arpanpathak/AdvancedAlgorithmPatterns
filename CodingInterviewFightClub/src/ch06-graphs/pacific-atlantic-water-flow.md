@@ -5,9 +5,9 @@
 
 ## The Problem
 
-Given an $m \times n$ integer matrix `heights` representing terrain elevations, find all grid coordinates from which rainwater can flow to **both** the Pacific Ocean (touching the top and left borders) and the Atlantic Ocean (touching the bottom and right borders). Water flows from a cell to any four-directionally adjacent cell whose elevation is less than or equal to the current cell's elevation.
+Given an $m \times n$ integer matrix `heights` where `heights[r][c]` represents the elevation of 0-indexed cell `(r, c)`, rainwater on a cell can flow to any four-directionally adjacent cell (north, south, east, or west) whose elevation is **less than or equal to** the current cell's elevation. The Pacific Ocean borders the top row (`r = 0`) and left column (`c = 0`), while the Atlantic Ocean borders the bottom row (`r = m - 1`) and right column (`c = n - 1`). Return a list of all grid coordinates `[r, c]` (in any order) from which rainwater can flow to **both** the Pacific Ocean and the Atlantic Ocean.
 
-- Constraints: $m, n \le 200$.
+- Constraints: $1 \le m, n \le 200$; $0 \le \text{heights}[r][c] \le 10^5$.
 
 ## Examples
 
@@ -18,6 +18,19 @@ Input:  heights = [[1,2,2,3,5],
                    [6,7,1,4,5],
                    [5,1,1,2,4]]
 Output: [[0,4],[1,3],[1,4],[2,2],[3,0],[3,1],[4,0]]
+Explanation: Each returned coordinate has a non-increasing four-directional path
+             to both oceans. For example, (2,2) (height 5) flows left along
+             5 -> 4 -> 2 to the Pacific and right along 5 -> 3 -> 1 to the Atlantic.
+             Corner cells (0,4) and (4,0) touch both shorelines directly, while
+             (0,0) (height 1) touches only the Pacific and is blocked by higher neighbors.
+
+Input:  heights = [[1,2],
+                   [2,1]]
+Output: [[0,1],[1,0]]
+Explanation: Cells (0,1) and (1,0) (both height 2) lie on both the Pacific border
+             (top/left) and the Atlantic border (right/bottom), so water flows from
+             both into both oceans. Cells (0,0) and (1,1) (height 1) are surrounded
+             by height-2 neighbors and can drain to only one ocean each.
 ```
 
 <figure>
@@ -333,24 +346,38 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `heights = [[1,2],[2,1]]`.
+**Input:** `heights = [[1,2,2,3,5],[3,2,3,4,4],[2,4,5,3,1],[6,7,1,4,5],[5,1,1,2,4]]`.
 
 ```
-Pacific starts: (0,0), (0,1), (1,0).   Atlantic starts: (1,1), (0,1), (1,0).
+Pacific reverse BFS (uphill, h[nr][nc] >= h[r][c]):
+  wave 0 (seed): row 0 {(0,0)..(0,4)} and col 0 {(1,0)..(4,0)}   [9 cells]
+  wave 1:        (0,1)=2 -> (1,1)=2
+                 (0,2)=2 -> (1,2)=3
+                 (0,3)=3 -> (1,3)=4
+                 (2,0)=2 -> (2,1)=4
+                 (3,0)=6 -> (3,1)=7                              [14 cells]
+  wave 2:        (1,2)=3 -> (2,2)=5
+                 (1,3)=4 -> (1,4)=4                              [16 cells]
+  wave 3:        no unvisited neighbors with >= height           [done]
 
-Pacific BFS: (0,0)=1 -> neighbors: (1,0)=2 >= 1 ✓ reachable.  (0,1)=2 >= 1 ✓.
-             from (1,0)=2 -> (1,1)=1 >= 2? no.  from (0,1)=2 -> (1,1)=1? no.
-             pacific = {(0,0),(0,1),(1,0)}
-Atlantic BFS: (1,1)=1 -> (0,1)=2 ✓, (1,0)=2 ✓.
-             from (0,1)=2 -> (0,0)=1? no.  from (1,0)=2 -> (0,0)=1? no.
-             atlantic = {(1,1),(0,1),(1,0)}
+Atlantic reverse BFS (uphill, h[nr][nc] >= h[r][c]):
+  wave 0 (seed): row 4 {(4,0)..(4,4)} and col 4 {(0,4)..(3,4)}   [9 cells]
+  wave 1:        (1,4)=4 -> (1,3)=4
+                 (2,4)=1 -> (2,3)=3
+                 (4,0)=5 -> (3,0)=6
+                 (4,1)=1 -> (3,1)=7
+                 (4,2)=1 -> (3,2)=1
+                 (4,3)=2 -> (3,3)=4                              [15 cells]
+  wave 2:        (2,3)=3 -> (2,2)=5                              [16 cells]
+  wave 3:        no unvisited neighbors with >= height           [done]
 
-intersection: (0,1) and (1,0) -> [[0,1],[1,0]] ✓
+intersection (pacific[r][c] && atlantic[r][c]):
+  [[0,4], [1,3], [1,4], [2,2], [3,0], [3,1], [4,0]]
 ```
 
-Cell `(0, 1)` (height `2`) drains to both oceans because it lies on both the Pacific top border and the Atlantic right border, and the uphill BFS from each shoreline visits it. Cells `(0, 0)` and `(1, 1)` (height `1`) are local minima reachable from only one ocean because the `>=` condition blocks uphill entry from height `2` down to height `1`.
+Each cell in the intersection is reachable uphill from both ocean borders, which by flow-reversal duality guarantees a downhill path to both the Pacific Ocean and the Atlantic Ocean. Cells such as `(0, 0)` (height `1`) and `(4, 4)` (height `4`) remain in only one set because interior ridges block uphill traversal from the opposite shoreline.
 
 ## Complexity
 

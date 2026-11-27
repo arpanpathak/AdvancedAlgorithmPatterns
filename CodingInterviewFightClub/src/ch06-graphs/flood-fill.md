@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given a two-dimensional pixel grid `image`, a starting coordinate `(sr, sc)`, and a target `color`, replace the color of `(sr, sc)` and every 4-directionally connected cell sharing the same original color with `color`.
+Given a 0-indexed $m \times n$ integer pixel grid `image` where `image[r][c]` denotes the color value of the cell at row `r` and column `c`, a starting coordinate `(sr, sc)`, and a target integer `color`, perform a flood fill starting at `(sr, sc)`. Let `startColor = image[sr][sc]`; replace `image[sr][sc]` and every cell reachable from `(sr, sc)` via a path of 4-directionally adjacent cells (up, down, left, or right; diagonal adjacency does not count) that all share `startColor` with `color`. Return the modified $m \times n$ grid. If `startColor == color`, no pixels change and the grid is returned unchanged.
 
-- Constraints: $m, n \le 50$; color values fit within a 32-bit signed integer (`Int`).
+- Constraints: $1 \le m, n \le 50$; $0 \le sr < m$; $0 \le sc < n$; color values fit within a 32-bit signed integer (`Int`).
 
 ## Examples
 
 ```
 Input:  image = [[1,1,1],[1,1,0],[1,0,1]], sr = 1, sc = 1, color = 2
 Output: [[2,2,2],[2,2,0],[2,0,1]]
+Explanation: Starting at (1, 1) with original color 1, 4-directional traversal reaches
+             (0, 1), (0, 2), (0, 0), (1, 0), and (2, 0), painting all six cells to 2.
+             Cell (2, 2) also holds 1, yet is only diagonally adjacent to (1, 1) and
+             blocked orthogonally by 0s at (1, 2) and (2, 1), so it remains 1.
+
+Input:  image = [[0,0,0],[0,0,0]], sr = 0, sc = 0, color = 0
+Output: [[0,0,0],[0,0,0]]
+Explanation: The starting cell (0, 0) already has color 0, which equals the target color 0.
+             Because startColor == color, no cells are modified and the grid is returned unchanged.
 ```
 
 <figure>

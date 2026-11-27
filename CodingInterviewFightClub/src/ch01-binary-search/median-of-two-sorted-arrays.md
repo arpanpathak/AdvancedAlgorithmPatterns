@@ -5,23 +5,27 @@
 
 ## The Problem
 
-Given two **sorted** arrays `nums1` (of length $m$) and `nums2` (of length $n$), compute the **median** of the combined sorted sequence as a floating-point `Double` in $O(\log \min(m, n))$ time.
+Given two **sorted** integer arrays `nums1` (of length $m$) and `nums2` (of length $n$), compute the **median** of the combined sorted sequence of length $m + n$ as a floating-point `Double` in $O(\log \min(m, n))$ time. If $m + n$ is odd, the median is the single middle element at 0-based index $(m + n - 1) / 2$ of the merged sorted array; if $m + n$ is even, the median is the arithmetic mean of the two middle elements at indices $(m + n) / 2 - 1$ and $(m + n) / 2$.
 
-- Constraints: $0 \le m, n \le 10^3$, $m + n \ge 1$.
+- Constraints: $0 \le m, n \le 10^3$, $m + n \ge 1$, and all elements fit within a 32-bit signed integer.
 
 ## Examples
 
 ```
+Example 1
 Input:  nums1 = [1, 3], nums2 = [2]
 Output: 2.0
-Explanation: merged = [1, 2, 3]; median = 2.
+Explanation: The merged sorted sequence is [1, 2, 3] of odd length 3. The middle element at index 1 is 2, so the median is 2.0.
 
+Example 2
 Input:  nums1 = [1, 2], nums2 = [3, 4]
 Output: 2.5
-Explanation: merged = [1, 2, 3, 4]; median = (2 + 3) / 2 = 2.5.
+Explanation: The merged sorted sequence is [1, 2, 3, 4] of even length 4. The two middle elements are 2 and 3, so the median is (2 + 3) / 2 = 2.5.
 
+Example 3
 Input:  nums1 = [], nums2 = [1]
 Output: 1.0
+Explanation: One input array is empty, so the merged sequence is [1] of length 1 and its median is 1.0.
 ```
 
 <figure>

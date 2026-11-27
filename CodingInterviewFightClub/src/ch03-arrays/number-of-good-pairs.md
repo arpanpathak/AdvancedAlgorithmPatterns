@@ -5,14 +5,25 @@
 
 ## The Problem
 
-Given an integer array `nums`, count the number of index pairs `(i, j)` such that `i < j` and `nums[i] == nums[j]`.
+Given an integer array `nums` of length $n$, a pair of indices `(i, j)` is called a **good pair** if `i < j` and `nums[i] == nums[j]`. Return the total number of good pairs in `nums`. Because the condition requires `i < j`, each pair of distinct positions holding the same value is counted once.
 
-- Constraints: $1 \le n \le 100$.
+- Constraints: $1 \le n \le 100$; $1 \le \text{nums}[i] \le 100$.
 
 ## Examples
 
 ```
-Input:  nums = [1,2,3,1,1,3]   -> Output: 4
+Example 1
+Input:  nums = [1, 2, 3, 1, 1, 3]
+Output: 4
+Explanation: Value 1 occurs at indices {0, 3, 4}, producing 3 good pairs:
+  (0, 3), (0, 4), and (3, 4). Value 3 occurs at indices {2, 5}, producing 1 good pair: (2, 5).
+  Total good pairs: 3 + 1 = 4.
+
+Example 2
+Input:  nums = [1, 1, 1, 1]
+Output: 6
+Explanation: Every pair of distinct indices (i, j) with i < j matches,
+  giving C(4, 2) = 4 * 3 / 2 = 6 good pairs.
 ```
 
 <figure>

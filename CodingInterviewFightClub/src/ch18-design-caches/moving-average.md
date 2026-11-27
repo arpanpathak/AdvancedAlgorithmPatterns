@@ -5,17 +5,34 @@
 
 ## The Problem
 
-Design a streaming estimator initialized with a window capacity `size` such that each call to `next(val)` ingests a new integer from the stream and returns the arithmetic mean of the **most recent `size` values** (or of all values seen so far when fewer than `size` have arrived).
+Design a streaming estimator `MovingAverage` that maintains the arithmetic mean over a fixed-width trailing window:
 
-- Constraints: `size` $\le 10^3$; at most $10^4$ calls to `next(val)`.
+- `MovingAverage(size)`: initializes the estimator with a positive window capacity `size`.
+- `next(val)`: appends integer `val` to the stream, evicting the oldest retained element if the window already holds `size` elements, and returns the floating-point arithmetic mean of all elements currently inside the window (dividing by the count of retained elements when fewer than `size` values have arrived).
+
+- Constraints: $1 \le \text{size} \le 10^3$; $-10^5 \le \text{val} \le 10^5$; at most $10^4$ calls to `next(val)`.
 
 ## Examples
 
-```
-["MovingAverage","next","next","next","next"]
-[[3],[1],[10],[3],[5]]
--> [null,1.0,5.5,4.66667,6.0]
-```
+### Example 1 (Warmup Phase Followed by Window Sliding)
+
+- **Input:**
+  ```
+  ["MovingAverage", "next", "next", "next", "next"]
+  [[3], [1], [10], [3], [5]]
+  ```
+- **Output:** `[null, 1.0, 5.5, 4.66667, 6.0]`
+- **Explanation:** `MovingAverage(3)` creates an empty queue of capacity `3` with `sum = 0`. `next(1)` yields window `[1]` and `1 / 1 = 1.0`. `next(10)` yields `[1, 10]` and `11 / 2 = 5.5`. `next(3)` fills the window to `[1, 10, 3]` with `sum = 14`, returning `14 / 3 = 4.66667`. `next(5)` appends `5` and evicts the oldest entry `1`, updating the window to `[10, 3, 5]` and `sum = 14 + 5 - 1 = 18`, returning `18 / 3 = 6.0`.
+
+### Example 2 (Unit Window Capacity with Negative Values)
+
+- **Input:**
+  ```
+  ["MovingAverage", "next", "next", "next"]
+  [[1], [-4], [8], [0]]
+  ```
+- **Output:** `[null, -4.0, 8.0, 0.0]`
+- **Explanation:** With `size = 1`, each call retains only the most recently ingested value. `next(-4)` sets the window to `[-4]` and returns `-4.0`. `next(8)` appends `8` and evicts `-4`, updating `sum` to `8` and returning `8.0`. `next(0)` evicts `8`, leaving `[0]` with `sum = 0`, and returns `0.0`.
 
 <figure>
 <img src="../figures/ch18_moving_average.svg" alt="Moving Average From Data Stream diagram"/>

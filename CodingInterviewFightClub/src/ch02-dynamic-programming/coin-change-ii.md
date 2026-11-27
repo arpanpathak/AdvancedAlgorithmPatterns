@@ -12,7 +12,21 @@ Given an array `coins` of distinct positive denominations (each available in unl
 ## Examples
 
 ```
-Input:  amount = 5, coins = [1,2,5]   -> Output: 4   (5, 2+2+1, 2+1+1+1, 1+1+1+1+1)
+Example 1
+Input:  amount = 5, coins = [1, 2, 5]
+Output: 4
+Explanation:
+  There are 4 distinct unordered combinations that sum to 5:
+  5, 2 + 2 + 1, 2 + 1 + 1 + 1, and 1 + 1 + 1 + 1 + 1.
+  Permutations such as 1 + 2 + 2 represent the same multiset as 2 + 2 + 1
+  and are not counted again.
+
+Example 2
+Input:  amount = 3, coins = [2]
+Output: 0
+Explanation:
+  Every sum formed using only 2-unit coins is even, so no combination
+  can sum to the odd target 3.
 ```
 
 <figure>
@@ -37,7 +51,7 @@ This problem adapts the unbounded-knapsack recurrence of [2.16](coin-change.md) 
 2. **Skip `coins[i]`:** combinations that exclude `coins[i]` entirely, advancing the index to `i + 1` with `a` unchanged.
 
 $$
-dp[i][a] = \underbrace{dp[i][a - \text{coins}[i]]}_{\text{take (reusable)}} + \underbrace{dp[i + 1][a]}_{\text{skip (never revisit } i\text{)}}
+dp[i][a] = \underset{\text{take (reusable)}}{\underbrace{dp[i][a - \text{coins}[i]]}} + \underset{\text{skip (never revisit } i\text{)}}{\underbrace{dp[i + 1][a]}}
 $$
 
 In table terms, computing cell `(i, a)` adds two already-defined subproblems: the entry on the same row shifted left by `coins[i]` columns (reusing the current denomination) and the entry directly below in row `i + 1` at the same column `a` (permanently moving past `coins[i]`).

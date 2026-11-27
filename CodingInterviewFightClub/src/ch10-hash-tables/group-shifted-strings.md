@@ -5,13 +5,29 @@
 
 ## The Problem
 
-Given an array of lowercase English strings, partition the collection into groups such that all strings within a group are **circular shifts** of one another. A string $s$ can be shifted by advancing every character by the same uniform offset modulo $26$, wrapping `'z'` back to `'a'`. Each input array contains at most $200$ strings, and each string has length at most $100$ consisting solely of lowercase English letters.
+Given an array `strings` of lowercase English strings, partition the collection into groups such that all strings within a group are **circular shifts** of one another. A string $s$ can be shifted by advancing every character by the same uniform offset modulo $26$, wrapping `'z'` back to `'a'`. The groups and the strings within each group may be returned in any order.
+
+- Constraints: $1 \le \text{strings.length} \le 200$; $1 \le \text{strings}[i].\text{length} \le 100$; every string consists solely of lowercase English letters.
 
 ## Examples
 
 ```
-Input:  strings = ["abc","bcd","acef","xyz","az","ba","a","z"]
-Output: [["abc","bcd","xyz"],["acef"],["az","ba"],["a","z"]]
+Example 1
+Input:  strings = ["abc", "bcd", "acef", "xyz", "az", "ba", "a", "z"]
+Output: [["abc", "bcd", "xyz"], ["acef"], ["az", "ba"], ["a", "z"]]
+Explanation:
+  Adjacent forward gaps (mod 26):
+  "abc" -> (1, 1), "bcd" -> (1, 1), "xyz" -> (1, 1)  => same group ["abc", "bcd", "xyz"].
+  "acef" -> (2, 2, 1)                                => unique group ["acef"].
+  "az" -> (25), "ba" -> ((-1 + 26) % 26) = (25)      => same group ["az", "ba"].
+  "a" -> (), "z" -> ()                               => all length-1 strings form ["a", "z"].
+
+Example 2
+Input:  strings = ["za", "ab", "cd", "y"]
+Output: [["za", "ab", "cd"], ["y"]]
+Explanation:
+  "za" has gap ('a' - 'z' + 26) % 26 = 1, matching "ab" (gap 1) and "cd" (gap 1).
+  "y" has length 1 (empty gap tuple) and forms its own group ["y"].
 ```
 
 <figure>

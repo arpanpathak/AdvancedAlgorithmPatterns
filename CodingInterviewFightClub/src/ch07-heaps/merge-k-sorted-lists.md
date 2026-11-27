@@ -5,16 +5,25 @@
 
 ## The Problem
 
-Merge `k` sorted linked lists into one sorted list.
+Given an array `lists` of `k` singly linked lists, where each individual linked list is already sorted in **non-decreasing (ascending)** order, merge all `k` linked lists into one sorted singly linked list and return its head node. The `lists` array may be empty (`k = 0`), and individual entries in `lists` may be `null` (empty lists); if no nodes exist across all input lists, return `null`. Duplicate values within or across lists must all be preserved in the merged output.
 
-- Constraints: k ≤ 10⁴; total nodes ≤ 10⁴.
+- Constraints: $0 \le k \le 10^4$; $0 \le \text{lists}[i].\text{length} \le 500$; $-10^4 \le \text{node.val} \le 10^4$; total number of nodes across all lists $N \le 10^4$.
 
 ## Examples
 
+**Example 1:**
 ```
-Input:  lists = [[1,4,5],[1,3,4],[2,6]]
-Output: [1,1,2,3,4,4,5,6]
+Input:  lists = [[1, 4, 5], [1, 3, 4], [2, 6]]
+Output: [1, 1, 2, 3, 4, 4, 5, 6]
 ```
+**Explanation:** The three input lists represent `1 -> 4 -> 5`, `1 -> 3 -> 4`, and `2 -> 6` (`8` nodes in total). Merging all nodes in non-decreasing order while preserving duplicate values `1` and `4` produces the single linked list `1 -> 1 -> 2 -> 3 -> 4 -> 4 -> 5 -> 6`.
+
+**Example 2:**
+```
+Input:  lists = [[], [-3, 0, 5], [], [-3, 2]]
+Output: [-3, -3, 0, 2, 5]
+```
+**Explanation:** Empty (`null`) lists contribute no nodes and are skipped. Merging the two non-empty sorted lists `-3 -> 0 -> 5` and `-3 -> 2` yields `-3 -> -3 -> 0 -> 2 -> 5`. If all entries are empty (`lists = []` or `[[]]`), the output is `null` (`[]`).
 
 <figure>
 <img src="../figures/ch07_merge_k_sorted_lists.svg" alt="Merge K Sorted Lists diagram"/>
@@ -959,7 +968,7 @@ All three optimal algorithms (min-heap, top-down divide and conquer, and bottom-
 Assume $k$ lists of equal length $s$, so that the total node count is $n = k \cdot s$, and track the first node of list $1$. Under **sequential pairwise merging**, step 1 merges list 1 with list 2, step 2 merges the accumulated result with list 3, and so on across $k - 1$ steps. Every node in list 1 is examined $k - 1$ times, and summing the work across all $k - 1$ merges gives:
 
 $$
-\text{seq} \;=\; \underbrace{2s}_{\text{step 1}} + \underbrace{3s}_{\text{step 2}} + \cdots + \underbrace{ks}_{\text{step k−1}} \;\approx\; \frac{s\,k^2}{2} \;=\; O(nk)
+\text{seq} \;=\; \underset{\text{step 1}}{\underbrace{2s}} + \underset{\text{step 2}}{\underbrace{3s}} + \cdots + \underset{\text{step k−1}}{\underbrace{ks}} \;\approx\; \frac{s\,k^2}{2} \;=\; O(nk)
 $$
 
 Physically, this quadratic sum reflects the pointer loop re-walking the entire growing prefix list from start to finish on every newly added list.

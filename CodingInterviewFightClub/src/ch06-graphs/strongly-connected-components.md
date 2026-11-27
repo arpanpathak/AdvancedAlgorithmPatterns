@@ -5,19 +5,23 @@
 
 ## The Problem
 
-Given a **directed** graph, partition its vertices into **strongly connected components (SCCs)**: maximal subsets of vertices in which every vertex is reachable from every other vertex *within the subset* along directed edges.
+Given a **directed** graph $G = (V, E)$ with $n$ 0-indexed vertices labeled $0$ through $n - 1$ (or generic vertex keys) and directed edges $(u, v)$, partition $V$ into **strongly connected components (SCCs)**: maximal subsets of vertices in which every vertex is reachable from every other vertex *within the subset* along directed edges. Return the partition as a list of vertex lists; the order of components and the order of vertices within each component may be arbitrary. A vertex with no directed cycle back to itself forms a singleton SCC `[v]`.
 
-- Constraints: $1 \le V \le 10^5$; $0 \le E \le 10^5$.
+- Constraints: $1 \le |V| \le 10^5$; $0 \le |E| \le 10^5$; self-loops and parallel edges may appear without altering reachability.
 
 ## Examples
 
 ```
-Input:  edges: 0->2, 2->1, 1->0, 2->3, 3->4
-Output: SCCs: [0, 1, 2], [3], [4]
-        (0,1,2 form a cycle, so each reaches the others; 3 and 4 are singletons)
+Input:  n = 5, edges = [[0, 2], [2, 1], [1, 0], [2, 3], [3, 4]]
+Output: [[0, 1, 2], [3], [4]]
+Explanation: Vertices 0, 1, and 2 form the directed cycle 0 -> 2 -> 1 -> 0, so each can
+             reach the other two. Edge 2 -> 3 exits into 3 and 4 with no return path, so
+             3 and 4 each form a singleton SCC.
 
-Input:  a single cycle 0->1->2->0
-Output: [0, 1, 2]    (one SCC — the whole graph)
+Input:  n = 3, edges = [[0, 1], [1, 2], [2, 0]]
+Output: [[0, 1, 2]]
+Explanation: Every vertex reaches every other vertex along the single directed cycle
+             0 -> 1 -> 2 -> 0, so the entire graph constitutes one SCC.
 ```
 
 <figure>

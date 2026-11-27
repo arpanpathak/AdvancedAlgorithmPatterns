@@ -12,11 +12,15 @@ Given a **sorted** array in which every element appears **exactly twice** except
 ## Examples
 
 ```
+Example 1
 Input:  nums = [1, 1, 2, 3, 3, 4, 4, 8, 8]
 Output: 2
+Explanation: Before index 2, pairs align as (even, odd): (0, 1) -> (1, 1). Value 2 at index 2 has no duplicate, shifting all subsequent pairs to (odd, even): (3, 4) -> (3, 3), (5, 6) -> (4, 4), (7, 8) -> (8, 8). Thus 2 is the unique element.
 
+Example 2
 Input:  nums = [3, 3, 7, 7, 10, 11, 11]
 Output: 10
+Explanation: Pairs (0, 1) -> (3, 3) and (2, 3) -> (7, 7) are intact, while (5, 6) -> (11, 11) is shifted to (odd, even) alignment. The lone element sitting at the parity boundary is nums[4] = 10.
 ```
 
 <figure>

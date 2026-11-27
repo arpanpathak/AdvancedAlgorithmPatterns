@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given an undirected graph $G = (V, E)$ represented as a generic adjacency list `Map<T, List<T>>`, partition the vertex set $V$ into its maximal connected components. Two vertices $u, v \in V$ belong to the same component if and only if there exists a path between $u$ and $v$ in $G$. Return a list of vertex sets, one per connected component.
+Given an undirected graph $G = (V, E)$ represented as a generic adjacency list `Map<T, List<T>>`, partition the vertex set $V$ into its maximal connected components. Every vertex in $V$ appears as a key in `adjacencyList` (with isolated vertices mapping to an empty list `[]`), and every undirected edge $\{u, v\}$ is stored symmetrically in both `adjacencyList[u]` and `adjacencyList[v]`. Two vertices $u, v \in V$ belong to the same component if and only if there exists a path between $u$ and $v$ in $G$. Return a list of vertex sets, one per connected component, in any order; if `adjacencyList` is empty, return an empty list `[]`.
 
 - Constraints: $0 \le |V| \le 10^5$; $0 \le |E| \le 2 \cdot 10^5$; vertices have generic hashable type `T`.
 
@@ -18,7 +18,17 @@ Input:  adjacencyList = {
           "F": []
         }
 Output: [{"A", "B", "C"}, {"D", "E"}, {"F"}]
-Explanation: Three maximal connected subgraphs exist, including isolated vertex "F".
+Explanation: Starting from "A" traverses edge A-B and B-C to form {"A", "B", "C"}.
+             Starting from "D" traverses edge D-E to form {"D", "E"}. Vertex "F" has
+             no incident edges and forms the singleton component {"F"}.
+
+Input:  adjacencyList = {
+          1: [2, 4], 2: [1, 3], 3: [2, 4], 4: [1, 3]
+        }
+Output: [{1, 2, 3, 4}]
+Explanation: Starting at vertex 1 visits neighbors 2 and 4, and from 2 visits 3,
+             reaching all four vertices in a single traversal. Because the graph is a
+             connected 4-cycle, all vertices form one connected component.
 ```
 
 <figure>

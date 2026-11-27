@@ -5,15 +5,28 @@
 
 ## The Problem
 
-Given an integer array `nums`, return the number of contiguous subarrays filled exclusively with `0`.
+Given an integer array `nums` of length $n$, return the total number of non-empty **contiguous** subarrays whose elements are all equal to `0`. Two subarrays are counted as distinct if they differ in their start or end indices, even when they have the same length. Because the count can reach $\frac{n(n + 1)}{2} \approx 5 \times 10^9$ when all elements are `0`, return the result as a 64-bit signed integer.
 
-- Constraints: $1 \le n \le 10^5$.
+- Constraints: $1 \le n \le 10^5$; $-10^9 \le \text{nums}[i] \le 10^9$.
 
 ## Examples
 
 ```
-Input:  nums = [1, 3, 0, 0, 2, 0, 0, 0]   -> Output: 9
-Input:  nums = [0, 0, 0]                  -> Output: 6
+Example 1
+Input:  nums = [1, 3, 0, 0, 2, 0, 0, 0]
+Output: 9
+Explanation:
+  The array contains two maximal runs of zeros:
+  - [0, 0] at indices 2..3 (length 2) yields 2 * 3 / 2 = 3 subarrays.
+  - [0, 0, 0] at indices 5..7 (length 3) yields 3 * 4 / 2 = 6 subarrays.
+  Total zero-filled subarrays: 3 + 6 = 9.
+
+Example 2
+Input:  nums = [0, 0, 0]
+Output: 6
+Explanation:
+  A single zero-run of length 3 contains 3 subarrays of length 1,
+  2 subarrays of length 2, and 1 subarray of length 3, totaling 3 + 2 + 1 = 6.
 ```
 
 <figure>
@@ -29,7 +42,7 @@ Consider the first example `nums = [1, 3, 0, 0, 2, 0, 0, 0]`, focusing on the tr
 **Linear DP on subarray endings and minimal state.** For each array index $i$ ($0 \le i < n$) with value `nums[i]`, define $dp[i]$ as the number of zero-filled contiguous subarrays terminating *exactly* at index $i$ (with $dp[-1] = 0$ by convention). Because every valid subarray has a unique right endpoint $i$, the answer is the sum $\sum_{i=0}^{n-1} dp[i]$, governed by a two-branch recurrence:
 
 $$
-dp[i] = \begin{cases} dp[i - 1] + 1 & \text{if } \text{nums}[i] = 0 \\ 0 & \text{if } \text{nums}[i] \ne 0 \end{cases}
+dp[i] = \begin{cases} dp[i - 1] + 1 & \text{if } \text{nums}[i] = 0 \\\\ 0 & \text{if } \text{nums}[i] \ne 0 \end{cases}
 $$
 
 In the algorithm, a zero at index $i$ increments the scalar run counter `currentZeroCount` by `1` and adds it to `count`, while any non-zero value resets `currentZeroCount` to `0`, reusing the previous state without allocating an $O(n)$ table.

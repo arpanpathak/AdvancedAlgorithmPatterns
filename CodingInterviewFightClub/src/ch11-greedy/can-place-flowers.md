@@ -5,15 +5,27 @@
 
 ## The Problem
 
-Given an integer array `flowerbed` containing `0` (empty) and `1` (planted), determine whether `n` new flowers can be planted in `flowerbed` such that **no two flowers are adjacent**.
+Given an integer array `flowerbed` where `0` represents an empty plot and `1` represents an already-planted flower, along with a non-negative integer `n`, return `true` if `n` new flowers can be planted in empty plots without violating the **no-adjacent-flowers rule** (no two `1`s may occupy adjacent indices `i` and `i + 1`), and `false` otherwise. The input array is guaranteed to contain no adjacent `1`s initially.
 
-- Constraints: $1 \le |\text{flowerbed}| \le 2 \times 10^4$; values are `0` or `1`.
+- Constraints: $1 \le |\text{flowerbed}| \le 2 \times 10^4$; `flowerbed[i]` is `0` or `1`; $0 \le n \le |\text{flowerbed}|$.
 
 ## Examples
 
 ```
-Input:  flowerbed = [1,0,0,0,1], n = 1   -> Output: true
-Input:  flowerbed = [1,0,0,0,1], n = 2   -> Output: false
+Example 1:
+Input:  flowerbed = [1, 0, 0, 0, 1], n = 1
+Output: true
+Explanation:
+  Indices 1 and 3 are adjacent to existing flowers at indices 0 and 4, so they cannot be used.
+  Index 2 has empty neighbors on both sides (indices 1 and 3), allowing 1 new flower:
+  [1, 0, 1, 0, 1]. Since 1 >= n, return true.
+
+Example 2:
+Input:  flowerbed = [1, 0, 0, 0, 1], n = 2
+Output: false
+Explanation:
+  Only index 2 is eligible for planting. Once index 2 is planted, indices 1 and 3 remain
+  blocked, so at most 1 new flower can be placed. Since 1 < 2, return false.
 ```
 
 <figure>
@@ -26,7 +38,7 @@ In `flowerbed = [1, 0, 0, 0, 1]`, plots `1` and `3` are blocked by the existing 
 
 Let $m = |\text{flowerbed}|$ denote the number of plots. A dynamic programming formulation such as the weighted non-adjacent selection in House Robber ([2.17](../ch02-dynamic-programming/house-robber.md)) solves this problem in $O(m)$ time, while backtracking over every valid subset requires exponential $O(2^m)$ time. Because every newly planted flower contributes an identical unit value of `1` rather than distinct plot weights, dynamic programming is unnecessary: a single left-to-right greedy pass is exact.
 
-A plot at index $i$ ($0 \le i < m$) is plantable if and only if `flowerbed[i] == 0` and both adjacent plots are empty (treating out-of-bounds positions beyond either edge as virtual zeros). **Exchange argument:** Let $i^*$ be the smallest legal plantable index, and let $S$ be any optimal valid set of newly planted indices, with size $|S|$. If $i^* \notin S$, then either $i^* + 1 \in S$ or neither $i^*$ nor $i^* + 1$ belongs to $S$. In the first case, replacing $i^* + 1$ with $i^*$ preserves $|S|$ and maintains non-adjacency because $i^* - 1$ is empty and $i^*$ is strictly farther from $i^* + 2$. In the second case, inserting $i^*$ strictly increases $|S|$, contradicting optimality. Therefore, planting at the earliest legal index always belongs to an optimal solution. In the algorithm, the loop evaluates `isLeftEmpty` and `isRightEmpty` at each index `i`, immediately writes `flowerbed[i] = 1` to block `i + 1`, increments `flowers`, and exits early once `flowers >= n`.
+A plot at index $i$ ($0 \le i < m$) is plantable if and only if `flowerbed[i] == 0` and both adjacent plots are empty (treating out-of-bounds positions beyond either edge as virtual zeros). **Exchange argument:** Let $i^{\star}$ be the smallest legal plantable index, and let $S$ be any optimal valid set of newly planted indices, with size $|S|$. If $i^{\star} \notin S$, then either $i^{\star} + 1 \in S$ or neither $i^{\star}$ nor $i^{\star} + 1$ belongs to $S$. In the first case, replacing $i^{\star} + 1$ with $i^{\star}$ preserves $|S|$ and maintains non-adjacency because $i^{\star} - 1$ is empty and $i^{\star}$ is strictly farther from $i^{\star} + 2$. In the second case, inserting $i^{\star}$ strictly increases $|S|$, contradicting optimality. Therefore, planting at the earliest legal index always belongs to an optimal solution. In the algorithm, the loop evaluates `isLeftEmpty` and `isRightEmpty` at each index `i`, immediately writes `flowerbed[i] = 1` to block `i + 1`, increments `flowers`, and exits early once `flowers >= n`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

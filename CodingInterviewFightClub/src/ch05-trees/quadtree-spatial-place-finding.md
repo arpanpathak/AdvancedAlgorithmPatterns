@@ -19,16 +19,26 @@ Design a 2D spatial index supporting location-based place finding over a bounded
 ```
 Map: 20 x 20 km centered at (0.0, 0.0), leaf capacity = 4
 Places inserted: 11 sample places (restaurants, gas stations, hotels, hospital, park)
-Query location:  (0.5, 0.3)
 
-Query 1: findNearestByType((0.5, 0.3), RESTAURANT, 3)
+Example 1:
+Input:  findNearestByType(location = (0.5, 0.3), type = RESTAURANT, k = 3)
 Output:
   1. Pizza Palace at (0.8, 0.4)  - 0.32 km away
   2. Taco Town    at (0.3, 1.1)  - 0.82 km away
   3. Burger Barn  at (1.2, -0.3) - 0.92 km away
+Explanation:
+- Expanding a square query window around (0.5, 0.3) collects candidate restaurants, filters by type RESTAURANT, and computes Euclidean distances:
+  sqrt((0.8 - 0.5)^2 + (0.4 - 0.3)^2) = sqrt(0.10) ~= 0.32 km (Pizza Palace),
+  sqrt((0.3 - 0.5)^2 + (1.1 - 0.3)^2) = sqrt(0.68) ~= 0.82 km (Taco Town),
+  sqrt((1.2 - 0.5)^2 + (-0.3 - 0.3)^2) = sqrt(0.85) ~= 0.92 km (Burger Barn).
+- Sorting by ascending distance returns these 3 nearest restaurants.
 
-Query 2: findInRange(BoundingBox(center=(0.5, 0.3), halfWidth=2.0, halfHeight=2.0))
-Output: all places with x in [-1.5, 2.5] and y in [-1.7, 2.3]
+Example 2:
+Input:  findInRange(BoundingBox(center = (0.5, 0.3), halfWidth = 2.0, halfHeight = 2.0))
+Output: all inserted places with x in [-1.5, 2.5] and y in [-1.7, 2.3]
+Explanation:
+- The query bounding box spans [0.5 - 2.0, 0.5 + 2.0] = [-1.5, 2.5] along x and [0.3 - 2.0, 0.3 + 2.0] = [-1.7, 2.3] along y.
+- Traversal descends only into quadrants whose bounding boxes intersect this rectangle, pruning disjoint quadrants in O(1) time.
 ```
 
 <figure>

@@ -5,16 +5,25 @@
 
 ## The Problem
 
-Evaluate an arithmetic expression string `s` containing non-negative integers, `+`, `-`, **parentheses**, and spaces (with no `*` or `/` operators).
+Given a valid arithmetic expression string `s` consisting of non-negative integers, `+`, `-` (both binary subtraction and unary negation, as in `"-1"` or `"-(2 + 3)"`), balanced parentheses `(` and `)`, and optional whitespace, evaluate the expression and return its integer value. Multiplication and division do not appear in `s`.
 
-- Constraints: $1 \le n \le 3 \times 10^5$.
+- Constraints: $1 \le n \le 3 \times 10^5$; the expression is guaranteed to be valid and all intermediate and final values fit in a 32-bit signed integer.
 
 ## Examples
 
 ```
-Input:  s = "1 + 1"       -> Output: 2
-Input:  s = " 2-1 + 2 "   -> Output: 3
-Input:  s = "(1+(4+5+2)-3)+(6+8)"  -> Output: 23
+Input:  s = "1 + 1"
+Output: 2
+Explanation: Spaces are ignored and 1 + 1 evaluates to 2.
+
+Input:  s = " 2-1 + 2 "
+Output: 3
+Explanation: Evaluating left to right gives (2 - 1) + 2 = 1 + 2 = 3.
+
+Input:  s = "(1+(4+5+2)-3)+(6+8)"
+Output: 23
+Explanation: Inner group (4 + 5 + 2) = 11; first outer group (1 + 11 - 3) = 9;
+  second outer group (6 + 8) = 14; total = 9 + 14 = 23.
 ```
 
 <figure>

@@ -5,15 +5,21 @@
 
 ## The Problem
 
-Given the head of a singly linked list and a valid one-based integer $n$, remove the $n$-th node from the end of the list and return the updated head.
+Given the head of a singly linked list of length $L$ and a valid 1-based integer $n$, remove the $n$-th node from the end of the list in place ($n = 1$ removes the tail node; $n = L$ removes `head`) and return the updated head (or `null` if the sole node is removed).
 
-- **Constraints:** $1 \le n \le L$, where $L$ denotes the number of nodes in the list.
+- **Constraints:** $1 \le n \le L \le 30$.
 
 ## Examples
 
-```
-Input:  head = [1,2,3,4,5], n = 2   -> Output: [1,2,3,5]
-```
+**Example 1:**
+- **Input:** `head = [1, 2, 3, 4, 5]`, `n = 2`
+- **Output:** `[1, 2, 3, 5]`
+- **Explanation:** Counting 1-based from the tail, node `5` is 1st from the end and node `4` is 2nd from the end. Redirecting node `3`'s `next` link to node `5` unlinks `4` and yields `[1, 2, 3, 5]`.
+
+**Example 2:**
+- **Input:** `head = [1]`, `n = 1`
+- **Output:** `[]` (`null`)
+- **Explanation:** Because the list has length $L = 1$, the 1st node from the end is the head node `1` itself. Removing it leaves an empty list, so the function returns `null`.
 
 <figure>
 <img src="../figures/ch04_remove_nth_node_from_end.svg" alt="Remove Nth Node From End diagram"/>

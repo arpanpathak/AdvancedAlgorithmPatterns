@@ -5,16 +5,38 @@
 
 ## The Problem
 
-Implement `numSteps(s)` to return the number of steps required to reduce a binary integer given as a string `s` to 1 under the following rules: if the current value is even, divide it by 2; if it is odd, add 1.
+Given a non-empty binary string `s` representing a positive integer in base 2, implement `numSteps(s)` to return the number of steps required to reduce that integer to `1` under the following rules:
 
-- Constraints: $1 \le \text{len}(s) \le 500$; `s` has no leading zeros.
+- If the current number is **even**, divide it by `2`.
+- If the current number is **odd**, add `1` to it.
+
+Stop immediately once the value equals `1` (if `s = "1"`, zero steps are needed). It is guaranteed that the process always reaches `1` in finitely many steps.
+
+- Constraints: $1 \le \text{len}(s) \le 500$; `s` consists only of `'0'` and `'1'`, and `s[0] == '1'` (no leading zeros).
 
 ## Examples
 
-```
-Input:  s = "1101"   -> Output: 6   (13 -> 14 -> 7 -> 8 -> 4 -> 2 -> 1)
-Input:  s = "10"     -> Output: 1
-```
+**Example 1:**
+- `Input:` `s = "1101"`
+- `Output:` `6`
+- `Explanation:` `"1101"` equals $8 + 4 + 1 = 13$ in decimal. Applying the rules step by step:
+  1. `13` is odd: add `1` to obtain `14` (`"1110"`).
+  2. `14` is even: divide by `2` to obtain `7` (`"111"`).
+  3. `7` is odd: add `1` to obtain `8` (`"1000"`).
+  4. `8` is even: divide by `2` to obtain `4` (`"100"`).
+  5. `4` is even: divide by `2` to obtain `2` (`"10"`).
+  6. `2` is even: divide by `2` to obtain `1` (`"1"`).
+  Reducing `13` to `1` takes `6` steps.
+
+**Example 2:**
+- `Input:` `s = "10"`
+- `Output:` `1`
+- `Explanation:` `"10"` equals `2` in decimal, which is even. Dividing by `2` in a single step produces `1` (`"1"`), so the answer is `1`.
+
+**Example 3:**
+- `Input:` `s = "1"`
+- `Output:` `0`
+- `Explanation:` `"1"` already represents `1`, so `0` steps are required.
 
 <figure>
 <img src="../figures/ch16_number_of_steps_to_reduce_a_number_in_binary.svg" alt="Number Of Steps To Reduce A Number In Binary Representation To One diagram"/>

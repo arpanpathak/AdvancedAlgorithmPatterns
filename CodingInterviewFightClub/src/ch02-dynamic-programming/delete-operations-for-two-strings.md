@@ -12,8 +12,21 @@ Given two strings `word1` and `word2`, determine the minimum number of single-ch
 ## Examples
 
 ```
-Input:  word1 = "sea", word2 = "eat"        -> Output: 2   (delete 's' and 't'; both become "ea")
-Input:  word1 = "leetcode", word2 = "etco"  -> Output: 4
+Example 1
+Input:  word1 = "sea", word2 = "eat"
+Output: 2
+Explanation:
+  Deleting 's' from "sea" leaves "ea", and deleting 't' from "eat" leaves "ea".
+  The longest common subsequence "ea" has length 2, so the minimum number of
+  deletions is 3 + 3 - 2 * 2 = 2.
+
+Example 2
+Input:  word1 = "leetcode", word2 = "etco"
+Output: 4
+Explanation:
+  "etco" is already a subsequence of "leetcode". Deleting 'l', 'e', 'd', and 'e'
+  from "leetcode" (4 deletions) and 0 characters from "etco" makes both strings
+  identical (8 + 4 - 2 * 4 = 4).
 ```
 
 <figure>

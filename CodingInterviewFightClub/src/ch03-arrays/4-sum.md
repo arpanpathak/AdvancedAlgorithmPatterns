@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given an integer array `nums` and an integer `target`, return all unique quadruplets `[nums[a], nums[b], nums[c], nums[d]]` with distinct indices such that their sum equals `target`.
+Given an integer array `nums` of length $n$ and an integer `target`, return all unique quadruplets `[nums[a], nums[b], nums[c], nums[d]]` such that `a`, `b`, `c`, and `d` are pairwise distinct indices ($0 \le a, b, c, d < n$) and `nums[a] + nums[b] + nums[c] + nums[d] == target`. The returned list must contain no duplicate value quadruplets (regardless of element ordering), and the quadruplets may be returned in any order.
 
-- Constraints: $n \le 200$.
+- Constraints: $1 \le n \le 200$; $-10^9 \le \text{nums}[i], \text{target} \le 10^9$ (use 64-bit signed arithmetic for intermediate sums to avoid 32-bit overflow).
 
 ## Examples
 
 ```
-Input:  nums = [1,0,-1,0,-2,2], target = 0
-Output: [[-2,-1,1,2],[-2,0,0,2],[-1,0,0,1]]
+Example 1
+Input:  nums = [1, 0, -1, 0, -2, 2], target = 0
+Output: [[-2, -1, 1, 2], [-2, 0, 0, 2], [-1, 0, 0, 1]]
+Explanation: Three distinct value quadruplets sum to 0 using four distinct indices:
+  -2 + (-1) + 1 + 2 = 0, -2 + 0 + 0 + 2 = 0, and -1 + 0 + 0 + 1 = 0.
+  No other combination of four elements sums to 0.
+
+Example 2
+Input:  nums = [2, 2, 2, 2, 2], target = 8
+Output: [[2, 2, 2, 2]]
+Explanation: Any four distinct indices sum to 2 + 2 + 2 + 2 = 8,
+  and deduplication collapses all identical value quadruplets into a single entry.
 ```
 
 <figure>

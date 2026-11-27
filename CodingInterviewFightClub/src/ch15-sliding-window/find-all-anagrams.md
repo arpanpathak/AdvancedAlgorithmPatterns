@@ -5,15 +5,30 @@
 
 ## The Problem
 
-Given two strings `s` and `p`, return a list of all starting indices of substrings in `s` that are anagrams of `p`.
+Given two strings `s` and `p`, return a list of all 0-indexed starting indices of contiguous substrings in `s` that are **anagrams** of `p`. An anagram of `p` is a permutation of `p` having the exact same length $|p|$ and identical character frequencies. Indices are returned in ascending order; if $|p| > |s|$ or no anagram exists in `s`, return an empty list `[]`.
 
-- Constraints: $|s|, |p| \le 3 \times 10^4$; lowercase English letters.
+- Constraints: $1 \le |s|, |p| \le 3 \times 10^4$; both strings consist of lowercase English letters (`'a'` to `'z'`).
 
 ## Examples
 
 ```
-Input:  s = "cbaebabacd", p = "abc"   -> Output: [0,6]
-Input:  s = "abab", p = "ab"          -> Output: [0,1,2]
+Input:  s = "cbaebabacd", p = "abc"
+Output: [0, 6]
+Explanation: Target p = "abc" has length 3 with frequency {a:1, b:1, c:1}.
+  - Index 0: substring "cba" (indices [0, 2]) has frequency {a:1, b:1, c:1} -> match.
+  - Index 6: substring "bac" (indices [6, 8]) has frequency {a:1, b:1, c:1} -> match.
+  All other length-3 substrings ("bae", "aeb", "eba", "bab", "aba", "acd") do not
+  match the frequency counts of "abc".
+```
+
+```
+Input:  s = "abab", p = "ab"
+Output: [0, 1, 2]
+Explanation: Target p = "ab" has length 2 with frequency {a:1, b:1}.
+  - Index 0: "ab" -> match.
+  - Index 1: "ba" -> match.
+  - Index 2: "ab" -> match.
+  Every length-2 window is an anagram of "ab", yielding [0, 1, 2].
 ```
 
 <figure>

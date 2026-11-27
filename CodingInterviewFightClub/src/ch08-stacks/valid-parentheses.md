@@ -12,10 +12,23 @@ Given a string `s` containing only the characters `'('`, `')'`, `'['`, `']'`, `'
 ## Examples
 
 ```
-Input:  s = "()[]{}"      -> Output: true
-Input:  s = "(]"          -> Output: false   (mismatched pair)
-Input:  s = "([)]"        -> Output: false   (improper nesting: '[' closes inside '()')
-Input:  s = "([])"        -> Output: true    (proper nesting)
+Input:  s = "()[]{}"
+Output: true
+Explanation: Each opening bracket '(', '[', and '{' is immediately closed by its
+  matching closing bracket in valid order.
+
+Input:  s = "(]"
+Output: false
+Explanation: The opening '(' is closed by ']', which is a different bracket type.
+
+Input:  s = "([)]"
+Output: false
+Explanation: '[' opens inside '(', so ']' must close before ')'. Encountering ')'
+  while '[' is still open violates proper nesting order.
+
+Input:  s = "([])"
+Output: true
+Explanation: The inner '[' closes with ']' before the outer '(' closes with ')'.
 ```
 
 <figure>

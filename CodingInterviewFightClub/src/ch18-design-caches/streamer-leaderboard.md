@@ -5,23 +5,35 @@
 
 ## The Problem
 
-Design a real-time leaderboard for a streaming platform supporting millions of concurrent users whose scores (viewer counts) update thousands of times per second. The data structure must support three core operations:
+Design a real-time leaderboard `Leaderboard` for a streaming platform whose streamers update viewer counts (`score`) continuously. The data structure must support:
 
-- `updateScore(id, score)`: sets the score of streamer `id` (inserting the streamer if absent).
-- `getStreamerAtRank(k)`: returns the streamer at 1-based rank `k`, where rank `1` corresponds to the highest score and ties within a score are broken by insertion order.
-- `getRank(id)`: returns the current 1-based rank of streamer `id`.
+- `updateScore(id, newScore)`: inserts streamer `id` with score `newScore` if absent, or moves streamer `id` from its previous score bucket to `newScore` (pruning the old bucket if it becomes empty).
+- `getStreamerAtRank(k)`: returns the streamer `id` at 1-based rank `k`, where rank `1` corresponds to the highest score and ties within a score bucket follow the bucket's iteration order (insertion order in Kotlin's `LinkedHashSet`), or `null` if $k < 1$ or $k$ exceeds the total number of active streamers.
+- `getRank(id)` (natural extension): returns the current 1-based rank of streamer `id`.
+
+- Constraints: up to $10^6$ active streamers; $S$ distinct active scores; scores are 32-bit signed integers; `updateScore` targets $O(\log S)$ time.
 
 ## Examples
 
-```
-updateScore("alice", 500)
-updateScore("bob", 300)
-updateScore("carol", 500)
-getStreamerAtRank(1) -> "alice"   (or "carol" — tied at 500)
-getStreamerAtRank(3) -> "bob"
-updateScore("bob", 900)            // bob jumps to the top
-getStreamerAtRank(1) -> "bob"
-```
+### Example 1 (Tied Scores, Rank Lookup, and Bucket Pruning on Promotion)
+
+- **Input:**
+  ```
+  ["Leaderboard", "updateScore", "updateScore", "updateScore", "getStreamerAtRank", "getStreamerAtRank", "updateScore", "getStreamerAtRank"]
+  [[], ["alice", 500], ["bob", 300], ["carol", 500], [1], [3], ["bob", 900], [1]]
+  ```
+- **Output:** `[null, null, null, null, "alice", "bob", null, "bob"]`
+- **Explanation:** After inserting `("alice", 500)`, `("bob", 300)`, and `("carol", 500)`, `scores = {alice: 500, bob: 300, carol: 500}` and descending `tree = {500: {alice, carol}, 300: {bob}}`. `getStreamerAtRank(1)` enters bucket `500` (`0 + 2 >= 1`) and returns its first element `"alice"`. `getStreamerAtRank(3)` skips the `2` streamers in bucket `500` (`countSoFar = 2`), enters bucket `300` (`2 + 1 >= 3`), and returns `"bob"`. Calling `updateScore("bob", 900)` removes `"bob"` from bucket `300`, deletes empty key `300`, and inserts `"bob"` into bucket `900`, leaving `tree = {900: {bob}, 500: {alice, carol}}`. Therefore `getStreamerAtRank(1)` returns `"bob"`.
+
+### Example 2 (Score Demotion and Out-of-Bounds Rank Query)
+
+- **Input:**
+  ```
+  ["Leaderboard", "updateScore", "updateScore", "updateScore", "getStreamerAtRank", "getStreamerAtRank", "getStreamerAtRank"]
+  [[], ["alice", 800], ["bob", 600], ["alice", 400], [1], [2], [5]]
+  ```
+- **Output:** `[null, null, null, null, "bob", "alice", null]`
+- **Explanation:** Inserting `("alice", 800)` and `("bob", 600)` produces `tree = {800: {alice}, 600: {bob}}`. Calling `updateScore("alice", 400)` looks up `scores["alice"] = 800`, removes `"alice"` from bucket `800`, prunes empty bucket `800`, and inserts `"alice"` into bucket `400`, giving `tree = {600: {bob}, 400: {alice}}`. `getStreamerAtRank(1)` returns `"bob"`, `getStreamerAtRank(2)` skips bucket `600` (`countSoFar = 1`) and returns `"alice"`, and `getStreamerAtRank(5)` finishes iterating all buckets (`countSoFar = 2 < 5`) and returns `null`.
 
 <figure>
 <img src="../figures/ch18_streamer_leaderboard.svg" alt="Streamer Leaderboard (Ordered Scores) diagram"/>
@@ -192,6 +204,24 @@ class Leaderboard {
 4. **Tie-breaking semantics:** Ties within a score bucket follow the iteration order of the underlying `Set` implementation (insertion order for Kotlin's `LinkedHashSet` created by `mutableSetOf()`, or arbitrary order for Java's `HashSet`). Substituting a `TreeSet` enforces deterministic lexicographical tie-breaking by streamer ID without altering the outer architecture.
 
 **Scaling rank queries to $O(\log n)$:** The linear bucket traversal in `getStreamerAtRank` takes $O(S)$ time in the number of distinct scores, which is clean for moderate cardinalities. At production scale with millions of distinct scores, replacing the `TreeMap` with an **order-statistic tree** (a balanced BST where each node maintains the total count of elements in its subtree) answers both $k$-th rank selection and `getRank(id)` in $O(\log n)$ time when paired with a `Map<id, node>` reference table, as implemented in `tree/bst/OrderedStatisticsTree.kt`.
+
+## Dry Run
+
+**Input:** Example 1 sequence (`updateScore("alice", 500)`, `updateScore("bob", 300)`, `updateScore("carol", 500)`, `getStreamerAtRank(1)`, `getStreamerAtRank(3)`, `updateScore("bob", 900)`, `getStreamerAtRank(1)`).
+
+```
+Op                          scores                             tree (descending)                      Return
+---------------------------------------------------------------------------------------------------------------
+updateScore("alice", 500)   {alice:500}                        {500:[alice]}                          void
+updateScore("bob",   300)   {alice:500, bob:300}               {500:[alice], 300:[bob]}               void
+updateScore("carol", 500)   {alice:500, bob:300, carol:500}    {500:[alice, carol], 300:[bob]}        void
+getStreamerAtRank(1)        countSoFar=0; bucket 500 (sz 2):   0 + 2 >= 1 -> idx 1-0-1 = 0            "alice"
+getStreamerAtRank(3)        skip 500 (countSoFar=2); 300 (1):  2 + 1 >= 3 -> idx 3-2-1 = 0            "bob"
+updateScore("bob",   900)   old=300 -> remove bob, prune 300   {900:[bob], 500:[alice, carol]}        void
+getStreamerAtRank(1)        countSoFar=0; bucket 900 (sz 1):   0 + 1 >= 1 -> idx 1-0-1 = 0            "bob"
+```
+
+Because `scores[id]` supplies the previous score in $O(1)$ time, `updateScore("bob", 900)` detaches `"bob"` from bucket `300` and prunes that empty key before inserting `"bob"` under `900`, keeping `tree` free of stale empty buckets during subsequent rank scans.
 
 ## Complexity
 

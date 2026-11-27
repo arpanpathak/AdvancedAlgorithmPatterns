@@ -12,8 +12,20 @@ Given a string `s` consisting of the characters `'a'` and `'b'`, return the mini
 ## Examples
 
 ```
-Input:  s = "aababbab"   -> Output: 2
-Input:  s = "bbaaaaabb"  -> Output: 2
+Example 1:
+Input:  s = "aababbab"
+Output: 2
+Explanation:
+  Deleting the 'b' at index 2 and the 'a' at index 6 leaves "aaabbb", which is balanced
+  (every 'a' precedes every 'b'). Alternatively, deleting the 'a' characters at indices 3
+  and 6 leaves "aabbbb". No single deletion can remove all ('b', 'a') inversions, so 2 is minimum.
+
+Example 2:
+Input:  s = "bbaaaaabb"
+Output: 2
+Explanation:
+  Deleting the two leading 'b' characters at indices 0 and 1 yields "aaaaabb", which is
+  balanced. Deleting the five 'a' characters instead would cost 5 deletions, so 2 is minimum.
 ```
 
 <figure>

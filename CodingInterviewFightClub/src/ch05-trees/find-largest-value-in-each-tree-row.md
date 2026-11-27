@@ -5,14 +5,27 @@
 
 ## The Problem
 
-Given the root of a binary tree, return an array containing the **maximum value in each level** (row) of the tree.
+Given the `root` of a binary tree, return an array containing the **largest value in each row** (depth level) of the tree, ordered from depth `0` (the root) down to the deepest level. If the tree is empty (`root == null`), return an empty array `[]`.
 
-- Constraints: $0 \le n \le 10^4$.
+- Constraints: $0 \le n \le 10^4$, where $n$ is the number of nodes; $-2^{31} \le \text{node.val} \le 2^{31} - 1$.
 
 ## Examples
 
 ```
-Input:  root = [1,3,2,5,3,null,9]   -> Output: [1,3,9]
+Example 1:
+Input:  root = [1, 3, 2, 5, 3, null, 9]
+Output: [1, 3, 9]
+Explanation:
+- Row 0: [1]       -> max = 1
+- Row 1: [3, 2]    -> max = 3
+- Row 2: [5, 3, 9] -> max = 9
+
+Example 2:
+Input:  root = [-1, -5, -2]
+Output: [-1, -2]
+Explanation:
+- Row 0: [-1]      -> max = -1
+- Row 1: [-5, -2]  -> max = -2 (negative values require initializing each row maximum to -infinity)
 ```
 
 <figure>

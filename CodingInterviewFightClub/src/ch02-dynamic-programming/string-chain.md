@@ -12,7 +12,20 @@ Given an array of words, find the length of the longest word chain such that eac
 ## Examples
 
 ```
-Input:  words = ["a","b","ba","bca","bda","bdca"]   -> Output: 4  (a, ba, bda, bdca)
+Example 1
+Input:  words = ["a", "b", "ba", "bca", "bda", "bdca"]
+Output: 4
+Explanation:
+  One longest word chain is "a" -> "ba" -> "bda" -> "bdca" (length 4),
+  inserting 'b', 'd', and 'c' in turn. ("a" -> "ba" -> "bca" -> "bdca"
+  also achieves length 4.)
+
+Example 2
+Input:  words = ["xbc", "pcxbcf", "xb", "cxbc", "pcxbc"]
+Output: 5
+Explanation:
+  All 5 words form a single chain: "xb" -> "xbc" -> "cxbc" -> "pcxbc" -> "pcxbcf",
+  inserting 'c', 'c', 'p', and 'f' respectively.
 ```
 
 <figure>

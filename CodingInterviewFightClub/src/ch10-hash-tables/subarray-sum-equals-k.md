@@ -5,16 +5,33 @@
 
 ## The Problem
 
-Given an integer array `nums` (which may contain negative values) and an integer `k`, return the total number of **contiguous subarrays** whose elements sum to `k`.
+Given a $0$-indexed integer array `nums` of length $n$ (which may contain negative values and zeros) and an integer `k`, return the total number of non-empty **contiguous subarrays** `nums[l..r]` ($0 \le l \le r < n$) whose elements sum to `k`.
 
-- Constraints: $1 \le n \le 2 \times 10^4$; values fit in a 32-bit signed integer.
+- Constraints: $1 \le n \le 2 \times 10^4$; $-1000 \le \text{nums}[i] \le 1000$; $-10^7 \le k \le 10^7$.
 
 ## Examples
 
 ```
-Input:  nums = [1,1,1], k = 2   -> Output: 2   ([1,1] at 0..1 and 1..2)
-Input:  nums = [1,2,3], k = 3   -> Output: 2   ([1,2] and [3])
-Input:  nums = [1,-1,0], k = 0  -> Output: 3   ([1,-1], [0], [1,-1,0])
+Example 1
+Input:  nums = [1, 1, 1], k = 2
+Output: 2
+Explanation:
+  The contiguous subarrays summing to 2 are nums[0..1] = [1, 1] and
+  nums[1..2] = [1, 1], giving 2 subarrays in total.
+
+Example 2
+Input:  nums = [1, 2, 3], k = 3
+Output: 2
+Explanation:
+  The contiguous subarrays summing to 3 are nums[0..1] = [1, 2] (1 + 2 = 3)
+  and nums[2..2] = [3], giving 2 subarrays in total.
+
+Example 3
+Input:  nums = [1, -1, 0], k = 0
+Output: 3
+Explanation:
+  Three contiguous subarrays sum to 0:
+  nums[0..1] = [1, -1], nums[2..2] = [0], and nums[0..2] = [1, -1, 0].
 ```
 
 <figure>

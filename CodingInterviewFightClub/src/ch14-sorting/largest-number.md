@@ -5,16 +5,32 @@
 
 ## The Problem
 
-Given a list of non-negative integers `nums`, arrange them to form the **largest possible number** and return the result as a decimal string (as the concatenated value can exceed fixed-width integer limits).
+Given a list of non-negative integers `nums` of length `n`, arrange the elements (using each integer's decimal representation exactly once without splitting its digits) to form the **largest possible number**, and return the result as a decimal string without redundant leading zeros (so an all-zero input returns `"0"` rather than `"00"`). Returning a string is required because the concatenated value can exceed fixed-width 64-bit integer limits.
 
 - Constraints: $1 \le n \le 100$; $0 \le \text{nums}[i] \le 10^9$.
 
 ## Examples
 
 ```
-Input:  nums = [10,2]      -> Output: "210"    (21 > 12)
-Input:  nums = [3,30,34,5,9] -> Output: "9534330"
-Input:  nums = [0,0]       -> Output: "0"      (not "00")
+Input:  nums = [10, 2]
+Output: "210"
+Explanation: The two possible concatenations are "10" + "2" = "102" and "2" + "10" = "210".
+             Because 210 > 102, "2" precedes "10" and the largest formed number is "210".
+```
+
+```
+Input:  nums = [3, 30, 34, 5, 9]
+Output: "9534330"
+Explanation: Ordering elements by pairwise concatenation (a before b when a + b > b + a)
+             produces ["9", "5", "34", "3", "30"]: "3" precedes "30" because "330" > "303",
+             and "34" precedes "3" because "343" > "334". Joining the strings yields "9534330".
+```
+
+```
+Input:  nums = [0, 0]
+Output: "0"
+Explanation: Every element is zero. Joining directly would yield "00", which contains a
+             leading zero; collapsing all-zero inputs returns the canonical string "0".
 ```
 
 <figure>

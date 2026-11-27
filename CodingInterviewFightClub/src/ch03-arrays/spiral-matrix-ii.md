@@ -5,14 +5,26 @@
 
 ## The Problem
 
-Given a positive integer $n$, generate an $n \times n$ matrix filled with the integers from $1$ to $n^2$ in clockwise spiral order.
+Given a positive integer $n$, generate and return an $n \times n$ integer matrix filled with the integers $1$ through $n^2$ in clockwise spiral order. Traversal begins at the top-left cell `(0, 0)` with `1`, fills rightward along the top boundary, downward along the right boundary, leftward along the bottom boundary, and upward along the left boundary, shrinking the active boundaries inward after each completed edge until `n^2` is placed.
 
 - Constraints: $1 \le n \le 20$.
 
 ## Examples
 
 ```
-Input:  n = 3   -> Output: [[1,2,3],[8,9,4],[7,6,5]]
+Example 1
+Input:  n = 3
+Output: [[1, 2, 3],
+         [8, 9, 4],
+         [7, 6, 5]]
+Explanation: Filling clockwise from (0, 0): top row right places 1, 2, 3;
+  right column down places 4, 5; bottom row left places 6, 7;
+  left column up places 8; and the remaining center cell (1, 1) receives 9.
+
+Example 2
+Input:  n = 1
+Output: [[1]]
+Explanation: A 1 x 1 matrix has a single cell (0, 0), which receives 1.
 ```
 
 <figure>

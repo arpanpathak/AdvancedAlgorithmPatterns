@@ -12,8 +12,17 @@ Given a string `columnTitle` representing a spreadsheet column header (where `'A
 ## Examples
 
 ```
-Input:  columnTitle = "AB"   -> Output: 28
-Input:  columnTitle = "ZY"   -> Output: 701
+Input:  columnTitle = "AB"
+Output: 28
+Explanation: Each letter maps to 1..26 ('A' = 1, 'B' = 2).
+             In bijective base 26: 1 * 26^1 + 2 * 26^0 = 26 + 2 = 28.
+```
+
+```
+Input:  columnTitle = "ZY"
+Output: 701
+Explanation: 'Z' maps to 26 and 'Y' maps to 25.
+             In bijective base 26: 26 * 26^1 + 25 * 26^0 = 676 + 25 = 701.
 ```
 
 <figure>
@@ -185,9 +194,16 @@ For `"ZY"`, reading `'Z'` yields `26`, and reading `'Y'` computes `26 * 26 + 25 
 **Input:** `columnTitle = "AB"`.
 
 ```
-A: 0*26+1 = 1.  B: 1*26+2 = 28.
+step | ch  | digit (ch - 'A' + 1) | result * 26 + digit | result
+-----+-----+----------------------+---------------------+-------
+init |  -  |          -           |          -          |    0
+  1  | 'A' |          1           |      0 * 26 + 1     |    1
+  2  | 'B' |          2           |      1 * 26 + 2     |   28
+
 Output: 28 ✓
 ```
+
+For `columnTitle = "ZY"`, step 1 sets `result = 0 * 26 + 26 = 26` and step 2 sets `result = 26 * 26 + 25 = 701`.
 
 ## Complexity
 

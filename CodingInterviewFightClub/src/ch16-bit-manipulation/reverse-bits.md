@@ -5,16 +5,21 @@
 
 ## The Problem
 
-Reverse the bits of a given 32-bit unsigned integer so that the bit at position $i$ moves to position $31 - i$.
+Given a 32-bit unsigned integer `n`, reverse all 32 bits of its binary representation and return the resulting 32-bit unsigned integer. Specifically, for every bit index $i \in \{0, 1, \dots, 31\}$ (where bit 0 is the least significant bit and bit 31 is the most significant bit), the bit at position $i$ in the input moves to position $31 - i$ in the output, including all leading zeros.
 
-- Constraints: `n` is a 32-bit unsigned integer.
+- Constraints: `n` is a 32-bit unsigned integer ($0 \le n \le 2^{32} - 1$). In languages without native unsigned integers (such as Java and Kotlin), `n` is passed and returned as a signed 32-bit `int` whose raw 32-bit pattern represents the unsigned value.
 
 ## Examples
 
-```
-Input:  n = 43261596 (00000010100101000001111010011100)
-Output: 964176192   (00111001011110000010100101000000)
-```
+**Example 1:**
+- `Input:` `n = 43261596` (`00000010100101000001111010011100_2`)
+- `Output:` `964176192` (`00111001011110000010100101000000_2`)
+- `Explanation:` Reading all 32 bits of `43261596` from bit 0 (rightmost) to bit 31 (leftmost) and placing them from bit 31 down to bit 0 produces `00111001011110000010100101000000_2`, whose unsigned decimal value is `964176192`.
+
+**Example 2:**
+- `Input:` `n = 4` (`00000000000000000000000000000100_2`)
+- `Output:` `536870912` (`00100000000000000000000000000000_2`)
+- `Explanation:` In 32-bit binary, `4 = 2^2` has a single `1` at bit 2 and `0` everywhere else. Reversing all 32 bits moves that single set bit to position $31 - 2 = 29$, producing $2^{29} = 536870912$.
 
 <figure>
 <img src="../figures/ch16_reverse_bits.svg" alt="Reverse Bits diagram"/>

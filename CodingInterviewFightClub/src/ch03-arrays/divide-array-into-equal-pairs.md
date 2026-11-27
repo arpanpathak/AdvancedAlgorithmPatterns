@@ -12,8 +12,17 @@ Given an integer array `nums` containing $2n$ elements, determine whether `nums`
 ## Examples
 
 ```
-Input:  nums = [3,2,3,2,2,2]   -> Output: true
-Input:  nums = [1,2,3,4]       -> Output: false
+Example 1
+Input:  nums = [3, 2, 3, 2, 2, 2]
+Output: true
+Explanation: Value 3 appears 2 times and value 2 appears 4 times. Because every
+  frequency is even, nums partitions cleanly into 3 equal pairs: (3, 3), (2, 2), and (2, 2).
+
+Example 2
+Input:  nums = [1, 2, 3, 4]
+Output: false
+Explanation: Each distinct value appears once (odd frequency), so no pair of equal
+  elements can be formed.
 ```
 
 <figure>

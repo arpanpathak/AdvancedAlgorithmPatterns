@@ -12,17 +12,25 @@ A **peak** in an array is an element that is strictly greater than its adjacent 
 ## Examples
 
 ```
+Example 1
 Input:  nums = [1, 2, 3, 1]
-Output: 2                  (nums[2] = 3 > 2 and 3 > 1)
+Output: 2
+Explanation: nums[2] = 3 is strictly greater than its left neighbor nums[1] = 2 and its right neighbor nums[3] = 1, so index 2 is the unique peak.
 
+Example 2
 Input:  nums = [1, 2, 1, 3, 5, 6, 4]
-Output: 5                  (nums[5] = 6 is a peak; index 1 is also a peak, either is accepted)
+Output: 5
+Explanation: nums[5] = 6 satisfies nums[4] = 5 < 6 > 4 = nums[6], so index 5 is a peak. Index 1 (value 2, bounded by 1 and 1) is also a valid peak, and either index is accepted.
 
-Input:  nums = [1, 2, 3]   (monotone increasing)
-Output: 2                  (3 > 2 and nums[3] = -∞)
+Example 3
+Input:  nums = [1, 2, 3]
+Output: 2
+Explanation: The array is strictly increasing. Using the right sentinel nums[3] = -infinity, nums[2] = 3 satisfies 2 < 3 > -infinity, making index 2 a peak.
 
-Input:  nums = [3, 2, 1]   (monotone decreasing)
-Output: 0                  (3 > -∞ and 3 > 2)
+Example 4
+Input:  nums = [3, 2, 1]
+Output: 0
+Explanation: The array is strictly decreasing. Using the left sentinel nums[-1] = -infinity, nums[0] = 3 satisfies -infinity < 3 > 2, making index 0 a peak.
 ```
 
 <figure>

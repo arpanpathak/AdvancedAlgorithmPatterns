@@ -5,16 +5,26 @@
 
 ## The Problem
 
-Design a **lazy iterator** that flattens an arbitrarily nested list of integers, where each `NestedInteger` element is either a single integer or a nested `List<NestedInteger>`. The iterator must provide `next()`, which returns the next integer in left-to-right flattened order, and `hasNext()`, which reports whether another integer remains.
+Design a **lazy iterator** (`NestedIterator(nestedList)`) that flattens an arbitrarily nested list of integers. Each element implements the `NestedInteger` interface with three methods: `isInteger()` (returns `true` if it holds a single integer), `getInteger()` (returns that integer), and `getList()` (returns the nested `List<NestedInteger>` if it holds a list, which may itself be empty). The iterator must support:
 
-- Constraints: nesting depth may be arbitrary; total nested elements $\le 5 \times 10^4$.
+- `next()`: returns the next integer in left-to-right depth-first flattened order.
+- `hasNext()`: returns `true` if at least one unvisited integer remains anywhere in the remaining nested structure, and `false` otherwise (skipping empty sublists such as `[]` or `[[]]`).
+
+- Constraints: nesting depth may be arbitrary; total nested elements $\le 5 \times 10^4$; integer values lie in $[-10^6, 10^6]$.
 
 ## Examples
 
-```
-Input:  [[1,1],2,[1,1]]   -> next(): 1,1,2,1,1
-Input:  [1,[4,[6]]]       -> next(): 1,4,6
-```
+### Example 1
+
+- **Input:** `nestedList = [[1, 1], 2, [1, 1]]`
+- **Output:** `[1, 1, 2, 1, 1]`
+- **Explanation:** Repeatedly calling `next()` while `hasNext()` returns `true` expands the first sublist `[1, 1]` to emit `1` and `1`, emits the scalar `2`, and then expands the trailing sublist `[1, 1]` to emit `1` and `1`. After the fifth integer, no elements remain and `hasNext()` returns `false`.
+
+### Example 2 (Deep Nesting and Empty Sublists)
+
+- **Input:** `nestedList = [1, [4, [], [6]], [[]]]`
+- **Output:** `[1, 4, 6]`
+- **Explanation:** The iterator emits `1`, then expands `[4, [], [6]]` to emit `4`, skips the empty sublist `[]`, and expands `[6]` to emit `6`. On the next `hasNext()` call, it unpacks `[[]]` and its empty inner list `[]`, finds no remaining integers, and returns `false`.
 
 <figure>
 <img src="../figures/ch18_flatten_nested_list_iterator.svg" alt="Flatten Nested List Iterator diagram"/>

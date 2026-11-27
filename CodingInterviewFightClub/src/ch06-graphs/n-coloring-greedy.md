@@ -5,14 +5,25 @@
 
 ## The Problem
 
-Given an undirected graph with $n$ vertices and edges `paths`, assign each vertex a color from $\{1, 2, 3, 4\}$ so that no two adjacent vertices share the same color (the flower-planting formulation with four flower types).
+Given an integer `n` representing `n` gardens (vertices) labeled `1` through `n` (1-indexed) and an array `paths` where `paths[i] = [x_i, y_i]` denotes an undirected edge between gardens `x_i` and `y_i`, assign each garden a flower type (color) from $\{1, 2, 3, 4\}$ so that no two adjacent gardens share the same color. Return a 0-indexed integer array `answer` of length `n` where `answer[i]` is the color in $\{1, 2, 3, 4\}$ assigned to garden `i + 1`. Because every vertex has degree at most `3`, a valid coloring is guaranteed to exist; if multiple valid colorings exist, any valid assignment is accepted. The graph may be disconnected or contain no edges (`paths = []`, in which case every garden may receive color `1`).
 
-- Constraints: $n \le 10^4$; each vertex has degree at most $3$.
+- Constraints: $1 \le n \le 10^4$; $0 \le |\text{paths}| \le 2 \times 10^4$; each vertex has degree at most $3$; no self-loops or duplicate edges.
 
 ## Examples
 
 ```
-Input:  n = 3, paths = [[1,2],[2,3],[3,1]]   -> Output: [1,2,3]  (a triangle needs 3 colors)
+Input:  n = 3, paths = [[1,2],[2,3],[3,1]]
+Output: [1,2,3]
+Explanation: Gardens 1, 2, and 3 form a triangle (every pair is adjacent). Processing
+             in order: garden 1 takes color 1; garden 2 borders garden 1 (color 1) so
+             it takes color 2; garden 3 borders gardens 1 and 2 (colors 1 and 2) so
+             it takes color 3.
+
+Input:  n = 4, paths = [[1,2],[3,4]]
+Output: [1,2,1,2]
+Explanation: The graph has two disconnected edges (1, 2) and (3, 4). Garden 1 takes
+             color 1 and its neighbor garden 2 takes color 2. Garden 3 has no colored
+             neighbors, so it reuses color 1, and its neighbor garden 4 takes color 2.
 ```
 
 <figure>
@@ -234,17 +245,25 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
 **Input:** `n = 3, paths = [[1,2],[2,3],[3,1]]`.
 
 ```
-graph: 0:[1,2], 1:[0,2], 2:[0,1]
-i=0: no neighbors colored.  color 1.  colors=[1,0,0]
-i=1: neighbor 0 used 1.  first free = 2.  colors=[1,2,0]
-i=2: neighbors 0 (1), 1 (2) used.  first free = 3.  colors=[1,2,3]
+0-indexed adjacency list:
+  graph[0] = [1, 2]
+  graph[1] = [0, 2]
+  graph[2] = [0, 1]
 
-Output: [1,2,3] ✓  (a triangle needs exactly 3 colors)
+Initial: colors = [0, 0, 0]
+
+Step | i | graph[i] | used[1..4] from neighbors | First free c | colors
+-----+---+----------+---------------------------+--------------+----------
+  1  | 0 | [1, 2]   | {}                        | 1            | [1, 0, 0]
+  2  | 1 | [0, 2]   | {1}                       | 2            | [1, 2, 0]
+  3  | 2 | [0, 1]   | {1, 2}                    | 3            | [1, 2, 3]
+
+Output: [1, 2, 3]
 ```
 
 Because every vertex has at most $3$ neighbors, the loop searching for an unused color in `1..4` always succeeds; correctness follows directly from the degree bound ($\Delta + 1 \le 4$). On a path graph `[[1,2],[2,3]]`, the algorithm produces `[1,2,1]`, reusing color `1` whenever adjacency permits.

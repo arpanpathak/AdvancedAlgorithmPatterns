@@ -5,20 +5,24 @@
 
 ## The Problem
 
-Given an array of closed intervals `[start, end]`, merge all overlapping intervals and return an array of non-overlapping intervals that cover the exact union of the input.
+Given an array `intervals` of $n$ closed intervals `[start_i, end_i]` (where `start_i <= end_i`), which may appear in arbitrary order, merge all overlapping intervals and return an array of mutually disjoint intervals sorted by start coordinate that covers the exact union of the input. Two closed intervals `[a, b]` and `[c, d]` overlap if and only if $\max(a, c) \le \min(b, d)$, so intervals that touch at a shared endpoint (such as `[1, 4]` and `[4, 5]`) count as overlapping.
 
-- Constraints: $1 \le n \le 10^4$.
+- Constraints: $1 \le n \le 10^4$; $0 \le \text{start}_i \le \text{end}_i \le 10^4$.
 
 ## Examples
 
 ```
+Example 1
 Input:  intervals = [[1, 3], [2, 6], [8, 10], [15, 18]]
 Output: [[1, 6], [8, 10], [15, 18]]
-Explanation: [1,3] and [2,6] overlap -> [1,6].
+Explanation: [1, 3] and [2, 6] overlap because 2 <= 3, merging into [1, 6].
+  [8, 10] and [15, 18] are disjoint from [1, 6] and from each other, so they remain unchanged.
 
+Example 2
 Input:  intervals = [[1, 4], [4, 5]]
 Output: [[1, 5]]
-Explanation: touching at 4 counts as overlapping (inclusive bounds).
+Explanation: Because intervals are closed, touching at endpoint 4 satisfies 4 <= 4,
+  merging [1, 4] and [4, 5] into [1, 5].
 ```
 
 <figure>

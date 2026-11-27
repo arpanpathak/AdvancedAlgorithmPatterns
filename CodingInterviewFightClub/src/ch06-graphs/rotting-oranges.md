@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given an $m \times n$ grid where `0` denotes an empty cell, `1` denotes a fresh orange, and `2` denotes a rotten orange, every fresh orange 4-directionally adjacent to a rotten orange becomes rotten after each minute. Return the minimum number of minutes until no fresh orange remains, or `-1` if at least one fresh orange can never rot.
+Given an $m \times n$ grid where `0` denotes an empty cell, `1` denotes a fresh orange, and `2` denotes a rotten orange, every minute any fresh orange that is four-directionally adjacent (up, down, left, or right) to a rotten orange becomes rotten simultaneously. Return the **minimum number of minutes** that must elapse until no cell holds a fresh orange. If no fresh orange is present initially, return `0`; if at least one fresh orange can never become rotten, return `-1`.
 
-- Constraints: $1 \le m, n \le 10$; cell values are `0`, `1`, or `2`.
+- Constraints: $1 \le m, n \le 10$; every cell value is `0`, `1`, or `2`.
 
 ## Examples
 
 ```
-Input:  grid = [[2,1,1],[1,1,0],[0,1,1]]   -> Output: 4
-Input:  grid = [[2,1,1],[0,1,1],[1,0,1]]   -> Output: -1   (the corner orange is unreachable)
+Input:  grid = [[2,1,1],[1,1,0],[0,1,1]]
+Output: 4
+Explanation: Minute 1 rots (0,1) and (1,0); minute 2 rots (0,2) and (1,1);
+             minute 3 rots (2,1); minute 4 rots (2,2). All 6 fresh oranges
+             are rotten after 4 minutes.
+
+Input:  grid = [[2,1,1],[0,1,1],[1,0,1]]
+Output: -1
+Explanation: The fresh orange at bottom-left cell (2,0) is isolated from all
+             other oranges by empty cells at (1,0) and (2,1), so it can never
+             rot via four-directional propagation.
 ```
 
 <figure>

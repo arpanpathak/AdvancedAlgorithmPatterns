@@ -5,18 +5,25 @@
 
 ## The Problem
 
-Given an array of strings `strs`, group the **anagrams** together. The resulting groups may be returned in any order.
+Given an array of strings `strs`, partition the strings into groups such that all strings in the same group are **anagrams** of one another. Two strings are anagrams if they contain the exact same characters with identical frequencies (that is, one can be obtained by permuting the characters of the other). Both the groups and the strings within each group may be returned in any order.
 
 - Constraints: $1 \le n \le 10^4$; $0 \le L \le 100$ (word length); lowercase English letters only.
 
 ## Examples
 
 ```
-Input:  strs = ["eat","tea","tan","ate","nat","bat"]
-Output: [["bat"],["nat","tan"],["ate","eat","tea"]]
+Input:  strs = ["eat", "tea", "tan", "ate", "nat", "bat"]
+Output: [["bat"], ["nat", "tan"], ["ate", "eat", "tea"]]
+Explanation: Grouping strings by their sorted character signature:
+             - "aet" -> ["eat", "tea", "ate"] (all have 1 'a', 1 'e', 1 't')
+             - "ant" -> ["tan", "nat"]        (all have 1 'a', 1 'n', 1 't')
+             - "abt" -> ["bat"]               (unique signature)
+```
 
-Input:  strs = [""]        -> Output: [[""]]
-Input:  strs = ["a"]       -> Output: [["a"]]
+```
+Input:  strs = [""]
+Output: [[""]]
+Explanation: The array contains a single empty string, which forms one singleton group containing "".
 ```
 
 <figure>
@@ -29,7 +36,7 @@ Consider `strs = ["eat", "tea", "tan", "ate", "nat", "bat"]`. The words `"eat"`,
 
 Let $n$ be the number of words in `strs`, $L$ be the maximum word length, and $\Sigma = 26$ be the fixed size of the lowercase English alphabet. A straightforward baseline compares every pair of words directly for anagram equivalence, requiring $O(n^2 \cdot L)$ time (up to $10^{10}$ character inspections when $n = 10^4$ and $L = 100$). A stronger baseline canonicalizes each word by sorting its characters (`"eat"` and `"tea"` both sort to `"aet"`), reducing the runtime to $O(n \cdot L \log L)$, yet it still pays a logarithmic sorting factor per word despite the fixed alphabet size.
 
-The structural invariant that eliminates both bottlenecks is that anagram equivalence partitions the set $\Sigma^*$ of all lowercase strings into equivalence classes that stand in bijection with 26-element non-negative integer frequency vectors $\mathbf{f}(w) \in \mathbb{N}^{26}$, where each coordinate $f_c(w)$ counts the occurrences of letter $c$ in word $w$. Two words $u, v \in \Sigma^*$ are anagrams if and only if $\mathbf{f}(u) = \mathbf{f}(v)$. In the algorithm, scanning `word` populates the 26-element `count` array representing $\mathbf{f}(w)$ in $O(L)$ time, and looking up `anagramMap[count.toList()]` hashes the fixed-length vector in $O(\Sigma) = O(1)$ time to locate or initialize its bucket and append `word`. This applies the encode-then-equate pattern introduced in the [pattern primer](pattern-primer.md) and generalizes the single-pair check in [9.1](valid-anagram.md).
+The structural invariant that eliminates both bottlenecks is that anagram equivalence partitions the set $\Sigma^{\star}$ of all lowercase strings into equivalence classes that stand in bijection with 26-element non-negative integer frequency vectors $\mathbf{f}(w) \in \mathbb{N}^{26}$, where each coordinate $f_c(w)$ counts the occurrences of letter $c$ in word $w$. Two words $u, v \in \Sigma^{\star}$ are anagrams if and only if $\mathbf{f}(u) = \mathbf{f}(v)$. In the algorithm, scanning `word` populates the 26-element `count` array representing $\mathbf{f}(w)$ in $O(L)$ time, and looking up `anagramMap[count.toList()]` hashes the fixed-length vector in $O(\Sigma) = O(1)$ time to locate or initialize its bucket and append `word`. This applies the encode-then-equate pattern introduced in the [pattern primer](pattern-primer.md) and generalizes the single-pair check in [9.1](valid-anagram.md).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

@@ -12,9 +12,20 @@ Evaluate a valid arithmetic expression string `s` containing non-negative intege
 ## Examples
 
 ```
-Input:  s = "3+2*2"    -> Output: 7   (2*2 evaluated first)
-Input:  s = " 3/2 "    -> Output: 1   (integer division)
-Input:  s = " 3+5 / 2" -> Output: 5
+Input:  s = "3+2*2"
+Output: 7
+Explanation: Multiplication has higher precedence than addition, so 2 * 2 = 4 is
+  evaluated first, followed by 3 + 4 = 7.
+
+Input:  s = " 3/2 "
+Output: 1
+Explanation: Spaces are ignored and integer division truncates toward zero, so
+  3 / 2 = 1.
+
+Input:  s = " 3+5 / 2"
+Output: 5
+Explanation: Division precedes addition, giving 5 / 2 = 2 (truncated toward zero),
+  then 3 + 2 = 5.
 ```
 
 <figure>

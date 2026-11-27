@@ -5,15 +5,27 @@
 
 ## The Problem
 
-Given a list of `equations` of the form `["a", "b"]` with corresponding `values` (meaning $a / b = \text{values}[i]$), evaluate each query `["x", "y"]` by returning $x / y$, or `-1.0` if the ratio cannot be determined.
+Given a list of `equations` of the form `["a", "b"]` with corresponding positive `values` (meaning $a / b = \text{values}[i]$, and implicitly $b / a = 1 / \text{values}[i]$), evaluate each query `["x", "y"]` by returning $x / y$, or `-1.0` if the ratio cannot be determined. A query `["x", "x"]` evaluates to `1.0` only when `"x"` appears in at least one equation; otherwise it evaluates to `-1.0`.
 
-- Constraints: small graphs; all values are strictly positive; results fit within IEEE 754 `Double`.
+- Constraints: $1 \le \text{equations.length} \le 20$; all values are strictly positive (`0.0 < values[i] <= 20.0`); no contradictions exist; results fit within IEEE 754 `Double`.
 
 ## Examples
 
 ```
-equations = [["a","b"],["b","c"]], values = [2.0, 3.0]
-queries: a/c = 6.0, b/a = 0.5, a/e = -1.0, a/a = 1.0
+Input:  equations = [["a","b"],["b","c"]], values = [2.0, 3.0],
+        queries = [["a","c"],["b","a"],["a","e"],["a","a"],["x","x"]]
+Output: [6.0, 0.5, -1.0, 1.0, -1.0]
+Explanation: a / c = (a / b) * (b / c) = 2.0 * 3.0 = 6.0.
+             b / a = 1 / (a / b) = 1 / 2.0 = 0.5.
+             "e" does not appear in equations, so a / e = -1.0.
+             "a" appears in equations, so a / a = 1.0; "x" does not, so x / x = -1.0.
+
+Input:  equations = [["a","b"],["c","d"]], values = [2.0, 4.0],
+        queries = [["a","d"],["b","a"],["c","d"]]
+Output: [-1.0, 0.5, 4.0]
+Explanation: Variables {a, b} and {c, d} lie in disconnected components, so no path
+             connects "a" to "d" and a / d = -1.0. Reversing a / b = 2.0 yields
+             b / a = 0.5, and c / d = 4.0 directly from the second equation.
 ```
 
 <figure>

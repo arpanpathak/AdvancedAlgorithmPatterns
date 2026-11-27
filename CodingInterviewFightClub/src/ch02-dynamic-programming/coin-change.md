@@ -12,8 +12,20 @@ Given an array `coins` of distinct positive denominations (each available in unl
 ## Examples
 
 ```
-Input:  coins = [1,2,5], amount = 11   -> Output: 3   (5 + 5 + 1)
-Input:  coins = [2], amount = 3        -> Output: -1  (impossible)
+Example 1
+Input:  coins = [1, 2, 5], amount = 11
+Output: 3
+Explanation:
+  Two 5-unit coins and one 1-unit coin sum to 5 + 5 + 1 = 11 using 3 coins.
+  No 1-coin or 2-coin multiset can reach 11 because the largest denomination
+  is 5 (two coins sum to at most 10), so 3 is the minimum.
+
+Example 2
+Input:  coins = [2], amount = 3
+Output: -1
+Explanation:
+  Every combination of 2-unit coins produces an even sum, so target 3
+  cannot be formed and the function returns -1.
 ```
 
 <figure>

@@ -5,18 +5,30 @@
 
 ## The Problem
 
-There are `n` cars traveling toward a destination `target` along a single-lane road, starting at distinct positions `position[i]` with speeds `speed[i]`. A car **cannot pass** another car ahead of it; instead, it catches up and forms a **fleet** moving at the slower car's speed. Return the total number of fleets that arrive at `target`.
+There are `n` cars traveling toward a destination at mile `target` along a single-lane road, starting at distinct positions `position[i]` with constant speeds `speed[i]`. A car **cannot pass** another car ahead of it; instead, if a faster trailing car catches up to a slower car or fleet ahead (including catching up at the exact instant they reach `target`), it slows down and joins that **fleet**, moving at the slower fleet's speed. A single car that never merges with another car also counts as a fleet. Return the total number of fleets that arrive at `target`.
 
-- Constraints: $1 \le n \le 10^5$; `0 <= position[i] < target <= 10^6`.
+- Constraints: $1 \le n \le 10^5$; $0 \le \text{position}[i] < \text{target} \le 10^6$; $1 \le \text{speed}[i] \le 10^6$; all values in `position` are distinct.
 
 ## Examples
 
 ```
-Input:  target = 12, position = [10,8,0,5,3], speed = [2,4,1,1,3]
-Output: 3   (fleets: {10, 8} at arrival time 1, {5, 3} at arrival time 7, {0} at arrival time 12)
+Example 1:
+Input:  target = 12, position = [10, 8, 0, 5, 3], speed = [2, 4, 1, 1, 3]
+Output: 3
+Explanation:
+  Unimpeded arrival times (target - pos) / speed, ordered from closest to farthest:
+    pos 10 (speed 2): (12 - 10) / 2 = 1.0  -> leads Fleet 1 (arrives at t = 1.0).
+    pos  8 (speed 4): (12 -  8) / 4 = 1.0  -> catches pos 10 right at target (joins Fleet 1).
+    pos  5 (speed 1): (12 -  5) / 1 = 7.0  -> 7.0 > 1.0, leads Fleet 2 (arrives at t = 7.0).
+    pos  3 (speed 3): (12 -  3) / 3 = 3.0  -> 3.0 <= 7.0, catches pos 5 at mile 6 (joins Fleet 2).
+    pos  0 (speed 1): (12 -  0) / 1 = 12.0 -> 12.0 > 7.0, leads Fleet 3 (arrives at t = 12.0).
+  In total, 3 distinct fleets arrive at target = 12.
 
+Example 2:
 Input:  target = 10, position = [3], speed = [3]
 Output: 1
+Explanation:
+  There is only one car on the road, so it travels unimpeded and arrives as 1 fleet.
 ```
 
 <figure>

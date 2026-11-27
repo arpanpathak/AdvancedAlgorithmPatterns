@@ -5,20 +5,37 @@
 
 ## The Problem
 
-Maintain a stream of integers supporting two operations for fixed parameters $m$ and $k$ ($2k < m$):
+Design an `MKAverage` data structure for fixed integer parameters `m` and `k` (`2k < m`) over a stream of positive integers supporting two operations:
 
-- `addElement(num)`: appends `num` to the stream;
-- `calculateMKAverage()`: if fewer than $m$ elements have been added, returns `-1`; otherwise, removes the $k$ smallest and $k$ largest values from the **most recent $m$ elements** and returns the truncated integer mean of the remaining $m - 2k$ elements.
+- `addElement(num)`: appends the integer `num` to the stream (duplicate values are preserved).
+- `calculateMKAverage()`: if fewer than `m` elements have been added to the stream so far, returns `-1`; otherwise, takes the **most recent `m` elements**, removes the `k` smallest and `k` largest elements (counting multiplicity so duplicate values are removed one copy at a time), and returns the integer average of the remaining `m - 2k` elements rounded down toward zero (`floor(sum / (m - 2k))`).
 
-- Constraints: $3 \le m \le 10^5$, $1 \le k \times 2 < m$.
+- Constraints: $3 \le m \le 10^5$; $1 \le k \times 2 < m$; $1 \le \text{num} \le 10^5$; at most $10^5$ total calls to `addElement` and `calculateMKAverage`.
 
 ## Examples
 
+**Example 1:**
 ```
-MKAverage(3, 1)
-addElement(3); addElement(1); addElement(10); calculateMKAverage() -> 3   (window [3, 1, 10], middle [3])
-addElement(5); addElement(5); calculateMKAverage() -> 5                   (window [10, 5, 5], middle [5])
+Input:  ["MKAverage", "addElement", "addElement", "calculateMKAverage",
+         "addElement", "calculateMKAverage", "addElement", "addElement", "calculateMKAverage"]
+        [[3, 1], [3], [1], [], [10], [], [5], [5], []]
+Output: [null, null, null, -1, null, 3, null, null, 5]
 ```
+**Explanation:** With `m = 3` and `k = 1`, each query trims `1` smallest and `1` largest value from the last `3` elements and averages the remaining `3 - 2(1) = 1` element:
+- After `3, 1`: only `2 < 3` elements exist, so `calculateMKAverage()` returns `-1`.
+- After `10`: the last `3` elements are `[3, 1, 10]` (sorted `[1, 3, 10]`); trimming `1` and `10` leaves `[3]`, giving `3 / 1 = 3`.
+- After `5, 5`: the last `3` elements are `[10, 5, 5]` (sorted `[5, 5, 10]`); trimming one copy of `5` and `10` leaves `[5]`, giving `5 / 1 = 5`.
+
+**Example 2:**
+```
+Input:  ["MKAverage", "addElement", "addElement", "addElement", "addElement",
+         "addElement", "calculateMKAverage", "addElement", "calculateMKAverage"]
+        [[5, 1], [2], [10], [7], [4], [1], [], [20], []]
+Output: [null, null, null, null, null, null, 4, null, 7]
+```
+**Explanation:** With `m = 5` and `k = 1`, the middle partition holds `5 - 2(1) = 3` elements:
+- After `2, 10, 7, 4, 1`: sorting the window gives `[1, 2, 4, 7, 10]`; trimming `1` and `10` leaves `[2, 4, 7]` with sum `13`, so `calculateMKAverage()` returns `floor(13 / 3) = 4`.
+- After `20`: the oldest element `2` expires from the 5-element window, leaving `[10, 7, 4, 1, 20]` (sorted `[1, 4, 7, 10, 20]`). Trimming `1` and `20` leaves `[4, 7, 10]` with sum `21`, returning `21 / 3 = 7`.
 
 <figure>
 <img src="../figures/ch07_finding_mk_average.svg" alt="Finding MK Average diagram"/>

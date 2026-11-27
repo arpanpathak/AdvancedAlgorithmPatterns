@@ -5,17 +5,26 @@
 
 ## The Problem
 
-Given a positive integer `n`, return the **smallest integer $\ge n$ whose binary representation contains only set bits** (an integer of the form $2^k - 1$).
+Given a positive integer `n`, return the **smallest integer `x >= n` whose binary representation contains only set bits (`1`)** with no `0` bits after its leading `1`. Equivalently, `x` must be of the form $2^k - 1$ for some positive integer $k \ge 1$ (`1, 3, 7, 15, 31, ...`). If `n` already has all bits set, return `n` itself.
 
 - Constraints: $1 \le n \le 10^9$.
 
 ## Examples
 
-```
-Input:  n = 5   (101)  -> Output: 7   (111)
-Input:  n = 10  (1010) -> Output: 15  (1111)
-Input:  n = 7   (111)  -> Output: 7   (already all set)
-```
+**Example 1:**
+- `Input:` `n = 5`
+- `Output:` `7`
+- `Explanation:` In binary, `5` is `101_2` (3 bits wide), which has a `0` at bit 1. The sequence of all-ones numbers is `1` (`1_2`), `3` (`11_2`), `7` (`111_2`), `15` (`1111_2`), and so on. Because `3 < 5 <= 7`, the smallest all-ones integer at or above `5` is `7 = 2^3 - 1` (`111_2`).
+
+**Example 2:**
+- `Input:` `n = 10`
+- `Output:` `15`
+- `Explanation:` In binary, `10` is `1010_2` (4 bits wide). The 3-bit all-ones number `7` (`111_2`) is strictly less than `10`, whereas setting all 4 bits produces `1111_2 = 2^4 - 1 = 15 >= 10`.
+
+**Example 3:**
+- `Input:` `n = 7`
+- `Output:` `7`
+- `Explanation:` In binary, `7` is `111_2 = 2^3 - 1`, which already consists exclusively of `1` bits. Because the condition `x >= n` permits equality, `7` itself is the answer.
 
 <figure>
 <img src="../figures/ch16_smallest_number_with_all_set_bits.svg" alt="Smallest Number With All Set Bits diagram"/>

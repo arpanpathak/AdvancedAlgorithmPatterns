@@ -5,15 +5,28 @@
 
 ## The Problem
 
-Given a list `schedule` containing each employee's busy intervals (sorted and non-overlapping per employee), return the finite **free** intervals of positive length that are common to all employees, in sorted order.
+Given a list `schedule` where `schedule[i]` is a list of non-overlapping busy intervals `[start, end]` (with `start < end`, sorted by start time) representing employee `i`'s working hours, return all **finite** positive-length time intervals `[a, b]` (`a < b`) during which **every** employee is free, sorted in ascending order. Infinite intervals before the earliest start time (such as `(-inf, minStart]`) and after the latest end time (such as `[maxEnd, +inf)`) are excluded.
 
-- Constraints: total number of intervals $N \le 10^5$.
+- Constraints: total number of intervals across all employees $N \le 10^5$; $0 \le \text{start} < \text{end} \le 10^8$.
 
 ## Examples
 
 ```
+Example 1:
 Input:  schedule = [[[1, 2], [5, 6]], [[1, 3]], [[4, 10]]]
 Output: [[3, 4]]
+Explanation:
+  Flattening and sorting all busy intervals yields: [1, 2], [1, 3], [4, 10], [5, 6].
+  Merging overlapping busy intervals produces [1, 3] and [4, 10].
+  The only finite positive-length gap between merged busy blocks is [3, 4].
+
+Example 2:
+Input:  schedule = [[[1, 3], [6, 7]], [[2, 4]], [[2, 5], [9, 12]]]
+Output: [[5, 6], [7, 9]]
+Explanation:
+  Flattening and sorting yields: [1, 3], [2, 4], [2, 5], [6, 7], [9, 12].
+  Merging overlapping busy intervals produces [1, 5], [6, 7], and [9, 12].
+  The finite gaps between consecutive busy blocks are [5, 6] and [7, 9].
 ```
 
 <figure>

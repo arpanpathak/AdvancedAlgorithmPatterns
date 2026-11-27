@@ -5,14 +5,23 @@
 
 ## The Problem
 
-Given `n` houses in a village, each house `i` can obtain water either by digging a well directly inside the house at cost `wells[i - 1]` or by connecting to another watered house through a bidirectional pipe `[u, v, cost]` in `pipes`. Return the minimum total cost required to supply water to all `n` houses.
+A village contains `n` houses labeled `1` through `n`. Each house `i` ($1 \le i \le n$) can obtain water either by digging a well directly inside house `i` at cost `wells[i - 1]` or by receiving water through a path of bidirectional pipes from another watered house. The array `pipes` lists available bidirectional pipes, where `pipes[j] = [u, v, cost]` connects houses `u` and `v` at cost `cost` (multiple candidate pipes may exist between the same pair of houses). Return the **minimum total cost** required to supply water to all `n` houses.
 
-- Constraints: $n \le 10^4$.
+- Constraints: $1 \le n \le 10^4$; $|\text{wells}| = n$; $0 \le |\text{pipes}| \le 10^4$; $1 \le u, v \le n$; $0 \le \text{wells}[i], \text{cost} \le 10^5$.
 
 ## Examples
 
 ```
-Input:  n = 3, wells = [1,2,2], pipes = [[1,2,1],[2,3,1]]   -> Output: 3
+Input:  n = 3, wells = [1,2,2], pipes = [[1,2,1],[2,3,1]]
+Output: 3
+Explanation: Digging a well at house 1 (cost 1) and laying pipes 1-2 (cost 1)
+             and 2-3 (cost 1) supplies all 3 houses at total cost 1 + 1 + 1 = 3,
+             which is cheaper than digging wells at every house (1 + 2 + 2 = 5).
+
+Input:  n = 2, wells = [1,1], pipes = [[1,2,5]]
+Output: 2
+Explanation: Laying pipe 1-2 costs 5, whereas digging independent wells at house 1
+             (cost 1) and house 2 (cost 1) supplies both houses at total cost 1 + 1 = 2.
 ```
 
 <figure>
@@ -280,15 +289,39 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the example.
+**Input:** `n = 3`, `wells = [1,2,2]`, `pipes = [[1,2,1],[2,3,1]]`.
 
 ```
-virtual edges: 0-1 (1), 0-2 (2), 0-3 (2).  pipes: 1-2 (1), 2-3 (1).
-Prim: pop 0 (0).  add 0-1 (1), 0-2 (2), 0-3 (2).
-pop 1 (1).  add 1-2 (1).  pop 2 (1).  add 2-3 (1).  pop 3 (1).
-total = 0+1+1+1 = 3 ✓  (pipe 1-2, pipe 2-3, well at 1)
+graph[0] = [(1, 1), (2, 2), (3, 2)]   (virtual well edges)
+graph[1] = [(2, 1)]
+graph[2] = [(1, 1), (3, 1)]
+graph[3] = [(2, 1)]
+
+init:   visited = {}            totalCost = 0   pq = [(0, 0)]
+
+step 1: pop (node=0, cost=0) -> visit 0, totalCost = 0
+        push (1, 1), (2, 2), (3, 2)
+        pq = [(1, 1), (2, 2), (3, 2)]
+
+step 2: pop (node=1, cost=1) -> visit 1 (well at house 1), totalCost = 1
+        push (2, 1)
+        pq = [(2, 1), (2, 2), (3, 2)]
+
+step 3: pop (node=2, cost=1) -> visit 2 (pipe 1-2), totalCost = 2
+        push (3, 1)
+        pq = [(3, 1), (2, 2), (3, 2)]
+
+step 4: pop (node=3, cost=1) -> visit 3 (pipe 2-3), totalCost = 3
+        all neighbors of 3 already visited
+        pq = [(2, 2), (3, 2)]
+
+step 5: pop (2, 2) -> visited[2] is true, skip
+        pop (3, 2) -> visited[3] is true, skip
+        pq = []
+
+return totalCost = 3
 ```
 
 ## Complexity

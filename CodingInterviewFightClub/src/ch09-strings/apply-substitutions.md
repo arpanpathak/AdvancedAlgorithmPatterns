@@ -12,11 +12,25 @@ Given a list of replacement rules `replacements = [[key, value], ...]` and a tar
 ## Examples
 
 ```
-replacements = [["A", "abc%B%"], ["B", "xy"]], text = "%A%"
--> "abcxy"   (A expands to "abc%B%", then %B% expands to "xy")
+Input:  replacements = [["A", "abc%B%"], ["B", "xy"]], text = "%A%"
+Output: "abcxy"
+Explanation: Key "B" has no placeholders and resolves directly to "xy".
+             Key "A" references "%B%", so "abc%B%" resolves to "abc" + "xy" = "abcxy".
+             Substituting "%A%" in text yields "abcxy".
+```
 
-replacements = [["X", "%Y%z"], ["Y", "w%X%"]], text = "%X%"   (cycle)
--> dependency cycle: X needs Y, Y needs X (no valid full expansion).
+```
+Input:  replacements = [["A", "bce"], ["B", "ace"], ["C", "abc%B%"]], text = "%A%_%B%_%C%"
+Output: "bce_ace_abcace"
+Explanation: "A" resolves to "bce" and "B" resolves to "ace".
+             "C" expands "abc%B%" into "abc" + "ace" = "abcace".
+             Replacing each placeholder in "%A%_%B%_%C%" while preserving literal "_" characters gives "bce_ace_abcace".
+```
+
+```
+Input:  replacements = [["X", "%Y%z"], ["Y", "w%X%"]], text = "%X%"
+Output: Unresolved (dependency cycle)
+Explanation: "X" depends on "Y" and "Y" depends on "X", forming a cycle with no base key of in-degree 0, so full finite expansion does not exist.
 ```
 
 <figure>

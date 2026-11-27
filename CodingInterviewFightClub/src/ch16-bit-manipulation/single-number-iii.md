@@ -5,15 +5,21 @@
 
 ## The Problem
 
-Given an integer array `nums` in which every element appears **twice** except for **two** elements that appear once, return those two distinct single elements in any order.
+Given an integer array `nums` of length $n$ in which every element appears **exactly twice** except for **two distinct elements** that each appear **exactly once**, return a 2-element array containing those two single elements in any order.
 
-- Constraints: $2 \le n \le 3 \times 10^4$; linear time and constant auxiliary space required.
+- Constraints: $2 \le n \le 3 \times 10^4$; $-2^{31} \le \text{nums}[i] \le 2^{31} - 1$; linear $O(n)$ time and constant $O(1)$ auxiliary space are required.
 
 ## Examples
 
-```
-Input:  nums = [1,2,1,3,2,5]   -> Output: [3,5]  (either order)
-```
+**Example 1:**
+- `Input:` `nums = [1, 2, 1, 3, 2, 5]`
+- `Output:` `[3, 5]`
+- `Explanation:` In `nums`, `1` appears twice (indices 0 and 2) and `2` appears twice (indices 1 and 4), while `3` (index 3) and `5` (index 5) each appear once. Either `[3, 5]` or `[5, 3]` is a valid answer.
+
+**Example 2:**
+- `Input:` `nums = [-1, 0]`
+- `Output:` `[-1, 0]`
+- `Explanation:` No element is duplicated; both `-1` and `0` appear once. Their XOR is `-1 ^ 0 = -1` (all 32 bits set in two's complement), whose rightmost set bit `lowbit = 1` separates `-1` (bit 0 set) from `0` (bit 0 clear) into distinct buckets, yielding `[-1, 0]` (or `[0, -1]`).
 
 <figure>
 <img src="../figures/ch16_single_number_iii.svg" alt="Single Number III diagram"/>

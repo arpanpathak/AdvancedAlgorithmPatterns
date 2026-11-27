@@ -12,14 +12,22 @@ Given a wooden stick of length $n$ and an integer array `cuts` specifying the po
 ## Examples
 
 ```
-n = 7, cuts = [1, 3, 4, 5]
+Example 1
+Input:  n = 7, cuts = [1, 3, 4, 5]
 Output: 16
-Explanation: Optimal order: cut at 3 (cost 7, splitting [0, 7] into [0, 3] and [3, 7]).
-             On [0, 3], cut at 1 (cost 3). On [3, 7], cut at 5 (cost 4), then at 4 (cost 2).
-             Total = 7 + 3 + 4 + 2 = 16.
+Explanation:
+  Cut at 3 on [0, 7] (cost 7), splitting into [0, 3] and [3, 7].
+  On [0, 3], cut at 1 (cost 3). On [3, 7], cut at 5 (cost 4), then at 4 (cost 2).
+  Total cost: 7 + 3 + 4 + 2 = 16.
 
-n = 9, cuts = [5, 6, 1, 4, 2]
+Example 2
+Input:  n = 9, cuts = [5, 6, 1, 4, 2]
 Output: 22
+Explanation:
+  Cut at 4 on [0, 9] (cost 9), splitting into [0, 4] and [4, 9].
+  On [0, 4], cut at 2 (cost 4), then cut [0, 2] at 1 (cost 2).
+  On [4, 9], cut at 6 (cost 5), then cut [4, 6] at 5 (cost 2).
+  Total cost: 9 + 4 + 2 + 5 + 2 = 22.
 ```
 
 <figure>
@@ -44,7 +52,7 @@ Define $dp[\text{left}][\text{right}]$ as the minimum total cost to perform all 
 Minimizing over every candidate interior split index $k$ ($\text{left} < k < \text{right}$) produces the interval recurrence:
 
 $$
-dp[left][right] = \min_{k \in (left, right)} \Big( dp[left][k] + dp[k][right] + \underbrace{(points[right] - points[left])}_{\text{cost of splitting the intact segment}} \Big)
+dp[left][right] = \min_{k \in (left, right)} \Big( dp[left][k] + dp[k][right] + \underset{\text{cost of splitting the intact segment}}{\underbrace{(points[right] - points[left])}} \Big)
 $$
 
 In the algorithm, evaluating `(left, right)` iterates `k` from `left + 1` to `right - 1`, queries the cached left and right subproblem costs `dp[left][k]` and `dp[k][right]`, adds the fixed segment length `points[right] - points[left]`, and stores the smallest total in `dp[left][right]`.

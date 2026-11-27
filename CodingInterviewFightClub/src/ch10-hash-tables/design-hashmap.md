@@ -5,16 +5,36 @@
 
 ## The Problem
 
-Implement a hash map supporting `put(key, value)`, `get(key)`, and `remove(key)` without relying on built-in hash-map containers.
+Implement a hash map class `MyHashMap` without relying on built-in hash-map containers, supporting the following operations:
 
-- Constraints: at most $10^4$ calls; keys lie in $[0, 10^6]$.
+- `MyHashMap()`: initializes an empty map.
+- `put(key, value)`: inserts `(key, value)` into the map, or updates the existing value if `key` is already present.
+- `get(key)`: returns the value mapped to `key`, or `-1` if `key` is not stored.
+- `remove(key)`: deletes `key` and its mapped value if present; otherwise leaves the map unchanged.
+
+- Constraints: $0 \le \text{key}, \text{value} \le 10^6$; at most $10^4$ calls in total.
 
 ## Examples
 
 ```
-["MyHashMap","put","put","get","get","put","get","remove","get"]
-[[],[1,1],[2,2],[1],[3],[2,1],[2],[2],[2]]
--> [null,null,null,1,-1,null,null,null,-1]
+Example 1
+Input:  ["MyHashMap", "put", "put", "get", "get", "put", "get", "remove", "get"]
+        [[], [1, 1], [2, 2], [1], [3], [2, 1], [2], [2], [2]]
+Output: [null, null, null, 1, -1, null, 1, null, -1]
+Explanation:
+  put(1, 1) and put(2, 2) store {1: 1, 2: 2}.
+  get(1) returns 1; get(3) returns -1 because key 3 is absent.
+  put(2, 1) overwrites key 2's value from 2 to 1, so get(2) returns 1.
+  remove(2) deletes key 2, so the final get(2) returns -1.
+
+Example 2
+Input:  ["MyHashMap", "put", "get", "remove", "remove", "get"]
+        [[], [100, 42], [100], [100], [100], [100]]
+Output: [null, null, 42, null, null, -1]
+Explanation:
+  put(100, 42) inserts key 100, and get(100) returns 42.
+  The first remove(100) deletes the entry; the second remove(100) is a no-op.
+  The final get(100) returns -1 because key 100 is no longer present.
 ```
 
 <figure>

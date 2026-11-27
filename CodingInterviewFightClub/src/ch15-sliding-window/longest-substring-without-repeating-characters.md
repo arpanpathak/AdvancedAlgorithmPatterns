@@ -5,16 +5,33 @@
 
 ## The Problem
 
-Given a string `s`, return the length of the **longest substring without repeating characters**.
+Given a string `s`, return the length of the **longest contiguous substring without repeating characters**. Every character inside the chosen substring must be pairwise distinct (comparison is case-sensitive and includes digits, symbols, and spaces). If `s` is empty (`""`), return `0`.
 
-- Constraints: $0 \le n \le 5 \times 10^4$; printable ASCII characters.
+- Constraints: $0 \le n \le 5 \times 10^4$; `s` consists of printable ASCII characters.
 
 ## Examples
 
 ```
-Input:  s = "abcabcbb"   -> Output: 3   ("abc")
-Input:  s = "bbbbb"      -> Output: 1   ("b")
-Input:  s = "pwwkew"     -> Output: 3   ("wke")
+Input:  s = "abcabcbb"
+Output: 3
+Explanation: The longest substrings with all distinct characters are "abc"
+  (indices [0, 2]), "bca" ([1, 3]), "cab" ([2, 4]), and "abc" ([3, 5]), each of
+  length 3. Every length-4 substring repeats at least one character.
+```
+
+```
+Input:  s = "bbbbb"
+Output: 1
+Explanation: Every character is 'b', so any substring of length 2 or greater
+  repeats 'b'. The longest valid substring is "b" of length 1.
+```
+
+```
+Input:  s = "pwwkew"
+Output: 3
+Explanation: The longest valid substrings are "wke" (indices [2, 4]) and "kew"
+  (indices [3, 5]), each of length 3. Note that "pwke" has length 4, but it is a
+  subsequence rather than a contiguous substring.
 ```
 
 <figure>

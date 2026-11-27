@@ -12,8 +12,20 @@ Given an array `nums` of non-negative integers where `nums[i]` denotes the maxim
 ## Examples
 
 ```
-Input:  nums = [2, 3, 1, 1, 4]  -> Output: true   (0 -> 1 -> 4, or 0 -> 2 -> 3 -> 4)
-Input:  nums = [3, 2, 1, 0, 4]  -> Output: false  (every path stalls at the 0 at index 3)
+Example 1:
+Input:  nums = [2, 3, 1, 1, 4]
+Output: true
+Explanation:
+  Start at index 0 (max jump 2). Jump 1 step to index 1 (max jump 3), then jump 3 steps
+  directly to the last index 4. Since a valid path reaches index 4, return true.
+
+Example 2:
+Input:  nums = [3, 2, 1, 0, 4]
+Output: false
+Explanation:
+  From index 0 (reach 0 + 3 = 3), index 1 (reach 1 + 2 = 3), and index 2 (reach 2 + 1 = 3),
+  the furthest reachable index is 3. Because nums[3] = 0, no path can move past index 3
+  to reach index 4, so return false.
 ```
 
 <figure>

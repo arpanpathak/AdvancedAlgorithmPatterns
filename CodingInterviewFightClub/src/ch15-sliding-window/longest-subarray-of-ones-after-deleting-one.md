@@ -5,16 +5,32 @@
 
 ## The Problem
 
-Given a binary array `nums`, return the length of the longest non-empty subarray containing only `1`s after deleting **exactly one** element from the array.
+Given a binary array `nums`, return the length of the longest non-empty contiguous subarray containing only `1`s after deleting **exactly one** element from `nums`. Deleting an element removes it from the array and joins the elements immediately before and after it. The deletion is mandatory even if `nums` contains no zeros (in which case one `1` must be removed); return `0` if no `1` remains after deletion.
 
 - Constraints: $1 \le n \le 10^5$; `nums[i]` $\in \{0, 1\}$.
 
 ## Examples
 
 ```
-Input:  nums = [1,1,0,1]           -> Output: 3   (delete the 0: [1,1,1])
-Input:  nums = [0,1,1,1,0,1,1,0,1] -> Output: 5   (delete a 0, keep the longest run)
-Input:  nums = [1,1,1]             -> Output: 2   (one element must be deleted)
+Input:  nums = [1, 1, 0, 1]
+Output: 3
+Explanation: Deleting the 0 at index 2 leaves [1, 1, 1], a contiguous subarray
+  of three 1s.
+```
+
+```
+Input:  nums = [0, 1, 1, 1, 0, 1, 1, 0, 1]
+Output: 5
+Explanation: Deleting the 0 at index 4 merges the run [1, 1, 1] (indices [1, 3],
+  length 3) with [1, 1] (indices [5, 6], length 2) into [1, 1, 1, 1, 1] of length 5.
+  Deleting the 0 at index 7 merges lengths 2 and 1 into length 3, so 5 is maximum.
+```
+
+```
+Input:  nums = [1, 1, 1]
+Output: 2
+Explanation: Exactly one element must be deleted even though no 0 is present.
+  Removing any single 1 leaves [1, 1], giving length 2.
 ```
 
 <figure>

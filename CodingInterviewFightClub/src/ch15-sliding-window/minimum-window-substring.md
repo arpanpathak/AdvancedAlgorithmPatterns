@@ -5,16 +5,31 @@
 
 ## The Problem
 
-Given two strings `s` and `t`, return the **minimum-length window substring** of `s` that contains *every* character of `t` with at least the same multiplicities, or `""` if no such substring exists.
+Given two strings `s` and `t`, return the **minimum-length contiguous substring** of `s` that contains every character of `t` with at least the same multiplicities, or `""` if no such substring exists. Character matching is case-sensitive (`'A'` and `'a'` are distinct), duplicate characters in `t` must appear at least as many times in the window, and test inputs guarantee a unique minimum-length window whenever one exists.
 
-- Constraints: $1 \le n, m \le 10^5$; uppercase and lowercase English letters.
+- Constraints: $1 \le |s|, |t| \le 10^5$; uppercase and lowercase English letters.
 
 ## Examples
 
 ```
-Input:  s = "ADOBECODEBANC", t = "ABC"   -> Output: "BANC"
-Input:  s = "a", t = "a"                 -> Output: "a"
-Input:  s = "a", t = "aa"                -> Output: ""   (needs two a's)
+Input:  s = "ADOBECODEBANC", t = "ABC"
+Output: "BANC"
+Explanation: Required counts are {A:1, B:1, C:1}. Valid covering windows include
+  "ADOBEC" (indices [0, 5], length 6), "CODEBA" ([5, 10], length 6), and "BANC"
+  ([9, 12], length 4). No length-3 substring covers A, B, and C, so "BANC" is optimal.
+```
+
+```
+Input:  s = "a", t = "a"
+Output: "a"
+Explanation: The entire string "a" (length 1) satisfies {a:1}.
+```
+
+```
+Input:  s = "a", t = "aa"
+Output: ""
+Explanation: Target t requires two 'a' characters ({a:2}), whereas s contains
+  only one 'a'. No valid window exists, so the output is "".
 ```
 
 <figure>

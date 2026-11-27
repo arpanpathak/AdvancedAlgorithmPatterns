@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given an integer array `nums` and an integer `k`, return the **$k$-th largest** element in sorted order (not the $k$-th distinct element; `k` is 1-indexed).
+Given an integer array `nums` of length `n` and a 1-indexed integer `k`, return the **$k$-th largest** element in sorted order. Duplicate values are counted individually toward rank rather than deduplicated, so the $k$-th largest element is the value that would occupy 0-based index `n - k` if `nums` were sorted in ascending order.
 
 - Constraints: $1 \le k \le n \le 10^5$; values fit in 32-bit signed integers.
 
 ## Examples
 
 ```
-Input:  nums = [3,2,1,5,6,4], k = 2   -> Output: 5   (sorted: [1,2,3,4,5,6], 2nd largest)
-Input:  nums = [3,2,3,1,2,4,5,5,6], k = 4 -> Output: 4
+Input:  nums = [3, 2, 1, 5, 6, 4], k = 2
+Output: 5
+Explanation: Sorting nums in ascending order gives [1, 2, 3, 4, 5, 6] (length n = 6).
+             The 2nd largest element sits at 0-based index n - k = 6 - 2 = 4, which is 5.
+```
+
+```
+Input:  nums = [3, 2, 3, 1, 2, 4, 5, 5, 6], k = 4
+Output: 4
+Explanation: Sorting nums in ascending order gives [1, 2, 2, 3, 3, 4, 5, 5, 6] (length n = 9).
+             Duplicates count separately: the 1st largest is 6, the 2nd is 5, the 3rd is 5,
+             and the 4th largest is 4 (at 0-based index n - k = 9 - 4 = 5).
 ```
 
 <figure>

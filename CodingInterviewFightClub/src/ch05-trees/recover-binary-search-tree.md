@@ -12,8 +12,19 @@ Two nodes of a binary search tree (BST) have been swapped by mistake. Restore th
 ## Examples
 
 ```
-Input:  [1,3,null,null,2]   -> Output: [3,1,null,null,2]   (swap 1 and 3)
-Input:  [3,1,4,null,null,2] -> Output: [2,1,4,null,null,3]   (swap 2 and 3)
+Example 1:
+Input:  root = [1, 3, null, null, 2]
+Output: [3, 1, null, null, 2]
+Explanation:
+- Inorder traversal of the corrupted tree visits [3, 2, 1], showing two inversions: 3 > 2 and 2 > 1.
+- The first inversion gives first = 3 and the final inversion gives second = 1; swapping 3 and 1 restores the sorted inorder sequence [1, 2, 3].
+
+Example 2:
+Input:  root = [3, 1, 4, null, null, 2]
+Output: [2, 1, 4, null, null, 3]
+Explanation:
+- Inorder traversal visits [1, 3, 2, 4], showing a single adjacent inversion 3 > 2.
+- Swapping 3 and 2 restores the valid BST with inorder sequence [1, 2, 3, 4].
 ```
 
 <figure>

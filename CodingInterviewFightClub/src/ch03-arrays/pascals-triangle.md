@@ -5,15 +5,27 @@
 
 ## The Problem
 
-Given an integer `numRows`, generate the first `numRows` rows of Pascal's triangle, where each interior entry equals the sum of the two entries directly above it.
+Given a positive integer `numRows`, generate and return the first `numRows` rows of Pascal's triangle as a list of integer lists. Row $r$ (0-indexed, for $0 \le r < \text{numRows}$) has length $r + 1$, begins and ends with `1`, and sets every interior entry `row[j]` ($0 < j < r$) to the sum of the two entries directly above it in row $r - 1$: `prevRow[j - 1] + prevRow[j]`.
 
 - Constraints: $1 \le \text{numRows} \le 30$.
 
 ## Examples
 
 ```
+Example 1
 Input:  numRows = 5
-Output: [[1],[1,1],[1,2,1],[1,3,3,1],[1,4,6,4,1]]
+Output: [[1], [1, 1], [1, 2, 1], [1, 3, 3, 1], [1, 4, 6, 4, 1]]
+Explanation: Each row starts and ends with 1, and interior entries sum adjacent elements above:
+  Row 0: [1]
+  Row 1: [1, 1]
+  Row 2: [1, 1 + 1, 1] = [1, 2, 1]
+  Row 3: [1, 1 + 2, 2 + 1, 1] = [1, 3, 3, 1]
+  Row 4: [1, 1 + 3, 3 + 3, 3 + 1, 1] = [1, 4, 6, 4, 1].
+
+Example 2
+Input:  numRows = 1
+Output: [[1]]
+Explanation: Only row 0 is generated, containing the single boundary entry [1].
 ```
 
 <figure>

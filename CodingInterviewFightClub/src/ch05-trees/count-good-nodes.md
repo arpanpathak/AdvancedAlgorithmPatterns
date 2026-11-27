@@ -12,8 +12,22 @@ Given the root of a binary tree, count the number of **good** nodes. A node $X$ 
 ## Examples
 
 ```
-Input:  root = [3,1,4,3,null,1,5]   -> Output: 4   (nodes 3, 3, 4, 5)
-Input:  root = [3,3,null,4,2]       -> Output: 3
+Example 1:
+Input:  root = [3, 1, 4, 3, null, 1, 5]
+Output: 4
+Explanation:
+- Root 3: path [3], max = 3 -> 3 >= 3 (good).
+- Left child 1: path [3, 1], max = 3 -> 1 < 3 (not good); its left child 3: path [3, 1, 3], max = 3 -> 3 >= 3 (good).
+- Right child 4: path [3, 4], max = 4 -> 4 >= 3 (good); its left child 1: 1 < 4 (not good); its right child 5: 5 >= 4 (good).
+- Total good nodes = 4 (values 3, 3, 4, 5).
+
+Example 2:
+Input:  root = [3, 3, null, 4, 2]
+Output: 3
+Explanation:
+- Root 3 (good); left child 3 has path [3, 3] with 3 >= 3 (good).
+- Left grandchild 4 has path [3, 3, 4] with 4 >= 3 (good); right grandchild 2 has path [3, 3, 2] with 2 < 3 (not good).
+- Total good nodes = 3.
 ```
 
 <figure>

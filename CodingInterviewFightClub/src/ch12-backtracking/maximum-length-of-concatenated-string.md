@@ -5,14 +5,27 @@
 
 ## The Problem
 
-Given an array of strings `arr`, construct a string `s` by concatenating a subsequence of `arr` that contains all unique characters. Return the maximum possible length of `s`.
+Given an array of strings `arr` containing only lowercase English letters (`'a'` through `'z'`), form a string `s` by concatenating any subsequence of `arr` (each element of `arr` may be chosen at most once, and the empty subsequence is allowed) such that every character in `s` is unique (no letter appears more than once in `s`). Return the maximum possible length of `s`. If every string in `arr` already contains duplicate internal characters, return `0`.
 
-- Constraints: $1 \le n \le 16$.
+- Constraints: $1 \le n \le 16$; $1 \le \text{arr}[i].\text{length} \le 26$; each `arr[i]` consists of lowercase English letters.
 
 ## Examples
 
 ```
-Input:  arr = ["un","iq","ue"]   -> Output: 4   ("un" + "iq" = "uniq")
+Input:  arr = ["un", "iq", "ue"]
+Output: 4
+Explanation: Valid unique-character concatenations are "" (0), "un" (2), "iq" (2),
+             "ue" (2), "uniq" (4), and "ique" (4). Combining "un" and "ue" is invalid
+             because 'u' repeats, so the maximum achievable length is 4.
+```
+
+```
+Input:  arr = ["cha", "r", "act", "ers"]
+Output: 6
+Explanation: Concatenating "cha" + "ers" produces "chaers" (6 unique letters), and
+             "act" + "ers" produces "acters" (6 unique letters). Adding "r" to either
+             repeats 'r', and combining "cha" with "act" repeats 'c' and 'a', so the
+             maximum length is 6.
 ```
 
 <figure>

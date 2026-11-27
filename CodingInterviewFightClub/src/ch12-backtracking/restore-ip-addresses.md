@@ -13,13 +13,27 @@ Given a string `s` consisting exclusively of digits, return all possible valid I
 
 ```
 Input:  s = "25525511135"
-Output: ["255.255.11.135","255.255.111.35"]
+Output: ["255.255.11.135", "255.255.111.35"]
+Explanation: All 11 digits must be partitioned into 4 octets in 0..255 with no leading
+             zeros. Because each octet has at most 3 digits, the first two octets must
+             be "255" and "255", leaving "11135", which splits into "11"."135" or
+             "111"."35".
+```
 
+```
 Input:  s = "0000"
 Output: ["0.0.0.0"]
+Explanation: With 4 digits, each of the 4 octets must have length 1, yielding "0.0.0.0".
+             A standalone "0" is permitted; only multi-digit segments starting with '0'
+             are invalid.
+```
 
+```
 Input:  s = "101023"
-Output: ["1.0.10.23","1.0.102.3","10.1.0.23","10.10.2.3","101.0.2.3"]
+Output: ["1.0.10.23", "1.0.102.3", "10.1.0.23", "10.10.2.3", "101.0.2.3"]
+Explanation: Five 3-dot splits keep every octet within 0..255 without leading zeros.
+             Splits such as "1.01.02.3" or "10.1.02.3" are rejected because "01" and
+             "02" contain leading zeros.
 ```
 
 <figure>

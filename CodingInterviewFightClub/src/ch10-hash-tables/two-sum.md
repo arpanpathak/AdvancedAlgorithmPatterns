@@ -12,11 +12,24 @@ Given an array of integers `nums` and an integer `target`, return the **indices*
 ## Examples
 
 ```
-Input:  nums = [2,7,11,15], target = 9
-Output: [0,1]        (2 + 7 = 9)
+Example 1
+Input:  nums = [2, 7, 11, 15], target = 9
+Output: [0, 1]
+Explanation:
+  nums[0] + nums[1] = 2 + 7 = 9, so the unique pair of indices is [0, 1].
 
-Input:  nums = [3,2,4], target = 6
-Output: [1,2]        (2 + 4, not [0,0] because index 0 cannot be reused)
+Example 2
+Input:  nums = [3, 2, 4], target = 6
+Output: [1, 2]
+Explanation:
+  nums[1] + nums[2] = 2 + 4 = 6. Index 0 (value 3) cannot be paired with
+  itself ([0, 0] is invalid), so the unique valid pair is [1, 2].
+
+Example 3
+Input:  nums = [3, 3], target = 6
+Output: [0, 1]
+Explanation:
+  The two elements occupy distinct indices 0 and 1, and nums[0] + nums[1] = 3 + 3 = 6.
 ```
 
 <figure>

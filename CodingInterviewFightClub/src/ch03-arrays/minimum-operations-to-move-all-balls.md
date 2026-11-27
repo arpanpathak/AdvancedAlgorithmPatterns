@@ -12,7 +12,20 @@ Given a binary string `boxes` of length $n$, where `boxes[i] == '1'` indicates t
 ## Examples
 
 ```
-Input:  boxes = "110"   -> Output: [1,1,3]
+Example 1
+Input:  boxes = "110"
+Output: [1, 1, 3]
+Explanation: Balls sit at indices 0 and 1. Total adjacent moves to gather all balls:
+  to box 0: |0 - 0| + |1 - 0| = 1;
+  to box 1: |0 - 1| + |1 - 1| = 1;
+  to box 2: |0 - 2| + |1 - 2| = 2 + 1 = 3.
+
+Example 2
+Input:  boxes = "001011"
+Output: [11, 8, 5, 4, 3, 4]
+Explanation: Balls sit at indices 2, 4, and 5. Summing |j - i| over j in {2, 4, 5}:
+  i = 0: 2 + 4 + 5 = 11; i = 1: 1 + 3 + 4 = 8; i = 2: 0 + 2 + 3 = 5;
+  i = 3: 1 + 1 + 2 = 4;  i = 4: 2 + 0 + 1 = 3; i = 5: 3 + 1 + 0 = 4.
 ```
 
 <figure>
@@ -28,7 +41,7 @@ By contrast, computing `answer[i]` directly for each target box index $i \in \{0
 Splitting the absolute-value sum at target index $i$ separates the contributions of balls at indices $j < i$ (strictly to the left of $i$) from balls at indices $j > i$ (strictly to the right of $i$):
 
 $$
-\text{answer}[i] = \sum_{\substack{j < i \\ \text{boxes}[j] = \text{'1'}}} (i - j) + \sum_{\substack{j > i \\ \text{boxes}[j] = \text{'1'}}} (j - i)
+\text{answer}[i] = \sum_{\substack{j < i \\\\ \text{boxes}[j] = \text{'1'}}} (i - j) + \sum_{\substack{j > i \\\\ \text{boxes}[j] = \text{'1'}}} (j - i)
 $$
 
 In the algorithm, the first summation is accumulated during a left-to-right sweep over `i = 0 .. n - 1`, and the second summation is added during a symmetric right-to-left sweep over `i = n - 1 .. 0`.

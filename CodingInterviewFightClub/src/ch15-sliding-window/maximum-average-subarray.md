@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given an integer array `nums` and a positive integer `k`, return the maximum **average value** among all contiguous subarrays of length exactly `k`.
+Given an integer array `nums` (which may contain positive, negative, or zero values) and a positive integer `k`, return the maximum **average value** among all contiguous subarrays of length exactly `k`. For a window `nums[l..l+k-1]`, its average is $\frac{1}{k}\sum_{i=l}^{l+k-1} \text{nums}[i]$, returned as a floating-point value (`Double`).
 
-- Constraints: $1 \le k \le n \le 10^5$; sums fit within IEEE 754 `Double` precision.
+- Constraints: $1 \le k \le n \le 10^5$; $-10^4 \le \text{nums}[i] \le 10^4$; window sums fit within 64-bit integers and IEEE 754 `Double` precision.
 
 ## Examples
 
 ```
-Input:  nums = [1,12,-5,-6,50,3], k = 4   -> Output: 12.75   (the window [12,-5,-6,50])
-Input:  nums = [5], k = 1                  -> Output: 5.0
+Input:  nums = [1, 12, -5, -6, 50, 3], k = 4
+Output: 12.75
+Explanation: All contiguous length-4 windows:
+  - [1, 12, -5, -6]  -> sum =  2, average =  2 / 4 =  0.50
+  - [12, -5, -6, 50] -> sum = 51, average = 51 / 4 = 12.75 (maximum)
+  - [-5, -6, 50, 3]  -> sum = 42, average = 42 / 4 = 10.50
+```
+
+```
+Input:  nums = [5], k = 1
+Output: 5.0
+Explanation: The single length-1 subarray is [5], with sum 5 and average 5 / 1 = 5.0.
 ```
 
 <figure>

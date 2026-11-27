@@ -12,7 +12,20 @@ A robot starts at the top-left corner `(0, 0)` of an $m \times n$ grid and may m
 ## Examples
 
 ```
-Input:  m = 3, n = 7   -> Output: 28
+Example 1
+Input:  m = 3, n = 7
+Output: 28
+Explanation:
+  Reaching (2, 6) from (0, 0) requires exactly m - 1 = 2 down moves and
+  n - 1 = 6 right moves (8 moves total) in any order. The number of distinct
+  sequences is C(8, 2) = (8 * 7) / 2 = 28.
+
+Example 2
+Input:  m = 3, n = 2
+Output: 3
+Explanation:
+  Reaching (2, 1) from (0, 0) requires 2 down moves (D) and 1 right move (R),
+  giving C(3, 1) = 3 distinct paths: DDR, DRD, and RDD.
 ```
 
 <figure>

@@ -5,16 +5,21 @@
 
 ## The Problem
 
-Construct a deep copy of a linked list in which each node contains both a `next` pointer and a `random` pointer that may reference any node in the list or `null`.
+Given the head of a linked list of length $n$ in which each node contains an integer `val`, a `next` pointer to the following node (or `null` at the tail), and a `random` pointer that may reference any node in the list (including itself) or `null`, construct and return a deep copy of the list. The returned list must consist of $n$ newly allocated nodes whose values, `next` topology, and `random` topology are isomorphic to the input list, with no pointer in the copy referencing any node of the original list. If `head` is `null`, return `null`.
 
-- **Constraints:** $0 \le n \le 1000$.
+- **Constraints:** $0 \le n \le 1000$; $-10^4 \le \text{node.val} \le 10^4$; each `random` pointer is either `null` or points to a node in the list.
 
 ## Examples
 
-```
-Input:  head = [[7,null],[13,0],[11,4],[10,2],[1,0]]   (val, random-index)
-Output: an isomorphic list composed entirely of newly allocated nodes
-```
+**Example 1:**
+- **Input:** `head = [[7, null], [13, 0], [11, 4], [10, 2], [1, 0]]` (each pair `[val, random_index]` gives the node value and the 0-based index of its `random` target, or `null`)
+- **Output:** `[[7, null], [13, 0], [11, 4], [10, 2], [1, 0]]` (five newly allocated nodes)
+- **Explanation:** Five fresh nodes `7' -> 13' -> 11' -> 10' -> 1' -> null` are allocated at indices `0` through `4`. Their `random` pointers mirror the original indices strictly among the cloned nodes: `7'.random = null`, `13'.random = 7'` (index `0`), `11'.random = 1'` (forward jump to index `4`), `10'.random = 11'` (backward jump to index `2`), and `1'.random = 7'` (shared target at index `0`). None of the returned nodes share memory identity with the input nodes.
+
+**Example 2:**
+- **Input:** `head = [[1, 1], [2, 1]]`
+- **Output:** `[[1, 1], [2, 1]]` (two newly allocated nodes)
+- **Explanation:** Original node `0` (`1`) has both `next` and `random` pointing to node `1` (`2`), while node `1` (`2`) has `next = null` and a self-loop `random` pointing to itself. The deep copy allocates fresh nodes `1'` and `2'` wired with `1'.next = 2'`, `1'.random = 2'`, `2'.next = null`, and `2'.random = 2'`.
 
 <figure>
 <img src="../figures/ch04_copy_list_with_random_pointer.svg" alt="Copy List With Random Pointer diagram"/>

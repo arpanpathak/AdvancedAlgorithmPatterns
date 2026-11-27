@@ -12,8 +12,19 @@ Given the root of a binary tree, return the length of the longest path in which 
 ## Examples
 
 ```
-Input:  root = [5,4,5,1,1,null,5]   -> Output: 2   (5->5->5 along the right subtree)
-Input:  root = [1,4,5,4,4,null,5]   -> Output: 2
+Example 1:
+Input:  root = [5, 4, 5, 1, 1, null, 5]
+Output: 2
+Explanation:
+- Starting at root 5 and stepping through right child 5 to right grandchild 5 forms the path 5 -> 5 -> 5.
+- This path contains 3 nodes of value 5 connected by 2 edges, which is the longest univalue path.
+
+Example 2:
+Input:  root = [1, 4, 5, 4, 4, null, 5]
+Output: 2
+Explanation:
+- Left child 4 connects to both its left child 4 and its right child 4, forming the bent path 4 <- 4 -> 4 (2 edges).
+- Right child 5 connects to only one child 5 (1 edge), so the longest univalue path has length 2.
 ```
 
 <figure>

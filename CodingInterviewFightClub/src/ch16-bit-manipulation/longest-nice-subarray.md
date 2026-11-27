@@ -5,15 +5,21 @@
 
 ## The Problem
 
-Given an array of positive integers `nums`, return the length of the longest contiguous subarray in which the bitwise AND of every pair of distinct elements equals 0 (all set bits across the subarray are mutually disjoint).
+Given an array `nums` of positive integers, return the length of the longest **nice** contiguous subarray. A contiguous subarray `nums[l..r]` is called **nice** if the bitwise AND of every pair of elements at distinct positions $i \ne j$ within the subarray equals `0` (that is, `(nums[i] & nums[j]) == 0`, meaning no two elements in the subarray share a set bit at the same bit position). Every subarray of length `1` has no distinct pairs and is therefore trivially nice.
 
-- Constraints: $1 \le n \le 10^5$.
+- Constraints: $1 \le n \le 10^5$; $1 \le \text{nums}[i] \le 10^9$.
 
 ## Examples
 
-```
-Input:  nums = [1,3,8,48,10]   -> Output: 3   ([3,8,48])
-```
+**Example 1:**
+- `Input:` `nums = [1, 3, 8, 48, 10]`
+- `Output:` `3`
+- `Explanation:` The contiguous subarray `[3, 8, 48]` has 6-bit binary representations `3 = 000011_2`, `8 = 001000_2`, and `48 = 110000_2`. Every pair is bit-disjoint (`3 & 8 = 0`, `3 & 48 = 0`, `8 & 48 = 0`), so `[3, 8, 48]` is nice with length `3`. Extending left to include `1` (`000001_2`) fails because `1 & 3 = 1 != 0`, and extending right to include `10` (`001010_2`) fails because `3 & 10 = 2 != 0` and `8 & 10 = 8 != 0`. No contiguous nice subarray has length 4 or greater, so the answer is `3`.
+
+**Example 2:**
+- `Input:` `nums = [3, 1, 5, 11, 13]`
+- `Output:` `1`
+- `Explanation:` In binary, the elements are `3 = 0011_2`, `1 = 0001_2`, `5 = 0101_2`, `11 = 1011_2`, and `13 = 1101_2`. Every value is odd (bit 0 is set in every element), so every pair of distinct elements has a bitwise AND of at least `1`. No contiguous subarray of length 2 or more is nice, leaving `1` (any single-element subarray) as the maximum length.
 
 <figure>
 <img src="../figures/ch16_longest_nice_subarray.svg" alt="Longest Nice Subarray diagram"/>

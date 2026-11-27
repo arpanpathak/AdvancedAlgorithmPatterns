@@ -5,22 +5,55 @@
 
 ## The Problem
 
-Given a list of unique words of **equal length**, return all valid **word squares**: an $n \times n$ character grid in which the $i$-th row equals the $i$-th column (that is, `square[i][j] == square[j][i]` for all $0 \le i, j < n$).
+Given an array `words` of unique strings that all share the same length $n$, return all valid **word squares** that can be constructed from `words`. A word square is an ordered list of $n$ strings forming an $n \times n$ character grid in which the $i$-th row reads the exact same string as the $i$-th column for every $0 \le i < n$; equivalently, `square[i][j] == square[j][i]` for all $0 \le i, j < n$.
 
-- Constraints: $1 \le \text{words} \le 1000$; each word has length $\le 5$.
+The same word from `words` may be reused multiple times within a single word square. The returned list of word squares may be in any order; if no valid word square exists, return an empty list `[]`.
+
+- Constraints: $1 \le |\text{words}| \le 1000$; $1 \le n \le 5$; all words are unique, have equal length $n$, and consist of lowercase English letters (`'a'` through `'z'`).
 
 ## Examples
 
-```
-Input:  words = ["area","lead","wall","lady","ball"]
-Output: [["ball","area","lead","lady"],
-         ["wall","area","lead","lady"]]
+**Example 1**
 
-        b a l l      w a l l
-        a r e a      a r e a
-        l e a d      l e a d
-        l a d y      l a d y
 ```
+Input:  words = ["area", "lead", "wall", "lady", "ball"]
+Output: [
+  ["ball", "area", "lead", "lady"],
+  ["wall", "area", "lead", "lady"]
+]
+```
+
+Explanation: Each word has length $n = 4$, so every valid word square is a $4 \times 4$ grid:
+
+```
+b a l l        w a l l
+a r e a        a r e a
+l e a d        l e a d
+l a d y        l a d y
+```
+
+In the first grid, row 0 and column 0 both spell `"ball"`, row 1 and column 1 spell `"area"`, row 2 and column 2 spell `"lead"`, and row 3 and column 3 spell `"lady"`. Replacing row 0 with `"wall"` yields the second valid grid because column 0 still matches row 0 (`"wall"`) while rows 1 through 3 remain unchanged. Choosing `"area"` as row 0 fails immediately because column 1 begins with `'r'`, and no word starts with `'r'`.
+
+**Example 2**
+
+```
+Input:  words = ["abat", "baba", "atan", "atal"]
+Output: [
+  ["baba", "abat", "baba", "atal"],
+  ["baba", "abat", "baba", "atan"]
+]
+```
+
+Explanation: Placing `"baba"` as row 0 forces row 1 to start with `'a'`. Selecting `"abat"` for row 1 makes column 2 read `"ba"`, which forces row 2 to reuse `"baba"`. Column 3 then reads `"ata"`, which matches both `"atal"` and `"atan"` for row 3:
+
+```
+b a b a        b a b a
+a b a t        a b a t
+b a b a        b a b a
+a t a l        a t a n
+```
+
+In both grids, row $i$ equals column $i$ for $i \in \{0, 1, 2, 3\}$, demonstrating that reusing `"baba"` across multiple rows is valid. No other choice of row 0 completes a $4 \times 4$ symmetric grid.
 
 <figure>
 <img src="../figures/ch13_word_squares.svg" alt="Word Squares diagram"/>

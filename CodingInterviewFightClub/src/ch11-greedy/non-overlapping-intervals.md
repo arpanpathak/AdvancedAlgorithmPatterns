@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given an array of intervals where `intervals[i] = [start, end]`, return the **minimum number of intervals to remove** so that the remaining intervals are pairwise non-overlapping.
+Given an array of intervals where `intervals[i] = [start, end]` represents a half-open interval `[start, end)` (so intervals that touch only at an endpoint, such as `[1, 2]` and `[2, 3]`, are considered **non-overlapping**), return the **minimum number of intervals to remove** so that the remaining intervals are pairwise non-overlapping.
 
-- Constraints: $1 \le n \le 10^5$; `start < end`.
+- Constraints: $1 \le n \le 10^5$; $-5 \times 10^4 \le \text{start} < \text{end} \le 5 \times 10^4$.
 
 ## Examples
 
 ```
-Input:  intervals = [[1,2],[2,3],[3,4],[1,3]]   -> Output: 1   (drop [1,3])
-Input:  intervals = [[1,2],[1,2],[1,2]]         -> Output: 2
+Example 1:
+Input:  intervals = [[1, 2], [2, 3], [3, 4], [1, 3]]
+Output: 1
+Explanation:
+  Removing [1, 3] leaves [[1, 2], [2, 3], [3, 4]], which are pairwise non-overlapping.
+  Since [1, 3] overlaps both [1, 2] and [2, 3], at least 1 removal is required.
+
+Example 2:
+Input:  intervals = [[1, 2], [1, 2], [1, 2]]
+Output: 2
+Explanation:
+  All three intervals are identical and mutually overlap, so at most 1 can be kept.
+  Removing 2 of them leaves a single valid interval.
 ```
 
 <figure>

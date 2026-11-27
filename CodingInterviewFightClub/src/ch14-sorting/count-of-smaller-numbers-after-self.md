@@ -5,15 +5,29 @@
 
 ## The Problem
 
-Given an integer array `nums`, compute for each index `i` the count of elements to the right of `i` ($j > i$) that are **strictly smaller** than `nums[i]`.
+Given a 0-indexed integer array `nums` of length `n`, return an integer list `counts` of length `n` where `counts[i]` equals the number of indices `j` strictly to the right of `i` ($i < j < n$) such that `nums[j] < nums[i]`. Equal values (`nums[j] == nums[i]`) are not counted, and the last position `n - 1` always has count `0`.
 
 - Constraints: $1 \le n \le 10^5$; values fit in 32-bit signed integers (`Int`).
 
 ## Examples
 
 ```
-Input:  nums = [5,2,6,1]   -> Output: [2,1,1,0]
-Input:  nums = [-1,-1]     -> Output: [0,0]
+Input:  nums = [5, 2, 6, 1]
+Output: [2, 1, 1, 0]
+Explanation:
+  - Index 0 (value 5): elements to the right are [2, 6, 1]; two are strictly smaller (2 and 1).
+  - Index 1 (value 2): elements to the right are [6, 1]; one is strictly smaller (1).
+  - Index 2 (value 6): element to the right is [1]; one is strictly smaller (1).
+  - Index 3 (value 1): no elements lie to the right, so the count is 0.
+```
+
+```
+Input:  nums = [-1, -1]
+Output: [0, 0]
+Explanation:
+  - Index 0 (value -1): the only element to the right is -1, which is equal rather than
+    strictly smaller, giving 0.
+  - Index 1 (value -1): no elements lie to the right, giving 0.
 ```
 
 <figure>

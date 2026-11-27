@@ -12,16 +12,34 @@ Consider a linear street consisting of `B` consecutive city blocks, where each b
 ## Examples
 
 ```
-blocks = [
-  {gym: false, school: true,  store: false},
-  {gym: true,  school: false, store: false},
-  {gym: true,  school: true,  store: false},
-  {gym: false, school: true,  store: false},
-  {gym: false, school: true,  store: true}
-]
-requirements = [gym, school, store]
+Example 1
+Input:
+  blocks = [
+    {gym: false, school: true,  store: false},  // block 0
+    {gym: true,  school: false, store: false},  // block 1
+    {gym: true,  school: true,  store: false},  // block 2
+    {gym: false, school: true,  store: false},  // block 3
+    {gym: false, school: true,  store: true}    // block 4
+  ]
+  requirements = [gym, school, store]
+Output: 3
+Explanation: For each block, compute the distance to the nearest block with each required amenity, then take the maximum:
+  block 0: gym=1 (block 1), school=0 (block 0), store=4 (block 4) -> score = max(1, 0, 4) = 4
+  block 1: gym=0 (block 1), school=1 (block 0), store=3 (block 4) -> score = max(0, 1, 3) = 3
+  block 2: gym=0 (block 2), school=0 (block 2), store=2 (block 4) -> score = max(0, 0, 2) = 2
+  block 3: gym=1 (block 2), school=0 (block 3), store=1 (block 4) -> score = max(1, 0, 1) = 1
+  block 4: gym=2 (block 2), school=0 (block 4), store=0 (block 4) -> score = max(2, 0, 0) = 2
+  Block 3 achieves the minimum score of 1.
 
-Block 3 is optimal: gym at distance 1, school at 0, store at 1 -> score = max(1, 0, 1) = 1.
+Example 2
+Input:
+  blocks = [
+    {gym: true,  school: false},  // block 0
+    {gym: false, school: false}   // block 1
+  ]
+  requirements = [gym, school]
+Output: -1
+Explanation: No block on the street provides a school, so no candidate block can satisfy all required amenities. Returning -1 signals that no valid block exists.
 ```
 
 <figure>

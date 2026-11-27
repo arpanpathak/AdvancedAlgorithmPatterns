@@ -5,20 +5,32 @@
 
 ## The Problem
 
-Design a data structure supporting two operations over an unbounded **stream** of integers arriving in arbitrary order:
+Design a `MedianFinder` data structure that supports two operations over an unbounded **stream** of integers arriving in arbitrary order:
 
-- `addNum(num)`: inserts an integer into the collection;
-- `findMedian()`: returns the median of all integers inserted so far.
+- `addNum(num)`: inserts the integer `num` into the multiset of numbers seen so far (duplicates are retained).
+- `findMedian()`: returns the median of all integers inserted so far as a floating-point number. If the sorted sequence of $m$ inserted integers has odd length, the median is the single middle element at 0-based index $(m - 1) / 2$; if $m$ is even, the median is the arithmetic mean of the two middle elements at indices $m / 2 - 1$ and $m / 2$.
 
-- Constraints: up to $5 \times 10^4$ calls; $-10^5 \le \text{num} \le 10^5$.
+At least one element is guaranteed to be present before every `findMedian()` call, and floating-point answers within $10^{-5}$ of the exact median are accepted.
+
+- Constraints: up to $5 \times 10^4$ total calls to `addNum` and `findMedian`; $-10^5 \le \text{num} \le 10^5$.
 
 ## Examples
 
+**Example 1:**
 ```
-addNum(1)   -> median of {1}        = 1
-addNum(2)   -> median of {1,2}      = 1.5
-addNum(3)   -> median of {1,2,3}    = 2
+Input:  ["MedianFinder", "addNum", "addNum", "findMedian", "addNum", "findMedian"]
+        [[], [1], [2], [], [3], []]
+Output: [null, null, null, 1.5, null, 2.0]
 ```
+**Explanation:** After `addNum(1)` and `addNum(2)`, the sorted stream is `[1, 2]` (even length `2`), so `findMedian()` returns the average of the two middle values `(1 + 2) / 2.0 = 1.5`. After `addNum(3)`, the sorted stream is `[1, 2, 3]` (odd length `3`), so `findMedian()` returns the middle element `2.0`.
+
+**Example 2:**
+```
+Input:  ["MedianFinder", "addNum", "findMedian", "addNum", "addNum", "findMedian", "addNum", "findMedian"]
+        [[], [-5], [], [10], [-5], [], [0], []]
+Output: [null, null, -5.0, null, null, -5.0, null, -2.5]
+```
+**Explanation:** After `addNum(-5)`, the single element `-5` is the median (`-5.0`). After inserting `10` and a duplicate `-5`, the sorted stream is `[-5, -5, 10]` (length `3`), whose middle element is `-5.0`. After inserting `0`, the sorted stream is `[-5, -5, 0, 10]` (length `4`), so `findMedian()` averages the two middle values `(-5 + 0) / 2.0 = -2.5`.
 
 <figure>
 <img src="../figures/ch07_find_median_from_data_stream.svg" alt="Find Median From Data Stream diagram"/>

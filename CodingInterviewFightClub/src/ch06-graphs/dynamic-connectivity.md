@@ -5,24 +5,29 @@
 
 ## The Problem
 
-Consider an undirected social network with $n$ users. Friendships are established over time and later some friendships are removed. The input consists of two collections:
+Consider an undirected social network with $n$ users labeled `0` through `n - 1`. Friendships are established over time and later some friendships are removed. The input consists of two collections:
 
-- `allEdges`: every undirected friendship `(u, v)` that exists in the initial graph, annotated with a timestamp.
-- `removals`: the sequence of friendships removed in chronological order, from earliest to latest.
+- `allEdges`: every undirected friendship `(u, v)` that exists in the initial graph, annotated with a timestamp. Because friendships are undirected, `(u, v)` and `(v, u)` denote the same edge.
+- `removals`: the sequence of distinct friendships removed in chronological order, from earliest to latest (every removed edge exists in `allEdges`).
 
-The objective is to return an integer array `result` reporting the number of connected components in the graph at each step along the removal timeline.
+Return an integer array `result` of length `removals.size` where `result[i]` reports the number of connected components in the graph immediately **after** the `i`-th removal `removals[i]` is performed.
 
-- Constraints: classic offline Disjoint Set Union (DSU) problem; $n$ and edge counts up to $10^5$.
+- Constraints: classic offline Disjoint Set Union (DSU) problem; $1 \le n \le 10^5$; $0 \le |\text{allEdges}| \le 10^5$; $0 \le |\text{removals}| \le |\text{allEdges}|$.
 
 ## Examples
 
 ```
-n = 4, allEdges = [(0,1), (1,2), (2,3)], removals = [(1,2), (0,1)]
+Input:  n = 4, allEdges = [(0,1), (1,2), (2,3)], removals = [(1,2), (0,1)]
+Output: [2, 3]
+Explanation: Initially all 4 users form 1 connected component {0, 1, 2, 3}.
+             After removing (1, 2), the graph splits into {0, 1} and {2, 3} -> 2 components.
+             After removing (0, 1), the graph splits into {0}, {1}, and {2, 3} -> 3 components.
 
-Timeline:
-  start: 0-1, 1-2, 2-3 all connected -> 1 component
-  remove (1,2): now {0,1} and {2,3}  -> 2 components
-  remove (0,1): now {0}, {1}, {2,3}  -> 3 components
+Input:  n = 3, allEdges = [(0,1), (1,2), (0,2)], removals = [(0,2), (1,2)]
+Output: [1, 2]
+Explanation: Initially the triangle {0, 1, 2} forms 1 component.
+             After removing (0, 2), vertices 0 and 2 remain connected via 0-1-2 -> 1 component.
+             After removing (1, 2), vertex 2 disconnects from {0, 1} -> 2 components.
 ```
 
 <figure>

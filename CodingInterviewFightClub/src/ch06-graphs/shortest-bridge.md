@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given an $n \times n$ binary grid containing exactly two 4-directionally connected islands of `1`s separated by water (`0`s), return the minimum number of `0` cells that must be flipped to `1` to connect the two islands.
+Given an $n \times n$ binary matrix `grid` where `1` represents land and `0` represents water, an **island** is a maximal four-directionally connected group of `1`s (connected horizontally or vertically, not diagonally). The grid is guaranteed to contain **exactly two** distinct islands. Return the **minimum number of `0` cells** that must be flipped to `1` to connect the two islands into a single four-directionally connected island.
 
-- Constraints: $n \le 100$.
+- Constraints: $2 \le n \le 100$; `grid[r][c]` is `0` or `1`; the grid contains exactly two islands.
 
 ## Examples
 
 ```
-Input:  grid = [[0,1],[1,0]]              -> Output: 1
-Input:  grid = [[1,1,1,1,1],[1,0,0,0,1],[1,0,1,0,1],[1,0,0,0,1],[1,1,1,1,1]]  -> Output: 1
+Input:  grid = [[0,1],[1,0]]
+Output: 1
+Explanation: The two islands are single land cells at (0,1) and (1,0).
+             Flipping either water cell (0,0) or (1,1) to 1 connects them
+             four-directionally, so the minimum bridge length is 1.
+
+Input:  grid = [[1,1,1,1,1],[1,0,0,0,1],[1,0,1,0,1],[1,0,0,0,1],[1,1,1,1,1]]
+Output: 1
+Explanation: One island forms the outer border ring and the second island is
+             the isolated center cell (2,2). Flipping any single water cell
+             adjacent to (2,2), such as (1,2), connects both islands in 1 flip.
 ```
 
 <figure>

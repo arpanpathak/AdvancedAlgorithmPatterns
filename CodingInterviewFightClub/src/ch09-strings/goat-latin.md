@@ -16,7 +16,21 @@ Given a sentence of space-separated words, transform each word according to the 
 ## Examples
 
 ```
-Input:  sentence = "I speak Goat Latin"   -> Output: "Imaa peaksmaaa oatGmaaaa atinLmaaaaa"
+Input:  sentence = "I speak Goat Latin"
+Output: "Imaa peaksmaaa oatGmaaaa atinLmaaaaa"
+Explanation: Applying the three rules to each 0-indexed word:
+             - index 0 ("I"):     starts with vowel 'I'     -> "I" + "ma" + "a"     = "Imaa"
+             - index 1 ("speak"): starts with consonant 's' -> "peaks" + "ma" + "aa"  = "peaksmaaa"
+             - index 2 ("Goat"):  starts with consonant 'G' -> "oatG" + "ma" + "aaa"  = "oatGmaaaa"
+             - index 3 ("Latin"): starts with consonant 'L' -> "atinL" + "ma" + "aaaa" = "atinLmaaaaa"
+```
+
+```
+Input:  sentence = "Each apple"
+Output: "Eachmaa applemaaa"
+Explanation: Both words begin with vowels (vowel matching is case-insensitive):
+             - index 0 ("Each"):  starts with vowel 'E' -> "Each" + "ma" + "a"  = "Eachmaa"
+             - index 1 ("apple"): starts with vowel 'a' -> "apple" + "ma" + "aa" = "applemaaa"
 ```
 
 <figure>

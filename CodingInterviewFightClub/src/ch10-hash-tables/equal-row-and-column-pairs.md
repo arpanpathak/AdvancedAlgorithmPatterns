@@ -12,8 +12,27 @@ Given an $n \times n$ integer matrix `grid`, return the number of index pairs $(
 ## Examples
 
 ```
-Input:  grid = [[3,2,1],[1,7,6],[2,7,7]]   -> Output: 1   (row 0 == col 0)
-Input:  grid = [[3,1,2,2],[1,4,4,5],[2,4,2,2],[2,4,2,2]] -> Output: 3
+Example 1
+Input:  grid = [[3, 2, 1],
+                [1, 7, 6],
+                [2, 7, 7]]
+Output: 1
+Explanation:
+  Rows:    row 0 = [3, 2, 1], row 1 = [1, 7, 6], row 2 = [2, 7, 7].
+  Columns: col 0 = [3, 1, 2], col 1 = [2, 7, 7], col 2 = [1, 6, 7].
+  Exactly 1 pair matches: (row 2, col 1) = [2, 7, 7].
+
+Example 2
+Input:  grid = [[3, 1, 2, 2],
+                [1, 4, 4, 5],
+                [2, 4, 2, 2],
+                [2, 4, 2, 2]]
+Output: 3
+Explanation:
+  Row 0 = [3, 1, 2, 2] matches col 0 = [3, 1, 2, 2] -> pair (0, 0).
+  Row 2 = [2, 4, 2, 2] matches col 2 = [2, 4, 2, 2] -> pair (2, 2).
+  Row 3 = [2, 4, 2, 2] matches col 2 = [2, 4, 2, 2] -> pair (3, 2).
+  No other (row, column) pair agrees element by element, giving 3 pairs total.
 ```
 
 <figure>

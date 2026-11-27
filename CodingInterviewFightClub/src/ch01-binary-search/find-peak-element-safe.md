@@ -5,7 +5,23 @@
 
 ## The Problem
 
-The specification is identical to [1.6](find-peak-element.md): given an array `nums` where adjacent elements are distinct and out-of-bounds neighbors are conceptually treated as $-\infty$, return the index of **any** peak element (an element strictly greater than both of its neighbors). Whereas the minimal formulation relies implicitly on the loop invariant to keep `mid + 1` in bounds, this boundary-safe variant guards *both* neighbor reads explicitly with sentinel values and returns immediately upon certifying a peak rather than waiting for the search window to collapse to a single element.
+The specification is identical to [1.6](find-peak-element.md): given a 0-indexed integer array `nums` of length `n` where adjacent elements are distinct (`nums[i] != nums[i + 1]` for all valid `i`) and out-of-bounds neighbors are treated as $-\infty$, return the index of **any** peak element (an element strictly greater than both of its immediate neighbors). Whereas the minimal formulation relies implicitly on the loop invariant to keep `mid + 1` in bounds, this boundary-safe variant guards *both* neighbor reads explicitly with sentinel values and returns immediately upon certifying a peak rather than waiting for the search window to collapse to a single element.
+
+- Constraints: $1 \le n \le 10^4$, with adjacent elements distinct.
+
+## Examples
+
+```
+Example 1
+Input:  nums = [1, 2, 1, 3, 5, 6, 4]
+Output: 5
+Explanation: Index 5 holds 6, which is strictly greater than both neighbors (nums[4] = 5 and nums[6] = 4). Index 1 (value 2, with neighbors 1 and 1) is also a valid peak; returning either 1 or 5 satisfies the specification.
+
+Example 2
+Input:  nums = [3, 2, 1]
+Output: 0
+Explanation: Treating the out-of-bounds left neighbor nums[-1] as -infinity, nums[0] = 3 satisfies -infinity < 3 > 2, so index 0 is a valid peak.
+```
 
 <figure>
 <img src="../figures/ch01_find_peak_element_safe.svg" alt="Find Peak Element (Safe Boundaries) diagram"/>

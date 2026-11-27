@@ -12,9 +12,20 @@ Given an encoded string such as `"3[a]2[bc]"`, return its decoded string. The en
 ## Examples
 
 ```
-Input:  s = "3[a]2[bc]"   -> Output: "aaabcbc"
-Input:  s = "3[a2[c]]"    -> Output: "accaccacc"
-Input:  s = "2[abc]3[cd]ef" -> Output: "abcabccdcdcdef"
+Input:  s = "3[a]2[bc]"
+Output: "aaabcbc"
+Explanation: "3[a]" expands to "aaa" and "2[bc]" expands to "bcbc"; concatenating
+  both parts produces "aaabcbc".
+
+Input:  s = "3[a2[c]]"
+Output: "accaccacc"
+Explanation: The inner "2[c]" expands to "cc", forming "a2[c]" -> "acc". The outer
+  multiplier repeats "acc" 3 times to yield "accaccacc".
+
+Input:  s = "2[abc]3[cd]ef"
+Output: "abcabccdcdcdef"
+Explanation: "2[abc]" -> "abcabc", "3[cd]" -> "cdcdcd", and the trailing literal
+  "ef" is appended unchanged, giving "abcabccdcdcdef".
 ```
 
 <figure>

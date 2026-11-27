@@ -5,14 +5,24 @@
 
 ## The Problem
 
-Given a non-decreasing integer array `nums`, remove duplicates in place so that each distinct value appears at most twice, and return the new length of the compacted prefix.
+Given an integer array `nums` sorted in non-decreasing order, remove excess duplicates in place using $O(1)$ auxiliary space so that each distinct value appears at most twice, while preserving the relative order of retained elements. Return the count $k$ of retained elements; the first $k$ positions of `nums` must hold the compacted result, and values beyond index $k - 1$ do not matter.
 
-- Constraints: $1 \le n \le 3 \times 10^4$.
+- Constraints: $1 \le n \le 3 \times 10^4$; $-10^4 \le \text{nums}[i] \le 10^4$; `nums` is sorted in non-decreasing order.
 
 ## Examples
 
 ```
-Input:  nums = [1,1,1,2,2,3]   -> Output: 5  ([1,1,2,2,3])
+Example 1
+Input:  nums = [1, 1, 1, 2, 2, 3]
+Output: 5, nums = [1, 1, 2, 2, 3, _]
+Explanation: Value 1 appears 3 times, so 2 copies are kept and the third is dropped.
+  Values 2 (2 copies) and 3 (1 copy) are kept in full, leaving k = 5 elements [1, 1, 2, 2, 3].
+
+Example 2
+Input:  nums = [0, 0, 1, 1, 1, 1, 2, 3, 3]
+Output: 7, nums = [0, 0, 1, 1, 2, 3, 3, _, _]
+Explanation: Value 1 appears 4 times and is capped at 2 copies. Values 0 (2 copies),
+  2 (1 copy), and 3 (2 copies) remain intact, yielding k = 2 + 2 + 1 + 2 = 7 elements.
 ```
 
 <figure>

@@ -18,10 +18,13 @@ Output: [3, 9, 20, null, null, 15, 7]
 Explanation:
 - The last element of postorder is 3 (root).
 - In inorder, 3 sits at index 1, splitting the tree into left = [9] and right = [15, 20, 7].
+- Reading postorder backward next gives 20 as the right-subtree root, splitting [15, 20, 7] into left = [15] and right = [7], and 9 as the left child of 3.
 
 Example 2:
 Input:  inorder = [-1], postorder = [-1]
 Output: [-1]
+Explanation:
+- Both traversals contain a single value -1, which forms a one-node tree with no left or right children.
 ```
 
 <figure>

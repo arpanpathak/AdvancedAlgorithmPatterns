@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given a lowercase English string `s` and an integer `k`, return the maximum number of vowel letters (`a`, `e`, `i`, `o`, `u`) present in any substring of `s` of length exactly `k`.
+Given a lowercase English string `s` and an integer `k`, return the maximum number of vowel letters (`'a'`, `'e'`, `'i'`, `'o'`, `'u'`) present in any contiguous substring of `s` of length exactly `k`. The letter `'y'` does not count as a vowel, and the returned count is bounded above by `k`.
 
-- Constraints: $1 \le k \le n \le 10^5$; lowercase English letters.
+- Constraints: $1 \le k \le |s| \le 10^5$; `s` consists of lowercase English letters.
 
 ## Examples
 
 ```
-Input:  s = "abciiidef", k = 3   -> Output: 3   ("iii")
-Input:  s = "aeiou", k = 2       -> Output: 2
+Input:  s = "abciiidef", k = 3
+Output: 3
+Explanation: Length-3 substrings and their vowel counts:
+  "abc" (1), "bci" (1), "cii" (2), "iii" (3), "iid" (2), "ide" (2), "def" (1).
+  The substring "iii" at indices [3, 5] reaches the maximum count of 3.
+```
+
+```
+Input:  s = "aeiou", k = 2
+Output: 2
+Explanation: Every character in "aeiou" is a vowel, so every length-2 substring
+  ("ae", "ei", "io", "ou") contains 2 vowels, achieving the upper bound k = 2.
 ```
 
 <figure>

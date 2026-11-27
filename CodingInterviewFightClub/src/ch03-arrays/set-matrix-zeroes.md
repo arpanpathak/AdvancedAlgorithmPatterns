@@ -12,8 +12,17 @@ Given an $m \times n$ integer matrix, if any element is `0`, set its entire row 
 ## Examples
 
 ```
-Input:  matrix = [[1,1,1],[1,0,1],[1,1,1]]
-Output: [[1,0,1],[0,0,0],[1,0,1]]
+Example 1
+Input:  matrix = [[1, 1, 1], [1, 0, 1], [1, 1, 1]]
+Output: [[1, 0, 1], [0, 0, 0], [1, 0, 1]]
+Explanation: The single original zero at (1, 1) sets all of row 1 and all of column 1 to 0,
+  while the four corner cells remain 1.
+
+Example 2
+Input:  matrix = [[0, 1, 2, 0], [3, 4, 5, 2], [1, 3, 1, 5]]
+Output: [[0, 0, 0, 0], [0, 4, 5, 0], [0, 3, 1, 0]]
+Explanation: Original zeros at (0, 0) and (0, 3) zero out row 0, column 0, and column 3.
+  The four interior cells (1, 1) = 4, (1, 2) = 5, (2, 1) = 3, and (2, 2) = 1 are unaffected.
 ```
 
 <figure>

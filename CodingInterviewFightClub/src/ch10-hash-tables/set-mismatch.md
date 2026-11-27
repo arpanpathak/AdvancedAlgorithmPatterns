@@ -12,7 +12,21 @@ Given an integer array `nums` of length $n$ that originally contained every inte
 ## Examples
 
 ```
-Input:  nums = [1,2,2,4]   -> Output: [2,3]
+Example 1
+Input:  nums = [1, 2, 2, 4]
+Output: [2, 3]
+Explanation:
+  For n = 4, the complete set is {1, 2, 3, 4} with expected sum 4 * 5 / 2 = 10.
+  In nums, 2 appears twice (duplicate = 2), and the observed sum is 1 + 2 + 2 + 4 = 9.
+  Removing one copy of the duplicate leaves 9 - 2 = 7, so missing = 10 - 7 = 3.
+
+Example 2
+Input:  nums = [1, 1]
+Output: [1, 2]
+Explanation:
+  For n = 2, the complete set is {1, 2} with expected sum 3.
+  Value 1 appears twice (duplicate = 1), observed sum is 2, and
+  missing = 3 - (2 - 1) = 2, returning [1, 2].
 ```
 
 <figure>

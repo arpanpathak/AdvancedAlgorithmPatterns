@@ -12,7 +12,20 @@ Given a string `s` consisting of lowercase English letters, return the first let
 ## Examples
 
 ```
-Input:  s = "abccbaacz"   -> Output: "c"
+Example 1
+Input:  s = "abccbaacz"
+Output: "c"
+Explanation:
+  Scanning left to right: 'a' (index 0), 'b' (index 1), 'c' (index 2) are all new.
+  At index 3, 'c' appears for the second time before 'b' (index 4) or 'a' (index 5),
+  so 'c' is the first letter to appear twice.
+
+Example 2
+Input:  s = "abcdd"
+Output: "d"
+Explanation:
+  Characters 'a', 'b', 'c', and 'd' at indices 0 through 3 are all distinct.
+  At index 4, 'd' repeats for the first time, returning "d".
 ```
 
 <figure>
@@ -190,7 +203,11 @@ Tracing `s = "abccbaacz"`, the first three characters set bit 0 (`'a'`), bit 1 (
 **Input:** `s = "abccbaacz"`.
 
 ```
-a: bit0.  b: bit1.  c: bit2.  c: bit2 already -> return 'c' ✓
+i   ch    offset   bit (low 4)   bits before   bits & bit != 0   bits after   action
+0   'a'   0        0001          0000          false             0001         mark 'a'
+1   'b'   1        0010          0001          false             0011         mark 'b'
+2   'c'   2        0100          0011          false             0111         mark 'c'
+3   'c'   2        0100          0111          true              0111         return 'c'
 ```
 
 ## Complexity

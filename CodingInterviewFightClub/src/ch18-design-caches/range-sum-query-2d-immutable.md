@@ -5,17 +5,34 @@
 
 ## The Problem
 
-Given an immutable 2D integer matrix, design a data structure supporting `sumRegion(r1, c1, r2, c2)`, which returns the sum of all elements inside the inclusive submatrix defined by upper-left corner `(r1, c1)` and lower-right corner `(r2, c2)` in $O(1)$ time per query.
+Given an immutable 2D integer matrix `matrix`, design a class `NumMatrix` supporting $O(1)$ rectangular submatrix sum queries after preprocessing:
 
-- Constraints: grid dimensions at most $200 \times 200$; at most $10^4$ calls to `sumRegion`.
+- `NumMatrix(matrix)`: initializes the object with the $m \times n$ integer grid `matrix`.
+- `sumRegion(row1, col1, row2, col2)`: returns the sum of all elements `matrix[r][c]` inside the inclusive rectangle defined by upper-left corner `(row1, col1)` and lower-right corner `(row2, col2)` ($row1 \le r \le row2$ and $col1 \le c \le col2$) in $O(1)$ time.
+
+- Constraints: $1 \le m, n \le 200$; $-10^4 \le \text{matrix}[i][j] \le 10^4$; $0 \le row1 \le row2 < m$; $0 \le col1 \le col2 < n$; at most $10^4$ calls to `sumRegion`.
 
 ## Examples
 
-```
-["NumMatrix","sumRegion","sumRegion","sumRegion"]
-[[[[3,0,1,4,2],[5,6,3,2,1],[1,2,0,1,5],[4,1,0,1,7],[1,0,3,0,5]]],[2,1,4,3],[1,1,2,2],[1,2,2,4]]
--> [null,8,11,12]
-```
+### Example 1 (Multiple Submatrix Queries on a 5x5 Grid)
+
+- **Input:**
+  ```
+  ["NumMatrix", "sumRegion", "sumRegion", "sumRegion"]
+  [[[[3,0,1,4,2],[5,6,3,2,1],[1,2,0,1,5],[4,1,0,1,7],[1,0,3,0,5]]], [2,1,4,3], [1,1,2,2], [1,2,2,4]]
+  ```
+- **Output:** `[null, 8, 11, 12]`
+- **Explanation:** Construction builds the padded $6 \times 6$ table `prefix` where `prefix[i][j]` holds the sum of rows `0..i-1` and columns `0..j-1`. For `sumRegion(2, 1, 4, 3)`, inclusion-exclusion computes `prefix[5][4] - prefix[2][4] - prefix[5][1] + prefix[2][1] = 38 - 24 - 14 + 8 = 8` (matching `[2,0,1] + [1,0,1] + [0,3,0] = 8`). For `sumRegion(1, 1, 2, 2)`, it evaluates `prefix[3][3] - prefix[1][3] - prefix[3][1] + prefix[1][1] = 21 - 4 - 9 + 3 = 11` (`6 + 3 + 2 + 0`). For `sumRegion(1, 2, 2, 4)`, it evaluates `prefix[3][5] - prefix[1][5] - prefix[3][2] + prefix[1][2] = 36 - 10 - 17 + 3 = 12` (`3 + 2 + 1 + 0 + 1 + 5`).
+
+### Example 2 (Single-Cell Query and Top-Left Origin Boundary with Negatives)
+
+- **Input:**
+  ```
+  ["NumMatrix", "sumRegion", "sumRegion", "sumRegion"]
+  [[[[-1, 4], [2, -3]]], [0, 0, 0, 0], [1, 1, 1, 1], [0, 0, 1, 1]]
+  ```
+- **Output:** `[null, -1, -3, 2]`
+- **Explanation:** The padded $3 \times 3$ prefix table has `prefix[1] = [0, -1, 3]` and `prefix[2] = [0, 1, 2]`. `sumRegion(0, 0, 0, 0)` reads `prefix[1][1] - prefix[0][1] - prefix[1][0] + prefix[0][0] = -1 - 0 - 0 + 0 = -1`, showing how the zero-padded border handles origin queries without conditionals. `sumRegion(1, 1, 1, 1)` evaluates `prefix[2][2] - prefix[1][2] - prefix[2][1] + prefix[1][1] = 2 - 3 - 1 + (-1) = -3`. Finally, `sumRegion(0, 0, 1, 1)` evaluates `prefix[2][2] - 0 - 0 + 0 = 2`.
 
 <figure>
 <img src="../figures/ch18_range_sum_query_2d_immutable.svg" alt="Range Sum Query 2D - Immutable diagram"/>

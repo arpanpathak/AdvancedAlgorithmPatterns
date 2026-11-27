@@ -5,19 +5,71 @@
 
 ## The Problem
 
-Design a stateful autocomplete system. Given an initial history of `sentences` with corresponding usage counts `times`, an `input(c)` character stream incrementally constructs a query prefix. For each non-sentinel character, the system must return up to **three sentences with the highest hotness** (historical usage count) that begin with the current prefix, breaking ties lexicographically. Receiving the sentinel character `'#'` commits the accumulated sentence to the history (incrementing its hotness by one) and resets the input buffer.
+Design a stateful search autocomplete system initialized via `AutocompleteSystem(sentences, times)`, where `sentences[i]` is a historical sentence (consisting of lowercase English letters `'a'` through `'z'` and spaces `' '`) that was previously typed `times[i]` times.
 
-- Constraints: at most $100$ initial sentences; input streams of up to $10^4$ characters.
+Each call to `input(c)` processes the next typed character `c`:
+
+- If `c != '#'`: Append `c` to the active prefix buffer and return up to **three sentences with the highest hotness** (total historical usage count) that begin with the current prefix. Break hotness ties in ascending **ASCII lexicographical order** (where space `' '`, ASCII 32, precedes `'a'`, ASCII 97). If fewer than three sentences match, return all matching sentences in ranked order (or `[]` if none match).
+- If `c == '#'`: Commit the accumulated prefix string to the system history (incrementing its hotness by `1`, or inserting it with hotness `1` if new), clear the active prefix buffer, and return an empty list `[]`.
+
+- Constraints: at most $100$ initial sentences; input streams of up to $10^4$ characters; sentences contain lowercase English letters and spaces `' '`.
 
 ## Examples
 
+**Example 1**
+
 ```
-AutocompleteSystem(["i love you","island","ironman","i love leetcode"], [5,3,2,2]);
-input('i')  -> ["i love you","island","i love leetcode"]   (hotness 5,3,2)
-input(' ')  -> ["i love you","i love leetcode"]            (only two start with "i ")
-input('a')  -> []                                          (nothing starts with "i a")
-input('#')  -> commits "i a" with hotness 1, resets
+Input:
+  AutocompleteSystem(["i love you", "island", "ironman", "i love leetcode"], [5, 3, 2, 2]);
+  input('i');
+  input(' ');
+  input('a');
+  input('#');
+
+Output:
+  [
+    ["i love you", "island", "i love leetcode"],
+    ["i love you", "i love leetcode"],
+    [],
+    []
+  ]
 ```
+
+Explanation:
+1. `input('i')` sets the active prefix to `"i"`. All four sentences match: `"i love you"` (5), `"island"` (3), `"i love leetcode"` (2), and `"ironman"` (2). Sorting by descending hotness places `"i love you"` first and `"island"` second. Between the two sentences tied at hotness `2`, `"i love leetcode"` precedes `"ironman"` because `' '` (ASCII 32) is smaller than `'r'` (ASCII 114) at index `1`. The top three are returned.
+2. `input(' ')` extends the prefix to `"i "`. Only `"i love you"` (5) and `"i love leetcode"` (2) match, so both are returned in hotness order.
+3. `input('a')` extends the prefix to `"i a"`. No stored sentence begins with `"i a"`, so `[]` is returned.
+4. `input('#')` commits `"i a"` into the history with hotness `1`, resets the active prefix to `""`, and returns `[]`.
+
+**Example 2**
+
+```
+Input:
+  AutocompleteSystem(["abc", "abbc", "a"], [3, 3, 3]);
+  input('b');
+  input('c');
+  input('#');
+  input('b');
+  input('#');
+  input('a');
+
+Output:
+  [
+    [],
+    [],
+    [],
+    ["bc"],
+    [],
+    ["a", "abbc", "abc"]
+  ]
+```
+
+Explanation:
+1. `input('b')` and `input('c')` match no initial sentence, returning `[]` for each.
+2. The first `input('#')` commits `"bc"` with hotness `1` and resets the buffer, returning `[]`.
+3. Calling `input('b')` on the next query now finds the newly committed `"bc"` (hotness `1`) and returns `["bc"]`.
+4. The second `input('#')` commits `"b"` with hotness `1` and resets the buffer, returning `[]`.
+5. `input('a')` matches `"abc"`, `"abbc"`, and `"a"`, all tied at hotness `3`. ASCII lexicographical order ranks `"a"` first (shortest prefix), followed by `"abbc"` before `"abc"` because `'b' < 'c'` at index `2`, yielding `["a", "abbc", "abc"]`.
 
 <figure>
 <img src="../figures/ch13_design_autocomplete_system.svg" alt="Design Auto Complete System diagram"/>

@@ -12,9 +12,20 @@ Given an array `asteroids` of integers representing asteroids in a row, the abso
 ## Examples
 
 ```
-Input:  asteroids = [5,10,-5]   -> Output: [5,10]
-Input:  asteroids = [8,-8]      -> Output: []
-Input:  asteroids = [10,2,-5]   -> Output: [10]
+Input:  asteroids = [5, 10, -5]
+Output: [5, 10]
+Explanation: 10 (moving right) collides with -5 (moving left); since |10| > |-5|,
+  -5 is destroyed and 10 survives. Both 5 and 10 move right, so they never meet.
+
+Input:  asteroids = [8, -8]
+Output: []
+Explanation: 8 (moving right) collides with -8 (moving left); both have size 8,
+  so both are destroyed, leaving no asteroids.
+
+Input:  asteroids = [10, 2, -5]
+Output: [10]
+Explanation: 2 (right) meets -5 (left) and 2 is destroyed. Next, 10 (right) meets
+  -5 (left) and -5 is destroyed, leaving [10].
 ```
 
 <figure>

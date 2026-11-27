@@ -12,8 +12,18 @@ Given a string `s`, reverse the relative order of all vowels (`a`, `e`, `i`, `o`
 ## Examples
 
 ```
-Input:  s = "hello"   -> Output: "holle"
-Input:  s = "leetcode" -> Output: "leotcede"
+Input:  s = "hello"
+Output: "holle"
+Explanation: The vowels in "hello" are 'e' (index 1) and 'o' (index 4).
+             Swapping them while keeping consonants 'h', 'l', 'l' fixed produces "holle".
+```
+
+```
+Input:  s = "leetcode"
+Output: "leotcede"
+Explanation: The vowels appear at indices [1, 2, 5, 7] in order ['e', 'e', 'o', 'e'].
+             Reversing this vowel sequence gives ['e', 'o', 'e', 'e'].
+             Placing them back into indices [1, 2, 5, 7] yields "leotcede".
 ```
 
 <figure>

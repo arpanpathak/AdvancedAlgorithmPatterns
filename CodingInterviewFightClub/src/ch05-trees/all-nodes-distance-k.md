@@ -5,15 +5,28 @@
 
 ## The Problem
 
-Given the root of a binary tree, a `target` node, and an integer `k`, return the values of all nodes located at distance `k` from `target`.
+Given the `root` of a binary tree, a reference to a `target` node in that tree, and a non-negative integer `k`, return an array of the values of all nodes located at edge distance `k` from `target`. The distance between two nodes is the number of edges on the unique simple path connecting them, moving downward to children or upward to parents. The returned values may appear in any order.
 
-- Constraints: $k \ge 0$; all node values are unique.
+- Constraints: $1 \le n \le 500$, where $n$ is the number of nodes; $0 \le \text{node.val} \le 500$; all node values are unique; `target` exists in the tree; $0 \le k \le 1000$.
 
 ## Examples
 
 ```
-Input:  root = [3,5,1,6,2,0,8,null,null,7,4], target = 5, k = 2
-Output: [7,4,1]   (5's children at distance 2: 7, 4; and the grandparent's other child: 1)
+Example 1:
+Input:  root = [3, 5, 1, 6, 2, 0, 8, null, null, 7, 4], target = 5, k = 2
+Output: [7, 4, 1]
+Explanation:
+- Downward from 5: 5 -> 2 -> 7 (2 edges) and 5 -> 2 -> 4 (2 edges).
+- Upward from 5: 5 -> 3 -> 1 (2 edges).
+- Nodes at distance 1 (6, 2, 3) and distance 3 (0, 8) are excluded, leaving [7, 4, 1].
+
+Example 2:
+Input:  root = [1, 2, 3, null, 4], target = 2, k = 2
+Output: [3]
+Explanation:
+- Node 2 has right child 4 (distance 1) and parent 1 (distance 1).
+- Stepping one more edge from parent 1 reaches right child 3 at distance 2 (2 -> 1 -> 3).
+- No descendant of 2 lies at distance 2, so the only node at distance 2 is [3].
 ```
 
 <figure>

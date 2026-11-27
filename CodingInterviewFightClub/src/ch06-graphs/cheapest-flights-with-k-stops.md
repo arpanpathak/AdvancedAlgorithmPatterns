@@ -5,19 +5,27 @@
 
 ## The Problem
 
-Given `n` cities connected by directed flights `flights[i] = [from, to, price]`, determine the minimum cost to travel from `src` to `dst` with **at most `k` intermediate stops** (equivalently, at most `k + 1` flight legs). Return `-1` if no such route exists.
+Given `n` cities labeled `0` through `n - 1` connected by directed weighted flights `flights[i] = [from, to, price]`, determine the minimum total price to travel from city `src` to city `dst` with **at most `k` intermediate stops** (cities strictly between `src` and `dst`, which corresponds to at most `k + 1` directed flight legs). Return `-1` if no route from `src` to `dst` satisfies the stop limit.
 
-- Constraints: $1 \le n \le 100$; $0 \le k \le n - 1$; prices up to $10^4$.
+- Constraints: $1 \le n \le 100$; $0 \le \text{flights.length} \le n(n - 1) / 2$; $1 \le \text{price} \le 10^4$; $0 \le \text{src}, \text{dst}, k < n$ with $\text{src} \ne \text{dst}$; no duplicate directed flights or self-loops.
 
 ## Examples
 
 ```
 Input:  n = 4, flights = [[0,1,100],[1,2,100],[2,0,100],[1,3,600],[2,3,200]],
         src = 0, dst = 3, k = 1
-Output: 700   (0 -> 1 -> 3 costs 100+600=700; the cheaper 0->1->2->3 at 400 needs 2 stops)
+Output: 700
+Explanation: The route 0 -> 1 -> 3 uses 1 intermediate stop (city 1, 2 flight legs)
+             and costs 100 + 600 = 700. The cheaper route 0 -> 1 -> 2 -> 3 costs
+             100 + 100 + 200 = 400, but it uses 2 intermediate stops (cities 1 and 2),
+             which exceeds k = 1.
 
-Input:  same flights, k = 0
-Output: -1    (0 -> 1 -> 3 would be one stop; only a direct 0 -> 3 flight is allowed -- none exists)
+Input:  n = 4, flights = [[0,1,100],[1,2,100],[2,0,100],[1,3,600],[2,3,200]],
+        src = 0, dst = 3, k = 0
+Output: -1
+Explanation: With k = 0 intermediate stops, only a direct flight 0 -> 3 (1 leg) is
+             permitted. Because no direct edge from 0 to 3 exists in flights, no
+             valid route exists and the function returns -1.
 ```
 
 <figure>
@@ -292,19 +300,34 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `n = 4`, `flights = [[0,1,100],[1,2,100],[2,0,100],[1,3,600],[2,3,200]]`, `src = 0`, `dst = 3`, `k = 1`.
+**Input:** `n = 4`, `flights = [[0,1,100],[1,2,100],[2,0,100],[1,3,600],[2,3,200]]`, `src = 0`, `dst = 3`, `k = 1` (leg budget `k + 1 = 2`).
 
 ```
-pq: [(0,0,0)]                       (cost, city, stops)
-pop (0,0,0): explore 0 -> 1 (+100).  pq: [(100,1,1)]
-pop (100,1,1): 1 <= k+1=2 ok.  explore 1 -> 2 (+100 -> (200,2,2)), 1 -> 3 (+600 -> (700,3,2))
-               pq: [(200,2,2), (700,3,2)]
-pop (200,2,2): stops=2 > k+1=2? no (not greater).  explore 2 -> 0 (already min), 2 -> 3 (+200 -> (400,3,3))
-               pq: [(400,3,3), (700,3,2)]
-pop (400,3,3): stops=3 > k+1=2 -> continue (over budget — the cheap 0->1->2->3 route dies here)
-pop (700,3,2): stops=2 <= 2, node==dst -> return 700 ✓
+Init: pq = [(0, 0, 0)]   # tuples are (cost, city, stops)
+
+Step 1: pop (0, 0, 0)    | stops=0 <= 2, minCost[0]=0
+        relax 0 -> 1 (+100) -> push (100, 1, 1)
+        pq = [(100, 1, 1)]
+
+Step 2: pop (100, 1, 1)  | stops=1 <= 2, minCost[1]=100
+        relax 1 -> 2 (+100) -> push (200, 2, 2)
+        relax 1 -> 3 (+600) -> push (700, 3, 2)
+        pq = [(200, 2, 2), (700, 3, 2)]
+
+Step 3: pop (200, 2, 2)  | stops=2 <= 2, minCost[2]=200
+        relax 2 -> 0 (+100) -> push (300, 0, 3)
+        relax 2 -> 3 (+200) -> push (400, 3, 3)
+        pq = [(300, 0, 3), (400, 3, 3), (700, 3, 2)]
+
+Step 4: pop (300, 0, 3)  | stops=3 > 2 -> discard (over leg budget)
+        pq = [(400, 3, 3), (700, 3, 2)]
+
+Step 5: pop (400, 3, 3)  | stops=3 > 2 -> discard (route 0->1->2->3 exceeds budget)
+        pq = [(700, 3, 2)]
+
+Step 6: pop (700, 3, 2)  | stops=2 <= 2, node == dst (3) -> return 700
 ```
 
 The trace illustrates the core trade-off: `(400, 3, 3)` has lower cost but exceeds the leg budget and is discarded, whereas `(700, 3, 2)` satisfies the budget constraint and is returned. Standard Dijkstra without hop tracking would have returned `400`.

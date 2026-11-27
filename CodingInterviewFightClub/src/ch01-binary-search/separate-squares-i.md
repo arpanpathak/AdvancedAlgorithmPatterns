@@ -50,7 +50,7 @@ where $l_i$ is the side length and $y_i$ is the bottom coordinate of square $i$,
 Two structural properties make $f(h)$ amenable to continuous binary search:
 
 1. **Monotonicity and continuity:** Each term $l_i \cdot \mathrm{clamp}(h - y_i, 0, l_i)$ is continuous and non-decreasing in $h$. Therefore, their sum $f(h)$ is continuous and non-decreasing over $[y_{\min}, y_{\max}]$, where $y_{\min} = \min_i y_i$ and $y_{\max} = \max_i (y_i + l_i)$.
-2. **Minimum threshold selection:** At $h = y_{\min}$, $f(h) = 0$; at $h = y_{\max}$, $f(h) = A_{\text{total}}$. By the Intermediate Value Theorem, there exists at least one $h^*$ such that $2 \cdot f(h^*) = A_{\text{total}}$. When squares are vertically separated by an empty gap, $f(h)$ stays flat across the gap, so an entire interval of $y$-values achieves half the total area. Contracting `high = mid` whenever `2 * areaBelow(mid) >= totalArea` and advancing `low = mid` only when `2 * areaBelow(mid) < totalArea` drives the bracket to the leftmost (minimum) root $h^*$.
+2. **Minimum threshold selection:** At $h = y_{\min}$, $f(h) = 0$; at $h = y_{\max}$, $f(h) = A_{\text{total}}$. By the Intermediate Value Theorem, there exists at least one $h^{\star}$ such that $2 \cdot f(h^{\star}) = A_{\text{total}}$. When squares are vertically separated by an empty gap, $f(h)$ stays flat across the gap, so an entire interval of $y$-values achieves half the total area. Contracting `high = mid` whenever `2 * areaBelow(mid) >= totalArea` and advancing `low = mid` only when `2 * areaBelow(mid) < totalArea` drives the bracket to the leftmost (minimum) root $h^{\star}$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -79,7 +79,7 @@ The upper bound <code>high</code> must be initialized to the maximum top edge <c
 
 ## Approach 1: Baseline (Vertical Sweep-Line Events)
 
-Because $f(h)$ is piecewise linear with slope changes occurring only at each square's bottom edge $y_i$ (adding $+l_i$ to the active width) and top edge $y_i + l_i$ (subtracting $-l_i$ from the active width), one can collect all $2n$ horizontal events, sort them by $y$-coordinate in $O(n \log n)$ time, and sweep upward accumulating area strip by strip. When a strip crosses $A_{\text{total}} / 2$, linear interpolation gives the exact rational coordinate $h^*$. While sweep-line achieves exact arithmetic and $O(n \log n)$ time, it requires allocating and sorting $2n$ event tuples, whereas binary search operates in $O(1)$ auxiliary space with no sorting.
+Because $f(h)$ is piecewise linear with slope changes occurring only at each square's bottom edge $y_i$ (adding $+l_i$ to the active width) and top edge $y_i + l_i$ (subtracting $-l_i$ from the active width), one can collect all $2n$ horizontal events, sort them by $y$-coordinate in $O(n \log n)$ time, and sweep upward accumulating area strip by strip. When a strip crosses $A_{\text{total}} / 2$, linear interpolation gives the exact rational coordinate $h^{\star}$. While sweep-line achieves exact arithmetic and $O(n \log n)$ time, it requires allocating and sorting $2n$ event tuples, whereas binary search operates in $O(1)$ auxiliary space with no sorting.
 
 ## Approach 2: Continuous Binary Search on the Answer (Optimal)
 
@@ -337,4 +337,4 @@ $$
 
 - **Separate Squares II (Union Area):** Overlapping regions are counted only once instead of per square. Because $x$-intervals now interact, a simple per-square formula fails; solving it requires a vertical sweep line combined with a segment tree over compressed $x$-coordinates in $O(n \log n)$ time.
 - **Weighted Axis-Aligned Rectangles:** Replacing squares with rectangles $[x_i, y_i, w_i, h_i]$ and non-negative density weights $\rho_i$ preserves continuity and monotonicity; the inner helper scales each term by $\rho_i w_i$.
-- **Exact Rational Output:** When an exact fraction $p / q$ is required rather than a floating-point approximation, the $O(n \log n)$ vertical sweep-line approach locates the critical horizontal strip and computes $h^* = y_k + (A_{\text{total}} / 2 - A_k) / W_k$ in exact integer arithmetic.
+- **Exact Rational Output:** When an exact fraction $p / q$ is required rather than a floating-point approximation, the $O(n \log n)$ vertical sweep-line approach locates the critical horizontal strip and computes $h^{\star} = y_k + (A_{\text{total}} / 2 - A_k) / W_k$ in exact integer arithmetic.

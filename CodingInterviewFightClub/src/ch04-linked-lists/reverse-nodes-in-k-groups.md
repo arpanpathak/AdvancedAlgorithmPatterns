@@ -5,16 +5,21 @@
 
 ## The Problem
 
-Given the head of a singly linked list and a positive integer $k$, reverse the nodes of the list $k$ at a time and return the modified list. When the count of remaining nodes is indivisible by $k$, leave the trailing partial group in its original order.
+Given the head of a singly linked list and a positive integer $k$, reverse the nodes of the list $k$ at a time by rewiring node links (rather than swapping node values) and return the modified head. When the count of remaining nodes at the end is strictly less than $k$, leave that trailing partial group in its original order.
 
 - **Constraints:** $1 \le k \le n \le 5000$.
 
 ## Examples
 
-```
-Input:  head = [1,2,3,4,5], k = 2   -> Output: [2,1,4,3,5]
-Input:  head = [1,2,3,4,5], k = 3   -> Output: [3,2,1,4,5]
-```
+**Example 1:**
+- **Input:** `head = [1, 2, 3, 4, 5]`, `k = 2`
+- **Output:** `[2, 1, 4, 3, 5]`
+- **Explanation:** Partitioning the 5 nodes into contiguous groups of size $k = 2$ gives `[1, 2]`, `[3, 4]`, and trailing partial group `[5]`. Reversing the two complete groups produces `[2, 1]` and `[4, 3]`, while `[5]` has fewer than $2$ nodes and remains unchanged, yielding `[2, 1, 4, 3, 5]`.
+
+**Example 2:**
+- **Input:** `head = [1, 2, 3, 4, 5]`, `k = 3`
+- **Output:** `[3, 2, 1, 4, 5]`
+- **Explanation:** Only the first group `[1, 2, 3]` contains $k = 3$ full nodes, reversing to `[3, 2, 1]`. The remaining suffix `[4, 5]` has length $2 < 3$, so it stays in its original order, producing `[3, 2, 1, 4, 5]`.
 
 <figure>
 <img src="../figures/ch04_reverse_nodes_in_k_groups.svg" alt="Reverse Nodes In K Groups diagram"/>

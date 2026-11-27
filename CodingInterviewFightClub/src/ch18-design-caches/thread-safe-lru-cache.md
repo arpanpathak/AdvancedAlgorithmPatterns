@@ -5,9 +5,48 @@
 
 ## The Problem
 
-Extend the [LRU cache](lru-cache.md) to support **concurrent access** so that multiple threads can invoke `get`, `put`, and `remove` safely without data races or structural corruption.
+Extend the fixed-capacity [LRU cache](lru-cache.md) into a thread-safe concurrent cache `ShardedLruCache<K, V>` partitioned across multiple independently locked shards:
 
-- Constraints: generic `K, V`; `shardCount` must be a power of 2.
+- `ShardedLruCache(totalCapacity, shardCount)`: initializes a cache of total capacity `totalCapacity` split across `shardCount` shards (`shardCount` must be a positive power of 2). Each shard receives capacity $\lfloor \text{totalCapacity} / \text{shardCount} \rfloor$, with the first $\text{totalCapacity} \bmod \text{shardCount}$ shards receiving one additional slot.
+- `get(key)`: routes `key` to its deterministic shard, acquires only that shard's lock, refreshes recency if present, and returns the stored value (or `null` / `-1` if absent).
+- `put(key, value)`: routes `key` to its shard, updates or inserts `(key, value)` as most recently used within that shard, and evicts that shard's least recently used entry if the shard exceeds its local capacity.
+- `remove(key)`, `clear()`, `size()`: remove a single key, clear all shards, or return the sum of current shard sizes.
+
+- Constraints: generic `K, V`; `totalCapacity > 0`; `shardCount > 0` and `(shardCount & (shardCount - 1)) == 0`; all per-key operations execute in $O(1)$ time under per-shard locking.
+
+## Examples
+
+### Example 1 (Per-Shard Capacity Split and Local Eviction)
+
+- **Input:**
+  ```
+  ShardedLruCache(totalCapacity = 4, shardCount = 2)
+  put("a", 1)   // routes to shard 0
+  put("b", 2)   // routes to shard 1
+  put("c", 3)   // routes to shard 0
+  get("a")      // refreshes "a" in shard 0
+  put("e", 5)   // routes to shard 0 (full: capacity 2)
+  get("c")
+  get("b")
+  ```
+- **Output:** `get("a") -> 1`, `get("c") -> null`, `get("b") -> 2`
+- **Explanation:** `totalCapacity = 4` across `2` shards assigns capacity `2` to Shard 0 and capacity `2` to Shard 1. After `put("a", 1)` and `put("c", 3)` fill Shard 0 (`[c, a]` from MRU to LRU) and `put("b", 2)` enters Shard 1, `get("a")` acquires only Lock 0, returns `1`, and promotes `"a"` ahead of `"c"` (`[a, c]`). When `put("e", 5)` hashes to Shard 0, Shard 0 overflows its local capacity of `2` and evicts its local LRU key `"c"`, leaving Shard 0 as `[e, a]` while Shard 1 remains untouched. Thus `get("c")` returns `null` and `get("b")` returns `2`.
+
+### Example 2 (Remainder Distribution and Explicit Removal)
+
+- **Input:**
+  ```
+  ShardedLruCache(totalCapacity = 5, shardCount = 4)
+  // Shard capacities: shard 0 -> 2, shard 1 -> 1, shard 2 -> 1, shard 3 -> 1
+  put("x", 10)  // routes to shard 1 (cap 1)
+  put("y", 20)  // routes to shard 1 (cap 1) -> evicts "x"
+  get("x")
+  remove("y")
+  get("y")
+  size()
+  ```
+- **Output:** `get("x") -> null`, `remove("y") -> 20`, `get("y") -> null`, `size() -> 0`
+- **Explanation:** With `totalCapacity = 5` and `shardCount = 4`, `base = 1` and `remainder = 1`, so Shard 0 receives capacity `2` while Shards 1, 2, and 3 each receive capacity `1`. Inserting `"x"` then `"y"` into Shard 1 triggers eviction of `"x"` because Shard 1 has capacity `1`, so `get("x")` returns `null`. Calling `remove("y")` acquires Lock 1, deletes `"y"`, and returns `20`, after which `get("y")` returns `null` and `size()` sums `[0, 0, 0, 0]` to return `0`.
 
 <figure>
 <img src="../figures/ch18_thread_safe_lru_cache.svg" alt="Thread-Safe Sharded LRU Cache diagram"/>

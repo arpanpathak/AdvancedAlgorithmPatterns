@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Starting from an $m \times n$ grid of water, land cells are added one by one according to the sequence `positions`. Return a list recording the **number of distinct islands after each placement**, where two land cells belong to the same island if they are four-directionally adjacent.
+Starting from an empty $m \times n$ grid of water (`0`), land cells (`1`) are added one by one according to the sequence `positions`, where each entry `[r, c]` specifies a 0-indexed grid coordinate ($0 \le r < m$, $0 \le c < n$). Two land cells belong to the same island if they are four-directionally adjacent (horizontally or vertically, not diagonally). If `positions` repeats a coordinate that is already land, the grid and island count remain unchanged. Return a list of length `positions.size` recording the **number of distinct islands after each placement**.
 
-- Constraints: $|\text{positions}| \le 10^4$; $m, n \le 10^3$.
+- Constraints: $1 \le m, n \le 10^3$; $0 \le |\text{positions}| \le 10^4$; $0 \le r < m$, $0 \le c < n$.
 
 ## Examples
 
 ```
 Input:  m = 3, n = 3, positions = [[0,0],[0,1],[1,2],[2,1]]
 Output: [1,1,2,3]
+Explanation: Placing land at (0,0) forms 1 island. Placing land at (0,1) merges
+             with (0,0), keeping the count at 1. Placing land at (1,2) adds a
+             second disjoint island (count = 2). Placing land at (2,1) is only
+             diagonally adjacent to (1,2), forming a third island (count = 3).
+
+Input:  m = 3, n = 3, positions = [[0,0],[0,1],[1,2],[1,1],[1,1]]
+Output: [1,1,2,1,1]
+Explanation: After (0,0), (0,1), and (1,2), there are 2 islands: {(0,0),(0,1)}
+             and {(1,2)}. Placing land at (1,1) touches both (0,1) and (1,2),
+             merging the two islands into 1. Repeating (1,1) is a duplicate
+             placement and leaves the island count unchanged at 1.
 ```
 
 <figure>
@@ -313,17 +324,31 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `m = 3, n = 3, positions = [[0,0],[0,1],[1,2],[2,1]]`.
+**Input:** `m = 3`, `n = 3`, `positions = [[0,0],[0,1],[1,2],[2,1]]`.
 
 ```
-(0,0): parent[0]=0.  count=1.  no land neighbors -> [1]
-(0,1): parent[1]=1.  count=2.  neighbor (0,0) land: union -> count=1.  [1]
-(1,2): parent[5]=5.  count=2.  no land neighbors -> [2]
-(2,1): parent[7]=7.  count=3.  neighbor (1,1)? water.  none -> [3]
+init:   parent = [-1, -1, -1, -1, -1, -1, -1, -1, -1]   count = 0   result = []
 
-Output: [1,1,2,3] ✓
+step 1: place (0, 0) -> id = 0   parent[0] = 0, count = 1
+        orthogonal land neighbors: none
+        result = [1]
+
+step 2: place (0, 1) -> id = 1   parent[1] = 1, count = 2
+        orthogonal land neighbor: (0, 0) (id = 0)
+        find(1) = 1 != find(0) = 0 -> parent[1] = 0, count = 1
+        result = [1, 1]
+
+step 3: place (1, 2) -> id = 5   parent[5] = 5, count = 2
+        orthogonal land neighbors: none
+        result = [1, 1, 2]
+
+step 4: place (2, 1) -> id = 7   parent[7] = 7, count = 3
+        orthogonal land neighbors: none ((1, 2) is diagonal)
+        result = [1, 1, 2, 3]
+
+return [1, 1, 2, 3]
 ```
 
 Each placement updates the component count locally: `+1` for the newly created land cell and `-1` for each merge of two distinct components. The `-1` sentinel in `parent` distinguishes water from land, while path compression keeps each `find` operation near constant amortized time.

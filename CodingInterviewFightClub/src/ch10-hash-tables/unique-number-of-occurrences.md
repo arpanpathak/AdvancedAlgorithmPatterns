@@ -12,8 +12,21 @@ Given an integer array `arr`, return `true` if the **number of occurrences** of 
 ## Examples
 
 ```
-Input:  arr = [1,2,2,1,1,3]   -> Output: true   (counts 3, 2, 1 -- all distinct)
-Input:  arr = [1,2]           -> Output: false  (both appear once)
+Example 1
+Input:  arr = [1, 2, 2, 1, 1, 3]
+Output: true
+Explanation:
+  Occurrence counts are {1: 3, 2: 2, 3: 1}.
+  There are 3 distinct values and 3 distinct counts {3, 2, 1}, so no two
+  values share the same frequency, returning true.
+
+Example 2
+Input:  arr = [1, 2]
+Output: false
+Explanation:
+  Occurrence counts are {1: 1, 2: 1}.
+  Both 1 and 2 appear once, so the frequency set {1} has size 1 < 2,
+  returning false.
 ```
 
 <figure>

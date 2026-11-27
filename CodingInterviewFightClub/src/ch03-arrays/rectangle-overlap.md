@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given two axis-aligned rectangles represented as `[x1, y1, x2, y2]`, determine whether their intersection has strictly positive area.
+Given two axis-aligned 2D rectangles `rec1 = [x1, y1, x2, y2]` and `rec2 = [x3, y3, x4, y4]`, where `(x1, y1)` is the bottom-left corner and `(x2, y2)` is the top-right corner, return `true` if the two rectangles overlap and `false` otherwise. Two rectangles overlap if and only if their intersection has strictly positive area; rectangles that touch along an edge or at a corner have zero intersection area and do not overlap.
 
-- Constraints: integer coordinates with `x1 < x2` and `y1 < y2`.
+- Constraints: integer coordinates with `x1 < x2`, `y1 < y2`, `x3 < x4`, and `y3 < y4`.
 
 ## Examples
 
 ```
-Input:  rec1 = [0,0,2,2], rec2 = [1,1,3,3]   -> Output: true
-Input:  rec1 = [0,0,1,1], rec2 = [1,0,2,1]   -> Output: false (touching = no overlap)
+Example 1
+Input:  rec1 = [0, 0, 2, 2], rec2 = [1, 1, 3, 3]
+Output: true
+Explanation: The x-intervals [0, 2] and [1, 3] intersect on (1, 2) (width 1 > 0),
+  and the y-intervals [0, 2] and [1, 3] intersect on (1, 2) (height 1 > 0),
+  forming a 1 x 1 region of positive area 1.
+
+Example 2
+Input:  rec1 = [0, 0, 1, 1], rec2 = [1, 0, 2, 1]
+Output: false
+Explanation: The x-intervals [0, 1] and [1, 2] meet at the boundary line x = 1
+  (width min(1, 2) - max(0, 1) = 0), so the intersection has area 0 and does not overlap.
 ```
 
 <figure>

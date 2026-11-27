@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given an undirected, connected graph as an adjacency list, return the length of the **shortest walk that visits every node at least once**. The walk may begin and end at any vertex, and both vertices and edges may be revisited.
+Given an unweighted, undirected, connected graph of `n` nodes labeled `0` through `n - 1` represented as an adjacency list `graph` (where `graph[i]` contains all neighbors adjacent to node `i`), return the minimum number of edges traversed by a **walk that visits every node at least once**. The walk may begin and end at any vertex, and both vertices and edges may be revisited any number of times (returning `0` when $n = 1$).
 
-- Constraints: $1 \le n \le 12$ (the bounded vertex count accommodates the $n \cdot 2^n$ bitmask state space).
+- Constraints: $1 \le n \le 12$ (matching the $n \cdot 2^n$ bitmask state space); `graph[i]` contains no self-loops or duplicate neighbors; the graph is connected.
 
 ## Examples
 
 ```
-Input:  graph = [[1,2,3],[0],[0],[0]]   -> Output: 4   (e.g., 1-0-2-0-3)
-Input:  graph = [[1],[0,2,4],[1,3,4],[2],[1,2]] -> Output: 4
+Input:  graph = [[1,2,3],[0],[0],[0]]
+Output: 4
+Explanation: In this 4-node star centered at hub 0, touching all three leaves requires
+             revisiting hub 0. The walk 1 -> 0 -> 2 -> 0 -> 3 visits {0, 1, 2, 3} in
+             4 edges, and no 3-edge walk can reach all three degree-1 leaves.
+
+Input:  graph = [[1],[0,2,4],[1,3,4],[2],[1,2]]
+Output: 4
+Explanation: Starting at node 0, the simple path 0 -> 1 -> 4 -> 2 -> 3 visits all 5
+             nodes without revisiting any vertex, using n - 1 = 4 edges, which achieves
+             the theoretical lower bound for 5 nodes.
 ```
 
 <figure>

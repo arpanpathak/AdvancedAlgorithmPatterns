@@ -12,8 +12,20 @@ Given an integer array `nums`, return the length of the **longest strictly incre
 ## Examples
 
 ```
-Input:  nums = [10, 9, 2, 5, 3, 7, 101, 18]   -> Output: 4   ([2, 3, 7, 101])
-Input:  nums = [0, 1, 0, 3, 2, 3]             -> Output: 4   ([0, 1, 2, 3])
+Example 1
+Input:  nums = [10, 9, 2, 5, 3, 7, 101, 18]
+Output: 4
+Explanation:
+  One longest strictly increasing subsequence is [2, 3, 7, 101] (indices 2, 4, 5, 6),
+  satisfying 2 < 3 < 7 < 101 with length 4. No strictly increasing subsequence
+  of length 5 exists.
+
+Example 2
+Input:  nums = [0, 1, 0, 3, 2, 3]
+Output: 4
+Explanation:
+  Selecting indices 0, 1, 4, 5 yields [0, 1, 2, 3] of length 4. Equal values
+  cannot both be included because the ordering must be strictly increasing.
 ```
 
 <figure>

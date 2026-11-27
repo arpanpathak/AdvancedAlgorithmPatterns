@@ -12,14 +12,20 @@ Given a **sorted** array `nums` (which may contain duplicate entries) and a `tar
 ## Examples
 
 ```
+Example 1
 Input:  nums = [5, 7, 7, 8, 8, 10], target = 8
 Output: [3, 4]
+Explanation: Using 0-based indexing, nums[3] = 8 and nums[4] = 8. No earlier index equals 8 (nums[2] = 7) and no later index equals 8 (nums[5] = 10), so the first and last positions are 3 and 4.
 
+Example 2
 Input:  nums = [5, 7, 7, 8, 8, 10], target = 6
 Output: [-1, -1]
+Explanation: Because nums is sorted and 5 < 6 < 7, the value 6 does not appear anywhere in nums, so the algorithm returns [-1, -1].
 
+Example 3
 Input:  nums = [], target = 0
 Output: [-1, -1]
+Explanation: An empty array contains no elements, so target cannot be found and [-1, -1] is returned.
 ```
 
 <figure>

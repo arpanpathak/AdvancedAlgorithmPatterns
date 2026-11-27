@@ -14,15 +14,15 @@ Formally, choose indices $i_1 < i_2 < \cdots < i_k$ satisfying $i_{j+1} - i_j \g
 ## Examples
 
 ```
+Example 1
 Input:  nums = [2, 3, 5, 9], k = 2
 Output: 5
-Explanation: Selecting houses 1 and 3 (values 3, 5) or 0 and 2 (2, 5) yields max = 5.
-             Any 2-house choice with max < 5 must use {2, 3}, which are adjacent.
+Explanation: The non-adjacent pairs of indices are (0, 2) with values (2, 5) and max 5, (0, 3) with values (2, 9) and max 9, and (1, 3) with values (3, 9) and max 9. Selecting houses 0 and 2 yields the smallest possible maximum of 5. Any 2-house choice with max < 5 would require {2, 3}, which are adjacent at indices 0 and 1.
 
+Example 2
 Input:  nums = [2, 7, 9, 3, 1], k = 2
 Output: 2
-Explanation: Selecting house 0 (2) and house 4 (1) yields max = 2, the smallest
-             possible maximum among all non-adjacent pairs.
+Explanation: Selecting house 0 (value 2) and house 4 (value 1) is non-adjacent and yields max(2, 1) = 2. No pair of houses can achieve a maximum of 1 because only one house has value <= 1, so 2 is the minimum capability.
 ```
 
 <figure>

@@ -12,7 +12,21 @@ Given a string `colors` representing a sequence of balloons and an integer array
 ## Examples
 
 ```
-Input:  colors = "abaac", neededTime = [1,2,3,4,5]   -> Output: 3
+Example 1:
+Input:  colors = "abaac", neededTime = [1, 2, 3, 4, 5]
+Output: 3
+Explanation:
+  Only indices 2 and 3 form an adjacent same-color pair ('a', 'a') with removal times 3 and 4.
+  Removing the cheaper balloon at index 2 (cost 3) leaves "abac" with no adjacent duplicates.
+  Total minimum time = 3.
+
+Example 2:
+Input:  colors = "aabaa", neededTime = [1, 2, 3, 4, 1]
+Output: 2
+Explanation:
+  - First run "aa" (indices 0..1, times [1, 2]): remove index 0 at cost 1 (keep cost 2).
+  - Second run "aa" (indices 3..4, times [4, 1]): remove index 4 at cost 1 (keep cost 4).
+  The remaining rope "aba" has no adjacent same-color balloons; total time = 1 + 1 = 2.
 ```
 
 <figure>

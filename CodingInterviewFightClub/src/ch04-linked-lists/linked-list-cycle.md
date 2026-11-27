@@ -11,14 +11,19 @@ Given the head of a singly linked list, determine whether the list contains a cy
 
 ## Examples
 
+**Example 1:**
+- **Input:** `head = [3, 2, 0, -4]` where tail `-4` links back to index `1` (node `2`):
 ```
-Input:  3 -> 2 -> 0 -> -4 -+
-             ^_____________|     (node -4 points back to node 2)
-Output: true
+3 -> 2 -> 0 -> -4 -+
+     ^_____________|
+```
+- **Output:** `true`
+- **Explanation:** Following `next` pointers from `head` traces `3 -> 2 -> 0 -> -4 -> 2 -> ...`. Because node `2` can be reached again from itself via the 3-node loop `2 -> 0 -> -4 -> 2`, the list contains a cycle and returns `true`.
 
-Input:  1 -> 2 -> null
-Output: false
-```
+**Example 2:**
+- **Input:** `head = [1, 2]` with `2.next = null`
+- **Output:** `false`
+- **Explanation:** Traversing from `1` visits `2` and terminates at `null`. No node is reachable from itself, so the list is acyclic and returns `false`.
 
 <figure>
 <img src="../figures/ch04_linked_list_cycle.svg" alt="Linked List Cycle diagram"/>

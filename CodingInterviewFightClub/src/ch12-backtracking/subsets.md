@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given an array `nums` of distinct integers, return **all possible subsets** (the power set).
+Given an array `nums` of `n` **distinct** integers, return **all possible subsets** (the power set) in any order. A subset may contain anywhere from `0` elements (the empty subset `[]`) to all `n` elements of `nums`, and element order does not distinguish subsets (`[1, 2]` and `[2, 1]` are identical). Because each distinct element is independently included or excluded, the output contains exactly $2^n$ subsets with no duplicates.
 
-- Constraints: $1 \le n \le 10$; distinct elements.
+- Constraints: $1 \le n \le 10$; all elements of `nums` are distinct.
 
 ## Examples
 
 ```
-Input:  nums = [1,2,3]
-Output: [[],[1],[2],[1,2],[3],[1,3],[2,3],[1,2,3]]   (all 8 subsets, any order)
+Input:  nums = [1, 2, 3]
+Output: [[], [1], [2], [1, 2], [3], [1, 3], [2, 3], [1, 2, 3]]
+Explanation: With 3 distinct elements there are 2^3 = 8 subsets: 1 of size 0 ([]),
+             3 of size 1 ([1], [2], [3]), 3 of size 2 ([1, 2], [1, 3], [2, 3]), and
+             1 of size 3 ([1, 2, 3]).
+```
+
+```
+Input:  nums = [0]
+Output: [[], [0]]
+Explanation: With 1 element there are 2^1 = 2 subsets: the empty subset [] and [0].
 ```
 
 <figure>

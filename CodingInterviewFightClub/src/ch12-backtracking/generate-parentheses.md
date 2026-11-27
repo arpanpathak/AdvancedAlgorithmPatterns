@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given `n` pairs of parentheses, generate all combinations of well-formed parentheses.
+Given a positive integer `n`, generate and return all distinct strings of length `2n` composed of `n` opening parentheses `'('` and `n` closing parentheses `')'` that are well-formed. A string is well-formed if every opening `'('` is matched by a corresponding closing `')'` in valid nesting order, which holds if and only if no prefix contains more `')'` than `'('` and the total counts of `'('` and `')'` are both `n`. The result may be returned in any order.
 
 - Constraints: $1 \le n \le 8$.
 
@@ -13,7 +13,18 @@ Given `n` pairs of parentheses, generate all combinations of well-formed parenth
 
 ```
 Input:  n = 3
-Output: ["((()))","(()())","(())()","()(())","()()()"]   (all 5 valid strings)
+Output: ["((()))", "(()())", "(())()", "()(())", "()()()"]
+Explanation: With 3 pairs (length 6), every valid string starts with '(' and maintains
+             at least as many '(' as ')' in every prefix. Exactly C_3 = (1/4) * C(6, 3)
+             = 5 strings satisfy this balance condition.
+```
+
+```
+Input:  n = 1
+Output: ["()"]
+Explanation: With 1 pair (length 2), "()" is the only well-formed arrangement. The
+             alternative ")(" is invalid because its prefix ")" has more closing than
+             opening parentheses.
 ```
 
 <figure>

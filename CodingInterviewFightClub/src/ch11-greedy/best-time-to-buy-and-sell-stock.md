@@ -5,15 +5,27 @@
 
 ## The Problem
 
-Given an array `prices` where `prices[i]` is the stock price on day `i`, compute the maximum profit achievable from at most one buy and one subsequent sell. Return `0` if no profitable transaction exists.
+Given a 0-indexed integer array `prices` where `prices[i]` is the stock price on day `i`, compute the **maximum profit** achievable from at most one transaction: choosing a single buy day `b` and a strictly later sell day `s` ($0 \le b < s < n$) to maximize `prices[s] - prices[b]`. Return `0` if no profitable transaction exists.
 
-- Constraints: $n \le 10^5$.
+- Constraints: $1 \le n \le 10^5$; $0 \le \text{prices}[i] \le 10^4$.
 
 ## Examples
 
 ```
-Input:  prices = [7,1,5,3,6,4]   -> Output: 5   (buy 1, sell 6)
-Input:  prices = [7,6,4,3,1]     -> Output: 0
+Example 1:
+Input:  prices = [7, 1, 5, 3, 6, 4]
+Output: 5
+Explanation:
+  Buy on day 1 (price = 1) and sell on day 4 (price = 6): profit = 6 - 1 = 5.
+  Buying on day 1 and selling on day 0 (price = 7) is invalid because the sell day
+  must occur strictly after the buy day.
+
+Example 2:
+Input:  prices = [7, 6, 4, 3, 1]
+Output: 0
+Explanation:
+  Prices strictly decrease every day, so every valid pair (b < s) has prices[s] - prices[b] < 0.
+  Abstaining from trading yields the maximum profit of 0.
 ```
 
 <figure>

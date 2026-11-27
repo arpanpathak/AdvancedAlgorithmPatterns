@@ -12,8 +12,23 @@ Given an integer array `nums`, return the sign of the product of all elements in
 ## Examples
 
 ```
-Input:  nums = [-1,-2,-3,-4,3,2,1]   -> Output: 1
-Input:  nums = [1,5,0,2,-3]          -> Output: 0
+Example 1
+Input:  nums = [-1, -2, -3, -4, 3, 2, 1]
+Output: 1
+Explanation: No element is 0, and there are 4 negative elements (-1, -2, -3, -4).
+  Because 4 is even, the product (144) is positive, so the sign is 1.
+
+Example 2
+Input:  nums = [1, 5, 0, 2, -3]
+Output: 0
+Explanation: Element nums[2] is 0, which forces the entire product to 0 regardless
+  of the remaining elements.
+
+Example 3
+Input:  nums = [-1, 1, -1, 1, -1]
+Output: -1
+Explanation: No element is 0, and there are 3 negative elements (an odd count),
+  so the product (-1) is negative and the sign is -1.
 ```
 
 <figure>
@@ -191,11 +206,21 @@ Avoiding direct multiplication is essential for numerical safety: even a small a
 
 ## Dry Run
 
-**Input:** `[-1,-2,-3,-4,3,2,1]`.
+**Input:** `nums = [-1, -2, -3, -4, 3, 2, 1]`.
 
 ```
-negatives: 4 (even).  Output: 1 ✓
-Input: [1,5,0,2,-3]: 0 -> 0 ✓
+Initialize sign = 1
+
+i   nums[i]   action                    sign
+0      -1     negative -> flip sign      -1
+1      -2     negative -> flip sign      +1
+2      -3     negative -> flip sign      -1
+3      -4     negative -> flip sign      +1
+4       3     positive -> unchanged      +1
+5       2     positive -> unchanged      +1
+6       1     positive -> unchanged      +1
+
+Loop ends with no zeros encountered. Return sign = 1.
 ```
 
 ## Complexity

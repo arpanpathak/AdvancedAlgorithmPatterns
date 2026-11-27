@@ -5,15 +5,27 @@
 
 ## The Problem
 
-Given the `preorder` and `inorder` traversals of a binary tree containing distinct integer values, reconstruct and return the binary tree.
+Given two integer arrays `preorder` (root, left subtree, right subtree) and `inorder` (left subtree, root, right subtree) representing valid traversals of the same binary tree with distinct node values, reconstruct and return the root of that binary tree.
 
-- Constraints: $1 \le n \le 3000$; all values are distinct.
+- Constraints: $1 \le n \le 3000$, where $n$ is the number of nodes; $-3000 \le \text{preorder}[i], \text{inorder}[i] \le 3000$; all values are distinct; `preorder` and `inorder` are guaranteed to describe a valid binary tree.
 
 ## Examples
 
 ```
-preorder = [3,9,20,15,7], inorder = [9,3,15,20,7]
-Output: 3 (left 9, right 20 (left 15, right 7))
+Example 1:
+Input:  preorder = [3, 9, 20, 15, 7], inorder = [9, 3, 15, 20, 7]
+Output: [3, 9, 20, null, null, 15, 7]
+Explanation:
+- preorder[0] = 3 is the root; in inorder, 3 sits at index 1, splitting left = [9] and right = [15, 20, 7].
+- The next preorder value 9 becomes the left child of 3 (leaf).
+- The next preorder value 20 becomes the right child of 3, splitting [15, 20, 7] into left child 15 and right child 7.
+
+Example 2:
+Input:  preorder = [1, 2, 3], inorder = [3, 2, 1]
+Output: [1, 2, null, 3]
+Explanation:
+- Root 1 is at the end of inorder, so its right subtree is empty and its left subtree is [3, 2].
+- Next preorder value 2 is the left child of 1, with left child 3 and no right child, forming a left-skewed chain 1 -> 2 -> 3.
 ```
 
 <figure>

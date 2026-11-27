@@ -11,10 +11,15 @@ Given the head of a singly linked list, return `true` if the sequence of node va
 
 ## Examples
 
-```
-Input:  head = [1,2,2,1]   -> Output: true
-Input:  head = [1,2]       -> Output: false
-```
+**Example 1:**
+- **Input:** `head = [1, 2, 2, 1]`
+- **Output:** `true`
+- **Explanation:** Reading the node values from head to tail gives `[1, 2, 2, 1]`, and reading them in reverse order also gives `[1, 2, 2, 1]`. Both mirrored pairs match (`1 == 1` at indices `0, 3` and `2 == 2` at indices `1, 2`), so the list is a palindrome.
+
+**Example 2:**
+- **Input:** `head = [1, 2]`
+- **Output:** `false`
+- **Explanation:** Reading forward gives `[1, 2]`, whereas reading backward gives `[2, 1]`. Because the mirrored pair at indices `0` and `1` differs (`1 != 2`), the function returns `false`.
 
 <figure>
 <img src="../figures/ch04_palindrome_linked_list.svg" alt="Palindrome Linked List diagram"/>

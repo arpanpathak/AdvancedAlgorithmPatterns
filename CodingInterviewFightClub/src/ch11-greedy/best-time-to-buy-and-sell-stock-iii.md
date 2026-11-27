@@ -5,15 +5,29 @@
 
 ## The Problem
 
-Given an array `prices` of daily stock prices, compute the maximum profit achievable with **at most two** non-overlapping buy-sell transactions.
+Given a 0-indexed integer array `prices` where `prices[i]` is the stock price on day `i`, compute the **maximum total profit** achievable with **at most two** buy-sell transactions. Transactions may not overlap: at most one share can be held at any time, so the first share must be sold before the second share is purchased. If no profitable transaction exists, return `0`.
 
-- Constraints: $n \le 10^5$.
+- Constraints: $1 \le n \le 10^5$; $0 \le \text{prices}[i] \le 10^5$.
 
 ## Examples
 
 ```
-Input:  prices = [3,3,5,0,0,3,1,4]   -> Output: 6   (3->5 and 0->4 = 2+4)
-Input:  prices = [1,2,3,4,5]         -> Output: 4   (one transaction suffices)
+Example 1:
+Input:  prices = [3, 3, 5, 0, 0, 3, 1, 4]
+Output: 6
+Explanation:
+  Transaction 1: Buy on day 0 (price = 3) and sell on day 2 (price = 5): profit = 5 - 3 = 2.
+  Transaction 2: Buy on day 3 (price = 0) and sell on day 7 (price = 4): profit = 4 - 0 = 4.
+  Total profit = 2 + 4 = 6. (Buying at 0 on day 3 and selling at 3 on day 5, then buying at 1
+  on day 6 and selling at 4 on day 7 also yields 3 + 3 = 6.)
+
+Example 2:
+Input:  prices = [1, 2, 3, 4, 5]
+Output: 4
+Explanation:
+  Prices increase monotonically, so a single transaction buying on day 0 (price = 1) and
+  selling on day 4 (price = 5) achieves profit 5 - 1 = 4. Splitting into two trades cannot
+  exceed 4 because the total rise across the array is 4.
 ```
 
 <figure>

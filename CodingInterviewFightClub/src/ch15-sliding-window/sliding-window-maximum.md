@@ -5,15 +5,29 @@
 
 ## The Problem
 
-Given an integer array `nums` and a window size `k`, return an array containing the **maximum element of each** contiguous length-`k` window as the window slides from left to right (producing $n - k + 1$ outputs).
+Given an integer array `nums` (whose elements may be negative, zero, or positive) and a window size `k`, return an integer array containing the **maximum element of each** contiguous length-`k` window as the window slides one position at a time from left to right. The output has length $n - k + 1$, where output entry `i` equals $\max(\text{nums}[i], \text{nums}[i + 1], \dots, \text{nums}[i + k - 1])$ for $0 \le i \le n - k$.
 
-- Constraints: $1 \le k \le n \le 10^5$; elements fit in 32-bit signed `Int`.
+- Constraints: $1 \le k \le n \le 10^5$; $-10^4 \le \text{nums}[i] \le 10^4$ (elements fit in 32-bit signed `Int`).
 
 ## Examples
 
 ```
-Input:  nums = [1,3,-1,-3,5,3,6,7], k = 3
-Output: [3,3,5,5,6,7]
+Input:  nums = [1, 3, -1, -3, 5, 3, 6, 7], k = 3
+Output: [3, 3, 5, 5, 6, 7]
+Explanation: There are 8 - 3 + 1 = 6 contiguous windows of length 3:
+  - [1,  3, -1] -> max = 3
+  - [3, -1, -3] -> max = 3
+  - [-1, -3, 5] -> max = 5
+  - [-3,  5, 3] -> max = 5
+  - [5,   3, 6] -> max = 6
+  - [3,   6, 7] -> max = 7
+```
+
+```
+Input:  nums = [4, 2, -1], k = 1
+Output: [4, 2, -1]
+Explanation: With window size k = 1, each window holds a single element
+  ([4], [2], [-1]), so the maximum of each window is the element itself.
 ```
 
 <figure>

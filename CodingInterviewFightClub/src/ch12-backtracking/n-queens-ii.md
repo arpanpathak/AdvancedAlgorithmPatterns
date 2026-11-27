@@ -5,14 +5,26 @@
 
 ## The Problem
 
-Given an integer `n`, return the number of distinct solutions to the $n$-queens puzzle.
+The $n$-queens puzzle places `n` chess queens on an $n \times n$ chessboard so that no two queens attack each other. A queen attacks every square sharing its row, its column, or either of its two diagonals (main diagonal `row - col` and anti-diagonal `row + col`). Given a positive integer `n`, return the total number of distinct valid placements of `n` queens. Two placements are distinct if at least one square contains a queen in one placement and is empty in the other; rotations and reflections are counted separately.
 
 - Constraints: $1 \le n \le 9$.
 
 ## Examples
 
 ```
-Input:  n = 4   -> Output: 2
+Input:  n = 4
+Output: 2
+Explanation: On a 4x4 board, exactly 2 valid placements exist: queens at columns
+             [1, 3, 0, 2] (squares (0,1), (1,3), (2,0), (3,2)) and its mirror
+             [2, 0, 3, 1] (squares (0,2), (1,0), (2,3), (3,1)).
+```
+
+```
+Input:  n = 1
+Output: 1
+Explanation: On a 1x1 board, placing the single queen at (0, 0) causes no conflicts,
+             yielding 1 solution. (By contrast, n = 2 and n = 3 return 0 because every
+             placement forces at least two queens onto a shared row, column, or diagonal.)
 ```
 
 <figure>

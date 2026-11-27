@@ -5,15 +5,35 @@
 
 ## The Problem
 
-Given a palindromic string `palindrome` of lowercase English letters, replace exactly **one** character with any lowercase English letter so that the resulting string becomes non-palindromic and is lexicographically smallest among all such strings. If no valid replacement exists, return the empty string `""`.
+Given a palindromic string `palindrome` consisting of lowercase English letters (`'a'` through `'z'`), replace **exactly one** character with any lowercase English letter so that the resulting string is **not** a palindrome and is **lexicographically smallest** among all such non-palindromic strings. A string `a` is lexicographically smaller than an equal-length string `b` if at the first index where they differ, `a[i] < b[i]`. If no valid single-character replacement can break the palindrome, return the empty string `""`.
 
-- Constraints: $n \ge 1$.
+- Constraints: $1 \le n \le 1000$; `palindrome` contains only lowercase English letters and reads the same forward and backward.
 
 ## Examples
 
 ```
-Input:  palindrome = "abccba"   -> Output: "aaccba"
-Input:  palindrome = "a"        -> Output: ""
+Example 1:
+Input:  palindrome = "abccba"
+Output: "aaccba"
+Explanation:
+  Valid single-character replacements that break the palindrome include "bbccba", "aaccba",
+  "abacba", and "abccbb". Replacing index 1 ('b' -> 'a') yields "aaccba", which is
+  lexicographically smallest because it decreases the earliest possible non-'a' character.
+
+Example 2:
+Input:  palindrome = "a"
+Output: ""
+Explanation:
+  Every single-character string is still a palindrome after replacing its only character,
+  so no valid non-palindromic string exists.
+
+Example 3:
+Input:  palindrome = "aba"
+Output: "abb"
+Explanation:
+  Index 0 is already 'a', and changing the center index 1 ('b' -> 'a') produces "aaa",
+  which is still a palindrome. The smallest valid change therefore increases the last
+  character ('a' -> 'b'), yielding "abb".
 ```
 
 <figure>

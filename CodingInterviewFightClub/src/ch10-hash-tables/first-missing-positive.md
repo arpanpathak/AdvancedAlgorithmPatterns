@@ -12,9 +12,26 @@ Given an unsorted integer array `nums` of length $n$, return the smallest strict
 ## Examples
 
 ```
-Input:  nums = [1,2,0]       -> Output: 3
-Input:  nums = [3,4,-1,1]    -> Output: 2
-Input:  nums = [7,8,9,11,12] -> Output: 1
+Example 1
+Input:  nums = [1, 2, 0]
+Output: 3
+Explanation:
+  The positive integers present in nums are {1, 2} (0 is not strictly positive).
+  Checking 1, 2, 3 in ascending order, 3 is the smallest positive integer absent.
+
+Example 2
+Input:  nums = [3, 4, -1, 1]
+Output: 2
+Explanation:
+  Ignoring -1, the positive integers present are {1, 3, 4}.
+  1 is present, while 2 is missing, so the smallest missing positive integer is 2.
+
+Example 3
+Input:  nums = [7, 8, 9, 11, 12]
+Output: 1
+Explanation:
+  Every element exceeds 1, so 1 itself is absent from nums.
+  Therefore, the smallest missing positive integer is 1.
 ```
 
 <figure>

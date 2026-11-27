@@ -5,15 +5,32 @@
 
 ## The Problem
 
-Given a string `s` and a list of `words`, count how many words in `words` are a **subsequence** of `s`.
+Given a string `s` and an array of strings `words`, return the number of elements `words[i]` that are a **subsequence** of `s`. A string `w` is a subsequence of `s` if `w` can be formed by deleting zero or more characters from `s` without changing the relative order of the remaining characters. If duplicate words appear in `words`, each matching occurrence is counted separately.
 
-- Constraints: $1 \le |s|, |\text{words}| \le 10^4$; lowercase letters.
+- Constraints: $1 \le |s| \le 5 \times 10^4$; $1 \le |\text{words}| \le 5000$; $1 \le |\text{words}[i]| \le 50$; lowercase English letters only.
 
 ## Examples
 
 ```
-Input:  s = "abcde", words = ["a","bb","acd","ace"]
-Output: 3   ("a", "acd", "ace" — "bb" needs two b's)
+Input:  s = "abcde", words = ["a", "bb", "acd", "ace"]
+Output: 3
+Explanation: Checking each word against s = "abcde":
+             - "a"   -> matches at index [0]       (subsequence)
+             - "bb"  -> s contains only one 'b'    (not a subsequence)
+             - "acd" -> matches at indices [0,2,3] (subsequence)
+             - "ace" -> matches at indices [0,2,4] (subsequence)
+             Total matching subsequences = 3.
+```
+
+```
+Input:  s = "dsahjpjauf", words = ["ahjpjau", "ja", "ahbwzgqnuk", "tnmlanowax"]
+Output: 2
+Explanation: Checking each word against s = "dsahjpjauf":
+             - "ahjpjau"    -> matches at indices [2,3,4,5,6,7,8] (subsequence)
+             - "ja"         -> matches at indices [4,7]           (subsequence)
+             - "ahbwzgqnuk" -> 'b' does not occur in s            (not a subsequence)
+             - "tnmlanowax" -> 't' does not occur in s            (not a subsequence)
+             Total matching subsequences = 2.
 ```
 
 <figure>

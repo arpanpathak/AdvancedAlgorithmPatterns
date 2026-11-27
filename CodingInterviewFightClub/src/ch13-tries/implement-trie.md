@@ -5,21 +5,64 @@
 
 ## The Problem
 
-Implement a trie supporting three operations: `insert(word)`, `search(word)` (exact membership), and `startsWith(prefix)` (prefix membership for any stored word).
+Design and implement a **trie** (prefix tree) data structure to store and query strings over lowercase English letters. The class must support a constructor `Trie()` that initializes an empty trie, along with three operations:
 
-- Constraints: up to $3 \times 10^4$ operations; lowercase English letters; word length $\le 10$.
+- `insert(word)`: Inserts the string `word` into the trie. Inserting a word that is already present leaves the stored word set unchanged.
+- `search(word)`: Returns `true` if `word` was previously inserted as a complete word, and `false` otherwise. A string that appears solely as a proper prefix of a longer stored word does not count as an exact match.
+- `startsWith(prefix)`: Returns `true` if there is at least one previously inserted word whose leading characters match `prefix` (including when `prefix` equals the entire stored word), and `false` otherwise.
+
+- Constraints: up to $3 \times 10^4$ total calls across `insert`, `search`, and `startsWith`; every `word` and `prefix` is a non-empty string of lowercase English letters (`'a'` through `'z'`) with length $\le 10$.
 
 ## Examples
 
+**Example 1**
+
 ```
-Trie trie = new Trie();
-trie.insert("apple");
-trie.search("apple");    -> true
-trie.search("app");      -> false   ("app" is a prefix, not a stored word)
-trie.startsWith("app");  -> true
-trie.insert("app");
-trie.search("app");      -> true
+Input:
+  Trie trie = new Trie();
+  trie.insert("apple");
+  trie.search("apple");
+  trie.search("app");
+  trie.startsWith("app");
+  trie.insert("app");
+  trie.search("app");
+
+Output:
+  [null, true, false, true, null, true]
 ```
+
+Explanation:
+1. `insert("apple")` adds `"apple"` to the stored set (`{"apple"}`).
+2. `search("apple")` returns `true` because `"apple"` is an exact stored word.
+3. `search("app")` returns `false` because `"app"` is a proper prefix of `"apple"` without being marked as a complete word.
+4. `startsWith("app")` returns `true` because `"apple"` begins with `"app"`.
+5. `insert("app")` marks `"app"` as a complete word (`{"apple", "app"}`).
+6. `search("app")` now returns `true` because `"app"` is explicitly stored.
+
+**Example 2**
+
+```
+Input:
+  Trie trie = new Trie();
+  trie.startsWith("a");
+  trie.insert("bat");
+  trie.insert("bat");
+  trie.search("bath");
+  trie.startsWith("bat");
+  trie.startsWith("bath");
+  trie.search("bat");
+
+Output:
+  [false, null, null, false, true, false, true]
+```
+
+Explanation:
+1. `startsWith("a")` returns `false` on an empty trie because no word has been inserted.
+2. Calling `insert("bat")` twice stores `"bat"` once without error (`{"bat"}`).
+3. `search("bath")` returns `false` because `"bath"` extends beyond the stored path `"bat"`.
+4. `startsWith("bat")` returns `true` because every word is a prefix of itself.
+5. `startsWith("bath")` returns `false` because no stored word has length at least 4 starting with `"bath"`.
+6. `search("bat")` returns `true` because `"bat"` is in the trie.
 
 <figure>
 <img src="../figures/ch13_implement_trie.svg" alt="Implement Trie (Prefix Tree) diagram"/>

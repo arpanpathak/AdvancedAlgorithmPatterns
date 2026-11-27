@@ -5,15 +5,27 @@
 
 ## The Problem
 
-Given an array `citations` where `citations[i]` denotes the citation count of paper `i`, return the researcher's **h-index**: the largest integer `h` such that **at least `h` papers have at least `h` citations**.
+Given an integer array `citations` of length `n` where `citations[i]` denotes the citation count of the `i`-th published paper, return the researcher's **h-index**: the largest integer `h` in `[0, n]` such that **at least `h` papers each have at least `h` citations** (and the remaining `n - h` papers have at most `h` citations). If every paper has `0` citations, the h-index is `0`; if every paper has at least `n` citations, the h-index is `n`.
 
 - Constraints: $1 \le n \le 5000$; $0 \le \text{citations}[i] \le 1000$.
 
 ## Examples
 
 ```
-Input:  citations = [3,0,6,1,5]   -> Output: 3   (papers with >= 3 citations: 3,6,5)
-Input:  citations = [1,3,1]       -> Output: 1
+Input:  citations = [3, 0, 6, 1, 5]
+Output: 3
+Explanation: The researcher has 5 papers with citation counts [3, 0, 6, 1, 5].
+             Three papers (with counts 3, 6, and 5) have at least 3 citations, so h = 3
+             is valid. Only two papers (6 and 5) have at least 4 citations, so h = 4 is
+             impossible. The largest valid h-index is 3.
+```
+
+```
+Input:  citations = [1, 3, 1]
+Output: 1
+Explanation: All three papers have at least 1 citation, so h = 1 is valid.
+             Only one paper (with count 3) has at least 2 citations, so h = 2 is
+             impossible. The largest valid h-index is 1.
 ```
 
 <figure>

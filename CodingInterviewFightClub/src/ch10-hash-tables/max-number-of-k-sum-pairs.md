@@ -10,8 +10,21 @@ Given an integer array `nums` and a target integer `k`, determine the maximum nu
 ## Examples
 
 ```
-Input:  nums = [1,2,3,4], k = 5   -> Output: 2   ((1,4),(2,3))
-Input:  nums = [3,1,3,4,3], k = 6 -> Output: 1
+Example 1
+Input:  nums = [1, 2, 3, 4], k = 5
+Output: 2
+Explanation:
+  Operation 1: remove 1 and 4 (1 + 4 = 5), leaving [2, 3].
+  Operation 2: remove 2 and 3 (2 + 3 = 5), leaving [].
+  No elements remain, so the maximum number of disjoint operations is 2.
+
+Example 2
+Input:  nums = [3, 1, 3, 4, 3], k = 6
+Output: 1
+Explanation:
+  Operation 1: remove two copies of 3 (3 + 3 = 6), leaving [1, 4, 3].
+  Among [1, 4, 3], no two remaining elements sum to 6 (1+4=5, 1+3=4, 4+3=7),
+  so at most 1 operation can be performed.
 ```
 
 <figure>

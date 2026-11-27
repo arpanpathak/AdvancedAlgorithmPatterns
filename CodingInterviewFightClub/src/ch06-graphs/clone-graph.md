@@ -5,16 +5,25 @@
 
 ## The Problem
 
-Given a reference to a node in a connected undirected graph, return a **deep copy** of the entire graph. Each node stores a unique integer value and a list of neighbor references. The returned graph must allocate new node instances with identical values and adjacency structure, sharing no node references with the original graph.
+Given a reference to a node in a connected, undirected, simple graph (no self-loops and no repeated edges), return a **deep copy** of the entire graph. Each node stores a unique 1-indexed integer value (`val` in `1..V`) and a list of neighbor references. The returned graph must allocate new node instances with identical values and adjacency structure, sharing no node references with the original graph. If the input reference is `null` (an empty graph with `0` vertices), return `null`.
 
-- Constraints: $1 \le V \le 100$; the graph is connected and undirected.
+- Constraints: $0 \le V \le 100$; $1 \le \text{Node.val} \le 100$ with distinct values; the graph is connected, undirected, and simple.
 
 ## Examples
 
 ```
-Input:  adjList = [[2,4],[1,3],[2,4],[1,3]]     (a 4-cycle: 1-2-3-4-1)
-Output: the same 4-cycle, constructed from distinct node instances
-        (clone[1].neighbors != original[1].neighbors, while values and edges match)
+Input:  adjList = [[2,4],[1,3],[2,4],[1,3]]
+Output: [[2,4],[1,3],[2,4],[1,3]]
+Explanation: Node 1 connects to nodes 2 and 4; node 2 connects to 1 and 3; node 3
+             connects to 2 and 4; node 4 connects to 1 and 3. The deep copy allocates
+             four new Node instances forming the same 4-cycle 1-2-3-4-1, with no
+             shared object references (clone[i] != original[i] for all i).
+
+Input:  adjList = [[]]
+Output: [[]]
+Explanation: The graph contains a single node (val = 1) with an empty neighbor list.
+             The deep copy returns a newly allocated Node(1) whose neighbor list is
+             empty and whose reference is distinct from the input node.
 ```
 
 <figure>

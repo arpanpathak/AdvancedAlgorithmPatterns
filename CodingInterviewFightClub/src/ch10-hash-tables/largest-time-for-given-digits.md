@@ -10,8 +10,27 @@ Given an array of four decimal digits in the range $[0, 9]$, construct the **lar
 ## Examples
 
 ```
-Input:  [1,2,3,4]   -> Output: "23:41"
-Input:  [5,5,5,5]   -> Output: ""
+Example 1
+Input:  arr = [1, 2, 3, 4]
+Output: "23:41"
+Explanation:
+  Valid 24-hour times formed from {1, 2, 3, 4} include 12:34, 12:43, 13:24,
+  14:32, 21:43, 23:14, and 23:41.
+  Arrangements starting with 24, 3x, or 4x have hour > 23 and are invalid.
+  The chronologically latest valid time is "23:41".
+
+Example 2
+Input:  arr = [5, 5, 5, 5]
+Output: ""
+Explanation:
+  Every permutation produces hour 55 > 23, so no valid 24-hour time exists.
+
+Example 3
+Input:  arr = [2, 0, 6, 6]
+Output: "06:26"
+Explanation:
+  Choosing hour 20 leaves digits [6, 6] (minute 66 > 59, invalid).
+  Testing all 4! = 24 permutations finds the unique valid time "06:26".
 ```
 
 <figure>

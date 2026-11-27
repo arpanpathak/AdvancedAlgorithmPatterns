@@ -5,15 +5,28 @@
 
 ## The Problem
 
-Given an uppercase English string `s` and an integer `k`, return the length of the longest substring that can be converted into a single repeated character by performing **at most $k$ character replacements**.
+Given an uppercase English string `s` and a non-negative integer `k`, return the length of the longest contiguous substring that can be converted into a single repeated character by performing **at most $k$ character replacements**. In one operation, any single character in `s` may be replaced with any uppercase English letter (`'A'` to `'Z'`).
 
-- Constraints: $1 \le n \le 10^5$; uppercase English letters.
+- Constraints: $1 \le |s| \le 10^5$; $0 \le k \le |s|$; `s` consists of uppercase English letters.
 
 ## Examples
 
 ```
-Input:  s = "ABAB", k = 2   -> Output: 4   (replace both B's -> "AAAA")
-Input:  s = "AABABBA", k = 1 -> Output: 4  ("AABA" or "ABBB")
+Input:  s = "ABAB", k = 2
+Output: 4
+Explanation: The entire string "ABAB" (length 4) has frequency {A:2, B:2}.
+  Replacing both 'B' characters with 'A' (or both 'A' characters with 'B') uses
+  2 <= k replacements and yields "AAAA" (or "BBBB") of length 4.
+```
+
+```
+Input:  s = "AABABBA", k = 1
+Output: 4
+Explanation: With at most 1 replacement:
+  - Substring "AABA" (indices [0, 3]) replaces 'B' at index 2 with 'A' -> "AAAA" (length 4).
+  - Substring "BABB" (indices [2, 5]) replaces 'A' at index 3 with 'B' -> "BBBB" (length 4).
+  Every length-5 substring ("AABAB", "ABABB", "BABBA") contains 3 of one letter and
+  2 of the other, requiring 2 > 1 replacements, so 4 is optimal.
 ```
 
 <figure>
@@ -44,7 +57,7 @@ Replacing every non-dominant character with the dominant character minimizes the
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Let $L^*$ denote the maximum valid window length found so far. Because the objective is only to exceed $L^*$, `maxCount` never needs to be decremented when `left` advances. To reach length $L^* + 1$, a future window must satisfy $(L^* + 1) - \text{maxCount} \le k$, which requires a true dominant character frequency strictly greater than the historical `maxCount` (since $(L^* + 1) - \text{maxCount} > k$ holds whenever $L^* = \text{maxCount} + k$). Physically, a stale `maxCount` only keeps the `if` branch sliding `left` in lockstep with `right` at width $L^*$, and never permits the window to grow past $L^*$ without a genuinely higher character count.
+Let $L^{\star}$ denote the maximum valid window length found so far. Because the objective is only to exceed $L^{\star}$, `maxCount` never needs to be decremented when `left` advances. To reach length $L^{\star} + 1$, a future window must satisfy $(L^{\star} + 1) - \text{maxCount} \le k$, which requires a true dominant character frequency strictly greater than the historical `maxCount` (since $(L^{\star} + 1) - \text{maxCount} > k$ holds whenever $L^{\star} = \text{maxCount} + k$). Physically, a stale `maxCount` only keeps the `if` branch sliding `left` in lockstep with `right` at width $L^{\star}$, and never permits the window to grow past $L^{\star}$ without a genuinely higher character count.
 
 </div>
 

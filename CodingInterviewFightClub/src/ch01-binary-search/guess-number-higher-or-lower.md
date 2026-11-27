@@ -18,6 +18,19 @@ The objective is to determine the hidden integer using the minimum number of ora
 
 - Constraints: $1 \le n \le 2^{31} - 1$.
 
+## Examples
+```
+Example 1
+Input:  n = 10, pick = 6
+Output: 6
+Explanation: The search space is [1, 10]. Probing mid = 5 yields guess(5) = 1 (5 < 6, search [6, 10]); probing mid = 8 yields guess(8) = -1 (8 > 6, search [6, 7]); probing mid = 6 yields guess(6) = 0, identifying the secret integer 6.
+
+Example 2
+Input:  n = 1, pick = 1
+Output: 1
+Explanation: The closed interval [1, 1] contains only 1, so the first probe mid = 1 returns guess(1) = 0 and immediately yields 1.
+```
+
 <figure>
 <img src="../figures/ch01_guess_number_higher_or_lower.svg" alt="Guess Number Higher Or Lower diagram"/>
 </figure>

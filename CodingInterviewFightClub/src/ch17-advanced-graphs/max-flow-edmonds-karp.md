@@ -5,16 +5,27 @@
 
 ## The Problem
 
-Given a directed graph with edge **capacities**, a `source` vertex, and a `sink` vertex, compute the **maximum flow** from `source` to `sink`, defined as the largest total quantity that can be routed through the network while respecting every edge capacity and flow conservation at all intermediate vertices.
+Given a directed graph with `n` vertices labeled `0` through `n - 1` represented as an $n \times n$ capacity matrix `graph` (where `graph[u][v]` is the non-negative capacity of edge $u \to v$), a `source` vertex, and a `sink` vertex, compute the **maximum flow** from `source` to `sink`: the largest total quantity that can be routed from `source` to `sink` while respecting every edge capacity ($0 \le f(u, v) \le \text{graph}[u][v]$) and flow conservation at every intermediate vertex.
 
-- Constraints: small-to-medium directed graphs represented as an adjacency capacity matrix, with non-negative capacities.
+- Constraints: small-to-medium directed graphs ($n \le 500$); all capacities are non-negative integers.
 
 ## Examples
 
 ```
-graph (capacity matrix), source = 0, sink = 3:
-  0 -> 1: 3,  0 -> 2: 2,  1 -> 2: 1,  1 -> 3: 2,  2 -> 3: 3
-Max flow = 5   (0-1-3 pushes 2, 0-2-3 pushes 2, 0-1-2-3 pushes 1)
+Input:  n = 4, source = 0, sink = 3,
+        edges = [(0,1,3), (0,2,2), (1,2,1), (1,3,2), (2,3,3)]
+Output: 5
+Explanation: Augmenting path 0 -> 1 -> 3 pushes 2 units (bottleneck cap(1,3) = 2),
+             0 -> 2 -> 3 pushes 2 units (bottleneck cap(0,2) = 2), and 0 -> 1 -> 2 -> 3
+             pushes 1 unit (bottleneck residual cap(0,1) = 1 and cap(1,2) = 1). Total
+             flow is 2 + 2 + 1 = 5, which saturates all outgoing edges from source 0.
+
+Input:  n = 4, source = 0, sink = 3,
+        edges = [(0,1,10), (1,2,3), (2,3,10)]
+Output: 3
+Explanation: Every path from source 0 to sink 3 must cross the bottleneck edge 1 -> 2
+             of capacity 3. A single augmenting path 0 -> 1 -> 2 -> 3 sends 3 units and
+             saturates 1 -> 2, capping the maximum flow at 3.
 ```
 
 <figure>

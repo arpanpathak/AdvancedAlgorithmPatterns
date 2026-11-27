@@ -5,7 +5,29 @@
 
 ## The Problem
 
-Section [18.1](lru-cache.md) presents the canonical `LinkedHashMap` and doubly-linked list LRU implementations. Because the repository contains seven distinct LRU files exploring different language idioms and boundary-handling strategies, this page consolidates and compares all seven implementations.
+Section [18.1](lru-cache.md) presents the canonical `LinkedHashMap` and doubly-linked list LRU implementations for a fixed-capacity cache supporting $O(1)$ `get(key)` (returning the stored value or `-1` and promoting the key to most recently used) and $O(1)$ `put(key, value)` (inserting or updating a key and evicting the least recently used entry whenever capacity is exceeded). Because the repository contains seven distinct LRU files exploring different language idioms and boundary-handling strategies, this page consolidates and compares all seven implementations under that identical contract.
+
+## Examples
+
+### Example 1 (Eviction After `get` Promotion)
+
+- **Input:**
+  ```
+  ["LRUCache", "put", "put", "get", "put", "get"]
+  [[2], [1, 1], [2, 2], [1], [3, 3], [2]]
+  ```
+- **Output:** `[null, null, null, 1, null, -1]`
+- **Explanation:** After `put(1, 1)` and `put(2, 2)`, recency order from MRU to LRU is `[2, 1]`. Calling `get(1)` returns `1` and promotes key `1` to MRU, giving `[1, 2]`. Calling `put(3, 3)` exceeds capacity `2`, so the LRU entry `2` is evicted and the cache holds `[3, 1]`. Consequently, `get(2)` returns `-1`.
+
+### Example 2 (Updating an Existing Key Refreshes Recency)
+
+- **Input:**
+  ```
+  ["LRUCache", "put", "put", "put", "put", "get", "get"]
+  [[2], [1, 10], [2, 20], [1, 15], [3, 30], [1], [2]]
+  ```
+- **Output:** `[null, null, null, null, null, 15, -1]`
+- **Explanation:** `put(1, 10)` and `put(2, 20)` establish MRU-to-LRU order `[2, 1]`. Calling `put(1, 15)` overwrites key `1`'s value in place without increasing cache size and promotes key `1` to MRU (`[1, 2]`). When `put(3, 30)` triggers eviction, key `2` (now LRU) is evicted, so `get(1)` returns `15` and `get(2)` returns `-1`.
 
 <figure>
 <img src="../figures/ch18_lru_cache_variants.svg" alt="LRU Cache Variants comparison diagram"/>

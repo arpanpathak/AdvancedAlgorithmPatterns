@@ -11,11 +11,20 @@ Given a reference to an arbitrary node in a circular singly linked list sorted i
 
 ## Examples
 
-```
-Input:  head = [3,4,1], insertVal = 2   -> Output: [3,4,1,2]
-Input:  head = [], insertVal = 1        -> Output: [1] (self-loop)
-Input:  head = [1,1,1], insertVal = 0   -> Output: [1,0,1,1] (circularly equivalent to [0,1,1,1])
-```
+**Example 1:**
+- **Input:** `head = [3, 4, 1]`, `insertVal = 2`
+- **Output:** `[3, 4, 1, 2]`
+- **Explanation:** The circular list has directed edges `3 -> 4 -> 1 -> 3`, containing ascending edges `(3, 4)` and `(1, 3)` plus one wrap-around drop `(4, 1)`. Because `1 <= 2 <= 3`, inserting `2` between `1` and `3` preserves non-decreasing circular order (`3 -> 4 -> 1 -> 2 -> 3`). Returning the original `head` reference (node `3`) produces `[3, 4, 1, 2]`.
+
+**Example 2:**
+- **Input:** `head = []`, `insertVal = 1`
+- **Output:** `[1]`
+- **Explanation:** The input list is empty (`head == null`), so a single node with value `1` is created and wired to point to itself (`1 -> 1`), forming a valid 1-node circular list.
+
+**Example 3:**
+- **Input:** `head = [1, 1, 1]`, `insertVal = 0`
+- **Output:** `[1, 0, 1, 1]`
+- **Explanation:** Every node on the ring holds the identical value `1`, so no edge strictly increases or drops. After completing one full lap, `0` is spliced immediately after `head`, yielding `1 -> 0 -> 1 -> 1 -> 1` (circularly equivalent to the sorted order `[0, 1, 1, 1]`).
 
 <figure>
 <img src="../figures/ch04_insert_into_a_sorted_circular_linked_list.svg" alt="Insert Into A Sorted Circular Linked List diagram"/>

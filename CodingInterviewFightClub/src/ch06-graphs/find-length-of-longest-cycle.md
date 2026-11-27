@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given a directed functional graph of $n$ vertices represented by an integer array `edges`, where `edges[i]` denotes the unique outgoing neighbor of vertex `i` (or `-1` if vertex `i` has no outgoing edge), determine the length of the longest directed cycle in the graph. If no cycle exists, return `-1`.
+Given a directed functional graph of $n$ vertices labeled `0` through `n - 1` represented by an integer array `edges`, where `edges[i]` denotes the unique outgoing neighbor of vertex `i` (or `-1` if vertex `i` has no outgoing edge), determine the length of the longest directed cycle in the graph. The length of a directed cycle is the number of directed edges (equivalently, distinct vertices) forming the cycle. If no directed cycle exists, return `-1`.
 
-- Constraints: $n \le 10^5$.
+- Constraints: $2 \le n \le 10^5$; $-1 \le \text{edges}[i] < n$; $\text{edges}[i] \ne i$ (no self-loops).
 
 ## Examples
 
 ```
-Input:  edges = [3,3,4,2,3]   -> Output: 3   (2→4→3→2)
-Input:  edges = [2,-1,3,1]    -> Output: -1  (no cycle)
+Input:  edges = [3,3,4,2,3]
+Output: 3
+Explanation: The directed edges are 0 -> 3, 1 -> 3, 2 -> 4, 3 -> 2, and 4 -> 3.
+             Vertices 2, 4, and 3 form the directed cycle 2 -> 4 -> 3 -> 2 of
+             length 3. Vertices 0 and 1 feed into vertex 3 without belonging to any
+             cycle, so the maximum cycle length is 3.
+
+Input:  edges = [2,-1,3,1]
+Output: -1
+Explanation: The directed edges form the acyclic path 0 -> 2 -> 3 -> 1, and vertex 1
+             has no outgoing edge (edges[1] = -1). Because no directed cycle exists,
+             the function returns -1.
 ```
 
 <figure>

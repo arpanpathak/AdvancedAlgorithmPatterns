@@ -12,8 +12,23 @@ Given a non-empty string `word` and an abbreviation string `abbr`, determine whe
 ## Examples
 
 ```
-Input:  word = "internationalization", abbr = "i12iz4n"   -> true
-Input:  word = "apple", abbr = "a2e"                       -> false
+Input:  word = "internationalization", abbr = "i12iz4n"
+Output: true
+Explanation: Expanding abbr against word (length 20):
+             - 'i'  matches word[0] = 'i'
+             - "12" skips 12 characters ("nternational", indices 1..12)
+             - "iz" matches word[13..14] = "iz"
+             - "4"  skips 4 characters ("atio", indices 15..18)
+             - 'n'  matches word[19] = 'n'
+             Both pointers reach the end simultaneously (1 + 12 + 2 + 4 + 1 = 20).
+```
+
+```
+Input:  word = "apple", abbr = "a2e"
+Output: false
+Explanation: 'a' matches word[0] = 'a', and "2" skips 2 characters ("pp", indices 1..2).
+             The next character 'e' in abbr is compared against word[3] = 'l', which mismatches
+             (valid length-5 abbreviation would be "a3e").
 ```
 
 <figure>

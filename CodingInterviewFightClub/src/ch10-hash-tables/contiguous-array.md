@@ -5,15 +5,34 @@
 
 ## The Problem
 
-Given a binary array `nums`, return the maximum length of a contiguous subarray containing an **equal** number of `0`s and `1`s.
+Given a $0$-indexed binary array `nums` of length $n$ where every element is either `0` or `1`, return the maximum length of a **contiguous subarray** `nums[l..r]` ($0 \le l \le r < n$) that contains an equal number of `0`s and `1`s. If no non-empty subarray has equal counts of `0`s and `1`s, return `0`.
 
-- Constraints: $n \le 10^5$.
+- Constraints: $1 \le n \le 10^5$; $\text{nums}[i] \in \{0, 1\}$.
 
 ## Examples
 
 ```
-Input:  nums = [0,1]        -> Output: 2
-Input:  nums = [0,1,0]      -> Output: 2   ([0,1] or [1,0])
+Example 1
+Input:  nums = [0, 1]
+Output: 2
+Explanation:
+  The entire array [0, 1] is a contiguous subarray containing one 0 and one 1.
+  Its length is 2, which is the maximum possible.
+
+Example 2
+Input:  nums = [0, 1, 0]
+Output: 2
+Explanation:
+  The balanced contiguous subarrays are nums[0..1] = [0, 1] (one 0, one 1)
+  and nums[1..2] = [1, 0] (one 1, one 0), each of length 2.
+  The full array [0, 1, 0] has two 0s and one 1, so it is unbalanced.
+
+Example 3
+Input:  nums = [0, 1, 0, 0, 1, 1]
+Output: 6
+Explanation:
+  The full array contains three 0s (at indices 0, 2, 3) and three 1s
+  (at indices 1, 4, 5), giving a balanced subarray of length 6.
 ```
 
 <figure>

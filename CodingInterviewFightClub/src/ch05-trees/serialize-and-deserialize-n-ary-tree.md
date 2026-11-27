@@ -12,15 +12,25 @@ Design `serialize(root)` and `deserialize(data)` operations for an **N-ary tree*
 ## Examples
 
 ```
-Tree:
+Example 1:
+Input:
         1
       / | \
      2  3  4
     / \    |
    5   6   7
+Output: serialize   -> "1:3,2:2,5:0,6:0,3:0,4:1,7:0"
+        deserialize -> identical N-ary tree
+Explanation:
+- Preorder emits each node as "val:childCount": root 1 has 3 children ("1:3"), child 2 has 2 children ("2:2") followed by leaves "5:0" and "6:0", child 3 is a leaf ("3:0"), and child 4 has 1 child ("4:1") followed by leaf "7:0".
+- Deserialization reads each "val:childCount" header and recursively parses exactly childCount subtrees, reconstructing the original tree.
 
-serialize   -> "1:3,2:2,5:0,6:0,3:0,4:1,7:0"
-deserialize -> identical tree
+Example 2:
+Input:  root = null
+Output: serialize   -> ""
+        deserialize -> null
+Explanation:
+- An empty N-ary tree encodes to the empty string "", and deserialize returns null immediately when data is empty.
 ```
 
 <figure>
@@ -436,6 +446,23 @@ impl Codec {
 6. **Monotonic cursor advancement:** Because preorder traversal writes children immediately after their parent, the shared `index` cursor is always positioned at the next expected node without backtracking or lookahead.
 
 Tracing `"1:3,2:2,5:0,6:0,3:0,4:1,7:0"`: `parse` reads `1:3` (3 children) -> `2:2` (2 children) -> `5:0` (leaf) -> `6:0` (leaf) -> completes node `2` -> `3:0` (leaf) -> `4:1` (1 child) -> `7:0` (leaf) -> completes node `4` -> completes node `1`. Every token is consumed exactly once and the original tree is reconstructed.
+
+## Dry Run
+
+```
+tokens = ["1:3", "2:2", "5:0", "6:0", "3:0", "4:1", "7:0"]
+
+index=0  token="1:3"  -> Node(1), parse 3 children
+  index=1  token="2:2"  -> Node(2), parse 2 children
+    index=2  token="5:0"  -> Node(5), 0 children -> return Node(5)
+    index=3  token="6:0"  -> Node(6), 0 children -> return Node(6)
+  return Node(2) with children [5, 6]
+  index=4  token="3:0"  -> Node(3), 0 children -> return Node(3)
+  index=5  token="4:1"  -> Node(4), parse 1 child
+    index=6  token="7:0"  -> Node(7), 0 children -> return Node(7)
+  return Node(4) with children [7]
+return Node(1) with children [2, 3, 4]   (index=7 == tokens.size, done)
+```
 
 ## Complexity
 

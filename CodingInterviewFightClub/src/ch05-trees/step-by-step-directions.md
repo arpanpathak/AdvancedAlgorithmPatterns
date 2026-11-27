@@ -12,8 +12,21 @@ Given the root of a binary tree with unique node values and two integers `startV
 ## Examples
 
 ```
-Input:  root = [5,1,2,3,null,6,4], startValue = 3, destValue = 6
-Output: "UURL"   (3 -> 1 [U], 1 -> 5 [U], 5 -> 2 [R], 2 -> 6 [L])
+Example 1:
+Input:  root = [5, 1, 2, 3, null, 6, 4], startValue = 3, destValue = 6
+Output: "UURL"
+Explanation:
+- The lowest common ancestor of 3 and 6 is root 5.
+- Climb from 3 to 5: 3 -> 1 ('U'), 1 -> 5 ('U'), giving "UU".
+- Descend from 5 to 6: 5 -> 2 ('R'), 2 -> 6 ('L'), giving "RL".
+- Concatenating both legs yields "UURL".
+
+Example 2:
+Input:  root = [2, 1], startValue = 2, destValue = 1
+Output: "L"
+Explanation:
+- Node 2 is the parent of node 1, so LCA(2, 1) = 2.
+- Zero upward steps are needed, and stepping left from 2 to 1 yields "L".
 ```
 
 <figure>

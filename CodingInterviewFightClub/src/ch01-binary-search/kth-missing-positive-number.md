@@ -48,10 +48,10 @@ Let <code>i*</code> be the first index satisfying <code>missing(i*) &gt;= k</cod
 
 </div>
 
-Algebraically, letting $i^*$ be the converged boundary index (`left` after the loop ends), the $k$-th missing integer sits $\text{missing}(i^*) - k + 1$ units below `arr[i^*]`. Substituting $arr[i^*] = \text{missing}(i^*) + i^* + 1$ cancels $\text{missing}(i^*)$ identically:
+Algebraically, letting $i^{\star}$ be the converged boundary index (`left` after the loop ends), the $k$-th missing integer sits $\text{missing}(i^{\star}) - k + 1$ units below `arr[i^*]`. Substituting $arr[i^{\star}] = \text{missing}(i^{\star}) + i^{\star} + 1$ cancels $\text{missing}(i^{\star})$ identically:
 
 $$
-arr[i^*] - (\text{missing}(i^*) - k + 1) = (i^* + 1 + \text{missing}(i^*)) - \text{missing}(i^*) + k - 1 = i^* + k
+arr[i^{\star}] - (\text{missing}(i^{\star}) - k + 1) = (i^{\star} + 1 + \text{missing}(i^{\star})) - \text{missing}(i^{\star}) + k - 1 = i^{\star} + k
 $$
 
 In code, this cancellation means the function never needs to index back into `arr` after the loop terminates; it returns `left + k` directly, even when `left == arr.size`.

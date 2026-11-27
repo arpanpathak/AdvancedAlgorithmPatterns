@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given a weighted directed graph (edge weights may be negative, provided no negative-weight cycle exists), compute the shortest-path distance between **every pair** of vertices.
+Given a weighted directed graph with `n` vertices labeled `0` through `n - 1` represented as an $n \times n$ adjacency matrix `graph`, where `graph[i][j]` is the weight of the directed edge $i \to j$ (`0` when $i = j$, and `INF` when no direct edge exists), compute an $n \times n$ matrix `dist` where `dist[i][j]` is the shortest-path distance from vertex `i` to vertex `j` (or `INF` if `j` is unreachable from `i`). Edge weights may be negative provided the graph contains no negative-weight cycle.
 
-- Constraints: $n \le 500$.
+- Constraints: $1 \le n \le 500$; edge weights fit within 32-bit signed integers.
 
 ## Examples
 
 ```
 Input:  graph = [[0,5,INF,10],[INF,0,3,INF],[INF,INF,0,1],[INF,INF,INF,0]]
-Output: all-pairs distances ([[0,5,8,9],[INF,0,3,4],[INF,INF,0,1],[INF,INF,INF,0]])
+Output: [[0,5,8,9],[INF,0,3,4],[INF,INF,0,1],[INF,INF,INF,0]]
+Explanation: The direct edge 0 -> 3 costs 10, but routing through vertices 1 and 2 via
+             0 -> 1 -> 2 -> 3 costs 5 + 3 + 1 = 9. Likewise, 0 -> 1 -> 2 costs
+             5 + 3 = 8 and 1 -> 2 -> 3 costs 3 + 1 = 4. Unreachable pairs remain INF.
+
+Input:  graph = [[0,4,INF],[INF,0,-2],[1,INF,0]]
+Output: [[0,4,2],[-1,0,-2],[1,5,0]]
+Explanation: Path 0 -> 1 -> 2 yields 4 + (-2) = 2; path 1 -> 2 -> 0 yields -2 + 1 = -1;
+             path 2 -> 0 -> 1 yields 1 + 4 = 5. The only cycle 0 -> 1 -> 2 -> 0 has
+             weight 4 + (-2) + 1 = 3 > 0, so all shortest paths are well-defined.
 ```
 
 <figure>

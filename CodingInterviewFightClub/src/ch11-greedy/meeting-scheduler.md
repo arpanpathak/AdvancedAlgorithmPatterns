@@ -12,8 +12,24 @@ Given two lists of available time intervals `slots1` and `slots2` representing t
 ## Examples
 
 ```
-Input:  slots1 = [[10,50],[60,120],[140,210]], slots2 = [[0,15],[60,70]], duration = 8
-Output: [60,68]
+Example 1:
+Input:  slots1 = [[10, 50], [60, 120], [140, 210]],
+        slots2 = [[0, 15], [60, 70]],
+        duration = 8
+Output: [60, 68]
+Explanation:
+  - Overlap of [10, 50] and [0, 15] is [10, 15], length 5 (< 8, too short).
+  - Overlap of [60, 120] and [60, 70] is [60, 70], length 10 (>= 8).
+  Taking the earliest sub-interval of length 8 within [60, 70] yields [60, 68].
+
+Example 2:
+Input:  slots1 = [[10, 50], [60, 120], [140, 210]],
+        slots2 = [[0, 15], [60, 70]],
+        duration = 12
+Output: []
+Explanation:
+  The common overlaps are [10, 15] (length 5) and [60, 70] (length 10).
+  Neither is at least 12 units long, so return the empty list [].
 ```
 
 <figure>

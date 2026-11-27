@@ -5,19 +5,29 @@
 
 ## The Problem
 
-Given the root of a binary tree, return its **maximum depth**: the number of nodes along the longest path from the root down to the farthest leaf.
+Given the `root` of a binary tree, return its **maximum depth**: the number of nodes along the longest downward path from the root node to the farthest leaf node. A *leaf* is a node with no children. An empty tree (`root == null`) has maximum depth `0`, and a single-node tree has maximum depth `1`.
 
-- Constraints: $0 \le n \le 10^4$.
+- Constraints: $0 \le n \le 10^4$, where $n$ is the number of nodes; $-100 \le \text{node.val} \le 100$.
 
 ## Examples
 
 ```
+Example 1:
 Input:      3
            / \
           9  20
              /  \
             15   7
-Output: 3   (the path 3 -> 20 -> 15 contains three nodes)
+Output: 3
+Explanation:
+- Root-to-leaf paths are 3 -> 9 (2 nodes), 3 -> 20 -> 15 (3 nodes), and 3 -> 20 -> 7 (3 nodes).
+- The maximum node count among all root-to-leaf paths is 3.
+
+Example 2:
+Input:  root = [1, null, 2]
+Output: 2
+Explanation:
+- The only root-to-leaf path is 1 -> 2, which contains 2 nodes.
 ```
 
 <figure>

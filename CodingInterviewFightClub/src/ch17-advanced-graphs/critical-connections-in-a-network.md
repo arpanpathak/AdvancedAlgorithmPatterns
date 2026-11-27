@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given `n` servers and undirected edges `connections`, return all **critical connections** (bridges): edges whose removal disconnects the network.
+Given `n` servers labeled `0` through `n - 1` and a list of undirected network links `connections` where `connections[i] = [u, v]`, return all **critical connections** (bridges): edges whose removal disconnects the network by increasing the number of connected components. Critical connections may be returned in any order, and each pair `[u, v]` may list its endpoints in either order.
 
-- Constraints: $2 \le n \le 10^5$; the input graph is connected.
+- Constraints: $2 \le n \le 10^5$; $n - 1 \le \text{connections.length} \le 10^5$; no self-loops or duplicate edges; the initial graph is connected.
 
 ## Examples
 
 ```
 Input:  n = 4, connections = [[0,1],[1,2],[2,0],[1,3]]
-Output: [[1,3]]   (the only edge whose removal splits the network)
+Output: [[1,3]]
+Explanation: Servers {0, 1, 2} form a triangle cycle, so removing any of [0,1], [1,2],
+             or [2,0] still leaves all four servers connected through the other two
+             cycle edges. Removing [1,3] isolates server 3 from {0, 1, 2}, making [1,3]
+             the only critical connection.
+
+Input:  n = 4, connections = [[0,1],[1,2],[2,3]]
+Output: [[0,1],[1,2],[2,3]]
+Explanation: The network is a simple path (tree) containing no cycles. Removing any
+             edge splits the vertices into two disconnected components, so every edge
+             is a bridge.
 ```
 
 <figure>

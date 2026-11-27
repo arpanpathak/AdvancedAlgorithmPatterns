@@ -12,8 +12,20 @@ Given an array of closed horizontal intervals `points[i] = [x_start, x_end]` rep
 ## Examples
 
 ```
-Input:  points = [[10,16],[2,8],[1,6],[7,12]]   -> Output: 2
-Input:  points = [[1,2],[3,4],[5,6],[7,8]]     -> Output: 4
+Example 1:
+Input:  points = [[10, 16], [2, 8], [1, 6], [7, 12]]
+Output: 2
+Explanation:
+  - Firing an arrow at x = 6 bursts [1, 6] and [2, 8] (both contain 6).
+  - Firing a second arrow at x = 12 bursts [7, 12] and [10, 16] (both contain 12).
+  No single x-coordinate lies inside all four intervals, so 2 arrows are required.
+
+Example 2:
+Input:  points = [[1, 2], [3, 4], [5, 6], [7, 8]]
+Output: 4
+Explanation:
+  All four intervals are pairwise disjoint, so no arrow can burst more than one balloon.
+  Therefore, 4 arrows are required.
 ```
 
 <figure>

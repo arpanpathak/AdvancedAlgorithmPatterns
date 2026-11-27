@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given an $m \times n$ integer matrix, return the length of the longest strictly increasing path moving 4-directionally (up, down, left, or right). Diagonal movement and wrapping around grid boundaries are not permitted.
+Given a 0-indexed $m \times n$ integer matrix `matrix`, return a single integer equal to the length (number of cells) of the longest **strictly increasing path** in `matrix`. From any cell `(r, c)`, a valid step moves to one of its four 4-directionally adjacent neighbors `(nr, nc)` (up, down, left, or right) within grid bounds such that `matrix[nr][nc] > matrix[r][c]`. Stepping to an equal value, moving diagonally, or wrapping around grid boundaries is not permitted. A path may start and end at any cell, and every single cell forms a valid path of length `1`.
 
-- Constraints: $1 \le m, n \le 200$.
+- Constraints: $1 \le m, n \le 200$; $0 \le \text{matrix}[r][c] \le 2^{31} - 1$.
 
 ## Examples
 
 ```
 Input:  matrix = [[9,9,4],[6,6,8],[2,1,1]]
-Output: 4  (path: 1 -> 2 -> 6 -> 9)
+Output: 4
+Explanation: Starting at (2, 1) with value 1, moving left to (2, 0)=2, up to (1, 0)=6,
+             and up to (0, 0)=9 traces the strictly increasing path 1 -> 2 -> 6 -> 9
+             of length 4. No 4-directional path visits 5 or more cells because every
+             neighbor of (0, 0)=9 has value at most 9.
+
+Input:  matrix = [[3,4,5],[3,2,6],[2,2,1]]
+Output: 4
+Explanation: Starting at (0, 0) with value 3, moving right to (0, 1)=4, right to
+             (0, 2)=5, and down to (1, 2)=6 yields the path 3 -> 4 -> 5 -> 6 of
+             length 4. Moving from (1, 1)=2 to (2, 1)=2 is forbidden because values
+             must increase strictly.
 ```
 
 <figure>
@@ -28,7 +39,7 @@ Consider the example $3 \times 3$ matrix `[[9,9,4],[6,6,8],[2,1,1]]` starting fr
 
 **Structural invariant.** Directing edges from each cell `(i, j)` to every valid orthogonal neighbor `(ni, nj)` in its 4-directional neighborhood $N(i, j)$ that satisfies `matrix[ni][nj] > matrix[i][j]` induces a directed acyclic graph (DAG), because values increase strictly along every edge and no directed cycle can form. Letting $\text{dfs}(i, j)$ denote the length of the longest strictly increasing path starting at `(i, j)`, the optimal substructure recurrence is:
 
-$$\text{dfs}(i, j) = 1 + \max_{\substack{(ni, nj) \in N(i, j) \\ \text{matrix}[ni][nj] > \text{matrix}[i][j]}} \text{dfs}(ni, nj)$$
+$$\text{dfs}(i, j) = 1 + \max_{\substack{(ni, nj) \in N(i, j) \\\\ \text{matrix}[ni][nj] > \text{matrix}[i][j]}} \text{dfs}(ni, nj)$$
 
 with base value $1$ when no neighbor in $N(i, j)$ has a strictly larger value. In the algorithm, each call checks at most four orthogonal neighbors, adds `1` for `(i, j)` to the largest strictly uphill neighbor's result, and writes that value into `cache[i][j]` so every subsequent arrival returns `cache[i][j]` in $O(1)$ time without re-evaluating outgoing edges.
 

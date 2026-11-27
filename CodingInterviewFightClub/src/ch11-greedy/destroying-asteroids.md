@@ -12,8 +12,27 @@ Given an initial planet mass `mass` and an array `asteroids` of positive integer
 ## Examples
 
 ```
-Input:  mass = 10, asteroids = [3, 9, 19, 5, 21]  -> Output: true   (sorted order: 10 -> 13 -> 18 -> 27 -> 46 -> 67)
-Input:  mass = 3,  asteroids = [3, 9, 2]          -> Output: false  (sorted order: 3 -> 5 -> 8 < 9)
+Example 1:
+Input:  mass = 10, asteroids = [3, 9, 19, 5, 21]
+Output: true
+Explanation:
+  Sort asteroids in ascending order: [3, 5, 9, 19, 21].
+  - Collide with 3  (3  <= 10): mass becomes 10 + 3  = 13.
+  - Collide with 5  (5  <= 13): mass becomes 13 + 5  = 18.
+  - Collide with 9  (9  <= 18): mass becomes 18 + 9  = 27.
+  - Collide with 19 (19 <= 27): mass becomes 27 + 19 = 46.
+  - Collide with 21 (21 <= 46): mass becomes 46 + 21 = 67.
+  All asteroids are destroyed, so return true.
+
+Example 2:
+Input:  mass = 3, asteroids = [3, 9, 2]
+Output: false
+Explanation:
+  Sort asteroids in ascending order: [2, 3, 9].
+  - Collide with 2 (2 <= 3): mass becomes 3 + 2 = 5.
+  - Collide with 3 (3 <= 5): mass becomes 5 + 3 = 8.
+  - Next asteroid has mass 9 > 8, so the planet is destroyed regardless of order.
+  Return false.
 ```
 
 <figure>

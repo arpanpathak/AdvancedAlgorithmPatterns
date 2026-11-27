@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given a string `n` representing a large integer (possibly negative) and an integer digit `x`, insert `x` at any position in `n` to maximize the resulting numerical value.
+Given a string `n` representing a very large integer (which may be positive or negative, with a leading `'-'` sign if negative) and a single integer digit `x` ($1 \le x \le 9$), insert `x` anywhere among the digits of `n` so that the resulting integer value is maximized, and return the result as a string. If `n` is negative, `x` cannot be inserted to the left of the leading `'-'` sign.
 
-- Constraints: up to $10^5$ digits in `n`.
+- Constraints: $1 \le |n| \le 10^5$; $1 \le x \le 9$; `n` has no leading zeros and represents a valid non-zero integer.
 
 ## Examples
 
 ```
-Input:  n = "99", x = 9    -> Output: "999"
-Input:  n = "-13", x = 2   -> Output: "-123"
+Input:  n = "99", x = 9
+Output: "999"
+Explanation: Because n is positive, inserting 9 at index 0, 1, or 2 all yield "999".
+             No digit in "99" is strictly less than 9, so appending at the end gives "999".
+```
+
+```
+Input:  n = "-13", x = 2
+Output: "-123"
+Explanation: Because n is negative, maximizing the value means minimizing the magnitude.
+             The possible insertions after '-' are "-213", "-123", and "-132".
+             Inserting 2 before the first digit strictly greater than 2 ('3' at index 2) gives the smallest magnitude 123, hence "-123".
 ```
 
 <figure>

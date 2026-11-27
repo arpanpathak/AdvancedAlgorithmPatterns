@@ -12,8 +12,24 @@ Given an integer array `nums`, return the **leftmost index** $i$ such that the s
 ## Examples
 
 ```
-Input:  nums = [1,7,3,6,5,6]   -> Output: 3   (left 1+7+3 = 11; right 5+6 = 11)
-Input:  nums = [1,2,3]         -> Output: -1
+Example 1
+Input:  nums = [1, 7, 3, 6, 5, 6]
+Output: 3
+Explanation: At index 3 (value 6), the sum strictly to the left is 1 + 7 + 3 = 11
+  and the sum strictly to the right is 5 + 6 = 11. Earlier indices 0, 1, and 2 have
+  (left, right) sums (0, 27), (1, 20), and (8, 17), so 3 is the leftmost pivot.
+
+Example 2
+Input:  nums = [1, 2, 3]
+Output: -1
+Explanation: The (left, right) sums at indices 0, 1, and 2 are (0, 5), (1, 3),
+  and (3, 0). No index equalizes both sides, so the result is -1.
+
+Example 3
+Input:  nums = [2, 1, -1]
+Output: 0
+Explanation: At index 0, there are no elements to the left (left sum = 0), and the
+  elements to the right sum to 1 + (-1) = 0, making index 0 a valid pivot.
 ```
 
 <figure>

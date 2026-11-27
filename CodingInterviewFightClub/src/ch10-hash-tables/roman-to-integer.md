@@ -10,9 +10,26 @@ Given a valid Roman numeral string `s` representing an integer in the range $[1,
 ## Examples
 
 ```
-Input:  s = "III"       -> Output: 3
-Input:  s = "LVIII"     -> Output: 58    (50 + 5 + 3)
-Input:  s = "MCMXCIV"   -> Output: 1994  (1000 + 900 + 90 + 4)
+Example 1
+Input:  s = "III"
+Output: 3
+Explanation:
+  Each 'I' has value 1 and no smaller symbol precedes a larger one:
+  1 + 1 + 1 = 3.
+
+Example 2
+Input:  s = "LVIII"
+Output: 58
+Explanation:
+  Symbols appear in non-increasing order: L = 50, V = 5, I = 1, I = 1, I = 1.
+  Summing gives 50 + 5 + 1 + 1 + 1 = 58.
+
+Example 3
+Input:  s = "MCMXCIV"
+Output: 1994
+Explanation:
+  Grouping subtractive pairs gives M (1000) + CM (1000 - 100 = 900)
+  + XC (100 - 10 = 90) + IV (5 - 1 = 4) = 1000 + 900 + 90 + 4 = 1994.
 ```
 
 <figure>
@@ -28,7 +45,7 @@ Summing symbol values independently fails on subtractive pairs such as `IV` ($4$
 The structural invariant underlying valid Roman numerals is a local sign rule. Let $s = c_0 c_1 \dots c_{n-1}$ be a valid numeral of length $n$, let $v(c_i)$ denote the integer weight of symbol $c_i$ at index $i$, and let $\sigma_i \in \{-1, +1\}$ denote its sign. The numeral's decimal value is the signed sum:
 
 $$
-\sum_{i=0}^{n-1} \sigma_i \cdot v(c_i), \quad \sigma_i = \begin{cases} -1 & \text{if } i < n - 1 \text{ and } v(c_i) < v(c_{i+1}), \\ +1 & \text{otherwise.} \end{cases}
+\sum_{i=0}^{n-1} \sigma_i \cdot v(c_i), \quad \sigma_i = \begin{cases} -1 & \text{if } i < n - 1 \text{ and } v(c_i) < v(c_{i+1}), \\\\ +1 & \text{otherwise.} \end{cases}
 $$
 
 In the algorithm, because $\sigma_i$ depends exclusively on the immediately following symbol $v(c_{i+1})$, scanning from right to left caches $v(c_{i+1})$ in a single scalar `prevVal` (initialized to `0`): at each index `i`, `cur >= prevVal` adds `cur` to `sum`, while `cur < prevVal` subtracts `cur`, then `prevVal` updates to `cur`.

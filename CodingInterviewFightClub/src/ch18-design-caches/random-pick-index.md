@@ -5,17 +5,34 @@
 
 ## The Problem
 
-Given an integer array `nums` that may contain duplicates, implement `pick(target)` to return a **uniformly random** index `i` such that `nums[i] == target`. Each valid index for `target` must be selected with equal probability $1 / c$, where $c$ is the multiplicity of `target` in `nums`.
+Given an integer array `nums` that may contain duplicate values, design a class `RandomPickIndex` supporting uniform index sampling by value:
 
-- Constraints: $n \le 2 \times 10^4$; at most $10^4$ calls to `pick`; `target` is guaranteed to exist in `nums`.
+- `RandomPickIndex(nums)`: initializes the structure with the integer array `nums`.
+- `pick(target)`: returns a **uniformly random** 0-based index `i` such that `nums[i] == target`. If `target` appears $c$ times in `nums`, each matching index must be returned with exact probability $1 / c$.
+
+- Constraints: $1 \le \text{nums.length} \le 2 \times 10^4$; $-2^{31} \le \text{nums}[i] \le 2^{31} - 1$; `target` is guaranteed to exist in `nums`; at most $10^4$ calls to `pick`.
 
 ## Examples
 
-```
-["Solution","pick","pick","pick"]
-[[[1,2,3,3,3]],[3],[1],[3]]
--> [null,2/3/4 with prob 1/3,0,2/3/4 with prob 1/3]
-```
+### Example 1 (Duplicates and Unique Values in the Same Array)
+
+- **Input:**
+  ```
+  ["RandomPickIndex", "pick", "pick", "pick"]
+  [[[1, 2, 3, 3, 3]], [3], [1], [3]]
+  ```
+- **Output:** `[null, 4, 0, 2]` (any index in `{2, 3, 4}` is valid for `pick(3)`, each with probability $1/3$)
+- **Explanation:** Construction builds the inverted index `{1: [0], 2: [1], 3: [2, 3, 4]}`. The first `pick(3)` retrieves bucket `[2, 3, 4]` and draws a uniform offset in `{0, 1, 2}`, returning `2`, `3`, or `4` with probability $1/3$ each (for instance, `4`). `pick(1)` retrieves bucket `[0]` of size `1` and deterministically returns `0`. The second `pick(3)` independently draws from `[2, 3, 4]` with probability $1/3$ each (for instance, `2`).
+
+### Example 2 (All Elements Identical)
+
+- **Input:**
+  ```
+  ["RandomPickIndex", "pick", "pick"]
+  [[[7, 7, 7, 7]], [7], [7]]
+  ```
+- **Output:** `[null, 1, 3]` (each index in `{0, 1, 2, 3}` has probability $1/4$)
+- **Explanation:** Construction maps value `7` to a single bucket `{7: [0, 1, 2, 3]}` of multiplicity `4`. Every `pick(7)` call draws a uniform integer $r \in \{0, 1, 2, 3\}$ and returns `bucket[r]` in $O(1)$ time, giving each of the four indices exact selection probability $1/4$.
 
 <figure>
 <img src="../figures/ch18_random_pick_index.svg" alt="Random Pick Index diagram"/>
@@ -195,11 +212,19 @@ impl Solution {
 
 ## Dry run
 
-**Input:** `nums = [1,2,3,3,3]`, `pick(3)`.
+**Input:** `nums = [1, 2, 3, 3, 3]`, calls `pick(3)`, `pick(1)`, `pick(3)`.
 
 ```
-map: {1:[0], 2:[1], 3:[2,3,4]}.
-pick(3): random draw from [2,3,4] — each with prob 1/3 ✓
+init([1, 2, 3, 3, 3]):
+  i=0 (val=1) -> map = {1: [0]}
+  i=1 (val=2) -> map = {1: [0], 2: [1]}
+  i=2 (val=3) -> map = {1: [0], 2: [1], 3: [2]}
+  i=3 (val=3) -> map = {1: [0], 2: [1], 3: [2, 3]}
+  i=4 (val=3) -> map = {1: [0], 2: [1], 3: [2, 3, 4]}
+
+pick(3): bucket = [2, 3, 4], draw r in [0, 2] -> returns 2, 3, or 4 (prob 1/3 each)
+pick(1): bucket = [0],       draw r in [0, 0] -> returns 0          (prob 1.0)
+pick(3): bucket = [2, 3, 4], draw r in [0, 2] -> returns 2, 3, or 4 (prob 1/3 each)
 ```
 
 ## Complexity

@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given an undirected graph with `n` vertices and edge list `connections`, find all vertices whose removal **disconnects** the graph (articulation points, also called cut vertices).
+Given an undirected graph with `n` vertices labeled `0` through `n - 1` and an edge list `edges` where each entry `[u, v]` denotes an undirected edge between `u` and `v`, return the set of all **articulation points** (also called cut vertices): vertices whose removal, together with all incident edges, strictly increases the number of connected components of the graph.
 
-- Constraints: $n \le 10^5$.
+- Constraints: $1 \le n \le 10^5$; $0 \le |E| \le 2 \cdot 10^5$; no self-loops.
 
 ## Examples
 
 ```
-Input:  edges = [[0,1],[0,2],[1,2],[2,3],[3,4]]
-Output: {2, 3}   (removing 2 splits {0,1} from {3,4}; removing 3 splits 2's side)
+Input:  n = 5, edges = [[0,1],[0,2],[1,2],[2,3],[3,4]]
+Output: {2, 3}
+Explanation: Removing vertex 2 splits the graph into two components {0, 1} and {3, 4}.
+             Removing vertex 3 splits {0, 1, 2} from {4}. Removing 0 or 1 leaves the
+             remaining vertices connected through the other triangle edges, and removing
+             leaf 4 leaves {0, 1, 2, 3} connected.
+
+Input:  n = 4, edges = [[0,1],[1,2],[2,3],[3,0]]
+Output: {}
+Explanation: The graph is a 4-cycle. Deleting any single vertex leaves a connected path
+             of 3 vertices, so no articulation points exist.
 ```
 
 <figure>

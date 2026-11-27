@@ -253,17 +253,23 @@
   }
 
   function repairMarkdownMath(root) {
-    // 1. Repair Markdown <em>...</em> caused by underscores inside $...$ / $$...$$
-    // 2. Repair Markdown eating \\ before [2mm] inside \begin{cases}
+    // 1. Repair Markdown <em>...</em> caused by underscores or asterisks inside $...$ / $$...$$
+    // 2. Repair Markdown eating \\ inside \begin{cases}, \begin{aligned}, \substack
     root.querySelectorAll('p, li, td, th, blockquote, .callout').forEach(function (el) {
       if (el.closest('pre, code')) return;
       var html = el.innerHTML;
       if (html.indexOf('$') === -1) return;
+      // Fix cross-math <em> caused by two $x^*$ on the same line: $b^<em>$ ... $b^</em>$
       var updated = html
+        .replace(/\^<em>/g, '^{\\star}')
+        .replace(/\^<\/em>/g, '^{\\star}')
         .replace(/(\$\$[\s\S]*?\$\$|\$[^$\n]+?\$)/g, function (seg) {
           return seg
             .replace(/<em>([\s\S]*?)<\/em>/g, '_$1_')
-            .replace(/\\\[(\d+(?:mm|pt|em|px))\]/g, '\\\\[$1]');
+            .replace(/\\\[(\d+(?:mm|pt|em|px))\]/g, '\\\\[$1]')
+            .replace(/\\begin\{(cases|aligned|pmatrix|bmatrix|array|matrix)\}([\s\S]*?)\\end\{\1\}/g, function (env) {
+              return env.replace(/(^|[^\\])\\\s*\n/g, '$1\\\\\n');
+            });
         });
       if (updated !== html) el.innerHTML = updated;
     });

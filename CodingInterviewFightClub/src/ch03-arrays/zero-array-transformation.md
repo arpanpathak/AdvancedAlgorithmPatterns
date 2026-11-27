@@ -12,8 +12,17 @@ Given an integer array `nums` of length $n$ and a list of range queries `queries
 ## Examples
 
 ```
-Input:  nums = [1,0,1], queries = [[0,2]]   -> Output: true  (one query covers all)
-Input:  nums = [4,3,2,1], queries = [[1,3],[0,2]]  -> Output: false
+Example 1
+Input:  nums = [1, 0, 1], queries = [[0, 2]]
+Output: true
+Explanation: Query [0, 2] covers indices 0, 1, and 2. Decrementing indices 0 and 2 by 1
+  and leaving index 1 unchanged transforms [1, 0, 1] into [0, 0, 0].
+
+Example 2
+Input:  nums = [4, 3, 2, 1], queries = [[1, 3], [0, 2]]
+Output: false
+Explanation: Applying both queries gives maximum decrements [1, 2, 2, 1] across indices
+  0 through 3. Because nums[0] = 4 > 1 and nums[1] = 3 > 2, nums cannot be reduced to all zeros.
 ```
 
 <figure>

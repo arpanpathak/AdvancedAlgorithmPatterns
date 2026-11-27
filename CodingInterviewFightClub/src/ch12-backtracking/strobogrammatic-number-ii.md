@@ -5,14 +5,25 @@
 
 ## The Problem
 
-Given an integer `n`, return all **length-$n$ strobogrammatic numbers**, meaning numeric strings that read identically when rotated 180 degrees.
+Given a positive integer `n`, return all **length-$n$ strobogrammatic numbers** as strings, in any order. A strobogrammatic number is a numeric string that reads identically when rotated 180 degrees: `'0'`, `'1'`, and `'8'` map to themselves, `'6'` and `'9'` map to each other, and all other digits are invalid. Multi-digit numbers (`n > 1`) may not begin with `'0'`, whereas `"0"` is valid when `n = 1`.
 
 - Constraints: $1 \le n \le 14$.
 
 ## Examples
 
 ```
-Input:  n = 2   -> Output: ["11","69","88","96"]
+Input:  n = 2
+Output: ["11", "69", "88", "96"]
+Explanation: Wrapping the empty core "" with each valid non-zero outer rotation pair
+             ('1'/'1', '6'/'9', '8'/'8', '9'/'6') produces 4 strings. "00" is excluded
+             because a multi-digit number cannot have a leading '0'.
+```
+
+```
+Input:  n = 1
+Output: ["0", "1", "8"]
+Explanation: A 1-digit number is strobogrammatic if and only if the digit looks
+             identical after a 180-degree rotation, which holds only for '0', '1', and '8'.
 ```
 
 <figure>

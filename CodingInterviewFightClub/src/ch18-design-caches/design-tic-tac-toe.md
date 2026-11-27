@@ -5,17 +5,39 @@
 
 ## The Problem
 
-Design a Tic-Tac-Toe game engine on an $n \times n$ board where `move(row, col, player)` places a mark for player `1` or `2` and returns the winning player identifier (`1` or `2`), or `0` if no player has yet completed a winning line. Each move must execute in $O(1)$ time.
+Design a Tic-Tac-Toe game engine on an $n \times n$ 0-indexed board (`0 <= row, col < n`) initialized by `TicTacToe(n)`. The method `move(row, col, player)` places a mark for `player` (`1` or `2`) on the unoccupied cell `(row, col)` and returns:
 
-- Constraints: $n \le 100$; at most $n^2$ valid moves.
+- `1` if player `1` wins immediately with this move,
+- `2` if player `2` wins immediately with this move, or
+- `0` if neither player has yet completed a winning line.
+
+A player wins by occupying all `n` cells of any horizontal row, any vertical column, the main diagonal (`row == col`), or the anti-diagonal (`row + col == n - 1`). Each move must execute in $O(1)$ time.
+
+- Constraints: $2 \le n \le 100$; `player` is `1` or `2`; every move targets an unoccupied cell; no moves occur after a player has won (at most $n^2$ moves).
 
 ## Examples
 
-```
-["TicTacToe","move","move","move","move","move","move","move"]
-[[3],[0,0,1],[0,2,2],[2,2,1],[1,1,2],[2,0,1],[1,0,2],[2,1,1]]
--> [null,0,0,0,0,0,0,1]
-```
+### Example 1 (Row Win)
+
+- **Input:**
+  ```
+  ["TicTacToe", "move", "move", "move", "move", "move", "move", "move"]
+  [[3], [0, 0, 1], [0, 2, 2], [2, 2, 1], [1, 1, 2], [2, 0, 1], [1, 0, 2], [2, 1, 1]]
+  ```
+- **Output:** `[null, 0, 0, 0, 0, 0, 0, 1]`
+- **Explanation:**
+  1. Moves 1 through 6 place player `1` at `(0, 0)`, `(2, 2)`, `(2, 0)` and player `2` at `(0, 2)`, `(1, 1)`, `(1, 0)`. No row, column, or diagonal holds `3` matching marks, so each returns `0`.
+  2. Move 7 places player `1` at `(2, 1)`, completing row `2` with `(2, 0)`, `(2, 1)`, and `(2, 2)`. The method returns `1`.
+
+### Example 2 (Anti-Diagonal Win)
+
+- **Input:**
+  ```
+  ["TicTacToe", "move", "move", "move", "move", "move", "move"]
+  [[3], [0, 0, 1], [0, 2, 2], [0, 1, 1], [1, 1, 2], [2, 2, 1], [2, 0, 2]]
+  ```
+- **Output:** `[null, 0, 0, 0, 0, 0, 2]`
+- **Explanation:** Player `1` occupies `(0, 0)`, `(0, 1)`, and `(2, 2)`, leaving row `0` and the main diagonal incomplete (only `2` marks each). Meanwhile, player `2` occupies `(0, 2)`, `(1, 1)`, and `(2, 0)`; all three coordinates satisfy `row + col == 2` (`n - 1`), completing the anti-diagonal on move 6 and returning `2`.
 
 <figure>
 <img src="../figures/ch18_design_tic_tac_toe.svg" alt="Design TicTacToe diagram"/>

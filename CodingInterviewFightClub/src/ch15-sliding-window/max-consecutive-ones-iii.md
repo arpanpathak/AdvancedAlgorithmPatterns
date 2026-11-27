@@ -5,15 +5,27 @@
 
 ## The Problem
 
-Given a binary array `nums` and an integer `k`, return the length of the **longest contiguous subarray containing at most $k$ zeros** (equivalently, the longest run of `1`s obtainable by flipping at most $k$ zeros to ones).
+Given a binary array `nums` ($\text{nums}[i] \in \{0, 1\}$) and an integer `k`, return the length of the **longest contiguous subarray containing at most $k$ zeros** (equivalently, the longest contiguous run of `1`s obtainable by flipping at most $k$ zeros to `1`s). When $k = 0$, no flips are permitted, and the answer is the longest existing run of consecutive `1`s.
 
-- Constraints: $1 \le n \le 10^5$; $0 \le k \le n$.
+- Constraints: $1 \le n \le 10^5$; $\text{nums}[i] \in \{0, 1\}$; $0 \le k \le n$.
 
 ## Examples
 
 ```
-Input:  nums = [1,1,1,0,0,0,1,1,1,1,0], k = 2   -> Output: 6   ([1,1,1,0,0,1,1,1,1] -> flip two zeros)
-Input:  nums = [0,0,1,1,0,0,1,1,1,0,1,1,0,0,0,1,1,1,1], k = 3 -> Output: 10
+Input:  nums = [1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0], k = 2
+Output: 6
+Explanation: Flipping the two zeros at indices 5 and 10 converts the subarray
+  nums[5..10] = [0, 1, 1, 1, 1, 0] into [1, 1, 1, 1, 1, 1] of length 6
+  (similarly, flipping indices 4 and 5 gives nums[4..9] of length 6).
+  Every length-7 subarray contains at least 3 zeros, exceeding k = 2.
+```
+
+```
+Input:  nums = [0, 0, 1, 1, 0, 0, 1, 1, 1, 0, 1, 1, 0, 0, 0, 1, 1, 1, 1], k = 3
+Output: 10
+Explanation: Subarray nums[2..11] = [1, 1, 0, 0, 1, 1, 1, 0, 1, 1] has length 10
+  and contains 3 zeros (at indices 4, 5, and 9). Flipping those three zeros
+  produces 10 consecutive 1s, and no length-11 subarray has at most 3 zeros.
 ```
 
 <figure>

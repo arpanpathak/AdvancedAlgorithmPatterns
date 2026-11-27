@@ -10,8 +10,20 @@ Given an array of two-dimensional integer coordinates `points`, determine the **
 ## Examples
 
 ```
-Input:  points = [[1,1],[2,2],[3,3]]              -> Output: 3
-Input:  points = [[1,1],[3,2],[5,3],[4,1],[2,3],[1,4]]  -> Output: 4
+Example 1
+Input:  points = [[1,1], [2,2], [3,3]]
+Output: 3
+Explanation:
+  All three points satisfy y = x (slope 1 from anchor (1,1)),
+  so all 3 points lie on the same straight line.
+
+Example 2
+Input:  points = [[1,1], [3,2], [5,3], [4,1], [2,3], [1,4]]
+Output: 4
+Explanation:
+  The four points (4,1), (3,2), (2,3), and (1,4) all satisfy x + y = 5
+  (slope -1). By contrast, (1,1), (3,2), and (5,3) lie on a line of only
+  3 points (slope 1/2). Hence the maximum collinear count is 4.
 ```
 
 <figure>

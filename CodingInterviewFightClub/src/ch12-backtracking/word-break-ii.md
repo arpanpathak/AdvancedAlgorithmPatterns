@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given a string `s` and a dictionary of strings `wordDict`, return all possible ways to segment `s` into a sequence of space-separated dictionary words.
+Given a non-empty string `s` and a dictionary of distinct strings `wordDict`, insert spaces into `s` to construct sentences in which every space-separated word belongs to `wordDict`. Each dictionary word may be reused any number of times in a sentence, and all characters of `s` must be consumed in order with no overlap. Return all possible valid sentences in any order; if no valid segmentation exists, return an empty list `[]`.
 
-- Constraints: $1 \le |s| \le 20$; $|\text{wordDict}| \le 1000$.
+- Constraints: $1 \le |s| \le 20$; $1 \le |\text{wordDict}| \le 1000$; strings consist of lowercase English letters.
 
 ## Examples
 
 ```
-Input:  s = "catsanddog", wordDict = ["cat","cats","and","sand","dog"]
-Output: ["cats and dog","cat sand dog"]
+Input:  s = "catsanddog", wordDict = ["cat", "cats", "and", "sand", "dog"]
+Output: ["cats and dog", "cat sand dog"]
+Explanation: Two dictionary segmentations cover all 10 characters of s:
+             "cat" + "sand" + "dog" -> "cat sand dog", and
+             "cats" + "and" + "dog" -> "cats and dog".
+```
+
+```
+Input:  s = "catsandog", wordDict = ["cats", "dog", "sand", "and", "cat"]
+Output: []
+Explanation: Matching prefix "cat" leaves "sandog" (whose prefix "sand" leaves "og"),
+             and matching "cats" leaves "andog" (whose prefix "and" leaves "og").
+             Because "og" cannot be formed from wordDict, no valid sentence exists.
 ```
 
 <figure>

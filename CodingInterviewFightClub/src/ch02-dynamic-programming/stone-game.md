@@ -12,7 +12,21 @@ An even number of stone piles are arranged in a row, where `piles[i]` is a posit
 ## Examples
 
 ```
-Input:  piles = [5, 3, 4, 5]   -> Output: true
+Example 1
+Input:  piles = [5, 3, 4, 5]
+Output: true
+Explanation:
+  The first player takes the left 5, leaving [3, 4, 5]. Whether the second
+  player takes 3 or 5, the first player takes 4 next and finishes with
+  5 + 4 = 9 stones against the second player's 3 + 5 = 8 stones.
+
+Example 2
+Input:  piles = [3, 7, 2, 3]
+Output: true
+Explanation:
+  The even-indexed piles sum to 3 + 2 = 5 while the odd-indexed piles sum to
+  7 + 3 = 10. Taking the rightmost pile (index 3, value 3) forces the opponent
+  to expose an odd-indexed pile, guaranteeing the first player 10 > 5 stones.
 ```
 
 <figure>
@@ -257,4 +271,4 @@ The cache holds one integer net advantage for each upper-triangular pair `(i, j)
 ## Variants and Follow-Ups
 
 - **Predict the Winner:** Relaxes the even-length and odd-sum constraints, allowing arbitrary array lengths and ties (where $\text{dp}(0, n - 1) \ge 0$ suffices for the first player to win). Because the parity shortcut no longer applies, the $O(n^2)$ range dynamic programming formulation is required.
-- **Why Relative Score Replaces Two-Score Tuples:** Storing a pair `(score1, score2)` is redundant because the sum of stones in `piles[i..j]` is a fixed constant $T_{i,j}$. Given the net difference $D = \text{score}_1 - \text{score}_2$, both individual scores are uniquely recovered as $\frac{T_{i,j} + D}{2}$ and $\frac{T_{i,j} - D}{2}$, so maximizing $D$ is strictly equivalent to maximizing the active player's absolute stone count.
+- **Why Relative Score Replaces Two-Score Tuples:** Storing a pair `(score1, score2)` is redundant because the sum of stones in `piles[i..j]` is a fixed constant $T_{i,j}$. Given the net difference $D = \text{score}\sb{1} - \text{score}\sb{2}$, both individual scores are uniquely recovered as $\frac{T_{i,j} + D}{2}$ and $\frac{T_{i,j} - D}{2}$, so maximizing $D$ is strictly equivalent to maximizing the active player's absolute stone count.

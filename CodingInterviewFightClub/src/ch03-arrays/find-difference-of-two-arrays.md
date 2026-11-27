@@ -12,7 +12,18 @@ Given two 0-indexed integer arrays `nums1` and `nums2`, return a two-element lis
 ## Examples
 
 ```
-Input:  nums1 = [1,2,3], nums2 = [2,4,6]   -> Output: [[1,3],[4,6]]
+Example 1
+Input:  nums1 = [1, 2, 3], nums2 = [2, 4, 6]
+Output: [[1, 3], [4, 6]]
+Explanation: Value 2 is shared by both arrays and excluded. Distinct integers in
+  nums1 absent from nums2 are [1, 3]; distinct integers in nums2 absent from nums1 are [4, 6].
+
+Example 2
+Input:  nums1 = [1, 2, 3, 3], nums2 = [1, 1, 2, 2]
+Output: [[3], []]
+Explanation: Values 1 and 2 appear in both arrays. Value 3 appears twice in nums1
+  and is absent from nums2, so the first list contains [3] once (deduplicated).
+  Every value in nums2 appears in nums1, so the second list is empty [].
 ```
 
 <figure>

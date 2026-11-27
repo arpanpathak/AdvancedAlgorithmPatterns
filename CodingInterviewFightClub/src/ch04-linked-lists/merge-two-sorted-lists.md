@@ -11,13 +11,20 @@ Given the heads of two singly linked lists whose node values are sorted in non-d
 
 ## Examples
 
-```
-Input:  list1 = 1 -> 2 -> 4, list2 = 1 -> 3 -> 4
-Output: 1 -> 1 -> 2 -> 3 -> 4 -> 4
+**Example 1:**
+- **Input:** `list1 = [1, 2, 4]`, `list2 = [1, 3, 4]`
+- **Output:** `[1, 1, 2, 3, 4, 4]`
+- **Explanation:** Comparing the two active heads step by step splices `1` (from `list1`), `1` (from `list2`), `2` (from `list1`), `3` (from `list2`), and `4` (from `list1`). Once `list1` is exhausted, the remaining node `4` of `list2` is attached directly to form `1 -> 1 -> 2 -> 3 -> 4 -> 4`.
 
-Input:  list1 = [], list2 = []           -> Output: []
-Input:  list1 = [], list2 = [0]          -> Output: [0]
-```
+**Example 2:**
+- **Input:** `list1 = []`, `list2 = [0]`
+- **Output:** `[0]`
+- **Explanation:** Because `list1` is empty (`null`), the comparison loop performs zero iterations and the entire non-empty remainder `list2` (`[0]`) is attached directly after the sentinel node, returning `[0]`.
+
+**Example 3:**
+- **Input:** `list1 = []`, `list2 = []`
+- **Output:** `[]`
+- **Explanation:** Both input lists are empty (`null`), so no nodes are spliced and the returned head is `null`.
 
 <figure>
 <img src="../figures/ch04_merge_two_sorted_lists.svg" alt="Merge Two Sorted Lists diagram"/>

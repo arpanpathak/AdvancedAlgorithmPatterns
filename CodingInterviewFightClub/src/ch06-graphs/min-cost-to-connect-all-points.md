@@ -5,18 +5,25 @@
 
 ## The Problem
 
-Given an array of planar coordinates `points[i] = [x, y]`, connect all points so that the total **Manhattan distance** (`|x1 - x2| + |y1 - y2|`) of the connecting edges is minimized. Return the minimum total cost.
+Given a 0-indexed array `points` of $n$ distinct planar integer coordinates `points[i] = [x_i, y_i]`, the cost of connecting two points `points[i]` and `points[j]` with an undirected edge is their **Manhattan distance** $|x_i - x_j| + |y_i - y_j|$. Return an integer equal to the minimum total cost required to connect all $n$ points so that there is exactly one simple path between any pair of points (a minimum spanning tree of the implicit complete undirected graph on `points`). When $n = 1$, no edges are needed and the minimum cost is `0`.
 
-- Constraints: $1 \le n \le 1000$; coordinates lie in $[-10^6, 10^6]$.
+- Constraints: $1 \le n \le 1000$; $-10^6 \le x_i, y_i \le 10^6$; all pairs $(x_i, y_i)$ are distinct.
 
 ## Examples
 
 ```
 Input:  points = [[0,0],[2,2],[3,10],[5,2],[7,0]]
-Output: 20   (edges: (0,0)-(2,2)=4, (2,2)-(5,2)=3, (5,2)-(7,0)=4, (2,2)-(3,10)=9 -> 4+3+4+9=20)
+Output: 20
+Explanation: Connecting the 5 points with 4 edges: (2,2)-(5,2) of cost 3, (0,0)-(2,2)
+             of cost 4, (5,2)-(7,0) of cost 4, and (2,2)-(3,10) of cost 9 links all
+             points into a single spanning tree with minimum total cost
+             3 + 4 + 4 + 9 = 20.
 
 Input:  points = [[0,0],[1,1],[1,0],[-1,1]]
-Output: 4    (three edges of Manhattan length 1 each — the unit square minus one side)
+Output: 4
+Explanation: Edge (0,0)-(1,0) has Manhattan cost 1, edge (1,0)-(1,1) has cost 1, and
+             edge (0,0)-(-1,1) (or (1,1)-(-1,1)) has cost 2. These 3 edges connect all
+             4 points with minimum total cost 1 + 1 + 2 = 4.
 ```
 
 <figure>
@@ -355,24 +362,28 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** `points = [[0,0],[2,2],[3,10],[5,2],[7,0]]` (call them A, B, C, D, E).
+**Input:** `points = [[0,0],[2,2],[3,10],[5,2],[7,0]]` (labeled `A` through `E`, indices `0` through `4`).
 
 ```
-All 10 edges with Manhattan weights:
-A-B=4, A-C=13, A-D=7, A-E=7, B-C=9, B-D=3, B-E=7, C-D=10, C-E=14, D-E=4
-Sorted: (B,D,3) (A,B,4) (D,E,4) (A,D,7) (A,E,7) (B,E,7) (B,C,9) (C,D,10) (A,C,13) (C,E,14)
+All 10 pairwise Manhattan edges:
+  A-B=4, A-C=13, A-D=7, A-E=7, B-C=9, B-D=3, B-E=7, C-D=10, C-E=14, D-E=4
+Sorted by weight:
+  (B,D,3), (A,B,4), (D,E,4), (A,D,7), (A,E,7), (B,E,7), (B,C,9), (C,D,10), (A,C,13), (C,E,14)
 
-(B,D,3): find(B)!=find(D) -> union, cost=3.   components: {B,D} {A} {C} {E}
-(A,B,4): different -> union, cost=7.          components: {A,B,D} {C} {E}
-(D,E,4): different -> union, cost=11.         components: {A,B,D,E} {C}
-(A,D,7): same component (A and D both in {A,B,D,E}) -> skip (would form a cycle)
-(A,E,7): same component -> skip
-(B,E,7): same component -> skip
-(B,C,9): different -> union, cost=20.         components: {A,B,C,D,E}  (all connected!)
-(C,D,10): same component -> skip  (and every remaining edge skips)
-taken = 4 = n-1 -> cost = 3 + 4 + 4 + 9 = 20 ✓
+Step | Edge     | find(u) != find(v) | Action         | Components          | cost
+-----+----------+--------------------+----------------+---------------------+-----
+  1  | (B,D, 3) | true               | union(B, D)    | {B,D},{A},{C},{E}   |   3
+  2  | (A,B, 4) | true               | union(A, B)    | {A,B,D},{C},{E}     |   7
+  3  | (D,E, 4) | true               | union(D, E)    | {A,B,D,E},{C}       |  11
+  4  | (A,D, 7) | false              | skip (cycle)   | {A,B,D,E},{C}       |  11
+  5  | (A,E, 7) | false              | skip (cycle)   | {A,B,D,E},{C}       |  11
+  6  | (B,E, 7) | false              | skip (cycle)   | {A,B,D,E},{C}       |  11
+  7  | (B,C, 9) | true               | union(B, C)    | {A,B,C,D,E}         |  20
+  8  | (C,D,10) | false              | skip (all remaining edges skip)
+
+Result: 4 accepted edges (n - 1), total cost = 3 + 4 + 4 + 9 = 20
 ```
 
 The accepted edges (`B-D`, `A-B`, `D-E`, and `B-C`) match the example edge set. The skipped edges correspond to candidate pairs whose endpoints already belong to the same component, where adding the edge would introduce a cycle. The `find(u) != find(v)` predicate prevents cycle formation while preserving optimality.

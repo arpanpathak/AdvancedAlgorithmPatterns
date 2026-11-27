@@ -12,7 +12,17 @@ Given a string `s` containing lowercase letters and `'*'` characters, each `'*'`
 ## Examples
 
 ```
-Input:  s = "leet**cod*e"   -> Output: "lecoe"
+Input:  s = "leet**cod*e"
+Output: "lecoe"
+Explanation:
+  First '*' removes 't' -> "lee*cod*e".
+  Second '*' removes 'e' -> "lecod*e".
+  Third '*' removes 'd' -> "lecoe".
+
+Input:  s = "erase*****"
+Output: ""
+Explanation: Each of the five '*' characters deletes the closest remaining letter
+  to its left ('e', 's', 'a', 'r', 'e'), leaving the empty string "".
 ```
 
 <figure>

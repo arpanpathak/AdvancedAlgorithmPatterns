@@ -63,7 +63,7 @@ Let $(r_s, c_s) = \text{startPos}$ and $(r_h, c_h) = \text{homePos}$. Consider a
 Therefore, the exact minimum cost equals the sum of `rowCosts` over the half-open interval from $r_s$ to $r_h$ (excluding $r_s$, including $r_h$) plus the sum of `colCosts` over the half-open interval from $c_s$ to $c_h$ (excluding $c_s$, including $c_h$):
 
 $$
-\text{Cost}^* = \sum_{r \in (r_s, r_h]} \text{rowCosts}[r] + \sum_{c \in (c_s, c_h]} \text{colCosts}[c]
+\text{Cost}^{\star} = \sum_{r \in (r_s, r_h]} \text{rowCosts}[r] + \sum_{c \in (c_s, c_h]} \text{colCosts}[c]
 $$
 
 where $(a, b]$ denotes $\{a + 1, \dots, b\}$ when $a < b$, $\{a - 1, \dots, b\}$ when $a > b$, and $\emptyset$ when $a = b$.

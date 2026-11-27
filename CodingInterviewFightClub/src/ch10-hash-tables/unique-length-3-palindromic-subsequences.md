@@ -5,15 +5,36 @@
 
 ## The Problem
 
-Given a lowercase English string `s`, return the number of **distinct** palindromic subsequences of length $3$ (forms such as `"aba"` or `"aaa"`).
+Given a lowercase English string `s` of length $n$, return the number of **distinct** palindromic **subsequences** of `s` that have length $3$ (strings of the form `c x c` such as `"aba"` or `"aaa"`). A subsequence is formed by deleting zero or more characters without changing the relative order of the remaining characters (characters need not be contiguous). Even if the same length-3 palindrome appears across multiple index triples $(i, j, k)$, it is counted only once.
 
-- Constraints: $3 \le n \le 10^5$; `s` consists of lowercase English letters.
+- Constraints: $3 \le n \le 10^5$; `s` consists exclusively of lowercase English letters.
 
 ## Examples
 
 ```
-Input:  s = "aabca"   -> Output: 3   ("aba","aaa","aca")
-Input:  s = "adc"     -> Output: 0
+Example 1
+Input:  s = "aabca"
+Output: 3
+Explanation:
+  Outer letter 'a' spans indices 0 to 4, enclosing interior substring "abc".
+  Its 3 distinct middle characters ('a', 'b', 'c') form the 3 distinct
+  palindromic subsequences "aaa", "aba", and "aca".
+  Letters 'b' and 'c' each appear once and cannot form an outer pair.
+
+Example 2
+Input:  s = "adc"
+Output: 0
+Explanation:
+  Every character appears only once, so no outer pair of matching characters exists.
+
+Example 3
+Input:  s = "bbcbaba"
+Output: 4
+Explanation:
+  Outer 'b' spans indices 0 to 5 (interior "bcba", distinct middles {'b', 'c', 'a'})
+  yielding "bbb", "bcb", and "bab".
+  Outer 'a' spans indices 4 to 6 (interior "b", distinct middle {'b'})
+  yielding "aba". Total distinct length-3 palindromes = 3 + 1 = 4.
 ```
 
 <figure>

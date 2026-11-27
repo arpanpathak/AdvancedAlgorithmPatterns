@@ -12,8 +12,17 @@ Given a sorted integer array `nums` and inclusive bounds `[lower, upper]`, retur
 ## Examples
 
 ```
-Input:  nums = [0,1,3,50,75], lower = 0, upper = 99
-Output: [[2,2],[4,49],[51,74],[76,99]]
+Example 1
+Input:  nums = [0, 1, 3, 50, 75], lower = 0, upper = 99
+Output: [[2, 2], [4, 49], [51, 74], [76, 99]]
+Explanation: Elements 0 and 1 are consecutive with no gap. Missing integers between
+  1 and 3 form [2, 2]; between 3 and 50 form [4, 49]; between 50 and 75 form [51, 74];
+  and above 75 through upper = 99 form [76, 99].
+
+Example 2
+Input:  nums = [-1], lower = -1, upper = -1
+Output: []
+Explanation: The single element -1 covers the entire interval [-1, -1], leaving no missing ranges.
 ```
 
 <figure>

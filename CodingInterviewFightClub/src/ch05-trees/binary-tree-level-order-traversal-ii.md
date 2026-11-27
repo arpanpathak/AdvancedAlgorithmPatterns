@@ -5,14 +5,26 @@
 
 ## The Problem
 
-Given the root of a binary tree, return the **bottom-up level-order traversal** of its node values (from the deepest level up to the root, left to right within each level).
+Given the `root` of a binary tree, return the **bottom-up level-order traversal** of its node values as a list of lists. Nodes at the same depth are grouped together in left-to-right order, and the outer list is ordered from the deepest level up to depth `0` (the root). If the tree is empty, return an empty list `[]`.
 
-- Constraints: $0 \le n \le 2000$.
+- Constraints: $0 \le n \le 2000$, where $n$ is the number of nodes; $-1000 \le \text{node.val} \le 1000$.
 
 ## Examples
 
 ```
-Input:  root = [3,9,20,null,null,15,7]   -> Output: [[15,7],[9,20],[3]]
+Example 1:
+Input:  root = [3, 9, 20, null, null, 15, 7]
+Output: [[15, 7], [9, 20], [3]]
+Explanation:
+- Top-down levels are depth 0: [3], depth 1: [9, 20], depth 2: [15, 7].
+- Reversing the order of levels while keeping left-to-right order inside each level yields [[15, 7], [9, 20], [3]].
+
+Example 2:
+Input:  root = [1, 2, null, 3]
+Output: [[3], [2], [1]]
+Explanation:
+- Top-down levels are depth 0: [1], depth 1: [2], depth 2: [3].
+- Listing levels from deepest (depth 2) to root (depth 0) gives [[3], [2], [1]].
 ```
 
 <figure>

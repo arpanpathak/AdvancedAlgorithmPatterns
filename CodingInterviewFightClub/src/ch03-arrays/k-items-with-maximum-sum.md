@@ -12,8 +12,21 @@ Given a bag containing `numOnes` items labeled `1`, `numZeros` items labeled `0`
 ## Examples
 
 ```
-Input:  numOnes = 3, numZeros = 2, numNegOnes = 0, k = 2   -> Output: 2
-Input:  numOnes = 3, numZeros = 2, numNegOnes = 1, k = 4   -> Output: 2
+Example 1
+Input:  numOnes = 3, numZeros = 2, numNegOnes = 0, k = 2
+Output: 2
+Explanation: Selecting 2 items from the 3 available 1s gives 1 + 1 = 2, which is maximal.
+
+Example 2
+Input:  numOnes = 3, numZeros = 2, numNegOnes = 1, k = 4
+Output: 3
+Explanation: Taking all 3 ones and 1 zero uses k = 4 items and yields 1 + 1 + 1 + 0 = 3.
+
+Example 3
+Input:  numOnes = 3, numZeros = 2, numNegOnes = 1, k = 6
+Output: 2
+Explanation: Exhausting all 3 ones and both zeros leaves 1 remaining pick, which must be
+  taken from the -1 bucket, giving 3 + 0 + (-1) = 2.
 ```
 
 <figure>

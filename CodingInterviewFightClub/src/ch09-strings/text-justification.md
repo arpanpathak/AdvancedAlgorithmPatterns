@@ -5,17 +5,37 @@
 
 ## The Problem
 
-Given an array of words and a line width `maxWidth`, format the words into full-width lines of exact length `maxWidth`. Pack as many words as possible onto each line in order. Distribute extra spaces evenly between words on every line except the last; left-justify the final line and any line containing a single word, padding trailing positions with spaces.
+Given an array of words and a line width `maxWidth`, format the words into full-width lines of exact length `maxWidth`. Pack as many words as possible onto each line in order (separated by at least one space). Distribute extra spaces as evenly as possible between words on every line except the last; if the number of spaces does not divide evenly among the gaps, assign one extra space to the leftmost gaps. Left-justify the final line and any line containing a single word, padding trailing positions with spaces.
 
-- Constraints: $1 \le \text{words.length}$; $\text{maxWidth} \le 100$.
+- Constraints: $1 \le \text{words.length} \le 300$; $1 \le |\text{words}[i]| \le \text{maxWidth} \le 100$.
 
 ## Examples
 
 ```
-Input:  words = ["This","is","an","example","of","text","justification."], maxWidth = 16
-Output: ["This    is    an",
-         "example  of text",
-         "justification.  "]
+Input:  words = ["This", "is", "an", "example", "of", "text", "justification."], maxWidth = 16
+Output: [
+  "This    is    an",
+  "example  of text",
+  "justification.  "
+]
+Explanation:
+  - Line 1: ["This", "is", "an"] uses 4 + 2 + 2 = 8 letters, leaving 8 spaces across 2 gaps -> 4 spaces each.
+  - Line 2: ["example", "of", "text"] uses 7 + 2 + 4 = 13 letters, leaving 3 spaces across 2 gaps -> 2 spaces
+            in the left gap and 1 space in the right gap.
+  - Line 3: ["justification."] is the last line (14 letters) -> left-justified with 2 trailing spaces.
+```
+
+```
+Input:  words = ["What", "must", "be", "acknowledgment", "shall", "be"], maxWidth = 16
+Output: [
+  "What   must   be",
+  "acknowledgment  ",
+  "shall be        "
+]
+Explanation:
+  - Line 1: ["What", "must", "be"] uses 4 + 4 + 2 = 10 letters, leaving 6 spaces across 2 gaps -> 3 spaces each.
+  - Line 2: ["acknowledgment"] is a single-word line (14 letters) -> left-justified with 2 trailing spaces.
+  - Line 3: ["shall", "be"] is the last line -> joined by 1 space ("shall be", len 8) plus 8 trailing spaces.
 ```
 
 <figure>

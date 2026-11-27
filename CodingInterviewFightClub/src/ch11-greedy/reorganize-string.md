@@ -12,8 +12,20 @@ Given a string `s`, rearrange its characters so that **no two adjacent character
 ## Examples
 
 ```
-Input:  s = "aab"   -> Output: "aba"
-Input:  s = "aaab"  -> Output: ""   (three 'a's cannot be separated by a single 'b')
+Example 1:
+Input:  s = "aab"
+Output: "aba"
+Explanation:
+  Placing 'a' at indices 0 and 2 and 'b' between them at index 1 yields "aba",
+  where no two adjacent characters are equal.
+
+Example 2:
+Input:  s = "aaab"
+Output: ""
+Explanation:
+  The three copies of 'a' require at least 2 separator characters between them
+  (count 3 > floor((4 + 1) / 2) = 2), but only one 'b' is available.
+  No valid arrangement exists, so return "".
 ```
 
 <figure>

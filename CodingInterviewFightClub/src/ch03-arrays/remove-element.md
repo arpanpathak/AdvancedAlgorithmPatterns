@@ -12,7 +12,17 @@ Given an integer array `nums` and an integer `val`, remove all occurrences of `v
 ## Examples
 
 ```
-Input:  nums = [3,2,2,3], val = 3   -> Output: 2 ([2,2])
+Example 1
+Input:  nums = [3, 2, 2, 3], val = 3
+Output: 2, nums = [2, 2, _, _]
+Explanation: Removing both occurrences of 3 leaves two copies of 2 in indices 0 and 1,
+  so the returned length is k = 2.
+
+Example 2
+Input:  nums = [0, 1, 2, 2, 3, 0, 4, 2], val = 2
+Output: 5, nums = [0, 1, 3, 0, 4, _, _, _]
+Explanation: Three occurrences of 2 are removed, leaving 5 elements (0, 1, 3, 0, and 4)
+  compacted into the first 5 positions of nums.
 ```
 
 <figure>

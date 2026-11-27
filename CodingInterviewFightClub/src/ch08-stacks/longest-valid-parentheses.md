@@ -12,8 +12,20 @@ Given a string containing the characters `'('` and `')'`, return the length of t
 ## Examples
 
 ```
-Input:  s = "(()"     -> Output: 2   (the substring "()")
-Input:  s = ")()())"  -> Output: 4   (the substring "()()")
+Input:  s = "(()"
+Output: 2
+Explanation: The longest valid contiguous substring is "()" at indices 1..2,
+  which has length 2. The leading '(' at index 0 is unmatched.
+
+Input:  s = ")()())"
+Output: 4
+Explanation: The longest valid contiguous substring is "()()" at indices 1..4,
+  which has length 4. Both the leading ')' and trailing ')' are unmatched.
+
+Input:  s = ""
+Output: 0
+Explanation: An empty string contains no valid parentheses substring, so the
+  maximum length is 0.
 ```
 
 <figure>

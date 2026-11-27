@@ -5,16 +5,27 @@
 
 ## The Problem
 
-Given a `distanceMatrix` among `cityCount` cities, compute the minimum-cost **Hamiltonian cycle**: a tour that starts at a designated city, visits every other city exactly once, and returns to the starting city.
+Given `cityCount` cities labeled `0` through `cityCount - 1`, a weighted directed complete graph represented by an $n \times n$ `distanceMatrix` (where `distanceMatrix[u][v]` is the non-negative travel cost from city `u` to city `v`), and a `startCity` (default `0`), compute the minimum-cost **Hamiltonian cycle**: a closed tour that starts at `startCity`, visits every other city **exactly once**, and returns to `startCity`. Return both the minimum total tour cost and the optimal vertex sequence (returning cost `0` and route `[startCity]` when `cityCount < 2`).
 
-- Constraints: small $n$ (the Held-Karp dynamic program runs in $O(n^2 \cdot 2^n)$ time); all edge weights are non-negative.
+- Constraints: $1 \le \text{cityCount} \le 20$ (the Held-Karp dynamic program runs in $O(n^2 \cdot 2^n)$ time); all edge weights are non-negative integers with `distanceMatrix[i][i] == 0`.
 
 ## Examples
 
 ```
-distanceMatrix (3 cities):
-  0->1: 10, 0->2: 15, 1->0: 10, 1->2: 35, 2->0: 15, 2->1: 35
-Optimal tour: 0 -> 1 -> 2 -> 0 = 10 + 35 + 15 = 60
+Input:  cityCount = 3, startCity = 0,
+        distanceMatrix = [[0,10,15],[10,0,35],[15,35,0]]
+Output: cost = 60, route = [0, 1, 2, 0]
+Explanation: Starting from city 0, the two valid Hamiltonian cycles are 0 -> 1 -> 2 -> 0
+             (cost 10 + 35 + 15 = 60) and 0 -> 2 -> 1 -> 0 (cost 15 + 35 + 10 = 60).
+             Both achieve the minimum tour cost of 60.
+
+Input:  cityCount = 4, startCity = 0,
+        distanceMatrix = [[0,10,15,20],[10,0,35,25],[15,35,0,30],[20,25,30,0]]
+Output: cost = 80, route = [0, 1, 3, 2, 0]
+Explanation: Among all 3! = 6 tours starting at city 0, avoiding the heavy edge (1,2) of
+             weight 35 yields 0 -> 1 -> 3 -> 2 -> 0 with cost 10 + 25 + 30 + 15 = 80
+             (tied with its reverse 0 -> 2 -> 3 -> 1 -> 0), beating every tour that uses
+             edge (1,2) (cost 95).
 ```
 
 <figure>

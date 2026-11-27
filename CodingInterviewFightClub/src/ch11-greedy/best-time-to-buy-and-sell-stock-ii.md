@@ -5,16 +5,34 @@
 
 ## The Problem
 
-Given an array `prices` where `prices[i]` is the stock price on day `i`, return the **maximum profit** obtainable from any number of buy and sell transactions. At most one share may be held at any time; a position must be sold before the next purchase.
+Given a 0-indexed integer array `prices` where `prices[i]` is the stock price on day `i`, return the **maximum profit** obtainable from any number of buy and sell transactions. At most one share may be held at any time, meaning a held share must be sold before the next purchase (selling and buying again on the same day is allowed, though it adds zero net profit). If no profitable transaction exists, return `0`.
 
-- Constraints: $1 \le n \le 3 \times 10^4$; prices fit in `Int`.
+- Constraints: $1 \le n \le 3 \times 10^4$; $0 \le \text{prices}[i] \le 10^4$.
 
 ## Examples
 
 ```
-Input:  prices = [7,1,5,3,6,4]   -> Output: 7   (buy 1 sell 5, buy 3 sell 6)
-Input:  prices = [1,2,3,4,5]     -> Output: 4   (buy 1 sell 5 -- same as each +1 step)
-Input:  prices = [7,6,4,3,1]     -> Output: 0   (never profitable)
+Example 1:
+Input:  prices = [7, 1, 5, 3, 6, 4]
+Output: 7
+Explanation:
+  Buy on day 1 (price = 1) and sell on day 2 (price = 5): profit = 5 - 1 = 4.
+  Buy on day 3 (price = 3) and sell on day 4 (price = 6): profit = 6 - 3 = 3.
+  Total maximum profit = 4 + 3 = 7.
+
+Example 2:
+Input:  prices = [1, 2, 3, 4, 5]
+Output: 4
+Explanation:
+  Buy on day 0 (price = 1) and sell on day 4 (price = 5): profit = 5 - 1 = 4.
+  Equivalently, capturing every positive daily rise yields (2 - 1) + (3 - 2) + (4 - 3) + (5 - 4) = 4.
+
+Example 3:
+Input:  prices = [7, 6, 4, 3, 1]
+Output: 0
+Explanation:
+  Prices decrease every day, so no buy-then-sell pair produces a positive profit.
+  Making zero transactions yields 0.
 ```
 
 <figure>

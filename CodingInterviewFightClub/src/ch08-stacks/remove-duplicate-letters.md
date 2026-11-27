@@ -12,8 +12,17 @@ Given a lowercase ASCII string `s`, return the **lexicographically smallest** su
 ## Examples
 
 ```
-Input:  s = "bcabc"    -> Output: "abc"
-Input:  s = "cbacdcbc" -> Output: "acdb"
+Input:  s = "bcabc"
+Output: "abc"
+Explanation: The distinct characters are {a, b, c}. Valid subsequences containing
+  each once include "bca", "bac", "cab", and "abc"; the lexicographically smallest
+  is "abc" (indices 2, 3, 4).
+
+Input:  s = "cbacdcbc"
+Output: "acdb"
+Explanation: The distinct characters are {a, b, c, d}. Selecting indices (2, 3, 4, 6)
+  forms "acdb", which is lexicographically smaller than any other valid subsequence
+  such as "adbc" or "bacd".
 ```
 
 <figure>

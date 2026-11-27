@@ -5,16 +5,24 @@
 
 ## The Problem
 
-Given `numJobs` jobs, `numWorkers` workers, and an adjacency list of compatible `(job, worker)` pairs, determine the **maximum cardinality matching**: assign as many jobs as possible such that each worker is assigned at most one job and each job is assigned to at most one compatible worker.
+Given `numJobs` jobs labeled `0` through `numJobs - 1`, `numWorkers` workers labeled `0` through `numWorkers - 1`, and a list of compatible `(job, worker)` pairs, return the size of a **maximum cardinality matching**: the largest number of jobs that can be simultaneously assigned such that each worker is assigned at most one job and each job is assigned to at most one compatible worker.
 
-- Constraints: small-to-medium bipartite graphs.
+- Constraints: small-to-medium bipartite graphs ($1 \le \text{numJobs}, \text{numWorkers} \le 10^3$).
 
 ## Examples
 
 ```
-jobs 0..2, workers 0..2
-edges: (0,0), (0,1), (1,0), (2,1)
-Max matching = 2   (e.g., job 0 -> worker 0, job 2 -> worker 1; job 1 unmatched)
+Input:  numJobs = 3, numWorkers = 3, edges = [(0,0), (0,1), (1,0), (2,1)]
+Output: 2
+Explanation: All three jobs have edges only into workers {0, 1} (worker 2 is isolated),
+             so at most 2 jobs can be matched simultaneously. Assigning job 0 -> worker 0
+             and job 2 -> worker 1 (leaving job 1 unmatched) achieves size 2.
+
+Input:  numJobs = 3, numWorkers = 3, edges = [(0,0), (0,1), (1,0), (2,1), (2,2)]
+Output: 3
+Explanation: Even if job 0 initially takes worker 0, an augmenting path reassigns
+             job 0 -> worker 1 and matches job 1 -> worker 0, leaving worker 2 free for
+             job 2. All 3 jobs are matched simultaneously, yielding size 3.
 ```
 
 <figure>

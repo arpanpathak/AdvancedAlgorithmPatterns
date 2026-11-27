@@ -5,15 +5,23 @@
 
 ## The Problem
 
-Given an undirected weighted graph of $n$ vertices (indexed $0$ to $n - 1$) where each edge $i$ connects `edges[i] = [u, v]` with traversal success probability `succProb[i]` in $[0, 1]$, determine the maximum probability of reaching `end` from `start`. The probability of a path is the product of the probabilities of its constituent edges. Return `0.0` if no path exists.
+Given an undirected weighted graph of `n` vertices (indexed `0` to `n - 1`) where each edge `i` connects `edges[i] = [u, v]` with traversal success probability `succProb[i]` in `[0, 1]`, determine the **maximum probability** of reaching vertex `end` from vertex `start`. The probability of a path is the product of the probabilities of its constituent edges. Return `0.0` if no path connects `start` to `end`.
 
-- Constraints: $n \le 10^4$.
+- Constraints: $2 \le n \le 10^4$; $0 \le |\text{edges}| = |\text{succProb}| \le 2 \cdot 10^4$; $0 \le \text{start}, \text{end} < n$ with $\text{start} \ne \text{end}$; $0 \le \text{succProb}[i] \le 1$; at most one undirected edge exists between any two vertices.
 
 ## Examples
 
 ```
 Input:  n = 3, edges = [[0,1],[1,2],[0,2]], succProb = [0.5,0.5,0.2], start = 0, end = 2
-Output: 0.25   (0→1→2 = 0.5×0.5)
+Output: 0.25
+Explanation: Two simple paths connect vertex 0 to vertex 2: the direct edge 0 -> 2
+             succeeds with probability 0.2, while the two-hop path 0 -> 1 -> 2
+             succeeds with probability 0.5 * 0.5 = 0.25. The maximum probability is 0.25.
+
+Input:  n = 3, edges = [[0,1]], succProb = [0.5], start = 0, end = 2
+Output: 0.0
+Explanation: Vertex 2 has no incident edges and is unreachable from vertex 0,
+             so no path connects start = 0 to end = 2 and the result is 0.0.
 ```
 
 <figure>

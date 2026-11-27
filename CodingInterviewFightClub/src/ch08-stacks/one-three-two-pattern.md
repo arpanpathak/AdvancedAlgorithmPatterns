@@ -5,16 +5,31 @@
 
 ## The Problem
 
-Given an integer array `nums`, determine whether there exist indices $i < j < k$ such that $nums[i] < nums[k] < nums[j]$.
+Given an integer array `nums` of length $n$, return `true` if there exists a **132 pattern** in `nums`, and `false` otherwise. A 132 pattern is a subsequence of three indices $0 \le i < j < k < n$ (not necessarily contiguous) whose values satisfy:
 
-- Constraints: $1 \le n \le 2 \times 10^5$.
+$$
+\text{nums}[i] < \text{nums}[k] < \text{nums}[j]
+$$
+
+- Constraints: $1 \le n \le 2 \times 10^5$; $-10^9 \le \text{nums}[i] \le 10^9$.
 
 ## Examples
 
 ```
-Input:  nums = [1,2,3,4]    -> Output: false
-Input:  nums = [3,1,4,2]    -> Output: true   (1 < 2 < 4)
-Input:  nums = [-1,3,2,0]   -> Output: true
+Input:  nums = [1, 2, 3, 4]
+Output: false
+Explanation: The array is strictly increasing, so every triple i < j < k satisfies
+  nums[i] < nums[j] < nums[k]; no middle peak nums[j] > nums[k] exists.
+
+Input:  nums = [3, 1, 4, 2]
+Output: true
+Explanation: Indices (i, j, k) = (1, 2, 3) give values (1, 4, 2), which satisfy
+  1 < 2 < 4.
+
+Input:  nums = [-1, 3, 2, 0]
+Output: true
+Explanation: Indices (i, j, k) = (0, 1, 2) give (-1, 3, 2) with -1 < 2 < 3
+  (triples (-1, 3, 0) and (-1, 2, 0) also form valid 132 patterns).
 ```
 
 <figure>

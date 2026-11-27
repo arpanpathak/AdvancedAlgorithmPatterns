@@ -5,15 +5,27 @@
 
 ## The Problem
 
-Partition an integer array `nums` into `k` non-empty contiguous subarrays so that the **largest subarray sum** among the `k` subarrays is minimized.
+Given an array `nums` of non-negative integers and an integer `k`, partition `nums` into exactly `k` **non-empty contiguous subarrays** such that every element belongs to one subarray and the **largest subarray sum** among the `k` subarrays is minimized. Return that minimized largest sum.
 
-- Constraints: $1 \le k \le n \le 1000$.
+- Constraints: $1 \le k \le n \le 1000$, and $0 \le nums[i] \le 10^6$.
 
 ## Examples
 
 ```
-Input:  nums = [7,2,5,10,8], k = 2   -> Output: 18   ([7,2,5] and [10,8])
-Input:  nums = [1,2,3,4,5], k = 2    -> Output: 9    ([1,2,3] and [4,5])
+Example 1
+Input:  nums = [7, 2, 5, 10, 8], k = 2
+Output: 18
+Explanation: The four ways to split nums into 2 non-empty contiguous subarrays are:
+  [7] and [2, 5, 10, 8]  -> max(7, 25) = 25
+  [7, 2] and [5, 10, 8]  -> max(9, 23) = 23
+  [7, 2, 5] and [10, 8]  -> max(14, 18) = 18
+  [7, 2, 5, 10] and [8]  -> max(24, 8) = 24
+  The minimum largest subarray sum is 18.
+
+Example 2
+Input:  nums = [1, 2, 3, 4, 5], k = 2
+Output: 9
+Explanation: Splitting into [1, 2, 3] (sum 6) and [4, 5] (sum 9) gives max(6, 9) = 9. Moving 4 to the left yields [1, 2, 3, 4] (sum 10) and [5] (sum 5) with max 10, so 9 is optimal.
 ```
 
 <figure>

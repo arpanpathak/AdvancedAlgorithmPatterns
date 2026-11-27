@@ -12,9 +12,19 @@ Given a string `s` consisting of parentheses `'('` and `')'`, return the minimum
 ## Examples
 
 ```
-Input:  s = "())"   -> Output: 1   (add '(')
-Input:  s = "((("   -> Output: 3
-Input:  s = "()"    -> Output: 0
+Input:  s = "())"
+Output: 1
+Explanation: The prefix "()" is balanced, leaving one unmatched ')' at index 2.
+  Inserting 1 '(' (for example, "(())") makes the string valid.
+
+Input:  s = "((("
+Output: 3
+Explanation: All 3 opening '(' characters lack closing partners, so 3 ')'
+  insertions are required (forming "((()))").
+
+Input:  s = "()"
+Output: 0
+Explanation: Every '(' is already matched by a ')', so 0 insertions are needed.
 ```
 
 <figure>

@@ -12,7 +12,23 @@ Given an $n \times n$ grid where each cell contains `1` (a cherry), `0` (an empt
 ## Examples
 
 ```
-Input:  grid = [[0,1,-1],[1,0,-1],[1,1,1]]   -> Output: 5
+Example 1
+Input:  grid = [[0, 1, -1], [1, 0, -1], [1, 1, 1]]
+Output: 5
+Explanation:
+  Forward trip (0,0) -> (0,1) -> (1,1) -> (2,1) -> (2,2) collects 3 cherries
+  at (0,1), (2,1), and (2,2), setting those cells to 0.
+  Return trip  (2,2) -> (2,1) -> (2,0) -> (1,0) -> (0,0) collects the remaining
+  2 cherries at (2,0) and (1,0).
+  Total cherries collected: 3 + 2 = 5.
+
+Example 2
+Input:  grid = [[1, 1, -1], [1, -1, 1], [-1, 1, 1]]
+Output: 0
+Explanation:
+  Every down/right path from (0,0) to (2,2) must cross the anti-diagonal
+  (0,2), (1,1), (2,0), and all three cells are blocked (-1).
+  Because no valid round trip exists, the maximum collectible cherries is 0.
 ```
 
 <figure>

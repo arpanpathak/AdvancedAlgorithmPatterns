@@ -5,15 +5,40 @@
 
 ## The Problem
 
-Design a cache supporting `get(key)` and `put(key, value)` in $O(1)$ time each. When the cache reaches capacity, evict the **least frequently used** key. If multiple keys share the minimum frequency, evict the *least recently used* key among them.
+Design an `LFUCache(capacity)` supporting `get(key)` and `put(key, value)` in $O(1)$ average time each. Each stored key maintains an integer usage counter (`freq`), initialized to `1` upon insertion and incremented by `1` whenever `get(key)` hits or `put(key, value)` updates an existing key:
 
-- Constraints: capacity up to $10^4$; up to $10^5$ operations.
+- `get(key)`: returns the stored value if `key` exists (incrementing its frequency and marking it most recent in its new frequency tier), or `-1` if absent.
+- `put(key, value)`: if `key` exists, updates its value and increments its frequency and recency. If `key` is absent and the cache is at `capacity`, evicts the **least frequently used** key; if multiple keys share the minimum frequency, evicts the *least recently used* key among them, then inserts `(key, value)` with frequency `1`. When `capacity == 0`, `put` stores nothing and `get` returns `-1`.
+
+- Constraints: $0 \le \text{capacity} \le 10^4$; up to $10^5$ operations; $0 \le \text{key}, \text{value} \le 10^5$.
 
 ## Examples
 
-```
-LFUCache(2);  put(1,1); put(2,2); get(1) -> 1 (1 now freq 2);  put(3,3) evicts 2 (freq 1); get(2) -> -1
-```
+### Example 1 (Frequency Eviction and LRU Tie-Breaking)
+
+- **Input:**
+  ```
+  ["LFUCache", "put", "put", "get", "put", "get", "get", "put", "get", "get", "get"]
+  [[2], [1, 1], [2, 2], [1], [3, 3], [2], [3], [4, 4], [1], [3], [4]]
+  ```
+- **Output:** `[null, null, null, 1, null, -1, 3, null, -1, 3, 4]`
+- **Explanation:**
+  1. `put(1, 1)`, `put(2, 2)` -> `{1: (val=1, freq=1), 2: (val=2, freq=1)}`.
+  2. `get(1)` returns `1` and promotes key `1` to `freq=2`.
+  3. `put(3, 3)` reaches capacity `2`; key `2` has the minimum frequency (`1`), so key `2` is evicted -> `{1: (1, freq=2), 3: (3, freq=1)}`.
+  4. `get(2)` returns `-1` (evicted); `get(3)` returns `3` and promotes key `3` to `freq=2` (more recent than key `1`).
+  5. `put(4, 4)` reaches capacity `2`; keys `1` and `3` tie at `freq=2`, so the LRU tie-breaker evicts key `1` -> `{3: (3, freq=2), 4: (4, freq=1)}`.
+  6. `get(1)` returns `-1`, `get(3)` returns `3`, and `get(4)` returns `4`.
+
+### Example 2 (Zero Capacity)
+
+- **Input:**
+  ```
+  ["LFUCache", "put", "get"]
+  [[0], [1, 10], [1]]
+  ```
+- **Output:** `[null, null, -1]`
+- **Explanation:** Because `capacity` is `0`, `put(1, 10)` cannot store any entry and immediately returns, so `get(1)` misses and returns `-1`.
 
 <figure>
 <img src="../figures/ch18_lfu_cache.svg" alt="LFU Cache diagram"/>

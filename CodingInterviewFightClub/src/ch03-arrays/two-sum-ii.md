@@ -12,15 +12,20 @@ Given a **1-indexed** integer array `numbers` sorted in non-decreasing order and
 ## Examples
 
 ```
+Example 1
 Input:  numbers = [2, 7, 11, 15], target = 9
 Output: [1, 2]
-Explanation: numbers[0] + numbers[1] = 2 + 7 = 9.
+Explanation: The 1-indexed positions 1 and 2 hold 2 and 7, whose sum is 2 + 7 = 9.
 
+Example 2
 Input:  numbers = [2, 3, 4], target = 6
 Output: [1, 3]
+Explanation: The 1-indexed positions 1 and 3 hold 2 and 4, whose sum is 2 + 4 = 6.
 
+Example 3
 Input:  numbers = [-1, 0], target = -1
 Output: [1, 2]
+Explanation: The 1-indexed positions 1 and 2 hold -1 and 0, whose sum is -1 + 0 = -1.
 ```
 
 <figure>

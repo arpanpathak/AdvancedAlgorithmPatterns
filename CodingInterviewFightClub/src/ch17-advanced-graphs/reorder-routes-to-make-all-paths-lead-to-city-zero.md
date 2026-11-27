@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given `n` cities connected by `n - 1` **directed** roads whose underlying undirected graph forms a tree, return the **minimum number of road reversals** required so that every city has a directed path to city 0.
+Given `n` cities labeled `0` through `n - 1` connected by `n - 1` **directed** one-way roads `connections[i] = [a_i, b_i]` (allowing travel only from `a_i` to `b_i`), whose underlying undirected graph forms a connected **tree**, return the **minimum number of road reversals** required so that every city has a directed path to city `0`. Reversing a road `[a, b]` reorients it to `[b, a]` at unit cost.
 
-- Constraints: $2 \le n \le 5 \times 10^4$; the underlying undirected graph is a tree.
+- Constraints: $2 \le n \le 5 \times 10^4$; `connections.size == n - 1`; $0 \le a_i, b_i < n$ with $a_i \ne b_i$; the underlying undirected graph is a tree.
 
 ## Examples
 
 ```
 Input:  n = 6, connections = [[0,1],[1,3],[2,3],[4,0],[4,5]]
-Output: 3    (reverse [1,3], [2,3], [4,5] — 0 reaches everything via the tree)
+Output: 3
+Explanation: Rooting the tree at city 0, edges [0,1], [1,3], and [4,5] point away from
+             city 0 whereas [2,3] and [4,0] already point toward city 0. Reversing those
+             3 outward edges creates directed paths 2 -> 3 -> 1 -> 0 and 5 -> 4 -> 0 so
+             every city reaches 0, yielding a minimum of 3 reversals.
+
+Input:  n = 3, connections = [[1,0],[2,0]]
+Output: 0
+Explanation: Both directed roads 1 -> 0 and 2 -> 0 already point directly into city 0.
+             Every city can reach city 0 without flipping any edge, so the answer is 0.
 ```
 
 <figure>

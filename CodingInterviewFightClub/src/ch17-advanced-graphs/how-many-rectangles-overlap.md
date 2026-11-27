@@ -5,21 +5,30 @@
 
 ## The Problem
 
-Given `n` axis-aligned rectangles, each specified by `[bottomX, bottomY, topX, topY]`, count the number of **pairs that overlap with positive area** (shared boundaries or corners do not count).
+Given `n` axis-aligned rectangles, each specified by `[bottomX, bottomY, topX, topY]` with `bottomX < topX` and `bottomY < topY`, return the number of unordered **pairs of rectangles that overlap with positive area**. Two rectangles overlap with positive area if and only if both their open x-intervals `(bottomX, topX)` and open y-intervals `(bottomY, topY)` intersect; shared edges or corners do not count.
 
 - Constraints: integer coordinates; $n \le 10^5$, making an $O(n^2)$ all-pairs check infeasible.
 
 ## Examples
 
 ```
-rectangles:
-  A = [0, 5, 5, 10]
-  B = [3, 3, 7, 7]
-  C = [6, 2, 10, 6]
-  D = [15, 10, 20, 15]
-
-Overlapping pairs: A∩B (yes), B∩C (yes), A∩C (no — A ends at x=5, C starts at x=6)
+Input:  rectangles = [
+          A = [0, 5, 5, 10],
+          B = [3, 3, 7, 7],
+          C = [6, 2, 10, 6],
+          D = [15, 10, 20, 15]
+        ]
 Output: 2
+Explanation: A and B overlap on x in (3, 5) and y in (5, 7) (area 2 * 2 = 4).
+             B and C overlap on x in (6, 7) and y in (3, 6) (area 1 * 3 = 3).
+             A and C are separated in x (5 < 6), and D is disjoint from A, B, and C.
+             Thus exactly 2 pairs overlap: (A, B) and (B, C).
+
+Input:  rectangles = [[0, 0, 2, 2], [2, 0, 4, 2], [0, 2, 2, 4]]
+Output: 0
+Explanation: Rectangle 0 and rectangle 1 share only the boundary segment x = 2, and
+             rectangle 0 and rectangle 2 share only y = 2. No pair shares a region of
+             positive area, so the overlapping pair count is 0.
 ```
 
 <figure>

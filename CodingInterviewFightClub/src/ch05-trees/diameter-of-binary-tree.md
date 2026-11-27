@@ -12,8 +12,18 @@ Given the root of a binary tree, return the **length of the longest path** betwe
 ## Examples
 
 ```
-Input:  root = [1,2,3,4,5]
-Output: 3   (the path 4-2-1-3 or 5-2-1-3, 3 edges)
+Example 1:
+Input:  root = [1, 2, 3, 4, 5]
+Output: 3
+Explanation:
+- Node 2 has left child 4 and right child 5; node 1 has left child 2 and right child 3.
+- The longest simple path is 4 -> 2 -> 1 -> 3 (or 5 -> 2 -> 1 -> 3), which traverses 3 edges.
+
+Example 2:
+Input:  root = [1, 2]
+Output: 1
+Explanation:
+- The tree has two nodes connected by a single edge 1 -> 2, so the diameter is 1.
 ```
 
 <figure>

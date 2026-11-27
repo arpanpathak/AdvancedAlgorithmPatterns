@@ -12,8 +12,21 @@ Given an array `nums` of non-negative integers where `nums[i]` denotes the maxim
 ## Examples
 
 ```
-Input:  nums = [2, 3, 1, 1, 4]  -> Output: 2   (0 -> 1 -> 4)
-Input:  nums = [2, 3, 0, 1, 4]  -> Output: 2   (0 -> 1 -> 4)
+Example 1:
+Input:  nums = [2, 3, 1, 1, 4]
+Output: 2
+Explanation:
+  From index 0 (max jump 2), jump 1 step to index 1.
+  From index 1 (max jump 3), jump 3 steps directly to index 4 (the last index).
+  Total jumps = 2, which is the minimum possible.
+
+Example 2:
+Input:  nums = [2, 3, 0, 1, 4]
+Output: 2
+Explanation:
+  From index 0 (max jump 2), jumping to index 2 lands on nums[2] = 0 and stalls,
+  whereas jumping 1 step to index 1 (max jump 3) allows reaching index 4 in 1 more jump.
+  Total minimum jumps = 2.
 ```
 
 <figure>

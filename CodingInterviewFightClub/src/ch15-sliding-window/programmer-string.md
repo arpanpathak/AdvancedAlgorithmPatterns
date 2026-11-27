@@ -50,9 +50,9 @@ Let $n = |t|$ and $M = 7$ be the number of distinct letters in `"programmer"`. T
 
 ### The Structural Invariant
 
-Let $F^*$ be the required frequency map of `"programmer"` ($|F^*| = 7$, $\sum_{c} F^*(c) = 10$). At each right index `i`:
+Let $F^{\star}$ be the required frequency map of `"programmer"` ($|F^{\star}| = 7$, $\sum_{c} F^{\star}(c) = 10$). At each right index `i`:
 
-1. **Coverage predicate:** `isMatched(targetFreq, windowFreq)` holds if and only if $\forall c \in F^*,\; \text{windowFreq}[c] \ge F^*[c]$. Because $|F^*| = 7$ is constant, each check executes in $O(1)$ time (at most 7 map lookups).
+1. **Coverage predicate:** `isMatched(targetFreq, windowFreq)` holds if and only if $\forall c \in F^{\star},\; \text{windowFreq}[c] \ge F^{\star}[c]$. Because $|F^{\star}| = 7$ is constant, each check executes in $O(1)$ time (at most 7 map lookups).
 2. **Tightest-left shrink:** The first index `i` where `isMatched` becomes true is the earliest possible right endpoint of a programmer string starting at or after the previous reset boundary. Shrinking `windowStart` until the window just loses coverage strips all leading non-target characters and all redundant leading target characters, finding the unique shortest programmer string ending at `i`.
 3. **Disjoint reset:** Immediately after recording `minWindowLength`, clearing `windowFreq` and setting `windowStart = i + 1` guarantees that all previously consumed characters are excluded from future matches.
 

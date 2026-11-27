@@ -12,8 +12,27 @@ Given an array of strings `votes` in which each ballot ranks all participating t
 ## Examples
 
 ```
-Input:  votes = ["ABC","ACB","ABC","ACB","ACB"]   -> Output: "ACB"
-Input:  votes = ["WXYZ","XYZW"]                   -> Output: "XWYZ"
+Input:  votes = ["ABC", "ACB", "ABC", "ACB", "ACB"]
+Output: "ACB"
+Explanation: Tallying (1st, 2nd, 3rd)-place vote counts per team:
+             - Team A: [5, 0, 0]
+             - Team C: [0, 3, 2]
+             - Team B: [0, 2, 3]
+             A leads on 1st-place votes (5 > 0). Between C and B (tied at 0 first-place votes),
+             C wins on 2nd-place votes (3 > 2), yielding "ACB".
+```
+
+```
+Input:  votes = ["WXYZ", "XYZW"]
+Output: "XWYZ"
+Explanation: Tallying (1st, 2nd, 3rd, 4th)-place vote counts per team:
+             - Team X: [1, 1, 0, 0]
+             - Team W: [1, 0, 0, 1]
+             - Team Y: [0, 1, 1, 0]
+             - Team Z: [0, 0, 1, 1]
+             X and W tie on 1st-place votes (1 each), and X wins on 2nd-place votes (1 > 0).
+             Y and Z tie on 1st-place votes (0 each), and Y wins on 2nd-place votes (1 > 0).
+             Final order: "XWYZ".
 ```
 
 <figure>

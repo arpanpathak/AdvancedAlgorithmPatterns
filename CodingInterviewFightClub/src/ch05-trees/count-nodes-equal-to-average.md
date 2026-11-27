@@ -12,7 +12,23 @@ Given the root of a binary tree, return the number of nodes whose value equals t
 ## Examples
 
 ```
-Input:  root = [4,8,5,0,1,null,6]   -> Output: 5
+Example 1:
+Input:  root = [4, 8, 5, 0, 1, null, 6]
+Output: 5
+Explanation:
+- Leaf 0: sum = 0, count = 1 -> floor(0 / 1) = 0 == 0 (match).
+- Leaf 1: sum = 1, count = 1 -> floor(1 / 1) = 1 == 1 (match).
+- Leaf 6: sum = 6, count = 1 -> floor(6 / 1) = 6 == 6 (match).
+- Node 8 (subtree {8, 0, 1}): sum = 9, count = 3 -> floor(9 / 3) = 3 != 8 (no match).
+- Node 5 (subtree {5, 6}): sum = 11, count = 2 -> floor(11 / 2) = 5 == 5 (match).
+- Root 4 (all 6 nodes): sum = 24, count = 6 -> floor(24 / 6) = 4 == 4 (match).
+- Total matching nodes = 5.
+
+Example 2:
+Input:  root = [1]
+Output: 1
+Explanation:
+- The single node 1 has subtree sum 1 and count 1, so floor(1 / 1) = 1 == 1 (match).
 ```
 
 <figure>

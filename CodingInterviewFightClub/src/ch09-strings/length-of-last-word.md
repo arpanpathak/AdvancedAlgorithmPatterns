@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given a string `s` consisting of words separated by spaces, return the length of the last word. The input string may contain trailing spaces.
+Given a string `s` consisting of English letters and spaces `' '`, return the length of the **last word** in `s`. A word is defined as a maximal contiguous substring consisting of non-space characters. The string may include leading spaces, trailing spaces, or multiple consecutive spaces between words, and is guaranteed to contain at least one word.
 
-- Constraints: $n \le 10^4$.
+- Constraints: $1 \le n \le 10^4$; `s` consists of English letters and spaces `' '`, with at least one word.
 
 ## Examples
 
 ```
-Input:  s = "Hello World"       -> Output: 5
-Input:  s = "   fly me   to   the moon  "  -> Output: 4
+Input:  s = "Hello World"
+Output: 5
+Explanation: The words in s are "Hello" and "World".
+             The last word is "World", which has length 5.
+```
+
+```
+Input:  s = "   fly me   to   the moon  "
+Output: 4
+Explanation: Skipping the two trailing spaces reaches the final non-space run "moon" (indices 21..24).
+             Its length is 4.
 ```
 
 <figure>

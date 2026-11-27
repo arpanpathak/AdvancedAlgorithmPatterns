@@ -5,14 +5,24 @@
 
 ## The Problem
 
-Given an integer array `nums` sorted in non-decreasing order (which may contain negative values), return an array of the squares of each number, also sorted in non-decreasing order.
+Given an integer array `nums` of length $n$ sorted in non-decreasing order (which may include negative values, zero, and positive values), return a new integer array of length $n$ containing the square `nums[i] * nums[i]` of every element, sorted in non-decreasing order. Because squaring reverses the ordering of negative numbers, the largest squares lie at the two ends of `nums`, enabling an $O(n)$ solution.
 
-- Constraints: $1 \le n \le 10^4$.
+- Constraints: $1 \le n \le 10^4$; $-10^4 \le \text{nums}[i] \le 10^4$.
 
 ## Examples
 
 ```
-Input:  nums = [-4,-1,0,3,10]   -> Output: [0,1,9,16,100]
+Example 1
+Input:  nums = [-4, -1, 0, 3, 10]
+Output: [0, 1, 9, 16, 100]
+Explanation: Squaring each element yields [16, 1, 0, 9, 100].
+  Arranging these squares in non-decreasing order gives [0, 1, 9, 16, 100].
+
+Example 2
+Input:  nums = [-7, -3, 2, 3, 11]
+Output: [4, 9, 9, 49, 121]
+Explanation: Squaring each element yields [49, 9, 4, 9, 121].
+  Sorting produces [4, 9, 9, 49, 121], retaining both copies of 9 from -3 and 3.
 ```
 
 <figure>

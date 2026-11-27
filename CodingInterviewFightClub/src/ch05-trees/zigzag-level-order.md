@@ -12,8 +12,21 @@ Given the root of a binary tree, return the zigzag level-order traversal of its 
 ## Examples
 
 ```
-Input:  root = [3,9,20,null,null,15,7]
-Output: [[3],[20,9],[15,7]]   (level 1 reversed)
+Example 1:
+Input:  root = [3, 9, 20, null, null, 15, 7]
+Output: [[3], [20, 9], [15, 7]]
+Explanation:
+- Level 0 (even, left-to-right): [3].
+- Level 1 (odd, right-to-left):  [9, 20] reversed to [20, 9].
+- Level 2 (even, left-to-right): [15, 7].
+
+Example 2:
+Input:  root = [1, 2, 3, 4, null, null, 5]
+Output: [[1], [3, 2], [4, 5]]
+Explanation:
+- Level 0 (even, left-to-right): [1].
+- Level 1 (odd, right-to-left):  [2, 3] reversed to [3, 2].
+- Level 2 (even, left-to-right): [4, 5].
 ```
 
 <figure>

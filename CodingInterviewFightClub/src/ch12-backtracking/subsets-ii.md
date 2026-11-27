@@ -5,14 +5,25 @@
 
 ## The Problem
 
-Given an integer array `nums` that may contain duplicate values, return all **distinct** subsets (the unique power set).
+Given an integer array `nums` of length `n` that **may contain duplicate values**, return all **distinct** subsets (the unique power set) in any order. Each subset is an unordered multiset drawn from `nums` where each value appears at most as many times as it appears in `nums`. Subsets with identical elements and multiplicities must appear only once in the output.
 
-- Constraints: $1 \le n \le 15$.
+- Constraints: $1 \le n \le 15$; $-10 \le \text{nums}[i] \le 10$.
 
 ## Examples
 
 ```
-Input:  nums = [1,2,2]   -> Output: [[],[1],[1,2],[1,2,2],[2],[2,2]]
+Input:  nums = [1, 2, 2]
+Output: [[], [1], [1, 2], [1, 2, 2], [2], [2, 2]]
+Explanation: Value 1 can be included 0 or 1 times (2 choices) and value 2 can be
+             included 0, 1, or 2 times (3 choices), yielding 2 * 3 = 6 distinct
+             subsets. Selecting indices {0, 1} and {0, 2} both yield [1, 2], which is
+             emitted once.
+```
+
+```
+Input:  nums = [0]
+Output: [[], [0]]
+Explanation: A 1-element array has 2 distinct subsets: the empty subset [] and [0].
 ```
 
 <figure>

@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given a 32-bit signed integer `n`, determine whether `n` is a power of two (that is, whether there exists a non-negative integer $k$ such that $n = 2^k$).
+Given a 32-bit signed integer `n`, return `true` if `n` is a **power of two** and `false` otherwise. An integer `n` is a power of two if and only if there exists a non-negative integer $k \ge 0$ such that $n = 2^k$ (for example, $1 = 2^0$, $2 = 2^1$, $4 = 2^2$, $16 = 2^4$). Zero and all negative integers (including $-2^{31}$) are never powers of two and must return `false`.
 
 - Constraints: $-2^{31} \le n \le 2^{31} - 1$.
 
 ## Examples
 
-```
-Input:  n = 1   -> true.  n = 16 -> true.  n = 3  -> false.
-```
+**Example 1:**
+- `Input:` `n = 16`
+- `Output:` `true`
+- `Explanation:` Because $16 = 2^4$, its binary representation is `10000_2` (a single set bit at position 4). Evaluating `16 > 0` and `16 & 15 = 10000_2 & 01111_2 = 0` confirms that `16` is a power of two.
+
+**Example 2:**
+- `Input:` `n = 1`
+- `Output:` `true`
+- `Explanation:` Because $1 = 2^0$, its binary representation `1_2` contains a single set bit at position 0. Both `1 > 0` and `1 & 0 = 0` hold, so the output is `true`.
+
+**Example 3:**
+- `Input:` `n = 3`
+- `Output:` `false`
+- `Explanation:` The integer `3` lies strictly between $2^1 = 2$ and $2^2 = 4$, and its binary representation `11_2` has two set bits (`3 & 2 = 11_2 & 10_2 = 10_2 = 2 != 0`), so no integer $k$ satisfies $2^k = 3$.
 
 <figure>
 <img src="../figures/ch16_power_of_two.svg" alt="Power Of Two diagram"/>
@@ -138,12 +149,23 @@ return n > 0 && (n and (n - 1)) == 0
 
 ## Dry Run
 
-**Input:** `n = 16`.
+**Input:** `n = 16` (alongside non-power-of-two and boundary checks `n = 3` and `n = 0`).
 
 ```
-16 & 15 = 0 -> true ✓
-n = 3: 3 & 2 = 2 != 0 -> false ✓
-n = 0: 0 > 0 false -> false ✓
+n = 16 (binary 10000):
+  n > 0          -> true
+  n - 1          =  15 (binary 01111)
+  n & (n - 1)    =  10000 & 01111 = 00000 (0)
+  (n & (n-1))==0 -> true  -> Output: true ✓
+
+n = 3  (binary 00011):
+  n > 0          -> true
+  n - 1          =  2  (binary 00010)
+  n & (n - 1)    =  00011 & 00010 = 00010 (2 != 0)
+  (n & (n-1))==0 -> false -> Output: false ✓
+
+n = 0  (binary 00000):
+  n > 0          -> false (short-circuits before n - 1) -> Output: false ✓
 ```
 
 ## Complexity

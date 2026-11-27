@@ -5,21 +5,24 @@
 
 ## The Problem
 
-Given `numCourses` courses labeled `0` through `numCourses - 1` and an array `prerequisites` where `prerequisites[i] = [course, preReq]` indicates that `preReq` must be completed before `course`, return any valid ordering of all courses. Return an **empty array** if no valid ordering exists (that is, if the prerequisite graph contains a cycle).
+Given `numCourses` courses labeled `0` through `numCourses - 1` and a list `prerequisites` where each directed pair `prerequisites[i] = [course, preReq]` indicates that `preReq` must be completed before `course` (`preReq -> course`), return any valid ordering of all `numCourses` courses that satisfies every prerequisite. If multiple valid orderings exist, return any of them. If no valid ordering exists (because the directed prerequisite graph contains a cycle), return an **empty array** `[]`. When `prerequisites` is empty, any permutation of `0..numCourses - 1` is valid.
 
-- Constraints: $1 \le numCourses \le 2000$; no duplicate prerequisite pairs.
+- Constraints: $1 \le \text{numCourses} \le 2000$; $0 \le \text{prerequisites.length} \le \text{numCourses} \cdot (\text{numCourses} - 1)$; $0 \le \text{course}, \text{preReq} < \text{numCourses}$ with $\text{course} \ne \text{preReq}$; all prerequisite pairs are distinct.
 
 ## Examples
 
 ```
 Input:  numCourses = 4, prerequisites = [[1,0],[2,0],[3,1],[3,2]]
-Output: [0,1,2,3] or [0,2,1,3]        (0 before 1&2, 1&2 before 3 -- both valid)
+Output: [0,1,2,3]
+Explanation: Course 0 has in-degree 0 and must be taken first. Completing 0 unlocks
+             courses 1 and 2; completing both 1 and 2 unlocks course 3. Both
+             [0,1,2,3] and [0,2,1,3] satisfy all four directed edges.
 
-Input:  numCourses = 2, prerequisites = [[1,0]]
-Output: [0,1]
-
-Input:  numCourses = 2, prerequisites = [[0,1],[1,0]]     (cycle)
+Input:  numCourses = 2, prerequisites = [[0,1],[1,0]]
 Output: []
+Explanation: Course 0 requires course 1 and course 1 requires course 0, creating a
+             directed cycle 0 -> 1 -> 0. Neither course has in-degree 0, so no valid
+             schedule exists.
 ```
 
 <figure>

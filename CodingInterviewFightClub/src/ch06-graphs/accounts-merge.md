@@ -5,9 +5,11 @@
 
 ## The Problem
 
-Given a list of accounts where each entry has the form `[name, email1, email2, ...]`, merge any two accounts that share at least one email address. Return each merged account in the format `[name, sorted unique emails]`.
+Given a list `accounts` where each entry has the form `[name, email1, email2, ...]`, merge any two accounts that share at least one common email address. Two accounts that share an email are guaranteed to belong to the same person and carry the same `name`; however, two accounts with the same `name` and no shared email (directly or transitively) belong to different people and must remain separate.
 
-- Constraints: at most 1000 accounts; at most 10 emails per account.
+Return the merged accounts in any order, where each merged account has the format `[name, email1, email2, ...]` with its unique email addresses sorted in lexicographical (ASCII) order.
+
+- Constraints: $1 \le \text{accounts.length} \le 1000$; $2 \le \text{accounts}[i].\text{length} \le 10$; $1 \le \text{accounts}[i][j].\text{length} \le 30$; `accounts[i][0]` consists of English letters and each `accounts[i][j]` ($j \ge 1$) is a valid email address.
 
 ## Examples
 
@@ -19,6 +21,20 @@ Input:  accounts = [["John","johnsmith@mail.com","john_newyork@mail.com"],
 Output: [["John","john00@mail.com","john_newyork@mail.com","johnsmith@mail.com"],
          ["Mary","mary@mail.com"],
          ["John","johnnybravo@mail.com"]]
+Explanation: Accounts 0 and 1 share "johnsmith@mail.com", so their emails merge into
+             {"john00@mail.com", "john_newyork@mail.com", "johnsmith@mail.com"} under
+             "John" in lexicographical order. Account 2 ("Mary") and Account 3 (a
+             distinct "John" with "johnnybravo@mail.com") share no emails with any
+             other account and remain separate.
+
+Input:  accounts = [["Alex","a@mail.com","b@mail.com"],
+                    ["Alex","b@mail.com","c@mail.com"],
+                    ["Alex","c@mail.com","d@mail.com"]]
+Output: [["Alex","a@mail.com","b@mail.com","c@mail.com","d@mail.com"]]
+Explanation: Account 0 links a@mail.com and b@mail.com, Account 1 links b@mail.com
+             and c@mail.com, and Account 2 links c@mail.com and d@mail.com. By
+             transitivity, all four addresses form one connected component owned by
+             "Alex" and are returned in sorted order.
 ```
 
 <figure>
@@ -410,23 +426,30 @@ impl Solution {
 }
 ```
 
-## Dry run
+## Dry Run
 
-**Input:** the 4-account example above.
+**Input:** `accounts = [["John","johnsmith@mail.com","john_newyork@mail.com"], ["John","johnsmith@mail.com","john00@mail.com"], ["Mary","mary@mail.com"], ["John","johnnybravo@mail.com"]]`
 
 ```
-Union-Find over emails (each account links its emails through its first):
-acc0: johnsmith@mail.com — john_newyork@mail.com   (root: johnsmith@mail.com)
-acc1: johnsmith@mail.com — john00@mail.com         (johnsmith already a root)
-acc2: mary@mail.com alone
-acc3: johnnybravo@mail.com alone
+Phase 1: Register emails and union each account's emails to its first email
+  acc0 ("John"): add johnsmith@mail.com, john_newyork@mail.com
+                 union(johnsmith@mail.com, john_newyork@mail.com)  -> root: johnsmith@mail.com (rank 1)
+  acc1 ("John"): add john00@mail.com
+                 union(johnsmith@mail.com, john00@mail.com)        -> root: johnsmith@mail.com (rank 1)
+  acc2 ("Mary"): add mary@mail.com
+                 union(mary@mail.com, mary@mail.com)               -> root: mary@mail.com (rank 0)
+  acc3 ("John"): add johnnybravo@mail.com
+                 union(johnnybravo@mail.com, johnnybravo@mail.com) -> root: johnnybravo@mail.com (rank 0)
 
-Components: {johnsmith, john_newyork, john00}, {mary}, {johnnybravo}
+Phase 2: Group unique emails by find(email)
+  johnsmith@mail.com   -> [johnsmith@mail.com, john_newyork@mail.com, john00@mail.com]
+  mary@mail.com        -> [mary@mail.com]
+  johnnybravo@mail.com -> [johnnybravo@mail.com]
 
-Groups by find(): johnsmith@mail.com -> [john_newyork, johnsmith, john00] -> sorted
-Output: [["John","john00@mail.com","john_newyork@mail.com","johnsmith@mail.com"],
-         ["Mary","mary@mail.com"],
-         ["John","johnnybravo@mail.com"]] ✓
+Phase 3: Sort each group and prepend emailToName[emails[0]]
+  Output: [["John","john00@mail.com","john_newyork@mail.com","johnsmith@mail.com"],
+           ["Mary","mary@mail.com"],
+           ["John","johnnybravo@mail.com"]]
 ```
 
 The union through the shared email performs the merge: `acc0` and `acc1` converge because both connect to `johnsmith@mail.com`, and the transitive closure of Union-Find automatically groups all accounts linked by shared emails. Union by rank and path compression keep each disjoint-set operation near $O(1)$ amortized time.

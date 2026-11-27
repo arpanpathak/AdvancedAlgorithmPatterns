@@ -12,13 +12,24 @@ Given an $m \times n$ binary matrix containing `'0'` and `'1'` characters, retur
 ## Examples
 
 ```
+Example 1
 Input:  matrix = [["1","0","1","0","0"],
                   ["1","0","1","1","1"],
                   ["1","1","1","1","1"],
                   ["1","0","0","1","0"]]
-Output: 4   (the 2x2 block of 1s)
+Output: 4
+Explanation:
+  Rows 1..2 and columns 2..3 (as well as rows 1..2 and columns 3..4) form a
+  2 x 2 square of all '1' entries, giving area 2 * 2 = 4. No 3 x 3 block of
+  '1's exists.
 
-Input:  matrix = [["0","1"],["1","0"]]   -> Output: 1
+Example 2
+Input:  matrix = [["0","1"],
+                  ["1","0"]]
+Output: 1
+Explanation:
+  The two '1' cells lie diagonally at (0, 1) and (1, 0) rather than forming a
+  2 x 2 block, so the largest square has side length 1 and area 1 * 1 = 1.
 ```
 
 <figure>

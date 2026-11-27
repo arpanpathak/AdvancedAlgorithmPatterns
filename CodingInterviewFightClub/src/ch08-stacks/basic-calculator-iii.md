@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Evaluate an arithmetic expression string `s` containing non-negative integers, `+`, `-`, `*`, `/`, **parentheses**, and spaces.
+Given a valid arithmetic expression string `s` consisting of non-negative integers, binary operators `+`, `-`, `*`, `/`, balanced parentheses `(` and `)`, and optional whitespace, evaluate the expression and return its integer value. Standard operator precedence applies (`*` and `/` bind tighter than `+` and `-`, evaluated left to right within each precedence level), parenthesized sub-expressions are evaluated before enclosing operators, and integer division truncates toward zero.
 
-- Constraints: $1 \le n \le 10^5$; integer division truncates toward zero.
+- Constraints: $1 \le n \le 10^5$; the expression is guaranteed to be valid, contains no division by zero, and all intermediate and final values fit in a 32-bit signed integer.
 
 ## Examples
 
 ```
-Input:  s = "2*(5+5*2)/3+(6/2+8)"   -> Output: 21
-Input:  s = " 3+5 / 2 "             -> Output: 5
+Input:  s = "2*(5+5*2)/3+(6/2+8)"
+Output: 21
+Explanation:
+  First parenthesized group: 5 + (5 * 2) = 5 + 10 = 15.
+  Left term: (2 * 15) / 3 = 30 / 3 = 10.
+  Second parenthesized group: (6 / 2) + 8 = 3 + 8 = 11.
+  Total: 10 + 11 = 21.
+
+Input:  s = " 3+5 / 2 "
+Output: 5
+Explanation: Spaces are ignored and division precedes addition: 5 / 2 = 2
+  (truncated toward zero), then 3 + 2 = 5.
 ```
 
 <figure>

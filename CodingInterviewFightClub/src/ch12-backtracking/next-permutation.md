@@ -5,16 +5,32 @@
 
 ## The Problem
 
-Rearrange an integer array `nums` in place into its next lexicographically greater permutation. If the array is already in descending (maximal) order, rearrange it into the lowest possible (ascending) order.
+Rearrange an integer array `nums` **in place** (using $O(1)$ extra memory) into its immediate next lexicographically greater permutation, where two permutations are compared element by element from index `0` to `n - 1`. If `nums` is already in non-increasing (lexicographically maximal) order, wrap around by rearranging it into the lowest possible (non-decreasing) order.
 
 - Constraints: $1 \le n \le 100$; elements fit in 32-bit signed integers.
 
 ## Examples
 
 ```
-Input:  nums = [1,2,3]   -> Output: [1,3,2]
-Input:  nums = [3,2,1]   -> Output: [1,2,3]   (already maximal: wrap)
-Input:  nums = [1,1,5]   -> Output: [1,5,1]
+Input:  nums = [1, 2, 3]
+Output: [1, 3, 2]
+Explanation: In lexicographic order, the permutations of [1, 2, 3] begin with
+             [1, 2, 3], [1, 3, 2], [2, 1, 3], .... Swapping the trailing pair (2, 3)
+             produces the immediate next permutation [1, 3, 2].
+```
+
+```
+Input:  nums = [3, 2, 1]
+Output: [1, 2, 3]
+Explanation: [3, 2, 1] is already non-increasing (the maximal permutation), so it
+             wraps around to the smallest sorted permutation [1, 2, 3].
+```
+
+```
+Input:  nums = [1, 1, 5]
+Output: [1, 5, 1]
+Explanation: The rightmost ascent is index 1 (nums[1] = 1 < nums[2] = 5). Swapping
+             indices 1 and 2 yields the immediate next distinct permutation [1, 5, 1].
 ```
 
 <figure>

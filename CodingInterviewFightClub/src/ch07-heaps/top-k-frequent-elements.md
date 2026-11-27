@@ -5,19 +5,25 @@
 
 ## The Problem
 
-Given an integer array `nums` and an integer `k`, return the `k` **most frequent** elements (any order). The answer is guaranteed unique.
+Given an integer array `nums` of length $n$ and a positive integer `k`, return an array containing the `k` **most frequent** distinct elements in `nums`. The frequency of an element is the total number of times it appears in `nums`. The returned array must have length `k` and may list the elements in any order. The input guarantees that the set of top `k` frequent elements is unique (no frequency tie crosses the `k`-th boundary).
 
-- Constraints: $1 \le n \le 10^5$; $-10^4 \le nums[i] \le 10^4$; $k$ in range.
+- Constraints: $1 \le n \le 10^5$; $-10^4 \le \text{nums}[i] \le 10^4$; $1 \le k \le u$, where $u$ is the number of distinct integers in `nums`.
 
 ## Examples
 
+**Example 1:**
 ```
-Input:  nums = [1,1,1,2,2,3], k = 2
-Output: [1,2]          (1 appears 3×, 2 appears 2×, 3 appears 1×)
+Input:  nums = [1, 1, 1, 2, 2, 3], k = 2
+Output: [1, 2]
+```
+**Explanation:** Counting occurrences produces frequencies `1 -> 3`, `2 -> 2`, and `3 -> 1`. Ordering distinct values by descending frequency gives `1` (3 times), `2` (2 times), and `3` (1 time). The `k = 2` most frequent elements are `1` and `2` (either `[1, 2]` or `[2, 1]` is valid).
 
-Input:  nums = [1], k = 1
-Output: [1]
+**Example 2:**
 ```
+Input:  nums = [4, -1, 2, -1, 4, 4, 2, -1, -1], k = 2
+Output: [-1, 4]
+```
+**Explanation:** Even with negative values and interleaved positions, counting occurrences yields `-1 -> 4`, `4 -> 3`, and `2 -> 2`. Selecting the `k = 2` highest-frequency elements excludes `2` and returns `[-1, 4]` (or `[4, -1]`).
 
 <figure>
 <img src="../figures/ch07_top_k_frequent_elements.svg" alt="Top K Frequent Elements diagram"/>

@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Find all valid combinations of `k` distinct numbers from `1..9` that sum to `n`, where each number is used at most once.
+Given two integers `k` and `n`, find all valid combinations of exactly `k` distinct digits chosen from `{1, 2, 3, 4, 5, 6, 7, 8, 9}` whose elements sum to `n`. Each digit may be used at most once in a given combination. Element order does not distinguish combinations (`[1, 2, 4]` and `[4, 2, 1]` are the same combination), and the returned list must contain no duplicates. If no valid combination exists, return an empty list `[]`.
 
 - Constraints: $1 \le k \le 9$; $1 \le n \le 60$.
 
 ## Examples
 
 ```
-Input:  k = 3, n = 7   -> Output: [[1,2,4]]
-Input:  k = 3, n = 9   -> Output: [[1,2,6],[1,3,5],[2,3,4]]
+Input:  k = 3, n = 7
+Output: [[1, 2, 4]]
+Explanation: Among all 3-element subsets of {1..9}, only 1 + 2 + 4 = 7 sums to 7.
+             The smallest triple without 1 is 2 + 3 + 4 = 9 > 7, so no other valid
+             combination exists.
+```
+
+```
+Input:  k = 3, n = 9
+Output: [[1, 2, 6], [1, 3, 5], [2, 3, 4]]
+Explanation: Three distinct triples from {1..9} sum to 9: 1 + 2 + 6 = 9, 1 + 3 + 5 = 9,
+             and 2 + 3 + 4 = 9. Any triple starting at 3 or higher sums to at least
+             3 + 4 + 5 = 12 > 9.
 ```
 
 <figure>

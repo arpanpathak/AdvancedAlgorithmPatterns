@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given two lowercase English strings `s1` and `s2`, return `true` if `s2` contains any **permutation of `s1`** as a contiguous substring, and `false` otherwise.
+Given two lowercase English strings `s1` and `s2`, return `true` if `s2` contains any **permutation of `s1`** as a contiguous substring, and `false` otherwise. A permutation of `s1` is a rearrangement of all characters of `s1` having exact length $|s_1|$ and identical character frequencies. If $|s_1| > |s_2|$, no such substring can exist and the function returns `false`.
 
-- Constraints: $1 \le n, m \le 10^4$; lowercase English letters.
+- Constraints: $1 \le |s_1|, |s_2| \le 10^4$; lowercase English letters (`'a'` to `'z'`).
 
 ## Examples
 
 ```
-Input:  s1 = "ab", s2 = "eidbaooo"   -> Output: true   (the window "ba" at index 3)
-Input:  s1 = "ab", s2 = "eidboaoo"   -> Output: false
+Input:  s1 = "ab", s2 = "eidbaooo"
+Output: true
+Explanation: Target s1 = "ab" has length 2 with frequency {a:1, b:1}. The
+  contiguous substring "ba" at indices [3, 4] of s2 has the exact same frequency
+  {a:1, b:1} and is a permutation of "ab", so the result is true.
+```
+
+```
+Input:  s1 = "ab", s2 = "eidboaoo"
+Output: false
+Explanation: The length-2 contiguous substrings of s2 are "ei", "id", "db", "bo",
+  "oa", "ao", and "oo". Because 'a' and 'b' are separated by 'o', none of these
+  windows matches {a:1, b:1}, so the result is false.
 ```
 
 <figure>

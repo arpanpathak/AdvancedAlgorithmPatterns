@@ -12,8 +12,22 @@ Given a positive integer `n`, repeatedly replace `n` with the sum of the squares
 ## Examples
 
 ```
-Input:  n = 19   -> Output: true   (19→82→68→100→1)
-Input:  n = 2    -> Output: false
+Input:  n = 19
+Output: true
+Explanation: Iteratively summing the squares of the base-10 digits:
+             - 1^2 + 9^2 = 1 + 81 = 82
+             - 8^2 + 2^2 = 64 + 4 = 68
+             - 6^2 + 8^2 = 36 + 64 = 100
+             - 1^2 + 0^2 + 0^2 = 1
+             The sequence reaches 1, so 19 is a happy number.
+```
+
+```
+Input:  n = 2
+Output: false
+Explanation: Summing squared digits produces:
+             2 -> 4 -> 16 -> 37 -> 58 -> 89 -> 145 -> 42 -> 20 -> 4.
+             Because 4 repeats, the process enters a cycle that never reaches 1.
 ```
 
 <figure>

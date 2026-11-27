@@ -12,11 +12,28 @@ A vehicle starts at position `0` with `startFuel` liters of fuel and must reach 
 ## Examples
 
 ```
-Input:  target = 100, startFuel = 10, stations = [[10,60],[20,30],[30,30],[60,40]]
-Output: 2    (stop at 10 (60) and 60 (40): 10 + 60 = 70 -> reaches 100)
+Example 1:
+Input:  target = 100, startFuel = 10, stations = [[10, 60], [20, 30], [30, 30], [60, 40]]
+Output: 2
+Explanation:
+  - Start at position 0 with 10 liters (reaches position 10).
+  - Stop 1 at position 10 (+60 liters): remaining fuel reaches 10 + 60 = 70.
+  - Drive past positions 20 and 30 to position 60 (costing 50 liters, 10 left).
+  - Stop 2 at position 60 (+40 liters): remaining fuel is 50 liters, reaching 60 + 50 = 110 >= 100.
+  The destination is reached in 2 refueling stops.
 
-Input:  target = 100, startFuel = 1, stations = [[10,100]]
-Output: -1   (can't even reach the first station)
+Example 2:
+Input:  target = 100, startFuel = 1, stations = [[10, 100]]
+Output: -1
+Explanation:
+  With 1 liter of starting fuel, the vehicle can reach at most position 1, which is short
+  of both the first station (position 10) and the target (position 100). Return -1.
+
+Example 3:
+Input:  target = 1, startFuel = 1, stations = []
+Output: 0
+Explanation:
+  Starting fuel (1) already covers the distance to target (1), requiring 0 stops.
 ```
 
 <figure>

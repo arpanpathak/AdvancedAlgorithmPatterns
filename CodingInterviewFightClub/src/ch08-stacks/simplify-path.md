@@ -5,15 +5,27 @@
 
 ## The Problem
 
-Given an absolute Unix-style file path containing directory names, single-dot segments (`.`), parent-directory references (`..`), and redundant slashes (`//`), return its **canonical** absolute path.
+Given an absolute Unix-style file path `path` (starting with `'/'`) containing directory names, single-dot segments (`"."`, meaning the current directory), double-dot segments (`".."`, meaning the parent directory), and redundant slashes (`"//"`), return its **canonical** absolute path. A canonical path starts with a single `'/'`, separates directory names with a single `'/'`, has no trailing `'/'` (unless the path is the root `"/"`), and contains no `"."` or `".."` segments. Ascending above the root directory stays at `"/"`, and names with three or more dots (such as `"..."`) are valid directory names.
 
-- Constraints: $1 \le n \le 3000$.
+- Constraints: $1 \le n \le 3000$; `path` is a valid absolute Unix path.
 
 ## Examples
 
 ```
-Input:  path = "/home//foo/"     -> Output: "/home/foo"
-Input:  path = "/a/./b/../../c/" -> Output: "/c"
+Input:  path = "/home//foo/"
+Output: "/home/foo"
+Explanation: Consecutive slashes "//" collapse to a single '/' and the trailing
+  slash is removed, yielding "/home/foo".
+
+Input:  path = "/a/./b/../../c/"
+Output: "/c"
+Explanation: Push "a", skip ".", push "b", first ".." pops "b", second ".." pops
+  "a", push "c", giving "/c".
+
+Input:  path = "/../"
+Output: "/"
+Explanation: Applying ".." at the root directory cannot ascend above root, so the
+  canonical path remains "/".
 ```
 
 <figure>

@@ -5,19 +5,25 @@
 
 ## The Problem
 
-Given `beginWord`, `endWord`, and a dictionary `wordList`, return the number of words in the shortest transformation sequence from `beginWord` to `endWord` such that each consecutive pair of words differs by exactly one character and every transformed word (including `endWord`) belongs to `wordList`. Return `0` if no valid transformation sequence exists.
+Given `beginWord`, `endWord`, and a dictionary `wordList` of equal-length lowercase strings, return the number of words in the shortest transformation sequence from `beginWord` to `endWord` (counting both endpoints) such that each consecutive pair of words differs in exactly one character position and every transformed word (including `endWord`) belongs to `wordList`. The starting word `beginWord` does not need to belong to `wordList`. Return `0` if no valid transformation sequence exists.
 
-- Constraints: $1 \le n \le 5000$; all words share the same length $L \le 10$ and consist of lowercase English letters.
+- Constraints: $1 \le \lvert \text{wordList} \rvert \le 5000$; all words share the same length $1 \le L \le 10$ and consist of lowercase English letters; `beginWord != endWord`.
 
 ## Examples
 
 ```
 Input:  beginWord = "hit", endWord = "cog",
-        wordList  = ["hot","dot","dog","lot","log","cog"]
-Output: 5   (hit -> hot -> dot -> dog -> cog, five words in the chain)
+        wordList = ["hot","dot","dog","lot","log","cog"]
+Output: 5
+Explanation: One shortest transformation sequence is
+             hit -> hot -> dot -> dog -> cog, which contains 5 words (4 single-letter
+             substitutions).
 
-Input:  beginWord = "hit", endWord = "cog", wordList = ["hot","dot","dog","lot","log"]
-Output: 0   (cog isn't in the list, so it's unreachable)
+Input:  beginWord = "hit", endWord = "cog",
+        wordList = ["hot","dot","dog","lot","log"]
+Output: 0
+Explanation: The target word "cog" is not present in wordList, so no valid
+             transformation sequence can end at "cog".
 ```
 
 <figure>

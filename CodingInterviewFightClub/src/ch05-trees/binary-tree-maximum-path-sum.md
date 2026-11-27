@@ -5,22 +5,30 @@
 
 ## The Problem
 
-Given the root of a binary tree, return the **maximum path sum**. A *path* is any sequence of nodes connected by parent-child edges that starts and ends at any node and visits each node at most once.
+Given the `root` of a non-empty binary tree, return the **maximum path sum** of any non-empty path in the tree. A *path* is any sequence of one or more nodes connected by parent-child edges that starts and ends at any node, visits each node at most once, and does not need to pass through the root.
 
-- Constraints: $1 \le n \le 3 \times 10^4$; $-1000 \le \text{val} \le 1000$.
+- Constraints: $1 \le n \le 3 \times 10^4$, where $n$ is the number of nodes; $-1000 \le \text{node.val} \le 1000$.
 
 ## Examples
 
 ```
+Example 1:
 Input:      -10
            /  \
           9    20
               /  \
              15   7
-Output: 42   (the path 15 -> 20 -> 7, sum = 15 + 20 + 7)
+        (level-order: [-10, 9, 20, null, null, 15, 7])
+Output: 42
+Explanation:
+- The optimal path is 15 -> 20 -> 7, with sum 15 + 20 + 7 = 42.
+- Passing through root -10 lowers the total (9 + (-10) + 20 + 15 = 34 < 42).
 
-Input:  [-10, 9, 20, null, null, 15, 7]   (same tree, flattened)
-Input:  root = [-3]            -> Output: -3   (single-node path)
+Example 2:
+Input:  root = [-3]
+Output: -3
+Explanation:
+- A valid path must contain at least one node, so the only path is [-3] with sum -3.
 ```
 
 <figure>

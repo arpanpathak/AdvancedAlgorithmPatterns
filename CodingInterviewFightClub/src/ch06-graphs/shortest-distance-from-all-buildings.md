@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given an $R \times C$ grid where `0` represents empty land, `1` represents a building, and `2` represents an impassable obstacle, find an empty land cell that minimizes the sum of shortest-path distances to every building. Return `-1` if no empty land cell can reach all buildings.
+Given an $R \times C$ grid where `0` represents empty land that can be traversed freely, `1` represents a building that cannot be passed through, and `2` represents an impassable obstacle, choose a single empty land cell (`0`) that minimizes the **sum of shortest-path distances** to every building in the grid. Movement is four-directional (up, down, left, or right) with each step costing distance `1`, and paths may pass only through empty land cells (`0`). Return the minimum total distance, or `-1` if no empty land cell can reach all buildings.
 
-- Constraints: grid dimensions at most $100 \times 100$.
+- Constraints: $1 \le R, C \le 100$; cell values are `0`, `1`, or `2`; at least one building exists in the grid.
 
 ## Examples
 
 ```
 Input:  grid = [[1,0,2,0,1],[0,0,0,0,0],[0,0,1,0,0]]
 Output: 7
+Explanation: The three buildings sit at (0,0), (0,4), and (2,2), with an obstacle
+             at (0,2). Empty cell (1,2) is at shortest-path distance 3 from (0,0),
+             3 from (0,4), and 1 from (2,2), yielding a total distance of
+             3 + 3 + 1 = 7, which is minimal among all empty cells.
+
+Input:  grid = [[1,2,0]]
+Output: -1
+Explanation: The obstacle at (0,1) blocks the only empty cell (0,2) from reaching
+             the building at (0,0), so no valid site exists and the result is -1.
 ```
 
 <figure>

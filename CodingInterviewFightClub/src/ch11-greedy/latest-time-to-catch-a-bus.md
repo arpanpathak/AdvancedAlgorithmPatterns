@@ -12,8 +12,25 @@ Given an array `buses` of distinct bus departure times, an array `passengers` of
 ## Examples
 
 ```
+Example 1:
 Input:  buses = [10, 20], passengers = [2, 17, 18, 19], capacity = 2
 Output: 16
+Explanation:
+  - Bus departing at 10 boards [2] (1 of 2 seats used; next passenger arrives at 17 > 10).
+  - Bus departing at 20 boards [17, 18] (2 of 2 seats used, full; passenger 19 misses the bus).
+  To catch bus 20, the traveler must arrive strictly before passenger 18.
+  Times 18 and 17 are already taken by existing passengers, so the latest valid time is 16.
+
+Example 2:
+Input:  buses = [20, 30, 10], passengers = [19, 13, 26, 4, 25, 11, 21], capacity = 2
+Output: 20
+Explanation:
+  Sort buses = [10, 20, 30] and passengers = [4, 11, 13, 19, 21, 25, 26].
+  - Bus 10 boards [4] (1 of 2 seats).
+  - Bus 20 boards [11, 13] (2 of 2 seats).
+  - Bus 30 boards [19, 21] (2 of 2 seats, full).
+  To beat passenger 21 onto bus 30, the traveler can arrive at time 20, which does not
+  collide with any existing passenger. Arriving at 20 lets the traveler board bus 30 with 19.
 ```
 
 <figure>

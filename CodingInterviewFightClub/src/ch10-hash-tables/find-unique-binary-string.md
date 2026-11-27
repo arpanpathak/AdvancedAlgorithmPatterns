@@ -12,8 +12,28 @@ Given an array `nums` containing $n$ distinct binary strings, each of length $n$
 ## Examples
 
 ```
-Input:  nums = ["01","10"]   -> Output: "00"  (or "11")
-Input:  nums = ["00","01"]   -> Output: "10"  (or "11")
+Example 1
+Input:  nums = ["01", "10"]
+Output: "11"
+Explanation:
+  The 2-bit strings are "00", "01", "10", and "11".
+  Flipping the diagonal bits nums[0][0] = '0' -> '1' and nums[1][1] = '0' -> '1'
+  produces "11", which is absent from nums ("00" is also a valid output).
+
+Example 2
+Input:  nums = ["00", "01"]
+Output: "10"
+Explanation:
+  Flipping the diagonal bits nums[0][0] = '0' -> '1' and nums[1][1] = '1' -> '0'
+  produces "10", which differs from "00" at index 0 and from "01" at index 1
+  ("11" is also a valid output).
+
+Example 3
+Input:  nums = ["111", "011", "001"]
+Output: "000"
+Explanation:
+  The diagonal bits are nums[0][0] = '1', nums[1][1] = '1', and nums[2][2] = '1'.
+  Inverting each yields "000", which cannot match any of the 3 input strings.
 ```
 
 <figure>

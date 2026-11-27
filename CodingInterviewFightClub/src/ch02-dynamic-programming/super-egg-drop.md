@@ -12,10 +12,23 @@ Given `k` identical eggs and a building with `n` floors, an egg dropped from flo
 ## Examples
 
 ```
-k = 1, n = 2  -> 2   (with one egg, scan linearly: floor 1, then floor 2)
-k = 2, n = 6  -> 3   (drop from 3: break -> scan 1..2 with 1 egg (2 more); survive -> floors 4..6 with 2 eggs)
-k = 3, n = 14 -> 4   (with 3 eggs, 4 drops cover up to 15 floors)
-k = 2, n = 100 -> 14 (classic two-egg, 100-floor result)
+Example 1
+Input:  k = 2, n = 6
+Output: 3
+Explanation:
+  Drop the first egg from floor 3:
+  - If it breaks, 1 egg remains to scan floors 1 and 2 linearly (at most 2 more drops -> 3 total).
+  - If it survives, 2 eggs remain for floors 4..6: drop from floor 5, then test floor 4 or 6
+    (at most 2 more drops -> 3 total).
+  No strategy guarantees identifying F in 2 drops in the worst case.
+
+Example 2
+Input:  k = 3, n = 14
+Output: 4
+Explanation:
+  With 3 eggs, 3 drops cover at most dp[3][3] = 7 floors (< 14), whereas
+  4 drops cover dp[4][3] = dp[3][2] + dp[3][3] + 1 = 6 + 7 + 1 = 14 floors,
+  so 4 drops is the worst-case minimum.
 ```
 
 <figure>
@@ -29,7 +42,7 @@ Consider `k = 2` eggs and `n = 6` floors. Dropping the first egg from floor `3` 
 To formalize the problem, let `k` be the number of available eggs, let `n` be the number of remaining floors, let `f` ($1 \le f \le n$) be the candidate floor chosen for the next drop, and let $\text{drops}(k, n)$ denote the minimum worst-case number of drops needed to determine the critical floor. The *direct* dynamic programming formulation obeys the recurrence:
 
 $$
-\text{drops}(k, n) = 1 + \min_{1 \le f \le n} \max\!\big(\underbrace{\text{drops}(k-1, f-1)}_{\text{breaks: k-1 eggs, f-1 floors below}}, \underbrace{\text{drops}(k, n-f)}_{\text{survives: k eggs, n-f floors above}}\big)
+\text{drops}(k, n) = 1 + \min_{1 \le f \le n} \max\!\big(\underset{\text{breaks: k-1 eggs, f-1 floors below}}{\underbrace{\text{drops}(k-1, f-1)}}, \underset{\text{survives: k eggs, n-f floors above}}{\underbrace{\text{drops}(k, n-f)}}\big)
 $$
 
 For each `(k, n)` state, this recurrence scans every candidate drop floor `f` from `1` to `n`, takes the worse of the break subproblem `(k - 1, f - 1)` and the survive subproblem `(k, n - f)`, and selects the floor `f` that minimizes that worst-case cost.

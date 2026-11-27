@@ -11,10 +11,15 @@ Given the head of a singly linked list of even length $n$, the twin of the node 
 
 ## Examples
 
-```
-Input:  head = [5,4,2,1]   -> Output: 6   (5+1, 4+2)
-Input:  head = [4,2,2,3]   -> Output: 7   (4+3, 2+2)
-```
+**Example 1:**
+- **Input:** `head = [5, 4, 2, 1]`
+- **Output:** `6`
+- **Explanation:** The list has even length $n = 4$, forming $n / 2 = 2$ twin pairs: node `0` (`5`) pairs with node `3` (`1`) for a twin sum of $5 + 1 = 6$, and node `1` (`4`) pairs with node `2` (`2`) for a twin sum of $4 + 2 = 6$. The maximum over $\{6, 6\}$ is `6`.
+
+**Example 2:**
+- **Input:** `head = [4, 2, 2, 3]`
+- **Output:** `7`
+- **Explanation:** With $n = 4$, node `0` (`4`) pairs with node `3` (`3`) for a twin sum of $4 + 3 = 7$, and node `1` (`2`) pairs with node `2` (`2`) for a twin sum of $2 + 2 = 4$. The maximum over $\{7, 4\}$ is `7`.
 
 <figure>
 <img src="../figures/ch04_maximum_twin_sum.svg" alt="Maximum Twin Sum of a Linked List diagram"/>

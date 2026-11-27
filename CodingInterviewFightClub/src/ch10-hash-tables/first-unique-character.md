@@ -12,9 +12,27 @@ Given a string `s`, return the zero-based index of the first non-repeating chara
 ## Examples
 
 ```
-Input:  s = "leetcode"   -> Output: 0   ('l' is first and unique)
-Input:  s = "loveleetcode" -> Output: 2  ('v')
-Input:  s = "aabb"       -> Output: -1  (every character repeats)
+Example 1
+Input:  s = "leetcode"
+Output: 0
+Explanation:
+  Character frequencies are {l: 1, e: 3, t: 1, c: 1, o: 1, d: 1}.
+  Scanning from index 0, s[0] = 'l' has frequency 1, so index 0 is returned.
+
+Example 2
+Input:  s = "loveleetcode"
+Output: 2
+Explanation:
+  Character frequencies are {l: 2, o: 2, v: 1, e: 4, t: 1, c: 1, d: 1}.
+  Indices 0 ('l') and 1 ('o') both repeat later; index 2 ('v') has count 1,
+  so index 2 is the earliest non-repeating character.
+
+Example 3
+Input:  s = "aabb"
+Output: -1
+Explanation:
+  Character frequencies are {a: 2, b: 2}.
+  No character has count 1, so -1 is returned.
 ```
 
 <figure>

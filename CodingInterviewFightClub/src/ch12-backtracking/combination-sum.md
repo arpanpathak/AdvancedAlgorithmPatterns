@@ -12,8 +12,19 @@ Given an array of distinct positive integers `candidates` and a `target` integer
 ## Examples
 
 ```
-Input:  candidates = [2,3,6,7], target = 7
-Output: [[2,2,3],[7]]
+Input:  candidates = [2, 3, 6, 7], target = 7
+Output: [[2, 2, 3], [7]]
+Explanation: Candidate 2 may be chosen multiple times, giving 2 + 2 + 3 = 7, and
+             candidate 7 alone satisfies 7 = 7. No other multiset from {2, 3, 6, 7}
+             sums to 7.
+```
+
+```
+Input:  candidates = [2, 3, 5], target = 8
+Output: [[2, 2, 2, 2], [2, 3, 3], [3, 5]]
+Explanation: Three distinct multisets sum to 8: 2 + 2 + 2 + 2 = 8, 2 + 3 + 3 = 8,
+             and 3 + 5 = 8. Permutations such as [3, 2, 3] are identical to [2, 3, 3]
+             and are not repeated.
 ```
 
 <figure>

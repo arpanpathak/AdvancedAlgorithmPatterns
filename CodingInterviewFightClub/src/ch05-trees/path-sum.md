@@ -12,7 +12,17 @@ Given the root of a binary tree and an integer `targetSum`, determine whether th
 ## Examples
 
 ```
-Input:  root = [5,4,8,11,null,13,4,7,2,null,null,null,1], targetSum = 22 -> Output: true
+Example 1:
+Input:  root = [5, 4, 8, 11, null, 13, 4, 7, 2, null, null, null, 1], targetSum = 22
+Output: true
+Explanation:
+- The root-to-leaf path 5 -> 4 -> 11 -> 2 ends at leaf 2 and has sum 5 + 4 + 11 + 2 = 22.
+
+Example 2:
+Input:  root = [1, 2], targetSum = 1
+Output: false
+Explanation:
+- Node 1 is not a leaf because it has left child 2; the only root-to-leaf path is 1 -> 2 with sum 3 != 1.
 ```
 
 <figure>

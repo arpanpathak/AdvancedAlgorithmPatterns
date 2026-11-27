@@ -14,14 +14,38 @@ Together, these two invariants imply that the matrix, read in row-major order, f
 ## Examples
 
 ```
-matrix = [
-  [1,  3,  5,  7],
-  [10, 11, 16, 20],
-  [23, 30, 34, 60]
-]
-target = 3   -> true
-target = 13  -> false
-target = 60  -> true
+Example 1
+Input:
+  matrix = [
+    [ 1,  3,  5,  7],
+    [10, 11, 16, 20],
+    [23, 30, 34, 60]
+  ]
+  target = 3
+Output: true
+Explanation: Flattened in row-major order, the 3 x 4 matrix represents [1, 3, 5, 7, 10, 11, 16, 20, 23, 30, 34, 60]. Value 3 sits at flat index 1, which maps to row 1 / 4 = 0 and column 1 % 4 = 1 (matrix[0][1] = 3).
+
+Example 2
+Input:
+  matrix = [
+    [ 1,  3,  5,  7],
+    [10, 11, 16, 20],
+    [23, 30, 34, 60]
+  ]
+  target = 13
+Output: false
+Explanation: In row 1 ([10, 11, 16, 20]), 11 < 13 < 16 and global sorted order guarantees no other row can contain 13, so the algorithm returns false.
+
+Example 3
+Input:
+  matrix = [
+    [ 1,  3,  5,  7],
+    [10, 11, 16, 20],
+    [23, 30, 34, 60]
+  ]
+  target = 60
+Output: true
+Explanation: Value 60 is located at the final flat index 11, corresponding to row 11 / 4 = 2 and column 11 % 4 = 3 (matrix[2][3] = 60).
 ```
 
 <figure>

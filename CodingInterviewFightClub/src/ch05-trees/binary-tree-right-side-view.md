@@ -5,15 +5,28 @@
 
 ## The Problem
 
-Given the root of a binary tree, return the values visible when viewing the tree from the right side, ordered from top to bottom: that is, the rightmost node at each level.
+Given the `root` of a binary tree, imagine standing to the right side of the tree and return the values of the nodes visible from that side, ordered from top (depth `0`) to bottom. At each depth level, exactly one node is visible: the rightmost non-null node on that level, even if it belongs to the left subtree. If the tree is empty, return `[]`.
 
-- Constraints: $0 \le n \le 100$.
+- Constraints: $0 \le n \le 100$, where $n$ is the number of nodes; $-100 \le \text{node.val} \le 100$.
 
 ## Examples
 
 ```
-Input:  root = [1,2,3,null,5,null,4]
-Output: [1,3,4]   (level 0: 1, level 1: 3, level 2: 4)
+Example 1:
+Input:  root = [1, 2, 3, null, 5, null, 4]
+Output: [1, 3, 4]
+Explanation:
+- Level 0: [1]    -> rightmost is 1.
+- Level 1: [2, 3] -> rightmost is 3 (blocks 2).
+- Level 2: [5, 4] -> rightmost is 4 (blocks 5).
+
+Example 2:
+Input:  root = [1, 2, 3, 4]
+Output: [1, 3, 4]
+Explanation:
+- Level 0: [1]    -> rightmost is 1.
+- Level 1: [2, 3] -> rightmost is 3.
+- Level 2: [4]    -> node 3 has no children, so left-subtree node 4 is unobstructed and visible from the right.
 ```
 
 <figure>

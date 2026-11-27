@@ -5,14 +5,27 @@
 
 ## The Problem
 
-Given an integer array `arr`, compute the sum of $\min(b)$ over every contiguous subarray $b$ of `arr`, modulo $10^9 + 7$.
+Given an integer array `arr` of length $n$, compute the sum of $\min(b)$ over every non-empty contiguous subarray $b = \text{arr}[l..r]$ ($0 \le l \le r < n$). Because the total can be large, return the result modulo $10^9 + 7$.
 
-- Constraints: $1 \le n \le 3 \times 10^4$.
+- Constraints: $1 \le n \le 3 \times 10^4$; $1 \le \text{arr}[i] \le 3 \times 10^4$.
 
 ## Examples
 
 ```
-Input:  arr = [3, 1, 2, 4]   -> Output: 17
+Input:  arr = [3, 1, 2, 4]
+Output: 17
+Explanation: All 10 contiguous subarrays and their minimums are:
+  Length 1: [3] -> 3, [1] -> 1, [2] -> 2, [4] -> 4         (sum = 10)
+  Length 2: [3,1] -> 1, [1,2] -> 1, [2,4] -> 2             (sum = 4)
+  Length 3: [3,1,2] -> 1, [1,2,4] -> 1                     (sum = 2)
+  Length 4: [3,1,2,4] -> 1                                 (sum = 1)
+  Total = 10 + 4 + 2 + 1 = 17.
+
+Input:  arr = [2, 2, 1]
+Output: 9
+Explanation: The 6 contiguous subarrays and their minimums are:
+  [2] -> 2, [2] -> 2, [1] -> 1, [2,2] -> 2, [2,1] -> 1, [2,2,1] -> 1.
+  Total = 2 + 2 + 1 + 2 + 1 + 1 = 9.
 ```
 
 <figure>

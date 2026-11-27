@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given an array of positive integers `nums`, return the **maximum sum** of a contiguous subarray containing **all distinct** elements.
+Given an array of positive integers `nums`, erase one contiguous subarray whose elements are **all pairwise distinct**. The score (erasure value) gained is equal to the sum of the elements in that erased subarray. Return the **maximum score** achievable from a single valid subarray.
 
-- Constraints: $1 \le n \le 10^5$; elements are positive integers whose sums fit in 32-bit signed `Int`.
+- Constraints: $1 \le n \le 10^5$; $1 \le \text{nums}[i] \le 10^4$; elements are strictly positive integers whose sums fit in 32-bit signed `Int`.
 
 ## Examples
 
 ```
-Input:  nums = [4,2,4,5,6]         -> Output: 17   (the subarray [2,4,5,6])
-Input:  nums = [5,2,1,2,5,2,1,2,5] -> Output: 8    ([5,2,1] or [1,2,5])
+Input:  nums = [4, 2, 4, 5, 6]
+Output: 17
+Explanation: The entire array repeats 4 and is invalid. The optimal all-distinct
+  contiguous subarray is [2, 4, 5, 6] (indices [1, 4]), yielding sum
+  2 + 4 + 5 + 6 = 17.
+```
+
+```
+Input:  nums = [5, 2, 1, 2, 5, 2, 1, 2, 5]
+Output: 8
+Explanation: The maximum-sum all-distinct subarrays are [5, 2, 1] (indices [0, 2])
+  and [1, 2, 5] (indices [2, 4] and [6, 8]), each with sum 5 + 2 + 1 = 8.
+  Any longer subarray repeats at least one value.
 ```
 
 <figure>

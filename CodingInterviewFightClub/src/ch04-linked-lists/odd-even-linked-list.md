@@ -11,10 +11,15 @@ Given the head of a singly linked list, group all nodes located at $1$-indexed o
 
 ## Examples
 
-```
-Input:  head = [1,2,3,4,5]   -> Output: [1,3,5,2,4]
-Input:  head = [2,1,3,5,6,4,7]  -> Output: [2,3,6,7,1,5,4]
-```
+**Example 1:**
+- **Input:** `head = [1, 2, 3, 4, 5]`
+- **Output:** `[1, 3, 5, 2, 4]`
+- **Explanation:** Nodes at 1-indexed odd positions (`1`, `3`, `5`) hold values `[1, 3, 5]`, and nodes at 1-indexed even positions (`2`, `4`) hold values `[2, 4]`. Appending the even chain `2 -> 4` onto the tail of the odd chain `1 -> 3 -> 5` yields `[1, 3, 5, 2, 4]`.
+
+**Example 2:**
+- **Input:** `head = [2, 1, 3, 5, 6, 4, 7]`
+- **Output:** `[2, 3, 6, 7, 1, 5, 4]`
+- **Explanation:** Grouping depends strictly on 1-indexed position parity rather than node values. Positions `1, 3, 5, 7` contain `[2, 3, 6, 7]` and positions `2, 4, 6` contain `[1, 5, 4]`; concatenating the two chains in their original relative order yields `[2, 3, 6, 7, 1, 5, 4]`.
 
 <figure>
 <img src="../figures/ch04_odd_even_linked_list.svg" alt="Odd Even Linked List diagram"/>

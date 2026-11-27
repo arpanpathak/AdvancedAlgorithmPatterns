@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Compress a character array `chars` in place using run-length encoding (for example, `aabbccc` becomes `a2b2c3`), omitting the count for runs of length `1`, and return the new logical length.
+Given an array of characters `chars`, compress it **in place** using $O(1)$ extra space via run-length encoding and return the new logical length. For each maximal contiguous run of identical characters: if the run has length `1`, write only the character; if the run has length $k > 1$, write the character followed by the decimal digits of $k$ (for example, a run of `12` `'b'`s is written as `'b'`, `'1'`, `'2'` across three array slots). Characters beyond the returned length may be ignored.
 
-- Constraints: $n \le 2000$.
+- Constraints: $1 \le n \le 2000$; each `chars[i]` is a lowercase/uppercase English letter, digit, or symbol.
 
 ## Examples
 
 ```
-Input:  chars = ["a","a","b","b","c","c","c"]   -> Output: 6 ("a2b2c3")
-Input:  chars = ["a"]                            -> Output: 1
+Input:  chars = ["a", "a", "b", "b", "c", "c", "c"]
+Output: 6
+Explanation: The runs are "aa" (len 2 -> "a2"), "bb" (len 2 -> "b2"), and "ccc" (len 3 -> "c3").
+             The first 6 elements of chars are overwritten in place with ["a", "2", "b", "2", "c", "3"],
+             so the returned length is 6.
+```
+
+```
+Input:  chars = ["a", "b", "b", "b", "b", "b", "b", "b", "b", "b", "b", "b", "b"]
+Output: 4
+Explanation: The runs are "a" (len 1 -> "a", count omitted) and 12 consecutive 'b's (len 12 -> "b12").
+             Writing the multi-digit count as separate characters overwrites chars[0..3] with
+             ["a", "b", "1", "2"], returning length 4.
 ```
 
 <figure>

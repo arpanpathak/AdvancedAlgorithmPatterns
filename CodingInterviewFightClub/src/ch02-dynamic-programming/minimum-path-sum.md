@@ -12,7 +12,20 @@ Given an $m \times n$ grid filled with non-negative integers, find a path from t
 ## Examples
 
 ```
-Input:  grid = [[1,3,1],[1,5,1],[4,2,1]]   -> Output: 7   (path: 1 -> 3 -> 1 -> 1 -> 1)
+Example 1
+Input:  grid = [[1, 3, 1], [1, 5, 1], [4, 2, 1]]
+Output: 7
+Explanation:
+  Following (0,0) -> (0,1) -> (0,2) -> (1,2) -> (2,2) visits values
+  1 + 3 + 1 + 1 + 1 = 7. Every other down/right path sums to at least 9.
+
+Example 2
+Input:  grid = [[1, 2, 3], [4, 5, 6]]
+Output: 12
+Explanation:
+  The three valid down/right paths have sums:
+  1 + 2 + 3 + 6 = 12, 1 + 2 + 5 + 6 = 14, and 1 + 4 + 5 + 6 = 16.
+  The minimum path sum is 12.
 ```
 
 <figure>
@@ -37,9 +50,9 @@ Because movement is restricted to rightward and downward transitions, the grid f
 
 $$
 \text{dp}[i][j] = \text{grid}[i][j] + \begin{cases}
-0 & \text{if } i = 0 \text{ and } j = 0, \\
-\text{dp}[0][j - 1] & \text{if } i = 0 \text{ and } j > 0, \\
-\text{dp}[i - 1][0] & \text{if } i > 0 \text{ and } j = 0, \\
+0 & \text{if } i = 0 \text{ and } j = 0, \\\\
+\text{dp}[0][j - 1] & \text{if } i = 0 \text{ and } j > 0, \\\\
+\text{dp}[i - 1][0] & \text{if } i > 0 \text{ and } j = 0, \\\\
 \min(\text{dp}[i - 1][j],\, \text{dp}[i][j - 1]) & \text{if } i > 0 \text{ and } j > 0.
 \end{cases}
 $$

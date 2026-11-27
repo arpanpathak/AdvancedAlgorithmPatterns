@@ -5,16 +5,34 @@
 
 ## The Problem
 
-Convert a non-negative integer to its English words representation.
+Given a non-negative 32-bit signed integer `num`, convert it to its standard American English words representation using the short scale (`Thousand`, `Million`, `Billion`). Each word must be title-cased (capitalized first letter), adjacent words must be separated by a single space, and the output must contain no commas, hyphens, `"and"` conjunctions, or leading/trailing spaces. The value `0` maps to `"Zero"`.
 
-- Constraints: $0 \le num \le 2^{31} - 1$.
+- Constraints: $0 \le \text{num} \le 2^{31} - 1$ (up to $2{,}147{,}483{,}647$).
 
 ## Examples
 
 ```
-Input:  num = 123        -> Output: "One Hundred Twenty Three"
-Input:  num = 1234567    -> Output: "One Million Two Hundred Thirty Four Thousand Five Hundred Sixty Seven"
-Input:  num = 0          -> Output: "Zero"
+Example 1
+Input:  num = 123
+Output: "One Hundred Twenty Three"
+Explanation:
+  num has a single 3-digit block: 123 = 1 * 100 + 20 + 3.
+  Converting each part yields "One Hundred" + "Twenty" + "Three".
+
+Example 2
+Input:  num = 1234567
+Output: "One Million Two Hundred Thirty Four Thousand Five Hundred Sixty Seven"
+Explanation:
+  Splitting into base-1000 blocks gives:
+  1 (Million), 234 (Thousand), and 567 (units).
+  Verbalizing each non-zero block with its scale suffix produces:
+  "One Million" + "Two Hundred Thirty Four Thousand" + "Five Hundred Sixty Seven".
+
+Example 3
+Input:  num = 0
+Output: "Zero"
+Explanation:
+  Zero is handled as the base case; all non-zero numbers omit silent zero blocks.
 ```
 
 <figure>

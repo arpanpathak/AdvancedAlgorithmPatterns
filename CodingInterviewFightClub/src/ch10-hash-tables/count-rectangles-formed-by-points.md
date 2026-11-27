@@ -5,15 +5,27 @@
 
 ## The Problem
 
-Given a list of 2-D points, count the number of **axis-aligned rectangles** whose four corners belong to the input set. (A generalization handles *tilted* rectangles using the midpoint technique.)
+Given a list `points` of distinct 2-D integer coordinates `(x, y)`, return the number of distinct **axis-aligned rectangles** with strictly positive area whose four corner vertices all belong to `points`. A rectangle is axis-aligned if its horizontal edges are parallel to the $x$-axis and its vertical edges are parallel to the $y$-axis, so its four corners take the form $(x_1, y_1)$, $(x_1, y_2)$, $(x_2, y_1)$, and $(x_2, y_2)$ with $x_1 < x_2$ and $y_1 < y_2$. If fewer than four points are given or no valid rectangle exists, return `0`. (A generalization handles *tilted* rectangles using the midpoint technique.)
 
-- Constraints: small-to-medium point sets; coordinates fit in a 32-bit signed integer.
+- Constraints: $1 \le n \le 1000$ distinct points; coordinates fit in a 32-bit signed integer.
 
 ## Examples
 
 ```
-Input:  points = [[0,0],[1,1],[1,0],[0,1]]   -> Output: 1   (the unit square)
-Input:  points = [[0,0],[2,2],[2,0],[0,2],[1,1]] -> Output: 1   (plus an interior point, unused)
+Example 1
+Input:  points = [[0,0], [1,1], [1,0], [0,1]]
+Output: 1
+Explanation:
+  The four points form the single axis-aligned unit square with
+  x in {0, 1} and y in {0, 1}, having positive area 1 * 1 = 1.
+
+Example 2
+Input:  points = [[0,0], [2,2], [2,0], [0,2], [1,1]]
+Output: 1
+Explanation:
+  The outer four points (0,0), (2,0), (2,2), and (0,2) form 1 axis-aligned
+  rectangle. The interior point (1,1) shares neither an x-coordinate nor a
+  y-coordinate with any other point, so it cannot complete another rectangle.
 ```
 
 <figure>

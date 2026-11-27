@@ -5,16 +5,25 @@
 
 ## The Problem
 
-Given a string `s`, return the **longest palindromic substring** in `s`. If multiple substrings share the maximum length, any one of them is a valid answer.
+Given a non-empty string `s`, return the **longest palindromic substring** of `s`. A substring is a contiguous sequence of characters `s[l..r]`, and it is a palindrome if it reads identically forwards and backwards. If multiple palindromic substrings share the maximum length, any one of them is a valid answer.
 
 - Constraints: $1 \le n \le 1000$; printable ASCII characters.
 
 ## Examples
 
 ```
-Input:  s = "babad"    -> Output: "bab"  (or "aba" — both length 3)
-Input:  s = "cbbd"     -> Output: "bb"
-Input:  s = "a"        -> Output: "a"
+Input:  s = "babad"
+Output: "bab"
+Explanation: Expanding around index 1 ('a') yields "bab" (indices [0, 2], length 3).
+             Expanding around index 2 ('b') yields "aba" (indices [1, 3], length 3), which is also valid.
+             No length-4 or length-5 substring is a palindrome.
+```
+
+```
+Input:  s = "cbbd"
+Output: "bb"
+Explanation: Expanding around the even center between indices 1 and 2 yields "bb" (indices [1, 2], length 2).
+             All other palindromic substrings have length 1 ("c", "b", "d").
 ```
 
 <figure>

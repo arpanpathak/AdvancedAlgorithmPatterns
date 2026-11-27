@@ -5,15 +5,24 @@
 
 ## The Problem
 
-Given an array `nums` of distinct integers, return **all possible permutations** (orderings).
+Given an array `nums` of `n` **distinct** integers, return **all possible permutations** (all distinct linear orderings of the `n` elements) in any order. Each permutation has length `n` and uses every element of `nums` exactly once, producing $n!$ permutations in total.
 
-- Constraints: $1 \le n \le 6$; distinct elements.
+- Constraints: $1 \le n \le 6$; all elements of `nums` are distinct.
 
 ## Examples
 
 ```
-Input:  nums = [1,2,3]
-Output: [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]   (all 6, any order)
+Input:  nums = [1, 2, 3]
+Output: [[1, 2, 3], [1, 3, 2], [2, 1, 3], [2, 3, 1], [3, 1, 2], [3, 2, 1]]
+Explanation: With 3 distinct integers there are 3! = 6 orderings: 2 starting with 1
+             ([1, 2, 3], [1, 3, 2]), 2 starting with 2 ([2, 1, 3], [2, 3, 1]), and 2
+             starting with 3 ([3, 1, 2], [3, 2, 1]).
+```
+
+```
+Input:  nums = [0, 1]
+Output: [[0, 1], [1, 0]]
+Explanation: With 2 distinct integers there are 2! = 2 orderings: [0, 1] and [1, 0].
 ```
 
 <figure>

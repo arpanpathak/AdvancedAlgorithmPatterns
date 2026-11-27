@@ -12,8 +12,18 @@ Given a set of 2D coordinates `trees`, return all points lying on the perimeter 
 ## Examples
 
 ```
-Input:  points = [[1,1],[2,2],[2,0],[2,4],[3,3],[4,2]]
-Output: [[1,1],[2,0],[3,3],[2,4],[4,2]]   (the enclosing fence)
+Example 1
+Input:  points = [[1, 1], [2, 2], [2, 0], [2, 4], [3, 3], [4, 2]]
+Output: [[1, 1], [2, 0], [3, 3], [2, 4], [4, 2]]
+Explanation: The outer fence passes through [1, 1], [2, 0], [4, 2], [3, 3], and [2, 4],
+  enclosing [2, 2] strictly in the interior. Point [3, 3] is collinear with the upper-right
+  edge from [2, 4] to [4, 2], so it is retained on the hull boundary.
+
+Example 2
+Input:  points = [[1, 2], [2, 2], [4, 2]]
+Output: [[1, 2], [2, 2], [4, 2]]
+Explanation: All three points lie on the horizontal line y = 2. The degenerate hull
+  is the segment from [1, 2] to [4, 2], and collinear boundary point [2, 2] is included.
 ```
 
 <figure>

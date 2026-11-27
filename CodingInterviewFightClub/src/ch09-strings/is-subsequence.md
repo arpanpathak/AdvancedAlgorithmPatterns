@@ -12,8 +12,17 @@ Given two strings `s` and `t`, return `true` if `s` is a **subsequence** of `t` 
 ## Examples
 
 ```
-Input:  s = "abc", t = "ahbgdc"   -> Output: true
-Input:  s = "axc", t = "ahbgdc"   -> Output: false
+Input:  s = "abc", t = "ahbgdc"
+Output: true
+Explanation: Characters 'a', 'b', and 'c' appear in t at indices 0, 2, and 5 respectively.
+             Because 0 < 2 < 5, all characters of s occur in t in order.
+```
+
+```
+Input:  s = "axc", t = "ahbgdc"
+Output: false
+Explanation: Character 'a' matches at index 0, but 'x' does not appear anywhere in t[1..5] ("hbgdc").
+             Therefore s cannot be formed by deleting characters from t.
 ```
 
 <figure>
@@ -26,7 +35,7 @@ Consider matching `s = "abc"` inside `t = "ahbgdc"`. Scanning `t` from left to r
 
 Let $|s|$ be the length of the pattern string `s` and $|t|$ be the length of the target string `t`. An exhaustive recursive search explores every matching occurrence of `s[i]` in `t`, leading to exponential $O(2^{|t|})$ time in the worst case when repeated characters force backtracking. Casting the problem as Longest Common Subsequence dynamic programming eliminates exponential blowup but still costs $O(|s| \cdot |t|)$ time and space, which reaches $10^{10}$ operations when $|s|, |t| = 10^5$.
 
-The structural invariant that collapses the search to linear time is a greedy exchange property. Suppose `s` embeds as a subsequence of `t` at strictly increasing indices $j_0 < j_1 < \dots < j_{|s|-1}$, where `t[j_k] == s[k]` for each position $k$. Replacing $j_0$ with the *earliest* occurrence $j_0^*$ of `s[0]` in `t` satisfies $j_0^* \le j_0 < j_1$, so $(j_0^*, j_1, \dots, j_{|s|-1})$ remains a valid embedding. By induction on the prefix length, matching each character `s[i]` to its earliest available position in `t` strictly maximizes the remaining suffix of `t` and never forecloses a valid completion. In the algorithm, this means pointer `i` advances to the next target character on the very first `s[i] == t[j]` it encounters, while pointer `j` marches forward across `t` without ever backtracking:
+The structural invariant that collapses the search to linear time is a greedy exchange property. Suppose `s` embeds as a subsequence of `t` at strictly increasing indices $j_0 < j_1 < \dots < j_{|s|-1}$, where `t[j_k] == s[k]` for each position $k$. Replacing $j_0$ with the *earliest* occurrence $j_0^{\star}$ of `s[0]` in `t` satisfies $j_0^{\star} \le j_0 < j_1$, so $(j_0^{\star}, j_1, \dots, j_{|s|-1})$ remains a valid embedding. By induction on the prefix length, matching each character `s[i]` to its earliest available position in `t` strictly maximizes the remaining suffix of `t` and never forecloses a valid completion. In the algorithm, this means pointer `i` advances to the next target character on the very first `s[i] == t[j]` it encounters, while pointer `j` marches forward across `t` without ever backtracking:
 
 ```kotlin
 var i = 0

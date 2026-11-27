@@ -5,14 +5,28 @@
 
 ## The Problem
 
-Given two strings `s1` and `s2`, return the **minimum-length contiguous substring** of `s1` such that `s2` is a **subsequence** of that substring. If no such substring exists, return `""`. If multiple substrings have the same minimum length, return the one with the smallest starting index.
+Given two strings `s1` and `s2`, return the **minimum-length contiguous substring** of `s1` such that `s2` is a **subsequence** of that substring (meaning `s2` can be formed from the substring by deleting zero or more characters without changing the relative order of the remaining characters). If no such substring exists, return `""`. If multiple substrings share the same minimum length, return the one with the smallest starting index.
 
 - Constraints: $1 \le |s_1| \le 2 \times 10^4$; $1 \le |s_2| \le 100$; lowercase English letters.
 
 ## Examples
 
 ```
-Input:  s1 = "abcdebdde", s2 = "bde"   -> Output: "bcde"
+Input:  s1 = "abcdebdde", s2 = "bde"
+Output: "bcde"
+Explanation: Contiguous substrings of s1 containing "bde" as a subsequence include:
+  - "bcde" (indices [1, 4], length 4: 'b' at 1, 'd' at 3, 'e' at 4)
+  - "bdde" (indices [5, 8], length 4: 'b' at 5, 'd' at 6 or 7, 'e' at 8)
+  Both have minimum length 4; the tie-breaking rule selects "bcde" because its
+  starting index 1 is smaller than 5.
+```
+
+```
+Input:  s1 = "abcde", s2 = "aec"
+Output: ""
+Explanation: Although 'a', 'e', and 'c' all appear in s1, 'c' (index 2) precedes
+  'e' (index 4). No contiguous substring contains 'a', 'e', and 'c' in order,
+  so the result is "".
 ```
 
 <figure>

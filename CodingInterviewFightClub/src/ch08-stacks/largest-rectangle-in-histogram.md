@@ -12,11 +12,17 @@ Given an array `heights` of non-negative bar heights (each of width 1), return t
 ## Examples
 
 ```
-Input:  heights = [2,1,5,6,2,3]
-Output: 10   (bars 5 and 6: the 5-high rectangle of width 2)
+Input:  heights = [2, 1, 5, 6, 2, 3]
+Output: 10
+Explanation: Bars at indices 2 and 3 have heights 5 and 6, forming a contiguous
+  rectangle of width 2 and height min(5, 6) = 5, which gives area 5 * 2 = 10.
+  Other ranges yield smaller areas (for example, indices 2..5 give 2 * 4 = 8).
 
-Input:  heights = [2,4]
-Output: 4    (bar 4 alone, width 1 — or the 2-high rectangle over both)
+Input:  heights = [2, 4]
+Output: 4
+Explanation: Bar 1 alone forms a rectangle of height 4 and width 1 (area 4), and
+  bars 0..1 together form a rectangle of height 2 and width 2 (area 4). The
+  maximum achievable area is 4.
 ```
 
 <figure>

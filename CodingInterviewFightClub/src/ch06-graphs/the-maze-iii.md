@@ -5,16 +5,29 @@
 
 ## The Problem
 
-Given an $m \times n$ binary grid `maze` (`0` for open space, `1` for wall), a starting coordinate `ball`, and a target coordinate `hole`, a ball rolls in one of the four cardinal directions (`d`, `l`, `r`, `u`) until it strikes a wall or falls into the hole. Return the direction string corresponding to the shortest-distance path from `ball` to `hole`; among all paths of equal minimum distance, return the lexicographically smallest direction string. If the hole is unreachable, return `"impossible"`.
+Given an $m \times n$ 0-indexed binary grid `maze` (`0` for open space, `1` for wall, surrounded by outer walls on all four sides), a starting coordinate `ball = [r_b, c_b]`, and a target coordinate `hole = [r_h, c_h]`, a ball rolls in one of the four cardinal directions (`d` down, `l` left, `r` right, `u` up) until it hits a wall or falls into the hole. Distance is measured as the total number of grid cells traversed (not the number of turns), and the ball stops immediately upon entering `hole`. Return the direction string of a shortest-distance path from `ball` to `hole`; among all paths achieving the same minimum rolled distance, return the lexicographically smallest direction string. If the hole is unreachable, return `"impossible"`.
 
-- Constraints: $1 \le m, n \le 100$.
+- Constraints: $1 \le m, n \le 100$; `maze[r][c]` is `0` or `1`; `ball != hole` and both coordinates lie on open cells (`0`).
 
 ## Examples
 
 ```
 Input:  maze = [[0,0,0,0,0],[1,1,0,0,1],[0,0,0,0,0],[0,1,0,0,1],[0,1,0,0,0]],
         ball = [4,3], hole = [0,1]
-Output: "lul"  (left, up, left)
+Output: "lul"
+Explanation: Two paths tie for the minimum rolled distance of 6 steps:
+             "ul" rolls up 4 steps to (0, 3) and left 2 steps into hole (0, 1) (4 + 2 = 6).
+             "lul" rolls left 1 step to (4, 2), up 4 steps to (0, 2), and left 1 step
+             into hole (0, 1) (1 + 4 + 1 = 6). Because "lul" < "ul" lexicographically,
+             the answer is "lul".
+
+Input:  maze = [[0,0,0,0,0],[1,1,0,0,1],[0,0,0,0,0],[0,1,0,0,1],[0,1,0,0,0]],
+        ball = [4,3], hole = [3,0]
+Output: "impossible"
+Explanation: Reaching (3, 0) requires entering column 0 at row 2, 3, or 4 because (1, 0)
+             is a wall. However, columns 2 and 3 are open from row 0 to row 4, so no
+             vertical roll stops in row 2, and walls at (3, 1) and (4, 1) block horizontal
+             entry into rows 3 and 4. No sequence of rolls can reach (3, 0).
 ```
 
 <figure>

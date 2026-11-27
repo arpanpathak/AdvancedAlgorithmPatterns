@@ -5,15 +5,25 @@
 
 ## The Problem
 
-A gene string consists of 8 characters drawn from the alphabet `{'A', 'C', 'G', 'T'}`. A single valid mutation alters exactly **one character** to produce another string present in a given `bank`. Return the minimum number of mutations required to transform `startGene` into `endGene`, or `-1` if no valid transformation sequence exists.
+A gene string consists of 8 characters drawn from the four-letter alphabet `{'A', 'C', 'G', 'T'}`. Given `startGene`, `endGene`, and an array `bank` of valid gene strings, model an unweighted undirected graph in which an edge connects two strings differing at **exactly one** of the 8 positions. Every intermediate string and `endGene` must appear in `bank`, whereas `startGene` need not appear in `bank`. Return the **minimum number of single-character mutations** required to transform `startGene` into `endGene`, or `-1` if no valid transformation sequence exists (returning `0` when `startGene == endGene`).
 
-- Constraints: bank size $\le 10$; all gene strings have fixed length 8.
+- Constraints: $0 \le \text{bank.size} \le 10$; `startGene`, `endGene`, and every entry in `bank` have fixed length 8 over `{'A', 'C', 'G', 'T'}`.
 
 ## Examples
 
 ```
-Input:  start = "AACCGGTT", end = "AAACGGTA", bank = ["AACCGGTA","AACCGCTA","AAACGGTA"]
-Output: 2   ("AACCGGTT" -> "AACCGGTA" -> "AAACGGTA")
+Input:  startGene = "AACCGGTT", endGene = "AAACGGTA", bank = ["AACCGGTA","AACCGCTA","AAACGGTA"]
+Output: 2
+Explanation: Mutating index 7 ('T' -> 'A') produces "AACCGGTA" (valid in bank, step 1),
+             and mutating index 2 ('C' -> 'A') produces "AAACGGTA" (valid in bank, step 2).
+             Because startGene and endGene differ at 2 positions, no shorter path exists,
+             so the minimum mutation count is 2.
+
+Input:  startGene = "AACCGGTT", endGene = "AACCGGTA", bank = ["AACCGCTA"]
+Output: -1
+Explanation: Although startGene and endGene differ by a single character at index 7,
+             "AACCGGTA" is not present in bank. Because the target state is invalid,
+             no legal transformation sequence exists and the result is -1.
 ```
 
 <figure>

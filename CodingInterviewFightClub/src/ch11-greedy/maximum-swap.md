@@ -5,15 +5,34 @@
 
 ## The Problem
 
-Given a non-negative integer `num`, return the maximum integer obtainable by swapping at most one pair of digits.
+Given a non-negative base-10 integer `num`, perform **at most one** swap between two digits of `num` (choosing any two digit positions `i` and `j`, or performing zero swaps if `num` is already maximal) and return the **maximum possible integer** obtainable.
 
-- Constraints: $0 \le n < 10^8$.
+- Constraints: $0 \le \text{num} \le 10^8$.
 
 ## Examples
 
 ```
-Input:  num = 2736   -> Output: 7236   (swap 2 and 7)
-Input:  num = 9973   -> Output: 9973
+Example 1:
+Input:  num = 2736
+Output: 7236
+Explanation:
+  Swapping digit '2' (thousands place) with digit '7' (hundreds place) increases the value
+  from 2736 to 7236. No other single swap produces a larger integer.
+
+Example 2:
+Input:  num = 9973
+Output: 9973
+Explanation:
+  The digits are already in non-increasing order from left to right, so any swap would
+  decrease the value. Performing zero swaps preserves the maximum value 9973.
+
+Example 3:
+Input:  num = 1993
+Output: 9913
+Explanation:
+  Swapping index 0 ('1') with the earlier '9' at index 1 gives 9193, whereas swapping
+  index 0 with the rightmost '9' at index 2 gives 9913. Choosing the rightmost occurrence
+  of the largest digit maximizes the result.
 ```
 
 <figure>

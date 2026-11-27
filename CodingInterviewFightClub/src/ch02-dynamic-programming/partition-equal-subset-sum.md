@@ -12,9 +12,26 @@ Given a non-empty array `nums` of positive integers, determine whether `nums` ca
 ## Examples
 
 ```
-Input:  nums = [1, 5, 11, 5]   -> true   (partition {1, 5, 5} and {11}; both sum to 11)
-Input:  nums = [1, 2, 3, 5]    -> false  (total 11 is odd, impossible)
-Input:  nums = [1, 2, 5]       -> false  (even total 8, but no subset sums to 4)
+Example 1
+Input:  nums = [1, 5, 11, 5]
+Output: true
+Explanation:
+  The total sum is 1 + 5 + 11 + 5 = 22, so each subset must sum to 11.
+  Partitioning into {1, 5, 5} and {11} gives two subsets each summing to 11.
+
+Example 2
+Input:  nums = [1, 2, 3, 5]
+Output: false
+Explanation:
+  The total sum is 1 + 2 + 3 + 5 = 11, which is odd; no partition of integers
+  can split an odd total into two equal integer sums.
+
+Example 3
+Input:  nums = [1, 2, 5]
+Output: false
+Explanation:
+  The total sum 8 is even (target 4), but the achievable subset sums are
+  {0, 1, 2, 3, 5, 6, 7, 8}, none of which equals 4.
 ```
 
 <figure>

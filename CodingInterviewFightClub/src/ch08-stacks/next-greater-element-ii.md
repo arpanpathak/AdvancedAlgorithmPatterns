@@ -12,11 +12,19 @@ Given a circular integer array `nums` (where the successor of the last element i
 ## Examples
 
 ```
-Input:  nums = [1,2,1]
-Output: [2,-1,2]     (1 -> 2; 2 has no greater anywhere; the last 1 wraps to 2)
+Input:  nums = [1, 2, 1]
+Output: [2, -1, 2]
+Explanation:
+  Index 0 (1): next element is 2 > 1 -> 2.
+  Index 1 (2): no element in the circular array is strictly greater than 2 -> -1.
+  Index 2 (1): wrapping around visits index 0 (1, not greater) then index 1 (2) -> 2.
 
-Input:  nums = [1,2,3,4,3]
-Output: [2,3,4,-1,4] (the last 3 wraps to the first 4)
+Input:  nums = [1, 2, 3, 4, 3]
+Output: [2, 3, 4, -1, 4]
+Explanation:
+  Indices 0, 1, 2 each find their next greater element immediately to the right (2, 3, 4).
+  Index 3 (4) is the array maximum -> -1.
+  Index 4 (3) wraps around past 1, 2, 3 to reach 4 at index 3 -> 4.
 ```
 
 <figure>

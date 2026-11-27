@@ -5,17 +5,42 @@
 
 ## The Problem
 
-Design a fixed-capacity circular queue (ring buffer) of size $k$ that reuses vacated storage slots in constant time. The data structure must support `enQueue(value)`, `deQueue()`, `Front()`, `Rear()`, `isEmpty()`, and `isFull()`, all in $O(1)$ time.
+Design a fixed-capacity FIFO (First-In, First-Out) circular queue (ring buffer) initialized with `MyCircularQueue(k)` that reuses vacated storage slots in constant time without relying on a built-in queue type. The data structure must support six $O(1)$ operations:
 
-- Constraints: $k \le 1000$.
+- `enQueue(value)`: inserts `value` at the rear of the queue; returns `true` on success or `false` if the queue is full.
+- `deQueue()`: removes the element at the front of the queue; returns `true` on success or `false` if the queue is empty.
+- `Front()`: returns the front element, or `-1` if the queue is empty.
+- `Rear()`: returns the rear element, or `-1` if the queue is empty.
+- `isEmpty()` / `isFull()`: return `true` if the queue holds `0` or `k` elements respectively, and `false` otherwise.
+
+- Constraints: $1 \le k \le 1000$; $0 \le \text{value} \le 1000$; at most $3000$ total calls.
 
 ## Examples
 
-```
-["MyCircularQueue","enQueue","enQueue","enQueue","enQueue","Rear","isFull","deQueue","enQueue","Rear"]
-[[3],[1],[2],[3],[4],[],[],[],[4],[]]
--> [null,true,true,true,false,3,true,true,true,4]
-```
+### Example 1
+
+- **Input:**
+  ```
+  ["MyCircularQueue", "enQueue", "enQueue", "enQueue", "enQueue", "Rear", "isFull", "deQueue", "enQueue", "Rear"]
+  [[3], [1], [2], [3], [4], [], [], [], [4], []]
+  ```
+- **Output:** `[null, true, true, true, false, 3, true, true, true, 4]`
+- **Explanation:**
+  1. `enQueue(1)`, `enQueue(2)`, `enQueue(3)` fill all `3` slots -> `[1, 2, 3]` (each returns `true`).
+  2. `enQueue(4)` fails and returns `false` because the queue is full.
+  3. `Rear()` returns `3` (the last inserted element), and `isFull()` returns `true`.
+  4. `deQueue()` removes the front element `1` (returns `true`), freeing slot `0`.
+  5. `enQueue(4)` wraps around into slot `0` (returns `true`); the logical queue is now `[2, 3, 4]`, so `Rear()` returns `4`.
+
+### Example 2 (Empty Boundary and Capacity 1)
+
+- **Input:**
+  ```
+  ["MyCircularQueue", "isEmpty", "Front", "Rear", "deQueue", "enQueue", "Front", "Rear", "deQueue", "isEmpty"]
+  [[1], [], [], [], [], [7], [], [], [], []]
+  ```
+- **Output:** `[null, true, -1, -1, false, true, 7, 7, true, true]`
+- **Explanation:** On a newly constructed capacity-1 queue, `isEmpty()` is `true`, both `Front()` and `Rear()` return `-1`, and `deQueue()` returns `false`. After `enQueue(7)` succeeds (`true`), `7` is simultaneously the front and rear element (`Front() == 7`, `Rear() == 7`). Calling `deQueue()` removes `7` (`true`), returning the queue to empty (`isEmpty() == true`).
 
 <figure>
 <img src="../figures/ch18_design_circular_queue.svg" alt="Design Circular Queue diagram"/>

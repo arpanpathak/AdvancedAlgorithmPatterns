@@ -23,6 +23,10 @@ Explanation:
 Example 2:
 Input:  root = [3, 9, 20, 15, 7]
 Output: [3.00000, 14.50000, 11.00000]
+Explanation:
+- Level 0: [3]     -> 3 / 1 = 3.0
+- Level 1: [9, 20] -> (9 + 20) / 2 = 14.5
+- Level 2: [15, 7] -> (15 + 7) / 2 = 11.0 (both are children of node 9)
 ```
 
 <figure>

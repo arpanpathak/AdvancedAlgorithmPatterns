@@ -5,15 +5,26 @@
 
 ## The Problem
 
-Given the root of a binary tree, determine whether it is height-balanced. A binary tree is height-balanced if, for every node, the heights of its left and right subtrees differ by at most $1$.
+Given the `root` of a binary tree, determine whether it is **height-balanced**. A binary tree is height-balanced if, for every node in the tree, the heights of its left and right subtrees differ by at most $1$. An empty subtree has height $0$ and is balanced by definition.
 
-- Constraints: $0 \le n \le 5000$.
+- Constraints: $0 \le n \le 5000$, where $n$ is the number of nodes; $-10^4 \le \text{node.val} \le 10^4$.
 
 ## Examples
 
 ```
-Input:  root = [3,9,20,null,null,15,7]   -> Output: true
-Input:  root = [1,2,2,3,3,null,null,4,4] -> Output: false
+Example 1:
+Input:  root = [3, 9, 20, null, null, 15, 7]
+Output: true
+Explanation:
+- Subtree at 9 has height 1; subtree at 20 has left height 1 (node 15) and right height 1 (node 7), giving height 2.
+- At root 3, |height(left) - height(right)| = |1 - 2| = 1 <= 1, and every subtree is balanced.
+
+Example 2:
+Input:  root = [1, 2, 2, 3, 3, null, null, 4, 4]
+Output: false
+Explanation:
+- Left child 2 has height 3 (path 2 -> 3 -> 4), while right child 2 is a leaf with height 1.
+- At root 1, |3 - 1| = 2 > 1, violating the height-balance condition.
 ```
 
 <figure>
@@ -30,8 +41,8 @@ Computing heights in post-order evaluates each subtree once and validates the ba
 
 $$
 f(u) = \begin{cases}
-0 & \text{if } u = \text{null}, \\
--1 & \text{if } f(u.\text{left}) = -1 \lor f(u.\text{right}) = -1 \lor |f(u.\text{left}) - f(u.\text{right})| > 1, \\
+0 & \text{if } u = \text{null}, \\\\
+-1 & \text{if } f(u.\text{left}) = -1 \lor f(u.\text{right}) = -1 \lor |f(u.\text{left}) - f(u.\text{right})| > 1, \\\\
 1 + \max(f(u.\text{left}), f(u.\text{right})) & \text{otherwise.}
 \end{cases}
 $$

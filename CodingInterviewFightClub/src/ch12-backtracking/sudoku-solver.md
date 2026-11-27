@@ -5,17 +5,45 @@
 
 ## The Problem
 
-Fill the empty cells (`'.'`) of a 9x9 Sudoku board so that every row, column, and 3x3 sub-box contains the digits 1 through 9 exactly once. The input is guaranteed to have a unique solution and must be solved in place.
+Fill the empty cells (`'.'`) of a $9 \times 9$ Sudoku board of characters so that every row, every column, and every $3 \times 3$ sub-box (partitioning the $9 \times 9$ grid into nine disjoint $3 \times 3$ blocks) contains each digit `'1'` through `'9'` exactly once. Pre-filled digit cells must remain unchanged. The input is guaranteed to have a unique valid solution and must be solved **in place**.
 
-- Constraints: fixed 9x9 board; exactly one solution.
+- Constraints: fixed $9 \times 9$ board; each cell is `'1'..'9'` or `'.'`; exactly one valid solution.
 
 ## Examples
 
 ```
 Input:  board = [["5","3",".",".","7",".",".",".","."],
                  ["6",".",".","1","9","5",".",".","."],
-                 ...]                     (the classic puzzle)
-Output: the completed board (in place)
+                 [".","9","8",".",".",".",".","6","."],
+                 ["8",".",".",".","6",".",".",".","3"],
+                 ["4",".",".","8",".","3",".",".","1"],
+                 ["7",".",".",".","2",".",".",".","6"],
+                 [".","6",".",".",".",".","2","8","."],
+                 [".",".",".","4","1","9",".",".","5"],
+                 [".",".",".",".","8",".",".","7","9"]]
+Output: board = [["5","3","4","6","7","8","9","1","2"],
+                 ["6","7","2","1","9","5","3","4","8"],
+                 ["1","9","8","3","4","2","5","6","7"],
+                 ["8","5","9","7","6","1","4","2","3"],
+                 ["4","2","6","8","5","3","7","9","1"],
+                 ["7","1","3","9","2","4","8","5","6"],
+                 ["9","6","1","5","3","7","2","8","4"],
+                 ["2","8","7","4","1","9","6","3","5"],
+                 ["3","4","5","2","8","6","1","7","9"]]
+Explanation: Every empty '.' is replaced by a digit in '1'..'9' such that all 9 rows,
+             all 9 columns, and all nine 3x3 sub-boxes contain each digit 1..9 once.
+             For instance, cell (0, 2) must be '4' because the top-left box already has
+             {3, 5, 6, 8, 9}, row 0 has {7}, and subsequent deductions force (1, 1)='7',
+             (1, 2)='2', and (2, 0)='1'.
+```
+
+```
+Input:  Same solved board as above, except board[0][0] = "." and board[8][8] = "."
+Output: board[0][0] = "5" and board[8][8] = "9" (all other cells unchanged)
+Explanation: Row 0, column 0, and the top-left 3x3 box are each missing only '5', so
+             board[0][0] is forced to '5'. Similarly, row 8, column 8, and the
+             bottom-right 3x3 box are each missing only '9', forcing board[8][8] = '9'
+             with zero backtracking.
 ```
 
 <figure>

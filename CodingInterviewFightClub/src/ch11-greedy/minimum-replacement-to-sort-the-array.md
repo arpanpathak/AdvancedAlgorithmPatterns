@@ -5,15 +5,34 @@
 
 ## The Problem
 
-Given a 0-indexed array of positive integers `nums`, one operation replaces any element `nums[i]` with two positive integers whose sum equals `nums[i]`. Return the minimum number of operations required to make `nums` non-decreasing.
+Given a 0-indexed array of positive integers `nums`, in one operation any element `nums[i]` may be replaced in-place by **two** positive integers whose sum equals `nums[i]` (increasing the array length by 1; newly created elements may also be split in subsequent operations). Return the **minimum number of operations** required to make `nums` sorted in **non-decreasing** order (`a[0] <= a[1] <= ...`). Because the count can exceed 32-bit signed range, return a 64-bit integer.
 
-- Constraints: $1 \le n \le 10^5$.
+- Constraints: $1 \le n \le 10^5$; $1 \le \text{nums}[i] \le 10^9$.
 
 ## Examples
 
 ```
-Input:  nums = [3,9,3]   -> Output: 2
-Input:  nums = [2,10,20,19,1] -> Output: 47
+Example 1:
+Input:  nums = [3, 9, 3]
+Output: 2
+Explanation:
+  - Operation 1: replace 9 with 3 and 6 -> [3, 3, 6, 3].
+  - Operation 2: replace 6 with 3 and 3 -> [3, 3, 3, 3] (non-decreasing).
+  Two operations are required, which is the minimum possible.
+
+Example 2:
+Input:  nums = [2, 10, 20, 19, 1]
+Output: 47
+Explanation:
+  The trailing 1 forces every preceding element to be split into 1s:
+  19 requires 18 splits, 20 requires 19 splits, 10 requires 9 splits, and 2 requires 1 split.
+  Total operations = 18 + 19 + 9 + 1 = 47.
+
+Example 3:
+Input:  nums = [1, 2, 3, 4, 5]
+Output: 0
+Explanation:
+  The array is already non-decreasing, so 0 operations are needed.
 ```
 
 <figure>

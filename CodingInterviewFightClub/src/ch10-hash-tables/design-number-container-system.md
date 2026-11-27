@@ -5,19 +5,35 @@
 
 ## The Problem
 
-Design a number container system supporting two operations:
+Design a number container system initialized with all indices empty, supporting two operations over positive integer indices and values:
 
-- `change(index, number)`: inserts or replaces the value stored at `index` with `number`.
-- `find(number)`: returns the smallest index currently storing `number`, or `-1` if no index stores `number`.
+- `change(index, number)`: stores `number` at `index`. If `index` already holds a previous number, that previous number is replaced.
+- `find(number)`: returns the **smallest** index that currently stores `number`, or `-1` if no index currently holds `number`.
 
-- Constraints: at most $2 \times 10^5$ calls.
+- Constraints: $1 \le \text{index}, \text{number} \le 10^9$; at most $2 \times 10^5$ total calls to `change` and `find`.
 
 ## Examples
 
 ```
-["NumberContainers","change","find","change","find"]
-[[],[1,10],[10],[1,20],[10]]
--> [null,null,1,null,-1]
+Example 1
+Input:  ["NumberContainers", "change", "find", "change", "find"]
+        [[], [1, 10], [10], [1, 20], [10]]
+Output: [null, null, 1, null, -1]
+Explanation:
+  change(1, 10) assigns index 1 -> 10.
+  find(10) returns 1 because index 1 holds 10.
+  change(1, 20) overwrites index 1 -> 20, removing 1 from 10's index set.
+  find(10) returns -1 because no index stores 10 anymore.
+
+Example 2
+Input:  ["NumberContainers", "find", "change", "change", "change", "find", "change", "find"]
+        [[], [10], [2, 10], [1, 10], [3, 10], [10], [1, 20], [10]]
+Output: [null, -1, null, null, null, 1, null, 2]
+Explanation:
+  Initially find(10) returns -1.
+  After assigning 10 to indices 2, 1, and 3, the set of indices for 10 is {1, 2, 3},
+  so find(10) returns the minimum index 1.
+  change(1, 20) removes 1 from {1, 2, 3}, leaving {2, 3}, so find(10) returns 2.
 ```
 
 <figure>

@@ -12,8 +12,19 @@ Given two strings `word1` and `word2`, merge them by alternating characters star
 ## Examples
 
 ```
-Input:  word1 = "abc", word2 = "pqr"   -> Output: "apbqcr"
-Input:  word1 = "ab", word2 = "pqrs"   -> Output: "apbqrs"
+Input:  word1 = "abc", word2 = "pqr"
+Output: "apbqcr"
+Explanation: Taking characters alternately starting from word1:
+             - Pair 0: 'a' then 'p' -> "ap"
+             - Pair 1: 'b' then 'q' -> "apbq"
+             - Pair 2: 'c' then 'r' -> "apbqcr"
+```
+
+```
+Input:  word1 = "ab", word2 = "pqrs"
+Output: "apbqrs"
+Explanation: Alternating over the shared length 2 yields "a" + "p" + "b" + "q" = "apbq".
+             Appending the leftover suffix "rs" from word2 gives "apbqrs".
 ```
 
 <figure>

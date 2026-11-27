@@ -12,9 +12,21 @@ Design a data structure initialized with an integer array `nums` supporting two 
 ## Examples
 
 ```
-["Solution","shuffle","reset","shuffle"]
-[[[1,2,3]],[],[],[]]
--> [[3,1,2],[1,2,3],[1,3,2]]   (any permutation, uniformly)
+Example 1
+Input:  operations = ["Solution", "shuffle", "reset", "shuffle"]
+        arguments  = [[[1, 2, 3]], [], [], []]
+Output: [null, [3, 1, 2], [1, 2, 3], [1, 3, 2]]
+Explanation: Solution([1, 2, 3]) stores the original array. The first shuffle() returns
+  one of the 3! = 6 permutations uniformly at random (for instance, [3, 1, 2]).
+  reset() restores [1, 2, 3]. The second shuffle() draws a fresh uniform permutation
+  (for instance, [1, 3, 2]).
+
+Example 2
+Input:  operations = ["Solution", "shuffle", "reset"]
+        arguments  = [[[7]], [], []]
+Output: [null, [7], [7]]
+Explanation: With n = 1, only 1! = 1 permutation exists, so both shuffle() and reset()
+  return [7].
 ```
 
 <figure>

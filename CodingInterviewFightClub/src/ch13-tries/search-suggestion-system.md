@@ -5,22 +5,50 @@
 
 ## The Problem
 
-Given an array `products` (a catalog of product names) and a string `searchWord`, return for **each prefix** of `searchWord` (from length 1 through `searchWord.length`) up to **three lexicographically smallest** products sharing that prefix.
+Given an array of unique product names `products` of length $n$ and a query string `searchWord` of length $L$, simulate an incremental search bar as each character of `searchWord` is typed one by one. Return a list of $L$ lists, where the $i$-th inner list ($0 \le i < L$) contains up to **three lexicographically smallest** product names from `products` that share the prefix `searchWord[0..i]`.
 
-- Constraints: $1 \le n \le 1000$; product lengths $\le 30$; `searchWord` length $\le 1000$.
+Lexicographical order follows standard alphabetical (ASCII) comparison from left to right. If fewer than three products share a given prefix, return all matching products in lexicographical order; if no product matches, return an empty list `[]` for that prefix and every longer prefix.
+
+- Constraints: $1 \le n \le 1000$; all strings in `products` are unique with length $\le 30$; $1 \le L \le 1000$; all strings consist of lowercase English letters (`'a'` through `'z'`).
 
 ## Examples
 
+**Example 1**
+
 ```
-Input:  products = ["mobile","mouse","moneypot","monitor","mousepad"], searchWord = "mouse"
+Input:  products = ["mobile", "mouse", "moneypot", "monitor", "mousepad"], searchWord = "mouse"
 Output: [
-  ["mobile","moneypot","monitor"],   ("m")
-  ["mobile","moneypot","monitor"],   ("mo")
-  ["mouse","mousepad"],              ("mou")
-  ["mouse","mousepad"],              ("mous")
-  ["mouse","mousepad"]               ("mouse")
+  ["mobile", "moneypot", "monitor"],
+  ["mobile", "moneypot", "monitor"],
+  ["mouse", "mousepad"],
+  ["mouse", "mousepad"],
+  ["mouse", "mousepad"]
 ]
 ```
+
+Explanation: In lexicographical order, the catalog is `["mobile", "moneypot", "monitor", "mouse", "mousepad"]`. Evaluating each typed prefix of `"mouse"`:
+- `"m"`: all 5 products match; the 3 smallest are `["mobile", "moneypot", "monitor"]`.
+- `"mo"`: all 5 products still match; the 3 smallest remain `["mobile", "moneypot", "monitor"]`.
+- `"mou"`: only `"mouse"` and `"mousepad"` match, yielding `["mouse", "mousepad"]`.
+- `"mous"` and `"mouse"`: both `"mouse"` and `"mousepad"` continue to match, yielding `["mouse", "mousepad"]` for each.
+
+**Example 2**
+
+```
+Input:  products = ["bags", "baggage", "banner", "box"], searchWord = "bagz"
+Output: [
+  ["baggage", "bags", "banner"],
+  ["baggage", "bags", "banner"],
+  ["baggage", "bags"],
+  []
+]
+```
+
+Explanation: Sorted lexicographically, the catalog is `["baggage", "bags", "banner", "box"]` (because `'g' < 's'` at index 3 of `"baggage"` vs `"bags"`).
+- `"b"`: all 4 products match; returning the first 3 gives `["baggage", "bags", "banner"]`.
+- `"ba"`: 3 products match (`"box"` is excluded), giving `["baggage", "bags", "banner"]`.
+- `"bag"`: 2 products match (`"banner"` is excluded), giving `["baggage", "bags"]`.
+- `"bagz"`: no product begins with `"bagz"`, so the result is `[]`.
 
 <figure>
 <img src="../figures/ch13_search_suggestion_system.svg" alt="Search Suggestion System diagram"/>

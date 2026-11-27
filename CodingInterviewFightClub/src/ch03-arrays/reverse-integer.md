@@ -12,10 +12,26 @@ Given a signed 32-bit integer `x`, return the integer formed by reversing its de
 ## Examples
 
 ```
-Input:  123  -> Output: 321
-Input:  -123 -> Output: -321
-Input:  120  -> Output: 21
-Input:  1534236469 -> Output: 0 (overflow)
+Example 1
+Input:  x = 123
+Output: 321
+Explanation: Reversing the decimal digits of 123 produces 321, which fits inside [-2^31, 2^31 - 1].
+
+Example 2
+Input:  x = -123
+Output: -321
+Explanation: Reversing the digits while preserving the negative sign yields -321.
+
+Example 3
+Input:  x = 120
+Output: 21
+Explanation: Reversing the digits produces 021, and dropping the leading zero gives 21.
+
+Example 4
+Input:  x = 1534236469
+Output: 0
+Explanation: Reversing the digits yields 9646324351, which exceeds 2^31 - 1 = 2147483647,
+  so the function returns 0 on 32-bit signed overflow.
 ```
 
 <figure>

@@ -5,16 +5,42 @@
 
 ## The Problem
 
-Design a set data structure storing unique integers that supports `insert(val)` (returning `false` if already present), `remove(val)` (returning `false` if absent), and `getRandom()` (returning a uniformly random existing element), all in average $O(1)$ time.
+Design a `RandomizedSet` storing unique integers that supports three operations in average $O(1)$ time each:
 
-- Constraints: up to $2 \times 10^5$ operations; all stored values are unique.
+- `insert(val)`: inserts `val` into the set if absent and returns `true`; returns `false` if `val` is already present.
+- `remove(val)`: removes `val` from the set if present and returns `true`; returns `false` if `val` is absent.
+- `getRandom()`: returns a uniformly random element from the current set, where every stored element has probability $1 / \text{size}$ of being chosen (guaranteed to be called only when the set is non-empty).
+
+- Constraints: up to $2 \times 10^5$ total calls; $-2^{31} \le \text{val} \le 2^{31} - 1$; all stored values are unique.
 
 ## Examples
 
-```
-RandomizedSet rs = new RandomizedSet();
-rs.insert(1); rs.insert(2); rs.getRandom() -> 1 or 2 (uniform); rs.remove(1); rs.getRandom() -> 2
-```
+### Example 1
+
+- **Input:**
+  ```
+  ["RandomizedSet", "insert", "remove", "insert", "getRandom", "remove", "insert", "getRandom"]
+  [[], [1], [2], [2], [], [1], [2], []]
+  ```
+- **Output:** `[null, true, false, true, 1 (or 2), true, false, 2]`
+- **Explanation:**
+  1. `insert(1)` adds `1` -> set `{1}`, returns `true`.
+  2. `remove(2)` fails because `2` is absent -> returns `false`.
+  3. `insert(2)` adds `2` -> set `{1, 2}`, returns `true`.
+  4. `getRandom()` returns `1` or `2`, each with probability `1/2`.
+  5. `remove(1)` removes `1` -> set `{2}`, returns `true`.
+  6. `insert(2)` fails because `2` is already present -> returns `false`.
+  7. `getRandom()` returns `2` with probability `1` because `2` is the sole remaining element.
+
+### Example 2 (Removing Tail and Reinserting)
+
+- **Input:**
+  ```
+  ["RandomizedSet", "insert", "insert", "remove", "remove", "insert", "getRandom"]
+  [[], [10], [20], [20], [10], [10], []]
+  ```
+- **Output:** `[null, true, true, true, true, true, 10]`
+- **Explanation:** `insert(10)` and `insert(20)` populate `{10, 20}` (both `true`). `remove(20)` pops the tail element directly (`true`), and `remove(10)` empties the set (`true`). Because `10` is no longer present, the subsequent `insert(10)` succeeds (`true`), and `getRandom()` returns `10`.
 
 <figure>
 <img src="../figures/ch18_insert_delete_getrandom.svg" alt="Insert Delete GetRandom O(1) diagram"/>

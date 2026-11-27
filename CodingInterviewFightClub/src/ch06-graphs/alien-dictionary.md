@@ -5,17 +5,33 @@
 
 ## The Problem
 
-Given an array `words` sorted lexicographically according to the rules of an unknown **alien alphabet**, derive a valid ordering of the letters in that alphabet. Return `""` if no consistent ordering exists.
+Given an array of strings `words` sorted lexicographically according to the rules of an unknown **alien alphabet** over lowercase English letters, derive a valid ordering of all distinct letters appearing in `words`. Under the alien alphabet, a string $a$ precedes a string $b$ if at the first index $j$ where $a[j] \ne b[j]$, the character $a[j]$ comes before $b[j]$ in the alien alphabet, or if $a$ is a strict prefix of $b$ ($|a| < |b|$).
 
-- Constraints: small lowercase alphabets; up to 100 words.
+Return a string containing every distinct letter present in `words` exactly once in a valid order. If multiple valid orderings exist, return any one of them. If no consistent ordering exists (because of a precedence cycle or a longer word preceding its own strict prefix), return `""`.
+
+- Constraints: $1 \le \text{words.length} \le 100$; $1 \le \text{words}[i].\text{length} \le 100$; `words[i]` consists of lowercase English letters.
 
 ## Examples
 
 ```
 Input:  words = ["wrt","wrf","er","ett","rftt"]
-Output: "wertf"   (one valid order)
+Output: "wertf"
+Explanation: Comparing consecutive pairs yields four directed precedence edges:
+             "wrt" vs "wrf" -> t < f (index 2); "wrf" vs "er" -> w < e (index 0);
+             "er" vs "ett" -> r < t (index 1); "ett" vs "rftt" -> e < r (index 0).
+             Chaining these edges gives the unique valid order w -> e -> r -> t -> f.
 
-Input:  words = ["z","x","z"]   -> Output: ""   (cycle: z before x and x before z)
+Input:  words = ["z","x","z"]
+Output: ""
+Explanation: "z" before "x" requires z < x, while "x" before "z" requires x < z.
+             These two constraints form a directed cycle (z -> x -> z), so no valid
+             alphabet ordering exists.
+
+Input:  words = ["abc","ab"]
+Output: ""
+Explanation: "ab" is a strict prefix of "abc" yet appears after "abc". Under
+             lexicographical rules, a strict prefix must precede the longer word,
+             so the input is inconsistent.
 ```
 
 <figure>
@@ -412,7 +428,7 @@ Compared with the three-state DFS implementation, this **Kahn's BFS counterpart*
 
 ```
 edges from adjacent pairs:
-  wrt vs wrf: t -> f        wrt vs er: w -> e
+  wrt vs wrf: t -> f        wrf vs er: w -> e
   er vs ett:  r -> t        ett vs rftt: e -> r
 
 graph: w:{e}, e:{r}, r:{t}, t:{f}, f:{}

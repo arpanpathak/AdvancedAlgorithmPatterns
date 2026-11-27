@@ -5,15 +5,25 @@
 
 ## The Problem
 
-Given an undirected tree of $N$ regions, where each region has an associated population weight, remove **exactly one edge** to partition the tree into two connected components whose total populations are as **close as possible**. Return the minimum achievable absolute difference between the two component sums.
+Given an undirected, connected tree of $N$ regions labeled `0` through `N - 1`, an array `edges` of $N - 1$ undirected edges `[u, v]`, and an array `pops` where `pops[i]` is the non-negative population weight of region `i`, remove **exactly one edge** to partition the tree into two disjoint connected components. Return the **minimum achievable absolute difference** $|\text{sum}(A) - \text{sum}(B)|$ between the total populations of the two resulting components.
 
-- Constraints: $N \le 10^5$; populations fit in 64-bit integers.
+- Constraints: $2 \le N \le 10^5$; `edges.size == N - 1`; $0 \le \text{pops}[i] \le 10^9$ (component sums require 64-bit signed integers).
 
 ## Examples
 
 ```
-Input:  a star tree with total population 100 and one branch of 40
-Output: 20   (cut that branch: |40 - 60| = 20)
+Input:  n = 4, edges = [[0,1],[0,2],[0,3]], pops = [20,40,25,15]
+Output: 20
+Explanation: Total population is 20 + 40 + 25 + 15 = 100. Cutting edge (0,1) splits the
+             tree into {1} (sum 40) and {0,2,3} (sum 60), giving |60 - 40| = 20; cutting
+             (0,2) yields |75 - 25| = 50, and cutting (0,3) yields |85 - 15| = 70. The
+             minimum achievable difference is 20.
+
+Input:  n = 4, edges = [[0,1],[1,2],[2,3]], pops = [10,20,15,15]
+Output: 0
+Explanation: Total population is 60. Along the path 0-1-2-3, cutting the middle edge
+             (1,2) separates {0,1} (sum 10 + 20 = 30) from {2,3} (sum 15 + 15 = 30),
+             producing an exact balanced partition with difference |30 - 30| = 0.
 ```
 
 <figure>

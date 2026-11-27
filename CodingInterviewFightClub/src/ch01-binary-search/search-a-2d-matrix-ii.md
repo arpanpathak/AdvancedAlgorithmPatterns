@@ -12,8 +12,31 @@ Given an $m \times n$ integer matrix where every row is sorted in ascending orde
 ## Examples
 
 ```
-Input:  matrix = [[1,4,7,11,15],[2,5,8,12,19],[3,6,9,16,22],[10,13,14,17,24],[18,21,23,26,30]], target = 5
+Example 1
+Input:
+  matrix = [
+    [ 1,  4,  7, 11, 15],
+    [ 2,  5,  8, 12, 19],
+    [ 3,  6,  9, 16, 22],
+    [10, 13, 14, 17, 24],
+    [18, 21, 23, 26, 30]
+  ]
+  target = 5
 Output: true
+Explanation: Starting at the top-right corner (0, 4) = 15, each value greater than 5 eliminates its column (15 -> 11 -> 7 -> 4) and each value smaller than 5 eliminates its row (4 -> 5), reaching matrix[1][1] = 5.
+
+Example 2
+Input:
+  matrix = [
+    [ 1,  4,  7, 11, 15],
+    [ 2,  5,  8, 12, 19],
+    [ 3,  6,  9, 16, 22],
+    [10, 13, 14, 17, 24],
+    [18, 21, 23, 26, 30]
+  ]
+  target = 20
+Output: false
+Explanation: From (0, 4) = 15 (< 20, move down) to (1, 4) = 19 (< 20, move down) to (2, 4) = 22 (> 20, move left) to (2, 3) = 16 (< 20, move down) to (3, 3) = 17 (< 20, move down) to (4, 3) = 26 (> 20, move left) to (4, 2) = 23 (> 20, move left) to (4, 1) = 21 (> 20, move left) to (4, 0) = 18 (< 20, move down out of bounds). Every row and column is ruled out without matching 20, so the result is false.
 ```
 
 <figure>
