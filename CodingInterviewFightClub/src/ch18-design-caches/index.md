@@ -35,6 +35,7 @@
 | 18.22 | Linked List Random Node | reservoir sampling | $O(n)$ | [→](linked-list-random-node.md) |
 | 18.23 | Random Pick Index | index buckets | $O(1)$ | [→](random-pick-index.md) |
 | 18.24 | Random Pick With Weight | prefix sums + bisect | $O(\log n)$ | [→](random-pick-with-weight.md) |
+| 18.25 | Order Statistic Tree for Streamers | size-augmented BST (Order Statistic Tree) paired with a hash map | $O(1)$ | [→](order-statistic-tree-for-streamers.md) |
 
 ## Additional Design Directories
 

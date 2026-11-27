@@ -43,6 +43,7 @@
 | 10.30 | First Letter To Appear Twice | bitmask detect | $O(n)$ | [→](first-letter-to-appear-twice.md) |
 | 10.31 | Design Number Container System | dual maps | $O(\log n)$ | [→](design-number-container-system.md) |
 | 10.32 | Design File System | path map | $O(L)$ | [→](design-file-system.md) |
+| 10.33 | Count Number of Bad Pairs | algebraic rearrangement and hash-table frequency counting | $O(1)$ | [→](count-number-of-bad-pairs.md) |
 
 ## Additional Repository Implementations
 

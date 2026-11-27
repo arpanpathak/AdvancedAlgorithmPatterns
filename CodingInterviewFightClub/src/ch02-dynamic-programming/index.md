@@ -54,6 +54,7 @@
 | 2.40 | Subarray Product Less Than K | sliding-window product maintenance | $O(n)$ | [→](subarray-product-less-than-k.md) |
 | 2.41 | String Chain | length-sorted predecessor DP | $O(nL^2)$ | [→](string-chain.md) |
 | 2.42 | Partition Array Into Two Arrays | meet-in-the-middle partitioning | $O(2^{n/2} \log 2^{n/2})$ | [→](partition-array-into-two-arrays.md) |
+| 2.43 | Minimum Increments to Form a Target Array | 1D DP / greedy difference accumulation | $O(1)$ | [→](minimum-increments-to-form-target-array.md) |
 
 ## Recommended Study Sequence
 

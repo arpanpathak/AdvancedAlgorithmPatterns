@@ -40,6 +40,8 @@
 | 8.26 | Sum Of Subarray Ranges | max-sum minus min-sum | $O(n)$ | [→](sum-of-subarray-ranges.md) |
 | 8.27 | Buildings With An Ocean View | right-to-left max | $O(n)$ | [→](buildings-with-an-ocean-view.md) |
 | 8.28 | Minimum Operations To Convert All Elements To Zero | monotonic difference | $O(n)$ | [→](minimum-operations-to-convert-all-elements-to-zero.md) |
+| 8.29 | Number of Visible People in a Queue | right-to-left monotonic decreasing stack | $O(n)$ | [→](number-of-visible-people-in-a-queue.md) |
+| 8.30 | Smallest Subsequence of Distinct Characters | greedy monotonic stack with last-occurrence lookahead | $O(n)$ | [→](smallest-subsequence-of-distinct-characters.md) |
 
 ## Additional Implementations in `stack/`
 

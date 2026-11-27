@@ -19,7 +19,7 @@ Every problem in this book is derived from first principles before a single line
 
 ## Five Languages and Dual Rust Representations
 
-This book grew out of six years of algorithmic solutions written in Kotlin under [`src/main/kotlin/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin), expanded with verified implementations in **Java**, **C++20**, **typed Python**, and **Rust**.
+This book grew out of six years of algorithmic solutions written in Kotlin under [`src/main/kotlin/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin) (667 source files organized into 496 dedicated problem pages), expanded with verified implementations in **Java**, **C++20**, **typed Python**, and **Rust**.
 
 Pointer-heavy data structures (linked lists, trees, tries, and intrusive caches) expose an important contrast in Rust:
 

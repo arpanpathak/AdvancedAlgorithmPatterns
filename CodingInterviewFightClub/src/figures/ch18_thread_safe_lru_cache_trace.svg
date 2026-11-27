@@ -137,5 +137,5 @@
   <polygon points="688.0,242.0 684.4,233.5 688.0,235.9 691.6,233.5" class="a-purple" />
   <rect class="c-blue" x="28" y="348" width="744" height="54" rx="10" />
   <text class="monob t-blue" x="44.0" y="370" font-size="12.4">Throughput vs Global Exactness: Distinct shards execute in parallel with zero lock contention.</text>
-  <text class="small" x="44" y="390" font-size="12.8">Each shard maintains exact local LRU order; eviction across shards approximates global LRU.</text>
+  <text class="small" x="44.0" y="390" font-size="12.8">Each shard maintains exact local LRU order; eviction across shards approximates global LRU.</text>
 </svg>

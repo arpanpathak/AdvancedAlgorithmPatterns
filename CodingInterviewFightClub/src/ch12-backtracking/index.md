@@ -33,6 +33,7 @@
 | 12.17 | Strobogrammatic Number II | mirrored digit pairing | $O(5^{n/2})$ | [→](strobogrammatic-number-ii.md) |
 | 12.19 | Closest Subsequence Sum | meet-in-the-middle | $O(2^{n/2}\log)$ | [→](closest-subsequence-sum.md) |
 | 12.20 | Max Length Of Concatenated String | bitmask backtracking | $O(2^n)$ | [→](maximum-length-of-concatenated-string.md) |
+| 12.21 | Path with Maximum Gold | in-place grid backtracking DFS | $O(n)$ | [→](path-with-maximum-gold.md) |
 
 ## Additional Implementations in the Repository
 

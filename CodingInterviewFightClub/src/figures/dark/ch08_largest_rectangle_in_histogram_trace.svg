@@ -131,5 +131,5 @@
   <rect class="c-gray" x="28" y="314" width="744" height="84" rx="10" />
   <text class="monob t-blue" x="46" y="338">Boundary Resolution Invariant</text>
   <text class="mono muted" x="46" y="360" font-size="12.4">When bar i pops top p: R = i is the first strictly shorter bar to the right; L = new stack.top</text>
-  <text class="mono muted" x="46" y="382" font-size="12.0">is the first shorter bar to the left (or -1 if empty). Width = R - L - 1; sentinel 0 flushes all.</text>
+  <text class="mono muted" x="46.0" y="382" font-size="12.0">is the first shorter bar to the left (or -1 if empty). Width = R - L - 1; sentinel 0 flushes all.</text>
 </svg>

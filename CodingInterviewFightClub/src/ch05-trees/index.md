@@ -48,6 +48,14 @@
 | 5.35 | Path Sum | target subtraction | $O(n)$ | [→](path-sum.md) |
 | 5.36 | Serialize And Deserialize N-ary Tree | pre-order with child-count encoding | $O(n)$ | [→](serialize-and-deserialize-n-ary-tree.md) |
 | 5.37 | Construct Quad Tree | divide-and-conquer spatial partition | $O(n^2)$ | [→](construct-quad-tree.md) |
+| 5.38 | Boundary of Binary Tree | three-phase boundary decomposition (left spine, leaves, reversed right spine) | $O(h)$ | [→](boundary-of-binary-tree.md) |
+| 5.39 | Construct Binary Tree from Inorder and Postorder | reverse postorder cursor with inorder index-map partitioning | $O(n)$ | [→](construct-binary-tree-from-inorder-and-postorder.md) |
+| 5.40 | Maximum Sum BST in Binary Tree | bottom-up postorder DP returning `(isBST, sum, min, max)` | $O(1)$ | [→](maximum-sum-bst-in-binary-tree.md) |
+| 5.41 | Maximum Width of Binary Tree | level-order BFS with complete-binary-tree heap indexing | $O(1)$ | [→](maximum-width-of-binary-tree.md) |
+| 5.42 | Vertical Order Traversal of a Binary Tree | coordinate-indexed BFS with column bucketing and min/max column bounds | $O(n)$ | [→](vertical-order-traversal-of-a-binary-tree.md) |
+| 5.43 | Average of Levels in Binary Tree | level-batched BFS with 64-bit floating-point sum accumulation | $O(1)$ | [→](average-of-levels-in-binary-tree.md) |
+| 5.44 | Closest Binary Search Tree Value | iterative BST binary search with tie-breaking distance update | $O(n)$ | [→](closest-binary-search-tree-value.md) |
+| 5.45 | QuadTree Spatial Place Finding | 2D hierarchical space partitioning (QuadTree) with bounding-box pruning and expanding-window $k$-NN | $O(d)$ | [→](quadtree-spatial-place-finding.md) |
 
 ## Additional implementations in the tree directory
 

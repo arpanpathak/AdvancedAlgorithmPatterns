@@ -1,6 +1,6 @@
 # Introduction
 
-*Advanced Algorithmic Patterns* is a formal, multi-language reference to over 450 algorithmic problems spanning 18 core domains of computer science. Each problem is presented as a self-contained technical derivation rather than a bare code listing.
+*Advanced Algorithmic Patterns* is a formal, multi-language reference to 496 dedicated algorithmic problems (covering all 667 Kotlin implementations in the repository) spanning 18 core domains of computer science. Each problem is presented as a self-contained technical derivation rather than a bare code listing.
 
 ## Anatomy of an Algorithm Section
 
@@ -40,6 +40,6 @@ Every problem page follows a uniform academic structure:
 
 ## Typographical and Interactive Conventions
 
-- **Mathematical Notation:** Inline formulas ($O(\log n)$) and display equations are rendered via MathJax.
+- **Mathematical Notation:** Inline formulas ($O(\log n)$) and display equations are rendered via KaTeX.
 - **Adaptive Figures:** Every chapter plate and algorithm diagram ships in paired Light and Dark SVG variants that switch automatically with the reader's selected theme and scroll horizontally on compact mobile displays to preserve legibility.
 - **Tabbed Code Cards:** Adjacent language listings group automatically into Material Design tabs with persistent language selection and single-click copy support.

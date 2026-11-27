@@ -22,6 +22,7 @@
 | 14.8 | Sort Colors | Dutch National Flag | $O(n)$ | [→](sort-colors.md) |
 | 14.8 | Segment Tree & Fenwick | range-query engines | $O(\log n)$ | [→](segment-tree-and-fenwick.md) |
 | 14.9 | Count Of Smaller Numbers After Self | compression and Fenwick | $O(n \log n)$ | [→](count-of-smaller-numbers-after-self.md) |
+| 14.10 | Dual-Pivot Quickselect (Top $K$ Frequent Elements) | randomized three-way dual-pivot selection | $O(n)$ | [→](dual-pivot-quickselect.md) |
 
 ## Additional Repository Implementations
 

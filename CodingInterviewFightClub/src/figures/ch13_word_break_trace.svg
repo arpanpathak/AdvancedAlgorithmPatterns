@@ -166,5 +166,5 @@
   <line x1="592.0" y1="278.0" x2="611.5" y2="278.0" class="w-red" stroke-width="1.8" />
   <polygon points="618.0,278.0 609.5,281.6 611.9,278.0 609.5,274.4" class="a-red" />
   <rect class="c-gray" x="28" y="370" width="744" height="42" rx="8" />
-  <text class="mono muted" x="44" y="396" font-size="11.0">Each index i is evaluated at most once; missing Trie edges break the inner walk without scanning wordDict.</text>
+  <text class="mono muted" x="44.0" y="396" font-size="11.0">Each index i is evaluated at most once; missing Trie edges break the inner walk without scanning wordDict.</text>
 </svg>

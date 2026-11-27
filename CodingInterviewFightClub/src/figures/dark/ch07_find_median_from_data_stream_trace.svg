@@ -142,5 +142,5 @@
   <rect class="c-gray" x="28" y="314" width="744" height="86" rx="10" />
   <text class="monob t-blue" x="46" y="338">Partition &amp; Size Invariants (O(log n) addNum, O(1) findMedian)</text>
   <text class="mono muted" x="46" y="362">1. Order invariant: every element in lower (maxHeap) &lt;= every element in upper (minHeap).</text>
-  <text class="mono muted" x="46" y="384" font-size="12.0">2. Size invariant: |upper| - |lower| in {0, 1}. Odd count -&gt; upper.peek(); even -&gt; mean of roots.</text>
+  <text class="mono muted" x="46.0" y="384" font-size="12.0">2. Size invariant: |upper| - |lower| in {0, 1}. Odd count -&gt; upper.peek(); even -&gt; mean of roots.</text>
 </svg>

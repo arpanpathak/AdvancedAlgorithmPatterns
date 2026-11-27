@@ -41,6 +41,7 @@
 | 11.32 | Minimum Deletions To Make String Balanced | running b-count | $O(n)$ | [→](minimum-deletions-to-make-string-balanced.md) |
 | 11.33 | Minimum Replacement To Sort The Array | right-to-left split | $O(n)$ | [→](minimum-replacement-to-sort-the-array.md) |
 | 11.34 | Latest Time To Catch A Bus | greedy fitting | $O(b+p)$ | [→](latest-time-to-catch-a-bus.md) |
+| 11.35 | Minimum Cost Homecoming of a Robot in a Grid | path-invariant greedy Manhattan walk | $O(n)$ | [→](minimum-cost-homecoming-of-a-robot.md) |
 
 ## Additional problems in the `greedy/` directory
 

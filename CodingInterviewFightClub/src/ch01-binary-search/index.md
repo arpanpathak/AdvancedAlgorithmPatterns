@@ -34,6 +34,7 @@
 | 1.20 | Valley Element | monotone slope descent (mirror) | $O(\log n)$ | [→](valley-element.md) |
 | 1.21 | Apartment Hunting | binary search + nearest neighbor | $O(BR \log K)$ | [→](apartment-hunting.md) |
 | 1.22 | Closest Subsequence Sum | meet-in-the-middle + binary search | $O(2^{n/2} \log 2^{n/2})$ | [→](../ch12-backtracking/closest-subsequence-sum.md) |
+| 1.23 | Separate Squares I | binary search on floating-point answer | $O(n)$ | [→](separate-squares-i.md) |
 
 ## Recommended reading order
 

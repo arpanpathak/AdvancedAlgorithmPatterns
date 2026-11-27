@@ -50,6 +50,9 @@
 | 9.36 | Maximum Value After Insertion | position scan | $O(n)$ | [→](maximum-value-after-insertion.md) |
 | 9.37 | Nested List Weighted Sum | depth DFS | $O(n)$ | [→](nested-list-weighted-sum.md) |
 | 9.38 | Unique Substring With Equal Digit Frequency | prefix-frequency | $O(n^3)$ | [→](unique-substring-with-equal-digit-frequency.md) |
+| 9.39 | Maximum Number of Non-Overlapping Palindromic Substrings | greedy center expansion | $O(n^2)$ | [→](maximum-non-overlapping-palindromic-substrings.md) |
+| 9.40 | Maximum Value of a String in an Array | linear scan with conditional base-10 parsing | $O(n)$ | [→](maximum-value-of-a-string-in-an-array.md) |
+| 9.41 | Minimum Deletions to Make Character Frequencies Unique | frequency counting with greedy hash set | $O(n)$ | [→](minimum-deletions-to-make-character-frequencies-unique.md) |
 
 ## Additional Topics in the `string/` Directory
 

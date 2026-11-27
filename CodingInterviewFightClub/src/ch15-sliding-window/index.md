@@ -25,6 +25,10 @@
 | 15.11 | Find All Anagrams | fixed-window frequency | $O(n)$ | [→](find-all-anagrams.md) |
 | 15.12 | Max Vowels In Substring | fixed-window counter | $O(n)$ | [→](maximum-number-of-vowels-in-a-substring.md) |
 | 15.13 | Minimum Window Subsequence | forward-backward sweep | $O(nm)$ | [→](minimum-window-subsequence.md) |
+| 15.14 | Longest Continuous Subarray With Absolute Diff Less Than or Equal to Limit | variable sliding window with dual monotonic deques | $O(n)$ | [→](longest-continuous-subarray-with-abs-diff-limit.md) |
+| 15.15 | Maximum Sum of Distinct Subarrays With Length K | sliding window with hash set uniqueness guard | $O(1)$ | [→](maximum-sum-of-distinct-subarrays-with-length-k.md) |
+| 15.16 | Minimum Swaps to Group All 1's Together | fixed-size sliding window | $O(1)$ | [→](minimum-swaps-to-group-all-ones-together.md) |
+| 15.17 | Programmer String (Non-Programmer Section Length) | greedy non-overlapping minimum-window extraction | $O(M) = O(1)$ | [→](programmer-string.md) |
 
 ## Additional Implementations in `sliding_window/`
 

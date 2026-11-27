@@ -39,6 +39,7 @@
   - [1.19 Single Element In A Sorted Array](ch01-binary-search/single-element-in-a-sorted-array.md)
   - [1.20 Valley Element](ch01-binary-search/valley-element.md)
   - [1.21 Apartment Hunting](ch01-binary-search/apartment-hunting.md)
+  - [1.22 Separate Squares I](ch01-binary-search/separate-squares-i.md)
 
 - [2. Dynamic Programming](ch02-dynamic-programming/index.md)
   - [2.0 Pattern Primer: Organized Recursion](ch02-dynamic-programming/pattern-primer.md)
@@ -83,6 +84,7 @@
   - [2.40 Subarray Product Less Than K](ch02-dynamic-programming/subarray-product-less-than-k.md)
   - [2.41 String Chain](ch02-dynamic-programming/string-chain.md)
   - [2.42 Partition Array Into Two Arrays](ch02-dynamic-programming/partition-array-into-two-arrays.md)
+  - [2.43 Minimum Increments to Form a Target Array](ch02-dynamic-programming/minimum-increments-to-form-target-array.md)
 
 - [3. Arrays, Two Pointers & Matrices](ch03-arrays/index.md)
   - [3.0 Pattern Primer: Two Pointers & The Sorted-Array Dance](ch03-arrays/pattern-primer.md)
@@ -136,6 +138,12 @@
   - [3.49 K Items With Maximum Sum](ch03-arrays/k-items-with-maximum-sum.md)
   - [3.50 Minimum Operations To Move All Balls](ch03-arrays/minimum-operations-to-move-all-balls.md)
   - [3.51 Maximum Population Year](ch03-arrays/maximum-population-year.md)
+  - [3.52 Number of Arithmetic Triplets](ch03-arrays/number-of-arithmetic-triplets.md)
+  - [3.53 Second Greatest Number](ch03-arrays/second-greatest-number.md)
+  - [3.54 Minimum Moves to Equal Array Elements](ch03-arrays/minimum-moves-to-equal-array-elements.md)
+  - [3.55 Check If Two Line Segments Intersect](ch03-arrays/check-if-two-lines-intersect.md)
+  - [3.56 Count Number of Trapezoids I](ch03-arrays/count-number-of-trapezoids.md)
+  - [3.57 Finding the Number of Visible Mountains](ch03-arrays/finding-number-of-visible-mountains.md)
 
 - [4. Linked Lists](ch04-linked-lists/index.md)
   - [4.0 Pattern Primer: Pointer Choreography](ch04-linked-lists/pattern-primer.md)
@@ -196,6 +204,14 @@
   - [5.34 Binary Search Tree To Greater Sum Tree](ch05-trees/binary-search-tree-to-greater-sum-tree.md)
   - [5.35 Path Sum](ch05-trees/path-sum.md)
   - [5.36 Serialize And Deserialize N-ary Tree](ch05-trees/serialize-and-deserialize-n-ary-tree.md)
+  - [5.37 Boundary of Binary Tree](ch05-trees/boundary-of-binary-tree.md)
+  - [5.38 Construct Binary Tree from Inorder and Postorder](ch05-trees/construct-binary-tree-from-inorder-and-postorder.md)
+  - [5.39 Maximum Sum BST in Binary Tree](ch05-trees/maximum-sum-bst-in-binary-tree.md)
+  - [5.40 Maximum Width of Binary Tree](ch05-trees/maximum-width-of-binary-tree.md)
+  - [5.41 Vertical Order Traversal of a Binary Tree](ch05-trees/vertical-order-traversal-of-a-binary-tree.md)
+  - [5.42 Average of Levels in Binary Tree](ch05-trees/average-of-levels-in-binary-tree.md)
+  - [5.43 Closest Binary Search Tree Value](ch05-trees/closest-binary-search-tree-value.md)
+  - [5.44 QuadTree Spatial Place Finding](ch05-trees/quadtree-spatial-place-finding.md)
 
 - [6. Graphs](ch06-graphs/index.md)
   - [6.0 Pattern Primer: The Seven Engines](ch06-graphs/pattern-primer.md)
@@ -234,6 +250,12 @@
   - [6.33 Path With Maximum Probability](ch06-graphs/path-with-maximum-probability.md)
   - [6.34 Longest Increasing Path In A Matrix](ch06-graphs/longest-increasing-path-in-a-matrix.md)
   - [6.35 Dynamic Connectivity](ch06-graphs/dynamic-connectivity.md)
+  - [6.36 Shortest Path in Binary Matrix](ch06-graphs/shortest-path-in-binary-matrix.md)
+  - [6.37 Maximum Number of Fish in a Grid](ch06-graphs/maximum-number-of-fish-in-a-grid.md)
+  - [6.38 Calculate Graph Diameter](ch06-graphs/calculate-graph-diameter.md)
+  - [6.39 Find Connected Components](ch06-graphs/find-connected-components.md)
+  - [6.40 Power Grid Maintenance](ch06-graphs/power-grid-maintenance.md)
+  - [6.41 Social Network Operations](ch06-graphs/social-network-operations.md)
 
 - [7. Heaps & Priority Queues](ch07-heaps/index.md)
   - [7.0 Pattern Primer: The Lazy Sorted Structure](ch07-heaps/pattern-primer.md)
@@ -281,6 +303,8 @@
   - [8.26 Sum Of Subarray Ranges](ch08-stacks/sum-of-subarray-ranges.md)
   - [8.27 Buildings With An Ocean View](ch08-stacks/buildings-with-an-ocean-view.md)
   - [8.28 Minimum Operations To Convert All Elements To Zero](ch08-stacks/minimum-operations-to-convert-all-elements-to-zero.md)
+  - [8.29 Number of Visible People in a Queue](ch08-stacks/number-of-visible-people-in-a-queue.md)
+  - [8.30 Smallest Subsequence of Distinct Characters](ch08-stacks/smallest-subsequence-of-distinct-characters.md)
 
 - [9. Strings](ch09-strings/index.md)
   - [9.0 Pattern Primer: The Three Lenses](ch09-strings/pattern-primer.md)
@@ -323,6 +347,9 @@
   - [9.37 Nested List Weighted Sum](ch09-strings/nested-list-weighted-sum.md)
   - [9.38 Unique Substring With Equal Digit Frequency](ch09-strings/unique-substring-with-equal-digit-frequency.md)
   - [9.39 Apply Substitutions](ch09-strings/apply-substitutions.md)
+  - [9.40 Maximum Number of Non-Overlapping Palindromic Substrings](ch09-strings/maximum-non-overlapping-palindromic-substrings.md)
+  - [9.41 Maximum Value of a String in an Array](ch09-strings/maximum-value-of-a-string-in-an-array.md)
+  - [9.42 Minimum Deletions to Make Character Frequencies Unique](ch09-strings/minimum-deletions-to-make-character-frequencies-unique.md)
 
 - [10. Hash Tables & Sets](ch10-hash-tables/index.md)
   - [10.0 Pattern Primer: O(1) Lookup, Three Moves](ch10-hash-tables/pattern-primer.md)
@@ -358,6 +385,7 @@
   - [10.30 First Letter To Appear Twice](ch10-hash-tables/first-letter-to-appear-twice.md)
   - [10.31 Design Number Container System](ch10-hash-tables/design-number-container-system.md)
   - [10.32 Design File System](ch10-hash-tables/design-file-system.md)
+  - [10.33 Count Number of Bad Pairs](ch10-hash-tables/count-number-of-bad-pairs.md)
 
 - [11. Greedy](ch11-greedy/index.md)
   - [11.0 Pattern Primer: The Local Choice, Defended](ch11-greedy/pattern-primer.md)
@@ -395,6 +423,7 @@
   - [11.32 Minimum Deletions To Make String Balanced](ch11-greedy/minimum-deletions-to-make-string-balanced.md)
   - [11.33 Minimum Replacement To Sort The Array](ch11-greedy/minimum-replacement-to-sort-the-array.md)
   - [11.34 Latest Time To Catch A Bus](ch11-greedy/latest-time-to-catch-a-bus.md)
+  - [11.35 Minimum Cost Homecoming of a Robot in a Grid](ch11-greedy/minimum-cost-homecoming-of-a-robot.md)
 
 - [12. Backtracking](ch12-backtracking/index.md)
   - [12.0 Pattern Primer: DFS With an Undo Button](ch12-backtracking/pattern-primer.md)
@@ -419,6 +448,7 @@
   - [12.20 Maximum Length Of Concatenated String](ch12-backtracking/maximum-length-of-concatenated-string.md)
   - [12.12 Combinations](ch12-backtracking/combinations.md)
   - [12.13 Combination Sum III](ch12-backtracking/combination-sum-iii.md)
+  - [12.21 Path with Maximum Gold](ch12-backtracking/path-with-maximum-gold.md)
 
 - [13. Tries](ch13-tries/index.md)
   - [13.0 Pattern Primer: The Prefix Structure](ch13-tries/pattern-primer.md)
@@ -443,6 +473,7 @@
   - [14.9 Count Of Smaller Numbers After Self](ch14-sorting/count-of-smaller-numbers-after-self.md)
   - [14.8 Sort Colors](ch14-sorting/sort-colors.md)
   - [14.10 KD-Tree](ch14-sorting/kd-tree.md)
+  - [14.11 Dual-Pivot Quickselect (Top $K$ Frequent Elements)](ch14-sorting/dual-pivot-quickselect.md)
 
 - [15. Sliding Window](ch15-sliding-window/index.md)
   - [15.0 Pattern Primer: The Moving Window](ch15-sliding-window/pattern-primer.md)
@@ -459,6 +490,10 @@
   - [15.11 Find All Anagrams In A String](ch15-sliding-window/find-all-anagrams.md)
   - [15.12 Maximum Number Of Vowels In A Substring](ch15-sliding-window/maximum-number-of-vowels-in-a-substring.md)
   - [15.13 Minimum Window Subsequence](ch15-sliding-window/minimum-window-subsequence.md)
+  - [15.14 Longest Continuous Subarray With Absolute Diff Less Than or Equal to Limit](ch15-sliding-window/longest-continuous-subarray-with-abs-diff-limit.md)
+  - [15.15 Maximum Sum of Distinct Subarrays With Length K](ch15-sliding-window/maximum-sum-of-distinct-subarrays-with-length-k.md)
+  - [15.16 Minimum Swaps to Group All 1's Together](ch15-sliding-window/minimum-swaps-to-group-all-ones-together.md)
+  - [15.17 Programmer String (Non-Programmer Section Length)](ch15-sliding-window/programmer-string.md)
 
 - [16. Bit Manipulation](ch16-bit-manipulation/index.md)
   - [16.0 Pattern Primer: The Bit Identities](ch16-bit-manipulation/pattern-primer.md)
@@ -496,6 +531,8 @@
   - [17.17 Floyd-Warshall](ch17-advanced-graphs/floyd-warshall.md)
   - [17.18 Maximum Vacation Days](ch17-advanced-graphs/maximum-vacation-days.md)
   - [17.19 How Many Rectangles Overlap](ch17-advanced-graphs/how-many-rectangles-overlap.md)
+  - [17.20 Valid Arrangement of Pairs](ch17-advanced-graphs/valid-arrangement-of-pairs.md)
+  - [17.21 Prim's Algorithm for Minimum Spanning Tree](ch17-advanced-graphs/prims-algorithm.md)
 
 - [18. Design & Caches](ch18-design-caches/index.md)
   - [18.0 Pattern Primer: Composing Structures](ch18-design-caches/pattern-primer.md)
@@ -523,6 +560,7 @@
   - [18.23 Random Pick Index](ch18-design-caches/random-pick-index.md)
   - [18.24 Random Pick With Weight](ch18-design-caches/random-pick-with-weight.md)
   - [18.25 Streamer Leaderboard](ch18-design-caches/streamer-leaderboard.md)
+  - [18.26 Order Statistic Tree for Streamers](ch18-design-caches/order-statistic-tree-for-streamers.md)
 
 ## Appendix
 

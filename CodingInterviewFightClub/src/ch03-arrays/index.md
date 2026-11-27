@@ -62,6 +62,12 @@
 | 3.49 | K Items With Maximum Sum | Greedy value-ordered selection | $O(1)$ | [→](k-items-with-maximum-sum.md) |
 | 3.50 | Minimum Operations To Move All Balls | Two-pass prefix and suffix cost | $O(n)$ | [→](minimum-operations-to-move-all-balls.md) |
 | 3.51 | Maximum Population Year | Difference-array sweep | $O(1)$ | [→](maximum-population-year.md) |
+| 3.52 | Number of Arithmetic Triplets | hash set lookup / three-pointer scan | $O(n)$ | [→](number-of-arithmetic-triplets.md) |
+| 3.53 | Second Greatest Number | descending sort and rightmost adjacent swap | $O(n \log n)$ | [→](second-greatest-number.md) |
+| 3.54 | Minimum Moves to Equal Array Elements | relative-difference invariance | $O(1)$ | [→](minimum-moves-to-equal-array-elements.md) |
+| 3.55 | Check If Two Line Segments Intersect | cross-product orientation test and bounding-box check | $O(1)$ | [→](check-if-two-lines-intersect.md) |
+| 3.56 | Count Number of Trapezoids I | combinatorial prefix-sum accumulation by y-coordinate | $O(n)$ | [→](count-number-of-trapezoids.md) |
+| 3.57 | Finding the Number of Visible Mountains | 2D-to-1D interval projection and sweep-line sorting | $O(n)$ | [→](finding-number-of-visible-mountains.md) |
 
 ## Additional problems in the repository
 

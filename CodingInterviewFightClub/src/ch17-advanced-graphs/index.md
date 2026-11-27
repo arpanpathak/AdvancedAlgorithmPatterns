@@ -29,6 +29,8 @@
 | 17.15 | Longest Path Different Adjacent | char-constrained tree DP | $O(n)$ | [→](longest-path-with-different-adjacent-characters.md) |
 | 17.17 | Floyd-Warshall | all-pairs DP | $O(n^3)$ | [→](floyd-warshall.md) |
 | 17.18 | Maximum Vacation Days | week-by-week DP | $O(c^2w)$ | [→](maximum-vacation-days.md) |
+| 17.19 | Valid Arrangement of Pairs | Hierholzer's algorithm for directed Eulerian path | $O(m)$ | [→](valid-arrangement-of-pairs.md) |
+| 17.20 | Prim's Algorithm for Minimum Spanning Tree | greedy MST growth with min-heap (cut property) | $O(\log E) = O(\log V)$ | [→](prims-algorithm.md) |
 
 ## Additional Implementations in `graph/`
 

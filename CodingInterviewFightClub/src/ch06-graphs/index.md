@@ -45,6 +45,12 @@
 | 6.32 | Maximum Path Quality | budgeted DFS | $O(2^T)$ | [→](maximum-path-quality-of-a-graph.md) |
 | 6.33 | Path With Maximum Probability | max-Dijkstra | $O(e \log n)$ | [→](path-with-maximum-probability.md) |
 | 6.34 | Longest Increasing Path In A Matrix | memoized grid DFS | $O(mn)$ | [→](longest-increasing-path-in-a-matrix.md) |
+| 6.35 | Shortest Path in Binary Matrix | 8-directional grid BFS | $O(1)$ | [→](shortest-path-in-binary-matrix.md) |
+| 6.36 | Maximum Number of Fish in a Grid | 4-directional grid BFS connected-component sum | $O(\min(m, n))$ | [→](maximum-number-of-fish-in-a-grid.md) |
+| 6.37 | Calculate Graph Diameter | all-pairs unweighted BFS eccentricity | $O(V + E)$ | [→](calculate-graph-diameter.md) |
+| 6.38 | Find Connected Components | graph traversal (DFS and BFS) component partitioning | $O(n)$ | [→](find-connected-components.md) |
+| 6.39 | Power Grid Maintenance | Disjoint Set Union with per-component min-heap (lazy deletion) | $O((c + m)\,\alpha(c))$ | [→](power-grid-maintenance.md) |
+| 6.40 | Social Network Operations | dynamic connectivity (active-edge rebuild vs. offline segment tree over time with rollback DSU) | $O(\log Q)$ | [→](social-network-operations.md) |
 
 ## Additional Topics in the `graph/` Directory
 
