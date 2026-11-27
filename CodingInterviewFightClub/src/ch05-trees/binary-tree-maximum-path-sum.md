@@ -29,7 +29,9 @@ Input:  root = [-3]            -> Output: -3   (single-node path)
 
 ## Intuition: Partial Return Value Versus Global Optimum
 
-**Why the baseline fails.** In a tree on $n$ nodes, every unordered pair of vertices defines a unique simple path passing through their lowest common ancestor, yielding $\binom{n}{2} + n = \Theta(n^2)$ distinct paths. Launching a depth-first search from every node to evaluate all path sums requires $\Omega(n^2)$ time (on the order of $9 \times 10^8$ operations at $n = 3 \times 10^4$) because shared edges are traversed repeatedly across overlapping paths.
+Consider the example tree `[-10, 9, 20, null, null, 15, 7]`. Standing at node `20`, its left child contributes `15` and its right child contributes `7`. Combining both branches forms the complete arch `15 -> 20 -> 7` with sum `15 + 20 + 7 = 42`. However, node `20` cannot pass `42` upward to its parent `-10`, because extending from `-10` into both `15` and `7` would fork at `20` and violate the simple-path constraint. Instead, node `20` records `42` as a candidate global answer and hands its parent the better single downward branch, `15 + 20 = 35`.
+
+**Why the baseline fails.** In a tree with $n$ nodes, every unordered pair of vertices defines a unique simple path passing through their lowest common ancestor, yielding $\binom{n}{2} + n = \Theta(n^2)$ distinct paths. Launching a depth-first search from every node to evaluate all path sums requires $\Omega(n^2)$ time (on the order of $9 \times 10^8$ operations at $n = 3 \times 10^4$) because shared edges are traversed repeatedly across overlapping paths.
 
 **Structural invariant.** Every simple path in a binary tree has a unique highest node $v$ (the lowest common ancestor of its two endpoints). Viewed from any node $v$, a path takes one of three forms:
 
@@ -37,15 +39,19 @@ Input:  root = [-3]            -> Output: -3   (single-node path)
 2. **Split path through $v$:** starts in the left subtree of $v$, passes through $v$, and ends in the right subtree of $v$. The parent cannot extend this path because both children of $v$ are already used.
 3. **Contained path:** lies completely within a proper subtree of $v$ without touching $v$.
 
-Let $\text{gain}(v)$ denote the maximum sum of a downward path starting at $v$ (form 1), and let $\text{apex}(v)$ denote the maximum sum of a path whose highest node is $v$ (forms 1 and 2 combined):
+For any node $v$ with integer value $v.\text{val}$, left child $v.\text{left}$, and right child $v.\text{right}$, let $\text{gain}(v)$ denote the maximum sum of a downward path starting at $v$ (form 1), and let $\text{apex}(v)$ denote the maximum sum of a path whose highest node is $v$ (forms 1 and 2 combined):
 
 $$
 \text{gain}(v) = v.\text{val} + \max\bigl(0,\, \text{gain}(v.\text{left}),\, \text{gain}(v.\text{right})\bigr)
 $$
 
+In the recursion, $\text{gain}(v)$ is the exact single-branch sum `currentMax` returned upward to the parent of $v$, discarding any negative child branch through the $0$ clamp.
+
 $$
 \text{apex}(v) = v.\text{val} + \max\bigl(0,\, \text{gain}(v.\text{left})\bigr) + \max\bigl(0,\, \text{gain}(v.\text{right})\bigr)
 $$
+
+In the algorithm, $\text{apex}(v)$ is computed as `maxSoFar` and tested against the global accumulator `ans` before control returns to the parent.
 
 Because every path in the tree has a unique apex, the global optimum equals $\max_{v} \text{apex}(v)$. To separate extendable and complete paths, the recursive function returns the **partial** value (`currentMax` $= \text{gain}(v)$) to the parent while updating a **global** accumulator `ans` with `maxSoFar` $= \text{apex}(v)$. This follows the [global optimum idiom](pattern-primer.md).
 
@@ -300,17 +306,21 @@ At node `20`, the returned value is `35` (the parent may only extend the `15 -> 
 
 ## Complexity
 
-**Time.** Every node is visited once:
+**Time.** Let $n$ denote the number of nodes in the tree. Every node is visited once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The recursion stack depth equals the tree height $h$:
+Each recursive frame performs $O(1)$ comparisons and additions after its two child calls return, so total work scales linearly with $n$.
+
+**Space.** Let $h$ denote the height of the tree, which ranges from $\log n$ for a balanced tree to $n$ for a skewed chain. The recursion stack depth equals $h$:
 
 $$
 S(n) = O(h), \quad h \in [\log n, n]
 $$
+
+At most $h$ stack frames are active simultaneously along any root-to-leaf recursion path.
 
 ## Variants and Follow-Ups
 

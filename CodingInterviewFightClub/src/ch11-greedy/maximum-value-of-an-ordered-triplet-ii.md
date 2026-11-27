@@ -22,9 +22,11 @@ Input:  nums = [1,10,3,4,19]  -> Output: 133  ((10-3)*19 = 133)
 
 ## Intuition: Maintaining Running Maximum and Maximum Difference
 
-Evaluating `(nums[i] - nums[j]) * nums[k]` over all $\binom{n}{3}$ index triples takes $O(n^3)$ time and times out for $n = 10^5$. Fixing the middle index `j` and scanning left for $\max_{i < j} \text{nums}[i]$ and right for $\max_{k > j} \text{nums}[k]$ reduces the runtime to $O(n^2)$, or $O(n)$ time with $O(n)$ auxiliary prefix and suffix arrays.
+Walk through `nums = [12, 6, 1, 2, 7]` from left to right. When the scan reaches the final element `7` (acting as `nums[k]`), maximizing `(nums[i] - nums[j]) * 7` does not require remembering every earlier pair `(i, j)`; it needs only the single largest difference `nums[i] - nums[j]` observed before index `4`, which is `12 - 1 = 11`, giving `11 * 7 = 77`. Likewise, when `1` was visited earlier as a candidate `nums[j]`, finding its best difference needed only the single largest value observed before index `2`, which was `12`.
 
-The auxiliary arrays can be eliminated by composing two nested prefix extremes in a single left-to-right pass. For a fixed third index `k`, maximizing `(nums[i] - nums[j]) * nums[k]` over all `i < j < k` depends only on the largest prior difference `maxDifference = max(nums[i] - nums[j])` with `i < j < k` (since positive `nums[k]` scales the difference monotonically and negative triplet values are clamped to `0`). In turn, updating `maxDifference` when a new element acts as `nums[j]` depends only on the largest prior value `maxValueSoFar = max(nums[i])` with `i < j`. Updating `maxTripletValue`, `maxDifference`, and `maxValueSoFar` in that exact order at each index `k` preserves the strict index ordering `i < j < k` using three scalar variables.
+For an array of length $n$, evaluating `(nums[i] - nums[j]) * nums[k]` over all $\binom{n}{3}$ index triples takes $O(n^3)$ time and times out for $n = 10^5$. Fixing the middle index `j` and scanning left for $\max_{i < j} \text{nums}[i]$ and right for $\max_{k > j} \text{nums}[k]$ reduces the runtime to $O(n^2)$, or $O(n)$ time with $O(n)$ auxiliary prefix and suffix arrays.
+
+The auxiliary arrays can be eliminated by composing two nested prefix extremes in a single left-to-right pass over index `k` ($0 \le k < n$). For a fixed third index `k`, maximizing `(nums[i] - nums[j]) * nums[k]` over all prior pairs `i < j < k` depends solely on the largest prior difference `maxDifference` $= \max_{i < j < k} (\text{nums}[i] - \text{nums}[j])$ (because positive `nums[k]` scales the difference monotonically and negative triplet values are clamped to `0`). In turn, updating `maxDifference` when `nums[k]` acts as a candidate `nums[j]` for future indices depends solely on the largest prior value `maxValueSoFar` $= \max_{i < k} \text{nums}[i]$. Physically, executing three updates in strict order at each index `k` (score `maxDifference * nums[k]`, then refresh `maxDifference`, then refresh `maxValueSoFar`) enforces `i < j < k` in $O(1)$ space.
 
 Tracing `nums = [12, 6, 1, 2, 7]`:
 
@@ -112,6 +114,7 @@ public class MaximumValueOfAnOrderedTripletII {
             maxDiff = Math.max(maxDiff, maxValue - k);
             maxValue = Math.max(maxValue, k);
         }
+
         return best;
     }
 }
@@ -136,6 +139,7 @@ public:
             maxDiff = std::max(maxDiff, maxValue - k);
             maxValue = std::max(maxValue, (long long)k);
         }
+
         return best;
     }
 };
@@ -171,6 +175,7 @@ impl Solution {
             max_diff = max_diff.max(max_value - val);
             max_value = max_value.max(val);
         }
+
         best
     }
 }
@@ -194,13 +199,15 @@ The two rolling variables summarize the best prefix pair `(i, j)` for all future
 
 ## Complexity
 
-**Time.** Single linear pass:
+Let $n$ denote the length of `nums`.
+
+**Time.** Single linear pass updating three scalar variables per element:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Three scalar state variables:
+**Space.** Three scalar state variables (`maxTripletValue`, `maxValueSoFar`, and `maxDifference`):
 
 $$
 S(n) = O(1)

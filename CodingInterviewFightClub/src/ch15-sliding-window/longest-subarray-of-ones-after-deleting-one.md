@@ -23,13 +23,15 @@ Input:  nums = [1,1,1]             -> Output: 2   (one element must be deleted)
 
 ## Intuition: A Window with at Most One Zero and Length `window - 1`
 
+Trace `nums = [0, 1, 1, 1, 0, 1, 1, 0, 1]` concretely. A window allowed to hold at most one `0` starts at `[0, 1, 1, 1]` (4 elements, giving `4 - 1 = 3` ones after deleting the `0`). When a second `0` arrives at index `4`, evicting `nums[0] = 0` lets the window expand across indices `1..6` to `[1, 1, 1, 0, 1, 1]` (6 elements); deleting its single `0` merges the two runs of `1`s into `6 - 1 = 5` consecutive ones. On an all-ones input `[1, 1, 1]`, the window never contracts and reaches length `3`, so the same `length - 1` rule yields `3 - 1 = 2` for the mandatory deletion.
+
 ### Why the Baseline Fails
 
-Trying every deletion index $d \in [0, n - 1]$ and scanning the resulting array for the longest run of `1`s requires $\Theta(n^2)$ time. Even splitting the array into maximal runs of `1`s and merging adjacent runs separated by a single `0` requires separate boundary logic for all-ones and all-zeros inputs.
+Let $n = |\text{nums}|$ be the array length. Trying every candidate deletion index $d \in [0, n - 1]$ and scanning the resulting array for the longest run of `1`s requires $\Theta(n^2)$ time. Even splitting the array into maximal runs of `1`s and merging adjacent runs separated by a single `0` requires separate boundary logic for all-ones and all-zeros inputs.
 
 ### The Structural Invariant
 
-Deleting exactly one element to produce a contiguous run of `1`s is equivalent to finding the **longest contiguous subarray containing at most one `0`** and subtracting `1` from its length to account for the mandatory deletion. This specializes [15.7](max-consecutive-ones-iii.md) to a zero budget of `k = 1`, with the deleted slot excluded from the final count:
+Deleting exactly one element to produce a contiguous run of `1`s is equivalent to finding the **longest contiguous subarray `[windowStart, i]` containing at most one `0`** and subtracting `1` from its length (`(i - windowStart + 1) - 1 = i - windowStart`) to account for the mandatory deletion. In the algorithm, whenever `zeroCount > 1`, the inner `while` loop advances `windowStart` until the older `0` exits, and each step records `i - windowStart` as the candidate count of remaining `1`s. This specializes [15.7](max-consecutive-ones-iii.md) to a zero budget of `k = 1`, with the deleted slot excluded from the final count:
 
 ```kotlin
 var (zeroCount, longestWindow, windowStart) = Triple(0, 0, 0)
@@ -122,6 +124,7 @@ public class LongestSubarrayOfOnesAfterDeletingOneElement {
 
             best = Math.max(best, i - start);
         }
+
         return best;
     }
 }
@@ -149,6 +152,7 @@ public:
 
             best = std::max(best, i - start);
         }
+
         return best;
     }
 };
@@ -172,6 +176,7 @@ def longest_subarray(nums: list[int]) -> int:
             start += 1
 
         best = max(best, i - start)
+
     return best
 ```
 
@@ -194,6 +199,7 @@ impl Solution {
 
             best = best.max((i - start) as i32);
         }
+
         best
     }
 }
@@ -221,17 +227,23 @@ At `i = 6` and `windowStart = 1`, the window `[1, 1, 1, 0, 1, 1]` has length 6, 
 
 ## Complexity
 
+Let $n = |\text{nums}|$ denote the array length.
+
 **Time.** Each element enters and exits the window at most once:
 
 $$
 T(n) = O(n)
 $$
 
+Because `i` advances $n$ times and `windowStart` advances monotonically at most $n$ times, the outer and inner loops perform at most $2n$ updates in total.
+
 **Space.** Constant scalar state:
 
 $$
 S(n) = O(1)
 $$
+
+Only `zeroCount`, `longestWindow`, and `windowStart` are maintained.
 
 ## Variants and Follow-Ups
 

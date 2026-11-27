@@ -22,13 +22,17 @@ Input:  word1 = "leetcode", word2 = "etco"  -> Output: 4
 
 ## Intuition: Deleting Everything Outside the LCS
 
-An exhaustive recursive search that branches on deleting either `word1[i - 1]` or `word2[j - 1]` at every character mismatch explores $O(2^{m + n})$ states in the worst case, which is intractable for strings of length up to 500. A greedy heuristic that always deletes from one fixed string (or from whichever string is currently shorter or longer) on a mismatch also fails. For example, given `word1 = "ab"` and `word2 = "xab"`, deleting from `word1` when `'a' != 'x'` removes both `'a'` and `'b'` and forces 5 total deletions, whereas deleting `'x'` from `word2` equalizes both strings in a single operation.
+Consider the first example, `word1 = "sea"` (length $m = 3$) and `word2 = "eat"` (length $n = 3$). To make both strings identical using deletions alone, the characters left standing in `word1` and `word2` must form the same sequence in the same relative order. Here `"ea"` is the longest shared subsequence (length $2$): keeping `"ea"` requires deleting `'s'` from `"sea"` ($3 - 2 = 1$ deletion) and deleting `'t'` from `"eat"` ($3 - 2 = 1$ deletion), for a total of $2$ deletions. Every character preserved in that shared subsequence saves one deletion in each string.
 
-Two strings become identical through deletions if and only if the characters retained in both strings form a **common subsequence**, and every remaining character is removed. Minimizing the total number of deletions is therefore equivalent to maximizing the length of the retained common subsequence. Letting $\text{LCS}(w_1, w_2)$ denote the length of the longest common subsequence of `word1` and `word2`, the minimum number of deletions is given by:
+Let $m = |\text{word1}|$ and $n = |\text{word2}|$ denote the string lengths, and let $i \in \{0, 1, \dots, m\}$ and $j \in \{0, 1, \dots, n\}$ index prefix lengths of `word1` and `word2`. An exhaustive recursive search that branches on deleting either `word1[i - 1]` or `word2[j - 1]` at every character mismatch explores $O(2^{m + n})$ states in the worst case, which is intractable for strings of length up to 500. A greedy heuristic that always deletes from one fixed string (or from whichever string is currently shorter or longer) on a mismatch also fails. For example, given `word1 = "ab"` and `word2 = "xab"`, deleting from `word1` when `'a' != 'x'` removes both `'a'` and `'b'` and forces 5 total deletions, whereas deleting `'x'` from `word2` equalizes both strings in a single operation.
+
+Two strings become identical through deletions if and only if the characters retained in both strings form a **common subsequence**, and every remaining character is removed. Minimizing the total number of deletions is therefore equivalent to maximizing the length of the retained common subsequence. Writing $w_1 = \text{word1}$ (of length $|w_1| = m$), $w_2 = \text{word2}$ (of length $|w_2| = n$), and letting $\text{LCS}(w_1, w_2)$ denote the length of their longest common subsequence, the minimum number of deletions is given by:
 
 $$
-\text{answer} = |w1| + |w2| - 2 \cdot \text{LCS}(w1, w2)
+\text{answer} = |w_1| + |w_2| - 2 \cdot \text{LCS}(w_1, w_2)
 $$
+
+In the algorithm, this identity means the dynamic programming table computes only the maximum shared subsequence length `dp[m][n]` and converts it into the exact deletion count with a single arithmetic expression at the end.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -127,6 +131,7 @@ public class DeleteOperationsForTwoStrings {
                 }
             }
         }
+
         return m + n - 2 * dp[m][n];
     }
 }
@@ -154,6 +159,7 @@ public:
                 else dp[i][j] = std::max(dp[i - 1][j], dp[i][j - 1]);
             }
         }
+
         return m + n - 2 * dp[m][n];
     }
 };
@@ -228,17 +234,23 @@ The completed table determines that the longest common subsequence is `"ea"`, wh
 
 ## Complexity
 
+Let $m = |\text{word1}|$ and $n = |\text{word2}|$ denote the lengths of the two input strings.
+
 **Time.** Filling the $(m + 1) \times (n + 1)$ table performs constant work per cell:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
+Each of the $(m + 1)(n + 1)$ cells is computed once in $O(1)$ time by inspecting `word1[i - 1]`, `word2[j - 1]`, and at most two adjacent table entries.
+
 **Space.** Storing the full dynamic programming table requires quadratic space, though retaining only the previous and current rows reduces auxiliary space to $O(\min(m, n))$:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
+
+The table stores $(m + 1)(n + 1)$ integer LCS lengths in memory, and keeping only two active rows reduces the working buffer to the shorter string's length plus one.
 
 ## Variants and Follow-Ups
 

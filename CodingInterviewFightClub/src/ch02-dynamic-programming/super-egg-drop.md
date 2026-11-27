@@ -24,21 +24,23 @@ k = 2, n = 100 -> 14 (classic two-egg, 100-floor result)
 
 ## Intuition: invert the state space
 
-A naive binary-search strategy fails whenever eggs are scarce. With $k = 1$ egg, dropping from the midpoint floor $\lfloor n / 2 \rfloor$ risks breaking the only egg and leaving floors $1 \dots \lfloor n / 2 \rfloor - 1$ impossible to test; certainty requires a linear upward scan of $n$ drops. Even with $k = 2$ eggs on $n = 100$ floors, a binary-search first drop at floor $50$ incurs a worst case of $1 + 49 = 50$ drops (if the first egg breaks), whereas spacing drops at decreasing intervals resolves $100$ floors in only $14$ drops.
+Consider `k = 2` eggs and `n = 6` floors. Dropping the first egg from floor `3` splits the building into two smaller tests: if the egg breaks, `1` egg and `2` moves remain to check floors `1` and `2` linearly; if it survives, `2` eggs and `2` moves remain to test floors `4`, `5`, and `6` (dropping next from floor `5`). Either outcome finishes within `3` total drops. By contrast, a standard binary-search strategy fails whenever eggs are scarce. With $k = 1$ egg, dropping from the midpoint floor $\lfloor n / 2 \rfloor$ risks breaking the only egg and leaving floors $1 \dots \lfloor n / 2 \rfloor - 1$ impossible to test; certainty requires a linear upward scan of $n$ drops. Even with $k = 2$ eggs on $n = 100$ floors, a binary-search first drop at floor $50$ incurs a worst case of $1 + 49 = 50$ drops (if the first egg breaks), whereas spacing drops at decreasing intervals resolves $100$ floors in only $14$ drops.
 
-The *direct* dynamic programming formulation ("minimum drops for `k` eggs and `n` floors") obeys the recurrence:
+To formalize the problem, let `k` be the number of available eggs, let `n` be the number of remaining floors, let `f` ($1 \le f \le n$) be the candidate floor chosen for the next drop, and let $\text{drops}(k, n)$ denote the minimum worst-case number of drops needed to determine the critical floor. The *direct* dynamic programming formulation obeys the recurrence:
 
 $$
 \text{drops}(k, n) = 1 + \min_{1 \le f \le n} \max\!\big(\underbrace{\text{drops}(k-1, f-1)}_{\text{breaks: k-1 eggs, f-1 floors below}}, \underbrace{\text{drops}(k, n-f)}_{\text{survives: k eggs, n-f floors above}}\big)
 $$
 
-Although correct, evaluating this recurrence directly requires scanning up to $n$ candidate drop floors for each of the $k \cdot n$ states, totaling $O(kn^2)$ time. For $k = 100$ and $n = 10^4$, that amounts to $100 \times 10^8 = 10^{10}$ operations, which exceeds practical time limits. Instead, the reference implementation uses an **inverted state**:
+For each `(k, n)` state, this recurrence scans every candidate drop floor `f` from `1` to `n`, takes the worse of the break subproblem `(k - 1, f - 1)` and the survive subproblem `(k, n - f)`, and selects the floor `f` that minimizes that worst-case cost.
+
+Although correct, evaluating this recurrence directly requires scanning up to $n$ candidate drop floors for each of the $k \cdot n$ states, totaling $O(kn^2)$ time. For $k = 100$ and $n = 10^4$, that amounts to $100 \times 10^8 = 10^{10}$ operations, which exceeds practical time limits. Instead, the reference implementation uses an **inverted state** indexed by the number of eggs `eggs` and the number of allowed drops `moves`:
 
 $$
 dp[\text{eggs}][\text{moves}] = \text{maximum number of floors that can be decisively tested with } \text{eggs} \text{ eggs and } \text{moves} \text{ moves}
 $$
 
-Rather than asking how many moves `k` eggs require to test `n` floors, the inverted formulation asks **how many floors `k` eggs can cover in `m` moves**. Because floor coverage increases monotonically with `m`, the answer to the original problem is the smallest `m` such that `dp[k][m] >= n`.
+Rather than asking how many moves `k` eggs require to test `n` floors, the inverted formulation asks **how many floors `k` eggs can cover in `m` moves**. Because floor coverage increases monotonically with `m`, the algorithm grows `m` one column at a time and stops at the smallest `m` such that `dp[k][m] >= n`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -48,7 +50,7 @@ Inverting the objective and one state parameter removes the $O(n)$ inner minimiz
 
 </div>
 
-**The recurrence.** With `m` moves and `e` eggs, perform one drop:
+**The recurrence.** Let `e` be the number of available eggs (`1 <= e <= k`) and let `m` be the number of remaining moves (`m >= 1`). Perform one drop:
 
 - If the egg **breaks**, `e - 1` eggs and `m - 1` moves remain, covering `dp[e - 1][m - 1]` floors *below* the drop floor.
 - If the egg **survives**, `e` eggs and `m - 1` moves remain, covering `dp[e][m - 1]` floors *above* the drop floor.
@@ -59,7 +61,7 @@ $$
 dp[e][m] = dp[e-1][m-1] + 1 + dp[e][m-1]
 $$
 
-This sum accounts for the tested floor itself plus the floors resolvable below and above it. Base cases are `dp[e][0] = 0` (zero moves cover zero floors) and `dp[0][m] = 0` (zero eggs cover zero floors), from which `dp[1][1] = 1`. Building the table column by column advances `moves` one unit at a time and terminates at the first column where `dp[k][moves] >= n`.
+In the DP table, updating cell `(e, m)` sums three quantities in constant time: the diagonal predecessor `dp[e - 1][m - 1]` (floors below on a break), `1` for the tested floor itself, and the left neighbor `dp[e][m - 1]` (floors above on survival). Base cases are `dp[e][0] = 0` (zero moves cover zero floors) and `dp[0][m] = 0` (zero eggs cover zero floors), from which `dp[1][1] = 1`. Building the table column by column advances `moves` one unit at a time and terminates at the first column where `dp[k][moves] >= n`.
 
 For `k = 3` and `n = 14`, the inverted coverage table `dp[eggs][moves]` evolves column by column as follows:
 
@@ -68,9 +70,9 @@ For `k = 3` and `n = 14`, the inverted coverage table `dp[eggs][moves]` evolves 
 | **`e = 0`** | `0` | `0` | `0` | `0` | `0` |
 | **`e = 1`** | `0` | `1` | `2` | `3` | `4` |
 | **`e = 2`** | `0` | `1` | `3` | `6` | `10` |
-| **`e = 3`** | `0` | `1` | `3` | `7` | **`15 >= 14`** |
+| **`e = 3`** | `0` | `1` | `3` | `7` | **`14 >= 14`** |
 
-At `moves = 4`, `dp[3][4] = dp[2][3] + dp[3][3] + 1 = 6 + 7 + 1 = 14`? Wait: `dp[2][3] = 6` and `dp[3][3] = dp[2][2] + dp[3][2] + 1 = 3 + 3 + 1 = 7`, so `dp[3][4] = 6 + 7 + 1 = 14`, which meets `n = 14` exactly on move `4` (`dp[3][4] = 14`, while `dp[4][4] = 15`).
+At `moves = 4`, `dp[3][4] = dp[2][3] + dp[3][3] + 1 = 6 + 7 + 1 = 14`, which meets `n = 14` exactly on move `4` (whereas `4` eggs in `4` moves cover `dp[4][4] = 15` floors).
 
 <div class="callout warn">
 <span class="label">Boundary Condition</span>
@@ -120,12 +122,15 @@ public class SuperEggDrop {
     public int superEggDrop(int k, int n) {
         int[][] dp = new int[k + 1][n + 1];   // dp[eggs][moves] = floors coverable
         int moves = 0;
+
         while (dp[k][moves] < n) {
             moves++;
+
             for (int eggs = 1; eggs <= k; eggs++) {
                 dp[eggs][moves] = dp[eggs][moves - 1] + dp[eggs - 1][moves - 1] + 1;
             }
         }
+
         return moves;
     }
 }
@@ -144,12 +149,15 @@ public:
     int superEggDrop(int k, int n) {
         std::vector<std::vector<int>> dp(k + 1, std::vector<int>(n + 1, 0));
         int moves = 0;
+
         while (dp[k][moves] < n) {
             moves++;
+
             for (int eggs = 1; eggs <= k; eggs++) {
                 dp[eggs][moves] = dp[eggs][moves - 1] + dp[eggs - 1][moves - 1] + 1;
             }
         }
+
         return moves;
     }
 };
@@ -165,10 +173,13 @@ def super_egg_drop(k: int, n: int) -> int:
     # dp[eggs][moves] = max floors decidable with `eggs` eggs and `moves` moves
     dp = [[0] * (n + 1) for _ in range(k + 1)]
     moves = 0
+
     while dp[k][moves] < n:
         moves += 1
+
         for eggs in range(1, k + 1):
             dp[eggs][moves] = dp[eggs][moves - 1] + dp[eggs - 1][moves - 1] + 1
+
     return moves
 ```
 
@@ -184,10 +195,12 @@ impl Solution {
 
         while dp[k] < n {
             moves += 1;
+
             for eggs in (1..=k).rev() {
                 dp[eggs] += dp[eggs - 1] + 1;
             }
         }
+
         moves
     }
 }
@@ -220,13 +233,13 @@ Loop termination check: after `moves = 1`, `dp[2][1] = 1 < 6` (continue); after 
 
 ## Complexity
 
-**Time.** The outer loop executes `m` times (where `m` is the answer), and each iteration performs $O(k)$ work:
+**Time.** Let `k` be the number of eggs, `n` be the number of floors, and `m` be the minimum number of drops required (the returned answer). The outer loop executes `m` times, and each iteration performs $O(k)$ work:
 
 $$
 T(k, n) = O(k \cdot m), \qquad m = \text{the answer}
 $$
 
-The answer grows slowly: for $k \ge 2$, it is $O(\sqrt{n})$ in the egg-constrained regime and $O(\log n)$ when $k$ is large (the binary-search regime). With $n = 10^4$ and $k \le 100$, this requires at most a few hundred column updates, compared to $k \cdot n^2 = 10^{10}$ operations for the direct recurrence.
+Each iteration of the `while` loop increments `moves` by `1` and updates `k` entries (`eggs = 1..k`) in constant time per entry. The answer `m` grows slowly: for $k \ge 2$, it is $O(\sqrt{n})$ in the egg-constrained regime and $O(\log n)$ when $k$ is large (the binary-search regime). With $n = 10^4$ and $k \le 100$, this requires at most a few hundred column updates, compared to $k \cdot n^2 = 10^{10}$ operations for the direct recurrence.
 
 **Space.** The full 2-D table allocates $(k + 1) \times (n + 1)$ entries (with $O(k \cdot m)$ populated). Because each column reads only the preceding column, the state compresses to $O(k)$ space using a single array updated in descending egg order (as shown in the Rust listing).
 

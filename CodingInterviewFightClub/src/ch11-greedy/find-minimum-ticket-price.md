@@ -22,15 +22,17 @@ Output: 2   (depart on day 0 at cost 1, return on day 1 at cost 1)
 
 ## Intuition: Pair Each Departure with the Suffix Minimum Return
 
-Evaluating every valid pair $(i, j)$ with $0 \le i \le j < n$ takes $O(n^2)$ time. Taking $\min(\text{departure}) + \min(\text{returnPrices})$ independently is invalid whenever the cheapest return ticket occurs strictly *before* the cheapest departure ticket, violating $j \ge i$.
+Consider the example `departure = [1, 3, 2]` and `returnPrices = [4, 1, 2]`: departing on day `0` (cost `1`) and returning on day `1` (cost `1`) gives the optimal round-trip total of `2`. Now consider `departure = [5, 2, 4, 3]` and `returnPrices = [1, 6, 3, 2]`: the cheapest departure is `2` on day `1` and the cheapest return is `1` on day `0`, yet combining them is invalid because day `0` precedes day `1`. For departure day `1`, only return prices on days `1, 2, 3` (`[6, 3, 2]`) are eligible, and their minimum `2` produces the optimal valid total `2 + 2 = 4`.
 
-Fixing the departure day $i$ decomposes the optimization cleanly:
+Evaluating every valid pair of departure day $i$ and return day $j$ with $0 \le i \le j < n$ (where $n$ is the number of days) takes $O(n^2)$ time. Taking $\min(\text{departure}) + \min(\text{returnPrices})$ independently fails whenever the cheapest return ticket occurs strictly *before* the cheapest departure ticket, violating $j \ge i$.
+
+Fixing the departure day $i$ factors the optimization into an outer choice over departure days and an inner minimum over eligible return days $j \ge i$:
 
 $$
 \min_{0 \le i \le j < n} \bigl(\text{departure}[i] + \text{returnPrices}[j]\bigr) = \min_{0 \le i < n} \Bigl(\text{departure}[i] + \min_{i \le j < n} \text{returnPrices}[j]\Bigr)
 $$
 
-Because the inner minimum ranges over the suffix `[i, n - 1]`, sweeping backward from $n - 1$ down to $0$ extends the eligible suffix by exactly one element per step. A single scalar `minReturnPrice` maintains that suffix minimum in $O(1)$ time and $O(1)$ space.
+In the algorithm, the inner minimum ranges over the suffix `[i, n - 1]`, so sweeping `i` backward from `n - 1` down to `0` extends that eligible suffix by one day per step: a single scalar `minReturnPrice` absorbs `returnPrices[i]` in $O(1)$ time and immediately updates `minCost` with `departure[i] + minReturnPrice`, removing the inner loop entirely.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -113,6 +115,7 @@ public class FindMinimumTicketPrice {
             minReturn = Math.min(minReturn, returnPrices[i]);
             minCost = Math.min(minCost, departure[i] + minReturn);
         }
+
         return minCost;
     }
 }
@@ -137,6 +140,7 @@ public:
             minReturn = std::min(minReturn, returnPrices[i]);
             minCost = std::min(minCost, departure[i] + minReturn);
         }
+
         return minCost;
     }
 };
@@ -172,6 +176,7 @@ impl Solution {
             min_return = min_return.min(ret);
             min_cost = min_cost.min(dep + min_return);
         }
+
         min_cost
     }
 }
@@ -193,7 +198,7 @@ At `i = 0`, `minReturn = 1` represents the lowest return price from day `0` onwa
 
 ## Complexity
 
-**Time.** One backward linear pass:
+**Time.** One backward linear pass over the $n$ days:
 
 $$
 T(n) = O(n)

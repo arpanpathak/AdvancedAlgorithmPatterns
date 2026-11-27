@@ -21,9 +21,11 @@ Input:  nums = [10,5,2,6], k = 100   -> Output: 8
 
 ## Intuition: variable sliding window where each right index adds `right - left + 1` subarrays
 
-**Why exhaustive enumeration fails and why positivity enables monotonicity.** Enumerating every contiguous pair $(l, r)$ with $0 \le l \le r < n$ requires checking $\Theta(n^2)$ windows (up to $4.5 \times 10^8$ multiplications for $n = 3 \times 10^4$) and risks rapid integer overflow on long subarrays. Because all array elements are strictly positive integers ($\text{nums}[i] \ge 1$), extending a window to the right monotonically increases (or preserves) its product, and shrinking it from the left monotonically decreases (or preserves) its product.
+**Concrete scan on the running example.** On `nums = [10, 5, 2, 6]` with threshold `k = 100`, expand a contiguous window `[left, right]` one element at a time. At `right = 0`, the window `[10]` has product `10 < 100` and yields `1` valid subarray ending at index `0` (`[10]`). At `right = 1`, multiplying by `5` gives `[10, 5]` with product `50 < 100`, yielding `2` valid subarrays ending at index `1` (`[5]` and `[10, 5]`). At `right = 2`, multiplying by `2` pushes the product to `100`, which violates the strict bound `< 100`; dividing out the leftmost element `10` advances `left` to `1` and shrinks the window to `[5, 2]` (product `10 < 100`), yielding `2` valid subarrays ending at index `2` (`[2]` and `[5, 2]`). Finally, at `right = 3`, multiplying by `6` gives `[5, 2, 6]` (product `60 < 100`), adding `3` more valid subarrays (`[6]`, `[2, 6]`, `[5, 2, 6]`) for a total of `1 + 2 + 2 + 3 = 8`.
 
-**Minimal-left-boundary invariant.** For each right endpoint `right`, let `left` denote the smallest index in $[0, \text{right} + 1]$ such that $\prod_{t=\text{left}}^{\text{right}} \text{nums}[t] < k$. Because every factor is at least $1$, advancing `right` can only increase or maintain the product; consequently, the minimal valid left boundary never moves leftward ($\text{left}_{r} \ge \text{left}_{r-1}$). Once the inner loop restores `product < k`, *every* suffix `[i, right]` with $\text{left} \le i \le \text{right}$ has product at most `product < k`, contributing exactly `right - left + 1` new valid subarrays ending at `right`.
+**Why exhaustive enumeration fails and why positivity enables monotonicity.** Let $n$ denote the length of `nums`. Enumerating every contiguous pair $(l, r)$ with inclusive start index $l$ and end index $r$ ($0 \le l \le r < n$) requires checking $\Theta(n^2)$ windows (up to $4.5 \times 10^8$ multiplications for $n = 3 \times 10^4$) and risks rapid integer overflow on long subarrays. Because all array elements are strictly positive integers ($\text{nums}[i] \ge 1$ for every index $i$), extending a window to the right monotonically increases (or preserves) its product, and shrinking it from the left monotonically decreases (or preserves) its product.
+
+**Minimal-left-boundary invariant.** For each right endpoint `right` (with $0 \le \text{right} < n$), let `left` denote the smallest starting index in $[0, \text{right} + 1]$ such that the window product over indices $t$ from `left` to `right` satisfies $\prod_{t=\text{left}}^{\text{right}} \text{nums}[t] < k$. Let $\text{left}_{r}$ denote this minimal valid left boundary at right endpoint $r$. Because every factor is at least $1$, advancing `right` from $r - 1$ to $r$ can only increase or maintain the product, so the minimal valid left boundary never moves leftward ($\text{left}_{r} \ge \text{left}_{r-1}$); in code, the `while (product >= k)` loop divides out `nums[left]` and increments `left` monotonically without ever resetting `left` backward. Once the inner loop restores `product < k`, *every* suffix `[i, right]` with starting index $i$ satisfying $\text{left} \le i \le \text{right}$ has product at most `product < k`, so adding `right - left + 1` tallies all valid subarrays ending at `right` in one step.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -116,6 +118,7 @@ public class SubarrayProductLessThanK {
 
             count += right - left + 1;
         }
+
         return count;
     }
 }
@@ -143,6 +146,7 @@ public:
 
             count += right - left + 1;
         }
+
         return count;
     }
 };
@@ -213,17 +217,23 @@ Output: 8 ✓
 
 ## Complexity
 
+Let $n$ denote the length of `nums`.
+
 **Time.** Both `left` and `right` advance monotonically at most $n$ times:
 
 $$
 T(n) = O(n)
 $$
 
+The outer loop multiplies each `nums[right]` into `product` once, and the inner `while` loop divides each `nums[left]` out of `product` at most once.
+
 **Space.** Constant auxiliary state:
 
 $$
 S(n) = O(1)
 $$
+
+The scan maintains only the scalar counters `count`, `product`, `left`, and the loop index `right`.
 
 ## Variants and follow-ups
 

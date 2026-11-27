@@ -112,6 +112,7 @@ public class MinimumAddToMakeParenthesesValid {
             else if (open > 0) open--;
             else stray++;
         }
+
         return open + stray;
     }
 }
@@ -132,6 +133,7 @@ public:
             else if (open > 0) open--;
             else stray++;
         }
+
         return open + stray;
     }
 };

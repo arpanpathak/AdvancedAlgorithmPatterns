@@ -24,13 +24,17 @@ s = "AGGTAB", t = "GXTXAYB" -> 4   ("GTAB")
 
 ## Intuition: Match or Skip on Prefixes
 
-Enumerating all $2^m$ subsequences of `s` and testing each against `t` in $O(n)$ time takes $O(n \cdot 2^m)$ time, which is infeasible for $m \le 10^3$. A greedy left-to-right heuristic that matches each character of `s` to its earliest available occurrence in `t` also fails. Consider `s = "xab"` and `t = "abx"`: greedily matching `s[0] = 'x'` to `t[2] = 'x'` exhausts `t` and yields length 1 (`"x"`), whereas skipping `'x'` yields `"ab"` of length 2. Because skipping a character can unlock longer downstream alignments, all prefix pairs must be evaluated systematically.
+Consider aligning `s = "abcde"` and `t = "ace"` from their trailing characters. Because both strings end in `'e'`, matching that shared character locks in `1` element of the subsequence and reduces the remaining problem to `"abcd"` and `"ac"`. Next, `'d'` and `'c'` disagree, so they cannot both sit at the end of a common subsequence: at least one must be skipped, comparing the better alignment of `"abc"` against `"ac"` (which matches `'c'` and then `'a'` for length `2`) versus `"abcd"` against `"a"` (length `1`). Combining the locked-in `'e'` with `"ac"` yields `"ace"` of length `3`.
 
-Define the dynamic programming state over pairs of prefixes:
+Enumerating all $2^m$ subsequences of `s` (of length $m$) and testing each against `t` (of length $n$) in $O(n)$ time takes $O(n \cdot 2^m)$ time, which is infeasible for $m \le 10^3$. A greedy left-to-right heuristic that matches each character of `s` to its earliest available occurrence in `t` also fails. Consider `s = "xab"` and `t = "abx"`: greedily matching `s[0] = 'x'` to `t[2] = 'x'` exhausts `t` and yields length 1 (`"x"`), whereas skipping `'x'` yields `"ab"` of length 2. Because skipping a character can unlock longer downstream alignments, all prefix pairs must be evaluated systematically.
+
+Let $i \in \{0, \dots, m\}$ denote the length of the prefix $s[0..i)$ (the first $i$ characters of `s`), let $j \in \{0, \dots, n\}$ denote the length of the prefix $t[0..j)$ (the first $j$ characters of `t`), and define the dynamic programming state $dp[i][j]$ over pairs of prefixes:
 
 $$
 dp[i][j] = \text{length of the LCS of } s[0..i) \text{ and } t[0..j)
 $$
+
+Each table cell `(i, j)` caches the best alignment achievable using the first `i` characters of `s` and the first `j` characters of `t`, so larger prefix pairs build directly on previously solved smaller prefixes.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -39,7 +43,7 @@ The prefix LCS state satisfies optimal substructure with two mutually exclusive 
 
 </div>
 
-The recurrence partitions cleanly on whether the final characters of the two prefixes match:
+For any positive prefix lengths $i \ge 1$ and $j \ge 1$, the recurrence partitions cleanly on whether the final characters `s[i - 1]` and `t[j - 1]` of the two prefixes match:
 
 - **When `s[i - 1] == t[j - 1]`:** The shared character can be appended to any longest common subsequence of $s[0..i-1)$ and $t[0..j-1)$. By an exchange argument, matching equal endpoints is never inferior to skipping either character:
 
@@ -47,11 +51,15 @@ $$
 dp[i][j] = dp[i-1][j-1] + 1
 $$
 
+In the table, the algorithm reads the diagonal predecessor cell `(i - 1, j - 1)` and adds `1`, advancing both string prefixes past the matched character.
+
 - **When `s[i - 1] != t[j - 1]`:** The two endpoints cannot both belong to the same common subsequence, so the optimal subsequence must omit at least one of them:
 
 $$
 dp[i][j] = \max(dp[i-1][j], \; dp[i][j-1])
 $$
+
+In the table, the algorithm copies the larger value from the cell directly above `(i - 1, j)` (skipping `s[i - 1]`) or the cell directly to the left `(i, j - 1)` (skipping `t[j - 1]`), carrying the best length forward without resetting.
 
 **Answer and base cases.** The final result is $dp[m][n]$. The base cases are $dp[0][*] = dp[*][0] = 0$, since an empty prefix shares only the empty subsequence with any string.
 
@@ -114,6 +122,7 @@ public class LongestCommonSubsequence {
     public int longestCommonSubsequence(String s, String t) {
         int m = s.length(), n = t.length();
         int[][] dp = new int[m + 1][n + 1];
+
         for (int i = 1; i <= m; i++) {
             for (int j = 1; j <= n; j++) {
                 if (s.charAt(i - 1) == t.charAt(j - 1)) {
@@ -123,6 +132,7 @@ public class LongestCommonSubsequence {
                 }
             }
         }
+
         return dp[m][n];
     }
 }
@@ -143,12 +153,14 @@ public:
     int longestCommonSubsequence(const std::string& s, const std::string& t) {
         int m = (int)s.size(), n = (int)t.size();
         std::vector<std::vector<int>> dp(m + 1, std::vector<int>(n + 1, 0));
+
         for (int i = 1; i <= m; i++) {
             for (int j = 1; j <= n; j++) {
                 if (s[i - 1] == t[j - 1]) dp[i][j] = dp[i - 1][j - 1] + 1;
                 else dp[i][j] = std::max(dp[i - 1][j], dp[i][j - 1]);
             }
         }
+
         return dp[m][n];
     }
 };
@@ -163,12 +175,14 @@ def longest_common_subsequence(s: str, t: str) -> int:
     """
     m, n = len(s), len(t)
     dp = [[0] * (n + 1) for _ in range(m + 1)]
+
     for i in range(1, m + 1):
         for j in range(1, n + 1):
             if s[i - 1] == t[j - 1]:
                 dp[i][j] = dp[i - 1][j - 1] + 1
             else:
                 dp[i][j] = max(dp[i - 1][j], dp[i][j - 1])
+
     return dp[m][n]
 ```
 
@@ -181,6 +195,7 @@ impl Solution {
         let (bs, bt) = (s.as_bytes(), t.as_bytes());
         let (m, n) = (bs.len(), bt.len());
         let mut dp = vec![vec![0i32; n + 1]; m + 1];
+
         for i in 1..=m {
             for j in 1..=n {
                 dp[i][j] = if bs[i - 1] == bt[j - 1] {
@@ -224,11 +239,13 @@ The final answer is `dp[6][7] = 4`. To reconstruct the subsequence itself, backt
 
 ## Complexity
 
-**Time.** Each of the $m \cdot n$ table entries is computed in constant time:
+**Time.** Let $m = |s|$ and $n = |t|$ be the lengths of the two input strings. Each of the $m \cdot n$ table entries is computed in constant time:
 
 $$
 T(m, n) = O(mn)
 $$
+
+The nested loops visit every non-base cell `(i, j)` once, executing one character comparison and at most two table lookups per cell.
 
 **Space.** The full table requires $\Theta(mn)$ space. Because each row depends only on the immediately preceding row (`dp[i - 1][j - 1]`, `dp[i - 1][j]`, and `dp[i][j - 1]`), maintaining two rolling rows reduces auxiliary space to $O(\min(m, n))$ when only the length is needed.
 

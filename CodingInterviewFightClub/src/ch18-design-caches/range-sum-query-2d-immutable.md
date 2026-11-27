@@ -23,12 +23,14 @@ Given an immutable 2D integer matrix, design a data structure supporting `sumReg
 
 ## Intuition: Padded 2D Prefix Sums and Inclusion-Exclusion
 
-Summing all cells in `[r1..r2] × [c1..c2]` directly on every `sumRegion` call costs $O(mn)$ time per query, which degrades to $O(qmn)$ over $q$ queries. Even storing 1D row-wise prefix sums still requires $O(m)$ time per query to sum across `r2 - r1 + 1` rows.
+Consider the $2 \times 2$ matrix `[[3, 0], [5, 6]]`. Precomputing the sum of every rectangle anchored at the top-left corner `(0, 0)` yields a $3 \times 3$ zero-padded table where `prefix[1][1] = 3`, `prefix[1][2] = 3` (top row), `prefix[2][1] = 8` (left column), and `prefix[2][2] = 14` (full $2 \times 2$ box). To isolate the bottom-right cell `(1, 1)` without re-scanning, start from the full box `14`, subtract the top strip `3` and the left strip `8`, and add back the top-left corner `3` that was subtracted twice: `14 - 3 - 8 + 3 = 6`.
+
+On an $m \times n$ matrix ($m$ rows and $n$ columns) serving $q$ queries, summing all cells in `[r1..r2] × [c1..c2]` directly on every `sumRegion` call costs $O(mn)$ time per query, which degrades to $O(qmn)$ overall. Even storing 1D row-wise prefix sums still requires $O(m)$ time per query to sum across `r2 - r1 + 1` rows.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Precompute a 1-based padded 2D integral table `prefix[i][j]` storing the sum of the rectangle $[0, i) \times [0, j)$. By the principle of inclusion-exclusion, every entry builds in $O(1)$ from three neighbors, and every rectangular query `sumRegion(r1, c1, r2, c2)` evaluates in $O(1)$ via four table lookups: total rectangle minus top strip minus left strip plus double-subtracted top-left corner.
+Precompute a 1-based padded 2D integral table `prefix[i][j]` storing the sum of the rectangle $[0, i) \times [0, j)$ (rows `0..i-1` and columns `0..j-1`). By the principle of inclusion-exclusion, every entry builds in $O(1)$ from three neighbors (`top + left - corner + cell`), and every rectangular query `sumRegion(r1, c1, r2, c2)` evaluates in $O(1)$ via four table lookups: total rectangle `prefix[r2 + 1][c2 + 1]` minus top strip `prefix[r1][c2 + 1]` minus left strip `prefix[r2 + 1][c1]` plus double-subtracted top-left corner `prefix[r1][c1]`.
 
 </div>
 

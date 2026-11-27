@@ -22,7 +22,9 @@ Output: the circular list 1 <-> 2 <-> 3 <-> 4 <-> 5 (head = 1)
 
 ## Intuition: Threading Predecessor and Successor Links During Inorder Traversal
 
-Collecting all BST nodes into an auxiliary array during an inorder pass and then wiring `left`/`right` links between adjacent array entries requires $\Theta(n)$ extra memory beyond the recursion stack. Because every BST node already carries two pointer slots (`left` and `right`), the tree can be rewired into a doubly-linked list directly in place during the inorder traversal itself.
+Trace the example BST `[4, 2, 5, 1, 3]`, whose inorder sequence is `1, 2, 3, 4, 5`. When recursion first reaches `1`, both `first` and `last` lock onto `1`. Next, upon visiting `2`, the traversal wires `1.right = 2` and `2.left = 1` and advances `last` to `2`. Continuing through `3`, `4`, and `5` stitches `1 <-> 2 <-> 3 <-> 4 <-> 5` in place, and one final step links `1.left = 5` and `5.right = 1` to close the circular ring.
+
+For a BST with $n$ nodes, collecting all nodes into an auxiliary array during an inorder pass and then wiring `left`/`right` links between adjacent array entries requires $\Theta(n)$ extra memory beyond the recursion stack. Because every BST node already carries two pointer slots (`left` and `right`), the tree can be rewired into a doubly-linked list directly in place during the inorder traversal itself.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -268,6 +270,7 @@ impl TreeArena {
             self.nodes[f].left = Some(l);
             self.nodes[l].right = Some(f);
         }
+
         first
     }
 
@@ -333,6 +336,7 @@ impl Solution {
             f.borrow_mut().left = Some(l.clone());
             l.borrow_mut().right = Some(f);
         }
+
         first
     }
 }

@@ -22,9 +22,11 @@ Input:  nums = [1,2,3]   -> Output: 6 permutations (the [12.2](permutations.md) 
 
 ## Intuition: Swap Recursion with Per-Frame Duplicate Pruning
 
-Applying the swap template of [12.2](permutations.md) directly to an input with repeated values such as `[1, 1, 1, 1, 2]` generates all $5! = 120$ index permutations even though only $5$ distinct permutations exist. Deduplicating at the leaves with a hash set still pays the full $O(n \cdot n!)$ cost of constructing and hashing every redundant subtree.
+Walk through `nums = [1, 1, 2]` when filling slot `0`. Swapping index `0` (value `1`) into slot `0` leaves `[1, 2]` in the suffix and generates `[1, 1, 2]` and `[1, 2, 1]`. When the loop moves to index `1` (the second `1`), swapping it into slot `0` would leave the exact same remaining multiset `[1, 2]` and regenerate the same two permutations. Recording `1` in a local `seen` set for slot `0` skips index `1` immediately, then admits index `2` (value `2`) to build `[2, 1, 1]`.
 
-The structural invariant that eliminates redundant subtrees at their root is **per-slot value uniqueness**: within a single recursion frame fixing position `index`, placing two distinct indices `i` and `j` (`i, j >= index`) that hold the *same value* `nums[i] == nums[j]` into slot `index` leaves the exact same multiset of remaining elements for indices `index + 1..n - 1`. Therefore, both choices produce isomorphic subtrees. Maintaining a local `seen` set per recursion frame ensures that each distinct value occupies slot `index` at most once.
+Applying the swap template of [12.2](permutations.md) directly to an $n$-element input with repeated values such as `[1, 1, 1, 1, 2]` generates all $5! = 120$ index permutations even though only $5$ distinct permutations exist. Deduplicating at the leaves with a hash set still pays the full $O(n \cdot n!)$ cost of constructing and hashing every redundant subtree.
+
+The structural invariant that eliminates redundant subtrees at their root is **per-slot value uniqueness**: within a single recursion frame fixing slot `index` ($0 \le \text{index} < n$), choosing any two candidate indices `i` and `j` ($\text{index} \le i, j < n$) that hold the same value `nums[i] == nums[j]` leaves the exact same multiset of remaining elements for indices `index + 1..n - 1`. Consequently, both swaps root isomorphic subtrees. In the algorithm, creating a fresh `seen` set inside each call frame and executing `if (nums[i] in seen) continue` guarantees that each distinct value is swapped into slot `index` at most once.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -123,12 +125,14 @@ public class PermutationsII {
     private void backtrack(int[] nums, int index) {
         if (index == nums.length) {
             List<Integer> perm = new ArrayList<>();
+
             for (int v : nums) perm.add(v);
             result.add(perm);
             return;
         }
 
         Set<Integer> seen = new HashSet<>();          // values already placed at this slot
+
         for (int i = index; i < nums.length; i++) {
             if (seen.contains(nums[i])) continue;     // duplicate subtree
             seen.add(nums[i]);
@@ -159,6 +163,7 @@ class PermutationsII {
         }
 
         std::set<int> seen;                              // values already placed at this slot
+
         for (int i = index; i < (int)nums.size(); i++) {
             if (seen.count(nums[i])) continue;           // duplicate subtree
             seen.insert(nums[i]);
@@ -195,6 +200,7 @@ def permute_unique(nums: list[int]) -> list[list[int]]:
             return
 
         seen = set()                            # values already placed at this slot
+
         for i in range(index, len(nums)):
             if nums[i] in seen:
                 continue                        # duplicate subtree
@@ -224,6 +230,7 @@ impl Solution {
             }
 
             let mut seen: HashSet<i32> = HashSet::new();   // values already placed at this slot
+
             for i in index..nums.len() {
                 if !seen.insert(nums[i]) { continue; }     // duplicate subtree
 
@@ -262,17 +269,23 @@ The per-frame `seen` set prevents two duplicate subtrees in this execution: at `
 
 ## Complexity
 
-**Time.** Generating each unique permutation requires $O(n)$ work to copy the array at the leaf and perform swap checks:
+Let $n$ denote the number of elements in `nums`.
+
+**Time.** Generating each unique permutation requires $O(n)$ work to copy `nums` at the leaf and perform swap checks:
 
 $$
 T(n) = O(n! \cdot n) \text{ over distinct permutations}
 $$
 
-**Space.** Excluding the output list, the recursion stack and per-frame `seen` sets along a single root-to-leaf path require $O(n^2)$ total set entries in the worst case, or $O(n)$ recursion depth:
+In the worst case (all $n$ elements distinct), the tree reaches $n!$ leaves and copies a length-$n$ list at each leaf; repeated values reduce the visited tree to the multinomial count of unique permutations.
+
+**Space.** Excluding the output list, the recursion stack depth is $O(n)$ (with up to $O(n^2)$ total entries across active per-frame `seen` sets along one root-to-leaf path):
 
 $$
 S(n) = O(n)
 $$
+
+The recursion depth tracks one frame per array slot from `index = 0` to `n`.
 
 ## Variants and Follow-Ups
 

@@ -22,14 +22,16 @@ Output: [[2,10],[3,15],[7,12],[12,0],[15,10],[20,8],[24,0]]
 
 ## Intuition: Event-Driven Sweep Line Over Active Heights
 
-Evaluating the maximum building height at every integer $x$-coordinate is infeasible because coordinates span the entire 32-bit integer range. Grouping buildings by distinct height and merging horizontal intervals per height also degrades to $O(n^2 \log n)$ when all $n$ buildings have distinct elevations.
+Trace a vertical scan line moving left to right across the first overlapping cluster of buildings `[[2,9,10], [3,7,15], [5,12,12]]` (each formatted as `[left, right, height]`). At `x = 2`, height `10` starts and raises the silhouette from ground `0` to `10`, emitting `[2, 10]`. At `x = 3`, height `15` starts and raises the peak to `15`, emitting `[3, 15]`. At `x = 5`, height `12` starts, yet `15` still towers above it, so the silhouette stays flat. At `x = 7`, height `15` ends, exposing `12` as the new maximum and emitting `[7, 12]`. At `x = 9`, height `10` ends underneath `12` (no change), and at `x = 12`, height `12` ends and returns the silhouette to ground `0`, emitting `[12, 0]`.
+
+Let $n$ be the number of buildings. Evaluating the maximum building height at every integer $x$-coordinate is infeasible because coordinates span the entire 32-bit integer range. Grouping buildings by distinct height and merging horizontal intervals per height also degrades to $O(n^2 \log n)$ when all $n$ buildings have distinct elevations.
 
 The outer silhouette can change elevation only at the left edge `l` or right edge `r` of some building `[l, r, h]`. Converting each building into two **critical events** (a start event `(l, -h)` and an end event `(r, +h)`) reduces the continuous coordinate axis to $2n$ discrete transitions. Sweeping a vertical scan line from left to right across the sorted events while maintaining all currently active heights in a **max-multiset** (`TreeMap` with reverse order, C++ `std::multiset`, or a max-heap with lazy deletion) computes the skyline in $O(n \log n)$ time:
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Signed-height tie-breaking invariant:** Encoding building starts as `(l, -h)` and ends as `(r, +h)` under ascending lexicographical sort resolves all three same-$x$ tie-breaking hazards automatically: (1) starts (`-h`) precede ends (`+h`), preventing false ground dips when adjacent buildings abut; (2) taller starts (`-15 < -10`) precede shorter starts, suppressing redundant intermediate step-ups; and (3) shorter ends (`+10 < +15`) precede taller ends, suppressing premature drops while a taller building terminates at the same coordinate.
+**Signed-height tie-breaking invariant:** Encoding building starts as `(l, -h)` and ends as `(r, +h)` under ascending lexicographical sort resolves all three same-$x$ tie-breaking hazards automatically: (1) starts (`-h`) precede ends (`+h`), preventing false ground dips when adjacent buildings abut; (2) taller starts (`-15 < -10`) precede shorter starts, suppressing redundant intermediate step-ups; and (3) shorter ends (`+10 < +15`) precede taller ends, suppressing premature drops while a taller building terminates at the same coordinate. Physically, this single sort order guarantees that reading `heightMap.firstKey()` after each event emits a key point `[x, currentHeight]` if and only if the true silhouette elevation changes.
 
 </div>
 
@@ -123,6 +125,7 @@ public class TheSkylineProblem {
      */
     public List<List<Integer>> getSkyline(int[][] buildings) {
         List<int[]> points = new ArrayList<>();
+
         for (int[] b : buildings) {
             points.add(new int[]{b[0], -b[2]});             // start = negative
             points.add(new int[]{b[1], b[2]});              // end = positive
@@ -144,6 +147,7 @@ public class TheSkylineProblem {
                 counts.merge(-h, 1, Integer::sum);
             } else {                                        // end: lazy-delete one occurrence
                 counts.merge(h, -1, Integer::sum);
+
                 while (!maxHeap.isEmpty() && counts.getOrDefault(maxHeap.peek(), 0) == 0) {
                     maxHeap.poll();
                 }
@@ -155,6 +159,7 @@ public class TheSkylineProblem {
                 prev = current;
             }
         }
+
         return result;
     }
 }
@@ -173,6 +178,7 @@ public:
      */
     std::vector<std::vector<int>> getSkyline(std::vector<std::vector<int>>& buildings) {
         std::vector<std::pair<int, int>> points;
+
         for (auto& b : buildings) {
             points.push_back({b[0], -b[2]});                // start = negative
             points.push_back({b[1], b[2]});                 // end = positive
@@ -193,6 +199,7 @@ public:
                 prev = current;
             }
         }
+
         return result;
     }
 };
@@ -208,6 +215,7 @@ def get_skyline(buildings: list[list[int]]) -> list[list[int]]:
     @return:          skyline key points [[x, height], ...]
     """
     points = []
+
     for l, r, h in buildings:
         points.append((l, -h))     # start = negative
         points.append((r, h))      # end = positive
@@ -225,6 +233,7 @@ def get_skyline(buildings: list[list[int]]) -> list[list[int]]:
             counts[-h] += 1
         else:                      # end: lazy-delete one occurrence
             counts[h] -= 1
+
             while max_heap and counts[-max_heap[0]] == 0:
                 heapq.heappop(max_heap)
 
@@ -232,6 +241,7 @@ def get_skyline(buildings: list[list[int]]) -> list[list[int]]:
         if current != prev:        # the outline changed
             result.append([x, current])
             prev = current
+
     return result
 ```
 
@@ -243,6 +253,7 @@ impl Solution {
     /// @return          skyline key points [[x, height], ...]
     pub fn get_skyline(buildings: Vec<Vec<i32>>) -> Vec<Vec<i32>> {
         let mut points: Vec<(i32, i32)> = Vec::new();
+
         for b in &buildings {
             points.push((b[0], -b[2]));     // start = negative
             points.push((b[1], b[2]));      // end = positive
@@ -269,6 +280,7 @@ impl Solution {
                 prev = current;
             }
         }
+
         result
     }
 }
@@ -340,17 +352,23 @@ The guard `currentMax != prev` suppresses redundant points along flat segments: 
 
 ## Complexity
 
+Let $n$ be the number of input buildings.
+
 **Time.** Sorting the $2n$ critical events requires $O(n \log n)$ time, and each event performs one $O(\log n)$ insertion or deletion on the balanced tree (or amortized $O(\log n)$ lazy-deletion heap update):
 
 $$
 T(n) = O(n \log n)
 $$
 
+In the algorithm, sorting the $2n$ edge pairs `(x, signedH)` dominates upfront work, and the single sweep loop executes one $O(\log n)$ multiset update and one $O(1)$ maximum query per event.
+
 **Space.** Both the event list and the active-height structure store at most $O(n)$ entries:
 
 $$
 S(n) = O(n)
 $$
+
+The `points` list holds exactly $2n$ events and `heightMap` holds at most $n + 1$ active height entries (including the ground sentinel `0`).
 
 ## Variants and Follow-Ups
 

@@ -22,7 +22,9 @@ Output: true
 
 ## Intuition: Corner Elimination via Staircase Search
 
-In contrast to [1.15](search-a-2d-matrix.md), the first element of row $r + 1$ can be smaller than the last element of row $r$. Flattening the matrix in row-major order therefore destroys monotonicity, so a single one-dimensional binary search over `[0, mn - 1]` is invalid. Running binary search independently on each row costs $O(m \log n)$ time and ignores the vertical ordering across columns.
+Start at the bottom-left corner `(4, 0)` of the $5 \times 5$ example matrix while searching for `target = 5`. That cell holds `18`. Because row `4` increases to the right (`18, 21, 23, 26, 30`), every value in row `4` exceeds `5`, so stepping up (`row--`) eliminates all five entries of row `4` at once. The same check eliminates row `3` (`10 > 5`). At `(2, 0)`, the entry is `3 < 5`; because column `0` increases downward (`1, 2, 3`), every remaining value above `3` is even smaller than `5`, so stepping right (`col++`) eliminates the rest of column `0` at once. From `(2, 1) = 6 > 5`, one final step up hits `(1, 1) = 5`.
+
+In contrast to [1.15](search-a-2d-matrix.md), the first element of row $r + 1$ can be smaller than the last element of row $r$ (for example, `2 < 15`). Flattening the matrix in row-major order therefore destroys monotonicity, so a single one-dimensional binary search over `[0, mn - 1]` is invalid. Running binary search independently on each of the $m$ rows costs $O(m \log n)$ time and ignores the vertical ordering across the $n$ columns.
 
 The key geometric observation is that two corners of any remaining rectangular submatrix act as **saddle points** (the bottom-left corner and the top-right corner). At the bottom-left cell `(row, col)`, the entry is simultaneously the *minimum* of its remaining row (everything to its right is larger) and the *maximum* of its remaining column (everything above it is smaller):
 
@@ -109,6 +111,7 @@ public class SearchA2DMatrixII {
             else if (matrix[row][col] > target) row--;
             else col++;
         }
+
         return false;
     }
 }
@@ -132,6 +135,7 @@ public:
             else if (matrix[row][col] > target) row--;
             else col++;
         }
+
         return false;
     }
 };
@@ -177,6 +181,7 @@ impl Solution {
                 Ordering::Less => col += 1,
             }
         }
+
         false
     }
 }

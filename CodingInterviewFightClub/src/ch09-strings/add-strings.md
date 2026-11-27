@@ -22,15 +22,17 @@ Input:  num1 = "456", num2 = "77"   -> Output: "533"
 
 ## Intuition: Right-to-Left Carry Loop on Strings
 
-The direct baseline parses `num1` and `num2` into fixed-width integers, adds them, and converts the sum back to a string. That baseline fails because a signed 64-bit integer holds at most 19 decimal digits ($2^{63} - 1 \approx 9.22 \times 10^{18}$), whereas the inputs can reach $10^4$ digits. A second naive approach performs column-by-column addition but prepends each output digit at index `0` of a mutable string; shifting all previously emitted digits on every iteration incurs $\sum_{k=1}^{L} k = \Theta(L^2)$ character copies for $L = \max(|num1|, |num2|)$.
+Adding `num1 = "456"` and `num2 = "77"` mirrors paper-and-pencil addition starting from the rightmost digits. In the ones column, `6 + 7 = 13`, which writes `'3'` and carries `1` left. In the tens column, `5 + 7 + 1 = 13` again writes `'3'` and carries `1` left. In the hundreds column, `"77"` has run out of digits, so the algorithm treats its missing digit as `0` and computes `4 + 0 + 1 = 5`, writing `'5'` with carry `0`. Reversing the collected digits `"335"` yields the final sum `"533"`.
 
-Base-10 positional arithmetic yields a carry invariant that eliminates both bottlenecks. At column $k$ from the right, the two digits $d_1, d_2 \in \{0, \dots, 9\}$ and incoming carry $c_k \in \{0, 1\}$ satisfy:
+Two common baselines fail under the input constraints. Parsing `num1` and `num2` into fixed-width integers overflows because a signed 64-bit integer holds at most 19 decimal digits ($2^{63} - 1 \approx 9.22 \times 10^{18}$), whereas the inputs can reach $10^4$ digits. A second baseline adds column by column but prepends each output digit at index `0` of a mutable string; letting $L = \max(|num1|, |num2|)$ be the longer input length, shifting all previously emitted digits on every iteration incurs $\sum_{k=1}^{L} k = \Theta(L^2)$ character copies.
+
+Base-10 positional arithmetic yields a carry invariant that eliminates both bottlenecks. At column $k$ from the right, let $d_1, d_2 \in \{0, \dots, 9\}$ be the digits of `num1` and `num2` (using $0$ once a string is exhausted), let $c_k \in \{0, 1\}$ be the incoming carry (with $c_0 = 0$), let $r_k \in \{0, \dots, 9\}$ be the emitted result digit, and let $c_{k+1} \in \{0, 1\}$ be the outgoing carry forwarded to column $k + 1$. These quantities satisfy:
 
 $$
 d_1 + d_2 + c_k = 10 c_{k+1} + r_k, \qquad 0 \le d_1 + d_2 + c_k \le 19
 $$
 
-Hence the emitted digit is $r_k = \text{sum} \bmod 10 \in \{0, \dots, 9\}$ and the outgoing carry $c_{k+1} = \lfloor \text{sum} / 10 \rfloor$ remains strictly in $\{0, 1\}$. The algorithm mirrors the linked-list carry loop in [Add Two Numbers](../ch04-linked-lists/add-two-numbers.md): traverse right to left, extract each digit with `char - '0'`, compute `sum % 10` and `sum / 10`, and accumulate the digits in a `StringBuilder` before reversing once at the end:
+In each loop iteration, the algorithm computes `sum = d_1 + d_2 + c_k`, appends the emitted digit $r_k = \text{sum} \bmod 10$ to a `StringBuilder`, updates the carry to $c_{k+1} = \lfloor \text{sum} / 10 \rfloor$ (which stays strictly in $\{0, 1\}$ because $\text{sum} \le 19$), and steps pointers `i` and `j` one position leftward. This mirrors the linked-list carry loop in [Add Two Numbers](../ch04-linked-lists/add-two-numbers.md):
 
 ```kotlin
 var (i, j) = num1.length - 1 to num2.length - 1
@@ -49,7 +51,7 @@ return sb.reverse().toString()
 
 **Why `char - '0'`?** Because ASCII decimal digits occupy contiguous code points (`'0'` is 48 through `'9'` at 57), subtracting `'0'` converts a character to its numeric value in constant time (`'5' - '0' = 5`). Guarding each access with `i >= 0` or `j >= 0` substitutes `0` when the shorter string is exhausted.
 
-**Why append in reverse order and call `reverse()` once?** Digits are produced least-significant first, whereas decimal notation orders digits most-significant first. Appending to the end of a dynamic buffer is $O(1)$ amortized per digit, and a single final reversal restores the required order in $O(\max(n, m))$ total time.
+**Why append in reverse order and call `reverse()` once?** Digits are produced least-significant first, whereas decimal notation orders digits most-significant first. Appending to the end of a dynamic buffer is $O(1)$ amortized per digit, and a single final reversal restores the required order in $O(\max(|num1|, |num2|))$ total time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -124,6 +126,7 @@ public class AddStrings {
             carry = sum / 10;
             sb.append(sum % 10);
         }
+
         return sb.reverse().toString();
     }
 }
@@ -224,13 +227,15 @@ The index guard `j >= 0` supplies `0` for the missing hundreds digit of `"77"`, 
 
 ## Complexity
 
-**Time.** One pass over the longer string:
+Let $n = \max(|num1|, |num2|)$ be the length of the longer input string.
+
+**Time.** The carry loop executes at most $n + 1$ iterations of $O(1)$ work each, followed by one linear reversal of the output buffer:
 
 $$
 T(n) = O(\max(|num1|, |num2|))
 $$
 
-**Space.** The output string buffer:
+**Space.** The output string buffer stores at most $n + 1$ characters:
 
 $$
 S = O(\max(|num1|, |num2|))

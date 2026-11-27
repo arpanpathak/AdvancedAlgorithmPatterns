@@ -20,9 +20,11 @@ Input:  points = [[1,1],[3,2],[5,3],[4,1],[2,3],[1,4]]  -> Output: 4
 
 ## Intuition: Fixing an Anchor Point and Grouping by Slope
 
-Testing every pair of points $(i, j)$ to define a candidate line and scanning all remaining points $k$ with the cross-product collinearity equation $(y_j - y_i)(x_k - x_i) = (y_k - y_i)(x_j - x_i)$ requires $\Theta(n^3)$ time. Attempting to collapse this to a single global hash map of slopes across all pairs fails structurally: two distinct parallel lines share an identical slope while containing disjoint sets of points, so slope alone does not identify a unique line.
+Consider `points = [[1,1], [3,2], [5,3], [4,1], [2,3], [1,4]]`. Stand at the anchor point `(1, 1)` and measure the direction to each later point: the displacement to `(3, 2)` is `(2, 1)` (slope `1/2 = 0.5`), and the displacement to `(5, 3)` is `(4, 2)` (also slope `2/4 = 0.5`). Because both rays originate at the same anchor `(1, 1)` and point along the same slope, `(1, 1)`, `(3, 2)`, and `(5, 3)` must lie on a single straight line.
 
-In the Euclidean plane, a straight line is uniquely determined by an anchor point $P_i = (x_i, y_i)$ together with a direction (slope) $m$. Fixing $P_i$ pins the intercept, establishing an equivalence invariant: any two points $P_j, P_k$ ($j, k > i$) are collinear with $P_i$ if and only if the vectors $P_j - P_i$ and $P_k - P_i$ have identical slopes. Because every maximal collinear subset is discovered in full when its lowest-indexed member acts as anchor $P_i$, the inner scan needs only examine $j > i$, tallying slopes in a fresh per-anchor map and adding `samePoints` to account for the anchor and any coincident duplicates.
+Testing every pair of points $(P_i, P_j)$ with coordinates $(x_i, y_i)$ and $(x_j, y_j)$ to define a candidate line and scanning every third point $P_k = (x_k, y_k)$ with the cross-product collinearity equation $(y_j - y_i)(x_k - x_i) = (y_k - y_i)(x_j - x_i)$ requires $\Theta(n^3)$ time. Attempting to collapse this to a single global hash map of slopes across all pairs fails structurally: two distinct parallel lines share an identical slope while containing disjoint sets of points, so slope alone does not identify a unique line.
+
+In the Euclidean plane, a straight line is uniquely determined by an anchor point $P_i = (x_i, y_i)$ together with a direction (slope) $m$. Fixing $P_i$ pins the line intercept, establishing an equivalence invariant: any two later points $P_j = (x_j, y_j)$ and $P_k = (x_k, y_k)$ ($j, k > i$) are collinear with $P_i$ if and only if the displacement vectors $P_j - P_i$ and $P_k - P_i$ have identical slopes. In the algorithm, this invariant means that each outer iteration allocates a fresh hash map `slopeMap` for anchor $P_i$, buckets every later point $P_j$ ($j > i$) by its slope from $P_i$, and adds `samePoints` (the anchor plus any coincident duplicates) to the largest bucket count. Because every maximal collinear subset is discovered in full when its lowest-indexed member acts as anchor $P_i$, the inner scan never needs to look backward at indices $j < i$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -136,6 +138,7 @@ public class MaxPointsOnALine {
         if (points.length <= 2) return points.length;
 
         int best = 1;
+
         for (int i = 0; i < points.length; i++) {
             int same = 1;
             Map<Double, Integer> slopes = new HashMap<>();
@@ -155,6 +158,7 @@ public class MaxPointsOnALine {
                 best = Math.max(best, slopes.get(slope) + same);
             }
         }
+
         return best;
     }
 }
@@ -175,6 +179,7 @@ public:
         if (points.size() <= 2) return (int)points.size();
 
         int best = 1;
+
         for (int i = 0; i < (int)points.size(); i++) {
             int same = 1;
             std::unordered_map<double, int> slopes;
@@ -194,6 +199,7 @@ public:
                 best = std::max(best, slopes[slope] + same);
             }
         }
+
         return best;
     }
 };
@@ -209,6 +215,7 @@ def max_points(points: list[list[int]]) -> int:
         return len(points)
 
     best = 1
+
     for i, (x1, y1) in enumerate(points):
         same = 1
         slopes = {}
@@ -244,6 +251,7 @@ impl Solution {
         if points.len() <= 2 { return points.len() as i32; }
 
         let mut best = 1;
+
         for i in 0..points.len() {
             let mut same = 1;
             let mut slopes: HashMap<i64, i32> = HashMap::new();
@@ -260,6 +268,7 @@ impl Solution {
                 best = best.max(slopes[&key] + same);
             }
         }
+
         best
     }
 }

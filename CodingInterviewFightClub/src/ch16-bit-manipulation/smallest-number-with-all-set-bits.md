@@ -23,19 +23,21 @@ Input:  n = 7   (111)  -> Output: 7   (already all set)
 
 ## Intuition: Locating the Most Significant Bit and Filling Lower Positions
 
+Consider `n = 5` (`101_2`) and `n = 10` (`1010_2`). Any all-ones number shorter than 3 bits is at most `11_2` (`3 < 5`), whereas filling all 3 bit positions with `1` yields `111_2` (`7 = 8 - 1 = (1 << 3) - 1`). Likewise, `10` (`1010_2`) spans 4 bits, so the smallest all-ones number at or above it fills all 4 bit positions to produce `1111_2` (`15 = 16 - 1 = (1 << 4) - 1`). The answer depends solely on the bit-length of `n`, not on which interior bits are zero.
+
 ### Why the Baseline Fails
 
 Incrementing `n` by 1 until `(n & (n + 1)) == 0` tests every intermediate integer between `n` and the next Mersenne number $2^k - 1$. When $n = 2^{k-1}$ (for example, $n = 2^{29}$), the baseline performs $2^{29} - 1$ iterations, running in $O(n)$ time instead of logarithmic time.
 
 ### The Mathematical Invariant
 
-Integers whose binary representations consist exclusively of set bits form the strict sequence $2^k - 1$ ($1, 3, 7, 15, 31, \dots$). Any positive integer $n$ with binary bit-length $k = \lfloor \log_2 n \rfloor + 1$ lies in the half-open interval:
+Integers whose binary representations consist exclusively of set bits form the strict sequence $2^k - 1$ ($1, 3, 7, 15, 31, \dots$), where $k \ge 1$ is the number of bits. For any positive integer $n$, let $k = \lfloor \log_2 n \rfloor + 1$ denote its binary bit-length. Then $n$ is bracketed by two consecutive powers of two:
 
 $$
 2^{k-1} - 1 \;<\; 2^{k-1} \;\le\; n \;\le\; 2^k - 1
 $$
 
-Because $2^{k-1} - 1 < n$ and $n \le 2^k - 1$, the smallest all-ones integer at or above $n$ is uniquely determined by $k$ alone and equals $2^k - 1$, independent of which internal bits of $n$ are 0 or 1.
+Because $2^{k-1} - 1 < n \le 2^k - 1$, the smallest all-ones integer at or above $n$ equals $2^k - 1$. In the algorithm, the loop `while (1 shl msb <= n) msb++` advances `msb` until $2^{\text{msb}}$ first exceeds $n$ (setting `msb = k`), and `(1 shl msb) - 1` directly constructs $2^k - 1$ in one subtraction.
 
 ```
 var msb = 0
@@ -108,6 +110,7 @@ public class SmallestNumberWithAllSetBits {
         if (n <= 1) return 1;
 
         int msb = 0;
+
         while ((1 << msb) <= n) msb++;        // position above n's top bit
 
         return (1 << msb) - 1;                // all bits set up to that position
@@ -126,6 +129,7 @@ public:
         if (n <= 1) return 1;
 
         int msb = 0;
+
         while ((1 << msb) <= n) msb++;        // position above n's top bit
 
         return (1 << msb) - 1;                // all bits set up to that position
@@ -143,8 +147,10 @@ def smallest_number(n: int) -> int:
         return 1
 
     msb = 0
+
     while (1 << msb) <= n:
         msb += 1                        # position above n's top bit
+
     return (1 << msb) - 1               # all bits set up to that position
 ```
 
@@ -158,6 +164,7 @@ impl Solution {
         }
 
         let mut msb = 0u32;
+
         while (1i64 << msb) <= n as i64 {
             msb += 1;                   // position above n's top bit
         }

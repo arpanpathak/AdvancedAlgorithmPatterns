@@ -23,13 +23,15 @@ Input:  head = [1,1,1], insertVal = 0   -> Output: [1,0,1,1] (circularly equival
 
 ## Intuition: Three Insertion Regimes
 
-Unlike a linear sorted linked list, a circular sorted list has no `null` terminator and the given entry point `head` may reference any node on the ring rather than the minimum element. A baseline that first searches for the minimum node and then performs a second pass to locate the insertion slot works in $O(n)$ time, but it requires two traversals and still needs dedicated handling when all values are equal.
+Consider the sorted circular ring `3 -> 4 -> 1 -> 3`. Walking around the loop visits two ascending edges, `(3, 4)` and `(1, 3)`, and exactly one descending drop, `(4, 1)`, where the ring wraps from its maximum `4` back to its minimum `1`. Inserting `2` belongs on the ascending edge `(1, 3)` because `1 <= 2 <= 3`; inserting a new extreme such as `5` (above `4`) or `0` (below `1`) belongs across the unique wrap-around drop `(4, 1)`; and on a uniform ring such as `1 -> 1 -> 1`, no edge strictly increases or drops, so inserting immediately after `head` preserves sorted order.
 
-Inspecting each directed edge `(current, current.next)` during a single lap around the ring partitions all valid insertions into three mutually exhaustive regimes:
+Unlike a linear sorted linked list, a circular sorted list has no `null` terminator and the given entry point `head` may reference any node on the ring rather than the minimum element. A baseline that first searches for the minimum node and then performs a second pass to locate the insertion slot works in $O(n)$ time (where $n$ is the ring size), but it requires two traversals and still needs dedicated handling when all values are equal.
 
-1. **Interior sorted interval:** `current.val <= insertVal && insertVal <= current.next.val`. The new value lies monotonically between two adjacent nodes.
-2. **Wrap-around boundary (cliff edge):** `current.val > current.next.val`. In any non-uniform sorted circular list, the drop from the global maximum to the global minimum occurs at exactly one edge. Any value satisfying `insertVal >= current.val` (new global maximum) or `insertVal <= current.next.val` (new global minimum) belongs across this unique edge.
-3. **Uniform-value ring:** If a complete lap returns `current` to `head` without triggering Regime 1 or Regime 2, every node on the ring holds the same value (including single-node rings). Inserting immediately after `head` preserves the circular sorted invariant.
+Inspecting each directed edge `(current, current.next)` during a single lap around the ring partitions every valid insertion into three mutually exhaustive regimes:
+
+1. **Interior sorted interval:** `current.val <= insertVal && insertVal <= current.next.val`. Physically, `insertVal` lies monotonically between these two adjacent nodes, so splicing `newNode` between `current` and `current.next` preserves sorted order.
+2. **Wrap-around boundary (cliff edge):** `current.val > current.next.val`. In any non-uniform sorted circular list, the drop from the global maximum to the global minimum occurs at exactly one edge. Any value satisfying `insertVal >= current.val` (new global maximum) or `insertVal <= current.next.val` (new global minimum) belongs across this unique edge, where splicing `newNode` updates the ring's extremum without breaking monotonicity.
+3. **Uniform-value ring:** If a complete lap returns `current` to `head` without triggering Regime 1 or Regime 2, every node on the ring holds the same value (including single-node rings). Splicing `newNode` immediately after `head` preserves the circular sorted invariant.
 
 ```kotlin
 var current: Node? = head
@@ -224,6 +226,7 @@ def insert(head: "Optional[Node]", insert_val: int) -> "Optional[Node]":
         return new_node
 
     cur = head
+
     while True:
         if cur.val <= insert_val <= cur.next.val:
             new_node.next = cur.next

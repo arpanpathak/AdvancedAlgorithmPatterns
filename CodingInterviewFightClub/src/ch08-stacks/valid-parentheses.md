@@ -110,6 +110,7 @@ public class ValidParentheses {
                     (c == '}' && top != '{')) return false;          // mismatch
             }
         }
+
         return stack.isEmpty();                                      // any leftover opener?
     }
 }
@@ -139,6 +140,7 @@ public:
                     (c == '}' && top != '{')) return false;          // mismatch
             }
         }
+
         return st.empty();                                           // any leftover opener?
     }
 };
@@ -159,6 +161,7 @@ def is_valid(s: str) -> bool:
                 return False
         else:
             stack.append(ch)                 # opener: remember it
+
     return not stack
 ```
 
@@ -168,6 +171,7 @@ impl Solution {
     /// @return  true iff every opener is matched in correct nesting order
     pub fn is_valid(s: String) -> bool {
         let mut stack = Vec::with_capacity(s.len());
+
         for c in s.chars() {
             match c {
                 '(' | '[' | '{' => stack.push(c),
@@ -177,6 +181,7 @@ impl Solution {
                 _ => return false,
             }
         }
+
         stack.is_empty()
     }
 }

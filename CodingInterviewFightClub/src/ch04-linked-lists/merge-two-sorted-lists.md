@@ -25,15 +25,15 @@ Input:  list1 = [], list2 = [0]          -> Output: [0]
 
 ## Intuition: Selecting the Smaller Head at Each Step
 
-A baseline that copies both lists into an array, sorts or merges the array, and allocates fresh `ListNode` instances runs in $O(n + m)$ time (or $O((n + m) \log(n + m))$ if re-sorted) and wastes $O(n + m)$ heap space. Because both input lists are already sorted in non-decreasing order, the globally smallest unmerged element at any iteration must reside at the head of either `list1` or `list2`.
+Consider merging `list1 = 1 -> 2 -> 4` and `list2 = 1 -> 3 -> 4`. Because both lists are already sorted in non-decreasing order, the smallest remaining value across all unmerged nodes must sit at the front of either `list1` or `list2`: initially `1` vs. `1` (append `list1`'s `1`), then `2` vs. `1` (append `list2`'s `1`), then `2` vs. `3` (append `2`), and so on. Once `list1` runs out after `4`, the remaining suffix `4` of `list2` is already sorted and greater than or equal to every merged node, so attaching it by a single pointer assignment finishes the merge immediately.
 
-Comparing the two current heads, splicing the smaller node onto a running `tail` pointer, and advancing only that list's head implements the compare-and-advance merge pattern introduced in [4.0](pattern-primer.md). Allocating a sentinel (`dummy`) node before the loop ensures `tail` is always non-null, eliminating special-case branches for empty inputs or choosing the initial head.
+Let $n$ and $m$ denote the lengths of `list1` and `list2`. A baseline that copies both lists into an array, sorts or merges the array, and allocates fresh `ListNode` instances runs in $O(n + m)$ time (or $O((n + m) \log(n + m))$ if re-sorted) and wastes $O(n + m)$ heap space. Instead, comparing the two current heads (`a` and `b`), splicing the smaller node onto a running `tail` pointer, and advancing only that list's head implements the compare-and-advance merge pattern introduced in [4.0](pattern-primer.md). Allocating a sentinel (`dummy`) node before the loop ensures `tail` is always non-null, eliminating special-case branches for empty inputs or choosing the initial head.
 
 <figure>
 <img src="../figures/ch04_merge_two_sorted_lists_trace.svg" alt="Merge Two Sorted Lists sentinel-head splicing state progression diagram"/>
 </figure>
 
-**Loop invariant and $O(1)$ suffix attachment.** At the start of every iteration, the chain from `dummy.next` through `tail` is sorted in non-decreasing order, and every node remaining in `a` or `b` has a value greater than or equal to `tail.val`. Once either `a` or `b` reaches `null`, the entire non-empty remainder is already internally sorted and dominates `tail.val`; assigning `tail.next = a ?: b` splices the entire suffix in $O(1)$ time without traversing its nodes.
+**Loop invariant and $O(1)$ suffix attachment.** At the start of every iteration, the chain from `dummy.next` through `tail` is sorted in non-decreasing order, and every node remaining in `a` or `b` satisfies $\text{val} \ge \text{tail.val}$. Physically, each iteration appends the minimum of `a.val` and `b.val` onto `tail.next` and advances that single list pointer by one node. Once either `a` or `b` reaches `null`, assigning `tail.next = a ?: b` splices the entire non-empty remainder in $O(1)$ time without traversing its nodes.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -106,6 +106,7 @@ public class MergeTwoSortedLists {
      */
     public ListNode mergeTwoLists(ListNode list1, ListNode list2) {
         ListNode dummy = new ListNode(0), tail = dummy;
+
         while (list1 != null && list2 != null) {
             if (list1.val <= list2.val) {
                 tail.next = list1;
@@ -139,6 +140,7 @@ public:
     ListNode* mergeTwoLists(ListNode* list1, ListNode* list2) {
         ListNode dummy(0);
         ListNode* tail = &dummy;
+
         while (list1 && list2) {
             if (list1->val <= list2->val) {
                 tail->next = list1;
@@ -163,6 +165,7 @@ def merge_two_lists(list1: ListNode | None, list2: ListNode | None) -> ListNode 
     @return:      head of the merged sorted list
     """
     dummy = tail = ListNode(0)          # sentinel: no head special cases
+
     while list1 and list2:
         if list1.val <= list2.val:
             tail.next = list1           # take from list1
@@ -239,6 +242,7 @@ impl Solution {
         let mut tail = &mut dummy;
 
         let (mut a, mut b) = (list1, list2);
+
         while a.is_some() && b.is_some() {
             if a.as_ref().unwrap().val <= b.as_ref().unwrap().val {
                 tail.next = a;

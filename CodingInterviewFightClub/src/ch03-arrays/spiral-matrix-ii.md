@@ -21,9 +21,11 @@ Input:  n = 3   -> Output: [[1,2,3],[8,9,4],[7,6,5]]
 
 ## Intuition: Shrinking Four-Boundary Spiral Construction
 
-A simulation baseline tracks a current position `(r, c)` and direction vector `(dr, dc)`, turning 90 degrees clockwise whenever the next cell falls outside the grid or has already been written (`matrix[nr][nc] != 0`). While valid, step-by-step collision detection checks bounds and occupancy on every single cell write and couples directional state with grid values.
+Picture filling the $3 \times 3$ grid for $n = 3$ with the integers `1` through `9` by painting one rectangular frame at a time from the outside in. On the outer frame spanning rows `0..2` and columns `0..2`, four straight strokes lay down the perimeter: `1, 2, 3` across the top row, `4, 5` down the right column, `6, 7` backward across the bottom row, and `8` up the left column. Each completed stroke immediately retires its row or column by pulling that wall inward by one cell, shrinking the unwritten interior to the single center cell `(1, 1)`, where the next top stroke writes `9` and finishes `[[1, 2, 3], [8, 9, 4], [7, 6, 5]]`.
 
-Spiral Matrix II is the generative counterpart to [Spiral Matrix](spiral-matrix.md) (see also the [Chapter 3 Pattern Primer](../ch03-arrays/pattern-primer.md)). Instead of probing neighboring cells at every step, the algorithm decomposes the $n \times n$ grid into concentric rectangular frames bounded by four inclusive indices: `top`, `bottom`, `left`, and `right`. At the start of every outer iteration, the submatrix `[top..bottom] x [left..right]` represents the exact set of unwritten cells. Each pass fills the perimeter of that submatrix in four straight sweeps:
+A step-by-step simulation baseline instead tracks a current position `(r, c)` and direction vector `(dr, dc)`, turning 90 degrees clockwise whenever the next cell `(nr, nc)` falls outside the grid or has already been written (`matrix[nr][nc] != 0`). While valid, per-step collision detection checks bounds and occupancy on every cell write and couples directional state with grid values.
+
+Spiral Matrix II is the generative counterpart to [Spiral Matrix](spiral-matrix.md) (see also the [Chapter 3 Pattern Primer](../ch03-arrays/pattern-primer.md)). Instead of probing neighboring cells at every step, the algorithm decomposes the $n \times n$ grid into concentric rectangular frames bounded by four inclusive indices: `top` and `bottom` for rows (initialized to `0` and `n - 1`), and `left` and `right` for columns (initialized to `0` and `n - 1`), while a running counter `num` starts at `1`. At the start of every outer iteration, the submatrix `[top..bottom] x [left..right]` represents the exact set of unwritten cells. Each pass fills the perimeter of that submatrix in four straight sweeps:
 
 1. **Top edge ($\rightarrow$):** write `matrix[top][left..right]`, then increment `top` to retire the completed top row.
 2. **Right edge ($\downarrow$):** write `matrix[top..bottom][right]`, then decrement `right` to retire the completed rightmost column.
@@ -118,13 +120,17 @@ public class SpiralMatrixII {
         while (top <= bottom && left <= right) {
             for (int i = left; i <= right; i++) matrix[top][i] = num++;
             top++;
+
             for (int i = top; i <= bottom; i++) matrix[i][right] = num++;
             right--;
+
             for (int i = right; i >= left; i--) matrix[bottom][i] = num++;
             bottom--;
+
             for (int i = bottom; i >= top; i--) matrix[i][left] = num++;
             left++;
         }
+
         return matrix;
     }
 }
@@ -146,13 +152,17 @@ public:
         while (top <= bottom && left <= right) {
             for (int i = left; i <= right; i++) matrix[top][i] = num++;
             top++;
+
             for (int i = top; i <= bottom; i++) matrix[i][right] = num++;
             right--;
+
             for (int i = right; i >= left; i--) matrix[bottom][i] = num++;
             bottom--;
+
             for (int i = bottom; i >= top; i--) matrix[i][left] = num++;
             left++;
         }
+
         return matrix;
     }
 };
@@ -205,13 +215,17 @@ impl Solution {
         while top <= bottom && left <= right {
             for i in left..=right { matrix[top][i] = num; num += 1; }
             top += 1;
+
             for i in top..=bottom { matrix[i][right] = num; num += 1; }
             right = right.wrapping_sub(1);
+
             for i in (left..=right).rev() { matrix[bottom][i] = num; num += 1; }
             bottom = bottom.wrapping_sub(1);
+
             for i in (top..=bottom).rev() { matrix[i][left] = num; num += 1; }
             left += 1;
         }
+
         matrix
     }
 }

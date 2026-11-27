@@ -22,15 +22,17 @@ Output: [[-2,-1,1,2],[-2,0,0,2],[-1,0,0,1]]
 
 ## Intuition: Generalizing [3.5](three-sum.md) to $k$-Sum
 
-Enumerating all four-element index tuples $(a, b, c, d)$ with $0 \le a < b < c < d < n$ examines $\binom{n}{4} = \Theta(n^4)$ candidates and requires an auxiliary hash set of sorted quadruplets to remove value duplicates. Even at $n = 200$, $\binom{200}{4}$ exceeds $6.4 \times 10^7$ combinations, and the brute-force structure does not generalize cleanly to arbitrary tuple sizes.
+Consider `nums = [1, 0, -1, 0, -2, 2]` with `target = 0`. Sorting the array first produces `[-2, -1, 0, 0, 1, 2]`, which turns the four-number search into a peeling process. Fixing `-2` as the first element leaves three numbers to sum to `0 - (-2) = 2` in `[-1, 0, 0, 1, 2]`; fixing `-1` as the second element leaves two numbers to sum to `2 - (-1) = 3` in `[0, 0, 1, 2]`. Once only two numbers remain, two opposing pointers placed at the ends of `[0, 0, 1, 2]` close inward and locate `(1, 2)` in linear time, completing the quadruplet `[-2, -1, 1, 2]`.
 
-Sorting `nums` in non-decreasing order transforms the search space into a structured hierarchy. Once the array is sorted, fixing the first element `nums[i]` reduces finding a $k$-tuple summing to `target` in `nums[start..n-1]` to finding a $(k - 1)$-tuple summing to `target - nums[i]` in the strict suffix `nums[i+1..n-1]`. Repeating this reduction $k - 2$ times reaches the base case $k = 2$, where two opposing pointers (`left` starting at `start` and `right` starting at `n - 1`) sweep the remaining suffix in $O(n)$ time. Because the inner two-sum sweep eliminates a full factor of $n$, the total complexity drops from $O(n^k)$ to $O(n^{k-1})$, yielding $O(n^3)$ for $k = 4$.
+By contrast, for an input array of length $n$, enumerating all four-element index tuples $(a, b, c, d)$ with $0 \le a < b < c < d < n$ examines $\binom{n}{4} = \Theta(n^4)$ candidates and requires an auxiliary hash set of sorted quadruplets to remove value duplicates. Even at $n = 200$, $\binom{200}{4}$ exceeds $6.4 \times 10^7$ combinations, and four nested loops do not generalize cleanly to arbitrary tuple sizes $k$.
+
+Sorting `nums` in non-decreasing order transforms the search space into a recursive arity reduction. For a remaining tuple size $k$, starting index `start`, and remaining sum `target`, fixing the first element `nums[i]` reduces finding a $k$-tuple summing to `target` in the suffix `nums[start..n-1]` to finding a $(k - 1)$-tuple summing to `target - nums[i]` in the strict suffix `nums[i+1..n-1]`. Repeating this reduction $k - 2$ times reaches the base case $k = 2$, where two opposing pointers (`left` starting at `start` and `right` starting at `n - 1`) sweep the remaining suffix in $O(n)$ time. Because the inner two-sum sweep eliminates a full factor of $n$, the total complexity drops from $O(n^k)$ to $O(n^{k-1})$, yielding $O(n^3)$ for $k = 4$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span> Sorting enables three simultaneous optimizations: recursive arity reduction down to a linear two-pointer base case, constant-time duplicate skipping by comparing adjacent indices at each recursion level, and exact lower- and upper-bound pruning using the smallest and largest remaining values.
 </div>
 
-At every recursion level, the algorithm enforces two structural invariants before exploring subproblems. First, **duplicate suppression** skips any index `i > start` with `nums[i] == nums[i - 1]` because every valid $(k - 1)$-tuple available to the right of `i` was already available to the right of `i - 1`; inside `twoSum`, the same rule advances `left` and retreats `right` past identical values after recording a matching pair. Second, **monotonic range pruning** checks whether `target` lies within the extreme sums achievable by choosing $k$ elements from `nums[start..n-1]`. Because `nums` is sorted, the smallest possible sum of $k$ elements is bounded below by $k \cdot \text{nums}[\text{start}]$ and the largest is bounded above by $k \cdot \text{nums}[n - 1]$. If `target` falls outside this closed interval, no valid $k$-tuple exists in the suffix and the call terminates immediately.
+At every recursion level, the algorithm enforces two structural invariants before exploring subproblems. First, **duplicate suppression** skips any index `i > start` with `nums[i] == nums[i - 1]` because every valid $(k - 1)$-tuple available to the right of `i` was already available to the right of `i - 1`; inside `twoSum`, the same rule advances `left` and retreats `right` past identical values after recording a matching pair. Second, **monotonic range pruning** checks whether `target` lies within the extreme sums achievable by choosing $k$ elements from `nums[start..n-1]`. Because `nums` is sorted, the smallest possible sum of $k$ elements in the suffix is bounded below by $k \cdot \text{nums}[\text{start}]$ and the largest is bounded above by $k \cdot \text{nums}[n - 1]$. Whenever $\text{target} < k \cdot \text{nums}[\text{start}]$ or $\text{target} > k \cdot \text{nums}[n - 1]$, no valid $k$-tuple can exist in that suffix, so the recursive call returns an empty list immediately without descending further.
 
 ```kotlin
 nums.sort()
@@ -154,6 +156,7 @@ public class FourSum {
                 result.add(list);
             }
         }
+
         return result;
     }
 
@@ -169,10 +172,12 @@ public class FourSum {
                 result.add(Arrays.asList(nums[left], nums[right]));
                 left++;
                 right--;
+
                 while (left < right && nums[left] == nums[left - 1]) left++;
                 while (left < right && nums[right] == nums[right + 1]) right--;
             }
         }
+
         return result;
     }
 }
@@ -191,6 +196,7 @@ class FourSum {
 
         if (k == 2) {
             int left = start, right = nums.size() - 1;
+
             while (left < right) {
                 long sum = (long)nums[left] + nums[right];
                 if (sum < target) left++;
@@ -198,10 +204,12 @@ class FourSum {
                 else {
                     result.push_back({nums[left], nums[right]});
                     left++; right--;
+
                     while (left < right && nums[left] == nums[left - 1]) left++;
                     while (left < right && nums[right] == nums[right + 1]) right--;
                 }
             }
+
             return result;
         }
 
@@ -213,6 +221,7 @@ class FourSum {
                 result.push_back(sub);
             }
         }
+
         return result;
     }
 
@@ -245,6 +254,7 @@ def four_sum(nums: list[int], target: int) -> list[list[int]]:
         if k == 2:
             result = []
             left, right = start, len(nums) - 1
+
             while left < right:
                 s = nums[left] + nums[right]
                 if s < target:
@@ -255,16 +265,20 @@ def four_sum(nums: list[int], target: int) -> list[list[int]]:
                     result.append([nums[left], nums[right]])
                     left += 1
                     right -= 1
+
                     while left < right and nums[left] == nums[left - 1]: left += 1
                     while left < right and nums[right] == nums[right + 1]: right -= 1
+
             return result
 
         result = []
+
         for i in range(start, len(nums)):
             if i > start and nums[i] == nums[i - 1]:
                 continue
             for sub in k_sum(i + 1, k - 1, target - nums[i]):
                 result.append([nums[i]] + sub)
+
         return result
 
     return k_sum(0, 4, target)
@@ -283,6 +297,7 @@ impl Solution {
         fn two_sum(nums: &[i32], target: i64, start: usize) -> Vec<Vec<i32>> {
             let (mut left, mut right) = (start, nums.len() - 1);
             let mut result = Vec::new();
+
             while left < right {
                 let sum = nums[left] as i64 + nums[right] as i64;
                 match sum.cmp(&target) {
@@ -292,11 +307,13 @@ impl Solution {
                         result.push(vec![nums[left], nums[right]]);
                         left += 1;
                         right -= 1;
+
                         while left < right && nums[left] == nums[left - 1] { left += 1; }
                         while left < right && nums[right] == nums[right + 1] { right -= 1; }
                     }
                 }
             }
+
             result
         }
 
@@ -312,6 +329,7 @@ impl Solution {
             }
 
             let mut result = Vec::new();
+
             for i in start..nums.len() {
                 if i > start && nums[i] == nums[i - 1] { continue; }
                 for mut sub in k_sum(nums, target - nums[i] as i64, i + 1, k - 1) {
@@ -319,6 +337,7 @@ impl Solution {
                     result.push(sub);
                 }
             }
+
             result
         }
 

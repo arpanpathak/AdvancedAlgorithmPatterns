@@ -23,12 +23,16 @@ Input:  s = "catsandog", wordDict = ["cats","dog","sand","and","cat"] -> Output:
 
 ## Intuition: Suffix Segmentation as a Recursive Subproblem
 
-Testing every possible split of a string of length $n$ explores up to $2^{n - 1}$ partitions. Even with a hash set over `wordDict`, checking every dictionary word at every index `i` requires $O(n \cdot d \cdot L)$ time, or slicing every substring `s[i..j]` requires hashing $O(n^2)$ substrings of length up to $n$ for $O(n^3)$ character work.
+Trace the third example, `s = "catsandog"` with `wordDict = ["cats", "dog", "sand", "and", "cat"]`. Starting at index `0`, walking `s` character by character down a trie of `wordDict` hits a word boundary after three letters (`"cat"`, leaving suffix `"sandog"` at index `3`) and hits a second word boundary one edge deeper (`"cats"`, leaving suffix `"andog"` at index `4`). Following `"cat"` matches `"sand"` and lands on `"og"` at index `7`; following `"cats"` matches `"and"` and lands on the exact same suffix `"og"` at index `7`. At index `7`, the trie root has no `'o'` edge, so the inner walk halts immediately and caches `dp[7] = false`. When the second branch arrives at index `7`, it reuses that cached verdict in $O(1)$ time instead of scanning again.
 
-Define `canSegment(i)` as the predicate indicating whether the suffix `s[i..]` can be segmented into dictionary words. The recurrence is:
+To quantify the speedup, let $n = |s|$ be the length of the input string, $d = |\text{wordDict}|$ be the number of dictionary words, and $L_{\max}$ be the length of the longest dictionary word. Testing every possible split of a string of length $n$ explores up to $2^{n - 1}$ partitions. Even with a hash set over `wordDict`, checking all $d$ dictionary words at every index `i` requires $O(n \cdot d \cdot L_{\max})$ time, while slicing every substring `s[i..j]` hashes $O(n^2)$ substrings of length up to $n$ for $O(n^3)$ character work.
 
-- Base case: `canSegment(n) = true` (the empty suffix is segmented by zero words).
-- Inductive step: `canSegment(i) = true` if and only if there exists a split index `j >= i` such that `s[i..j]` is a dictionary word and `canSegment(j + 1)` is `true`.
+Define `canSegment(i)` as the boolean predicate indicating whether the suffix `s[i..]` (starting at index $i$, for $0 \le i \le n$) can be segmented into dictionary words. The recurrence is:
+
+- Base case: `canSegment(n) = true` (the empty suffix at index $n$ is segmented by zero words).
+- Inductive step: `canSegment(i) = true` if and only if there exists a split index $j$ ($i \le j < n$) such that `s[i..j]` is a dictionary word and `canSegment(j + 1)` is `true`.
+
+Operationally, evaluating `canSegment(i)` resets a trie pointer to `root`, advances $j$ from $i$ rightward in lockstep with trie child edges, and only recurses to `canSegment(j + 1)` when `node.endOfWord` is `true`.
 
 Two structural mechanisms combine to reduce this search to $O(n^2)$ worst-case time:
 
@@ -132,8 +136,10 @@ public class WordBreak {
      */
     public boolean wordBreak(String s, List<String> wordDict) {
         TrieNode root = new TrieNode();
+
         for (String w : wordDict) {                        // build the trie
             TrieNode node = root;
+
             for (char c : w.toCharArray()) {
                 node.children.computeIfAbsent(c, k -> new TrieNode());
                 node = node.children.get(c);
@@ -151,6 +157,7 @@ public class WordBreak {
         if (dp.containsKey(i)) return dp.get(i);           // memoized
 
         TrieNode node = root;
+
         for (int j = i; j < s.length(); j++) {
             node = node.children.get(s.charAt(j));
             if (node == null) break;                       // no word can start here
@@ -181,6 +188,7 @@ class WordBreak {
         if (dp[i] != -1) return dp[i];                     // memoized
 
         Node* node = root;
+
         for (int j = i; j < (int)s.size(); j++) {
             if (!node->children.count(s[j])) break;        // no word can start here
             node = node->children[s[j]];
@@ -201,8 +209,10 @@ public:
      */
     bool wordBreak(std::string s, std::vector<std::string>& wordDict) {
         Node* root = new Node();
+
         for (auto& w : wordDict) {                         // build the trie
             Node* node = root;
+
             for (char c : w) {
                 if (!node->children.count(c)) node->children[c] = new Node();
                 node = node->children[c];
@@ -225,8 +235,10 @@ def word_break(s: str, word_dict: list[str]) -> bool:
     @return:         true iff s can be split into dictionary words
     """
     trie = {}
+
     for word in word_dict:                       # build the trie
         node = trie
+
         for c in word:
             node = node.setdefault(c, {})
         node["#"] = True                         # word-end marker
@@ -238,12 +250,14 @@ def word_break(s: str, word_dict: list[str]) -> bool:
         if i == len(s):
             return True                          # empty suffix: yes
         node = trie
+
         for j in range(i, len(s)):
             if s[j] not in node:
                 break                            # no word can start here
             node = node[s[j]]
             if "#" in node and can_segment(j + 1):
                 return True
+
         return False
 
     return can_segment(0)
@@ -270,6 +284,7 @@ impl Trie {
 
     fn insert(&mut self, word: &str) {
         let mut current: NodeIndex = 0;
+
         for b in word.bytes() {
             let slot = (b - b'a') as usize;
             current = match self.nodes[current].children[slot] {
@@ -294,6 +309,7 @@ impl Trie {
         }
 
         let mut current: NodeIndex = 0;
+
         for j in start..bytes.len() {
             let slot = (bytes[j] - b'a') as usize;
             let Some(next) = self.nodes[current].children[slot] else {
@@ -314,6 +330,7 @@ impl Trie {
 
 pub fn word_break(s: &str, word_dict: &[&str]) -> bool {
     let mut trie = Trie::new();
+
     for word in word_dict {
         trie.insert(word);
     }
@@ -328,8 +345,10 @@ pub fn word_break(s: &str, word_dict: &[&str]) -> bool {
 impl Solution {
     pub fn word_break(s: String, word_dict: Vec<String>) -> bool {
         let mut nodes = vec![([None::<usize>; 26], false)];
+
         for word in &word_dict {
             let mut curr = 0;
+
             for b in word.bytes() {
                 let slot = (b - b'a') as usize;
                 if let Some(next) = nodes[curr].0[slot] {
@@ -358,6 +377,7 @@ impl Solution {
             }
 
             let mut curr = 0;
+
             for j in start..bytes.len() {
                 let Some(next) = nodes[curr].0[(bytes[j] - b'a') as usize] else {
                     break;
@@ -402,19 +422,21 @@ Both `canSegment(4)` and `canSegment(7)` are reached along multiple paths (throu
 
 ## Complexity
 
-**Time.** Up to $n$ distinct suffix positions, each performing at most $n$ trie transitions:
+**Time.** Let $n = |s|$ be the string length and $L$ be the maximum dictionary word length. Memoization caps the number of distinct suffix states at $n$, and each state advances the trie pointer at most $\min(n, L) \le n$ steps before reaching the end of `s` or a missing child edge:
 
 $$
-T(n, L) = O(n^2)
+T(n, L) = O(n \cdot \min(n, L)) = O(n^2)
 $$
 
-(plus $O(\text{dict chars})$ to construct the trie).
+(plus $O(\text{dict chars})$ to construct the trie). Physically, each suffix `s[i..]` is scanned at most once, and every mismatching character breaks out of the inner trie walk immediately.
 
-**Space.** The trie and the memoization table:
+**Space.** Memory holds the trie nodes and the memoization table of size $n + 1$:
 
 $$
 S = O(\text{dict chars} + n)
 $$
+
+In the implementation, `dp` stores at most one boolean per string index while the recursion stack reaches depth at most $n$.
 
 ## Variants and Follow-Ups
 

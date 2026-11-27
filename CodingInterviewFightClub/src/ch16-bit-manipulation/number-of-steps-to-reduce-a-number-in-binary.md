@@ -22,15 +22,17 @@ Input:  s = "10"     -> Output: 1
 
 ## Intuition: Right-to-Left Scan with Carry Propagation
 
+Consider `s = "1101"` (decimal `13`) scanned from right to left. The rightmost character `'1'` (index 3) is odd, so adding 1 flips it to `'0'` with a carry of `1` to the left, and dividing by 2 drops that trailing bit (2 steps total). At index 2, the original `'0'` absorbs the incoming `carry = 1` to become odd (`1`), costing another 2 steps and keeping `carry = 1`. At index 1, the original `'1'` plus `carry = 1` becomes `2` (`10_2`, even), costing 1 step (divide by 2) while forwarding `carry = 1` to the leading `'1'` at index 0, which becomes `2` and requires 1 final division by 2: `2 + 2 + 1 + 1 = 6` steps without ever modifying `s`.
+
 ### Why the Baseline Fails
 
 Because `s` can be up to 500 bits long, the value cannot fit in a 64-bit integer. Parsing `s` into an arbitrary-precision integer (or mutating a character buffer on every `+1` carry) causes repeated linear carry cascades across trailing 1-bits, degrading worst-case runtime to $O(L^2)$ and allocating $O(L)$ mutable storage.
 
 ### The Structural Invariant
 
-Right-shifting a binary number (dividing by 2) removes its least significant bit, while adding 1 to an odd number flips its least significant bit from `1` to `0` and injects a carry of `1` into the next higher bit position. Scanning `s` once from right to left (`i = L - 1` down to `1`) with a single binary `carry` variable models every bit's exact effective parity `digit = (s[i] - '0') + carry` without ever modifying the string:
+Let $L = \text{len}(s)$ be the bit-length of `s`, let $i$ scan from $L - 1$ down to $1$, let `carry` $\in \{0, 1\}$ track the pending `+1` propagated from lower odd bits, and let `digit = (s[i] - '0') + carry` $\in \{0, 1, 2\}$ denote the effective value at bit position $i$. Right-shifting a binary number (dividing by 2) removes its least significant bit, while adding 1 to an odd number flips its least significant bit from `1` to `0` and injects a carry of `1` into position $i - 1$. In the single right-to-left loop, inspecting `digit % 2` updates `steps` and `carry` in $O(1)$ time per bit without mutating the string:
 
-- If `digit` is **odd** (`1`): the current number is odd, requiring **2 steps** (add 1 to turn bit `i` into 0 and emit `carry = 1`, then divide by 2 to discard bit `i`).
+- If `digit` is **odd** (`1`): the current number is odd, requiring **2 steps** (add 1 to turn bit `i` into 0 and set `carry = 1`, then divide by 2 to discard bit `i`).
 - If `digit` is **even** (`0` or `2`): the current number is even, requiring **1 step** (divide by 2 to discard bit `i`). Note that when `digit == 2` (`s[i] == '1'` and `carry == 1`), `carry` remains `1` because $1 + 1 = 10_2$ propagates a carry into position `i - 1`.
 
 <div class="callout keyidea">
@@ -124,6 +126,7 @@ public class NumberOfStepsToReduceANumberInBinaryRepresentationToOne {
             if (digit % 2 == 1) { steps += 2; carry = 1; }
             else steps += 1;
         }
+
         return steps + carry;
     }
 }
@@ -147,6 +150,7 @@ public:
             if (digit % 2 == 1) { steps += 2; carry = 1; }
             else steps += 1;
         }
+
         return steps + carry;
     }
 };

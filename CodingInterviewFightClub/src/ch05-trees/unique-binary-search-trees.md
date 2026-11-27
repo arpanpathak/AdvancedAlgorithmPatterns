@@ -21,18 +21,22 @@ Input:  n = 3   -> Output: 5
 
 ## Intuition: Root Partitioning and Multiplicative Independence
 
-Explicitly constructing all unique BSTs (as in [5.28](unique-binary-search-trees-ii.md)) or evaluating the naive unmemoized recurrence $f(n) = \sum_{r=1}^{n} f(r - 1) \cdot f(n - r)$ incurs exponential time $\Omega(C_n) = \Omega(4^n / n^{3/2})$. At the upper constraint $n = 19$, $C_{19} = 1{,}767{,}263{,}190$, rendering explicit tree generation or uncached recursion computationally infeasible.
+Walk through `n = 3` with sorted keys `{1, 2, 3}`. The key observation is that the number of unique BST shapes depends on how many keys a subtree holds, rather than which specific integers they are: `{1, 2}` and `{2, 3}` both form exactly 2 distinct BST shapes. Choosing `1` as the root leaves 0 keys on the left (1 empty tree) and 2 keys `{2, 3}` on the right (2 shapes), contributing $1 \times 2 = 2$ trees. Choosing `2` as the root leaves 1 key on the left (1 shape) and 1 key on the right (1 shape), contributing $1 \times 1 = 1$ tree. Choosing `3` as the root leaves 2 keys `{1, 2}` on the left (2 shapes) and 0 keys on the right (1 empty tree), contributing $2 \times 1 = 2$ trees. Summing across all three root choices yields $2 + 1 + 2 = 5$ unique BSTs.
 
-When constructing a BST from $n$ distinct sorted keys $1 \dots n$, choosing value $r$ as the root forces the $r - 1$ smaller keys into the left subtree and the $n - r$ larger keys into the right subtree. Because the count of structurally unique BSTs depends only on the number of keys rather than their specific values, the total count satisfies the Catalan recurrence:
+Explicitly constructing all unique BSTs (as in [5.28](unique-binary-search-trees-ii.md)) or evaluating the unmemoized recurrence $f(n) = \sum_{r=1}^{n} f(r - 1) \cdot f(n - r)$ (where $f(k)$ counts BSTs on $k$ keys and $r$ is the chosen root) incurs exponential time $\Omega(C_n) = \Omega(4^n / n^{3/2})$, where $C_n$ denotes the $n$-th Catalan number. At the upper constraint $n = 19$, $C_{19} = 1{,}767{,}263{,}190$, rendering explicit tree generation or uncached recursion computationally infeasible.
+
+Let $dp[k]$ denote the number of structurally unique BSTs over any $k$ distinct sorted keys. When constructing a BST from $n$ keys $1 \dots n$, choosing value $r \in \{1, \dots, n\}$ as the root forces the $r - 1$ smaller keys into the left subtree and the $n - r$ larger keys into the right subtree. Summing the independent left-by-right combinations over every root $r$ yields the Catalan recurrence:
 
 $$
 dp[n] = \sum_{r=1}^{n} dp[r - 1] \cdot dp[n - r]
 $$
 
+Mechanically, the outer loop builds `dp[nodes]` bottom-up from `2` to `n`, while the inner loop sweeps `root` from `1` to `nodes` and accumulates the product of two already-cached table entries, `dp[root - 1]` and `dp[nodes - root]`.
+
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Any two sets of $k$ distinct totally ordered keys are order-isomorphic and admit the exact same number of structurally unique BSTs. Consequently, the state collapses from a 2D interval `[start, end]` to a single integer cardinality `nodes`, reducing the problem to a 1D bottom-up convolution $dp[k] = \sum_{r=1}^{k} dp[r - 1] \cdot dp[k - r]$ computable in $O(n^2)$ time and $O(n)$ space.
+Any two sets of $k$ distinct totally ordered keys are order-isomorphic and admit the exact same number of structurally unique BSTs. Consequently, the state collapses from a 2D interval `[start, end]` to a single integer cardinality `nodes` ($k$), reducing the problem to a 1D bottom-up convolution $dp[k] = \sum_{r=1}^{k} dp[r - 1] \cdot dp[k - r]$ over root positions $r \in \{1, \dots, k\}$, computable in $O(n^2)$ time and $O(n)$ space.
 
 </div>
 
@@ -104,6 +108,7 @@ public class UniqueBinarySearchTrees {
                 dp[nodes] += dp[root - 1] * dp[nodes - root];
             }
         }
+
         return dp[n];
     }
 }
@@ -127,6 +132,7 @@ public:
                 dp[nodes] += dp[root - 1] * dp[nodes - root];
             }
         }
+
         return static_cast<int>(dp[n]);
     }
 };
@@ -200,17 +206,21 @@ Output: 5
 
 ## Complexity
 
-**Time.** Two nested loops over $1 \dots n$:
+**Time.** Let $n$ be the number of keys. Two nested loops iterate over subtree sizes $2 \dots n$ and candidate roots $1 \dots \text{nodes}$:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** One-dimensional dynamic programming table of size $n + 1$:
+For each subtree size `nodes`, the inner loop performs `nodes` constant-time table lookups and multiplications, totaling $\sum_{\text{nodes}=2}^{n} \text{nodes} = \Theta(n^2)$ operations.
+
+**Space.** The algorithm allocates a single one-dimensional dynamic programming table `dp` of length $n + 1$:
 
 $$
 S(n) = O(n)
 $$
+
+Each index `k` stores the exact BST count for `k` keys, reusing prior entries without any recursion stack.
 
 ## Variants and Follow-Ups
 

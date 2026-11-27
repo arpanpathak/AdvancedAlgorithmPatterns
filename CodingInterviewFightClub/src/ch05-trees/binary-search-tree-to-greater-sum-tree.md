@@ -22,9 +22,17 @@ Output: [30,36,21,36,35,26,15,null,null,null,33,null,null,null,8]
 
 ## Intuition: Reverse In-Order Traversal Accumulates Suffix Sums
 
-A naive baseline visits each node $u$ and performs a full tree scan to sum all keys $v.\text{val} \ge u.\text{val}$, running in $O(n^2)$ time. A second baseline collects all $n$ keys into an auxiliary array via standard ascending in-order traversal, computes suffix sums over the array, and writes the updated keys back in a subsequent pass; while linear in time, it requires $O(n)$ extra heap memory and multiple traversals.
+On the example BST `root = [4,1,6,0,2,5,7,null,null,null,3,null,null,null,8]`, the keys in descending order are `8, 7, 6, 5, 4, 3, 2, 1, 0`. Starting at the rightmost node `8` with a running total of `0` and walking from largest key to smallest key produces each node's Greater Sum value directly: `8` becomes `0 + 8 = 8`, `7` becomes `8 + 7 = 15`, `6` becomes `15 + 6 = 21`, `5` becomes `21 + 5 = 26`, and root `4` becomes `26 + 4 = 30`.
 
-Let $k_1 < k_2 < \dots < k_n$ denote the sorted sequence of distinct keys in the BST. For the $i$-th key $k_i$, the target Greater Sum Tree value is the suffix sum $S_i = \sum_{j=i}^{n} k_j = k_i + S_{i+1}$ with base case $S_{n+1} = 0$. Reversing the standard in-order traversal to `right`, `node`, `left` visits keys in strictly descending order $k_n, k_{n-1}, \dots, k_1$. Consequently, upon arriving at the node holding $k_i$, a single running scalar `sum` already stores $S_{i+1}$; adding $k_i$ to `sum` and writing `sum` into `node.val` establishes $S_i$ in place before descending into the left subtree.
+Let $n$ denote the number of nodes in the BST. A brute-force baseline visits each node $u$ and performs a full tree scan to sum every node $v$ whose key satisfies $v.\text{val} \ge u.\text{val}$, running in $O(n^2)$ time. A second baseline collects all $n$ keys into an auxiliary array via standard ascending in-order traversal, computes suffix sums over the array, and writes the updated keys back in a subsequent pass; while linear in time, it requires $O(n)$ extra heap memory and multiple traversals.
+
+Let $k_1 < k_2 < \dots < k_n$ denote the sorted sequence of distinct keys in the BST. For the $i$-th smallest key $k_i$, the target Greater Sum Tree value is the suffix sum $S_i$ over all indices $j$ from $i$ to $n$, with base case $S_{n+1} = 0$:
+
+$$
+S_i = \sum_{j=i}^{n} k_j = k_i + S_{i+1}, \qquad S_{n+1} = 0
+$$
+
+In the algorithm, reversing the standard in-order traversal to `right`, `node`, `left` visits keys in strictly descending order $k_n, k_{n-1}, \dots, k_1$; upon arriving at the node holding $k_i$, the single running scalar `sum` already holds $S_{i+1}$, so adding `node.val` to `sum` and writing `sum` back into `node.val` establishes $S_i$ in place before descending into the left subtree.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -238,17 +246,23 @@ Output matches the expected tree
 
 ## Complexity
 
+Let $n$ denote the number of nodes in the BST and $h$ denote its height.
+
 **Time.** Each node is visited once during the single reverse in-order traversal:
 
 $$
 T(n) = O(n)
 $$
 
+At each node, the algorithm executes one addition and one in-place assignment to `node.val`, performing constant work per visit.
+
 **Space.** Driven by the recursion stack depth $h$:
 
 $$
 S(n) = O(h)
 $$
+
+Besides the single scalar `sum`, the only auxiliary memory is the recursion call stack along the active root-to-leaf path of length at most $h$.
 
 ## Variants and Follow-Ups
 

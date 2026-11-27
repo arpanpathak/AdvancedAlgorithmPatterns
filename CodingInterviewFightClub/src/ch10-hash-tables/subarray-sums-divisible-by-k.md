@@ -22,13 +22,15 @@ Input:  nums = [5], k = 9               -> Output: 0
 
 ## Intuition: Counting Congruent Prefix-Sum Remainders
 
+Consider `nums = [4, 5, 0, -2, -3, 1]` with divisor `k = 5`. After index `0`, the running prefix sum is `4`, leaving remainder `4` modulo `5`. After index `1`, the running prefix sum is `9`, which also leaves remainder `4` modulo `5`. Because both prefix sums share the same remainder, subtracting the earlier prefix from the later prefix cancels the remainder (`9 - 4 = 5`), guaranteeing that the intervening subarray `[5]` is divisible by `5`.
+
 Testing all $\Theta(n^2)$ pairs of endpoints $(l, r)$ for divisibility by $k$ is too slow for $n = 3 \times 10^4$. Sliding-window methods fail for two independent reasons: negative elements break sum monotonicity, and divisibility by $k$ is non-monotonic under interval expansion or contraction.
 
-This problem generalizes [10.8](subarray-sum-equals-k.md) from exact prefix sums to modular congruence classes. Let $P[0] = 0$ and $P[r] = \sum_{m=0}^{r-1} \text{nums}[m]$. The subarray sum $P[r] - P[l]$ is divisible by $k$ if and only if the two prefix sums are congruent modulo $k$:
+This problem generalizes [10.8](subarray-sum-equals-k.md) from exact prefix sums to modular congruence classes. Let $P[0] = 0$ denote the empty prefix sum, and for each prefix length $r$ from $1$ to $n$, let $P[r] = \sum_{m=0}^{r-1} \text{nums}[m]$ denote the sum of the first $r$ elements (with summation index $m$). For any start index $l$ and end boundary $r$ ($0 \le l < r \le n$), the subarray sum $P[r] - P[l]$ is divisible by $k$ if and only if the two prefix sums are congruent modulo $k$:
 
 $$k \mid (P[r] - P[l]) \iff P[r] \equiv P[l] \pmod k$$
 
-This equivalence partitions all prefix sums into at most $k$ residue classes represented by canonical remainders in $\{0, 1, \dots, k - 1\}$. Whenever $P[r]$ lands in residue class `rem`, every earlier prefix already recorded in `rem` pairs with $P[r]$ to form a valid subarray ending at index $r - 1$.
+In the algorithm, this equivalence partitions all prefix sums into at most $k$ residue buckets indexed by canonical remainders in $\{0, 1, \dots, k - 1\}$: whenever the running sum $P[r]$ normalizes to remainder `rem`, a single $O(1)$ lookup `remFreq[rem]` adds every earlier prefix in that bucket as a valid starting boundary for index $r - 1$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -122,12 +124,14 @@ public class SubarraySumsDivisibleByK {
         freq.put(0, 1);                              // the empty prefix (remainder 0)
 
         int sum = 0, count = 0;
+
         for (int num : nums) {
             sum += num;
             int rem = Math.floorMod(sum, k);         // normalize negative remainders
             count += freq.getOrDefault(rem, 0);
             freq.merge(rem, 1, Integer::sum);
         }
+
         return count;
     }
 }
@@ -149,12 +153,14 @@ public:
         freq[0] = 1;                                 // the empty prefix (remainder 0)
 
         int sum = 0, count = 0;
+
         for (int num : nums) {
             sum += num;
             int rem = ((sum % k) + k) % k;           // normalize negative remainders
             count += freq[rem];
             freq[rem]++;
         }
+
         return count;
     }
 };
@@ -176,6 +182,7 @@ def subarrays_div_by_k(nums: list[int], k: int) -> int:
         rem = total % k              # Python's % is already floored
         count += freq.get(rem, 0)
         freq[rem] = freq.get(rem, 0) + 1
+
     return count
 ```
 
@@ -196,6 +203,7 @@ impl Solution {
             count += freq.get(&rem).map_or(0, |&c| c);
             *freq.entry(rem).or_insert(0) += 1;
         }
+
         count
     }
 }

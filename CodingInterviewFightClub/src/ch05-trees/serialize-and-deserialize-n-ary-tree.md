@@ -29,7 +29,9 @@ deserialize -> identical tree
 
 ## Intuition: Preorder Traversal with Child Counts
 
-A plain preorder listing of node values cannot uniquely identify an N-ary tree, because distinct ordered trees share identical preorder sequences (for instance, node `1` with children `[2, 3]` and a linear chain `1 -> 2 -> 3` both yield `[1, 2, 3]`). In a binary tree, emitting explicit `null` markers for absent children resolves this ambiguity because every node has a fixed branching factor of 2 (see [5.5](serialize-and-deserialize-binary-tree.md)). Attempting to generalize fixed-arity `null` padding to an N-ary tree by padding every node to the global maximum degree $k_{\max}$ wastes $\Theta(n \cdot k_{\max})$ space on sparse trees: a root with $10^4$ leaf children would emit $10^8$ sentinel tokens. Conversely, emitting an end-of-children sentinel per node doubles the token stream to $2n$ tokens and introduces sentinel-matching branches in the parser.
+Consider the example tree encoded as `"1:3,2:2,5:0,6:0,3:0,4:1,7:0"`. Reading from left to right, the opening token `"1:3"` announces that node `1` owns the next 3 complete child subtrees. The next token `"2:2"` creates node `2` as the first child of `1` and immediately claims the next 2 subtrees: `"5:0"` (leaf `5`) and `"6:0"` (leaf `6`). Once those 2 leaves finish, node `2` is complete, so the parser moves on to `"3:0"` as the second child of `1`, and finally `"4:1"` with its single child `"7:0"` as the third child of `1`. Every subtree knows its exact boundary as soon as its header is read.
+
+Without those child counts, a plain preorder listing of node values cannot uniquely identify an N-ary tree, because distinct ordered trees share identical preorder sequences (for instance, node `1` with children `[2, 3]` and a linear chain `1 -> 2 -> 3` both yield `[1, 2, 3]`). In a binary tree, emitting explicit `null` markers for absent children resolves this ambiguity because every node has a fixed branching factor of 2 (see [5.5](serialize-and-deserialize-binary-tree.md)). Attempting to generalize fixed-arity `null` padding to an N-ary tree of $n$ nodes by padding every node to the global maximum degree $k_{\max}$ wastes $\Theta(n \cdot k_{\max})$ space on sparse trees: a root with $10^4$ leaf children would emit $10^8$ sentinel tokens. Conversely, emitting an end-of-children sentinel per node doubles the token stream to $2n$ tokens and introduces sentinel-matching branches in the parser.
 
 Pairing each node value with its exact out-degree eliminates both wasted padding and extra sentinel tokens:
 
@@ -38,7 +40,7 @@ Pairing each node value with its exact out-degree eliminates both wasted padding
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-An ordered rooted tree of $n$ nodes is uniquely determined by its preorder sequence of pairs $(v_i, d_i)$, where $v_i$ is the node value and $d_i = |\text{children}(v_i)|$ is its out-degree. Every subtree starting at token index $p$ occupies a self-delimiting contiguous slice $[p, q]$ satisfying $\sum_{i=p}^{q} (1 - d_i) = 1$, while every strict prefix $[p, r]$ ($r < q$) satisfies $\sum_{i=p}^{r} (1 - d_i) \le 0$. Because each header declares its exact child count, a single monotonic cursor `index` reconstructs the entire tree in one left-to-right pass using exactly $n$ tokens.
+Let $n$ be the number of nodes in an ordered rooted tree, and represent its preorder sequence as pairs $(v_i, d_i)$ for $0 \le i < n$, where $v_i$ is the $i$-th node value and $d_i = |\text{children}(v_i)|$ is its out-degree. Every subtree starting at token index $p$ occupies a unique self-delimiting contiguous slice $[p, q]$ whose endpoint $q$ satisfies $\sum_{i=p}^{q} (1 - d_i) = 1$, while every strict prefix $[p, r]$ (for $p \le r < q$) satisfies $\sum_{i=p}^{r} (1 - d_i) \le 0$. Mechanically, each node consumes one expected child slot from its parent and opens $d_i$ new child slots, so the recursive parser closes a subtree at the exact token index $q$ where all opened child slots are filled, allowing one monotonic cursor `index` to reconstruct the entire tree in a single left-to-right pass over $n$ tokens.
 
 </div>
 
@@ -142,6 +144,7 @@ class SerializeAndDeserializeNaryTree {
 
         private void dfs(Node node, StringBuilder sb) {
             sb.append(node.val).append(':').append(node.children.size());
+
             for (Node child : node.children) {
                 sb.append(',');
                 dfs(child, sb);
@@ -163,6 +166,7 @@ class SerializeAndDeserializeNaryTree {
             String[] parts = tokens[idx[0]++].split(":");
             Node node = new Node(Integer.parseInt(parts[0]));
             int count = Integer.parseInt(parts[1]);
+
             for (int i = 0; i < count; i++) node.children.add(parse(tokens, idx));
             return node;
         }
@@ -185,6 +189,7 @@ class Codec {
     void dfs(const Node* node, std::string& out) const {
         if (!out.empty()) out.push_back(',');
         out += std::to_string(node->val) + ':' + std::to_string(node->children.size());
+
         for (const Node* child : node->children) {
             dfs(child, out);
         }
@@ -200,9 +205,11 @@ class Codec {
 
         Node* node = new Node(val);
         node->children.reserve(count);
+
         for (int i = 0; i < count; ++i) {
             node->children.push_back(parse(tokens, idx));
         }
+
         return node;
     }
 
@@ -228,6 +235,7 @@ public:
         std::vector<std::string> tokens;
         std::stringstream ss(data);
         std::string item;
+
         while (std::getline(ss, item, ',')) {
             tokens.push_back(item);
         }
@@ -250,6 +258,7 @@ def serialize(root):
     parts = []
     def dfs(node):
         parts.append(f"{node.val}:{len(node.children)}")
+
         for child in node.children:
             dfs(child)
     dfs(root)
@@ -267,6 +276,7 @@ def deserialize(data):
         node = Node(int(val_s))
         node.children = [parse() for _ in range(int(count_s))]
         return node
+
     return parse()
 ```
 
@@ -307,6 +317,7 @@ impl TreeArena {
     fn dfs_serialize(&self, idx: NodeIndex, parts: &mut Vec<String>) {
         let node = &self.nodes[idx];
         parts.push(format!("{}:{}", node.val, node.children.len()));
+
         for &child in &node.children {
             self.dfs_serialize(child, parts);
         }
@@ -332,6 +343,7 @@ impl TreeArena {
 
         let node_idx = self.alloc(val);
         let mut children = Vec::with_capacity(count);
+
         for _ in 0..count {
             if let Some(child_idx) = self.parse(tokens, cursor) {
                 children.push(child_idx);
@@ -366,6 +378,7 @@ impl Codec {
         fn dfs(node: &Rc<RefCell<Node>>, parts: &mut Vec<String>) {
             let n = node.borrow();
             parts.push(format!("{}:{}", n.val, n.children.len()));
+
             for child in &n.children {
                 dfs(child, parts);
             }
@@ -389,6 +402,7 @@ impl Codec {
             let count = count_str.parse::<usize>().ok()?;
 
             let node = Rc::new(RefCell::new(Node::new(val)));
+
             for _ in 0..count {
                 if let Some(child) = parse(tokens, cursor) {
                     node.borrow_mut().children.push(child);
@@ -425,17 +439,21 @@ Tracing `"1:3,2:2,5:0,6:0,3:0,4:1,7:0"`: `parse` reads `1:3` (3 children) -> `2:
 
 ## Complexity
 
-**Time.** Every node is visited once during serialization and once during deserialization:
+**Time.** Let $n$ be the number of nodes in the tree. Every node is visited once during serialization and once during deserialization:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The recursion stack requires $O(h)$ space, and the serialized token buffer requires $O(n)$ space:
+Each node emits one `"value:childCount"` header during `serialize` and advances the shared cursor `index` by one during `deserialize`.
+
+**Space.** Let $h$ be the height of the tree. The recursion call stack requires $O(h)$ space, and the serialized token buffer holds one token per node in $O(n)$ space:
 
 $$
 S(n) = O(n)
 $$
+
+Because $h \le n$, the serialized string and split token list dominate total memory usage.
 
 ## Variants and Follow-Ups
 

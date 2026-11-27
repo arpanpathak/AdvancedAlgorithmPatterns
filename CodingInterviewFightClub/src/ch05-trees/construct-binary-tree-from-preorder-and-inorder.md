@@ -22,12 +22,14 @@ Output: 3 (left 9, right 20 (left 15, right 7))
 
 ## Intuition: Complementary Information in the Two Traversals
 
-**Why the baseline fails.** Reconstructing the tree by slicing `preorder` and `inorder` into new subarrays and scanning `inorder` linearly to locate each root incurs $O(n)$ work per node. On a skewed tree of height $n$, the recurrence $T(n) = T(n - 1) + O(n)$ degrades to $\Theta(n^2)$ time and $\Theta(n^2)$ allocation overhead from repeated array copying.
+Consider `preorder = [3, 9, 20, 15, 7]` and `inorder = [9, 3, 15, 20, 7]`. The first entry of `preorder` immediately identifies the root as `3`. Locating `3` at index `1` in `inorder` splits the remaining values into two disjoint halves: `[9]` to the left of `3` (the left subtree) and `[15, 20, 7]` to the right of `3` (the right subtree). Advancing the `preorder` cursor to `9` constructs the single-node left subtree; once that call returns, the cursor sits directly on `20`, which is the root of `[15, 20, 7]`, splitting it into `[15]` on the left and `[7]` on the right.
+
+**Why the baseline fails.** Reconstructing a tree of $n$ nodes by slicing `preorder` and `inorder` into new subarrays and scanning `inorder` linearly to locate each root incurs $O(n)$ work per node. On a skewed tree of height $n$, letting $T(n)$ denote the running time on a subtree of $n$ nodes, the recurrence $T(n) = T(n - 1) + O(n)$ degrades to $\Theta(n^2)$ time and $\Theta(n^2)$ allocation overhead from repeated array copying, because each recursive call peels off a single root while linearly scanning and copying the remaining $n - 1$ elements.
 
 **Structural invariant.** Together, the two traversals uniquely determine the tree structure:
 
 - **`preorder`** supplies subtree roots in visitation order (`[root, left..., right...]`). A monotonically advancing `rootIndex` pointer identifies the next root to instantiate.
-- **`inorder`** partitions each subtree (`[left..., root, right...]`). Locating the root value at index `mid` in `inorder` divides the active range `[left, right]` into the left subtree range `[left, mid - 1]` and the right subtree range `[mid + 1, right]`.
+- **`inorder`** partitions each subtree (`[left..., root, right...]`). Given inclusive boundary indices `left` and `right` of the active `inorder` slice, locating the root value at index `mid` in `inorder` divides `[left, right]` into the left subtree range `[left, mid - 1]` and the right subtree range `[mid + 1, right]`.
 
 Two invariants hold simultaneously on every recursive call `build(left, right)`:
 1. If `left > right`, the inorder interval is empty and represents a null child.
@@ -327,17 +329,21 @@ The shared `rootIndex` advances once per node in preorder sequence. Because the 
 
 ## Complexity
 
-**Time.** Each node is constructed once with $O(1)$ expected index lookup:
+**Time.** Let $n$ denote the number of nodes in the tree. Each node is constructed once with $O(1)$ expected index lookup:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The index map stores $n$ entries and the recursion stack uses $O(h)$ space:
+Populating the index map scans `inorder` once, and the recursion instantiates each of the $n$ nodes using a single constant-time hash lookup and pointer increment.
+
+**Space.** Let $h$ denote the height of the reconstructed tree ($h \le n$). The index map stores $n$ entries and the recursion stack uses $O(h)$ space:
 
 $$
 S(n) = O(n)
 $$
+
+The `value -> inorder index` hash map holds all $n$ entries, dominating the $O(h)$ active recursion frames.
 
 ## Variants and Follow-Ups
 

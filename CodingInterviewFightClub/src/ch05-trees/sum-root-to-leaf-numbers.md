@@ -22,14 +22,16 @@ Input:  root = [4,9,0,5,1]  -> Output: 1026 (495 + 491 + 40)
 
 ## Intuition: Carry the Running Number Downward
 
-A straightforward baseline collects every root-to-leaf path as a string or digit list and parses each path into a base-10 integer upon reaching a leaf. That approach allocates $O(h)$ storage per leaf and performs $O(n \cdot h)$ total character copying and parsing work (up to $O(n^2)$ on a broom-shaped tree where a long chain feeds many leaves). Conversely, a purely bottom-up recurrence cannot combine child sums directly, because leaves at different depths within the same subtree contribute distinct powers of $10$ to their ancestor digits.
+Trace `root = [4,9,0,5,1]` from top to bottom. Starting at the root `4`, the running prefix is `4`. Stepping down to child `9` shifts the existing prefix one decimal place to the left and appends `9`, yielding `4 * 10 + 9 = 49`. From `9`, stepping to leaf `5` completes `49 * 10 + 5 = 495` and stepping to leaf `1` completes `49 * 10 + 1 = 491`. Returning to `4` and stepping right to leaf `0` completes `4 * 10 + 0 = 40`. Summing the three completed leaves produces `495 + 491 + 40 = 1026`.
 
-When descending from a parent to a child, appending the child's digit to the base-10 prefix updates the running value via `parentNumber * 10 + node.val`. This is a top-down state-carrying depth-first search related to the path-traversal family introduced in [5.4](binary-tree-maximum-path-sum.md):
+By contrast, a straightforward baseline collects every root-to-leaf path as a string or digit list and parses each path into a base-10 integer upon reaching a leaf. On a tree with $n$ nodes and height $h$, that approach allocates $O(h)$ storage per leaf and performs $O(n \cdot h)$ total character copying and parsing work (up to $O(n^2)$ on a broom-shaped tree where a long chain feeds many leaves). Conversely, a purely bottom-up recurrence cannot combine child sums directly, because leaves at different depths within the same subtree contribute distinct powers of $10$ to their ancestor digits.
+
+Carrying the running base-10 prefix downward via `parentNumber * 10 + node.val` resolves both issues. This is a top-down state-carrying depth-first search related to the path-traversal family introduced in [5.4](binary-tree-maximum-path-sum.md):
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-By Horner's rule, the base-10 integer along a root-to-node path with digit sequence $d_0, d_1, \dots, d_k$ obeys the top-down recurrence $P(u) = 10 \cdot P(\text{parent}(u)) + d_k$ with $P(\text{null}) = 0$. Propagating $P(\text{parent}(u))$ down the recursion stack evaluates every root-to-leaf number in $O(1)$ arithmetic time per node with no heap allocations.
+Let $u$ be a node at depth $k$ whose root-to-node path carries digits $d_0, d_1, \dots, d_k$, and let $P(u)$ denote the base-10 integer formed by that digit sequence (with $P(\text{null}) = 0$). By Horner's rule, $P(u)$ obeys the top-down recurrence $P(u) = 10 \cdot P(\text{parent}(u)) + d_k$. Mechanically, each recursive call passes `newSum = sumSoFar * 10 + node.val` as a single integer parameter to its children, evaluating every root-to-leaf number in $O(1)$ arithmetic time per node with no heap allocations and banking the value into `sum` once a leaf is reached.
 
 </div>
 
@@ -255,17 +257,21 @@ Output: 495 + 491 + 40 = 1026
 
 ## Complexity
 
-**Time.** Each node is visited once with constant arithmetic work:
+**Time.** Let $n$ be the number of nodes in the tree. Each node is visited once with constant arithmetic work:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Auxiliary space is determined by the recursion stack depth (tree height $h$):
+Every recursive frame executes one multiplication, one addition, and at most one addition to `sum` when the node is a leaf.
+
+**Space.** Let $h$ be the height of the tree. Auxiliary space is determined solely by the recursion stack depth:
 
 $$
 S(n) = O(h)
 $$
+
+No path strings or digit buffers are allocated on the heap, so space is $O(\log n)$ for balanced trees and $O(n)$ for skewed chains.
 
 ## Variants and Follow-Ups
 

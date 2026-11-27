@@ -21,13 +21,15 @@ Input:  colors = "abaac", neededTime = [1,2,3,4,5]   -> Output: 3
 
 ## Intuition: Keep the Most Expensive Balloon in Each Same-Color Run
 
-A general dynamic programming formulation that tracks the color of the last retained balloon across all 26 lowercase letters uses $O(26n)$ time and $O(n)$ space. That state space is unnecessary because color conflicts arise exclusively within maximal contiguous runs of identical characters; balloons in distinct runs never interfere with one another.
+Consider the example `colors = "abaac"` with removal costs `neededTime = [1, 2, 3, 4, 5]`. Reading left to right, the only adjacent balloons that share a color are the two `'a'` balloons at indices `2` and `3`, with costs `3` and `4`. One of them must be removed; removing the cheaper balloon (cost `3`) and keeping the costlier one (cost `4`) resolves the conflict at minimum total cost `3`. On a longer run of identical colors, such as three `'a'` balloons with costs `[5, 3, 4]`, two balloons must be removed so that one survives; keeping the most expensive balloon (`5`) and paying for the remaining two (`3 + 4 = 7`) is optimal.
 
-Decompose `colors` into maximal contiguous runs of identical colors. Within any run $R$ of length $k$, adjacent balloons cannot share a color, so exactly $k - 1$ balloons must be removed and exactly $1$ balloon must survive. Minimizing the removal cost of run $R$ is therefore equivalent to retaining the balloon with the maximum `neededTime` in $R$ and paying the sum of the remaining $k - 1$ costs:
+Let $n$ denote the number of balloons (`colors.length`). A general dynamic programming formulation that tracks the color of the last retained balloon across all 26 lowercase letters uses $O(26n)$ time and $O(n)$ space. That state space is unnecessary because color conflicts arise exclusively within maximal contiguous runs of identical characters; balloons in distinct runs never interfere with one another.
+
+Decompose `colors` into maximal contiguous runs of identical colors. For any such run $R$ containing $k$ balloons indexed by $j \in R$, adjacent balloons cannot share a color, so exactly $k - 1$ balloons must be removed and exactly $1$ balloon must survive. Minimizing the removal cost $\text{cost}(R)$ of run $R$ is therefore equivalent to retaining the balloon with the maximum `neededTime[j]` in $R$ and paying the sum of the remaining $k - 1$ costs:
 
 $$\text{cost}(R) = \sum_{j \in R} \text{neededTime}[j] - \max_{j \in R} \text{neededTime}[j]$$
 
-Scanning left to right, whenever `colors[i] == colors[i - 1]`, the cheaper of the two adjacent balloons is removed immediately (`minOf(neededTime[i], neededTime[i - 1])`) and the cost of the surviving balloon is carried forward into `neededTime[i]` (`maxOf(neededTime[i], neededTime[i - 1])`). Across a run of length $k$, this single-pass pairwise elimination accumulates the exact sum of all $k - 1$ non-maximum elements.
+In the algorithm, this formula translates directly into a single left-to-right scan: whenever `colors[i] == colors[i - 1]`, the smaller of the two adjacent costs is added to `minTime` (`minOf(neededTime[i], neededTime[i - 1])`) and the surviving maximum cost is written forward into `neededTime[i]` (`maxOf(neededTime[i], neededTime[i - 1])`). Across a run of length $k$, this pairwise elimination discards every non-maximum balloon one at a time while keeping the running maximum available for the next comparison.
 
 Tracing `colors = "abaaac"` with `neededTime = [1, 2, 5, 3, 4, 2]` demonstrates why carrying the survivor's cost forward matters on a run of length $3$:
 
@@ -106,6 +108,7 @@ public class MinimumTimeToMakeRopeColorful {
                 neededTime[i] = Math.max(neededTime[i], neededTime[i - 1]);
             }
         }
+
         return total;
     }
 }
@@ -132,6 +135,7 @@ public:
                 neededTime[i] = std::max(neededTime[i], neededTime[i - 1]);
             }
         }
+
         return total;
     }
 };
@@ -169,6 +173,7 @@ impl Solution {
                 needed_time[i] = needed_time[i].max(needed_time[i - 1]);
             }
         }
+
         total
     }
 }
@@ -208,13 +213,15 @@ Output: 3
 
 ## Complexity
 
-**Time.** One linear pass:
+Let $n$ be the number of balloons (`colors.length`).
+
+**Time.** One linear pass checks each adjacent pair once in constant time:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** In-place updates:
+**Space.** Updating `neededTime` in place uses only scalar accumulators:
 
 $$
 S(n) = O(1)

@@ -26,7 +26,9 @@ addElement(5); addElement(5); calculateMKAverage() -> 5                   (windo
 
 ## Intuition: three ordered partitions maintained across a sliding window
 
-Recomputing the trimmed average by copying and sorting the last $m$ elements on every `calculateMKAverage()` call costs $O(m \log m)$ per query, which degrades to $O(q \cdot m \log m)$ across $q = 10^5$ calls. A single binary heap also cannot maintain both the $k$-th smallest boundary and the $k$-th largest boundary simultaneously while supporting arbitrary removals from a sliding window.
+Consider `MKAverage(m = 3, k = 1)` receiving `3, 1, 10` followed by `5`. Once the window of `m = 3` elements is full with `[3, 1, 10]`, picture sorting those three numbers into three trays: the `k = 1` smallest value goes in `low = {1}`, the `k = 1` largest goes in `high = {10}`, and the remaining `m - 2k = 1` value sits in `mid = {3}` with running sum `midSum = 3`. Answering `calculateMKAverage()` reads `midSum / 1 = 3` in $O(1)$ time. When `5` arrives, the window slides forward by evicting the oldest arrival `3` (from `mid`) and inserting `5` (into `mid`), updating `midSum` from `3` to `5` without re-sorting the window.
+
+More formally, let $m$ be the sliding window size, $k$ be the number of elements trimmed from each extreme ($2k < m$), and $q$ be the total number of operations. Recomputing the trimmed average by copying and sorting the last $m$ elements on every `calculateMKAverage()` call costs $O(m \log m)$ per query, which degrades to $O(q \cdot m \log m)$ across $q = 10^5$ calls. A single binary heap also cannot maintain both the $k$-th smallest boundary and the $k$-th largest boundary simultaneously while supporting arbitrary removals from a sliding window.
 
 Extending the two-partition architecture of [7.2](find-median-from-data-stream.md) and [7.3](sliding-window-median.md), the active window of $m$ elements is partitioned into three ordered multisets:
 
@@ -39,7 +41,7 @@ A FIFO `deque` records arrival order so the expiring element `oldest` is retriev
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Three-partition order and cardinality invariant:** Once at least $m$ elements have arrived, maintain `|low| = k`, `|high| = k`, `|mid| = m - 2k`, and `max(low) <= min(mid) <= max(mid) <= min(high)`, with `midSum` equal to the exact sum of all elements in `mid`. Because every boundary transfer between `low`, `mid`, and `high` updates `midSum` in $O(1)$ time and touches only extreme keys (`firstKey()` / `lastKey()`), `addElement` completes in $O(\log m)$ time and `calculateMKAverage` answers `midSum / (m - 2 * k)` in $O(1)$ time.
+**Three-partition order and cardinality invariant:** Once at least $m$ elements have arrived, maintain `|low| = k`, `|high| = k`, `|mid| = m - 2k`, and `max(low) <= min(mid) <= max(mid) <= min(high)`, with `midSum` equal to the exact sum of all elements in `mid`. Physically, whenever an insertion or window eviction shifts a tray size off target, the four rebalancing `while` loops move only extreme boundary keys (`firstKey()` or `lastKey()`) between adjacent trays and adjust `midSum` in $O(1)$ time, keeping `addElement` at $O(\log m)$ and `calculateMKAverage` at `midSum / (m - 2 * k)` in $O(1)$ time.
 
 </div>
 
@@ -200,14 +202,17 @@ public class MKAverage {
             int x = mid.firstKey(); remove(mid, x); midSize--; midSum -= x;
             add(low, x); lowSize++;
         }
+
         while (highSize < k && !mid.isEmpty()) {
             int x = mid.lastKey(); remove(mid, x); midSize--; midSum -= x;
             add(high, x); highSize++;
         }
+
         while (lowSize > k) {
             int x = low.lastKey(); remove(low, x); lowSize--;
             add(mid, x); midSize++; midSum += x;
         }
+
         while (highSize > k) {
             int x = high.firstKey(); remove(high, x); highSize--;
             add(mid, x); midSize++; midSum += x;
@@ -246,14 +251,17 @@ class MKAverage {
             int x = low.rbegin()->first; remove(low, x); lowSize--;
             add(mid, x); midSize++; midSum += x;
         }
+
         while (highSize > k) {
             int x = high.begin()->first; remove(high, x); highSize--;
             add(mid, x); midSize++; midSum += x;
         }
+
         while (lowSize < k && !mid.empty()) {
             int x = mid.begin()->first; remove(mid, x); midSize--; midSum -= x;
             add(low, x); lowSize++;
         }
+
         while (highSize < k && !mid.empty()) {
             int x = mid.rbegin()->first; remove(mid, x); midSize--; midSum -= x;
             add(high, x); highSize++;
@@ -350,6 +358,7 @@ class MKAverage:
     def calculate_mk_average(self) -> int:
         if len(self.window) < self.m:
             return -1
+
         return self.mid_sum // (self.m - 2 * self.k)
 ```
 
@@ -436,12 +445,15 @@ impl MKAverage {
         while self.low.len > self.k {
             if let Some(x) = self.low.pop_last() { self.mid.insert(x); }
         }
+
         while self.high.len > self.k {
             if let Some(x) = self.high.pop_first() { self.mid.insert(x); }
         }
+
         while self.low.len < self.k && self.mid.len > 0 {
             if let Some(x) = self.mid.pop_first() { self.low.insert(x); }
         }
+
         while self.high.len < self.k && self.mid.len > 0 {
             if let Some(x) = self.mid.pop_last() { self.high.insert(x); }
         }
@@ -471,17 +483,23 @@ Maintaining the three-partition size invariant $(k, m - 2k, k)$ keeps every `cal
 
 ## Complexity
 
+Let $m$ be the sliding window size and $k$ be the number of smallest and largest elements excluded from each end.
+
 **Time.** Each `addElement` performs a constant number of ordered-map insertions, deletions, and boundary transfers; `calculateMKAverage` runs in constant time:
 
 $$
 T_{\text{add}} = O(\log m), \qquad T_{\text{calc}} = O(1)
 $$
 
+In the algorithm, `addElement` performs one insertion, at most one eviction of `oldest`, and at most two boundary transfers across `low`, `mid`, and `high` (each $O(\log m)$), while `calculateMKAverage` divides the maintained scalar `midSum` by `m - 2 * k`.
+
 **Space.** The deque and the three partitions store at most $m$ elements in total:
 
 $$
 S = O(m)
 $$
+
+Every active window element appears once in `deque` and once across `low`, `mid`, and `high`, bounding total memory linearly in $m$.
 
 ## Variants and follow-ups
 

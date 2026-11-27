@@ -22,9 +22,11 @@ Input:  gain = [-4,-3,-2,-1,4,3,2] -> Output: 0   (never above start)
 
 ## Intuition: Tracking the Running Prefix Maximum
 
-The route specifies relative elevation changes rather than absolute elevations: the altitude $a_0$ at the start is $0$, and the altitude at point $i + 1$ satisfies the recurrence $a_{i+1} = a_i + \text{gain}[i]$, which expands to the prefix sum $a_{i+1} = \sum_{k=0}^{i} \text{gain}[k]$. A baseline solution recomputes each prefix sum from index `0` to `i` in $O(n^2)$ time, or materializes an explicit altitude array of length $n + 1$ in $O(n)$ time and $O(n)$ auxiliary space before scanning for its maximum.
+Picture an altimeter initialized to `0` at the start of the ride. On the example `gain = [-5, 1, 5, 0, -7]`, adding each segment's elevation change to the current reading produces the sequence of heights `0 -> -5 -> -4 -> 1 -> 1 -> -6`, whose peak is `1`. On `gain = [-4, -3, -2, -1, 4, 3, 2]`, the altimeter descends through `-4, -7, -9, -10` and climbs back only to `-1`, so the highest elevation reached remains the starting height `0`.
 
-Because computing $a_{i+1}$ depends only on the immediately preceding altitude $a_i$ and the current change `gain[i]`, storing the full array of intermediate altitudes is unnecessary. Maintaining two scalar variables (`currentAltitude` for $a_i$ and `highestAltitude` for $\max_{0 \le k \le i} a_k$) preserves the exact prefix-maximum invariant in a single pass with $O(1)$ space.
+Formally, for a route with $n$ segments indexed by $i \in \{0, \dots, n - 1\}$, let $a_i$ denote the cyclist's altitude at point $i$, starting from $a_0 = 0$. The altitude at point $i + 1$ obeys the recurrence $a_{i+1} = a_i + \text{gain}[i]$, which unrolls over summation index $k$ into the prefix sum $a_{i+1} = \sum_{k=0}^{i} \text{gain}[k]$. A baseline solution recomputes each prefix sum from index `0` to `i` in $O(n^2)$ time, or materializes an explicit altitude array of length $n + 1$ in $O(n)$ time and $O(n)$ auxiliary space before scanning for its maximum.
+
+Because $a_{i+1}$ depends only on the immediately preceding altitude $a_i$ and the current elevation change `gain[i]`, storing the full array of intermediate altitudes is unnecessary. On each iteration, the algorithm overwrites the scalar `currentAltitude` ($a_i$) by adding `gain[i]` to form $a_{i+1}$ and immediately updates the second scalar `highestAltitude` ($\max_{0 \le k \le i} a_k$) via `maxOf(currentAltitude, highestAltitude)`, preserving the exact prefix-maximum invariant in a single pass with $O(1)$ auxiliary space.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span> The elevation at point $i + 1$ is the running prefix sum $a_{i+1} = a_i + \text{gain}[i]$. Tracking the running sum alongside its running maximum folds prefix reconstruction and maximum selection into one $O(n)$-time, $O(1)$-space pass.
@@ -92,6 +94,7 @@ public class FindTheHighestAltitude {
             current += g;
             highest = Math.max(highest, current);
         }
+
         return highest;
     }
 }
@@ -114,6 +117,7 @@ public:
             current += g;
             highest = std::max(highest, current);
         }
+
         return highest;
     }
 };
@@ -126,9 +130,11 @@ def largest_altitude(gain: list[int]) -> int:
     @return:     highest altitude reached
     """
     current = highest = 0
+
     for g in gain:
         current += g
         highest = max(highest, current)
+
     return highest
 ```
 
@@ -138,10 +144,12 @@ impl Solution {
     /// @return     highest altitude reached
     pub fn largest_altitude(gain: Vec<i32>) -> i32 {
         let (mut current, mut highest) = (0, 0);
+
         for g in gain {
             current += g;
             highest = highest.max(current);
         }
+
         highest
     }
 }

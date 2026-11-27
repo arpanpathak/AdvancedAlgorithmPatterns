@@ -22,25 +22,29 @@ Output: 3   (sem 1: 2,3; sem 2: 1; sem 3: 4)
 
 ## Intuition: Bitmask Dynamic Programming over Completed Courses
 
+Consider the example with `n = 4` courses, prerequisite pairs `dependencies = [[2,1],[3,1],[1,4]]`, and semester cap `k = 2`. In semester 1, courses `2` and `3` have no prerequisites, so taking both (`k = 2`) completes `{2, 3}` and unlocks course `1`. In semester 2, only course `1` is eligible; completing it unlocks course `4` for semester 3, yielding `3` semesters total. Now consider a slightly larger curriculum where three courses are simultaneously eligible while `k = 2`: picking two courses that unlock nothing immediately can delay a third course sitting at the head of a long prerequisite chain, adding an unnecessary semester.
+
 ### Why Greedy Scheduling Fails
 
 A standard topological sort such as Kahn's algorithm processes courses layer by layer, which is optimal when semester capacity is unbounded. Once at most `k` courses may be taken per semester, selecting an arbitrary subset of `k` eligible courses (or prioritizing solely by immediate out-degree or critical-path height) can fail on general directed acyclic graphs (DAGs). Deferring a course that unlocks a long downstream chain can extend the total schedule by one or more semesters. Indeed, precedence-constrained scheduling on $k$ identical processors is NP-hard in general (as noted in `MinimumTimeToFinishBuildByKWorkers.kt`), and unmemoized backtracking over semester sequences recomputes the same completed-course subsets along exponentially many orderings.
 
 ### Structural Invariant
 
-The minimum number of remaining semesters depends exclusively on the set $S \subseteq \{0, \dots, n - 1\}$ of completed courses, not on the specific semester partition by which $S$ was reached. Because $n \le 15$, each subset $S$ fits inside a single $n$-bit integer mask `finished`. Let $A(S) = \{i \notin S : \text{prereqs}[i] \subseteq S\}$ denote the set of currently eligible courses.
+Re-index the $n$ courses to $0, \dots, n - 1$ so each course occupies one bit position. Let $S \subseteq \{0, \dots, n - 1\}$ denote the set of already completed courses (stored as the $n$-bit integer mask `finished`), let $\text{prereqs}[i]$ denote the bitmask of prerequisites for course $i$, and let $f(S)$ denote the minimum number of additional semesters needed to complete all remaining courses starting from $S$. The value $f(S)$ depends exclusively on $S$, not on the earlier semester partition by which $S$ was reached. Because $n \le 15$, all $2^n$ possible subsets fit inside a small memoization table. Let $A(S) = \{i \notin S : \text{prereqs}[i] \subseteq S\}$ denote the set of currently eligible unfinished courses (computed as `availableMask`).
 
 - If $|A(S)| \le k$, taking every course in $A(S)$ immediately is provably optimal: an exchange argument shows that deferring an eligible course when semester capacity permits cannot decrease the remaining schedule length.
-- If $|A(S)| > k$, the recurrence evaluates every non-empty subset $T \subseteq A(S)$ of size at most $k$:
+- If $|A(S)| > k$, the recurrence evaluates every non-empty subset $T \subseteq A(S)$ of eligible courses chosen for the current semester with size $1 \le |T| \le k$:
 
 $$
 f(S) = 1 + \min_{\substack{T \subseteq A(S) \\ 1 \le |T| \le k}} f(S \cup T), \qquad f(2^n - 1) = 0.
 $$
 
+In the algorithm, each recursive call looks up `finished` in `cache`, constructs `availableMask` via bitwise AND checks against `requirements[i]`, and transitions to `finished | subset` for each valid submask `subset` of size at most `k` (or directly to `finished | availableMask` when at most `k` courses are eligible), adding `1` semester for the current round until all $n$ bits equal `1` (`2^n - 1`).
+
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Encoding the completed course set as a bitmask `finished` enables $O(1)$ prerequisite checks via `(finished & requirements[i]) == requirements[i]` and direct memoization over at most $2^n$ states. When $|A(S)| > k$, iterating `sub = (sub - 1) & availableMask` enumerates only valid submasks of `availableMask`, bounding total transitions across all states by $\sum_{S} 2^{n - |S|} = 3^n$.
+Encoding the completed course set $S$ as a bitmask `finished` enables $O(1)$ prerequisite checks via `(finished & requirements[i]) == requirements[i]` and direct memoization over at most $2^n$ states. When $|A(S)| > k$, iterating `sub = (sub - 1) & availableMask` enumerates only valid submasks $T \subseteq A(S)$ of unfinished courses; because each of the $n$ courses is either already in $S$, chosen in $T$, or deferred for later, the total number of transitions across all states is bounded by $\sum_{S} 2^{n - |S|} = 3^n$.
 
 </div>
 
@@ -159,6 +163,7 @@ public class ParallelCoursesII {
         if (memo.containsKey(finished)) return memo.get(finished);
 
         int available = 0;
+
         for (int i = 0; i < n; i++) {
             if ((finished & (1 << i)) == 0 && (finished & prereqs[i]) == prereqs[i]) {
                 available |= (1 << i);
@@ -170,11 +175,13 @@ public class ParallelCoursesII {
         }
 
         int best = Integer.MAX_VALUE;
+
         for (int sub = available; sub > 0; sub = (sub - 1) & available) {
             if (Integer.bitCount(sub) <= k) {
                 best = Math.min(best, 1 + solve(finished | sub));
             }
         }
+
         return memo.put(finished, best);
     }
 
@@ -192,6 +199,7 @@ public class ParallelCoursesII {
         for (int[] d : dependencies) {
             prereqs[d[1] - 1] |= (1 << (d[0] - 1));    // bit i = course i's prerequisite set
         }
+
         return solve(0);
     }
 }
@@ -211,6 +219,7 @@ class ParallelCoursesII {
         if (memo.count(finished)) return memo[finished];
 
         int available = 0;
+
         for (int i = 0; i < n; i++) {
             if ((finished & (1 << i)) == 0 && (finished & prereqs[i]) == prereqs[i]) {
                 available |= (1 << i);
@@ -222,11 +231,13 @@ class ParallelCoursesII {
         }
 
         int best = INT_MAX;
+
         for (int sub = available; sub > 0; sub = (sub - 1) & available) {
             if (__builtin_popcount(sub) <= k) {
                 best = std::min(best, 1 + solve(finished | sub));
             }
         }
+
         return memo[finished] = best;
     }
 
@@ -245,6 +256,7 @@ public:
         for (auto& d : dependencies) {
             prereqs[d[1] - 1] |= (1 << (d[0] - 1));
         }
+
         return solve(0);
     }
 };
@@ -261,6 +273,7 @@ def min_number_of_semesters(n: int, dependencies: list[list[int]], k: int) -> in
     @return:             min semesters
     """
     prereqs = [0] * n
+
     for pre, course in dependencies:
         prereqs[course - 1] |= 1 << (pre - 1)
 
@@ -272,6 +285,7 @@ def min_number_of_semesters(n: int, dependencies: list[list[int]], k: int) -> in
             return 0
 
         available = 0
+
         for i in range(n):
             if (finished & (1 << i)) == 0 and (finished & prereqs[i]) == prereqs[i]:
                 available |= 1 << i
@@ -281,10 +295,12 @@ def min_number_of_semesters(n: int, dependencies: list[list[int]], k: int) -> in
 
         best = float("inf")
         sub = available
+
         while sub:
             if sub.bit_count() <= k:
                 best = min(best, 1 + solve(finished | sub))
             sub = (sub - 1) & available
+
         return best
 
     return solve(0)
@@ -301,6 +317,7 @@ impl Solution {
     pub fn min_number_of_semesters(n: i32, dependencies: Vec<Vec<i32>>, k: i32) -> i32 {
         let n = n as usize;
         let mut prereqs = vec![0u32; n];
+
         for d in dependencies {
             prereqs[d[1] as usize - 1] |= 1 << (d[0] - 1);
         }
@@ -314,6 +331,7 @@ impl Solution {
             if let Some(&v) = memo.get(&finished) { return v; }
 
             let mut available = 0u32;
+
             for i in 0..n {
                 if finished & (1 << i) == 0 && finished & prereqs[i] == prereqs[i] {
                     available |= 1 << i;
@@ -325,12 +343,14 @@ impl Solution {
             } else {
                 let mut best = i32::MAX;
                 let mut sub = available;
+
                 while sub > 0 {
                     if sub.count_ones() as usize <= k {
                         best = best.min(1 + solve(finished | sub, prereqs, k, n, all, memo));
                     }
                     sub = (sub - 1) & available;
                 }
+
                 best
             };
             memo.insert(finished, result);
@@ -360,17 +380,21 @@ When `availableCount <= k`, taking all eligible courses immediately is always op
 
 ## Complexity
 
-**Time.** Summing submask enumerations over all $2^n$ bitmasks yields at most $3^n$ transitions (since each element is either already finished, chosen in the current semester, or deferred):
+**Time.** Over $n$ courses, summing submask enumerations across all $2^n$ bitmasks $S$ yields at most $3^n$ transitions (since each course is either already in `finished`, chosen in the current semester's `subset`, or deferred):
 
 $$
 T(n) = O(3^n)
 $$
+
+In the algorithm, the `while (subset > 0)` submask loop explores only subsets of `availableMask` (which is disjoint from `finished`), so each of the $3^n$ `(finished, subset)` assignments is evaluated at most once across the entire memoized recursion.
 
 **Space.** Storing the memoization table over all reachable bitmasks requires:
 
 $$
 S(n) = O(2^n)
 $$
+
+The `cache` map stores at most one integer answer per bitmask `finished` in $[0, 2^n - 1]$, and the recursion stack depth never exceeds $n$ semesters.
 
 ## Variants & Follow-Ups
 

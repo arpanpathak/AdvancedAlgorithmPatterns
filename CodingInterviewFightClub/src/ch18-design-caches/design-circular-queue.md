@@ -23,12 +23,14 @@ Design a fixed-capacity circular queue (ring buffer) of size $k$ that reuses vac
 
 ## Intuition: Fixed Array with Modular Wraparound and Size Counter
 
-A linear array queue fails the $O(1)$ contract in one of two ways: either `deQueue()` shifts all remaining elements left in $O(k)$ time, or advancing `front` without wraparound wastes vacated prefix slots until the buffer hits the physical end of the array even when nearly empty.
+Trace a circular queue of capacity $k = 3$ backed by `queue[0..2]` with `front = 0`, `rear = 0`, and `size = 0`. Enqueuing `1`, `2`, and `3` fills slots `0`, `1`, and `2`, advancing `rear` from `0 -> 1 -> 2 -> 0` by wrapping around modulo `3`. Calling `deQueue()` vacates slot `0` by moving `front` to `1` (`size = 2`), so the next `enQueue(4)` writes directly into the reclaimed `queue[0]` and advances `rear` to `1` without shifting `2` or `3`.
+
+A linear array queue fails this $O(1)$ contract in one of two ways: either `deQueue()` shifts all remaining elements left in $O(k)$ time, or advancing `front` without wraparound wastes vacated prefix slots until the buffer hits the physical end of the array even when nearly empty.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Fold a fixed-length array of size `capacity` into a logical ring using modular arithmetic: `enQueue` writes to `queue[rear]` and advances `rear = (rear + 1) % capacity`, while `deQueue` advances `front = (front + 1) % capacity`. Tracking an explicit `size` counter resolves the `front == rear` ambiguity between empty (`size == 0`) and full (`size == capacity`) without wasting a sentinel slot.
+Fold a fixed-length array of length `capacity` ($k$) into a logical ring using modular arithmetic: `enQueue` writes to `queue[rear]` and advances the write cursor via `rear = (rear + 1) % capacity`, while `deQueue` advances the read cursor via `front = (front + 1) % capacity` so both pointers wrap cleanly from `capacity - 1` back to `0`. Tracking an explicit `size` counter resolves the `front == rear` ambiguity between empty (`size == 0`) and full (`size == capacity`) without wasting a sentinel slot.
 
 </div>
 

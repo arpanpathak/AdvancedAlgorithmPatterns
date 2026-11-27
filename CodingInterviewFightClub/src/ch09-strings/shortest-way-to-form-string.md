@@ -22,13 +22,23 @@ Input:  source = "abc", target = "acdbc"   -> Output: -1
 
 ## Intuition: Greedy Subsequence Consumption Across Repeated Scans
 
+Picture `source = "abc"` as a reusable strip of letters that must be read from left to right, skipping any letters not needed on the current pass. To build `target = "abcbc"`, the first scan over `"abc"` matches `'a'`, `'b'`, and `'c'` in order, consuming the prefix `"abc"` and leaving `"bc"`. The second scan starts again at the beginning of `"abc"`, skips `'a'`, and matches `'b'` and `'c'`, completing `"abcbc"` in `2` passes. By contrast, for `target = "acdbc"`, the character `'d'` never appears in `"abc"`, so no number of passes can form `target` and the answer is `-1`.
+
 ### Why Partition Search and Dynamic Programming Are Excessive
 
-A brute-force baseline enumerates all ways to split `target` (of length $m$) into contiguous substrings and tests whether each piece is a subsequence of `source` (of length $n$), exploring up to $O(2^m)$ partitions. Dynamic programming over prefixes of `target` avoids exponential blowup by checking, for each prefix length $i$, all split points $j < i$ such that `target[j..i)` is a subsequence of `source`. That formulation still costs $O(m^2 \cdot n)$ time, performing redundant subsequence checks because every shorter valid piece is already a prefix of a longer valid subsequence.
+Let $n = |\text{source}|$ and $m = |\text{target}|$. A brute-force baseline enumerates all ways to split `target` into contiguous substrings and tests whether each piece is a subsequence of `source`, exploring up to $O(2^m)$ partitions. Dynamic programming over prefixes of `target` avoids exponential blowup by checking, for each prefix length $i \in \{1, \dots, m\}$, all earlier split points $j < i$ such that `target[j..i)` is a subsequence of `source`. That formulation still costs $O(m^2 \cdot n)$ time, performing redundant subsequence checks because stopping a pass early can never help later passes when the remaining suffix could have been shortened further on the current scan.
 
 ### Greedy Stays-Ahead Invariant
 
-First verify that every character appearing in `target` exists in `source`; otherwise no concatenation of subsequences can produce `target`. When every character of `target` is present in `source`, a single left-to-right scan of `source` greedily matches the longest possible prefix of the remaining suffix `target[targetIndex..]`. By an exchange argument, suppose an optimal decomposition covers `target` using $k^*$ copies and reaches cumulative index $p_r^*$ after $r$ copies, while the greedy algorithm reaches index $p_r^{\text{greedy}}$. By induction, $p_r^{\text{greedy}} \ge p_r^*$ holds for every $r \ge 0$: if $p_{r-1}^{\text{greedy}} \ge p_{r-1}^*$, then the portion of the optimal $r$-th subsequence lying at or after $p_{r-1}^{\text{greedy}}$ is itself a valid subsequence of `source`, so the greedy $r$-th scan matches at least as far as $p_r^*$. Consequently, the greedy algorithm finishes in at most $k^*$ passes and is optimal.
+First verify that every character appearing in `target` exists in `source`; otherwise no concatenation of subsequences can produce `target`. When every character of `target` is present in `source`, a single left-to-right scan of `source` greedily matches the longest possible prefix of the remaining suffix `target[targetIndex..]`.
+
+To prove optimality by an exchange argument, let $k^*$ denote the minimum number of passes used by an optimal decomposition, let $r \ge 0$ count the number of passes completed so far, let $p_r^*$ denote the number of `target` characters covered after $r$ passes of the optimal decomposition, and let $p_r^{\text{greedy}}$ denote the number covered after $r$ passes of the greedy scan. By induction on $r$,
+
+$$
+p_r^{\text{greedy}} \ge p_r^*
+$$
+
+holds for every $r \ge 0$. In the base case $r = 0$, both start at $0$. If $p_{r-1}^{\text{greedy}} \ge p_{r-1}^*$, then the portion of the optimal $r$-th subsequence lying at or after index $p_{r-1}^{\text{greedy}}$ is itself a valid subsequence of `source`, so the greedy $r$-th scan matches at least as far as $p_r^*$. In the algorithm, this invariant means the inner loop always increments `targetIndex` on every match `source[sourceIndex] == target[targetIndex]` and never holds back a character for a later pass, guaranteeing that the outer loop reaches `target.length` in at most $k^*$ passes.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -126,6 +136,7 @@ public class ShortestWayToFormString {
      */
     public int shortestWay(String source, String target) {
         boolean[] present = new boolean[26];
+
         for (char c : source.toCharArray()) present[c - 'a'] = true;
 
         for (char c : target.toCharArray()) {
@@ -143,6 +154,7 @@ public class ShortestWayToFormString {
                 si++;
             }
         }
+
         return count;
     }
 }
@@ -177,6 +189,7 @@ public:
                 si++;
             }
         }
+
         return count;
     }
 };
@@ -237,6 +250,7 @@ impl Solution {
                 si += 1;
             }
         }
+
         count
     }
 }
@@ -254,17 +268,23 @@ Output: 2 ✓
 
 ## Complexity
 
-**Time.** At most $m = |target|$ passes are required, and each pass scans $n = |source|$ characters:
+Let $n = |\text{source}|$ and $m = |\text{target}|$.
+
+**Time.** Once character membership is verified, each pass advances `targetIndex` by at least `1`, so at most $m$ passes are required and each pass scans at most $n$ characters of `source`:
 
 $$
 T(n, m) = O(m \cdot n)
 $$
 
-**Space.** Storing the character membership set for `source` takes space proportional to the alphabet size (bounded by $n$):
+The initial membership check adds $O(n + m)$ time, which is absorbed by $O(m \cdot n)$.
+
+**Space.** Storing the character membership set for `source` takes space proportional to the number of distinct characters in `source` (bounded by $n$, or $O(1)$ for a fixed 26-letter alphabet):
 
 $$
 S(n) = O(n)
 $$
+
+The scan pointers `sourceIndex`, `targetIndex`, and `count` use $O(1)$ extra space.
 
 ## Variants and Follow-Ups
 

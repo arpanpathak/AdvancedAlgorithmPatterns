@@ -28,12 +28,14 @@ map.get(2);   -> -1
 
 ## Intuition: Array Indexing Coupled with Collision Resolution
 
-Maintaining `(key, value)` entries in an unsorted list or dynamic array forces `get`, `put`, and `remove` to scan up to $n$ entries linearly, costing $\Theta(n)$ per operation and $\Theta(n^2)$ across $n$ calls. Conversely, allocating a direct-address array indexed by the raw key $k$ achieves $O(1)$ worst-case access, but demands $\Theta(U)$ memory where $U$ is the size of the key universe. While $U = 10^6 + 1$ fits in memory for bounded integer keys, direct addressing fails catastrophically for 64-bit integers, strings, or sparse key domains where $U \gg n$.
+Imagine a compact backing array with `5` slots (`0` through `4`) that maps each integer key `k` to slot `k % 5`. Calling `put(1, 10)` places `(1, 10)` into slot `1`. Calling `put(6, 60)` also computes `6 % 5 = 1`, colliding with key `1` at the same slot. To return the right value on `get(6)` without overwriting `(1, 10)`, the table must store each key alongside its value and follow a deterministic rule to place colliding entries either in a per-slot list or in the next available array slot.
 
-A general hash table bridges this gap by compressing the key universe $U$ into $M$ array slots via a hash function $h(k) = k \bmod M$, where $M$ is chosen to be a prime number to mitigate modular clustering on patterned keys. By the pigeonhole principle, whenever $U > M$, distinct keys can map to the same slot ($h(k_1) = h(k_2)$). Preserving $O(1)$ expected time therefore depends on two coupled invariants: **collision resolution** (keeping colliding entries distinguishable by storing `(key, value)` pairs and comparing `entry.key == key`) and **bounded load factor** $\alpha = n / M$ (limiting the expected number of entries per slot to $O(1)$).
+Let $n$ denote the number of stored entries and $U$ denote the size of the key universe. Maintaining `(key, value)` entries in an unsorted list or dynamic array forces `get`, `put`, and `remove` to scan up to $n$ entries linearly, costing $\Theta(n)$ per operation and $\Theta(n^2)$ across $n$ calls. Conversely, allocating a direct-address array indexed by the raw key $k$ achieves $O(1)$ worst-case access, but demands $\Theta(U)$ memory. While $U = 10^6 + 1$ fits in memory for bounded integer keys, direct addressing fails for 64-bit integers, strings, or sparse key domains where $U \gg n$.
 
-1. **Separate chaining:** Each slot $h(k)$ holds a bucket (linked list or dynamic array) of `(key, value)` pairs. Under simple uniform hashing, the expected bucket length is $\alpha = n / M$, giving $O(1 + \alpha)$ expected time for `put`, `get`, and `remove`.
-2. **Open addressing:** All entries reside directly inside the backing array. When slot $h(k)$ is occupied, insertion probes a deterministic sequence $(h(k) + f(i)) \bmod M$ (for example, linear probing $f(i) = i$) until finding a matching key or an empty slot. Lookups replay the exact same probe sequence.
+A general hash table bridges this gap by compressing the key universe $U$ into $M$ array slots via a hash function $h(k) = k \bmod M$, where the bucket count $M$ is chosen to be a prime number to mitigate modular clustering on patterned keys. By the pigeonhole principle, whenever $U > M$, distinct keys $k_1 \ne k_2$ can map to the same slot ($h(k_1) = h(k_2)$). In the algorithm, preserving $O(1)$ expected time depends on two coupled invariants: **collision resolution** (storing `(key, value)` pairs and checking `entry.key == key` during lookup and deletion) and a **bounded load factor** $\alpha = n / M$ (the average number of stored entries per slot, kept $O(1)$ so every lookup visits only a constant expected number of entries):
+
+1. **Separate chaining:** Each slot $h(k)$ holds a bucket (linked list or dynamic array) of `(key, value)` pairs. Under simple uniform hashing, the expected bucket length is $\alpha = n / M$, so scanning the single bucket at index $h(k)$ executes `put`, `get`, and `remove` in $O(1 + \alpha)$ expected time.
+2. **Open addressing:** All entries reside directly inside the backing array. When slot $h(k)$ is occupied, insertion probes a deterministic sequence of slots $(h(k) + f(i)) \bmod M$ indexed by probe step $i = 0, 1, 2, \dots$ (for example, linear probing $f(i) = i$) until locating a matching key or an empty slot. Lookups replay the exact same probe sequence.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -136,6 +138,7 @@ class MyHashMapGeneral {
         for (int[] pair : buckets[h]) {
             if (pair[0] == key) return pair[1];
         }
+
         return -1;
     }
 
@@ -162,6 +165,7 @@ public:
     /** @param key non-negative key */
     void put(int key, int value) {
         int h = hash(key);
+
         for (auto& [k, v] : buckets[h]) {
             if (k == key) { v = value; return; }        // update existing
         }
@@ -171,9 +175,11 @@ public:
     /** @param key non-negative key */
     int get(int key) {
         int h = hash(key);
+
         for (auto& [k, v] : buckets[h]) {
             if (k == key) return v;
         }
+
         return -1;
     }
 
@@ -198,6 +204,7 @@ class MyHashMap:
 
     def put(self, key: int, value: int) -> None:
         bucket = self.buckets[self._hash(key)]
+
         for i, (k, _) in enumerate(bucket):
             if k == key:
                 bucket[i] = (key, value)        # update existing
@@ -208,10 +215,12 @@ class MyHashMap:
         for k, v in self.buckets[self._hash(key)]:
             if k == key:
                 return v
+
         return -1
 
     def remove(self, key: int) -> None:
         bucket = self.buckets[self._hash(key)]
+
         for i, (k, _) in enumerate(bucket):
             if k == key:
                 bucket.pop(i)

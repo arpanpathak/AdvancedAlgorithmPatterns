@@ -22,9 +22,9 @@ Input:  s = " 3+5 / 2 "             -> Output: 5
 
 ## Intuition: `(` Invokes a Recursive Call and `)` Returns
 
-Combining all four operators (`+`, `-`, `*`, `/`) with nested parentheses breaks the sign-stack shortcut from [8.11](basic-calculator.md), because multiplication and division do not distribute trivially across outer signs without evaluating sub-expressions first. Scanning ahead to find the matching `')'` for each `'('` and slicing substrings degrades to $O(n^2)$ time on nested expressions such as `"((((1+2))))"`.
+Consider `s = "2*(5+5*2)/3+(6/2+8)"`. Evaluating the first parenthesized group `(5+5*2)` yields the single integer `15`, and evaluating `(6/2+8)` yields `11`; from the outer expression's perspective, the entire input behaves identically to `2 * 15 / 3 + 11 = 21`. Combining all four operators (`+`, `-`, `*`, `/`) with nested parentheses breaks the sign-stack shortcut from [8.11](basic-calculator.md), because multiplication and division cannot distribute across outer signs without evaluating sub-expressions first. Scanning ahead to find the matching `')'` for each `'('` and slicing substrings also degrades to $O(n^2)$ time on nested expressions of length $n$ such as `"((((1+2))))"`.
 
-The pending-term accumulator from [8.10](basic-calculator-ii.md) handles `*` and `/` precedence at a single nesting level, while recursive descent handles parentheses cleanly: when the scan encounters `'('`, a recursive call evaluates the parenthesized sub-expression and returns its integer value into `num`; when it encounters `')'`, the current call breaks out of its loop, flushes its final pending term, and returns the sum of its local stack:
+The pending-term accumulator from [8.10](basic-calculator-ii.md) handles `*` and `/` precedence at a single nesting level, while recursive descent handles parentheses: when the scan encounters `'('`, a recursive call evaluates the parenthesized sub-expression and returns its integer value into `num`; when it encounters `')'`, the current call breaks out of its loop, flushes its final pending term, and returns the sum of its local stack:
 
 ```kotlin
 var index = 0
@@ -189,6 +189,7 @@ public class BasicCalculatorIII {
             case '*': result = 1; while (!stack.isEmpty()) result *= stack.pop(); result *= num; break;
             default:  while (!stack.isEmpty()) result += stack.pop(); result /= num;
         }
+
         return result;
     }
 }

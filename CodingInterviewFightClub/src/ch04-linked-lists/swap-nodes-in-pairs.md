@@ -23,9 +23,9 @@ Input:  head = [1]         -> Output: [1]
 
 ## Intuition: Sentinel Predecessor and Local Three-Edge Rewiring
 
-Swapping node values violates the problem contract, and a recursive formulation consumes $O(n)$ call-stack frames proportional to the number of pairs. Performing the swap iteratively in $O(1)$ space requires recognizing that reversing an adjacent pair `(node1, node2)` affects **three** outgoing edges, including the incoming edge from the node immediately preceding `node1`.
+Consider swapping adjacent pairs in `1 -> 2 -> 3 -> 4 -> null`. Turning the first pair `(1, 2)` into `2 -> 1 -> 3 -> 4` requires updating **three** outgoing links: the incoming link before `1` must point to `2`, node `1` must jump over `2` to point to `3`, and node `2` must point back to `1`. Prepending a sentinel `dummy` node before `1` gives the first pair `(1, 2)` the exact same predecessor pointer `prev` that node `1` provides for the next pair `(3, 4)`.
 
-Starting from the local chain `prev -> node1 -> node2 -> rest`, three pointer assignments transform the segment into `prev -> node2 -> node1 -> rest` without losing reachability of `rest`:
+Swapping node values violates the problem contract, and a recursive formulation consumes $O(n)$ call-stack frames proportional to the number of pairs (where $n$ is the list length). Performing the swap iteratively in $O(1)$ space starts from the local chain `prev -> node1 -> node2 -> rest` and applies three ordered pointer assignments to transform it into `prev -> node2 -> node1 -> rest` without losing reachability of `rest`:
 
 1. `prev.next = node2` attaches the predecessor to the new first node of the pair.
 2. `node1.next = node2.next` links `node1` forward to `rest` before `node2.next` is overwritten.
@@ -127,6 +127,7 @@ public class SwapNodesInPairs {
 
             prev = n1;
         }
+
         return dummy.next;
     }
 }
@@ -154,6 +155,7 @@ public:
 
             prev = n1;
         }
+
         return dummy.next;
     }
 };
@@ -178,6 +180,7 @@ def swap_pairs(head: Optional["ListNode"]) -> Optional["ListNode"]:
         n2.next = n1                # n2 lands before n1
 
         prev = n1
+
     return dummy.next
 ```
 

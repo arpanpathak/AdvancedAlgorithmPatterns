@@ -32,41 +32,47 @@ Explanation: Each merge reduces the pile count by k - 1 = 2. Starting from 4 pil
 
 ## Intuition: Feasibility Invariant and Three-Dimensional Interval State
 
+Consider `stones = [3, 2, 4, 1]` with `k = 2`. Merging `[3, 2]` into `5` (cost `5`) and `[4, 1]` into `5` (cost `5`) yields `[5, 5]`, whose final merge costs `10`, for a total cost of `20`. By contrast, merging `[2, 4]` first into `6` (cost `6`) yields `[3, 6, 1]`, forcing that heavier intermediate pile of `6` to be paid for again in later merges (`6 + 7 + 10 = 23` or `6 + 9 + 10 = 25`). Two structural properties stand out immediately: each merge replaces `k` adjacent piles with `1` (reducing the pile count by `k - 1`, which is why `k = 3` on `4` piles can only reach `2` piles and never `1`), and the final merge of any interval always pays the sum of all stones in that interval regardless of how its `k` constituent piles were formed.
+
 An exhaustive search over all valid merge sequences branches over every contiguous window of $k$ piles at each step, producing an exponential/factorial search tree that explodes rapidly as $n$ approaches $30$. A local greedy strategy, repeatedly merging the $k$ consecutive piles with the smallest current sum, also fails to achieve the global minimum. Consider `stones = [6, 4, 4, 6]` with `k = 2`:
 - Greedy merges the smallest adjacent pair `(4, 4)` first (cost `8`), producing `[6, 8, 6]`, then merges `(6, 8)` (cost `14`) to get `[14, 6]`, and finally merges `(14, 6)` (cost `20`), for a total cost of `8 + 14 + 20 = 42`.
 - Optimal merges `(6, 4)` (cost `10`) and `(4, 6)` (cost `10`) independently to form `[10, 10]`, then combines them (cost `20`), achieving a total cost of `10 + 10 + 20 = 40`.
 
 Solving this problem requires combining a modular feasibility invariant with a three-dimensional interval recurrence.
 
-**Feasibility invariant.** Every merge replaces $k$ consecutive piles with $1$ pile, decreasing the total number of piles by exactly $k - 1$. Reducing $n$ piles to $1$ pile requires eliminating $n - 1$ piles in total, which is achievable if and only if $k - 1$ divides $n - 1$:
+**Feasibility invariant.** Let $n$ be the initial number of stone piles and $k$ be the exact number of consecutive piles combined per move. Every merge replaces $k$ consecutive piles with $1$ pile, decreasing the total number of piles by exactly $k - 1$. Reducing $n$ piles to $1$ pile requires eliminating $n - 1$ piles in total, which is achievable if and only if $k - 1$ divides $n - 1$:
 
 $$
 (n - 1) \bmod (k - 1) = 0 \quad \Longleftrightarrow \quad \text{a valid merge sequence exists}
 $$
 
-Whenever this divisibility condition fails, no valid sequence of merges exists and the algorithm returns `-1` immediately.
+Whenever this divisibility condition fails, no valid sequence of merges exists and the algorithm returns `-1` immediately before allocating the memoization table.
 
-**Three-dimensional interval state.** Unlike binary merging ($k = 2$), an arbitrary subinterval `stones[i..j]` cannot always be collapsed directly to a single pile; it may remain as $m$ intermediate piles ($1 \le m \le k$) that later participate in a merge with neighboring subintervals. Defining the state to explicitly track the target pile count $m$ resolves this dependency:
+**Three-dimensional interval state.** Unlike binary merging ($k = 2$), an arbitrary subinterval `stones[i..j]` cannot always be collapsed directly to a single pile; it may remain as $m$ intermediate piles ($1 \le m \le k$) that later participate in a merge with neighboring subintervals. Let $i$ and $j$ ($0 \le i \le j < n$) denote the inclusive start and end indices of the subinterval `stones[i..j]`, and let $m$ ($1 \le m \le k$) denote the target number of piles remaining after merging within `[i, j]`. Defining the state to explicitly track $m$ resolves this dependency:
 
 $$
 dp[i][j][m] = \text{min cost to reduce } stones[i..j] \text{ to exactly } m \text{ piles}
 $$
 
+Each memoized entry `dp[i][j][m]` caches the minimum cumulative merge cost for reducing `stones[i..j]` to $m$ piles (or an unreachable sentinel such as `INF` when that reduction is impossible).
+
 The transitions split into two cases:
 
-- **Reducing to $1$ pile ($m = 1$):** An interval of length greater than $1$ becomes a single pile if and only if it is first reduced to $k$ piles and those $k$ piles are combined in one final merge. Regardless of how the $k$ intermediate piles were formed, their total stone count equals the sum of the entire subarray, queried in $O(1)$ time via a prefix-sum array:
+- **Reducing to $1$ pile ($m = 1$):** An interval of length greater than $1$ becomes a single pile if and only if it is first reduced to $k$ piles and those $k$ piles are combined in one final merge. Define `prefix[t]` as the sum of the first $t$ piles (`stones[0..t-1]`, with `prefix[0] = 0`), so `prefix[j + 1] - prefix[i]` gives the total stone count of `stones[i..j]` in $O(1)$ time regardless of how the $k$ intermediate piles were formed:
 
 $$
 dp[i][j][1] = dp[i][j][k] + (prefix[j+1] - prefix[i])
 $$
 
-- **Reducing to $m$ piles ($2 \le m \le k$):** Partition `[i, j]` at an index $p$ so that the left prefix `[i, p]` collapses to $1$ pile and the right suffix `[p + 1, j]` collapses to $m - 1$ piles. No merge occurs across the boundary $p$ at this step, so the transition sums the two subproblem costs directly:
+In the algorithm, evaluating `solve(i, j, 1)` delegates to `solve(i, j, k)` and adds the $O(1)$ prefix-sum difference for that final $k$-way merge.
+
+- **Reducing to $m$ piles ($2 \le m \le k$):** Partition `[i, j]` at a split index $p$ ($i \le p < j$) so that the left prefix `[i, p]` collapses to $1$ pile and the right suffix `[p + 1, j]` collapses to $m - 1$ piles. No merge occurs across the boundary $p$ at this step, so the transition sums the two subproblem costs directly:
 
 $$
 dp[i][j][m] = \min_{p \in \{i, i+(k-1), i+2(k-1), \dots\}} \big(dp[i][p][1] + dp[p+1][j][m-1]\big)
 $$
 
-Advancing the split index $p$ in increments of $k - 1$ enforces the feasibility invariant on the left subinterval: `[i, p]` can collapse to $1$ pile only when $(p - i) \bmod (k - 1) = 0$. Stepping by $k - 1$ both guarantees valid partitions and reduces the inner-loop work by a factor of $k - 1$.
+In the inner loop, advancing the split index $p$ in steps of $k - 1$ enforces the feasibility invariant on the left subinterval (since `[i, p]` can collapse to $1$ pile only when $(p - i) \bmod (k - 1) = 0$), which prunes infeasible splits and reduces inner-loop work by a factor of $k - 1$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -165,8 +171,10 @@ public class MinimumCostToMergeStones {
         if ((n - 1) % (k - 1) != 0) return -1;            // parity check
 
         prefix = new int[n + 1];
+
         for (int i = 0; i < n; i++) prefix[i + 1] = prefix[i] + stones[i];
         memo = new int[n][n][k + 1];
+
         for (int[][] a : memo) for (int[] b : a) Arrays.fill(b, -1);
         this.k = k;
         return solve(0, n - 1, 1);
@@ -195,6 +203,7 @@ public class MinimumCostToMergeStones {
                 }
             }
         }
+
         return memo[i][j][m] = best;
     }
 }
@@ -221,6 +230,7 @@ public:
         if ((n - 1) % (k - 1) != 0) return -1;
 
         prefix.assign(n + 1, 0);
+
         for (int i = 0; i < n; i++) prefix[i + 1] = prefix[i] + stones[i];
         memo.assign(n, std::vector<std::vector<int>>(n, std::vector<int>(k + 1, -1)));
         this->k = k;
@@ -243,6 +253,7 @@ private:
                 if (left != INT_MAX && right != INT_MAX) best = std::min(best, left + right);
             }
         }
+
         return memo[i][j][m] = best;
     }
 };
@@ -260,6 +271,7 @@ def merge_stones(stones: list[int], k: int) -> int:
         return -1                                  # parity check
 
     prefix = [0] * (n + 1)
+
     for i, s in enumerate(stones):
         prefix[i + 1] = prefix[i] + s
 
@@ -279,10 +291,12 @@ def merge_stones(stones: list[int], k: int) -> int:
             sub = solve(i, j, k)
             return sub + (prefix[j + 1] - prefix[i]) if sub != float("inf") else float("inf")
         best = float("inf")
+
         for p in range(i, j, k - 1):               # step by k-1: [i,p] must collapse to 1 pile
             left, right = solve(i, p, 1), solve(p + 1, j, m - 1)
             if left != float("inf") and right != float("inf"):
                 best = min(best, left + right)
+
         return best
 
     return solve(0, n - 1, 1)
@@ -300,6 +314,7 @@ impl Solution {
             return -1;
         }
         let mut prefix = vec![0i32; n + 1];
+
         for i in 0..n {
             prefix[i + 1] = prefix[i] + stones[i];
         }
@@ -377,15 +392,17 @@ For the infeasible case `stones = [3, 2, 4, 1]`, `k = 3`, the initial check comp
 
 ## Complexity
 
+Let $n$ denote the number of stone piles and $k$ denote the exact number of consecutive piles merged per move.
+
 **Time.** There are $O(n^2 k)$ states `(i, j, m)`, and each transition iterates over at most $n / (k - 1)$ split points:
 
 $$
 T(n) = O\!\left(n^2 k \cdot \frac{n}{k}\right) = O(n^3)
 $$
 
-With $n \le 30$, the entire state space contains at most a few thousand reachable entries.
+Stepping the split index `p` by `k - 1` cancels the factor of $k$ from the third state dimension, keeping total runtime cubic in $n$. With $n \le 30$, the entire state space contains at most a few thousand reachable entries.
 
-**Space.** Storing the three-dimensional memoization table requires $O(n^2 k)$ auxiliary space.
+**Space.** Storing the three-dimensional memoization table `dp[i][j][m]` requires $O(n^2 k)$ auxiliary space.
 
 ## Variants and Follow-Ups
 

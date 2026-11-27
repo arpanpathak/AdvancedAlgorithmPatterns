@@ -25,7 +25,9 @@ Input:  "1e1.4.5.6"                 -> "Neither"   (not all digits)
 
 ## Intuition: Grammar-Based Segment Validation
 
-Two common baselines fail on subtle specification boundaries. Monolithic regular expressions obscure individual failure modes and frequently mishandle leading zeros, trailing delimiters, or mixed-case hexadecimal digits while adding engine overhead. Conversely, naive splitting followed directly by integer parsing (such as `Integer.parseInt`) accepts illegal leading zeros (`"01"` parses to `1`) and leading signs (`"+1"`), overflows on long digit runs, or drops trailing empty tokens when using language defaults such as Java's one-argument `String.split`.
+Compare `"172.16.254.1"` against `"01.01.01.01"`, `"256.256.256.256"`, and `"2001:0db8:85a3:0:0:8A2E:0370:7334"`. The delimiter immediately separates the two formats: dots (`'.'`) signal a 4-segment IPv4 check where each segment must contain 1 to 3 decimal digits with no leading zero and numeric value at most `255` (rejecting `"01"` by the leading-zero rule and `"256"` by the upper bound), whereas colons (`':'`) signal an 8-segment IPv6 check where each segment has 1 to 4 hexadecimal digits and leading zeros such as `"0db8"` are permitted.
+
+Two common baselines fail on subtle specification boundaries. Monolithic regular expressions obscure individual failure modes and frequently mishandle leading zeros, trailing delimiters, or mixed-case hexadecimal digits while adding engine overhead. Conversely, direct splitting followed immediately by integer parsing (such as `Integer.parseInt`) accepts illegal leading zeros (`"01"` parses to `1`) and leading signs (`"+1"`), overflows on long digit runs, or drops trailing empty tokens when using language defaults such as Java's one-argument `String.split`.
 
 Format validation problems reduce to deterministic grammar checks: because valid IPv4 and IPv6 addresses are disjoint regular languages partitioned by their structural delimiters (`'.'` versus `':'`), validation decomposes into an ordered conjunction of independent, short-circuiting segment invariants. Correctness depends on enumerating every corner case without omission.
 
@@ -151,6 +153,7 @@ public class ValidateIPAddress {
                 return false;                          // overflow (very long segment)
             }
         }
+
         return true;
     }
 
@@ -165,6 +168,7 @@ public class ValidateIPAddress {
                 if (!hex) return false;
             }
         }
+
         return true;
     }
 }
@@ -179,6 +183,7 @@ class ValidateIPAddress {
     bool isIPv4(const std::string& ip) {
         std::vector<std::string> parts;
         std::string cur;
+
         for (char c : ip) {
             if (c == '.') { parts.push_back(cur); cur.clear(); }
             else cur += c;
@@ -190,18 +195,21 @@ class ValidateIPAddress {
             if (p.empty() || p.size() > 3) return false;
             if (p.size() > 1 && p[0] == '0') return false;        // no leading zeros
             int value = 0;
+
             for (char c : p) {
                 if (!std::isdigit(c)) return false;
                 value = value * 10 + (c - '0');
             }
             if (value > 255) return false;
         }
+
         return true;
     }
 
     bool isIPv6(const std::string& ip) {
         std::vector<std::string> parts;
         std::string cur;
+
         for (char c : ip) {
             if (c == ':') { parts.push_back(cur); cur.clear(); }
             else cur += c;
@@ -216,6 +224,7 @@ class ValidateIPAddress {
                 if (!hex) return false;
             }
         }
+
         return true;
     }
 
@@ -247,6 +256,7 @@ def valid_ip_address(query_ip: str) -> str:
                 return False
             if int(p) > 255:                 # int() also handles absurd lengths
                 return False
+
         return True
 
     def is_ipv6(ip: str) -> bool:
@@ -258,12 +268,14 @@ def valid_ip_address(query_ip: str) -> str:
                 return False
             if not all(c.isdigit() or c.lower() in "abcdef" for c in p):
                 return False
+
         return True
 
     if is_ipv4(query_ip):
         return "IPv4"
     if is_ipv6(query_ip):
         return "IPv6"
+
     return "Neither"
 ```
 
@@ -281,6 +293,7 @@ impl Solution {
                 if !p.bytes().all(|b| b.is_ascii_digit()) { return false; }
                 if p.parse::<i32>().map_or(true, |v| v > 255) { return false; }
             }
+
             true
         }
 
@@ -291,6 +304,7 @@ impl Solution {
                 if p.is_empty() || p.len() > 4 { return false; }
                 if !p.bytes().all(|b| b.is_ascii_hexdigit()) { return false; }
             }
+
             true
         }
 
@@ -349,17 +363,23 @@ Two edge cases illustrate why every invariant is independent. The input `"01.01.
 
 ## Complexity
 
-**Time.** Splitting the string and validating every character of each segment scans the input at most a constant number of times:
+Let $n$ denote the length of `queryIP`.
+
+**Time.** Splitting the string and validating every character of each segment scans the $n$ characters at most a constant number of times:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Storing the list of split segments requires space proportional to the input length (or $O(1)$ if implemented with index-based scanning without `split`):
+Each predicate inspects each character a bounded number of times and short-circuits on the first violation.
+
+**Space.** Storing the list of split segments requires space proportional to $n$ (or $O(1)$ if implemented with index-based scanning without `split`):
 
 $$
 S(n) = O(n)
 $$
+
+The split array holds slices whose total length equals the non-delimiter characters of `queryIP`.
 
 ## Variants & follow-ups
 

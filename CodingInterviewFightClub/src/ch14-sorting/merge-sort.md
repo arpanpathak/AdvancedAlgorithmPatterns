@@ -22,13 +22,15 @@ Output: [3, 9, 10, 27, 38, 43, 82]
 
 ## Intuition: Divide Into Halves and Merge Sorted Sequences
 
-Quadratic sorting algorithms such as bubble sort and insertion sort resolve at most one inversion per adjacent swap. Because an array of length $n$ can contain up to $\binom{n}{2} = \Theta(n^2)$ inversions, any algorithm that moves elements by only one position per comparison is bounded below by $\Omega(n^2)$ work in the worst case.
+Consider sorting `[38, 27, 43, 3, 9, 82, 10]`. Suppose the left half and right half have already been sorted into two neat decks: `L = [27, 38, 43]` and `R = [3, 9, 10, 82]`. Looking only at the two front cards (`27` and `3`), `3 < 27` immediately proves that `3` is smaller than *every* remaining card in `L` (`27`, `38`, and `43`). A single comparison therefore leaps `3` past three elements at once, rather than nudging it left one neighbor at a time.
+
+Formally, let $n$ denote the array length, and define an **inversion** as any out-of-order index pair $(a, b)$ with $a < b$ and `arr[a] > arr[b]`. Quadratic sorting algorithms such as bubble sort and insertion sort resolve at most one inversion per adjacent swap. Because an array of length $n$ can contain up to $\binom{n}{2} = \Theta(n^2)$ inversions, any algorithm that moves elements by only one position per comparison is bounded below by $\Omega(n^2)$ work in the worst case. Physically, eliminating only adjacent inversions forces a small value near the right end (such as `3`) to pay for a separate swap across every larger element to its left.
 
 Merge sort breaks this quadratic barrier by **eliminating inversions across long distances in bulk** through divide-and-conquer:
 
-1. **Divide:** Split the array at `mid = n / 2` into two halves of sizes $\lfloor n/2 \rfloor$ and $\lceil n/2 \rceil$.
+1. **Divide:** Split the array of length $n$ at `mid = n / 2` into two halves of sizes $\lfloor n/2 \rfloor$ and $\lceil n/2 \rceil$.
 2. **Conquer:** Recursively sort the left half `L` and the right half `R` until reaching base subarrays of length $0$ or $1$, which are vacuously sorted.
-3. **Merge:** Combine the two sorted halves into a single sorted sequence using a two-pointer scan.
+3. **Merge:** Combine the two sorted halves into a single sorted sequence using a two-pointer scan (`i` indexing `L`, `j` indexing `R`, and `k` writing into `A`).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -126,6 +128,7 @@ public class MergeSort {
     /** Merge two sorted halves into arr */
     private void merge(int[] arr, int[] L, int left, int[] R, int right) {
         int i = 0, j = 0, k = 0;
+
         while (i < left && j < right) arr[k++] = (L[i] <= R[j]) ? L[i++] : R[j++];
         while (i < left) arr[k++] = L[i++];
         while (j < right) arr[k++] = R[j++];
@@ -140,6 +143,7 @@ class MergeSort {
     void merge(std::vector<int>& arr, std::vector<int>& L,
                std::vector<int>& R) {
         int i = 0, j = 0, k = 0;
+
         while (i < (int)L.size() && j < (int)R.size()) arr[k++] = (L[i] <= R[j]) ? L[i++] : R[j++];
         while (i < (int)L.size()) arr[k++] = L[i++];
         while (j < (int)R.size()) arr[k++] = R[j++];
@@ -177,6 +181,7 @@ def merge_sort(arr: list[int]) -> list[int]:
 
     merged = []
     i = j = 0
+
     while i < len(left) and j < len(right):      # two-pointer compare-and-advance
         if left[i] <= right[j]:
             merged.append(left[i]); i += 1
@@ -195,6 +200,7 @@ impl Solution {
         fn merge(a: &[i32], b: &[i32]) -> Vec<i32> {
             let mut out = Vec::with_capacity(a.len() + b.len());
             let (mut i, mut j) = (0, 0);
+
             while i < a.len() && j < b.len() {
                 if a[i] <= b[j] { out.push(a[i]); i += 1; } else { out.push(b[j]); j += 1; }
             }
@@ -229,13 +235,15 @@ At the top-level merge, three elements from `R` (`3, 9, 10`) are copied before a
 
 ## Complexity
 
-**Time.** $\log n$ recursion levels with $O(n)$ merge work per level:
+**Time.** Let $n$ be the number of elements in the array. Splitting the segment into two halves of size $n / 2$ and merging them in a single linear pass yields the recurrence $T(n) = 2T(n / 2) + O(n)$, which expands to $\lceil \log_2 n \rceil$ recursion levels with $O(n)$ merge work per level:
 
 $$
 T(n) = O(n \log n) \quad \text{(worst, average, and best cases are identical)}
 $$
 
-**Space.** $O(n)$ auxiliary buffer space (plus $O(\log n)$ recursion stack depth):
+In the algorithm, every level of the recursion tree copies and merges all $n$ elements exactly once across its disjoint subarrays, and the halving split guarantees the tree never exceeds $\lceil \log_2 n \rceil$ levels regardless of input order.
+
+**Space.** Allocating temporary left and right halves requires $O(n)$ auxiliary buffer space (plus $O(\log n)$ recursion stack depth):
 
 $$
 S(n) = O(n)

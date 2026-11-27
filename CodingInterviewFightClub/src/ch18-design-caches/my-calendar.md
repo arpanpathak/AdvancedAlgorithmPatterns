@@ -23,7 +23,9 @@ The `book(start, end)` operation schedules a half-open interval $[start, end)$ a
 
 ## Intuition: Adjacency-Only Conflicts via Ordered Neighbors
 
-Storing accepted bookings in an unsorted list forces every `book(start, end)` call to scan all $n$ prior intervals for intersections, degrading $n$ bookings to $O(n^2)$ time. Because accepted intervals never overlap, however, checking every existing booking is redundant.
+Suppose the calendar already holds `[10, 20)`. When `[15, 25)` arrives, checking its immediate predecessor `[10, 20)` sees `15 < 20`, so `[15, 25)` overlaps and is rejected immediately. When `[20, 30)` arrives next, its immediate predecessor `[10, 20)` ends at `20`: because intervals are half-open, `20 < 20` is false, so `[20, 30)` touches cleanly without overlap and is inserted as `20 -> 30`.
+
+Storing $n$ accepted bookings in an unsorted list forces every `book(start, end)` call to scan all $n$ prior intervals for intersections, degrading $n$ bookings to $O(n^2)$ time. Because accepted intervals never overlap, however, checking every existing booking is redundant.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -69,7 +71,7 @@ class MyCalendar() {
 }
 ```
 
-**Why only two neighbors need inspection?** Consider the existing disjoint bookings sorted by start time. A candidate interval $[s, e)$ can intersect an existing interval $[a, b)$ only if $a < e$ and $s < b$. Among all intervals with $a \le s$, the predecessor with the maximum $a$ also has the maximum $b$ (since the stored intervals do not overlap); thus, if $s \ge b_{\text{prev}}$, no earlier interval can reach $s$. Symmetrically, among all intervals with $a \ge s$, the successor has the minimum $a$; if $a_{\text{next}} \ge e$, no later interval can start before $e$. This reflects the adjacency-only conflict principle for intervals discussed in [11.x](../ch11-greedy/pattern-primer.md).
+**Why only two neighbors need inspection?** Consider all existing disjoint bookings $[a, b)$ sorted by start time $a$, and a candidate interval $[s, e)$ with start $s$ and exclusive end $e$. The candidate can intersect $[a, b)$ only if $a < e$ and $s < b$. Among all stored intervals with $a \le s$, let $[a_{\text{prev}}, b_{\text{prev}})$ be the predecessor with maximum start $a_{\text{prev}}$ (`floorEntry(s)`); because stored intervals are disjoint, it also has the maximum end time $b_{\text{prev}}$, so if $s \ge b_{\text{prev}}$, no earlier interval can reach $s$. Symmetrically, among all stored intervals with $a \ge s$, let $[a_{\text{next}}, b_{\text{next}})$ be the successor with minimum start $a_{\text{next}}$ (`ceilingEntry(s)`); if $a_{\text{next}} \ge e$, no later interval can start before $e$. In the algorithm, those two inequalities correspond directly to testing `startTime < prev.value` and `next.key < endTime`, reflecting the adjacency-only conflict principle for intervals discussed in [11.x](../ch11-greedy/pattern-primer.md).
 
 ## Approach 1: Linear Scan Over All Bookings
 
@@ -159,7 +161,6 @@ public:
 
 ```python
 from bisect import bisect_left
-
 
 class MyCalendar:
     """start-time sorted list of (start, end)"""

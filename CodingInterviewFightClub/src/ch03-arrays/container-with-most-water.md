@@ -22,15 +22,17 @@ Input:  height = [1,1]                 -> Output: 1
 
 ## Intuition: Advancing the Shorter Boundary
 
-The area formed by two vertical walls at indices $l < r$ is the product of two competing factors: the horizontal width $r - l$ and the limiting vertical height $\min(\text{height}[l], \text{height}[r])$. A quadratic brute-force scan evaluates all $\binom{n}{2}$ pairs, which requires roughly $5 \times 10^9$ area computations when $n = 10^5$. To achieve linear time, the algorithm must discard entire families of suboptimal pairs at each step without missing any global optimum.
+Consider `height = [1, 8, 6, 2, 5, 4, 8, 3, 7]` starting with the widest possible pair of walls: index `0` (height `1`) on the left and index `8` (height `7`) on the right. This container spans width `8 - 0 = 8`, but water spills over the shorter left wall, capping the area at `min(1, 7) * 8 = 8`. Keeping index `0` and sliding the right boundary inward shrinks the width below `8` while the water level remains capped at `1`, so every other pair using index `0` holds strictly less than `8` units of water. Discarding index `0` and advancing the left pointer to index `1` (height `8`) immediately reaches the optimal container between indices `1` and `8`, holding `min(8, 7) * (8 - 1) = 49` units.
 
-The two-pointer search begins at the widest possible interval, `start = 0` and `end = n - 1`. Every subsequent step moves one pointer inward by one index, strictly decreasing the horizontal width $r - l$. Because the width strictly shrinks on every transition, a future container can exceed the current area only if its limiting height strictly exceeds $\min(\text{height}[start], \text{height}[end])$. Moving the taller wall inward cannot raise the minimum of the two heights while it reduces the width, so the limiting shorter wall must be replaced.
+In general, for an array `height` of length $n$, the water area formed by two vertical walls at left index $l$ and right index $r$ (with $0 \le l < r < n$) is the product of two competing factors: the horizontal width $r - l$ and the limiting vertical height $\min(\text{height}[l], \text{height}[r])$. A quadratic brute-force scan evaluates all $\binom{n}{2}$ pairs, which requires roughly $5 \times 10^9$ area computations when $n = 10^5$. To achieve linear time, the algorithm must discard entire families of suboptimal pairs at each step without missing any global optimum.
+
+The two-pointer search begins at the widest possible interval, with left pointer `start = 0` and right pointer `end = n - 1`. Every subsequent step moves one pointer inward by one index, strictly decreasing the horizontal width `end - start`. Because the width strictly shrinks on every transition, a future container can exceed the current area only if its limiting height strictly exceeds $\min(\text{height}[\text{start}], \text{height}[\text{end}])$. Moving the taller wall inward cannot raise the minimum of the two heights while it reduces the width, so the algorithm always advances the pointer at the shorter wall.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span> At any state <code>(start, end)</code> with <code>height[start] &lt;= height[end]</code>, the container formed by <code>(start, end)</code> achieves the maximum possible area among all containers whose left wall is <code>start</code> and whose right wall lies in <code>[start + 1, end]</code>. Advancing the shorter pointer permanently eliminates a fully explored boundary without discarding any optimal pair.
 </div>
 
-**Correctness by exchange argument.** Let $(a, b)$ with $a < b$ be an optimal pair of walls. Because `start` starts at $0 \le a$ and `end` starts at $n - 1 \ge b$, one of the two pointers must reach its optimal endpoint first. Assume without loss of generality that `start` reaches $a$ while `end` is still at some index $r > b$. If `height[a] <= height[r]`, then the container $(a, r)$ has height $\text{height}[a] \ge \min(\text{height}[a], \text{height}[b])$ and strictly greater width $r - a > b - a$, contradicting the optimality of $(a, b)$. Therefore, `height[a] > height[r]` must hold for every $r > b$, which forces the algorithm to decrement `end` until `end == b`. Thus the pair $(a, b)$ is guaranteed to be visited before the pointers meet, mirroring the pointer commitment invariant of [3.8](trapping-rain-water.md).
+**Correctness by exchange argument.** Let $(a, b)$ with $0 \le a < b < n$ be an optimal pair of walls. Because `start` begins at $0 \le a$ and `end` begins at $n - 1 \ge b$, one of the two pointers must reach its optimal endpoint first. Assume without loss of generality that `start` reaches $a$ while `end` is still at some index $r > b$. If $\text{height}[a] \le \text{height}[r]$, then the container $(a, r)$ has height $\text{height}[a] \ge \min(\text{height}[a], \text{height}[b])$ and strictly greater width $r - a > b - a$, contradicting the optimality of $(a, b)$. Therefore, $\text{height}[a] > \text{height}[r]$ holds for every index $r > b$, which forces the comparison `height[start] <= height[end]` to evaluate to false and decrement `end` step by step until `end == b`. Thus the pair $(a, b)$ is guaranteed to be visited before the pointers meet, mirroring the pointer commitment invariant of [3.8](trapping-rain-water.md).
 
 <div class="callout warn">
 <span class="label">Boundary Condition</span> When <code>height[start] == height[end]</code>, advancing either pointer is sound because neither wall can form a larger container with any interior index: any interior partner has strictly smaller width and height bounded above by the shared value <code>height[start]</code>. The loop terminates strictly at <code>start == end</code> because a single vertical line encloses zero width and cannot form a valid container.
@@ -94,6 +96,7 @@ public class ContainerWithMostWater {
             if (height[start] <= height[end]) start++;   // move the shorter wall
             else end--;
         }
+
         return best;
     }
 }
@@ -117,6 +120,7 @@ public:
             if (height[start] <= height[end]) start++;   // move the shorter wall
             else end--;
         }
+
         return best;
     }
 };
@@ -138,6 +142,7 @@ def max_area(height: list[int]) -> int:
             start += 1                         # move the shorter wall
         else:
             end -= 1
+
     return best
 ```
 
@@ -158,6 +163,7 @@ impl Solution {
                 end -= 1;
             }
         }
+
         best
     }
 }

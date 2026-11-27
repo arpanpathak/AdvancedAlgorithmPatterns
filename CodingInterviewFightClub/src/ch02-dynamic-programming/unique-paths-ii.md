@@ -21,9 +21,11 @@ Input:  obstacleGrid = [[0,0,0],[0,1,0],[0,0,0]]   -> Output: 2
 
 ## Intuition: Unique Paths ([2.31](unique-paths.md)) with obstacle cells zeroed
 
-As in the obstacle-free grid, exhaustive backtracking branches up to two ways at each open cell and explores $\Theta\!\left(2^{m+n} / \sqrt{m+n}\right)$ paths in the worst case (for example, when the grid contains no obstacles). Furthermore, the closed-form binomial coefficient $\binom{m+n-2}{m-1}$ from [2.31](unique-paths.md) no longer applies directly, because arbitrary obstacle placements destroy grid symmetry and would require an exponential inclusion-exclusion sum over all subsets of blocked cells.
+Consider the $3 \times 3$ example grid `[[0, 0, 0], [0, 1, 0], [0, 0, 0]]`, where a single obstacle blocks the center cell `(1, 1)`. Starting from `(0, 0)` with `1` path, every cell along the top row and left column is reachable in `1` way by moving strictly right or strictly down. When the row-by-row sweep reaches `(1, 1)`, the obstacle forces its path count to `0`. As a result, cell `(1, 2)` inherits `1` path from above and `0` from the blocked left neighbor, and cell `(2, 1)` inherits `0` from the blocked upper neighbor and `1` from the left. At the destination `(2, 2)`, summing those two surviving routes (the upper perimeter and the lower perimeter) yields `1 + 1 = 2` distinct paths.
 
-Dynamic programming over the grid DAG handles arbitrary obstacles without structural changes. Let `dp[r][c]` denote the number of valid obstacle-free paths from `(0, 0)` to `(r, c)`. Every obstacle cell acts as an absorbing zero state: no valid path may enter or exit a blocked cell, so `dp[r][c] = 0` whenever `obstacleGrid[r][c] == 1`. For every open cell `(r, c)`, the disjoint predecessor invariant from [2.31](unique-paths.md) still holds:
+As in the obstacle-free grid of height `m` and width `n`, exhaustive backtracking branches up to two ways at each open cell and explores $\Theta\!\left(2^{m+n} / \sqrt{m+n}\right)$ paths in the worst case (for example, when the grid contains no obstacles). Furthermore, the closed-form binomial coefficient $\binom{m+n-2}{m-1}$ from [2.31](unique-paths.md) no longer applies directly, because arbitrary obstacle placements destroy grid symmetry and would require an exponential inclusion-exclusion sum over all subsets of blocked cells.
+
+Dynamic programming over the grid DAG handles arbitrary obstacles without structural changes. For any row index `r` ($0 \le r < m$) and column index `c` ($0 \le c < n$), let `obstacleGrid[r][c]` be `1` when cell `(r, c)` is blocked and `0` when it is open, and let `dp[r][c]` denote the number of valid obstacle-free paths from `(0, 0)` to `(r, c)`. Every obstacle cell acts as an absorbing zero state: no valid path may enter or exit a blocked cell, so `dp[r][c] = 0` whenever `obstacleGrid[r][c] == 1`. For every open cell `(r, c)`, the disjoint predecessor invariant from [2.31](unique-paths.md) still holds:
 
 $$
 dp[r][c] = \begin{cases}
@@ -33,6 +35,8 @@ dp[r - 1][c] + dp[r][c - 1] & \text{otherwise (omitting out-of-bounds indices)}.
 \end{cases}
 $$
 
+In table mechanics, encountering a blocked cell writes `0` to sever all routes through `(r, c)`, an open origin seeds the count at `1`, and every other open cell sums the already-computed counts from its upper neighbor `(r - 1, c)` and left neighbor `(r, c - 1)`.
+
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
@@ -40,7 +44,7 @@ Representing each obstacle cell as `dp[r][c] = 0` automatically severs all paths
 
 </div>
 
-During row-major tabulation, the rolling-row array `dp[0..C-1]` evolves by overwriting blocked columns with `0` and adding `dp[c - 1]` to open columns with `c > 0`. Tracing the example grid `[[0, 0, 0], [0, 1, 0], [0, 0, 0]]` demonstrates how the obstacle at `(1, 1)` zeroes the center entry while paths continue around it:
+During row-major tabulation across `R = m` rows and `C = n` columns, the rolling-row array `dp[0..C-1]` (where `dp[c]` initially holds the count from the cell directly above in row `r - 1`) evolves by overwriting blocked columns with `0` and adding `dp[c - 1]` to open columns with `c > 0`. Tracing the example grid `[[0, 0, 0], [0, 1, 0], [0, 0, 0]]` demonstrates how the obstacle at `(1, 1)` zeroes the center entry while paths continue around it:
 
 | Row `r` | Grid Row | `dp[0]` | `dp[1]` | `dp[2]` | Evolution Notes |
 | :---: | :---: | :---: | :---: | :---: | :--- |
@@ -124,6 +128,7 @@ public class UniquePathsII {
                 else if (c > 0) dp[c] += dp[c - 1];
             }
         }
+
         return dp[C - 1];
     }
 }
@@ -151,6 +156,7 @@ public:
                 else if (c > 0) dp[c] += dp[c - 1];
             }
         }
+
         return (int)dp[C - 1];
     }
 };
@@ -219,17 +225,21 @@ Output: 2 ✓
 
 ## Complexity
 
-**Time.** Every cell in the $m \times n$ grid is visited once:
+**Time.** Every cell in the $m \times n$ grid (with `m` rows and `n` columns) is visited once:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** A single rolling row suffices:
+Each cell performs one $O(1)$ obstacle check and at most one addition from its immediate left and upper predecessors.
+
+**Space.** A single rolling row of `n` column counts suffices:
 
 $$
 S(m, n) = O(n)
 $$
+
+Updating `dp[c]` left to right overwrites each previous-row count in place immediately after it is combined with `dp[c - 1]`, avoiding allocation of an $m \times n$ matrix.
 
 ## Variants and follow-ups
 

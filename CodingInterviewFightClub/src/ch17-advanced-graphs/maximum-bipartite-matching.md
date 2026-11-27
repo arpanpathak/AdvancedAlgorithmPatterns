@@ -23,9 +23,11 @@ Max matching = 2   (e.g., job 0 -> worker 0, job 2 -> worker 1; job 1 unmatched)
 
 ## Intuition: Augmenting Paths via Recursive Reassignment
 
+Trace the example with jobs `{0, 1, 2}`, workers `{0, 1, 2}`, and compatible pairs `(0, 0), (0, 1), (1, 0), (2, 1)`. Job `0` immediately takes free worker `0`. When job `1` arrives, its only compatible worker `0` is already taken by job `0`; instead of giving up, job `1` asks job `0` whether job `0` can slide over to another compatible worker. Job `0` moves to free worker `1`, freeing worker `0` for job `1` and lifting the matching from `1` to `2`. When job `2` tries worker `1`, the chain of eviction requests hits a dead end because every reachable worker is locked, proving that `2` is the maximum possible matching.
+
 ### Why the Baseline Fails
 
-A greedy assignment that pairs each job with its first free compatible worker can get trapped in a suboptimal maximal matching. For edges `(0,0), (0,1), (1,0)`, assigning job `0` to worker `0` leaves job `1` with no free worker, yielding cardinality `1` even though reassigning job `0` to worker `1` unlocks cardinality `2`. Conversely, constructing a full unit-capacity residual matrix for Edmonds-Karp ([17.1](max-flow-edmonds-karp.md)) introduces $\Theta(V^2)$ space overhead unnecessary for unweighted bipartite graphs.
+A greedy assignment that pairs each job with its first free compatible worker can get trapped in a suboptimal maximal matching. For edges `(0,0), (0,1), (1,0)`, assigning job `0` to worker `0` leaves job `1` with no free worker, yielding cardinality `1` even though reassigning job `0` to worker `1` unlocks cardinality `2`. Conversely, constructing a full unit-capacity residual matrix for Edmonds-Karp ([17.1](max-flow-edmonds-karp.md)) on $V$ total vertices introduces $\Theta(V^2)$ space overhead unnecessary for unweighted bipartite graphs.
 
 ### The Structural Invariant
 
@@ -34,7 +36,7 @@ A greedy assignment that pairs each job with its first free compatible worker ca
 1. If a compatible `worker` is free (`match[worker] < 0`), assign `match[worker] = job` and return `true`.
 2. If `worker` is currently assigned to an incumbent job `incumbent = match[worker]`, recursively test whether `canMatch(incumbent)` can relocate `incumbent` to an alternate worker along an alternating path of unmatched and matched edges. If relocation succeeds, reassign `match[worker] = job`.
 
-By **Berge's Lemma**, a matching is maximum if and only if no augmenting path exists. Because every successful call increases the matching size by 1 without ever unmatching a previously matched vertex, iterating over each job once in any order is guaranteed to reach the global maximum in $O(V \cdot E)$ time.
+Let $V$ be the number of jobs (left-partition vertices) and $E$ be the number of compatible `(job, worker)` edges. By **Berge's Lemma**, a matching is maximum if and only if no augmenting path exists. Because every successful call increases the matching size by 1 without ever unmatching a previously matched vertex, iterating over each job once in any order is guaranteed to reach the global maximum in $O(V \cdot E)$ time. Physically in the algorithm, each successful `canMatch(job)` unwinds its recursion stack and overwrites `match[worker]` along the discovered alternating path, flipping unmatched edges to matched ones while leaving `match` untouched whenever a search fails.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -131,10 +133,12 @@ public class BipartiteMatching {
      */
     public int maxMatching() {
         int result = 0;
+
         for (int job = 0; job < adj.size(); job++) {
             boolean[] visited = new boolean[match.length];
             if (canMatch(job, visited)) result++;
         }
+
         return result;
     }
 
@@ -149,6 +153,7 @@ public class BipartiteMatching {
                 }
             }
         }
+
         return false;
     }
 }
@@ -172,6 +177,7 @@ class BipartiteMatching {
                 }
             }
         }
+
         return false;
     }
 
@@ -187,10 +193,12 @@ public:
      */
     int maxMatching() {
         int result = 0;
+
         for (int job = 0; job < (int)adj.size(); job++) {
             std::vector<bool> visited(match.size(), false);
             if (canMatch(job, visited)) result++;
         }
+
         return result;
     }
 };
@@ -210,10 +218,12 @@ class BipartiteMatching:
     def max_matching(self) -> int:
         """@return: maximum number of jobs that can be matched"""
         result = 0
+
         for job in range(len(self.adj)):
             visited = [False] * len(self.match)   # fresh per job attempt
             if self._can_match(job, visited):
                 result += 1
+
         return result
 
     def _can_match(self, job: int, visited: list[bool]) -> bool:
@@ -224,6 +234,7 @@ class BipartiteMatching:
                 if self.match[worker] == -1 or self._can_match(self.match[worker], visited):
                     self.match[worker] = job
                     return True
+
         return False
 ```
 
@@ -244,17 +255,20 @@ impl Solution {
                     }
                 }
             }
+
             false
         }
 
         let mut matched = vec![-1i32; workers];
         let mut result = 0;
+
         for job in 0..adj.len() {
             let mut visited = vec![false; workers];
             if can_match(job, &adj, &mut visited, &mut matched) {
                 result += 1;
             }
         }
+
         result
     }
 }

@@ -22,15 +22,19 @@ Input:  str1 = "ABABAB", str2 = "ABAB"  -> Output: "AB"
 
 ## Intuition: Concatenation Commutativity and Length GCD
 
-A brute-force baseline tests every candidate prefix length $k$ from $\min(n, m)$ down to $1$ that divides both $n = |\text{str1}|$ and $m = |\text{str2}|$, checking for each $k$ whether repeating `str1[0..k)` reproduces both `str1` and `str2`. Verifying a single candidate scans $O(n + m)$ characters, so testing all common divisors yields $O(d(\gcd(n, m)) \cdot (n + m))$ time (and $O(\min(n, m) \cdot (n + m))$ without divisibility filtering).
+Picture `str1 = "ABABAB"` (length 6) and `str2 = "ABAB"` (length 4) as ribbons tiled from identical copies of `"AB"`: `str1` consists of 3 tiles and `str2` consists of 2 tiles. Laying the two ribbons end to end in either order produces the exact same 5-tile ribbon `"ABABABABAB"`. By contrast, incompatible strings such as `"LEET"` and `"CODE"` produce `"LEETCODE"` in one order and `"CODELEET"` in the other, immediately revealing that no shared tile exists. Moreover, stripping the shorter 4-character ribbon from the front of the 6-character ribbon leaves a 2-character remainder `"AB"` that still commutes with `"ABAB"`, mirroring Euclid's subtraction algorithm on the lengths $6$ and $4$ until both converge to length $\gcd(6, 4) = 2$.
 
-Algebraic properties of strings under concatenation eliminate the candidate search entirely. By the Lyndon-Schützenberger theorem on free monoids, two non-empty strings $s_1$ and $s_2$ are both integer powers of a common base string $X$ ($s_1 = X^a$ and $s_2 = X^b$ for positive integers $a, b$) if and only if they commute under concatenation:
+Let $n = |\text{str1}|$ and $m = |\text{str2}|$ be the lengths of the two strings, and let $d(g)$ denote the number of positive integer divisors of $g = \gcd(n, m)$. A brute-force baseline tests every candidate prefix length $k$ from $\min(n, m)$ down to $1$ that divides both $n$ and $m$, checking for each $k$ whether repeating `str1[0..k)` reproduces both `str1` and `str2`. Verifying a single candidate scans $O(n + m)$ characters, so testing all common divisors yields $O(d(\gcd(n, m)) \cdot (n + m))$ time (and $O(\min(n, m) \cdot (n + m))$ without divisibility filtering).
+
+Algebraic properties of strings under concatenation eliminate the candidate search entirely. Let $s_1$ and $s_2$ be two non-empty strings, let $\mathbin{\Vert}$ denote string concatenation, and let $X$ be a common base string repeated $a$ times in $s_1 = X^a$ and $b$ times in $s_2 = X^b$ for positive integers $a, b$. By the Lyndon-Schützenberger theorem on free monoids, such a common base string $X$ exists if and only if $s_1$ and $s_2$ commute under concatenation:
 
 $$
 s_1 \mathbin{\Vert} s_2 = s_2 \mathbin{\Vert} s_1
 $$
 
-Necessity is immediate: if $s_1 = X^a$ and $s_2 = X^b$, then both $s_1 \mathbin{\Vert} s_2$ and $s_2 \mathbin{\Vert} s_1$ equal $X^{a + b}$. Sufficiency follows by induction on $|s_1| + |s_2|$: if $|s_1| > |s_2|$ and $s_1 \mathbin{\Vert} s_2 = s_2 \mathbin{\Vert} s_1$, then $s_2$ is a prefix of $s_1$, so stripping $s_2$ leaves $s_1' = s_1[|s_2|..]$ satisfying $s_1' \mathbin{\Vert} s_2 = s_2 \mathbin{\Vert} s_1'$. This prefix-stripping step mirrors Euclidean subtraction on string lengths, terminating with the unique longest common divisor of length $g = \gcd(|s_1|, |s_2|)$:
+In the algorithm, the single guard `if (str1 + str2 != str2 + str1) return ""` tests this exact identity, immediately pruning every pair of strings that lacks a shared repeating base.
+
+Necessity is immediate: if $s_1 = X^a$ and $s_2 = X^b$, then both $s_1 \mathbin{\Vert} s_2$ and $s_2 \mathbin{\Vert} s_1$ equal $X^{a + b}$. Sufficiency follows by induction on $|s_1| + |s_2|$: if $|s_1| > |s_2|$ and $s_1 \mathbin{\Vert} s_2 = s_2 \mathbin{\Vert} s_1$, then $s_2$ is a prefix of $s_1$, so stripping $s_2$ leaves the suffix $s_1' = s_1[|s_2|..]$ satisfying $s_1' \mathbin{\Vert} s_2 = s_2 \mathbin{\Vert} s_1'$. This prefix-stripping step mirrors Euclidean subtraction on string lengths, terminating with the unique longest common divisor of length $g = \gcd(|s_1|, |s_2|)$, which the code extracts directly via `str1.substring(0, gcd(str1.length, str2.length))`:
 
 ```kotlin
 fun gcd(a: String, b: String): String = when {
@@ -190,13 +194,15 @@ Input: str1="LEET", str2="CODE": "LEETCODE" != "CODELEET" -> "" ✓
 
 ## Complexity
 
-**Time.** Concatenating and comparing the two strings takes $O(n + m)$ time, while the Euclidean algorithm takes $O(\log(\min(n, m)))$ time:
+Let $n = |\text{str1}|$ and $m = |\text{str2}|$.
+
+**Time.** Building and comparing `str1 + str2` against `str2 + str1` scans $O(n + m)$ characters, while the Euclidean `gcd` recursion takes $O(\log(\min(n, m)))$ arithmetic steps, so the concatenation check dominates:
 
 $$
 T = O(n + m)
 $$
 
-**Space.** Constructing the concatenated strings requires linear space:
+**Space.** Allocating the two concatenated strings `str1 + str2` and `str2 + str1` requires linear auxiliary memory:
 
 $$
 S = O(n + m)

@@ -22,19 +22,21 @@ Output: 20   (cut that branch: |40 - 60| = 20)
 
 ## Intuition: Evaluating Every Edge Cut via Post-Order Subtree Sums
 
+Consider a star tree with total population `100` where root `0` (`20`) connects to three leaves of populations `40`, `25`, and `15`. Cutting the edge above the `40`-population leaf leaves `100 - 40 = 60` on the other side, giving difference `|60 - 40| = 20`; cutting above `25` gives `|75 - 25| = 50`; cutting above `15` gives `|85 - 15| = 70`. Because the total population `100` is fixed upfront, knowing the sum of *one* side (`sum`) immediately fixes the other side (`100 - sum`), so every single edge cut is scored in constant time as soon as the subtree below it finishes summing.
+
 ### Why the Baseline Fails
 
-Deleting each of the $N - 1$ tree edges one by one and running BFS or DFS to sum the two resulting components costs $\Theta(N^2)$ time. At $N = 10^5$, this quadratic recomputation exceeds linear-time limits.
+Deleting each of the $N - 1$ tree edges one by one (in a tree of $N$ regions) and running BFS or DFS to sum the two resulting components costs $\Theta(N^2)$ time. At $N = 10^5$, this quadratic recomputation exceeds linear-time limits.
 
 ### The Structural Invariant
 
-Rooting the undirected tree arbitrarily at vertex `0` establishes a bijection between the $N - 1$ edges and the $N - 1$ non-root vertices: cutting the parent edge immediately above vertex `v` splits the tree into `v`'s subtree (with sum `sum`) and the complement (with sum `total - sum`). The absolute population difference across that cut simplifies to:
+Rooting the undirected tree arbitrarily at vertex `0` establishes a bijection between the $N - 1$ edges and the $N - 1$ non-root vertices. Let $\text{total}$ be the sum of populations across all $N$ regions, and let $\text{sum}$ be the population sum of the subtree rooted at a non-root vertex $v$. Cutting the parent edge immediately above $v$ splits the tree into $v$'s subtree (sum $\text{sum}$) and its complement (sum $\text{total} - \text{sum}$), so the absolute population difference across that cut simplifies to:
 
 $$
 \bigl|(\text{total} - \text{sum}) - \text{sum}\bigr| = \bigl|\text{total} - 2 \cdot \text{sum}\bigr|
 $$
 
-A single post-order DFS computes every subtree sum bottom-up in $O(N)$ time (following the aggregation pattern in [5.4](../ch05-trees/binary-tree-maximum-path-sum.md) and [5.10](../ch05-trees/diameter-of-binary-tree.md)) and tracks the minimum cut difference:
+In `dfs(node, parent)`, once all child calls return and accumulate into `sum`, the algorithm evaluates `abs(total - 2 * sum)` in $O(1)$ time to update `minDiff` (for every non-root vertex) and passes `sum` upward to its parent. A single post-order DFS computes every subtree sum bottom-up in $O(N)$ time (following the aggregation pattern in [5.4](../ch05-trees/binary-tree-maximum-path-sum.md) and [5.10](../ch05-trees/diameter-of-binary-tree.md)) and tracks the minimum cut difference:
 
 ```kotlin
 fun dfs(node: Int): Long {
@@ -140,6 +142,7 @@ public class TheGreatTownSplit {
         if (parent != -1) {
             minDiff = Math.min(minDiff, Math.abs(total - 2 * sum));
         }
+
         return sum;
     }
 
@@ -151,6 +154,7 @@ public class TheGreatTownSplit {
      */
     public long minDifference(int n, int[][] edges, long[] pops) {
         children = new ArrayList[n];
+
         for (int i = 0; i < n; i++) children[i] = new ArrayList<>();
 
         for (int[] e : edges) {
@@ -160,6 +164,7 @@ public class TheGreatTownSplit {
 
         population = pops;
         total = 0;
+
         for (long p : pops) total += p;
         minDiff = Long.MAX_VALUE;
 
@@ -189,6 +194,7 @@ class TheGreatTownSplit {
         if (parent != -1) {
             minDiff = std::min(minDiff, std::llabs(total - 2 * sum));
         }
+
         return sum;
     }
 
@@ -201,6 +207,7 @@ public:
      */
     long long minDifference(int n, std::vector<std::vector<int>>& edges, std::vector<long long>& pops) {
         children.assign(n, {});
+
         for (auto& e : edges) {
             children[e[0]].push_back(e[1]);
             children[e[1]].push_back(e[0]);
@@ -208,6 +215,7 @@ public:
 
         population = pops;
         total = 0;
+
         for (long long p : pops) total += p;
         minDiff = LLONG_MAX;
 
@@ -226,6 +234,7 @@ def min_difference(n: int, edges: list[list[int]], pops: list[int]) -> int:
     @return:      minimum population difference after one cut
     """
     children = [[] for _ in range(n)]
+
     for u, v in edges:
         children[u].append(v)
         children[v].append(u)
@@ -259,6 +268,7 @@ impl Solution {
     pub fn min_difference(n: i32, edges: Vec<Vec<i32>>, pops: Vec<i64>) -> i64 {
         let n = n as usize;
         let mut children = vec![Vec::new(); n];
+
         for e in &edges {
             children[e[0] as usize].push(e[1] as usize);
             children[e[1] as usize].push(e[0] as usize);
@@ -280,6 +290,7 @@ impl Solution {
             if parent != -1 {
                 *min_diff = (*min_diff).min((total - 2 * sum).abs());
             }
+
             sum
         }
 

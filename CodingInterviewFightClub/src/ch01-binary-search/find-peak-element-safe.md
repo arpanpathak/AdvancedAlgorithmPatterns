@@ -13,6 +13,8 @@ The specification is identical to [1.6](find-peak-element.md): given an array `n
 
 ## Intuition
 
+Trace `nums = [1, 2, 1, 3, 5, 6, 4]` when both neighbors are read at each midpoint. At `mid = 3`, `nums[3] = 3` sits between `1` and `5`, so it is climbing right and advances `left = 4`. At `mid = 5`, `nums[5] = 6` sits between `5` and `4`; checking both neighbors immediately certifies `6` as a peak and returns `5` without waiting for `left == right`. On a decreasing edge case such as `[3, 2, 1]`, once `mid = 0` is probed, the explicit left sentinel $-\infty$ certifies `3 > -∞` and `3 > 2` directly.
+
 The minimal formulation in [1.6](find-peak-element.md) achieves $O(\log n)$ time with a single neighbor read per iteration, but it certifies the peak only by waiting for `[left, right]` to collapse to a single element. In safety-critical or defensive codebases, making the boundary sentinels and peak definition explicit at every probe improves readability and permits immediate early return whenever `mid` lands directly on a peak.
 
 The two formulations contrast cleanly in *how and when* they certify a peak:
@@ -82,6 +84,7 @@ public class FindPeakElementSafe {
     public int findPeakElement(int[] nums) {
         if (nums.length == 0) return -1;
         int left = 0, right = nums.length - 1;
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             int leftNeighbor  = mid > 0 ? nums[mid - 1] : Integer.MIN_VALUE;
@@ -90,6 +93,7 @@ public class FindPeakElementSafe {
             if (nums[mid] < rightNeighbor) left = mid + 1;
             else right = mid;
         }
+
         return left;
     }
 }
@@ -108,6 +112,7 @@ public:
     int findPeakElement(const std::vector<int>& nums) {
         if (nums.empty()) return -1;
         int left = 0, right = (int)nums.size() - 1;
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             int leftNeighbor  = mid > 0 ? nums[mid - 1] : INT_MIN;
@@ -116,6 +121,7 @@ public:
             if (nums[mid] < rightNeighbor) left = mid + 1;
             else right = mid;
         }
+
         return left;
     }
 };
@@ -130,6 +136,7 @@ def find_peak_element(nums: list[int]) -> int:
     if not nums:
         return -1
     left, right = 0, len(nums) - 1
+
     while left < right:
         mid = left + (right - left) // 2
         left_neighbor  = nums[mid - 1] if mid > 0 else float("-inf")
@@ -140,6 +147,7 @@ def find_peak_element(nums: list[int]) -> int:
             left = mid + 1                 # rising -> peak to the right
         else:
             right = mid                    # falling -> peak at or left
+
     return left
 ```
 
@@ -152,6 +160,7 @@ impl Solution {
             return -1;
         }
         let (mut left, mut right) = (0usize, nums.len() - 1);
+
         while left < right {
             let mid = left + (right - left) / 2;
             let left_neighbor  = if mid > 0 { nums[mid - 1] } else { i32::MIN };

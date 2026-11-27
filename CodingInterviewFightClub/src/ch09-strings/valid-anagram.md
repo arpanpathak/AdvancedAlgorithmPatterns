@@ -7,7 +7,7 @@
 
 Given two strings `s` and `t`, return `true` if `t` is an **anagram** of `s`, meaning both strings contain the exact same characters with identical multiplicities in any order.
 
-- Constraints: $1 \le n, m \le 5 \times 10^4$; lowercase English letters only.
+- Constraints: $1 \le n, m \le 5 \times 10^4$, where $n$ and $m$ are the lengths of `s` and `t`; lowercase English letters only.
 
 ## Examples
 
@@ -22,17 +22,19 @@ Input:  s = "rat",     t = "car"       -> Output: false
 
 ## Intuition: Anagrams as Multiset Equality
 
-A straightforward baseline sorts both strings and tests sequence equality (`sort(s) == sort(t)`). Comparison sorting requires $\Theta(n \log n)$ time and $O(n)$ auxiliary memory for mutable character buffers, performing full ordering work even though an anagram relation depends strictly on **character frequencies**, independent of character positions.
+Compare `s = "anagram"` and `t = "nagaram"`. Both strings contain three `'a'`s and one each of `'g'`, `'m'`, `'n'`, and `'r'`, so every character added by `s` is cancelled by an identical character in `t`. On `s = "rat"` and `t = "car"`, the `'a'` and `'r'` cancel out, leaving an unmatched `'t'` from `s` (`+1`) and an unmatched `'c'` from `t` (`-1`).
 
-Formally, each string $x \in \Sigma^n$ induces a frequency vector $f_x \in \mathbb{N}^{|\Sigma|}$ where $f_x[c]$ counts occurrences of character $c$ in $x$. Two strings `s` and `t` are anagrams if and only if $f_s = f_t$, which is algebraically equivalent to the difference vector vanishing identically:
+For two strings of length $n$, a sorting baseline sorts both strings and tests sequence equality (`sort(s) == sort(t)`). Comparison sorting requires $\Theta(n \log n)$ time and $O(n)$ auxiliary memory for mutable character buffers, performing full ordering work even though an anagram relation depends strictly on **character frequencies**, independent of character positions.
+
+Formally, let $\Sigma$ denote the character alphabet (the $26$ lowercase English letters) and $\mathbb{N}$ denote the non-negative integers. Each string $x \in \Sigma^n$ of length $n$ induces a frequency vector $f_x \in \mathbb{N}^{|\Sigma|}$, where $f_x[c]$ counts occurrences of character $c \in \Sigma$ in $x$. Two strings `s` and `t` are anagrams if and only if $f_s = f_t$, which is algebraically equivalent to their difference vector $\Delta$ vanishing at every character:
 
 $$
 \Delta[c] = f_s[c] - f_t[c] = 0 \quad \forall c \in \Sigma.
 $$
 
-**Single-array cancellation (+1 / -1).** Rather than constructing separate frequency tables for `s` and `t` and comparing them, a single 26-element counter suffices: increment the count for each character in `s` and decrement the count for each character in `t`. The two strings are anagrams if and only if every entry returns to zero after a single pass.
+In the algorithm, a single 26-element counter array computes $\Delta$ in one pass by adding `+1` at `s[i] - 'a'` and `-1` at `t[i] - 'a'` for each index `i`, then verifies that every slot returned to zero.
 
-An initial length comparison (`s.length != t.length`) provides an immediate early exit because strings of unequal length can never have matching frequency vectors.
+**Single-array cancellation (+1 / -1).** Accumulating `+1` for each character in `s` and `-1` for each character in `t` inside one 26-element array avoids allocating and comparing two separate frequency tables. An initial length comparison (`s.length != t.length`) provides an immediate early exit because strings of unequal length can never have matching frequency vectors.
 
 **Fixed array versus hash map.** Because the alphabet is bounded to 26 lowercase English letters, an array indexed by `c - 'a'` provides $O(1)$ direct addressing with zero hashing overhead and constant memory. For an unbounded alphabet such as Unicode, a hash map is required instead.
 
@@ -105,10 +107,12 @@ public class ValidAnagram {
         if (s.length() != t.length()) return false;
 
         int[] count = new int[26];
+
         for (int i = 0; i < s.length(); i++) {
             count[s.charAt(i) - 'a']++;      // s contributes +1
             count[t.charAt(i) - 'a']--;      // t contributes -1
         }
+
         for (int c : count) if (c != 0) return false;
         return true;
     }
@@ -129,10 +133,12 @@ public:
         if (s.size() != t.size()) return false;
 
         int count[26] = {0};
+
         for (int i = 0; i < (int)s.size(); i++) {
             count[s[i] - 'a']++;             // s contributes +1
             count[t[i] - 'a']--;             // t contributes -1
         }
+
         for (int c : count) if (c != 0) return false;
         return true;
     }
@@ -150,9 +156,11 @@ def is_anagram(s: str, t: str) -> bool:
         return False
 
     count = [0] * 26
+
     for i in range(len(s)):
         count[ord(s[i]) - ord('a')] += 1     # s contributes +1
         count[ord(t[i]) - ord('a')] -= 1     # t contributes -1
+
     return all(c == 0 for c in count)
 ```
 
@@ -167,10 +175,12 @@ impl Solution {
         }
 
         let mut count = [0i32; 26];
+
         for (a, b) in s.bytes().zip(t.bytes()) {
             count[(a - b'a') as usize] += 1;
             count[(b - b'a') as usize] -= 1;
         }
+
         count.iter().all(|&c| c == 0)
     }
 }
@@ -196,21 +206,27 @@ For the negative example `s = "rat"`, `t = "car"`, `count['r']` ends at `+1` and
 
 ## Complexity
 
-**Time.** One linear pass over the strings followed by a fixed 26-element scan:
+Let $n$ denote the common length of `s` and `t` after the upfront length check (`s.length != t.length` exits in $O(1)$ time).
+
+**Time.** One linear pass over all $n$ index pairs updates the counter array, followed by a fixed 26-element zero-check scan:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The frequency counter has constant size 26:
+Each character in `s` and `t` triggers exactly one constant-time array update.
+
+**Space.** The frequency counter has fixed size $26$, independent of $n$:
 
 $$
 S(n) = O(1)
 $$
+
+No auxiliary buffers grow with the input length.
 
 ## Variants and Follow-Ups
 
 - **Group Anagrams** ([9.2](group-anagrams.md)): Uses the same frequency vector as a canonical hash key rather than a pairwise equality check.
 - **Find All Anagrams in a String** ([`src/main/kotlin/string/`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/tree/main/src/main/kotlin/string/)): Maintains a sliding-window frequency counter and compares it against the target frequency vector as the window advances.
 - **Is Subsequence / Count Words Which Are Subsequences** ([`src/main/kotlin/string/IsSubsequence.kt`](https://github.com/arpanpathak/AdvancedAlgorithmPatterns/blob/main/src/main/kotlin/string/IsSubsequence.kt)): Enforces relative character order, replacing the frequency counter with a greedy two-pointer scan.
-- **General alphabets:** Replacing the 26-element array with a `HashMap<Char, Int>` extends the algorithm to arbitrary Unicode inputs in $O(\Sigma)$ space, where $\Sigma$ denotes the number of distinct characters present.
+- **General alphabets:** Replacing the 26-element array with a `HashMap<Char, Int>` extends the algorithm to arbitrary Unicode inputs in $O(|\Sigma|)$ space, where $|\Sigma|$ denotes the number of distinct characters present.

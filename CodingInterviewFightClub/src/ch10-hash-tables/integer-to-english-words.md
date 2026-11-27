@@ -23,15 +23,17 @@ Input:  num = 0          -> Output: "Zero"
 
 ## Intuition: Repeating the Three-Digit Converter Across Scale Blocks
 
-A direct digit-by-digit positional translation breaks down on English number names at two lexical boundaries. First, integers in $[11, 19]$ have irregular atomic names (`"Eleven"` through `"Nineteen"`) rather than regular decade-plus-unit compositions. Second, zero digits are silent and must suppress both their word and their scale suffix so that `1,000,000` omits `"Thousand"` rather than emitting `"Zero Thousand"`. A flat digit-level state machine therefore accumulates brittle look-ahead branches across decade and scale boundaries.
+Consider `num = 1,234,567`. Splitting the digits into comma-separated three-digit groups yields `1` (`Million`), `234` (`Thousand`), and `567` (units). Every group obeys the exact same three-digit phrasing grammar (`"One"`, `"Two Hundred Thirty Four"`, `"Five Hundred Sixty Seven"`), differing only by the scale label appended after it; meanwhile, an all-zero middle group such as the `000` in `1,000,567` is skipped completely so `"Zero Thousand"` is never emitted.
 
-The structural invariant that resolves this irregularity is the base-$1000$ positional expansion of any non-negative integer $n$:
+A direct digit-by-digit positional translation breaks down on English number names at two lexical boundaries. First, integers in $[11, 19]$ have irregular atomic names (`"Eleven"` through `"Nineteen"`) rather than regular decade-plus-unit compositions. Second, zero digits are silent and must suppress both their word and their scale suffix. A flat digit-level state machine therefore accumulates brittle look-ahead branches across decade and scale boundaries.
+
+The structural invariant that resolves this irregularity is the base-$1000$ positional expansion of any non-negative integer $n$. Writing $i$ for the thousand-tier index (from $0$ up to the highest non-zero tier $k$) and $b_i$ for the $i$-th three-digit block coefficient ($0 \le b_i < 1000$):
 
 $$
 n = \sum_{i=0}^{k} b_i \cdot 1000^i, \quad 0 \le b_i < 1000.
 $$
 
-Every non-zero three-digit coefficient $b_i$ follows the exact same lexical grammar, differing only by its scale suffix `thousands[i]` (`""`, `"Thousand"`, `"Million"`, or `"Billion"`). Within a single block $b_i < 1000$, the domain partitions into three disjoint intervals: $[1, 19]$ handled by direct lookup in `lessThan20`, $[20, 99]$ composed from `tens[b / 10]` and `lessThan20[b % 10]`, and $[100, 999]$ composed recursively as `lessThan20[b / 100]` followed by `"Hundred"` and `dfs(b % 100)`.
+In the algorithm, this expansion means the outer `while` loop repeatedly extracts the least-significant block `b_i = n % 1000`, divides `n` by `1000`, skips the block when `b_i == 0`, and otherwise prepends `dfs(b_i)` followed by its scale suffix `thousands[i]` (`""`, `"Thousand"`, `"Million"`, or `"Billion"`). Within a single block $b < 1000$, `dfs(b)` partitions the domain into three disjoint intervals: $[1, 19]$ handled by direct lookup in `lessThan20`, $[20, 99]$ composed from `tens[b / 10]` and `lessThan20[b % 10]`, and $[100, 999]$ composed recursively as `lessThan20[b / 100]` followed by `"Hundred"` and `dfs(b % 100)`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -148,6 +150,7 @@ public class IntegerToEnglishWords {
 
         StringBuilder result = new StringBuilder();
         int i = 0;
+
         while (num > 0) {
             if (num % 1000 != 0) {
                 result.insert(0, dfs(num % 1000) + " " + THOUSANDS[i] + " ");
@@ -155,6 +158,7 @@ public class IntegerToEnglishWords {
             num /= 1000;
             i++;
         }
+
         return result.toString().trim();
     }
 
@@ -195,6 +199,7 @@ public:
 
         std::string result;
         int i = 0;
+
         while (num > 0) {
             if (num % 1000 != 0) {
                 result = dfs(num % 1000) + " " + thousands[i] + " " + result;
@@ -216,7 +221,6 @@ LESS20 = ["", "One", "Two", "Three", "Four", "Five", "Six", "Seven", "Eight", "N
 TENS = ["", "", "Twenty", "Thirty", "Forty", "Fifty", "Sixty", "Seventy", "Eighty", "Ninety"]
 THOUSANDS = ["", "Thousand", "Million", "Billion"]
 
-
 def number_to_words(num: int) -> str:
     """
     @param num: non-negative integer
@@ -229,6 +233,7 @@ def number_to_words(num: int) -> str:
             return LESS20[n]
         if n < 100:
             return (TENS[n // 10] + " " + LESS20[n % 10]).strip()
+
         return (LESS20[n // 100] + " Hundred " + dfs(n % 100)).strip()
 
     if num == 0:
@@ -236,6 +241,7 @@ def number_to_words(num: int) -> str:
 
     result = []
     i = 0
+
     while num > 0:
         if num % 1000 != 0:
             result.insert(0, dfs(num % 1000) + " " + THOUSANDS[i])
@@ -279,6 +285,7 @@ impl Solution {
 
         let mut parts = Vec::new();
         let (mut n, mut i) = (num, 0);
+
         while n > 0 {
             if n % 1000 != 0 {
                 let block = format!("{} {}", dfs(n % 1000), THOUSANDS[i])

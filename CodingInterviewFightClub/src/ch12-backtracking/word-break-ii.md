@@ -22,9 +22,11 @@ Output: ["cats and dog","cat sand dog"]
 
 ## Intuition: Backtracking Witness Generation over Dictionary Splits
 
-Unmemoized backtracking explores every dictionary-valid prefix cut from left to right. When an input contains many prefix factorizations that converge on an unsegmentable suffix (for example, `s = "aaaaaaaaaab"` with `wordDict = ["a", "aa", "aaa"]`), pure backtracking re-explores the failing suffix from index `start` exponentially many times before returning an empty list.
+Trace `s = "catsanddog"` with `wordDict = ["cat", "cats", "and", "sand", "dog"]`. From index `0`, two dictionary prefixes match: `"cat"` (advancing to `start = 3`, suffix `"sanddog"`) and `"cats"` (advancing to `start = 4`, suffix `"anddog"`). Both paths converge on index `7` (`"dog"`): once `"sand"` (`3..7`) computes and caches `memo[7] = ["dog"]`, the second branch `"and"` (`4..7`) reuses `memo[7]` directly without re-segmenting `"dog"`, combining to produce `"cat sand dog"` and `"cats and dog"`.
 
-The structural invariant that eliminates redundant suffix exploration is **suffix-indexed optimal substructure**: the set of all valid sentences for the suffix `s[start..n)` depends *only* on the starting index `start`, never on how the prefix `s[0..start)` was partitioned. Caching `memo[start]` as the complete list of valid suffix segmentations (including `[]` for dead-end suffixes) ensures each suffix index is solved at most once.
+By contrast, unmemoized backtracking explores every dictionary-valid prefix cut from left to right. When an input contains many prefix factorizations that converge on an unsegmentable suffix (for example, `s = "aaaaaaaaaab"` with `wordDict = ["a", "aa", "aaa"]`), pure backtracking re-explores the failing suffix from index `start` exponentially many times before returning an empty list.
+
+The structural invariant that eliminates redundant suffix exploration is **suffix-indexed optimal substructure**: for a string `s` of length $n$, the set of all valid sentences for the suffix `s[start..n)` depends *only* on the starting index `start`, never on how the prefix `s[0..start)` was partitioned. In the memoized algorithm, caching `memo[start]` as the complete list of valid suffix segmentations (including `[]` for dead-end suffixes) ensures each suffix index `start` is expanded at most once and reused in $O(1)$ lookup time on every subsequent arrival.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -120,6 +122,7 @@ public class WordBreakII {
         if (start == s.length()) return Arrays.asList("");
 
         List<String> result = new ArrayList<>();
+
         for (int end = start + 1; end <= s.length(); end++) {
             String word = s.substring(start, end);
             if (set.contains(word)) {
@@ -164,6 +167,7 @@ public:
             if (start == (int)s.size()) return std::vector<std::string>{""};
 
             std::vector<std::string> result;
+
             for (int end = start + 1; end <= (int)s.size(); end++) {
                 std::string word = s.substr(start, end - start);
                 if (set.count(word)) {
@@ -172,6 +176,7 @@ public:
                     }
                 }
             }
+
             return memo[start] = result;
         };
 
@@ -197,6 +202,7 @@ def word_break(s: str, word_dict: list[str]) -> list[str]:
             return [""]
 
         sentences = []
+
         for end in range(start + 1, len(s) + 1):
             word = s[start:end]
             if word in word_set:
@@ -258,17 +264,23 @@ Output: ["cats and dog","cat sand dog"] ✓
 
 ## Complexity
 
+Let $n$ denote the length of the input string `s`.
+
 **Time.** Because a string of length $n$ can have up to $2^{n-1}$ valid segmentations in the worst case (for example, `s = "aaa..."` with dictionary `["a", "aa", ...]`), output-sensitive enumeration with memoization takes:
 
 $$
 T = O(n \cdot 2^n)
 $$
 
+This bound reflects constructing up to $2^{n-1}$ valid sentences of length $O(n)$, while `memo[start]` prevents repeated work on shared or dead-end suffixes.
+
 **Space.** Storing the memoization table and the output sentences requires:
 
 $$
 S = O(n \cdot 2^n)
 $$
+
+Each cached suffix list and the returned output together hold up to $O(2^n)$ sentences of length $O(n)$, while the call stack itself has depth at most $O(n)$.
 
 ## Variants and Follow-Ups
 

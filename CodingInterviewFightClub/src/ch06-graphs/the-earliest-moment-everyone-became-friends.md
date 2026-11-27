@@ -23,9 +23,11 @@ Output: 20190301   (the union that merges the last two components)
 
 ## Intuition: Maintaining a Component Counter in Disjoint-Set Union
 
-A direct graph-traversal baseline sorts the log entries by timestamp and, after adding each friendship edge to an adjacency list, executes a full BFS or DFS from vertex `0` to test whether all $n$ vertices are reachable. Repeating an $O(V + E)$ traversal after each of the $E$ events requires $O(E \cdot (V + E))$ time, recomputing global reachability from scratch even when a log entry connects vertices that were already acquainted.
+Consider the example with `n = 6` individuals, who begin as six separate singleton groups: `{0}, {1}, {2}, {3}, {4}, {5}`. Processing the sorted logs one by one merges distinct groups and reduces the group count by `1` each time: `(0, 1)` at `20190101` lowers the count to `5`, `(3, 4)` lowers it to `4`, `(2, 3)` to `3`, and `(1, 5)` to `2` (`{0, 1, 5}` and `{2, 3, 4}`). When `(2, 4)` arrives at `20190224`, `2` and `4` already belong to `{2, 3, 4}`, so the count remains `2`. Finally, `(0, 3)` at `20190301` bridges the last two groups, dropping the count to `1` and immediately identifying `20190301` as the earliest moment of full connectivity.
 
-Friendship is symmetric, reflexive, and transitive, partitioning the $n$ individuals into disjoint equivalence classes (connected components of the evolving graph $G_t$). Because edges are never deleted, the number of connected components $c(t)$ is monotonically non-increasing in $t$. Starting from $c = n$ singleton sets in a Disjoint-Set Union (DSU) structure ([6.9](redundant-connection.md)), processing each chronologically sorted edge $(x, y)$ either merges two distinct components ($\text{find}(x) \neq \text{find}(y)$), decrementing $c$ by $1$, or forms an internal cycle ($\text{find}(x) = \text{find}(y)$), leaving $c$ unchanged. By monotonicity, the first timestamp that transitions $c$ to $1$ is provably the earliest moment of global connectivity.
+A direct graph-traversal baseline over $V = n$ vertices and $E$ friendship log entries sorts the logs by timestamp and, after adding each friendship edge to an adjacency list, executes a full BFS or DFS from vertex `0` to test whether all $n$ vertices are reachable. Repeating an $O(V + E)$ traversal after each of the $E$ events requires $O(E \cdot (V + E))$ time, recomputing global reachability from scratch even when a log entry connects vertices that were already acquainted.
+
+Friendship is symmetric, reflexive, and transitive, partitioning the $n$ individuals into disjoint equivalence classes (connected components of the evolving graph $G_t$ containing all edges with timestamp at most $t$). Because edges are never deleted, the number of connected components $c(t)$ is monotonically non-increasing in $t$. Starting from $c = n$ singleton sets in a Disjoint-Set Union (DSU) structure ([6.9](redundant-connection.md)) where $\text{find}(x)$ returns the canonical root representative of person $x$, processing each chronologically sorted edge $(x, y)$ either merges two distinct components ($\text{find}(x) \neq \text{find}(y)$), decrementing $c$ by $1$, or forms an internal cycle ($\text{find}(x) = \text{find}(y)$), leaving $c$ unchanged. By monotonicity, the first timestamp that transitions $c$ to $1$ is provably the earliest moment of global connectivity. In the algorithm, `union(x, y)` compares `rootX` and `rootY`, links one root beneath the other and decrements `components` only when they differ, and the main loop returns `time` on the exact iteration where `components == 1`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -129,6 +131,7 @@ public class TheEarliestMomentEveryoneBecameFriends {
             parent = new int[n];
             rank = new int[n];
             components = n;
+
             for (int i = 0; i < n; i++) parent[i] = i;
         }
 
@@ -160,6 +163,7 @@ public class TheEarliestMomentEveryoneBecameFriends {
             ds.union(log[1], log[2]);
             if (ds.components == 1) return log[0];              // everyone connected
         }
+
         return -1;
     }
 }
@@ -204,6 +208,7 @@ public:
             ds.unite(log[1], log[2]);
             if (ds.components == 1) return log[0];             // everyone connected
         }
+
         return -1;
     }
 };
@@ -221,6 +226,7 @@ class DisjointSet:
     def find(self, x: int) -> int:
         if self.parent[x] != x:
             self.parent[x] = self.find(self.parent[x])   # path compression
+
         return self.parent[x]
 
     def union(self, x: int, y: int) -> None:
@@ -236,7 +242,6 @@ class DisjointSet:
             self.rank[rx] += 1                           # tie
         self.components -= 1                             # one fewer component
 
-
 def earliest_acq(logs: list[list[int]], n: int) -> int:
     """
     @param logs: [timestamp, x, y] friendship events
@@ -250,6 +255,7 @@ def earliest_acq(logs: list[list[int]], n: int) -> int:
         ds.union(x, y)
         if ds.components == 1:
             return time                                  # everyone connected
+
     return -1
 ```
 
@@ -320,17 +326,23 @@ After processing timestamp `20190211`, the graph consists of two disjoint compon
 
 ## Complexity
 
-**Time Complexity.** Let $E$ denote the number of log entries. Sorting the logs takes $O(E \log E)$ time, and processing up to $E$ union operations with path compression and union by rank takes $O(E \cdot \alpha(n))$ time:
+Let $E$ denote the number of friendship log entries, $n$ denote the number of individuals, and $\alpha(n)$ denote the inverse Ackermann function (at most $4$ for all practical inputs).
+
+**Time Complexity.** Sorting the logs takes $O(E \log E)$ time, and processing up to $E$ union operations with path compression and union by rank takes $O(E \cdot \alpha(n))$ time:
 
 $$
 T(E, n) = O(E \log E + E \cdot \alpha(n))
 $$
+
+The initial chronological sort dominates runtime, whereas each subsequent `union` call flattens `parent` pointers along its root path and checks `components == 1` in near-constant amortized time.
 
 **Space Complexity.** The `parent` and `rank` arrays require $O(n)$ space, plus $O(\log E)$ auxiliary stack space for in-place sorting:
 
 $$
 S(n) = O(n)
 $$
+
+Both DSU arrays allocate one integer slot per individual, without constructing an adjacency list of the $E$ edges.
 
 ## Variants and Follow-Ups
 

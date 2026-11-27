@@ -22,18 +22,20 @@ Output: 2   (bus 0 to stop 7, then bus 1 to stop 6)
 
 ## Intuition: Modeling Buses as the Cost Unit
 
+Trace the example `routes = [[1, 2, 7], [3, 6, 7]]` from `source = 1` to `target = 6`. Standing at stop `1`, boarding bus `0` (`busCount = 1`) unlocks every stop on that route at once: stops `2` and `7` both become reachable for the price of `1` bus ride. Stop `7` is also served by bus `1`, so transferring to bus `1` (`busCount = 2`) unlocks stops `3` and `6` together, hitting `target = 6` in `2` buses. Each BFS layer therefore expands one entire bus route rather than one adjacent stop.
+
 ### Why the Baseline Fails
 
 Building a standard stop-to-stop graph where adjacent stops on a route are connected by edges optimizes the wrong objective: BFS minimizes the number of *stops* traversed rather than the number of *buses* boarded. Furthermore, connecting every pair of stops on a single route of length $L$ creates $\Theta(L^2)$ edges, blowing up memory and time when long routes contain thousands of stops.
 
 ### The Structural Invariant
 
-The objective counts **bus boardings**: once a passenger boards bus `b`, every stop in `routes[b]` becomes reachable at the same bus count `count + 1`. Constructing an inverted index `stop -> [buses serving stop]` models a two-layer bipartite graph between stops and buses. Running BFS from `(source, 0)` expands each unvisited bus at most once and enqueues all of its unvisited stops at depth `count + 1`, matching the layered BFS structure from [Section 6.1](../ch06-graphs/word-ladder.md).
+The objective counts **bus boardings**: once a passenger boards bus `b`, every stop in `routes[b]` becomes reachable at the same bus count `count + 1`. Constructing an inverted index `stop -> [buses serving stop]` models a two-layer bipartite graph between stops and buses. Running BFS from `(source, 0)` expands each unvisited bus at most once and enqueues all of its unvisited stops at depth `count + 1`, matching the layered BFS structure from [Section 6.1](../ch06-graphs/word-ladder.md). Physically in the queue loop, `visitedBuses` ensures the inner loop scans `routes[bus]` at most once per bus, while `visitedStops` ensures no stop is pushed twice at a larger bus count.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Maintaining two distinct visited sets (`visitedBuses` and `visitedStops`) guarantees linear traversal over the total route-stop incidence size $\sum_i |\text{routes}[i]|$. Every bus route is expanded at most once, and every stop is enqueued at most once at its minimum bus-boarding distance.
+Let $|\text{routes}[i]|$ denote the number of stops on bus route $i$. Maintaining two distinct visited sets (`visitedBuses` and `visitedStops`) guarantees linear traversal over the total route-stop incidence size $\sum_i |\text{routes}[i]|$. Every bus route is expanded at most once, and every stop is enqueued at most once at its minimum bus-boarding distance.
 
 </div>
 
@@ -130,6 +132,7 @@ public class BusRoutes {
         if (source == target) return 0;
 
         Map<Integer, List<Integer>> graph = new HashMap<>();   // stop -> buses through it
+
         for (int bus = 0; bus < routes.length; bus++) {
             for (int stop : routes[bus]) {
                 graph.computeIfAbsent(stop, k -> new ArrayList<>()).add(bus);
@@ -158,6 +161,7 @@ public class BusRoutes {
                 }
             }
         }
+
         return -1;
     }
 }
@@ -181,6 +185,7 @@ public:
         if (source == target) return 0;
 
         std::unordered_map<int, std::vector<int>> graph;      // stop -> buses through it
+
         for (int bus = 0; bus < (int)routes.size(); bus++) {
             for (int stop : routes[bus]) graph[stop].push_back(bus);
         }
@@ -205,6 +210,7 @@ public:
                 }
             }
         }
+
         return -1;
     }
 };
@@ -224,6 +230,7 @@ def num_buses_to_destination(routes: list[list[int]], source: int, target: int) 
         return 0
 
     graph = {}                                   # stop -> buses through it
+
     for bus, stops in enumerate(routes):
         for stop in stops:
             graph.setdefault(stop, []).append(bus)
@@ -241,6 +248,7 @@ def num_buses_to_destination(routes: list[list[int]], source: int, target: int) 
         for bus in graph.get(stop, []):
             if bus not in visited_buses:
                 visited_buses.add(bus)
+
                 for s in routes[bus]:
                     if s not in visited_stops:
                         visited_stops.add(s)
@@ -261,6 +269,7 @@ impl Solution {
         if source == target { return 0; }
 
         let mut graph: HashMap<i32, Vec<usize>> = HashMap::new();   // stop -> buses
+
         for (bus, stops) in routes.iter().enumerate() {
             for &stop in stops { graph.entry(stop).or_default().push(bus); }
         }
@@ -311,6 +320,8 @@ poll (6,2): == target -> return 2 ✓
 The two-layer structure is evident at stop 7, which serves as the transfer point between bus 0 and bus 1, incrementing `busCount` from 1 to 2. `visitedStops` prevents re-enqueueing stop 7 from bus 1, and `visitedBuses` prevents re-examining bus 0; both guards are necessary to maintain the $O(B \cdot S)$ bound.
 
 ## Complexity
+
+Let $B$ be the number of bus routes and $S$ be the maximum number of stops on a single route (so $B \cdot S$ upper-bounds $\sum_i |\text{routes}[i]|$).
 
 **Time.** Each bus route and its stops are processed at most once:
 

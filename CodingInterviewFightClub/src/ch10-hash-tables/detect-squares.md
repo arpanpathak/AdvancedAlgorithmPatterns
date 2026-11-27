@@ -26,15 +26,17 @@ Design a data structure on the 2-D integer plane supporting two operations:
 
 ## Intuition: Fixing a Diagonal Partner Uniquely Determines the Other Two Corners
 
+Suppose the points `(3, 10)`, `(11, 2)`, and `(3, 2)` have been added, and a query asks for axis-aligned squares using `(11, 10)` as one corner. Among the stored points, `(3, 2)` sits diagonally opposite `(11, 10)` because the horizontal gap `|11 - 3| = 8` equals the vertical gap `|10 - 2| = 8`. Once those two opposite corners are fixed, the remaining two corners are forced to be `(11, 2)` and `(3, 10)`; checking whether both exist in the frequency map immediately counts the completed square.
+
 Storing added points in a list and testing every triple of previously added points alongside the query corner `p = (x, y)` examines $\binom{n}{3} = \Theta(n^3)$ candidates per `count` call. With up to $3000$ operations, $\Theta(n^3)$ exceeds $10^9$ evaluations per query. As in [Section 10.9](count-rectangles-formed-by-points.md), choosing all three remaining corners independently ignores the rigid geometric constraints of an axis-aligned square.
 
-Because one corner `(x, y)` is already fixed by the query, selecting a single **diagonal partner** `(px, py)` from the stored points uniquely determines both the side length and the remaining two vertices. Specifically, `(px, py)` forms a valid positive-area axis-aligned square diagonal with `(x, y)` if and only if:
+Let the query corner be $(x, y)$ and let a candidate stored point be $(p_x, p_y)$. Selecting $(p_x, p_y)$ as the **diagonal partner** of $(x, y)$ uniquely determines both the side length and the remaining two vertices. Specifically, $(p_x, p_y)$ forms a valid positive-area axis-aligned square diagonal with $(x, y)$ if and only if both coordinates differ and the horizontal and vertical distances are equal:
 
 $$
 x \ne p_x, \qquad y \ne p_y, \qquad |x - p_x| = |y - p_y| > 0
 $$
 
-Under this invariant, the remaining two corners must lie at `(x, py)` and `(px, y)`. Because duplicate points at identical coordinates are counted as distinct vertices, maintaining a coordinate frequency map `pointCount[(px, py)] = c` lets each valid diagonal partner contribute the Cartesian product of the three stored multiplicities: `c * pointCount[(x, py)] * pointCount[(px, y)]`. Each `count` call therefore makes a single $O(n)$ pass over distinct stored points with $O(1)$ expected-time lookups.
+In the algorithm, every stored entry $(p_x, p_y)$ passing this test immediately pins the two missing vertices to `(x, py)` and `(px, y)`, replacing a nested search with two $O(1)$ hash-map lookups. Because duplicate points at identical coordinates are counted as distinct vertices, maintaining a coordinate frequency map `pointCount[(px, py)] = c` lets each valid diagonal partner contribute the Cartesian product of the three stored multiplicities: `c * pointCount[(x, py)] * pointCount[(px, y)]`. Each `count` call therefore makes a single $O(n)$ pass over distinct stored points with $O(1)$ expected-time lookups.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -156,6 +158,7 @@ public class DetectSquares {
                        * counts.getOrDefault(key(px, y), 0);
             }
         }
+
         return total;
     }
 }
@@ -191,6 +194,7 @@ public:
                 total += c * counts[{x, py}] * counts[{px, y}];
             }
         }
+
         return total;
     }
 };
@@ -247,6 +251,7 @@ impl DetectSquares {
                     * self.counts.get(&(px, y)).map(|&v| v).unwrap_or(0);
             }
         }
+
         total
     }
 }

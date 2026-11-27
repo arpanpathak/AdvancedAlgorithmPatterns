@@ -44,7 +44,7 @@ That adds up to `1 + 2 + 2 + 3 = 8` hours, which fits inside the 8-hour budget. 
 1. **If speed `4` finishes in time, could speed `5`, `6`, or `11` ever fail?** No. Eating faster can only finish each pile in the same number of hours or fewer.
 2. **If speed `3` takes `10` hours (too slow), could speed `2` or `1` ever succeed?** No. Eating slower only adds more hours.
 
-This single observation splits every possible speed from `1` up to the largest pile (`11`) into two clean halves: a left region that is always too slow, and a right region that always finishes in time. Eating faster than the largest pile (`11`) never helps because each pile still consumes at least one full hour, so `max(piles)` is always a valid upper bound.
+This single observation splits every possible speed from `1` up to the largest pile (`11`) into two clean halves: a left region that is always too slow, and a right region that always finishes in time. Define the feasibility predicate $P(k)$ to be true if and only if speed $k$ finishes all piles within `h` hours. Eating faster than the largest pile (`11`) never helps because each pile still consumes at least one full hour, so `max(piles)` is always a valid upper bound.
 
 ```
 speed k:   1  2  3 | 4  5  6  7  8  9 10 11
@@ -85,9 +85,11 @@ Test $k = 1, 2, 3, \dots$ sequentially and return the first speed that satisfies
 ```python
 def min_eating_speed(piles: list[int], h: int) -> int:
     """O(R) candidate speeds × O(n) check each = O(R·n). Too slow for R up to 1e9."""
+
     for k in range(1, max(piles) + 1):
         if sum((p + k - 1) // k for p in piles) <= h:
             return k
+
     return max(piles)
 ```
 
@@ -145,6 +147,7 @@ public class KokoEatingBanana {
     public int minEatingSpeed(int[] piles, int h) {
         int left = 1;
         int right = 0;
+
         for (int pile : piles) right = Math.max(right, pile);   // max pile = always-feasible speed
 
         while (left < right) {
@@ -155,6 +158,7 @@ public class KokoEatingBanana {
                 left = mid + 1;                                 // infeasible -> speed up
             }
         }
+
         return left;
     }
 
@@ -166,9 +170,11 @@ public class KokoEatingBanana {
      */
     private boolean canEatAllBananas(int[] piles, int h, int k) {
         long totalHours = 0;
+
         for (int pile : piles) {
             totalHours += (pile + k - 1L) / k;                  // 1L avoids overflow on the +k-1
         }
+
         return totalHours <= h;
     }
 }
@@ -197,6 +203,7 @@ public:
                 left = mid + 1;
             }
         }
+
         return left;
     }
 
@@ -209,9 +216,11 @@ private:
      */
     bool canEatAllBananas(const std::vector<int>& piles, int h, int k) {
         long long totalHours = 0;
+
         for (int pile : piles) {
             totalHours += (pile + k - 1LL) / k;   // integer ceiling division
         }
+
         return totalHours <= h;
     }
 };
@@ -225,14 +234,15 @@ def min_eating_speed(piles: list[int], h: int) -> int:
     @return:      the minimum integer speed k such that all piles finish within h hours
     """
     left, right = 1, max(piles)          # right = always-feasible speed
+
     while left < right:
         mid = left + (right - left) // 2
         if can_eat_all(piles, h, mid):
             right = mid                  # feasible -> try slower
         else:
             left = mid + 1               # infeasible -> must go faster
-    return left
 
+    return left
 
 def can_eat_all(piles: list[int], h: int, k: int) -> bool:
     """
@@ -251,28 +261,25 @@ impl Solution {
     /// @param h     the number of hours the guards are away (h >= piles.len())
     /// @return      the minimum integer speed k such that all piles finish within h hours
     pub fn min_eating_speed(piles: Vec<i32>, h: i32) -> i32 {
-        let mut left = 1;
-        let mut right = piles.iter().map(|&v| v).max().unwrap_or(1);
+        let Some(&max_pile) = piles.iter().max() else {
+            return 0;
+        };
+
+        let mut left: u64 = 1;
+        let mut right: u64 = max_pile as u64;
 
         while left < right {
-            let mid = left + (right - left) / 2;
-            if Self::can_eat_all(&piles, h, mid) {
+            let mid: u64 = left + (right - left) / 2;
+            let hours: u64 = piles.iter().map(|&p| (p as u64).div_ceil(mid)).sum();
+
+            if hours <= h as u64 {
                 right = mid;
             } else {
                 left = mid + 1;
             }
         }
-        left
-    }
 
-    /// @param piles the pile sizes
-    /// @param h     the hour budget
-    /// @param k     candidate speed to test
-    /// @return      true iff sum of ceil(pile / k) over all piles is <= h
-    fn can_eat_all(piles: &[i32], h: i32, k: i32) -> bool {
-        let k = k as i64;
-        let total: i64 = piles.iter().map(|&p| (p as i64 + k - 1) / k).sum();
-        total <= h as i64
+        left as i32
     }
 }
 ```
@@ -306,13 +313,13 @@ The search never evaluates speeds 1, 2, or 7 to 11, discarding them in 4 halving
 
 ## Complexity
 
-**Time.** Each iteration executes `canEatAllBananas` in $O(n)$ time (one linear pass with constant-time integer division). The search space $[1, \max(piles)]$ has size $R$ and is halved $\lceil \log_2 R \rceil$ times:
+**Time.** Let $R = \max(\text{piles})$ denote the largest pile size (the upper bound of the speed range). Each iteration executes `canEatAllBananas` in $O(n)$ time (one linear pass with constant-time integer division). The search space $[1, R]$ has size $R$ and is halved $\lceil \log_2 R \rceil$ times:
 
 $$
 T(n) = n \cdot \log_2 R = O(n \log R)
 $$
 
-For $n \le 10^4$ and $R \le 10^9$, this requires approximately $10^4 \times 30 = 3 \times 10^5$ operations.
+This product represents one linear scan over all $n$ piles for each midpoint speed tested by the binary search. For $n \le 10^4$ and $R \le 10^9$, this requires approximately $10^4 \times 30 = 3 \times 10^5$ operations.
 
 **Space.** Four scalar variables beyond the input array: $O(1)$ auxiliary space.
 

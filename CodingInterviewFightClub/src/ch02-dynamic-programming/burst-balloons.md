@@ -22,7 +22,9 @@ Input:  nums = [1,5]       -> Output: 10    (5 + 1·5·1... the padded view: bur
 
 ## Intuition: Working Backwards from the Last Balloon with Sentinels
 
-An exhaustive baseline that tries every possible burst order evaluates $n!$ permutations in $O(n! \cdot n)$ time, which becomes intractable well before $n = 15$. Local greedy heuristics also fail because bursting a balloon alters the adjacency of its neighbors and therefore changes future products. For example, on `nums = [3, 5, 8]`, bursting the smallest balloon (`3`) first produces `1*3*5 + 1*5*8 + 1*8*1 = 63`, and bursting the largest balloon (`8`) first produces `5*8*1 + 3*5*1 + 1*3*1 = 58`, whereas bursting the middle balloon (`5`) first yields `3*5*8 + 1*3*8 + 1*8*1 = 152`.
+Consider the first example `nums = [3, 1, 5, 8]`. Bursting the balloons in the order `1`, `5`, `3`, `8` produces four sequential products: popping `1` between `3` and `5` earns `3 * 1 * 5 = 15` and leaves `[3, 5, 8]`; popping `5` between `3` and `8` earns `3 * 5 * 8 = 120` and leaves `[3, 8]`; popping `3` between the left boundary `1` and `8` earns `1 * 3 * 8 = 24` and leaves `[8]`; and popping `8` last between the two unit boundaries earns `1 * 8 * 1 = 8`, for a total of `167`. Every pop fuses its left and right neighbors together, which shifts the multiplier of future pops.
+
+Because of this shifting adjacency, an exhaustive baseline that tries every possible burst order over $n$ balloons evaluates $n!$ permutations in $O(n! \cdot n)$ time, becoming intractable well before $n = 15$. Local greedy heuristics also fail because bursting a balloon alters the adjacency of its neighbors and therefore changes future products. For example, on `nums = [3, 5, 8]`, bursting the smallest balloon (`3`) first produces `1*3*5 + 1*5*8 + 1*8*1 = 63`, and bursting the largest balloon (`8`) first produces `5*8*1 + 3*5*1 + 1*3*1 = 58`, whereas bursting the middle balloon (`5`) first yields `3*5*8 + 1*3*8 + 1*8*1 = 152`.
 
 Attempting to decompose the problem recursively by selecting the *first* balloon to burst introduces a structural obstacle: removing an interior element causes its left and right neighbors to become adjacent, coupling the left and right subarrays so that they can no longer be solved independently. Reversing the perspective resolves this coupling. Instead of choosing which balloon bursts first, the recurrence selects which balloon $k$ bursts *last* within a given interval.
 
@@ -30,11 +32,13 @@ Attempting to decompose the problem recursively by selecting the *first* balloon
 <img src="../figures/ch02_burst_balloons_interval.svg" alt="Burst Balloons: Last-Burst Independence Invariant"/>
 </figure>
 
-Padding the input array with unit sentinels on both ends produces $A = [1] + \text{nums} + [1]$ of length $n + 2$. Define $solve(left, right)$ as the maximum number of coins obtainable by bursting all balloons strictly between indices $left$ and $right$, under the invariant that the boundary balloons at $left$ and $right$ remain intact until every interior balloon has been removed. If balloon $k \in (left, right)$ is the final interior balloon to burst, then every balloon in $(left, k)$ and $(k, right)$ has already been eliminated. Consequently, the left and right subproblems are completely independent, and the immediate neighbors of $k$ at the moment it bursts are guaranteed to be $A_{left}$ and $A_{right}$:
+Padding the $n$-element input array with unit sentinels on both ends produces the array $A = [1] + \text{nums} + [1]$ of length $n + 2$, where $A_m$ denotes the balloon value at index $m$ ($0 \le m \le n + 1$). For any open boundary pair $(left, right)$ with $0 \le left < right \le n + 1$, define $solve(left, right)$ as the maximum number of coins obtainable by bursting all balloons strictly between indices $left$ and $right$, under the invariant that the boundary balloons at $left$ and $right$ remain intact until every interior balloon has been removed. If balloon $k \in (left, right)$ is chosen as the final interior balloon to burst, then every balloon in $(left, k)$ and $(k, right)$ has already been eliminated. Consequently, the left and right subproblems are completely independent, and the immediate neighbors of $k$ at the moment it bursts are guaranteed to be $A_{left}$ and $A_{right}$:
 
 $$
 solve(left, right) = \max_{k \in (left, right)} \Big( A_{left} \cdot A_k \cdot A_{right} + solve(left, k) + solve(k, right) \Big)
 $$
+
+In the algorithm, each transition scans every candidate last index $k$ inside $(left, right)$, adds the final burst product $A_{left} \cdot A_k \cdot A_{right}$ to the already-computed optimal scores of the two independent subintervals $(left, k)$ and $(k, right)$, and stores the maximum across all choices of $k$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -55,6 +59,7 @@ In the closed-interval indexing used by `BurstBallonsClean.kt`, `dp[left][right]
 | `2` | `[2, 3]` | `(3, 8)` | `k = 3` (`5`) | `3*5*8 + 15 + 0 = 135` |
 | `2` | `[3, 4]` | `(1, 1)` | `k = 4` (`8`) | `1*8*1 + 40 + 0 = 48` |
 | `3` | `[1, 3]` | `(1, 8)` | `k = 1` (`3`) | `1*3*8 + 0 + 135 = 159` |
+| `3` | `[2, 4]` | `(3, 1)` | `k = 4` (`8`) | `3*8*1 + 135 + 0 = 159` |
 | `4` | `[1, 4]` | `(1, 1)` | `k = 4` (`8`) | `1*8*1 + 159 + 0 = 167` |
 
 <div class="callout warn">
@@ -126,6 +131,7 @@ public class BurstBalloons {
         int n = nums.length;
         int[] a = new int[n + 2];
         a[0] = a[n + 1] = 1;                       // sentinels
+
         for (int i = 0; i < n; i++) a[i + 1] = nums[i];
 
         int[][] dp = new int[n + 2][n + 2];
@@ -133,6 +139,7 @@ public class BurstBalloons {
         for (int len = 1; len <= n; len++) {       // window length
             for (int left = 1; left + len - 1 <= n; left++) {
                 int right = left + len - 1;
+
                 for (int k = left; k <= right; k++) {
                     int score = a[left - 1] * a[k] * a[right + 1]
                             + dp[left][k - 1] + dp[k + 1][right];
@@ -140,6 +147,7 @@ public class BurstBalloons {
                 }
             }
         }
+
         return dp[1][n];
     }
 }
@@ -158,6 +166,7 @@ public:
     int maxCoins(std::vector<int>& nums) {
         int n = nums.size();
         std::vector<int> a(n + 2, 1);              // sentinels
+
         for (int i = 0; i < n; i++) a[i + 1] = nums[i];
 
         std::vector<std::vector<int>> dp(n + 2, std::vector<int>(n + 2, 0));
@@ -165,12 +174,14 @@ public:
         for (int len = 1; len <= n; len++) {
             for (int left = 1; left + len - 1 <= n; left++) {
                 int right = left + len - 1;
+
                 for (int k = left; k <= right; k++) {
                     dp[left][right] = std::max(dp[left][right],
                         a[left - 1] * a[k] * a[right + 1] + dp[left][k - 1] + dp[k + 1][right]);
                 }
             }
         }
+
         return dp[1][n];
     }
 };
@@ -189,9 +200,11 @@ def max_coins(nums: list[int]) -> int:
     for length in range(1, n + 1):           # window length
         for left in range(1, n - length + 2):
             right = left + length - 1
+
             for k in range(left, right + 1):
                 score = a[left - 1] * a[k] * a[right + 1] + dp[left][k - 1] + dp[k + 1][right]
                 dp[left][right] = max(dp[left][right], score)
+
     return dp[1][n]
 ```
 
@@ -202,6 +215,7 @@ impl Solution {
     pub fn max_coins(nums: Vec<i32>) -> i32 {
         let n = nums.len();
         let mut a = vec![1; n + 2];          // sentinels
+
         for (i, &v) in nums.iter().enumerate() { a[i + 1] = v; }
 
         let mut dp = vec![vec![0i32; n + 2]; n + 2];
@@ -209,6 +223,7 @@ impl Solution {
         for len in 1..=n {
             for left in 1..=(n - len + 1) {
                 let right = left + len - 1;
+
                 for k in left..=right {
                     dp[left][right] = dp[left][right].max(
                         a[left - 1] * a[k] * a[right + 1] + dp[left][k - 1] + dp[k + 1][right]);
@@ -236,7 +251,10 @@ length-2: dp[1][2] = max(k=1: a0*a1*a3 + dp[2][2] = 1*3*5+15 = 30,
 length-3: dp[1][3] = max(k=1: a0*a1*a4 + dp[2][3] = 1*3*8+135 = 159,
                          k=2: a0*a2*a4 + dp[1][1]+dp[3][3] = 1*1*8+3+40 = 51,
                          k=3: a0*a3*a4 + dp[1][2] = 1*5*8+30 = 70) = 159.
-length-4: dp[1][4] = max(k=1: a0*a1*a5 + dp[2][4] = 1*3*1+48 = 51,
+          dp[2][4] = max(k=2: a1*a2*a5 + dp[3][4] = 3*1*1+48 = 51,
+                         k=3: a1*a3*a5 + dp[2][2]+dp[4][4] = 3*5*1+15+40 = 70,
+                         k=4: a1*a4*a5 + dp[2][3] = 3*8*1+135 = 159) = 159.
+length-4: dp[1][4] = max(k=1: a0*a1*a5 + dp[2][4] = 1*3*1+159 = 162,
                          k=2: a0*a2*a5 + dp[1][1]+dp[3][4] = 1*1*1+3+48 = 52,
                          k=3: a0*a3*a5 + dp[1][2]+dp[4][4] = 1*5*1+30+40 = 75,
                          k=4: a0*a4*a5 + dp[1][3] = 1*8*1+159 = 167) = 167.
@@ -248,17 +266,21 @@ The winning choice $k = 4$ (bursting balloon `8` last) illustrates the decomposi
 
 ## Complexity
 
-**Time.** There are $O(n^2)$ subintervals `(left, right)`, and each transition iterates over at most $n$ candidate last balloons `k`:
+**Time.** Let $n$ be the number of original balloons and $T(n)$ be the worst-case running time. There are $O(n^2)$ subintervals `(left, right)`, and each transition iterates over at most $n$ candidate last balloons `k`:
 
 $$
 T(n) = O(n^3)
 $$
 
-**Space.** Storing the memoization map or two-dimensional interval table requires quadratic space:
+In the bottom-up table, the three nested loops sweep window length `len` from `1` to `n`, left endpoint `left`, and split index `k`, evaluating each valid `(left, right, k)` triple once.
+
+**Space.** Let $S(n)$ denote the auxiliary memory used beyond the input. Storing the memoization map or two-dimensional interval table requires quadratic space:
 
 $$
 S(n) = O(n^2)
 $$
+
+The algorithm allocates an $(n + 2) \times (n + 2)$ table (or hash map of `(left, right)` pairs) so every subinterval score is cached and reused in constant time.
 
 ## Variants and Follow-Ups
 

@@ -22,9 +22,15 @@ Input:  s = "adc"     -> Output: 0
 
 ## Intuition: Outermost Character Span and Distinct Middle Characters
 
-Enumerating all $\binom{n}{3} = \Theta(n^3)$ index triples $(i, j, k)$ with $i < j < k$ and `s[i] == s[k]` requires on the order of $10^{14}$ operations when $n = 10^5$. Fixing each middle index $j$ and scanning outward for matching characters still requires $\Theta(n^2)$ time without precomputed character boundaries.
+Consider `s = "aabca"`. Every length-3 palindrome has the form `c x c`, where the first and last letters match. For outer letter `'a'`, the earliest occurrence is at index `0` and the latest occurrence is at index `4`; the interior slice between them is `"abc"`, which holds three distinct middle letters (`'a'`, `'b'`, `'c'`), producing `"aaa"`, `"aba"`, and `"aca"`. Letters `'b'` (only at index `2`) and `'c'` (only at index `3`) have no second occurrence and contribute `0`, yielding `3` distinct palindromes in total.
 
-Every length-3 palindrome has the form `c x c`, uniquely identified by an ordered pair $(c, x)$ over the 26-letter alphabet $\Sigma$. For a fixed outer character $c$, let $f(c)$ and $l(c)$ denote its first and last indices in `s`. For any pair of indices $i < k$ with $s[i] = s[k] = c$, the inequality $f(c) \le i < k \le l(c)$ implies that the open interval $(i, k)$ is a subset of $(f(c), l(c))$. Consequently, the set of distinct characters inside `s[f(c) + 1 .. l(c) - 1]` equals the exact set of valid middle characters $x$ for outer character $c$, reducing the search to at most $|\Sigma| = 26$ linear scans.
+On a string of length $n$, enumerating all $\binom{n}{3} = \Theta(n^3)$ index triples $(i, j, k)$ with $i < j < k$ and `s[i] == s[k]` requires on the order of $10^{14}$ operations when $n = 10^5$. Fixing each middle index $j$ and scanning outward for matching characters still requires $\Theta(n^2)$ time without precomputed character boundaries.
+
+Formalizing the outermost span reduces the problem to at most $26$ linear scans. Let $\Sigma$ denote the 26-letter lowercase alphabet; every length-3 palindrome `c x c` is uniquely identified by an ordered pair $(c, x) \in \Sigma \times \Sigma$. For a fixed outer character $c \in \Sigma$, let $f(c)$ and $l(c)$ denote its first and last indices in `s`. For any pair of matching indices $i < k$ with $s[i] = s[k] = c$, the boundary inequality $f(c) \le i < k \le l(c)$ implies interval containment:
+
+$$(i, k) \subseteq (f(c), l(c))$$
+
+In the algorithm, this containment means that no interior pair $(i, k)$ can enclose a middle character absent from the single outermost slice `s[f(c) + 1 .. l(c) - 1]`, so iterating over at most $|\Sigma| = 26$ distinct outer characters and summing the set cardinality of each outermost interior slice counts every unique palindrome in $O(|\Sigma| \cdot n) = O(n)$ time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -123,15 +129,18 @@ public class UniqueLength3PalindromicSubsequences {
         }
 
         int count = 0;
+
         for (int c = 0; c < 26; c++) {
             if (first[c] == -1) continue;
 
             Set<Character> middles = new HashSet<>();
+
             for (int i = first[c] + 1; i < last[c]; i++) {
                 middles.add(s.charAt(i));
             }
             count += middles.size();
         }
+
         return count;
     }
 }
@@ -158,13 +167,16 @@ public:
         }
 
         int count = 0;
+
         for (int c = 0; c < 26; c++) {
             if (first[c] == -1) continue;
 
             std::unordered_set<char> middles;
+
             for (int i = first[c] + 1; i < last[c]; i++) middles.insert(s[i]);
             count += middles.size();
         }
+
         return count;
     }
 };
@@ -177,11 +189,13 @@ def count_palindromic_subsequence(s: str) -> int:
     @return:  count of distinct length-3 palindromes
     """
     first, last = {}, {}
+
     for i, ch in enumerate(s):
         first.setdefault(ch, i)
         last[ch] = i
 
     count = 0
+
     for ch in first:
         if last[ch] - first[ch] > 1:
             count += len(set(s[first[ch] + 1:last[ch]]))
@@ -207,6 +221,7 @@ impl Solution {
         }
 
         let mut count = 0;
+
         for c in 0..26 {
             let Some(f) = first[c] else { continue };
             let l = last[c];

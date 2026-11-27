@@ -21,9 +21,15 @@ Input:  grid = [[0,1,-1],[1,0,-1],[1,1,1]]   -> Output: 5
 
 ## Intuition: Two Simultaneous Forward Walkers
 
-A return path from $(n - 1, n - 1)$ to $(0, 0)$ using only upward and leftward moves is geometrically identical to a second forward path from $(0, 0)$ to $(n - 1, n - 1)$ using only downward and rightward moves. Reversing the return leg transforms the round-trip optimization into a single synchronized process: two walkers start together at $(0, 0)$ and advance one step at a time toward $(n - 1, n - 1)$.
+Consider the $3 \times 3$ example `grid = [[0,1,-1],[1,0,-1],[1,1,1]]`, which contains five cherries at `(0,1)`, `(1,0)`, `(2,0)`, `(2,1)`, and `(2,2)`. A single forward trip from `(0,0)` to `(2,2)` can collect at most `4` cherries, for instance along `(0,0) -> (1,0) -> (2,0) -> (2,1) -> (2,2)`, leaving the fifth cherry at `(0,1)` for the return trip `(2,2) -> (2,1) -> (1,1) -> (0,1) -> (0,0)` to achieve a combined total of `5`. Because every upward or leftward move on the return trip is the exact reverse of a downward or rightward move, reversing the return leg turns it into a second forward path `(0,0) -> (0,1) -> (1,1) -> (2,1) -> (2,2)`. The round-trip optimization therefore becomes a single synchronized process: two walkers start together at `(0, 0)` and advance one step at a time toward `(n - 1, n - 1)`, where $n$ is the side length of the $n \times n$ grid.
 
-At step $t$, both walkers have taken exactly $t$ Manhattan moves, so their coordinates satisfy $r_1 + c_1 = r_2 + c_2 = t$. Consequently, the state is fully specified by the three-tuple `(row, col1, col2)` where `row` denotes $r_1$, and the second walker's row is determined algebraically as `row2 = row + col1 - col2`. When both walkers occupy the same cell, its cherry is counted only once:
+Let $(r_1, c_1)$ denote the row and column of the first walker, $(r_2, c_2)$ denote the row and column of the second walker, and $t$ denote the number of steps taken so far (where each step moves one cell down or one cell right). After $t$ steps, both walkers have traveled the same Manhattan distance from `(0, 0)`:
+
+$$
+r_1 + c_1 = r_2 + c_2 = t \implies r_2 = r_1 + c_1 - c_2
+$$
+
+Because $r_2$ is algebraically forced by the other three coordinates, the memoization key drops the fourth coordinate and tracks only the three-tuple `(row, col1, col2)` (where `row` denotes $r_1$, `col1` denotes $c_1$, and `col2` denotes $c_2$), computing `row2 = row + col1 - col2` on the fly. When both walkers occupy the same cell, its cherry is counted once:
 
 ```kotlin
 fun dfs(row: Int, col1: Int, col2: Int): Int {
@@ -124,6 +130,7 @@ public class CherryPickup {
         this.grid = grid;
         n = grid.length;
         memo = new int[n][n][n];
+
         for (int[][] a : memo) for (int[] b : a) Arrays.fill(b, Integer.MIN_VALUE);
         return Math.max(0, dfs(0, 0, 0));
     }
@@ -232,27 +239,24 @@ impl Solution {
 **Input:** `grid = [[0,1,-1],[1,0,-1],[1,1,1]]`.
 
 ```
-dfs(0,0,0): walker1 (0,0), walker2 (0,0).  cherries 0 + 0 (same cell).
-  best branch: dfs(1,0,1): w1 (1,0)=1, w2 row2=1+0-1=0 -> (0,1)=1.  cherries 2.
-    dfs(2,0,1): w1 (2,0)=1, w2 row2=2+0-1=1 -> (1,1)=0.  cherries 1.
-      dfs(3,...): out of bounds -> -inf?  but (2,2) reachable via other cols...
-    better: dfs(2,1,2): w1 (2,1)=1, w2 (2,2)=1.  cherries 2 -> reaches (3,3) finish? 
-      row+1 = 3 -> need row==n-1 (2)? finish only at (2,2): dfs(2,1,2): row=2, c1=1, c2=2:
-        row2 = 2+1-2 = 1 -> (1,2) = -1 BLOCKED -> -inf.  hmm...
+Step 0: w1 at (0,0)=0, w2 at (0,0)=0  -> same cell (c1==c2), gain 0 (total 0)
+Step 1: w1 down to (1,0)=1, w2 right to (0,1)=1 -> distinct cells, gain 2 (total 2)
+Step 2: w1 down to (2,0)=1, w2 down to (1,1)=0  -> distinct cells, gain 1 (total 3)
+Step 3: w1 right to (2,1)=1, w2 down to (2,1)=1 -> same cell (c1==c2==1), counted once, gain 1 (total 4)
+Step 4: w1 right to (2,2)=1, w2 right to (2,2)=1 -> same cell (c1==c2==2), counted once, gain 1 (total 5)
 
-Correct trace (the known answer 5):
-  Forward: (0,0)->(0,1)->(1,1)->(2,1)->(2,2): picks (0,1),(1,1),(2,1),(2,2) = 4
-  Return:  (2,2)->(2,1)->(1,1)->(0,1)->(0,0): already-picked cells give 0
-  Total 5.  (The (1,0) cherry is unreachable: the path through it is blocked.)
-  The two-walker DP finds the same 5 by pairing the forward path with the
-  reversed return: the pair of walkers pick (0,1)+(0,1) etc., counting each cell once.
+Equivalent round trip:
+  Forward: (0,0)->(1,0)->(2,0)->(2,1)->(2,2) collects 4 cherries
+  Return:  (2,2)->(2,1)->(1,1)->(0,1)->(0,0) collects 1 new cherry at (0,1)
 
-Output: 5 ✓
+Output: 5
 ```
 
 The two-walker reformulation makes the round trip tractable by converting a coupled forward-and-return traversal into a single three-dimensional dynamic program over `(row, col1, col2)`. Each of the $O(n^3)$ states evaluates four constant-time transitions corresponding to the four combinations of downward and rightward steps. Returning `Int.MIN_VALUE` propagates unreachability through blocked or out-of-bounds states, while the outer `maxOf(0, ...)` ensures that a grid with no valid path yields `0`.
 
 ## Complexity
+
+Let $n$ denote the side length of the $n \times n$ grid.
 
 **Time.** The state space contains $n^3$ tuples `(row, c1, c2)`, each resolved in $O(1)$ time across four transitions:
 
@@ -260,11 +264,15 @@ $$
 T(n) = O(n^3)
 $$
 
+Each reachable `(row, c1, c2)` state is evaluated once by taking the maximum over four recursive step combinations and caching the result in the memoization table.
+
 **Space.** The three-dimensional memoization table stores at most $n^3$ entries, and the recursion depth is $O(n)$:
 
 $$
 S(n) = O(n^3)
 $$
+
+The memoization table holds one integer per reachable `(row, c1, c2)` triple, while the call stack reaches depth at most $2n - 1$.
 
 ## Variants and Follow-Ups
 

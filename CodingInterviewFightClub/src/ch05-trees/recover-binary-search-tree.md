@@ -22,14 +22,16 @@ Input:  [3,1,4,null,null,2] -> Output: [2,1,4,null,null,3]   (swap 2 and 3)
 
 ## Intuition: Detecting Inversions in an In-Order Walk
 
+An in-order walk of a valid BST visits its keys in strictly increasing order, so swapping two nodes leaves an immediate signature as one or two downward steps. In the first example `[1,3,null,null,2]`, the sorted order `1, 2, 3` has `1` and `3` swapped, so an in-order walk sees `3, 2, 1` and flags two drops: `3 > 2` and `2 > 1`. The larger misplaced node (`3`) is the left element of the first drop, and the smaller misplaced node (`1`) is the right element of the final drop. In the second example `[3,1,4,null,null,2]`, the in-order walk sees `1, 3, 2, 4` and flags only one drop, `3 > 2`, because `2` and `3` were adjacent in sorted order; once again, `3` is the left element of the first drop and `2` is the right element of the final (and only) drop.
+
 A baseline approach collects all $n$ node values during an in-order traversal into an auxiliary array, sorts the array in $O(n \log n)$ time, and writes the sorted values back into the tree in a second pass. This baseline wastes $\Theta(n)$ heap memory and incurs comparison-sorting overhead despite knowing that exactly two elements are out of place.
 
-Let $a_1 < a_2 < \dots < a_n$ denote the strictly increasing in-order sequence of a valid BST. Swapping two distinct elements $a_i$ and $a_j$ ($i < j$) places the larger value $a_j$ at position $i$ and the smaller value $a_i$ at position $j$. This single transposition creates **either one or two descending adjacent pairs** (`prev.val > node.val`):
+Formally, let $a_1 < a_2 < \dots < a_n$ denote the strictly increasing in-order sequence of the $n$ nodes in a valid BST, and suppose two distinct elements $a_i$ and $a_j$ at positions $i < j$ are swapped. Placing the larger value $a_j$ at position $i$ and the smaller value $a_i$ at position $j$ creates **either one or two descending adjacent pairs** (`prev.val > node.val`):
 
 - If $j = i + 1$ (an *adjacent* swap, such as `[1, 3, 2, 4]`), exactly one inversion occurs: $(a_j, a_i) = (3, 2)$.
 - If $j > i + 1$ (a *non-adjacent* swap, such as `[1, 4, 3, 2, 5]`), exactly two inversions occur: $(a_j, a_{i+1}) = (4, 3)$ and $(a_{j-1}, a_i) = (3, 2)$.
 
-In both cases, the larger misplaced node $a_j$ is the left element (`prev`) of the first inversion, and the smaller misplaced node $a_i$ is the right element (`node`) of the final inversion. Maintaining a single `prev` pointer during an in-order walk (as in [5.7](binary-tree-inorder-traversal-iterative.md)) detects both nodes in one $O(n)$ pass without materializing the sequence.
+In both cases, the larger misplaced node $a_j$ is the left element (`prev`) of the first inversion, and the smaller misplaced node $a_i$ is the right element (`node`) of the final inversion. Translating this directly into pointer updates during an in-order walk (as in [5.7](binary-tree-inorder-traversal-iterative.md)), locking `first = prev` on the first violation and overwriting `second = node` on every violation locates both nodes in one $O(n)$ pass without materializing the sequence.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -331,17 +333,21 @@ Two inversions occur because `3` and `1` are non-adjacent in the sorted order: t
 
 ## Complexity
 
-**Time.** One complete in-order traversal:
+**Time.** For a BST of $n$ nodes, the algorithm performs one complete in-order traversal:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion stack depth (reducible to $O(1)$ auxiliary space using Morris traversal):
+Each node is compared once against `prev` in $O(1)$ time, followed by a single $O(1)$ value swap between `first` and `second`.
+
+**Space.** For a tree of height $h$, auxiliary space is bounded by the recursion stack depth (reducible to $O(1)$ auxiliary space using Morris traversal):
 
 $$
 S(n) = O(h)
 $$
+
+Outside the $h$ ancestor frames on the call stack, the algorithm maintains only three node references (`first`, `second`, and `prev`).
 
 ## Variants and Follow-Ups
 

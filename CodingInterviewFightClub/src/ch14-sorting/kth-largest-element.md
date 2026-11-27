@@ -22,9 +22,11 @@ Input:  nums = [3,2,3,1,2,4,5,5,6], k = 4 -> Output: 4
 
 ## Intuition: One-Sided Partitioning
 
-Sorting the entire array requires $\Omega(n \log n)$ comparisons in the comparison model, yet finding the $k$-th largest element does not require establishing the relative order of all $n$ elements. It requires fixing only a **single rank** at 0-based index `target = n - k`, such that all elements to its left are $\le$ `nums[target]` and all elements to its right are $\ge$ `nums[target]`.
+Consider `nums = [3, 2, 1, 5, 6, 4]` with `k = 2`. In sorted ascending order `[1, 2, 3, 4, 5, 6]`, the 2nd largest element sits at 0-based index `4` (`6 - 2 = 4`). Suppose a single pass rearranges the array around pivot `5` so that every element $\le 5$ (`3, 2, 1, 4`) sits to its left and every element $> 5$ (`6`) sits to its right: `5` lands directly at index `4`. The answer is known immediately without ever sorting `[3, 2, 1, 4]` on the left.
 
-Quicksort's **Lomuto partition** achieves this rank placement directly. After swapping a uniformly random pivot into `nums[right]`, a single linear scan maintains three contiguous regions over `[left..right - 1]`:
+Formally, let $n$ be the array length and $k$ be the 1-indexed rank from the largest element. Sorting the entire array requires $\Omega(n \log n)$ comparisons in the comparison model, yet finding the $k$-th largest element requires fixing only a **single rank** at 0-based index `target = n - k`, such that all elements to its left are $\le$ `nums[target]` and all elements to its right are $\ge$ `nums[target]`.
+
+Quicksort's **Lomuto partition** achieves this rank placement over the active window `[left..right]` using two pointers: a write boundary `i` (marking the end of the $\le \text{pivot}$ region) and a scanner `j`. After swapping a uniformly random pivot into `nums[right]`, a single linear scan maintains three contiguous regions over `[left..right - 1]`:
 - `[left..i - 1]`: elements $\le \text{pivot}$,
 - `[i..j - 1]`: elements $> \text{pivot}$,
 - `[j..right - 1]`: unexamined elements.
@@ -37,7 +39,7 @@ Swapping the pivot into index `i` at the end of the scan places the pivot at its
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Unlike quicksort, which recurses into both partitions and solves $T(n) = 2T(n/2) + O(n) = O(n \log n)$, quickselect recurses into **only one side**. With a uniformly random pivot, the expected subarray size shrinks by a constant factor each step, turning the total work into a converging geometric series $n + n/2 + n/4 + \cdots = O(n)$.
+Unlike quicksort, which recurses into both partitions and solves $T(n) = 2T(n/2) + O(n) = O(n \log n)$, quickselect recurses into **only one side**. With a uniformly random pivot, the expected subarray size shrinks by a constant factor each step, turning the total work into a converging geometric series $n + n/2 + n/4 + \cdots = O(n)$. Physically, each term in this series is one linear partition pass over the shrinking active window `[left, right]` after either `left` jumps past `pivotIndex` or `right` pulls back before it.
 
 </div>
 
@@ -135,6 +137,7 @@ public class KthLargestElement {
             if (pivotIndex < target) left = pivotIndex + 1;
             else right = pivotIndex - 1;
         }
+
         return -1;
     }
 
@@ -144,6 +147,7 @@ public class KthLargestElement {
         int pivot = nums[right];
 
         int i = left;
+
         for (int j = left; j < right; j++) {
             if (nums[j] <= pivot) swap(nums, i++, j);
         }
@@ -168,6 +172,7 @@ class KthLargestElement {
         int pivot = nums[right];
 
         int i = left;
+
         for (int j = left; j < right; j++) {
             if (nums[j] <= pivot) std::swap(nums[i++], nums[j]);
         }
@@ -191,6 +196,7 @@ public:
             if (pivotIndex < target) left = pivotIndex + 1;
             else right = pivotIndex - 1;
         }
+
         return -1;
     }
 };
@@ -211,6 +217,7 @@ def find_kth_largest(nums: list[int], k: int) -> int:
         pivot = nums[right]
 
         i = left
+
         for j in range(left, right):
             if nums[j] <= pivot:
                 nums[i], nums[j] = nums[j], nums[i]
@@ -229,6 +236,7 @@ def find_kth_largest(nums: list[int], k: int) -> int:
             left = pivot_index + 1
         else:
             right = pivot_index - 1
+
     return -1
 ```
 
@@ -247,6 +255,7 @@ impl Solution {
             let pivot = nums[right];
 
             let mut i = left;
+
             for j in left..right {
                 if nums[j] <= pivot {
                     nums.swap(i, j);
@@ -293,11 +302,13 @@ At every iteration, only one side of the partition is retained, narrowing `[left
 
 ## Complexity
 
-**Time.** Expected linear time with randomized pivots, discarding one side per step:
+**Time.** Let $n$ be the number of elements in `nums`. Expected linear time arises from randomized pivots discarding one side per step, whereas worst-case quadratic time occurs if every pivot happens to be an extreme value:
 
 $$
 T(n) = O(n) \text{ average}, \quad O(n^2) \text{ worst (adversarial pivots)}
 $$
+
+In the loop, balanced pivots halve the active interval `[left, right]` on each pass, while an extreme pivot shrinks the interval by only $1$ element per pass.
 
 **Space.** In-place partitioning with an iterative control loop:
 

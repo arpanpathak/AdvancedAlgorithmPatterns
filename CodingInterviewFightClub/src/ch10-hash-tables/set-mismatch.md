@@ -21,9 +21,15 @@ Input:  nums = [1,2,2,4]   -> Output: [2,3]
 
 ## Intuition: Finding the Duplicate by Set and the Missing Value by Arithmetic
 
+Consider `nums = [1, 2, 2, 4]` of length $n = 4$. The uncorrupted set `{1, 2, 3, 4}` sums to `1 + 2 + 3 + 4 = 10`, whereas `nums` sums to `9`. Inserting each element into a hash set catches the duplicate `2` on its second appearance; subtracting that extra `2` from the observed sum gives `9 - 2 = 7` (the sum of the distinct present values `{1, 2, 4}`), so the missing value is immediately `10 - 7 = 3`, yielding `[2, 3]` in one pass.
+
 Comparing every pair of elements to locate the duplicate and scanning the range $1 \dots n$ for the absent integer takes $O(n^2)$ time. Sorting the array reduces this cost to $O(n \log n)$ time but mutates input order and still exceeds the linear lower bound. Building a frequency array over $1 \dots n$ achieves $O(n)$ time, yet requires a second linear pass to locate the entries with counts $2$ and $0$.
 
-Let $d$ denote the duplicated integer and $m$ denote the missing integer in an array of length $n$ whose uncorrupted multiset is $\{1, 2, \dots, n\}$. The sum of the complete range is $S_{\text{expected}} = \frac{n(n + 1)}{2}$, whereas the observed array sum satisfies $S_{\text{actual}} = S_{\text{expected}} + d - m$. Rearranging yields the exact identity $m = S_{\text{expected}} - (S_{\text{actual}} - d)$. Identifying $d$ with a hash set while accumulating $S_{\text{actual}}$ in a single pass therefore determines $m$ algebraically without a second traversal.
+Formalizing the sum difference eliminates the second pass. Let $d$ denote the duplicated integer and $m$ denote the missing integer in an array of length $n$ whose uncorrupted multiset is $\{1, 2, \dots, n\}$. Denote the expected complete sum by $S_{\text{expected}} = \frac{n(n + 1)}{2}$ and the observed array sum by $S_{\text{actual}} = \sum_{i=0}^{n-1} \text{nums}[i]$. Because $d$ appears twice and $m$ appears zero times:
+
+$$S_{\text{actual}} = S_{\text{expected}} + d - m \iff m = S_{\text{expected}} - (S_{\text{actual}} - d)$$
+
+In the algorithm, this identity means a single loop over `nums` simultaneously records `duplicate` (the value rejected by `seen.add`) and accumulates `actualSum`, after which `expectedSum - (actualSum - duplicate)` recovers `missing` in $O(1)$ arithmetic without a second traversal.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

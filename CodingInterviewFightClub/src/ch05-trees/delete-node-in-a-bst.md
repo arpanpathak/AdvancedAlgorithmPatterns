@@ -22,15 +22,17 @@ Output: [5,4,6,2,null,null,7]   (successor 4 takes 3's place)
 
 ## Intuition: Search and Handle 0, 1, or 2 Children
 
-A naive deletion strategy collects all remaining $n - 1$ keys through an inorder traversal and constructs a fresh binary search tree from scratch. Although this guarantees valid ordering, it traverses every node regardless of tree balance and requires $\Theta(n)$ time and $\Theta(n)$ auxiliary memory even when the target sits near the root. A second naive attempt that promotes one child arbitrarily and re-inserts the orphaned subtree can degrade tree height and still visits the entire relocated subtree.
+Trace the deletion on `root = [5,3,6,2,4,null,7]` with `key = 3`. Starting at root `5`, because `3 < 5`, the search moves left to node `3` and leaves the right subtree (`6` and `7`) untouched. At node `3`, both children (`2` and `4`) exist, so detaching `3` directly would orphan one of them. Instead, the smallest key in node `3`'s right subtree (`4`) overwrites `3`, and the duplicate leaf `4` is detached from the right subtree, yielding `[5,4,6,2,null,null,7]`.
 
-A binary search tree satisfies the strict ordering invariant $\max(\text{left}(u)) < u.\text{val} < \min(\text{right}(u))$ at every node $u$. Locating `key` therefore follows a single root-to-leaf path of length at most $h$, descending left when `key < root.val` and right when `key > root.val`. Once the target node is reached, three structural cases arise:
+A brute-force deletion strategy collects all remaining $n - 1$ keys from an $n$-node tree through an inorder traversal and constructs a fresh binary search tree from scratch. Although this guarantees valid ordering, it traverses every node regardless of tree balance and requires $\Theta(n)$ time and $\Theta(n)$ auxiliary memory even when the target sits near the root. A second brute-force attempt that promotes one child arbitrarily and re-inserts the orphaned subtree can degrade tree height and still visits the entire relocated subtree.
+
+In a binary search tree of height $h$ (the number of edges on the longest root-to-leaf path), every node $u$ satisfies the strict ordering invariant $\max(\text{left}(u)) < u.\text{val} < \min(\text{right}(u))$, where $\text{left}(u)$ and $\text{right}(u)$ denote the left and right subtrees of $u$. Locating `key` therefore follows a single root-to-leaf path of length at most $h$, descending left when `key < root.val` and right when `key > root.val`. Once the target node $u$ is reached, three structural cases arise:
 
 - **0 children (leaf):** return `null` so the parent detaches the node.
 - **1 child:** return the non-null child so it replaces the deleted node in the parent link.
-- **2 children:** overwrite the target value with its **inorder successor** $s = \min(\text{right}(u))$, then recursively delete $s$ from the right subtree.
+- **2 children:** overwrite the target value with its **inorder successor** $s = \min(\text{right}(u))$, the minimum key in `u.right`, then recursively delete $s$ from the right subtree.
 
-Because $s$ is the minimum key in `u.right`, it satisfies $\max(\text{left}(u)) < s < x$ for every remaining key $x$ in `u.right`. Deleting $s$ from the right subtree reduces strictly to the 0-child or 1-child case because the minimum node of any BST has an empty left child.
+Because $s$ is the minimum key in `u.right`, it satisfies $\max(\text{left}(u)) < s < x$ for every remaining key $x$ in `u.right`. In the algorithm, overwriting `u.val` with $s$ preserves ordering against both subtrees, and deleting $s$ from `u.right` reduces strictly to the 0-child or 1-child case because the minimum node of any BST has an empty left child.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -191,6 +193,7 @@ def delete_node(root: Optional["TreeNode"], key: int) -> Optional["TreeNode"]:
     def min_value(node):
         while node.left:
             node = node.left
+
         return node.val
 
     root.val = min_value(root.right)                 # successor
@@ -325,17 +328,21 @@ The successor (4) replaces the value 3 in place, and the original node containin
 
 ## Complexity
 
-**Time.** The search and successor descent each follow a single root-to-leaf path bounded by the tree height $h$:
+**Time.** Let $n$ be the number of nodes in the tree and $h$ be the tree height. Both the search for `key` and any subsequent descent to the inorder successor follow a single root-to-leaf path bounded by $h$:
 
 $$
 T(n) = O(h)
 $$
 
-**Space.** The recursion call stack grows with the tree height $h$:
+At each step the algorithm moves down one edge by comparing `key` (or the successor value $s$) against the current node, so total work scales with tree height ($O(\log n)$ for balanced trees and $O(n)$ for skewed trees).
+
+**Space.** The recursion call stack stores one frame per visited ancestor along that root-to-leaf path of length at most $h$:
 
 $$
 S(n) = O(h)
 $$
+
+Because deletion mutates pointers in place without allocating auxiliary containers, memory usage equals the maximum call-stack depth.
 
 ## Variants and Follow-Ups
 

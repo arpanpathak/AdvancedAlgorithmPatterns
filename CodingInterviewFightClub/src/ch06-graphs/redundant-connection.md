@@ -22,18 +22,20 @@ Input:  edges = [[1,2],[2,3],[3,4],[1,4],[1,5]]   -> Output: [1,4]
 
 ## Intuition: The Redundant Edge Joins Two Already-Connected Vertices
 
+Picture building the graph from `edges = [[1,2],[1,3],[2,3]]` one edge at a time, starting with three isolated vertices `1`, `2`, and `3`. Adding `[1,2]` merges `1` and `2` into one connected group, and adding `[1,3]` attaches `3` to that same group. When `[2,3]` arrives, vertices `2` and `3` already belong to the same group via the path `2 -> 1 -> 3`, so inserting `[2,3]` closes the cycle and marks it immediately as the redundant edge to return.
+
 ### Why Baseline Approaches Fail
 
-Testing each incoming edge `(u, v)` by running a depth-first search (DFS) or breadth-first search (BFS) over the previously inserted edges to check whether `u` and `v` are already connected requires $O(n)$ traversal per edge, resulting in $O(n^2)$ total time. Alternatively, building the full adjacency list, locating the cycle via DFS, and scanning the input edges in reverse order to pick the last cycle edge achieves $O(n)$ time, but introduces graph-construction overhead, parent tracking, and explicit cycle reconstruction.
+Testing each incoming edge `(u, v)` (joining endpoint vertices `u` and `v`) by running a depth-first search (DFS) or breadth-first search (BFS) over the previously inserted edges to check whether `u` and `v` are already connected requires $O(n)$ traversal per edge on a graph of $n$ vertices, resulting in $O(n^2)$ total time. Alternatively, building the full adjacency list, locating the cycle via DFS, and scanning the input edges in reverse order to pick the last cycle edge achieves $O(n)$ time, but introduces graph-construction overhead, parent tracking, and explicit cycle reconstruction.
 
 ### Structural Invariant
 
-A tree on $n$ vertices has $n - 1$ edges and zero cycles. Adding one extra edge creates a connected graph with $n$ edges and exactly one simple cycle $C$. When edges are processed sequentially in input order, each edge either merges two disjoint connected components (reducing the component count by $1$) or connects two vertices that already belong to the same component. Because the graph contains only one cycle $C$, the unique edge whose endpoints already share a connected component is simultaneously the first edge that closes $C$ and the last edge of $C$ in input order: every other edge of $C$ must have been inserted earlier to establish the existing path between its endpoints.
+A tree on $n$ vertices has $n - 1$ edges and zero cycles. Adding one extra edge creates a connected graph with $n$ edges and exactly one simple cycle $C$. When edges `(u, v)` are processed sequentially in input order, each edge either merges two disjoint connected components (reducing the component count by $1$) or connects two vertices that already belong to the same component. Because the graph contains only one cycle $C$, the unique edge whose endpoints already share a connected component is simultaneously the first edge that closes $C$ and the last edge of $C$ in input order: every other edge of $C$ must have been inserted earlier to establish the existing path between its endpoints. In the algorithm, this condition maps directly to checking whether `find(u) == find(v)` before updating the `parent` pointer; the first edge that satisfies the equality is returned immediately.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-A Disjoint Set Union (Union-Find) data structure maintains connected components dynamically in $O(\alpha(n))$ amortized time per operation. An edge `(u, v)` closes the unique cycle if and only if `find(u) == find(v)` prior to merging, resolving both cycle detection and the last-in-input requirement in a single forward pass.
+A Disjoint Set Union (Union-Find) data structure maintains connected components dynamically in $O(\alpha(n))$ amortized time per operation, where $\alpha(n)$ is the inverse Ackermann function (at most $4$ for any practical graph size). An edge `(u, v)` closes the unique cycle if and only if `find(u) == find(v)` prior to merging, resolving both cycle detection and the last-in-input requirement in a single forward pass.
 
 </div>
 
@@ -128,11 +130,13 @@ public class FindRedundantConnection {
      */
     public int[] findRedundantConnection(int[][] edges) {
         parent = new int[1001];
+
         for (int i = 0; i < parent.length; i++) parent[i] = i;
 
         for (int[] e : edges) {
             if (!union(e[0], e[1])) return e;   // the redundant edge
         }
+
         return new int[0];
     }
 }
@@ -163,11 +167,13 @@ public:
      */
     std::vector<int> findRedundantConnection(std::vector<std::vector<int>>& edges) {
         parent.resize(1001);
+
         for (int i = 0; i < 1001; i++) parent[i] = i;
 
         for (auto& e : edges) {
             if (!union_(e[0], e[1])) return e;  // the redundant edge
         }
+
         return {};
     }
 };
@@ -184,6 +190,7 @@ def find_redundant_connection(edges: list[list[int]]) -> list[int]:
     def find(x: int) -> int:
         if parent[x] != x:
             parent[x] = find(parent[x])      # path compression
+
         return parent[x]
 
     def union(x: int, y: int) -> bool:
@@ -196,6 +203,7 @@ def find_redundant_connection(edges: list[list[int]]) -> list[int]:
     for u, v in edges:
         if not union(u, v):
             return [u, v]                    # the redundant edge
+
     return []
 ```
 
@@ -244,17 +252,21 @@ The final edge closes the triangle: vertices $1$, $2$, and $3$ already belong to
 
 ## Complexity
 
-**Time.** Near-constant amortized work per edge with path compression:
+**Time.** Let $E$ be the number of input edges (equal to the number of vertices $n$) and $\alpha(n)$ be the inverse Ackermann function. Near-constant amortized work per edge with path compression gives:
 
 $$
 T(E) = O(E \cdot \alpha(n))
 $$
 
-**Space.** The parent array of size $O(n)$:
+Each of the $E$ input edges executes two `find` traversals (flattening visited nodes directly to their component root) and at most one `parent` pointer assignment.
+
+**Space.** Storing one representative pointer per vertex for $n$ vertices requires:
 
 $$
 S = O(n)
 $$
+
+The `parent` array holds $n + 1$ integers (sized to `1001` under the problem constraint $n \le 1000$), and the recursive `find` stack depth stays near constant under path compression.
 
 ## Variants and Follow-Ups
 

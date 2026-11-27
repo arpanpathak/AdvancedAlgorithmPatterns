@@ -21,9 +21,11 @@ Input:  nums = [3,2,2,3], val = 3   -> Output: 2 ([2,2])
 
 ## Intuition: Filtering with a Write Pointer
 
-Deleting each occurrence of `val` by shifting the remaining suffix left by one index requires $O(n)$ element moves per removal, resulting in $O(n^2)$ worst-case time when `val` appears frequently. Allocating a separate output list and copying surviving elements back into `nums` runs in $O(n)$ time, but requires $O(n)$ auxiliary space and violates the in-place requirement.
+Consider filtering `nums = [3, 2, 2, 3]` with target `val = 3`. Scanning from left to right while holding a write bookmark at index `0`, the first entry `3` matches `val` and is skipped, leaving the bookmark at `0`. The next entry `2` survives, so it is copied into slot `0` and the bookmark advances to `1`. The following `2` copies into slot `1` and advances the bookmark to `2`, and the final `3` is skipped. When the single scan ends, the surviving elements `[2, 2]` occupy `nums[0..1]`, and the bookmark value `2` gives the exact count of retained entries.
 
-Instead of shifting elements eagerly when a match is found, the algorithm decouples reading from writing using two indices that traverse `nums` in a single forward pass. This applies the same read-and-write pointer compaction pattern as [3.18](remove-duplicates-from-sorted-array.md), replacing the sorted-frontier comparison with an inequality predicate against `val`. The read pointer `j` inspects every index from `0` to `n - 1` exactly once, while the write pointer `i` points to the next open slot at the end of the compacted prefix. Whenever `nums[j] != val`, the element is retained by writing it to `nums[i]` and post-incrementing `i`; whenever `nums[j] == val`, `i` stays fixed so that the next retained element overwrites that slot:
+Deleting each occurrence of `val` by shifting the remaining suffix left by one index requires $O(n)$ element moves per removal on an array of length $n$, resulting in $O(n^2)$ worst-case time when `val` appears frequently. Allocating a separate output list and copying surviving elements back into `nums` runs in $O(n)$ time, but requires $O(n)$ auxiliary space and violates the in-place requirement.
+
+Instead of shifting elements eagerly when a match is found, the algorithm decouples reading from writing using two indices that traverse `nums` of length $n$ in a single forward pass. This applies the same read-and-write pointer compaction pattern as [3.18](remove-duplicates-from-sorted-array.md), replacing the sorted-frontier comparison with an inequality predicate against `val`. The read pointer `j` inspects every index from `0` to `n - 1` once, while the write pointer `i` marks the next open slot at the end of the compacted prefix (initialized to `0`). Whenever `nums[j] != val`, the element is retained by writing it to `nums[i]` and post-incrementing `i`; whenever `nums[j] == val`, `i` stays fixed so that the next retained element overwrites that slot. Because `i` advances at most once per step while `j` advances on every step, the invariant $i \le j$ holds throughout the scan, which guarantees that every write to `nums[i]` targets an index that `j` has already read:
 
 ```kotlin
 var i = 0
@@ -93,9 +95,11 @@ public class RemoveElement {
      */
     public int removeElement(int[] nums, int val) {
         int i = 0;
+
         for (int j = 0; j < nums.length; j++) {
             if (nums[j] != val) nums[i++] = nums[j];
         }
+
         return i;
     }
 }
@@ -113,9 +117,11 @@ public:
      */
     int removeElement(std::vector<int>& nums, int val) {
         int i = 0;
+
         for (int j = 0; j < (int)nums.size(); j++) {
             if (nums[j] != val) nums[i++] = nums[j];
         }
+
         return i;
     }
 };
@@ -129,10 +135,12 @@ def remove_element(nums: list[int], val: int) -> int:
     @return:     new length
     """
     i = 0
+
     for j, num in enumerate(nums):
         if num != val:
             nums[i] = num
             i += 1
+
     return i
 ```
 
@@ -143,6 +151,7 @@ impl Solution {
     /// @return     new length
     pub fn remove_element(nums: &mut Vec<i32>, val: i32) -> i32 {
         let mut i = 0;
+
         for j in 0..nums.len() {
             if nums[j] != val { nums[i] = nums[j]; i += 1; }
         }
@@ -178,17 +187,21 @@ Output: 2, nums = [2,2,...] ✓
 
 ## Complexity
 
-**Time.** The read pointer inspects each element once:
+**Time.** Let $n$ denote the length of `nums`. The read pointer `j` visits each element once with $O(1)$ work per step:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Compaction occurs in place using constant auxiliary state:
+Each surviving element is written at most once into `nums[i++]`.
+
+**Space.** Compaction occurs in place using only the two index variables `i` and `j`:
 
 $$
 S(n) = O(1)
 $$
+
+No extra buffer is allocated.
 
 ## Variants and Follow-Ups
 

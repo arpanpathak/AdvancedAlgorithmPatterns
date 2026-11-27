@@ -26,9 +26,11 @@ Output: [[3], [9, 20], [15, 7]]
 
 ## Intuition: The Queue Holds the Frontier, and the Fence Delimits Each Level
 
-A naive depth-by-depth recursive scan that collects all nodes at depth $0$, then depth $1$, up to depth $H - 1$ revisits upper-level ancestors on every pass, requiring $O(n \cdot H) = O(n^2)$ time on skewed trees. Even with a FIFO queue, an unfenced breadth-first search (BFS) loop (`while (queue.isNotEmpty())`) visits nodes in level order but flattens the tree into a single stream, losing the boundary between consecutive depths unless every queue entry carries an explicit depth integer or null sentinel markers are interleaved into the queue.
+On the example tree `root = [3,9,20,null,null,15,7]`, seeding the queue with root `3` gives a snapshot size of `1`; draining that `1` node records `[3]` and enqueues its children `9` and `20`. At the start of the second round, the queue holds `[9, 20]` with snapshot size `2`; draining exactly `2` nodes records `[9, 20]` while enqueuing `15` and `7` behind them for the third round, which records `[15, 7]`.
 
-Level-fenced BFS restores depth grouping with zero per-node metadata by enforcing a queue-purity invariant: at the start of outer iteration $d$, the queue contains every node at depth $d$ in left-to-right order and contains no node from any other depth. Snapshotting `size = queue.size` freezes the exact cardinality $|L_d|$ of depth $d$. Processing precisely `size` nodes extracts $L_d$ in left-to-right order while appending their non-null children (`left` then `right`) to the rear of the queue; by induction, when the inner loop terminates, the queue holds precisely $L_{d+1}$ in left-to-right order. This level-fencing idiom recurs across tree BFS problems, including Right Side View, Average of Levels, and Largest Value in Each Tree Row.
+Let $n$ denote the number of nodes in the tree and $H$ denote its height (number of levels). A brute-force depth-by-depth recursive scan that collects all nodes at depth $0$, then depth $1$, up to depth $H - 1$ revisits upper-level ancestors on every pass, requiring $O(n \cdot H) = O(n^2)$ time on skewed trees. Even with a FIFO queue, an unfenced breadth-first search (BFS) loop (`while (queue.isNotEmpty())`) visits nodes in level order but flattens the tree into a single stream, losing the boundary between consecutive depths unless every queue entry carries an explicit depth integer or null sentinel markers are interleaved into the queue.
+
+For each depth $d \in \{0, 1, \dots, H - 1\}$, let $L_d$ denote the ordered sequence of nodes at depth $d$, with node count $|L_d|$. Level-fenced BFS restores depth grouping without per-node metadata by enforcing a queue-purity invariant: at the start of outer iteration $d$, the queue contains every node in level $L_d$ in left-to-right order and contains no node from any other depth. Snapshotting `size = queue.size` freezes the exact cardinality $|L_d|$ of depth $d$. Processing precisely `size` nodes extracts $L_d$ in left-to-right order while appending their non-null children (`left` then `right`) to the rear of the queue; by induction, when the inner loop terminates, the queue holds precisely the next level $L_{d+1}$ in left-to-right order. This level-fencing idiom recurs across tree BFS problems, including Right Side View, Average of Levels, and Largest Value in Each Tree Row.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -105,6 +107,7 @@ public class BinaryTreeLevelOrderTraversal {
         while (!queue.isEmpty()) {
             int size = queue.size();                 // fence: current level size
             List<Integer> level = new ArrayList<>();
+
             for (int i = 0; i < size; i++) {
                 TreeNode node = queue.poll();
                 level.add(node.val);
@@ -113,6 +116,7 @@ public class BinaryTreeLevelOrderTraversal {
             }
             result.add(level);
         }
+
         return result;
     }
 }
@@ -138,6 +142,7 @@ public:
         while (!q.empty()) {
             int size = (int)q.size();                // fence
             std::vector<int> level;
+
             for (int i = 0; i < size; i++) {
                 TreeNode* node = q.front();
                 q.pop();
@@ -147,6 +152,7 @@ public:
             }
             result.push_back(level);
         }
+
         return result;
     }
 };
@@ -165,9 +171,11 @@ def level_order(root: TreeNode | None) -> list[list[int]]:
         return result
 
     queue = deque([root])
+
     while queue:
         size = len(queue)                    # fence: current level size
         level: list[int] = []
+
         for _ in range(size):
             node = queue.popleft()
             level.append(node.val)
@@ -176,6 +184,7 @@ def level_order(root: TreeNode | None) -> list[list[int]]:
             if node.right:
                 queue.append(node.right)
         result.append(level)
+
     return result
 ```
 
@@ -198,31 +207,25 @@ struct TreeArena {
 impl TreeArena {
     /// Returns node values grouped by level from top to bottom.
     pub fn level_order(&self, root: Option<NodeIndex>) -> Vec<Vec<i32>> {
-        let Some(root_idx) = root else { return Vec::new() };
-
-        let mut result = Vec::new();
-        let mut queue = VecDeque::from([root_idx]);
+        let mut queue = VecDeque::<NodeIndex>::from_iter(root);
+        let mut levels = Vec::<Vec<i32>>::new();
 
         while !queue.is_empty() {
-            let level_size = queue.len();
-            let mut level = Vec::with_capacity(level_size);
+            let mut level = Vec::<i32>::with_capacity(queue.len());
 
-            for _ in 0..level_size {
-                if let Some(idx) = queue.pop_front() {
-                    let node = &self.nodes[idx];
-                    level.push(node.val);
-                    if let Some(left) = node.left {
-                        queue.push_back(left);
-                    }
-                    if let Some(right) = node.right {
-                        queue.push_back(right);
-                    }
-                }
+            for _ in 0..queue.len() {
+                let Some(idx) = queue.pop_front() else { break };
+                let node = &self.nodes[idx];
+
+                level.push(node.val);
+                queue.extend(node.left);
+                queue.extend(node.right);
             }
-            result.push(level);
+
+            levels.push(level);
         }
 
-        result
+        levels
     }
 }
 ```
@@ -314,13 +317,17 @@ Snapshotting `size` before processing ensures that children (`15` and `7`) remai
 
 ## Complexity
 
+Let $n$ denote the number of nodes in the tree and $w$ denote its maximum width (the largest number of nodes on any single level).
+
 **Time.** Each node enters and leaves the queue exactly once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** $O(w)$, where $w$ is the maximum width of the tree (up to $\lceil n/2 \rceil$ in a complete binary tree).
+In the algorithm, the inner loop dequeues each of the $n$ nodes once, appends its value to `level`, and inspects its two child pointers in constant time.
+
+**Space.** Auxiliary queue space is $O(w)$, where $w$ is up to $\lceil n/2 \rceil$ in a complete binary tree, because the queue holds at most one full level frontier while transitioning from depth $d$ to depth $d + 1$.
 
 ## Variants and Follow-Ups
 

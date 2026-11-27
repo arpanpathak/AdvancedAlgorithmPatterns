@@ -25,14 +25,16 @@ Output: [1]
 
 ## Intuition: Frequency Aggregation and Bounded Selection
 
-The problem decomposes into two independent computational phases: counting occurrences and selecting the top $k$ keys. A direct baseline builds the frequency map `freq[num]` in $O(n)$ time and then sorts all $u$ unique keys in descending order of frequency in $O(u \log u)$ time. Sorting performs superfluous ordering work whenever $k \ll u$ because the relative order among the $u - k$ discarded keys (and even among the $k$ returned keys) is irrelevant.
+Consider `nums = [1, 1, 1, 2, 2, 3]` with `k = 2`. Counting occurrences produces three pairs: `1` appears `3` times, `2` appears `2` times, and `3` appears `1` time. To keep only the `2` most frequent values without sorting all distinct keys, imagine a small podium with `k = 2` spots that always places the weakest resident at the exit door. Key `1` (frequency `3`) and key `2` (frequency `2`) take the two spots, with `2` at the door. When key `3` (frequency `1`) steps onto the podium, the podium overflows to `3` entries, so the lowest-frequency entry at the door (`3`) is evicted immediately, leaving `{1, 2}`.
+
+More generally, let $n$ be the length of `nums` and $u$ be the number of unique values in `nums`. The problem decomposes into two independent computational phases: counting occurrences into a frequency map `freq[num]` in $O(n)$ time and selecting the top $k$ keys. A direct baseline sorts all $u$ unique keys in descending order of frequency in $O(u \log u)$ time. Sorting performs superfluous ordering work whenever $k \ll u$ because the relative order among the $u - k$ discarded keys (and even among the $k$ returned keys) is irrelevant.
 
 Applying the bounded-heap selection pattern from [Pattern Primer](pattern-primer.md) reduces selection to $O(u \log k)$ time using a **min-heap of maximum capacity $k$**. Inverting the heap polarity is the decisive structural choice: whenever the heap size exceeds $k$, the algorithm must evict the candidate with the *smallest* frequency seen so far. A min-heap exposes that weakest candidate at its root for $O(\log k)$ eviction via `poll()`, leaving the $k$ highest-frequency keys intact once all $u$ unique elements have been scanned.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Bounded min-heap eviction invariant:** After processing the first $i \ge k$ unique keys, the min-heap contains the exact $k$ most frequent keys among those $i$ entries, and its root holds the $k$-th largest frequency seen so far. Any incoming key whose frequency is smaller than the root is evicted immediately after insertion, whereas a higher-frequency key displaces the former $k$-th largest entry in $O(\log k)$ time.
+**Bounded min-heap eviction invariant:** After processing the first $i \ge k$ unique keys (where $i$ counts distinct keys inspected so far), the min-heap contains the exact $k$ most frequent keys among those $i$ entries, and its root holds the $k$-th largest frequency seen so far. Physically, whenever `offer(num)` pushes the heap size to $k + 1$, `poll()` discards the root so that any key weaker than the current $k$-th best leaves immediately while a stronger key displaces the former root in $O(\log k)$ time.
 
 </div>
 
@@ -101,6 +103,7 @@ public class TopKFrequentElements {
      */
     public int[] topKFrequent(int[] nums, int k) {
         Map<Integer, Integer> freq = new HashMap<>();
+
         for (int num : nums) freq.merge(num, 1, Integer::sum);   // Phase 1: count
 
         PriorityQueue<Integer> minHeap = new PriorityQueue<>(
@@ -113,6 +116,7 @@ public class TopKFrequentElements {
 
         int[] result = new int[minHeap.size()];
         int i = 0;
+
         for (int num : minHeap) result[i++] = num;
         return result;
     }
@@ -133,6 +137,7 @@ public:
      */
     std::vector<int> topKFrequent(std::vector<int>& nums, int k) {
         std::unordered_map<int, int> freq;
+
         for (int num : nums) freq[num]++;                        // Phase 1: count
 
         // min-heap of (frequency, value): ordered by frequency
@@ -145,6 +150,7 @@ public:
         }
 
         std::vector<int> result;
+
         while (!minHeap.empty()) { result.push_back(minHeap.top()); minHeap.pop(); }
         return result;
     }
@@ -161,15 +167,18 @@ def top_k_frequent(nums: list[int], k: int) -> list[int]:
     @return:     the k most frequent elements
     """
     freq = {}
+
     for num in nums:                       # Phase 1: count
         freq[num] = freq.get(num, 0) + 1
 
     # Phase 2: min-heap of size k, ordered by frequency
     min_heap = []
+
     for num, count in freq.items():
         heapq.heappush(min_heap, (count, num))
         if len(min_heap) > k:
             heapq.heappop(min_heap)        # evict the least frequent
+
     return [num for _, num in min_heap]
 ```
 
@@ -183,6 +192,7 @@ impl Solution {
     /// @return     the k most frequent elements
     pub fn top_k_frequent(nums: Vec<i32>, k: i32) -> Vec<i32> {
         let mut freq: HashMap<i32, i32> = HashMap::new();
+
         for num in nums {                                  // Phase 1: count
             *freq.entry(num).or_insert(0) += 1;
         }
@@ -190,6 +200,7 @@ impl Solution {
         // Phase 2: min-heap of size k.
         // BinaryHeap is a max-heap; Reverse makes (count, num) sort ascending.
         let mut heap: BinaryHeap<(Reverse<i32>, i32)> = BinaryHeap::new();
+
         for (num, count) in freq {
             heap.push((Reverse(count), num));
             if heap.len() > k as usize {
@@ -280,17 +291,23 @@ At the eviction step, element `3` has the minimum frequency ($1$) and therefore 
 
 ## Complexity
 
+Let $n$ be the number of elements in `nums`, $u \le n$ be the number of unique values, and $k \le u$ be the requested count of top frequencies.
+
 **Time.** Counting requires one linear pass over the $n$ input elements. In the second phase, each of the $u$ unique keys undergoes at most one insertion and one removal on a heap bounded by size $k$:
 
 $$
 T(n, u, k) = O(n) + O(u \log k)
 $$
 
+In the algorithm, the $O(n)$ term is the single scan populating `freqMap`, and the $O(u \log k)$ term is the loop that pushes each unique key into `minHeap` and evicts the root whenever `minHeap.size > k`.
+
 **Space.** Memory is dominated by the frequency map storing $u$ entries and the heap holding at most $k$ keys:
 
 $$
 S(n, u, k) = O(u + k)
 $$
+
+Because every heap entry also exists as a key in `freqMap`, the frequency map accounts for $O(u)$ space while the bounded heap adds at most $O(k)$ space.
 
 ## Variants and Follow-Ups
 

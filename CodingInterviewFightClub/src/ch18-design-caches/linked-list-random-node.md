@@ -23,7 +23,9 @@ Given the head of a singly linked list of unknown length $n$, implement `getRand
 
 ## Intuition: Single-Pass Reservoir Sampling with Probability $1/i$
 
-Copying all linked-list nodes into an array in the constructor achieves $O(1)$ sampling but violates the $O(1)$ auxiliary space constraint and fails when the list represents an unbounded stream. Counting the length $n$ in a first pass and indexing to a random offset in a second pass uses $O(1)$ space, but requires two full traversals.
+Trace the 3-node list `[1, 2, 3]` without knowing its length ahead of time. At node `1` (step $1$), keep `1` with probability $1/1 = 1$. At node `2` (step $2$), flip a fair coin and overwrite `result` with probability $1/2$, leaving `1` and `2` each with probability $1/2$. At node `3` (step $3$), overwrite `result` with probability $1/3$: node `3` wins with probability $1/3$, while nodes `1` and `2` each survive with probability $\frac{1}{2} \cdot \frac{2}{3} = \frac{1}{3}$.
+
+For a general list of unknown length $n$, copying all linked-list nodes into an array in the constructor achieves $O(1)$ sampling but violates the $O(1)$ auxiliary space constraint and fails when the list represents an unbounded stream. Counting the length $n$ in a first pass and indexing to a random offset in a second pass uses $O(1)$ space, but requires two full traversals.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -64,13 +66,13 @@ fun getRandom(): Int {
 }
 ```
 
-**Proof of uniformity by telescoping product.** Consider any node at 1-based position $i \in \{1, \dots, n\}$. For node $i$ to be the final returned value, it must be selected at step $i$ (with probability $1/i$) and must survive every subsequent step $j \in \{i + 1, \dots, n\}$ without being overwritten (each with probability $1 - 1/j = (j - 1)/j$). Because the random draws are independent, the probability that node $i$ is returned is:
+**Proof of uniformity by telescoping product.** Consider any node at 1-based position $i \in \{1, \dots, n\}$ in a list of total length $n$. For node $i$ to be the final returned value, it must be selected at step $i$ (with probability $1/i$) and must survive every subsequent step $j \in \{i + 1, \dots, n\}$ without being overwritten (each with probability $1 - 1/j = (j - 1)/j$). Because the random draws at each step are independent, the probability that node $i$ is returned is:
 
 $$
 \Pr[\text{node } i \text{ selected}] = \frac{1}{i} \cdot \frac{i}{i + 1} \cdot \frac{i + 1}{i + 2} \cdots \frac{n - 1}{n} = \frac{1}{n}
 $$
 
-Every factor cancels except the final denominator $n$, establishing exact uniformity without ever knowing $n$ beforehand. This single-slot reservoir forms the foundation for the generalized weighted reservoir algorithm in Section [18.8](weighted-reservoir-sampling.md).
+Every intermediate numerator and denominator cancels except the final length $n$, establishing exact uniformity without ever knowing $n$ beforehand. In the algorithm, each factor $(j - 1)/j$ corresponds to `Random.nextInt(count)` returning a non-zero outcome and leaving `result` untouched, while the initial $1/i$ corresponds to drawing `0` and overwriting `result` with the current node's value. This single-slot reservoir forms the foundation for the generalized weighted reservoir algorithm in Section [18.8](weighted-reservoir-sampling.md).
 
 ## Approach 1: Two-Pass Counting and Indexing
 
@@ -122,6 +124,7 @@ public class LinkedListRandomNode {
             if (new Random().nextInt(count) == 0) result = ptr.val;
             ptr = ptr.next;
         }
+
         return result;
     }
 }
@@ -148,6 +151,7 @@ public:
             if (rand() % count == 0) result = ptr->val;
             ptr = ptr->next;
         }
+
         return result;
     }
 };
@@ -208,6 +212,7 @@ impl LinkedListRandomNode {
             }
             ptr = self.nodes[idx].next;
         }
+
         result
     }
 }
@@ -235,6 +240,7 @@ impl Solution {
             if rand::thread_rng().gen_range(0..count) == 0 { result = node.val; }
             ptr = &node.next;
         }
+
         result
     }
 }

@@ -26,7 +26,9 @@ P(0) = 1/4, P(1) = 3/4.  pickIndex() should return 1 about 75% of the time.
 
 ## Intuition: Partitioning a Number Line into Weighted Segments
 
-A direct expansion strategy allocates an array of length $W = \sum_i w[i]$ containing $w[i]$ copies of index $i$ and samples uniformly from it in $O(1)$ time. When $n = 10^4$ and $w[i] = 10^5$, however, $W$ reaches $10^9$ entries, requiring gigabytes of memory and making explicit materialization infeasible. Conversely, drawing a uniform integer $r \in [0, W)$ and subtracting `w[i]` sequentially takes $O(1)$ space but degrades each `pickIndex()` query to $O(n)$ time.
+Picture `w = [1, 3]` laid out end to end on a 4-unit integer ruler `[0, 4)`: index `0` owns the 1-unit segment `[0, 1)` (containing `{0}`), and index `1` owns the 3-unit segment `[1, 4)` (containing `{1, 2, 3}`). Picking a random integer `r` uniformly from `{0, 1, 2, 3}` lands inside segment `0` with probability `1/4` and inside segment `1` with probability `3/4`. Instead of building an array of length `4`, store only the segment right endpoints in a prefix-sum array `prefixSum = [1, 4]`. When a draw produces `r = 2`, finding the first prefix sum strictly greater than `2` locates `4` at index `1` in logarithmic time.
+
+Let $n$ be the number of weights and let $W = \sum_{i=0}^{n-1} w[i]$ denote the total weight. A direct expansion strategy allocates an array of length $W$ containing $w[i]$ copies of index $i$ and samples uniformly from it in $O(1)$ time. When $n = 10^4$ and $w[i] = 10^5$, however, $W$ reaches $10^9$ entries, requiring gigabytes of memory and making explicit materialization infeasible. Conversely, drawing a uniform integer $r \in [0, W)$ and subtracting `w[i]` sequentially takes $O(1)$ space but degrades each `pickIndex()` query to $O(n)$ time.
 
 Representing the weights as **contiguous half-open intervals** on the integer number line $[0, W)$ achieves both $O(n)$ space and $O(\log n)$ query time. For `w = [1, 3]`, index `0` owns `[0, 1)` (length 1) and index `1` owns `[1, 4)` (length 3):
 
@@ -37,7 +39,7 @@ w = [1, 3]     total = 4
     ^ random point -> index 1
 ```
 
-The **prefix sums** $P[i] = \sum_{j=0}^{i} w[j]$ record the exclusive right endpoints of these segments. Because every weight $w[i] \ge 1$ is strictly positive, the prefix-sum array $P$ is **strictly increasing**. Sampling a uniform integer $r \in [0, W)$ and mapping it to its owning segment reduces to finding the smallest index $i$ such that $P[i] > r$:
+For each index $i \in [0, n - 1]$, define the **prefix sum** $P[i] = \sum_{j=0}^{i} w[j]$, which records the exclusive right endpoint of segment $i$. Because every weight $w[i] \ge 1$ is strictly positive, the prefix-sum array $P$ is **strictly increasing**. Sampling a uniform integer $r \in [0, W)$ and mapping it to its owning segment reduces to finding the smallest index $i$ such that $P[i] > r$: whenever `prefixSum[mid] > r`, segment `mid` or an earlier segment contains `r` so `end = mid`; otherwise `r` lies past segment `mid` so `start = mid + 1`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -110,6 +112,7 @@ public class RandomPickWithWeight {
      */
     public RandomPickWithWeight(int[] w) {
         prefixSum = new int[w.length];
+
         for (int i = 0; i < w.length; i++) {
             prefixSum[i] = (i > 0 ? prefixSum[i - 1] : 0) + w[i];
         }
@@ -122,11 +125,13 @@ public class RandomPickWithWeight {
     public int pickIndex() {
         int r = ThreadLocalRandom.current().nextInt(totalSum);   // [0, totalSum)
         int start = 0, end = prefixSum.length;
+
         while (start < end) {
             int mid = start + (end - start) / 2;
             if (prefixSum[mid] > r) end = mid;
             else start = mid + 1;
         }
+
         return start;
     }
 }
@@ -148,6 +153,7 @@ public:
     RandomPickWithWeight(const std::vector<int>& w) {
         prefixSum.resize(w.size());
         int acc = 0;
+
         for (int i = 0; i < (int)w.size(); i++) {
             acc += w[i];
             prefixSum[i] = acc;
@@ -162,11 +168,13 @@ public:
         std::uniform_int_distribution<int> dist(0, totalSum - 1);
         int r = dist(gen);                       // [0, totalSum)
         int start = 0, end = (int)prefixSum.size();
+
         while (start < end) {
             int mid = start + (end - start) / 2;
             if (prefixSum[mid] > r) end = mid;
             else start = mid + 1;
         }
+
         return start;
     }
 };
@@ -182,6 +190,7 @@ class RandomPickWithWeight:
     def __init__(self, w: list[int]) -> None:
         self.prefix_sum: list[int] = []
         acc = 0
+
         for weight in w:
             acc += weight
             self.prefix_sum.append(acc)
@@ -193,12 +202,14 @@ class RandomPickWithWeight:
     def pick_index(self) -> int:
         r = random.randrange(self.total)          # [0, total)
         start, end = 0, len(self.prefix_sum)
+
         while start < end:
             mid = start + (end - start) // 2
             if self.prefix_sum[mid] > r:
                 end = mid
             else:
                 start = mid + 1
+
         return start
 ```
 
@@ -228,6 +239,7 @@ impl Solution {
     fn pick_index(&self) -> i32 {
         let r = rand::thread_rng().gen_range(0..self.total); // [0, total)
         let (mut start, mut end) = (0usize, self.prefix_sum.len());
+
         while start < end {
             let mid = start + (end - start) / 2;
             if self.prefix_sum[mid] > r {

@@ -22,13 +22,15 @@ Output: 964176192   (00111001011110000010100101000000)
 
 ## Intuition: Bit-by-Bit Extraction and Shift Rebuilding
 
+Imagine reversing a 4-bit pattern `1011` by pulling bits off its right end one at a time and pushing them onto the right end of a new register `result`. Pulling the rightmost bits in order (`1`, then `1`, then `0`, then `1`) and shifting `result` left before each insertion builds `0001 -> 0011 -> 0110 -> 1101`. On a 32-bit word such as `n = 4` (`...000100`), bit 2 enters `result` at step 2 and is then pushed left 29 times, landing at bit 29 (`31 - 2`).
+
 ### Why the Baseline Fails
 
 Converting a 32-bit integer into a 32-character binary string, reversing the character array, and parsing the string back into an integer allocates heap buffers and performs base-conversion arithmetic on every call. Operating directly on the 32-bit register avoids heap allocation and completes the permutation in native bit-shift instructions.
 
 ### The Structural Invariant
 
-Treating the input `n` as a 32-bit source queue drained from the least significant bit (LSB) and `result` as a destination shift register filled from the LSB maintains a mirror invariant: after $k$ iterations, the lowest $k$ bits of `result` hold the reverse of the lowest $k$ bits of the original input, while `n` holds the remaining $32 - k$ unprocessed bits.
+Let $k$ ($0 \le k \le 32$) denote the number of completed iterations. Treating the input `n` as a 32-bit source queue drained from the least significant bit (LSB) and `result` as a destination shift register filled from the LSB maintains a mirror invariant: after $k$ iterations, the lowest $k$ bits of `result` hold the exact reverse of the lowest $k$ bits of the original input, while `n` holds the remaining $32 - k$ unprocessed bits. In the loop below, each iteration pops one bit from `n` with `n and 1`, shifts `result` left to open bit 0 for that bit, and discards the consumed bit with `n ushr 1`.
 
 ```
 result = 0
@@ -97,10 +99,12 @@ public class ReverseBits {
      */
     public int reverseBits(int n) {
         int result = 0;
+
         for (int i = 0; i < 32; i++) {
             result = (result << 1) | (n & 1);   // shift left and add the lowest bit
             n >>>= 1;                           // unsigned right shift
         }
+
         return result;
     }
 }
@@ -115,10 +119,12 @@ public:
      */
     uint32_t reverseBits(uint32_t n) {
         uint32_t result = 0;
+
         for (int i = 0; i < 32; i++) {
             result = (result << 1) | (n & 1);   // shift left and add the lowest bit
             n >>= 1;
         }
+
         return result;
     }
 };
@@ -131,9 +137,11 @@ def reverse_bits(n: int) -> int:
     @return:  its bits reversed
     """
     result = 0
+
     for _ in range(32):
         result = (result << 1) | (n & 1)   # shift left and add the lowest bit
         n >>= 1                            # unsigned shift (Python ints are infinite)
+
     return result
 ```
 
@@ -143,10 +151,12 @@ impl Solution {
     /// @return  its bits reversed
     pub fn reverse_bits(mut n: u32) -> u32 {
         let mut result: u32 = 0;
+
         for _ in 0..32 {
             result = (result << 1) | (n & 1);   // shift left and add the lowest bit
             n >>= 1;
         }
+
         result
     }
 }
@@ -182,12 +192,12 @@ result = 0
 i=0: bit = 0 -> result = 0.        n = 2 (10)
 i=1: bit = 0 -> result = 0.        n = 1 (1)
 i=2: bit = 1 -> result = (0<<1)|1 = 1.   n = 0
-i=3..31: bit = 0 -> result = result << 1 each time (1 -> 2 -> 4 -> ... -> 2^28 at i=31)
+i=3..31: bit = 0 -> result = result << 1 each time (1 -> 2 -> 4 -> ... -> 2^29 at i=31)
 
-result = 2^28 = 268435456 ✓   (100 in 32-bit reversed is the bit-28 set)
+result = 2^29 = 536870912 ✓   (100 in 32-bit reversed has bit 29 set)
 ```
 
-At iteration `i = 2`, the single set bit of `4` enters position 0 of `result`, and the remaining 29 iterations shift it left into bit 28, which is the exact mirror of bit 2 in a 32-bit word.
+At iteration `i = 2`, the single set bit of `4` enters position 0 of `result`, and the remaining 29 iterations (`i = 3` through `i = 31`) shift it left into bit 29 (`31 - 2`), which is the exact mirror of bit 2 in a 32-bit word.
 
 ## Complexity
 

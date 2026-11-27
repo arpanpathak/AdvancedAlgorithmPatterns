@@ -23,9 +23,11 @@ Input:  n = 1999999999 -> Output: -1   (next permutation 9199999999 exceeds 32-b
 
 ## Intuition: Next Permutation on the Digit Sequence
 
-Generating all permutations of the $d = \lfloor \log_{10} n \rfloor + 1$ decimal digits of `n` and selecting the smallest integer strictly greater than `n` inspects up to $10! = 3{,}628{,}800$ arrangements for a 10-digit integer. Even sorting the digit permutations requires $O(d! \log(d!))$ work.
+Consider `n = 230241` written as its digit array `['2', '3', '0', '2', '4', '1']`. Scanning from the right, the suffix `['4', '1']` is already descending, so the rightmost digit that can increase is `'2'` at index `3` (`'2' < '4'`). Swapping `'2'` with `'4'` produces `['2', '3', '0', '4', '2', '1']`, and reversing the tail `['2', '1']` gives `230412`, the smallest larger integer with the same digits. For `n = 1999999999`, the identical swap-and-reverse produces `9199999999`, which exceeds the 32-bit signed ceiling $2^{31} - 1 = 2{,}147{,}483{,}647$, so the algorithm returns `-1`.
 
-The mathematical invariant that reduces this to $O(\log n)$ time is the **order isomorphism between positive fixed-length decimal strings and integers**: among integers with the same digit multiset (and hence the same digit count), numerical order is identical to lexicographic order of their digit arrays. Therefore, the smallest integer strictly greater than `n` with the same digits is precisely the Narayana-Pandita lexicographic successor of `n`'s digit array ([12.10](next-permutation.md)), subject to a 32-bit signed overflow bound.
+Let $d = \lfloor \log_{10} n \rfloor + 1$ denote the number of decimal digits in `n`. Generating all permutations of those $d$ digits and selecting the smallest integer strictly greater than `n` inspects up to $10! = 3{,}628{,}800$ arrangements for a 10-digit integer, and sorting them requires $O(d! \log(d!))$ work.
+
+The mathematical invariant that reduces this to $O(d) = O(\log n)$ time is the **order isomorphism between positive fixed-length decimal strings and integers**: among integers sharing the exact same digit multiset (and hence the same digit count $d$), numerical order is identical to lexicographic order of their digit arrays. In the algorithm, this means running the three in-place pointer steps of Narayana-Pandita ([12.10](next-permutation.md)) directly on `digits`, followed by a 64-bit range check against `Int.MAX_VALUE`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -106,10 +108,12 @@ public class NextGreaterElementIII {
         char[] digits = String.valueOf(n).toCharArray();
 
         int i = digits.length - 2;
+
         while (i >= 0 && digits[i] >= digits[i + 1]) i--;
         if (i < 0) return -1;
 
         int j = digits.length - 1;
+
         while (digits[j] <= digits[i]) j--;
 
         char tmp = digits[i];
@@ -147,10 +151,12 @@ public:
         std::string digits = std::to_string(n);
 
         int i = digits.size() - 2;
+
         while (i >= 0 && digits[i] >= digits[i + 1]) i--;
         if (i < 0) return -1;
 
         int j = digits.size() - 1;
+
         while (digits[j] <= digits[i]) j--;
 
         std::swap(digits[i], digits[j]);
@@ -171,12 +177,14 @@ def next_greater_element(n: int) -> int:
     digits = list(str(n))
 
     i = len(digits) - 2
+
     while i >= 0 and digits[i] >= digits[i + 1]:
         i -= 1
     if i < 0:
         return -1
 
     j = len(digits) - 1
+
     while digits[j] <= digits[i]:
         j -= 1
 
@@ -229,17 +237,23 @@ Input: n = 1999999999: next is 9199999999 > Int.MAX -> -1 ✓
 
 ## Complexity
 
-**Time.** Proportional to the number of decimal digits:
+Let $n$ be the input integer and $d = \lfloor \log_{10} n \rfloor + 1 = \Theta(\log n)$ be its number of decimal digits (at most 10 for 32-bit signed integers).
+
+**Time.** Linear in the digit count $d$ across the pivot scan, swap scan, suffix reversal, and integer parsing:
 
 $$
 T = O(\log n)
 $$
 
-**Space.** Storage for the digit array:
+Each of the $d$ characters in `digits` is visited at most a constant number of times.
+
+**Space.** Storage for the length-$d$ digit array:
 
 $$
 S = O(\log n)
 $$
+
+Converting `n` to a character array allocates $d$ characters (at most 10 bytes for 32-bit inputs).
 
 ## Variants and Follow-Ups
 

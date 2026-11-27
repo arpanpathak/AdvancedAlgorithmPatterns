@@ -22,9 +22,11 @@ Input:  edges = [2,-1,3,1]    -> Output: -1  (no cycle)
 
 ## Intuition: Three-Color Depth-First Search with a Distance Ledger
 
-**Why per-vertex traversal fails.** Running an independent path walk or Floyd's two-pointer cycle detector from each vertex $i \in \{0, \dots, n - 1\}$ without global visitation state repeatedly re-traverses shared tails and cycles. On a directed chain of length $n - 1$ terminating in a self-loop, starting from every vertex inspects $\sum_{k=1}^{n} k = \Theta(n^2)$ edges, which is infeasible for $n = 10^5$.
+Consider the example `edges = [3, 3, 4, 2, 3]`, where each vertex has at most one outgoing arrow (`0 -> 3 -> 2 -> 4 -> 3` and `1 -> 3`). Starting a walk at vertex `0` with step counter `0` visits `0` (step `0`), `3` (step `1`), `2` (step `2`), and `4` (step `3`), before following `4 -> 3` back to vertex `3` at step `4`. Because vertex `3` is still active on the current walk, subtracting its first entry step from the current step yields `4 - 1 = 3`, the exact length of the cycle `3 -> 2 -> 4 -> 3`. Later, when a new walk starts at vertex `1` and steps into `3`, vertex `3` is already permanently finished, so the walk stops immediately instead of misreading `3` as another cycle.
 
-**Structural invariant.** Because every vertex in a functional graph has out-degree at most one, each weakly connected component is a pseudotree containing at most one directed cycle. Any traversal starting from an unvisited vertex follows a deterministic path that terminates at a sink (`-1`), merges into a previously completed component, or closes a cycle by revisiting a vertex on the active recursion stack. Partitioning vertices into three states (`UNVISITED`, `VISITING`, `VISITED`), as used in [6.8](alien-dictionary.md), paired with a step-index map `distances` preserves the invariant that re-entering a `VISITING` vertex `node` at step `currentDist` closes the component's unique cycle with exact edge count `currentDist - distances[node]`.
+**Why per-vertex traversal fails.** Running an independent path walk or Floyd's two-pointer cycle detector from each vertex $i \in \{0, \dots, n - 1\}$ (for a graph of $n$ vertices) without global visitation state repeatedly re-traverses shared tails and cycles. On a directed chain of length $n - 1$ terminating in a self-loop, starting from every vertex $k$ steps away from the loop inspects $\sum_{k=1}^{n} k = \Theta(n^2)$ edges, because each new launch walks down the same downstream prefix again; this becomes infeasible when $n = 10^5$.
+
+**Structural invariant.** Because every vertex in a functional graph has out-degree at most one, each weakly connected component is a pseudotree containing at most one directed cycle. Any traversal starting from an unvisited vertex follows a deterministic path that terminates at a sink (`-1`), merges into a previously completed component, or closes a cycle by revisiting a vertex on the active recursion stack. Partitioning vertices into three states (`UNVISITED`, `VISITING`, `VISITED`), as used in [6.8](alien-dictionary.md), paired with a step-index map `distances` (where `distances[node]` stores the step count at which active vertex `node` was first entered) preserves a clean invariant: re-entering a `VISITING` vertex `node` at step `currentDist` closes the component's unique cycle with exact edge count `currentDist - distances[node]`, updating `maxCycle` and immediately unwinding the active path.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -225,6 +227,7 @@ def longest_cycle(edges: list[int]) -> int:
     for i in range(len(edges)):
         if color[i] == 0:
             dfs(i, 0)
+
     return best
 ```
 
@@ -259,6 +262,7 @@ impl Solution {
         for i in 0..n {
             if color[i] == 0 { dfs(i, 0, &edges, &mut color, &mut dist, &mut best); }
         }
+
         best
     }
 }
@@ -292,17 +296,21 @@ Because `currentDist` is incremented to `4` upon following the closing edge `4 -
 
 ## Complexity
 
-**Time.** Each vertex transitions from `UNVISITED` to `VISITING` to `VISITED` at most once, and each outgoing edge is inspected at most once:
+**Time.** Across all $n$ vertices, each vertex transitions from `UNVISITED` to `VISITING` to `VISITED` at most once, and each outgoing edge is inspected at most once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The color table, distance map, and recursion stack each require linear memory in the worst case (a single chain of length $n$):
+In the algorithm, every recursive `dfs` call either advances to an `UNVISITED` vertex for the first time or returns immediately upon hitting a `VISITING` back-edge or a `VISITED` vertex, so no vertex is expanded twice.
+
+**Space.** The color table, distance map, and recursion stack each require linear memory in $n$ in the worst case (a single chain of length $n$):
 
 $$
 S(n) = O(n)
 $$
+
+This bound corresponds to storing one state and one entry step per vertex plus up to $n$ active frames on the call stack when following a long path.
 
 ## Variants and Follow-Ups
 

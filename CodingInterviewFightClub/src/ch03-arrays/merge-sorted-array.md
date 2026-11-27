@@ -22,9 +22,11 @@ Output: [1,2,2,3,5,6]
 
 ## Intuition: Merging from the Back
 
-Copying `nums2` into the trailing slots of `nums1` and sorting the combined array requires $O((m + n) \log(m + n))$ time, discarding the pre-sorted structure of both inputs. A standard forward two-pointer merge from index `0`, as used for linked lists in [4.3](../ch04-linked-lists/merge-two-sorted-lists.md), achieves $O(m + n)$ time but requires an $O(m)$ auxiliary copy of `nums1`'s valid prefix because writing directly to `nums1[0..m - 1]` would overwrite unread elements.
+Consider `nums1 = [1, 2, 3, 0, 0, 0]` (`m = 3`) and `nums2 = [2, 5, 6]` (`n = 3`). The three empty padding slots occupy the tail of `nums1` (indices `3`, `4`, and `5`), while the valid elements `[1, 2, 3]` sit at the front. Rather than inserting small elements at index `0` and colliding with unread entries of `nums1`, fill the destination from right to left using the largest remaining element at each step. Comparing the two tail values `3` and `6` places `6` at index `5`; next `3` versus `5` places `5` at index `4`; next `3` versus `2` places `3` at index `3`; finally `2` versus `2` places `2` at index `2`. At that point `nums2` is exhausted, and the remaining prefix `[1, 2]` at indices `0..1` of `nums1` already sits in its exact final sorted positions, yielding `[1, 2, 2, 3, 5, 6]`.
 
-Because the `n` unused buffer slots occupy the tail of `nums1` (`indices m .. m + n - 1`), reversing the merge direction eliminates both sorting and auxiliary allocation. The algorithm initializes two read pointers `x = m - 1` and `y = n - 1` at the largest elements of each array, and a write pointer `ptr = m + n - 1` at the end of `nums1`. Each step places the larger of `nums1[x]` and `nums2[y]` at `nums1[ptr]` and decrements the corresponding pointers:
+By contrast, copying `nums2` into the trailing slots of `nums1` and sorting the combined array requires $O((m + n) \log(m + n))$ time, discarding the pre-sorted structure of both inputs. A standard forward two-pointer merge from index `0`, as used for linked lists in [4.3](../ch04-linked-lists/merge-two-sorted-lists.md), achieves $O(m + n)$ time but requires an $O(m)$ auxiliary copy of `nums1`'s valid prefix because writing directly to `nums1[0..m - 1]` would overwrite unread elements.
+
+Because the $n$ unused buffer slots occupy indices `m .. m + n - 1` at the tail of `nums1`, reversing the merge direction eliminates both sorting and auxiliary allocation. Define three indices: `x = m - 1` pointing to the largest unplaced element in `nums1`, `y = n - 1` pointing to the largest unplaced element in `nums2`, and `ptr = m + n - 1` pointing to the rightmost unfilled slot in `nums1`. Each step writes the larger of `nums1[x]` and `nums2[y]` into `nums1[ptr]` and decrements `ptr` along with whichever read pointer supplied the winning value:
 
 ```
 x = m - 1, y = n - 1, ptr = m + n - 1
@@ -109,6 +111,7 @@ public class MergeSortedArray {
         while (x >= 0 && y >= 0) {                       // fill from the back
             nums1[ptr--] = nums1[x] > nums2[y] ? nums1[x--] : nums2[y--];
         }
+
         while (y >= 0) {                                 // nums2 leftovers
             nums1[ptr--] = nums2[y--];
         }
@@ -133,6 +136,7 @@ public:
         while (x >= 0 && y >= 0) {                       // fill from the back
             nums1[ptr--] = nums1[x] > nums2[y] ? nums1[x--] : nums2[y--];
         }
+
         while (y >= 0) {                                 // nums2 leftovers
             nums1[ptr--] = nums2[y--];
         }
@@ -184,6 +188,7 @@ impl Solution {
             }
             ptr -= 1;
         }
+
         while y > 0 {                              // nums2 leftovers
             nums1[ptr - 1] = nums2[y - 1];
             y -= 1;

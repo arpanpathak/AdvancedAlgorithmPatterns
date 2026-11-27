@@ -21,13 +21,15 @@ Input:  grid = [[0,0,0],[1,1,0],[0,0,0],[0,1,1],[0,0,0]], k = 1   -> Output: 6
 
 ## Intuition: Augment the BFS State with Remaining Eliminations
 
+Consider `grid = [[0,0,0],[1,1,0],[0,0,0],[0,1,1],[0,0,0]]` with elimination budget `k = 1`, moving from `(0, 0)` to `(4, 2)`. Staying on open `0` cells winds back and forth across all five rows in `10` steps. Spending the single elimination immediately on the obstacle at `(1, 0)` lowers `remaining` from `1` to `0` and opens a direct 6-step corridor straight down column `0` and across row `4` to `(4, 2)`.
+
 ### Why Baseline Approaches Fail
 
-Standard 2D grid BFS maintains a boolean `visited[r][c]` matrix and discards any subsequent arrival at `(r, c)`. With obstacle elimination, this assumption breaks: the shortest prefix to `(r, c)` might spend elimination budget that is required to clear a later barrier, whereas a longer prefix arriving at `(r, c)` with more eliminations remaining can still reach `(m - 1, n - 1)`. Conversely, exhaustive depth-first backtracking over all paths with at most `k` eliminations explores exponentially many routes on a $40 \times 40$ grid.
+Standard 2D grid BFS on an $m \times n$ grid maintains a boolean `visited[r][c]` matrix indexed by row `r` and column `c` and discards any subsequent arrival at `(r, c)`. With an obstacle-elimination budget of `k`, this assumption breaks: the shortest prefix to `(r, c)` might spend elimination budget that is required to clear a later barrier, whereas a longer prefix arriving at `(r, c)` with more eliminations remaining can still reach `(m - 1, n - 1)`. Conversely, exhaustive depth-first backtracking over all paths with at most `k` eliminations explores exponentially many routes on a $40 \times 40$ grid.
 
 ### Structural Invariant
 
-Augment each BFS node to a state `(r, c, steps, remaining)`, where `remaining` is the number of obstacle eliminations left after entering `(r, c)`. Because unweighted BFS dequeues states in monotonically non-decreasing order of `steps`, suppose an earlier state already reached `(r, c)` with remaining budget `visited[r][c]`. Any subsequent arrival at `(r, c)` with `newK <= visited[r][c]` has both at least as many steps and no more remaining eliminations. Such a state is Pareto-dominated and can never yield a strictly shorter valid path to the target. Therefore, retaining only states that satisfy `newK >= 0` and `newK > visited[nr][nc]` preserves exact optimality while bounding the number of visits per cell to at most $k + 1$.
+Augment each BFS node to a state `(r, c, steps, remaining)`, where `(r, c)` is the cell coordinate, `steps` is the path length so far, and `remaining` is the number of obstacle eliminations left after entering `(r, c)`. Let `visited[r][c]` store the largest remaining budget seen at `(r, c)` so far, and for an adjacent cell `(nr, nc)`, let `newK = remaining - grid[nr][nc]` be the budget left after stepping into it. Because unweighted BFS dequeues states in monotonically non-decreasing order of `steps`, any subsequent arrival at `(nr, nc)` with `newK <= visited[nr][nc]` has both at least as many steps and no more remaining eliminations. Such a state is Pareto-dominated and can never yield a strictly shorter valid path to the target. Therefore, retaining only transitions that satisfy `newK >= 0` and `newK > visited[nr][nc]` preserves exact optimality while bounding the number of visits per cell to at most $k + 1$. In the algorithm, any transition failing this guard is dropped immediately, while every passing transition raises `visited[nr][nc]` to `newK` and enqueues `(nr, nc, steps + 1, newK)`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -134,6 +136,7 @@ public class ShortestPathInGridWithObstaclesElimination {
         int rows = grid.length, cols = grid[0].length;
         int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
         int[][] visited = new int[rows][cols];
+
         for (int[] row : visited) Arrays.fill(row, -1);
 
         Queue<State> queue = new LinkedList<>();
@@ -156,6 +159,7 @@ public class ShortestPathInGridWithObstaclesElimination {
                 }
             }
         }
+
         return -1;
     }
 }
@@ -200,6 +204,7 @@ public:
                 }
             }
         }
+
         return -1;
     }
 };
@@ -292,17 +297,21 @@ Step 6: (4,1) -> (4,2) [target,   k=0] -> return 6
 
 ## Complexity
 
-**Time.** Each cell is enqueued at most $k + 1$ times (once per strictly larger remaining budget):
+**Time.** Let $R = m$ be the number of rows, $C = n$ be the number of columns, and $k$ be the maximum obstacle-elimination budget. Each cell is enqueued at most $k + 1$ times (once per strictly larger remaining budget):
 
 $$
 T = O(R \cdot C \cdot k)
 $$
 
-**Space.** The `visited` matrix requires $O(R \cdot C)$ space, and the queue holds at most $O(R \cdot C \cdot k)$ states (bounded by $O(R \cdot C)$ for the `visited` table):
+Because `visited[nr][nc]` starts at `-1` and increases strictly on every accepted push (at most from `0` up to `k`), the BFS dequeues at most $R \cdot C \cdot (k + 1)$ states and checks four neighbors per state.
+
+**Space.** The 2D `visited` matrix requires $O(R \cdot C)$ space, and the queue holds at most $O(R \cdot C \cdot k)$ states (bounded by $O(R \cdot C)$ for the `visited` table):
 
 $$
 S = O(R \cdot C)
 $$
+
+Replacing a 3D boolean table with a 2D integer matrix stores one maximum remaining budget per grid cell, while active frontier tuples remain in the FIFO queue until dequeued.
 
 ## Variants and Follow-Ups
 

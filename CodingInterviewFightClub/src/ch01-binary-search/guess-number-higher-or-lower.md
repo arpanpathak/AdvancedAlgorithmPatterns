@@ -24,13 +24,15 @@ The objective is to determine the hidden integer using the minimum number of ora
 
 ## Intuition
 
+Suppose the hidden number lies in `[1, 10]` and equals `6`. Guessing the midpoint `5` returns `+1` (too small), which immediately eliminates `1, 2, 3, 4, 5` and leaves `[6, 10]`. Guessing the new midpoint `8` returns `-1` (too large), eliminating `8, 9, 10` and leaving `[6, 7]`. Guessing `6` returns `0` and finishes in three queries.
+
 Testing integers sequentially from `1` to `n` requires up to $n$ oracle invocations. When $n = 2^{31} - 1$, a linear search exceeds two billion queries because it treats the oracle as an equality test and discards the ordering sign returned on every miss.
 
-The oracle `guess(mid)` instead provides a **three-way order relation** against the hidden target $t \in [\text{start}, \text{end}]$. Evaluating `mid` at the center of the closed interval partitions the remaining candidate space into three disjoint sets:
+Let $t$ denote the hidden target integer within the active closed interval $[\text{start}, \text{end}]$. The oracle `guess(mid)` provides a **three-way order relation** comparing `mid` against $t$, partitioning the remaining candidate space into three disjoint cases that map directly to the loop branches:
 
 - `guess(mid) < 0` implies $t < \text{mid}$, eliminating the entire upper half $[\text{mid}, \text{end}]$ and setting `end = mid - 1`.
 - `guess(mid) > 0` implies $t > \text{mid}$, eliminating the entire lower half $[\text{start}, \text{mid}]$ and setting `start = mid + 1`.
-- `guess(mid) == 0` implies $t = \text{mid}$, identifying the target immediately.
+- `guess(mid) == 0` implies $t = \text{mid}$, identifying the target immediately and returning `mid`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -96,6 +98,7 @@ public class GuessNumberHigherOrLower {
      */
     public int guessNumber(int n) {
         int start = 1, end = n;
+
         while (start <= end) {
             int mid = start + (end - start) / 2;
             int distance = guess(mid);
@@ -103,6 +106,7 @@ public class GuessNumberHigherOrLower {
             if (distance < 0) end = mid - 1;     // guessed too big
             else start = mid + 1;                // guessed too small
         }
+
         return -1;
     }
 }
@@ -120,6 +124,7 @@ public:
      */
     int guessNumber(int n) {
         int start = 1, end = n;
+
         while (start <= end) {
             int mid = start + (end - start) / 2;
             int distance = guess(mid);
@@ -127,6 +132,7 @@ public:
             if (distance < 0) end = mid - 1;
             else start = mid + 1;
         }
+
         return -1;
     }
 };
@@ -140,6 +146,7 @@ def guess_number(n: int, guess: callable) -> int:
     @return:      the secret number
     """
     start, end = 1, n
+
     while start <= end:
         mid = start + (end - start) // 2
         distance = guess(mid)
@@ -149,6 +156,7 @@ def guess_number(n: int, guess: callable) -> int:
             end = mid - 1        # guessed too big
         else:
             start = mid + 1      # guessed too small
+
     return -1
 ```
 
@@ -169,6 +177,7 @@ impl Solution {
     /// @return  the secret number
     pub fn guess_number(n: i32) -> i32 {
         let (mut start, mut end) = (1i64, n as i64);
+
         while start <= end {
             let mid = start + (end - start) / 2;
             match Self::guess(mid as i32).cmp(&0) {

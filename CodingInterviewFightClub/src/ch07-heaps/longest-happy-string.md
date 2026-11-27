@@ -22,14 +22,16 @@ Input:  a = 7, b = 1, c = 0   -> Output: "aabaa"      (length 5)
 
 ## Intuition: greedy selection with a two-character run cap
 
-Exhaustive backtracking over three character choices per position explores up to $3^{a+b+c}$ states, which explodes exponentially even for $a + b + c = 30$. Conversely, a static round-robin alternation (`"abcabc..."`) wastes separator characters early and leaves large clusters of the dominant character stranded at the end, producing a strictly shorter string.
+Consider `a = 1, b = 1, c = 7`. Character `'c'` dominates the budget (`7` copies against `1` each of `'a'` and `'b'`), so every separator (`'a'` or `'b'`) is scarce. Placing two `'c'`s immediately (`"cc"`) uses up as much of the surplus as legal before spending a single `'a'` separator (`"cca"`), then two more `'c'`s (`"ccacc"`), then `'b'` (`"ccaccb"`), and a final `"cc"` to reach `"ccaccbcc"` (length `8`). Spending `'a'` or `'b'` earlier while `'c'` could still be appended legally would waste separators and shorten the resulting string.
+
+More generally, let $a, b, c$ be the available counts of `'a'`, `'b'`, and `'c'`, and let $n = a + b + c$ be the total character budget. Exhaustive backtracking over three character choices per position explores up to $3^{a+b+c}$ states, which explodes exponentially even for $n = 30$. Conversely, a static round-robin alternation (`"abcabc..."`) wastes separator characters early and leaves large clusters of the dominant character stranded at the end, producing a strictly shorter string.
 
 This problem generalizes the greedy max-heap scheduling pattern of [Task Scheduler](../ch11-greedy/task-scheduler.md) and [Reorganize String](../ch11-greedy/reorganize-string.md) by permitting runs of length up to 2 while prohibiting runs of length 3. To preserve the maximum budget of separator characters for later rounds, the algorithm must always spend the **most frequent remaining character** whenever appending it does not create a forbidden triple.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Two-run greedy exchange invariant:** Maintain a max-heap of `(char, remainingCount)` entries. At each position, extract the highest-count character. If appending it would create a third consecutive occurrence (`lastChar == char && lastCount == 2`), temporarily defer it and append one occurrence of the *second-most* frequent character instead, then reinsert the deferred character. Placing the dominant character whenever legal (and spending the highest-count separator only when forced) preserves maximal balance among remaining counts and achieves maximum string length.
+**Two-run greedy exchange invariant:** Maintain a max-heap of `(char, remainingCount)` entries. At each position, `pq.poll()` extracts the highest-count character. Physically, if appending it would create a third consecutive occurrence (`lastChar == char && lastCount == 2`), the algorithm holds that entry aside, pops and appends one copy of the *second-most* frequent character as a separator, and pushes the blocked entry back into `pq`. Spending the dominant character whenever legal (and spending the highest-count separator only when forced) preserves maximal balance among remaining counts and achieves maximum string length.
 
 </div>
 
@@ -164,6 +166,7 @@ public class LongestHappyString {
                 else { last = (char) top[0]; run = 1; }
             }
         }
+
         return sb.toString();
     }
 }
@@ -212,6 +215,7 @@ public:
                 else { last = ch; run = 1; }
             }
         }
+
         return result;
     }
 };
@@ -228,6 +232,7 @@ def longest_diverse_string(a: int, b: int, c: int) -> str:
     @return:  the longest happy string
     """
     heap = []
+
     for ch, cnt in (("a", a), ("b", b), ("c", c)):
         if cnt:
             heapq.heappush(heap, (-cnt, ch))
@@ -288,6 +293,7 @@ impl Solution {
                 if last == ch { run += 1; } else { (last, run) = (ch, 1); }
             }
         }
+
         result
     }
 }
@@ -316,17 +322,23 @@ After each pair `"cc"`, the run cap forces a separator (`'a'`, then `'b'`), and 
 
 ## Complexity
 
-**Time.** Let $n = a + b + c$. Each appended character incurs $O(\log 3) = O(1)$ heap work:
+Let $n = a + b + c$ be the total number of available characters.
+
+**Time.** Each appended character incurs $O(\log 3) = O(1)$ heap work:
 
 $$
 T(n) = O(n \log 3) = O(n)
 $$
+
+In the algorithm, the heap contains at most 3 distinct letter entries, so every `poll` and `offer` per output character performs constant work.
 
 **Space.** The heap holds at most 3 entries; the output string requires linear space:
 
 $$
 S(n) = O(n)
 $$
+
+Auxiliary priority-queue memory is $O(1)$, while the constructed `StringBuilder` grows linearly with output length up to $n$.
 
 ## Variants and follow-ups
 

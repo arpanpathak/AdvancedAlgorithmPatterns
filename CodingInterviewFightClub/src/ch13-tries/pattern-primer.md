@@ -1,15 +1,15 @@
 # 13.0 Pattern Primer: The Prefix Structure
 
-A **trie** (prefix tree) is a rooted tree in which each *edge* represents a character and each *node* represents the prefix spelled by the path from the root to that node. Words that share a common prefix share the corresponding path: `"cat"`, `"car"`, and `"cart"` all descend through `c -> a`. This representation yields two fundamental properties:
+A **trie** (prefix tree) is a rooted tree in which each *edge* represents a character and each *node* represents the prefix spelled by the path from the root to that node. Words that share a common prefix share the corresponding path: storing `"cat"`, `"car"`, and `"cart"` allocates the edges `c -> a` once and then splits at `'a'` into `'t'` (ending `"cat"`) and `'r'` (ending `"car"`, with one more edge `'t'` ending `"cart"`). This representation yields two fundamental properties:
 
-- **insert**, **search**, and **startsWith** each execute in $O(L)$ time, where $L$ denotes the word length, *independent of the total number of stored words*.
-- Prefix queries ("which stored words begin with `ca`?") require no full-dictionary scan: the algorithm traverses to the node representing the prefix and inspects its subtree.
+- **insert**, **search**, and **startsWith** each execute in $O(L)$ time, where $L$ denotes the word or prefix length, *independent of the total number of stored words $n$*.
+- Prefix queries ("which stored words begin with `ca`?") require no full-dictionary scan: the algorithm traverses two edges (`c -> a`) to the node representing `"ca"` and inspects only its subtree.
 
 <figure>
 <img src="../figures/ch13_pattern_primer.svg" alt="Pattern Primer diagram"/>
 </figure>
 
-By contrast, a hash set indexes *whole words* rather than prefixes; answering `startsWith` against a hash set requires a linear scan in $O(nL)$ time.
+By contrast, a hash set indexes *whole words* rather than prefixes; answering `startsWith` against a hash set of $n$ words of length up to $L$ requires a linear scan in $O(nL)$ time because each stored word must be inspected individually.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -49,4 +49,4 @@ class TrieNode {
 
 ## Complexity Intuition
 
-Each basic operation requires $O(L)$ time, and total memory is $O(\text{total characters})$ with shared prefixes amortized across words. Queries that enumerate completions incur an additional $O(k)$ cost proportional to the size of the traversed subtree. The defining property of a trie is that `insert`, `search`, and `startsWith` run in $O(L)$ time *regardless of the dictionary size $n$*.
+Let $n$ be the number of stored words, $L$ be the length of the inserted or queried string, and $k$ be the number of nodes in a queried prefix subtree. Each basic operation (`insert`, `search`, and `startsWith`) follows at most one outgoing edge per character, executing in $O(L)$ time *regardless of the dictionary size $n$*. Total memory is $O(\text{total characters})$, with shared prefixes stored once along a common root-to-node path. Queries that enumerate completions incur an additional $O(k)$ cost proportional to the size of the traversed subtree beneath the prefix node.

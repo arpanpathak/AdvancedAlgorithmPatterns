@@ -22,13 +22,15 @@ Input:  nums = [5,1,6]       -> Output: 28
 
 ## Intuition: Counting Per-Bit Contributions Without Enumeration
 
+Consider `nums = [1, 3]` (`01_2`, `11_2`), which has $2^2 = 4$ subsets: `{}` (XOR `0`), `{1}` (XOR `1`), `{3}` (XOR `3`), and `{1, 3}` (XOR `2`), summing to `6`. Inspecting one bit column at a time reveals a clean symmetry: bit 0 (value `1`) is set in exactly half of the subsets (`{1}` and `{3}`), contributing $1 \times 2 = 2$; bit 1 (value `2`) is also set in exactly half of the subsets (`{3}` and `{1, 3}`), contributing $2 \times 2 = 4$. Adding those per-bit contributions yields $2 + 4 = 6$ without listing a single subset.
+
 ### Why the Baseline Fails
 
-An $n$-element array possesses $2^n$ subsets. Enumerating every subset via backtracking or bitmask iteration requires $\Theta(2^n)$ time (or $\Theta(n \cdot 2^n)$ if each subset XOR is recomputed from scratch). While $n \le 12$ permits exponential enumeration in small benchmarks, the exponential baseline fails to exploit linearity of expectation across bit positions and becomes intractable as soon as $n > 25$.
+An $n$-element array possesses $2^n$ subsets. Enumerating every subset via backtracking or bitmask iteration requires $\Theta(2^n)$ time (or $\Theta(n \cdot 2^n)$ if each subset XOR is recomputed from scratch). While $n \le 12$ permits exponential enumeration in small benchmarks, the exponential baseline fails to exploit linearity across bit positions and becomes intractable as soon as $n > 25$.
 
 ### The Mathematical Invariant
 
-Because addition is linear and XOR operates independently on each bit position, the total sum equals the sum over all bit positions $i$ of $2^i$ multiplied by the number of subsets whose XOR total has bit $i$ set:
+Let $n$ be the length of `nums`, let $S \subseteq \text{nums}$ range over all $2^n$ subsets, let $\bigoplus_{x \in S} x$ denote the XOR total of the elements in $S$, and let $\bigvee_{x \in \text{nums}} x$ denote the bitwise OR of all elements in `nums`. Because addition is linear and XOR operates independently on each bit position $i$, the total sum equals the sum over all bit positions $i$ of $2^i$ multiplied by the number of subsets whose XOR total has bit $i$ set:
 
 > If at least one element of `nums` has bit $i$ set, then **exactly half** of all subsets ($2^{n-1}$) have bit $i$ set in their XOR total. If no element has bit $i$ set, then zero subsets have bit $i$ set.
 
@@ -37,6 +39,8 @@ Because addition is linear and XOR operates independently on each bit position, 
 $$
 \sum_{S \subseteq \text{nums}} \bigoplus_{x \in S} x \;=\; \left(\bigvee_{x \in \text{nums}} x\right) \cdot 2^{n-1}
 $$
+
+In the algorithm, this closed form collapses exponential subset enumeration into one linear pass that accumulates the bitwise OR into `result`, followed by a single left shift `result << (n - 1)` that scales every active bit position by $2^{n-1}$ at once.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -95,6 +99,7 @@ public class SumOfAllSubsetXorTotals {
      */
     public int subsetXORSum(int[] nums) {
         int result = 0;
+
         for (int num : nums) result |= num;        // which bits appear at all
         return result << (nums.length - 1);        // each is set in 2^(n-1) subsets
     }
@@ -112,6 +117,7 @@ public:
      */
     int subsetXORSum(std::vector<int>& nums) {
         int result = 0;
+
         for (int num : nums) result |= num;        // which bits appear at all
         return result << (nums.size() - 1);        // each is set in 2^(n-1) subsets
     }
@@ -125,8 +131,10 @@ def subset_xor_sum(nums: list[int]) -> int:
     @return:     sum of XOR totals over all subsets
     """
     result = 0
+
     for num in nums:
         result |= num                  # which bits appear at all
+
     return result << (len(nums) - 1)   # each is set in 2^(n-1) subsets
 ```
 

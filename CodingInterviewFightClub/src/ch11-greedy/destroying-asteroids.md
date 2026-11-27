@@ -22,9 +22,9 @@ Input:  mass = 3,  asteroids = [3, 9, 2]          -> Output: false  (sorted orde
 
 ## Intuition: Consume the Smallest Asteroid First
 
-Exhaustively testing collision permutations requires $O(n!)$ time and is intractable for $n = 10^5$. Because every valid collision *strictly increases* the planet's mass, the planet never loses capability by absorbing a smaller asteroid earlier.
+Consider the example with initial planet mass `10` and `asteroids = [3, 9, 19, 5, 21]`. Colliding with `19` immediately destroys the planet, whereas absorbing the lightest asteroids first (`3`, then `5`, then `9`) grows the planet's mass from `10` to `13`, `18`, and `27`, after which both `19` and `21` are absorbed (`27 -> 46 -> 67`). Because every valid collision *strictly increases* the planet's mass, absorbing a smaller asteroid earlier never reduces the planet's ability to destroy heavier ones later.
 
-By a standard exchange argument, suppose some valid ordering contains an adjacent inversion where a heavier asteroid $a$ precedes a lighter asteroid $b$ ($a > b$). Before colliding with $a$, the planet's mass $M$ already satisfies $M \ge a > b$, so the planet can safely absorb $b$ first (reaching $M + b > a$) and then absorb $a$ (reaching $M + a + b$), leaving the mass available for all subsequent asteroids unchanged. Repeating this adjacent swap transforms any valid ordering into non-decreasing sorted order without breaking feasibility.
+Exhaustively testing all $n!$ collision permutations over $n$ asteroids is intractable for $n = 10^5$. A standard exchange argument shows that sorting replaces permutation search. Suppose some valid ordering contains an adjacent inversion where a heavier asteroid of mass $a$ precedes a lighter asteroid of mass $b$ (so $a > b$), and let $M$ denote the planet's mass just before colliding with $a$. Because the ordering is valid, $M \ge a > b$, so the planet can safely absorb $b$ first (reaching $M + b > a$) and then absorb $a$ (reaching $M + a + b$), leaving the mass available for all subsequent asteroids unchanged. Repeating this adjacent swap transforms any valid ordering into non-decreasing sorted order without breaking feasibility. In the algorithm, this invariance means sorting `asteroids` once in ascending order and sweeping a single running total `currentMass` is exact: the moment any element satisfies `asteroidMass > currentMass`, no ordering can succeed and the loop returns `false`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -110,6 +110,7 @@ public class DestroyingAsteroids {
             if (a > current) return false;
             current += a;
         }
+
         return true;
     }
 }
@@ -134,6 +135,7 @@ public:
             if (a > current) return false;
             current += a;
         }
+
         return true;
     }
 };
@@ -147,10 +149,12 @@ def asteroids_destroyed(mass: int, asteroids: list[int]) -> bool:
     @return:          true iff all can be destroyed
     """
     current = mass
+
     for a in sorted(asteroids):
         if a > current:
             return False
         current += a
+
     return True
 ```
 
@@ -169,6 +173,7 @@ impl Solution {
             }
             current += a as i64;
         }
+
         true
     }
 }
@@ -219,7 +224,7 @@ The second trace illustrates the exchange argument directly: absorbing `2` and `
 
 ## Complexity
 
-**Time.** Sorting dominates the single linear scan:
+**Time.** Sorting the $n$ asteroids dominates the single linear scan:
 
 $$
 T(n) = O(n \log n)

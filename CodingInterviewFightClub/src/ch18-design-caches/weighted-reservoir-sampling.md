@@ -22,20 +22,24 @@ Result: the two high-weight events dominate the reservoir (CLICK_E, Purchase_G i
 
 ## Intuition: Weight-Inflated Random Keys and a Size-$k$ Min-Heap
 
-Offline weighted sampling computes cumulative prefix weights over all $N$ items and draws binary-search probes in $O(N)$ space, which fails on unbounded streams where total weight $\sum w_i$ is unknown in advance. Unweighted reservoir sampling (Algorithm R) runs in $O(k)$ space, but its uniform replacement rule $k / i$ ignores item weights.
+Consider a stream containing `Scroll` (weight `1`), `CLICK` (weight `100`), and `Purchase` (weight `500`) with reservoir size $k = 2$. Suppose both `Scroll` and `CLICK` happen to draw the exact same uniform random number `0.30` from `(0, 1)`. Raising each draw to the reciprocal of its weight gives `Scroll` a key of $0.30^{1/1} = 0.3000$, while `CLICK` receives $0.30^{1/100} \approx 0.9880$; even a modest draw of `0.25` for `Purchase` becomes $0.25^{1/500} \approx 0.9972$. Keeping only the $k = 2$ largest keys in a min-heap immediately evicts low-weight scrolls as soon as higher-key events arrive, without ever knowing how many events will follow.
+
+For a stream of length $N$ with positive item weights $w_i > 0$, offline weighted sampling computes cumulative prefix weights over all $N$ items and draws binary-search probes in $O(N)$ space, which fails on unbounded streams where total weight $\sum w_i$ is unknown in advance. Unweighted reservoir sampling (Algorithm R) runs in $O(k)$ space, but its uniform replacement rule $k / i$ ignores item weights.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Algorithm A-Res** (Efraimidis and Spirakis) reduces online weighted sampling without replacement to a streaming top-$k$ problem. Assigning each item $i$ an independent key $K_i = U_i^{1 / w_i}$ with $U_i \sim \text{Uniform}(0, 1)$ gives cumulative distribution $P(K_i \le x) = x^{w_i}$. Retaining the $k$ items with the largest keys in a size-$k$ min-heap guarantees exact weight-proportional selection in $O(k)$ space and $O(\log k)$ time per event.
+**Algorithm A-Res** (Efraimidis and Spirakis) reduces online weighted sampling without replacement to a streaming top-$k$ problem. For each arriving item $i$ with positive weight $w_i$, draw an independent uniform random number $U_i \sim \text{Uniform}(0, 1)$ and assign the priority key $K_i = U_i^{1 / w_i}$, whose cumulative distribution at any threshold $x \in (0, 1)$ is $P(K_i \le x) = x^{w_i}$. Retaining the $k$ items with the largest keys in a size-$k$ min-heap guarantees exact weight-proportional selection in $O(k)$ space and $O(\log k)$ time per event.
 
 </div>
+
+For item $i$ with positive weight $w_i$ and independent uniform draw $U_i \in (0, 1)$, its randomized key $K_i$ is defined as:
 
 $$
 K_i = U_i^{1 / w_i}, \qquad U_i \in (0, 1)
 $$
 
-Raising a uniform value $U_i \in (0, 1)$ to the fractional exponent $1 / w_i$ concentrates its distribution **near $1$ as $w_i$ increases**. An event with weight $100$ produces a key very close to $1$ with high probability and is therefore likely to enter the top-$k$ reservoir, whereas an event with weight $1$ retains a uniform key over $(0, 1)$.
+In the algorithm, this key serves as the admission score compared against the min-heap root: raising $U_i \in (0, 1)$ to the fractional exponent $1 / w_i$ concentrates $K_i$ **near $1$ as $w_i$ increases**, so a weight-100 event produces a key close to $1$ and evicts weaker entries from the heap root, whereas a weight-1 event retains a uniform key over $(0, 1)$.
 
 The representative trace below shows a size-$2$ min-heap processing a weighted event stream:
 
@@ -54,7 +58,7 @@ For very large weights ($w_i \ge 10^9$), $U_i^{1 / w_i}$ rounds to `1.0` in IEEE
 
 </div>
 
-**Mathematical justification for $K_i = U_i^{1 / w_i}$:** For any threshold $x \in (0, 1)$, the cumulative distribution function satisfies $P(K_i \le x) = P(U_i^{1 / w_i} \le x) = P(U_i \le x^{w_i}) = x^{w_i}$, with density $f_i(x) = w_i x^{w_i - 1}$. Consequently, the probability that item $i$ attains the strictly largest key among a set of independent items equals $w_i / \sum_j w_j$, matching exact weighted sampling without replacement.
+**Mathematical justification for $K_i = U_i^{1 / w_i}$:** For any threshold $x \in (0, 1)$, the cumulative distribution function of $K_i$ satisfies $P(K_i \le x) = P(U_i^{1 / w_i} \le x) = P(U_i \le x^{w_i}) = x^{w_i}$; differentiating with respect to $x$ yields the probability density function $f_i(x) = w_i x^{w_i - 1}$. Consequently, the probability that item $i$ attains the strictly largest key among a set of independent items equals $w_i / \sum_j w_j$, matching exact weighted sampling without replacement. In the implementation, this means comparing `key > reservoir.peek().key` and replacing the min-heap root is mathematically equivalent to drawing $k$ items sequentially without replacement in exact proportion to their weights.
 
 **Relation to unweighted reservoir sampling:** Setting $w_i = 1$ for all items recovers uniform reservoir sampling (`probability/ReservoirSampling.kt`), which is classically implemented via Algorithm R by replacing a random slot in the reservoir with probability $k / \text{count}$.
 
@@ -171,6 +175,7 @@ public:
         }
 
         std::vector<std::string> result;
+
         while (!reservoir.empty()) { result.push_back(reservoir.top().name); reservoir.pop(); }
         return result;
     }
@@ -182,7 +187,6 @@ import heapq
 import math
 import random
 
-
 def weighted_reservoir_sample(stream, k: int) -> list[str]:
     """
     @param stream: events as (item, weight)
@@ -190,6 +194,7 @@ def weighted_reservoir_sample(stream, k: int) -> list[str]:
     @return:       the sampled items
     """
     reservoir = []          # min-heap of (-key, item): keeps the k LARGEST keys
+
     for item, weight in stream:
         key = random.random() ** (1.0 / weight)      # K_i = U^(1/w)
 
@@ -234,6 +239,7 @@ impl Solution {
                 reservoir.push(Event { name, weight, key });             // admit
             }
         }
+
         reservoir.iter().map(|e| e.name).collect()
     }
 }
@@ -276,4 +282,4 @@ $$
 
 - **Unweighted Reservoir Sampling (`probability/ReservoirSampling.kt`):** Algorithm R, which replaces an existing slot with probability $k / \text{count}$ and represents the uniform $w_i = 1$ special case.
 - **Random Pick With Weight ([1.14](../ch01-binary-search/random-pick-with-weight.md)):** Offline weighted sampling using prefix sums and binary search when the entire array of weights is known upfront.
-- **Interview follow-up:** When asked why $K_i = U_i^{1 / w_i}$ yields weight-proportional selection probabilities, evaluating the pairwise comparison between two independent items $i$ and $j$ gives $P(K_i > K_j) = \int_0^1 P(K_j < x) f_i(x)\,dx = \int_0^1 x^{w_j} \cdot w_i x^{w_i - 1}\,dx = w_i / (w_i + w_j)$. Extending this integration across the full stream confirms that retaining the $k$ largest keys implements exact weighted random sampling without replacement. (For numerical stability with very large weights, implementations often work in log-space using $\ln(K_i) = \ln(U_i) / w_i$, which is strictly monotonic and avoids floating-point underflow toward $1.0$.)
+- **Interview follow-up:** When asked why $K_i = U_i^{1 / w_i}$ yields weight-proportional selection probabilities, consider two independent items $i$ and $j$ with weights $w_i$ and $w_j$, where $K_i$ has density $f_i(x) = w_i x^{w_i - 1}$ and $K_j$ has cumulative distribution $P(K_j < x) = x^{w_j}$ over $x \in (0, 1)$. Integrating over all possible values $x$ of $K_i$ gives $P(K_i > K_j) = \int_0^1 P(K_j < x) f_i(x)\,dx = \int_0^1 x^{w_j} \cdot w_i x^{w_i - 1}\,dx = w_i / (w_i + w_j)$. In the algorithm, this pairwise dominance rule implies that whenever item $i$ competes against item $j$ for a reservoir slot, the min-heap retains item $i$ with probability $w_i / (w_i + w_j)$, and extending the integral across all stream elements confirms exact weighted random sampling without replacement. (For numerical stability with very large weights, implementations often work in log-space using $\ln(K_i) = \ln(U_i) / w_i$, which is strictly monotonic and avoids floating-point underflow toward $1.0$.)

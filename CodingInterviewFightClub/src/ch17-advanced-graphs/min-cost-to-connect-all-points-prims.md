@@ -22,18 +22,20 @@ Output: 20    (the MST weight — see [6.6](../ch06-graphs/min-cost-to-connect-a
 
 ## Intuition: Growing a Single Tree via the Cut Property
 
+Start at point `0` (`[0, 0]`) in the example `[[0,0], [2,2], [3,10], [5,2], [7,0]]`. The Manhattan distances from point `0` to the four outside points are `4`, `13`, `7`, and `7`, so the cheapest bridge out of `{0}` connects to point `1` (`[2, 2]`) at cost `4`. Once `{0, 1}` is connected, point `1` is only distance `3` from point `3` (`[5, 2]`), beating the earlier `7` from point `0`; next, point `3` reaches point `4` (`[7, 0]`) at cost `4`, and finally point `1` reaches point `2` (`[3, 10]`) at cost `9`, totaling `4 + 3 + 4 + 9 = 20`. At every step, grabbing the shortest cable connecting the current connected cluster to any outside point grows the minimum spanning tree one vertex at a time.
+
 ### Why the Baseline Fails
 
-Because every pair of points can be connected, the underlying graph is complete with $n(n - 1)/2$ edges. Materializing and sorting all $O(n^2)$ edges upfront for Kruskal's algorithm ([6.6](../ch06-graphs/min-cost-to-connect-all-points.md)) allocates roughly $500{,}000$ edge objects at $n = 1000$ before the first union even executes.
+Because every pair of points among the $n$ input points can be connected, the underlying graph is complete with $n(n - 1)/2$ edges. Materializing and sorting all $O(n^2)$ edges upfront for Kruskal's algorithm ([6.6](../ch06-graphs/min-cost-to-connect-all-points.md)) allocates roughly $500{,}000$ edge objects at $n = 1000$ before the first union even executes.
 
 ### The Structural Invariant
 
-**Prim's algorithm** avoids building a global edge list by growing a single spanning tree $T$ from vertex `0` via the **cut property** ([17.0](pattern-primer.md)): for any partition $(T, V \setminus T)$ of the vertices, the lightest edge crossing the cut belongs to some minimum spanning tree.
+Let $V$ denote the set of all $n$ points and $T \subseteq V$ denote the subset of points already added to the growing spanning tree. **Prim's algorithm** avoids building a global edge list by growing $T$ from vertex `0` via the **cut property** ([17.0](pattern-primer.md)): for any partition $(T, V \setminus T)$ of the vertices, the lightest edge crossing the cut belongs to some minimum spanning tree.
 
 1. Seed a min-heap with `(dest = 0, weight = 0)`.
 2. Extract the minimum-weight entry `(dest, weight)`. If `dest` is already in $T$ (`!notVisited.remove(dest)`), discard the stale entry; otherwise add `weight` to `totalCost` and push on-demand Manhattan distances `(neighbour, dist(dest, neighbour))` for all remaining vertices in `notVisited`.
 
-Lazy deletion via `notVisited.remove(dest)` discards outdated heap entries in $O(1)$ expected time upon extraction (mirroring [7.1](../ch07-heaps/top-k-frequent-elements.md)).
+In code, the min-heap `pq` maintains candidate crossing edges across the cut $(T, V \setminus T)$, and `notVisited.remove(dest)` atomically moves `dest` into $T$ while pruning outdated heap entries in $O(1)$ expected time upon extraction (mirroring [7.1](../ch07-heaps/top-k-frequent-elements.md)).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -111,6 +113,7 @@ public class MinCostToConnectAllPointsPrims {
      */
     public int minCostConnectPoints(int[][] points) {
         Set<Integer> remaining = new HashSet<>();
+
         for (int i = 0; i < points.length; i++) remaining.add(i);
 
         PriorityQueue<Node> pq = new PriorityQueue<>(Comparator.comparingInt(Node::weight));
@@ -122,10 +125,12 @@ public class MinCostToConnectAllPointsPrims {
             if (!remaining.remove(node.dest())) continue;   // stale entry
 
             total += node.weight();                // cheapest crossing edge: take it
+
             for (int other : remaining) {
                 pq.add(new Node(other, dist(points, node.dest(), other)));  // extend frontier
             }
         }
+
         return total;
     }
 
@@ -150,6 +155,7 @@ public:
      */
     int minCostConnectPoints(std::vector<std::vector<int>>& points) {
         std::set<int> remaining;
+
         for (int i = 0; i < (int)points.size(); i++) remaining.insert(i);
 
         auto dist = [&](int a, int b) {
@@ -167,10 +173,12 @@ public:
             if (!remaining.erase(dest)) continue;        // stale entry
 
             total += weight;                             // cheapest crossing edge: take it
+
             for (int other : remaining) {
                 pq.push({dist(dest, other), other});     // extend the frontier
             }
         }
+
         return total;
     }
 };
@@ -199,6 +207,7 @@ def min_cost_connect_points(points: list[list[int]]) -> int:
         for other in remaining:
             d = abs(points[dest][0] - points[other][0]) + abs(points[dest][1] - points[other][1])
             heapq.heappush(pq, (d, other))     # extend the frontier
+
     return total
 ```
 
@@ -227,6 +236,7 @@ impl Solution {
                 pq.push(Reverse((d, other)));    // extend the frontier
             }
         }
+
         total
     }
 }

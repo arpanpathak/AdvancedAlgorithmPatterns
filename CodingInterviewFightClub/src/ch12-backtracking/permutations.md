@@ -22,13 +22,15 @@ Output: [[1,2,3],[1,3,2],[2,1,3],[2,3,1],[3,1,2],[3,2,1]]   (all 6, any order)
 
 ## Intuition: Fixing One Position at a Time via In-Place Swaps
 
-A direct baseline generates all $n^n$ length-$n$ tuples over `nums` and filters out tuples with repeated elements; even at $n = 6$, that baseline inspects $6^6 = 46{,}656$ tuples to retain only $6! = 720$ valid permutations. A second baseline maintains a separate `path` list and a `used: BooleanArray`, scanning all $n$ elements at every depth to locate unused candidates.
+Start with `nums = [1, 2, 3]` and imagine filling index `0` first. Any of the three elements can occupy index `0`: swapping index `0` with `0` keeps `[1 | 2, 3]`, swapping `0` with `1` yields `[2 | 1, 3]`, and swapping `0` with `2` yields `[3 | 2, 1]`. Once `2` is locked into index `0`, only the remaining suffix `[1, 3]` is swapped to fill index `1`, producing `[2, 1, 3]` and `[2, 3, 1]`; reversing the swap restores `[1, 2, 3]` before index `0` tries `3`.
 
-The structural invariant that eliminates auxiliary membership tracking is **in-place prefix/suffix partitioning**. At recursion depth `start`, the input array `nums` is partitioned into two disjoint contiguous regions:
+For an input of length $n$, a direct baseline generates all $n^n$ length-$n$ tuples over `nums` and filters out tuples with repeated elements; even at $n = 6$, that baseline inspects $6^6 = 46{,}656$ tuples to retain only $6! = 720$ valid permutations. A second baseline maintains a separate `path` list and a `used: BooleanArray`, scanning all $n$ elements at every depth to locate unused candidates.
+
+The structural invariant that eliminates auxiliary membership tracking is **in-place prefix/suffix partitioning**. At recursion depth `start` (the index currently being fixed, $0 \le \text{start} < n$), the input array `nums` is partitioned into two disjoint contiguous regions:
 - `nums[0..start - 1]` holds the elements already fixed in the current prefix.
-- `nums[start..n - 1]` holds the exact multiset of elements still available.
+- `nums[start..n - 1]` holds the exact set of elements still available.
 
-Swapping `nums[start]` with each candidate `nums[i]` for `i in start..n - 1` moves `nums[i]` into the fixed prefix, shrinks the available suffix by one, and encodes the used-element set directly in the array indices.
+In the algorithm, the loop iterates candidate index `i` from `start` to `n - 1`, swaps `nums[start]` with `nums[i]` to move `nums[i]` into the fixed prefix, recurses on `start + 1` to shrink the available suffix by one, and swaps them back on return to restore the partition.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -115,6 +117,7 @@ public class Permutations {
     private void backtrack(int start, int[] nums, List<List<Integer>> result) {
         if (start == nums.length - 1) {                    // one element left: complete
             List<Integer> perm = new ArrayList<>();
+
             for (int x : nums) perm.add(x);
             result.add(perm);
             return;
@@ -198,6 +201,7 @@ impl Solution {
                 result.push(nums.clone());
                 return;
             }
+
             for i in start..nums.len() {
                 nums.swap(start, i);                   // swap: choose for position start
                 backtrack(start + 1, nums, result);    // fix the rest
@@ -239,17 +243,23 @@ Every reverse swap restores the array to the exact state expected by its caller,
 
 ## Complexity
 
-**Time.** There are $n!$ permutations, and each leaf copies an array of length $n$:
+Let $n$ denote the number of elements in `nums`.
+
+**Time.** There are $n!$ permutations, and each leaf copies the length-$n$ array into `result`:
 
 $$
 T(n) = O(n \cdot n!)
 $$
+
+Each of the $n!$ leaves reached at `start == nums.lastIndex` pays $O(n)$ time for `nums.copyOf().toList()`, which dominates the $O(1)$ swaps at internal nodes.
 
 **Space.** Accounting for the recursion stack ($O(n)$) and the stored output ($O(n \cdot n!)$):
 
 $$
 S(n) = O(n \cdot n!)
 $$
+
+Because swaps mutate `nums` in place, auxiliary space excluding the output list is strictly the $O(n)$ recursion stack.
 
 ## Variants and Follow-Ups
 

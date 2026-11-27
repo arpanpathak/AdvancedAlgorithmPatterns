@@ -21,7 +21,9 @@ Input:  order = "cba", s = "abcd"   -> Output: "cbad"
 
 ## Intuition: Rank Mapping vs. Frequency Counting
 
-A naive baseline iterates over each character $c$ in `order` and scans the entire string `s` to collect matching occurrences of $c$, followed by another scan to gather characters absent from `order`. That nested traversal performs $\Theta(|order| \cdot |s|)$ character comparisons. Even sorting `s` with a comparison-based sort keyed by a rank table requires $\Theta(|s| \log |s|)$ comparisons, which does not exploit the bounded alphabet size $|\Sigma| = 26$.
+Consider `order = "cba"` and `s = "abcd"`. The string `order` specifies that `'c'` comes before `'b'` and `'b'` comes before `'a'`, while `'d'` has no constraint. Rather than comparing pairs of characters inside `s`, counting how many times each letter appears in `s` (`a: 1, b: 1, c: 1, d: 1`) lets the algorithm walk through `order` (`'c'`, then `'b'`, then `'a'`), emit each letter according to its count to build `"cba"`, and finally append any leftover letter (`'d'`) to produce `"cbad"`.
+
+By contrast, a direct nested baseline iterates over each character $c$ in `order` and scans the entire string `s` to collect matching occurrences of $c$, followed by another scan to gather characters absent from `order`. That nested traversal performs $\Theta(|order| \cdot |s|)$ character comparisons. Even sorting `s` with a comparison-based sort keyed by a rank table requires $\Theta(|s| \log |s|)$ comparisons, which does not exploit the fixed 26-letter alphabet.
 
 Two complementary strategies follow from the problem structure depending on whether comparison sorting or fixed-alphabet counting is preferred.
 
@@ -35,7 +37,7 @@ return s.toCharArray().sortedBy { ch -> orderMap[ch] ?: Int.MAX_VALUE }
     .joinToString("")
 ```
 
-Second, because `s` is drawn from a fixed alphabet $\Sigma = \{\text{'a'}, \dots, \text{'z'}\}$ of size $|\Sigma| = 26$ and `order` contains distinct characters defining a total order on a subset $O \subseteq \Sigma$, the output is completely determined (up to the arbitrary placement of $\Sigma \setminus O$) by the multiset frequency vector $f: \Sigma \to \mathbb{Z}_{\ge 0}$ of `s`. Emitting each character $c \in \text{order}$ exactly $f(c)$ times while resetting $f(c) \leftarrow 0$, followed by emitting all remaining characters with $f(c) > 0$, eliminates comparison sorting altogether and reduces runtime to $O(|s| + |\Sigma|)$ (the same frequency-array discipline used in [Determine If Two Strings Are Close](../ch10-hash-tables/determine-if-two-strings-are-close.md)).
+Second, let $\Sigma = \{\text{'a'}, \dots, \text{'z'}\}$ be the fixed lowercase alphabet of size $|\Sigma| = 26$, let $O \subseteq \Sigma$ be the subset of distinct characters appearing in `order`, and let $f: \Sigma \to \mathbb{Z}_{\ge 0}$ be the frequency table mapping each letter $c \in \Sigma$ to its count in `s`. Because `order` defines a total order on $O$, the output is completely determined (up to the arbitrary placement of unordered letters in $\Sigma \setminus O$) by the counts $f(c)$. Physically, the algorithm tallies `s` into a 26-slot array `count`, walks `order` emitting each character $c$ exactly $f(c)$ times while zeroing its slot (`count[c - 'a'] = 0`, representing $f(c) \leftarrow 0$), and then sweeps `'a'..'z'` to emit all remaining characters with $f(c) > 0$. This eliminates comparison sorting altogether and reduces runtime to $O(|s| + |\Sigma|)$ (the same frequency-array discipline used in [Determine If Two Strings Are Close](../ch10-hash-tables/determine-if-two-strings-are-close.md)).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -63,7 +65,7 @@ The following table traces the linear frequency-counting algorithm on `order = "
 
 ## Approach 1: Rank-Map Comparison Sort
 
-Map every character in `order` to its index and sort the characters of `s` by that rank key in $O(n \log n)$ time. This generalizes cleanly to arbitrary alphabets where a 26-element array is not applicable.
+Let $n = |s|$ be the length of the input string. Map every character in `order` to its index and sort the characters of `s` by that rank key in $O(n \log n)$ time. This generalizes cleanly to arbitrary alphabets where a 26-element array is not applicable.
 
 ## Approach 2: Linear Frequency Counting (Optimal for Fixed Alphabets)
 
@@ -95,18 +97,23 @@ public class CustomSortString {
      */
     public String customSortString(String order, String s) {
         int[] rank = new int[26];
+
         for (int i = 0; i < order.length(); i++) rank[order.charAt(i) - 'a'] = i;
 
         int[] count = new int[26];
+
         for (char c : s.toCharArray()) count[c - 'a']++;
 
         StringBuilder sb = new StringBuilder();
+
         for (char c : order.toCharArray()) {
             while (count[c - 'a']-- > 0) sb.append(c);
         }
+
         for (char c = 'a'; c <= 'z'; c++) {
             while (count[c - 'a']-- > 0) sb.append(c);
         }
+
         return sb.toString();
     }
 }
@@ -125,9 +132,11 @@ public:
      */
     std::string customSortString(std::string order, std::string s) {
         std::array<int, 26> count{};
+
         for (char c : s) count[c - 'a']++;
 
         std::string result;
+
         for (char c : order) while (count[c - 'a']-- > 0) result += c;
         for (char c = 'a'; c <= 'z'; c++) while (count[c - 'a']-- > 0) result += c;
         return result;
@@ -174,13 +183,15 @@ sort "abcd" by rank: c(0), b(1), a(2), d(MAX) -> "cbad" ✓
 
 ## Complexity
 
-**Time.** $O(n \log n)$ for rank-map comparison sorting, or $O(n)$ for fixed-alphabet frequency counting:
+Let $n = |s|$ be the length of `s` over the fixed 26-letter alphabet ($|\Sigma| = 26$).
+
+**Time.** Rank-map comparison sorting compares pairs of characters in `s` in $O(n \log n)$ time, whereas frequency counting tallies `s` and drains the 26 buckets in linear $O(n + |\Sigma|) = O(n)$ time:
 
 $$
 T(n) = O(n \log n) \quad \text{or} \quad O(n)
 $$
 
-**Space.** $O(1)$ for the fixed 26-letter rank map or frequency array (excluding the $O(n)$ output string):
+**Space.** The rank map or 26-slot frequency array uses constant auxiliary space (excluding the $O(n)$ output string):
 
 $$
 S(n) = O(1)

@@ -22,11 +22,11 @@ Input:  s = "axc", t = "ahbgdc"   -> Output: false
 
 ## Intuition: Greedy Two-Pointer Matching
 
-A naive recursive search explores every matching occurrence of `s[i]` in `t`, leading to exponential $O(2^{|t|})$ time in the worst case when repeated characters force backtracking. Casting the problem as Longest Common Subsequence dynamic programming eliminates exponential blowup but still costs $O(|s| \cdot |t|)$ time and space, which reaches $10^{10}$ operations when $|s|, |t| = 10^5$.
+Consider matching `s = "abc"` inside `t = "ahbgdc"`. Scanning `t` from left to right, `'a'` matches immediately at `t[0]`, `'b'` matches at `t[2]`, and `'c'` matches at `t[5]`. Taking the earliest available match for each letter always leaves the longest possible unread suffix of `t` for the remaining letters of `s`; skipping an early match for a later one can only shrink what remains. On `s = "axc"` and `t = "ahbgdc"`, `'a'` matches at `t[0]`, `'x'` never appears in `"hbgdc"`, and the scan finishes with `'x'` still unmatched, returning `false`.
 
-The structural invariant that collapses the search to linear time is a greedy exchange property. Suppose `s` embeds as a subsequence of `t` at strictly increasing indices $j_0 < j_1 < \dots < j_{|s|-1}$. Replacing $j_0$ with the *earliest* occurrence $j_0^*$ of `s[0]` in `t` satisfies $j_0^* \le j_0 < j_1$, so $(j_0^*, j_1, \dots, j_{|s|-1})$ remains a valid embedding. By induction on the prefix length, matching each character `s[i]` to its earliest available position in `t` strictly maximizes the remaining suffix of `t` and never forecloses a valid completion.
+Let $|s|$ be the length of the pattern string `s` and $|t|$ be the length of the target string `t`. An exhaustive recursive search explores every matching occurrence of `s[i]` in `t`, leading to exponential $O(2^{|t|})$ time in the worst case when repeated characters force backtracking. Casting the problem as Longest Common Subsequence dynamic programming eliminates exponential blowup but still costs $O(|s| \cdot |t|)$ time and space, which reaches $10^{10}$ operations when $|s|, |t| = 10^5$.
 
-A single left-to-right scan over `t` therefore suffices by advancing the pattern pointer `i` only when `s[i] == t[j]`:
+The structural invariant that collapses the search to linear time is a greedy exchange property. Suppose `s` embeds as a subsequence of `t` at strictly increasing indices $j_0 < j_1 < \dots < j_{|s|-1}$, where `t[j_k] == s[k]` for each position $k$. Replacing $j_0$ with the *earliest* occurrence $j_0^*$ of `s[0]` in `t` satisfies $j_0^* \le j_0 < j_1$, so $(j_0^*, j_1, \dots, j_{|s|-1})$ remains a valid embedding. By induction on the prefix length, matching each character `s[i]` to its earliest available position in `t` strictly maximizes the remaining suffix of `t` and never forecloses a valid completion. In the algorithm, this means pointer `i` advances to the next target character on the very first `s[i] == t[j]` it encounters, while pointer `j` marches forward across `t` without ever backtracking:
 
 ```kotlin
 var i = 0
@@ -99,9 +99,11 @@ public class IsSubsequence {
      */
     public boolean isSubsequence(String s, String t) {
         int i = 0;
+
         for (int j = 0; j < t.length() && i < s.length(); j++) {
             if (s.charAt(i) == t.charAt(j)) i++;
         }
+
         return i == s.length();
     }
 }
@@ -119,9 +121,11 @@ public:
      */
     bool isSubsequence(std::string s, std::string t) {
         int i = 0;
+
         for (int j = 0; j < (int)t.size() && i < (int)s.size(); j++) {
             if (s[i] == t[j]) i++;
         }
+
         return i == (int)s.size();
     }
 };
@@ -135,6 +139,7 @@ def is_subsequence(s: str, t: str) -> bool:
     @return:  true iff s is a subsequence of t
     """
     i = 0
+
     for ch in t:
         if i < len(s) and s[i] == ch:
             i += 1
@@ -198,13 +203,15 @@ i == 3 == s.length -> true ✓
 
 ## Complexity
 
-**Time.** A single linear pass over `t`:
+Let $|t|$ be the length of the target string `t`.
+
+**Time.** Pointer `j` advances by one on every iteration of the loop and visits each character of `t` at most once:
 
 $$
 T = O(|t|)
 $$
 
-**Space.** Constant auxiliary storage for two indices:
+**Space.** Only the two scalar pointer indices `i` and `j` are maintained:
 
 $$
 S = O(1)

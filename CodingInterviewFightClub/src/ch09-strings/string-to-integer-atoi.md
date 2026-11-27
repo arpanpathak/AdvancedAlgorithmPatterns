@@ -24,7 +24,9 @@ Input:  s = "-91283472332" -> Output: -2147483648 (clamped)
 
 ## Intuition: Four Sequential Phases with an Overflow Pre-Check
 
-A naive baseline either delegates parsing to a regular expression engine (incurring compilation overhead while still requiring manual 32-bit range clamping) or accumulates digits directly via `number = number * 10 + digit` in a 32-bit signed integer and checks bounds afterward. Post-hoc checking fails because overflowing signed 32-bit arithmetic wraps in two's complement (in Kotlin and Java) or invokes undefined behavior (in C++), corrupting `number` before any comparison can detect the out-of-range value.
+Trace a single cursor `i` across the examples `"   -42"`, `"4193 with words"`, and `"-91283472332"`. On `"   -42"`, the cursor passes through three one-way gates: skipping the three leading spaces, recording `sign = -1` at `'-'`, and folding digits into `number` (`0 -> 4 -> 42`) to return `-42`. On `"4193 with words"`, the first non-digit `' '` closes the digit gate immediately, returning `4193`. On `"-91283472332"`, after nine digits `number` holds `912834723`; before multiplying by `10`, the cursor compares `912834723` against `214748364` (`INT_MAX / 10`), detects that the next step would exceed 32 bits, and immediately returns `-2147483648` without overflowing.
+
+A direct baseline either delegates parsing to a regular expression engine (incurring compilation overhead while still requiring manual 32-bit range clamping) or accumulates digits directly via `number = number * 10 + digit` in a 32-bit signed integer and checks bounds afterward. Post-hoc checking fails because overflowing signed 32-bit arithmetic wraps in two's complement (in Kotlin and Java) or invokes undefined behavior (in C++), corrupting `number` before any comparison can detect the out-of-range value.
 
 Instead, the parser proceeds through four strictly ordered finite-state phases: skip leading spaces, read an optional sign, accumulate digits, and clamp on overflow. The overflow guard inspects the non-negative accumulator *before* performing the multiplication:
 
@@ -50,7 +52,7 @@ while (i < s.length && s[i].isDigit()) {           // phase 3: digits
 return sign * number
 ```
 
-**Why use a two-condition overflow pre-check?** Signed 32-bit integers span $[-2^{31}, 2^{31} - 1] = [-2147483648, 2147483647]$. Before evaluating `number * 10 + digit`, testing `number > Int.MAX_VALUE / 10` (`214748364`) or `(number == Int.MAX_VALUE / 10 && digit > 7)` guarantees that the updated magnitude never exceeds `Int.MAX_VALUE`, applying the same overflow-avoidance discipline introduced in [Chapter 1](../ch01-binary-search/pattern-primer.md). Notice that this exact threshold also handles negative clamping without a separate branch: when `sign == -1` and `number == 214748364`, a trailing digit `'8'` represents $-2147483648 = \text{INT\_MIN}$ and triggers the guard to return `Int.MIN_VALUE`, while `'9'` overflows and returns the same clamped `Int.MIN_VALUE`.
+**Why use a two-condition overflow pre-check?** Signed 32-bit integers span $[-2^{31}, 2^{31} - 1] = [-2147483648, 2147483647]$. Let `number` denote the non-negative magnitude accumulated so far and `digit` $\in \{0, \dots, 9\}$ denote the next decimal digit to append. Before evaluating `number * 10 + digit`, testing `number > Int.MAX_VALUE / 10` (`214748364`) or `(number == Int.MAX_VALUE / 10 && digit > 7)` guarantees that the updated magnitude never exceeds `Int.MAX_VALUE`, applying the same overflow-avoidance discipline introduced in [Chapter 1](../ch01-binary-search/pattern-primer.md). In the loop, the first condition catches any accumulator that would exceed `2147483647` after multiplying by `10` regardless of `digit`, while the second condition catches the exact boundary `214748364` whenever `digit > 7`, immediately returning `Int.MAX_VALUE` (if `sign == 1`) or `Int.MIN_VALUE` (if `sign == -1`). Notice that this exact threshold also handles negative clamping without a separate branch: when `sign == -1` and `number == 214748364`, a trailing digit `'8'` represents $-2147483648 = \text{INT\_MIN}$ and triggers the guard to return `Int.MIN_VALUE`, while `'9'` overflows and returns the same clamped `Int.MIN_VALUE`.
 
 **Why terminate at the first non-digit?** The parsing grammar accepts digits only up to the first non-digit character. Trailing text after a valid prefix is ignored, whereas a leading non-digit yields `0`.
 
@@ -142,6 +144,7 @@ public class StringToIntegerAtoi {
             number = number * 10 + digit;
             i++;
         }
+
         return sign * number;
     }
 }
@@ -177,6 +180,7 @@ public:
             number = number * 10 + digit;
             i++;
         }
+
         return sign * number;
     }
 };
@@ -191,6 +195,7 @@ def my_atoi(s: str) -> int:
     INT_MAX, INT_MIN = 2**31 - 1, -(2**31)
 
     i, n = 0, len(s)
+
     while i < n and s[i] == " ":
         i += 1
 
@@ -200,6 +205,7 @@ def my_atoi(s: str) -> int:
         i += 1
 
     number = 0
+
     while i < n and s[i].isdigit():
         digit = int(s[i])
 
@@ -232,6 +238,7 @@ impl Solution {
         }
 
         let mut number = 0i32;
+
         while i < bytes.len() && bytes[i].is_ascii_digit() {
             let digit = (bytes[i] - b'0') as i32;
             if number > i32::MAX / 10 || (number == i32::MAX / 10 && digit > i32::MAX % 10) {
@@ -264,17 +271,23 @@ The accumulator grows safely through the first nine digits (`912834723`). Upon r
 
 ## Complexity
 
+Let $n$ be the length of the input string `s`.
+
 **Time.** The scanner advances index `i` monotonically across the string in one pass:
 
 $$
 T(n) = O(n)
 $$
 
+Each of the three sequential phases (spaces, optional sign, and digits) only increments `i`, so every character is inspected at most once.
+
 **Space.** Only scalar state variables (`sign`, `number`, `i`) are allocated:
 
 $$
 S(n) = O(1)
 $$
+
+No auxiliary buffers or substrings are created during scanning.
 
 ## Variants and Follow-Ups
 

@@ -22,15 +22,19 @@ Input:  nums = [1,5,0,2,-3]          -> Output: 0
 
 ## Intuition: Parity of Negative Factors and Zero Annihilation
 
-A direct baseline multiplies all elements into an integer accumulator and inspects the sign of the final product. That approach fails rapidly due to fixed-width arithmetic overflow: with $n \le 1000$ and element magnitudes up to $100$, the product can reach $100^{1000} = 10^{2000}$, exceeding both 32-bit signed integers ($\approx 2.1 \times 10^9$) and 64-bit signed integers ($\approx 9.2 \times 10^{18}$). Once overflow wraps the two's-complement bit pattern, the sign bit becomes arbitrary and produces wrong answers. Using arbitrary-precision `BigInteger` avoids overflow, but degrades time and memory complexity because intermediate products grow to thousands of digits.
+Consider `nums = [-1, -2, -3, -4, 3, 2, 1]`. Determining the sign of the product requires no multiplication at all: the positive values (`3, 2, 1`) leave any running sign unchanged, while the four negative values (`-1, -2, -3, -4`) cancel in pairs to yield a positive sign (`1`). In the second example, `nums = [1, 5, 0, 2, -3]`, encountering `0` at index `2` immediately forces the entire product to `0`, regardless of what precedes or follows it.
 
-The problem asks for the sign of the product rather than its magnitude. Over the integers, the sign function $\operatorname{sgn}(x) \in \{-1, 0, 1\}$ is a multiplicative homomorphism:
+A direct baseline that multiplies all $n$ elements into an integer accumulator and inspects the final product fails rapidly due to fixed-width arithmetic overflow: with $n \le 1000$ and element magnitudes up to $100$, the product can reach $100^{1000} = 10^{2000}$, exceeding both 32-bit signed integers ($\approx 2.1 \times 10^9$) and 64-bit signed integers ($\approx 9.2 \times 10^{18}$). Once overflow wraps the two's-complement bit pattern, the sign bit becomes arbitrary and produces wrong answers. Using arbitrary-precision `BigInteger` avoids overflow, but degrades time and memory complexity because intermediate products grow to thousands of digits.
+
+Because the task asks for the sign of the product rather than its magnitude, let $x_i$ denote element `nums[i]` at index $i$ ($0 \le i < n$) and let $\operatorname{sgn}(x) \in \{-1, 0, 1\}$ denote the sign of an integer $x$. Over the integers, the sign function is a multiplicative homomorphism:
 
 $$
 \operatorname{sgn}\!\left(\prod_{i=0}^{n-1} x_i\right) = \prod_{i=0}^{n-1} \operatorname{sgn}(x_i)
 $$
 
-This identity reduces the entire computation to two algebraic rules. First, `0` is an absorbing element: if any factor equals `0`, the entire product is `0`, allowing immediate termination. Second, positive factors contribute the multiplicative identity $+1$ and leave the sign unchanged, whereas each negative factor multiplies the sign by $-1$. Therefore, when no element is zero, the sign of the product is `+1` if the count of negative elements is even, and `-1` if that count is odd:
+In the single-pass scan, this factorization replaces multiplication with two constant-time checks per element: returning `0` immediately upon encountering `0`, and incrementing `negativeCount` upon encountering a negative value while ignoring positive values.
+
+Algebraically, `0` is an absorbing element (any factor equal to `0` forces the product to `0`), positive factors contribute the multiplicative identity $+1$, and each negative factor multiplies the sign by $-1$. Therefore, when no element is zero, the sign of the product is `+1` if the count of negative elements is even, and `-1` if that count is odd:
 
 ```kotlin
 var negativeCount = 0
@@ -109,6 +113,7 @@ public class SignOfTheProductOfAnArray {
             if (num == 0) return 0;
             if (num < 0) negatives++;
         }
+
         return negatives % 2 == 0 ? 1 : -1;
     }
 }
@@ -130,6 +135,7 @@ public:
             if (num == 0) return 0;
             if (num < 0) negatives++;
         }
+
         return negatives % 2 == 0 ? 1 : -1;
     }
 };

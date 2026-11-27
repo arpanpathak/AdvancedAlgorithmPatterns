@@ -22,7 +22,9 @@ Input:  n = 3, ranges = [0,0,0,0]       -> Output: -1
 
 ## Intuition: Interval Covering via the Jump-Game Frontier
 
-Each tap $i$ induces a clamped coverage interval $[\ell_i, r_i]$, where $\ell_i = \max(0, i - \text{ranges}[i])$ and $r_i = \min(n, i + \text{ranges}[i])$. Because every interval beginning at the same left endpoint $\ell$ is completely dominated by the interval with the largest right endpoint, the entire collection of taps collapses into a single reach table `maxReach`, where `maxReach[l]` stores the maximum right endpoint $r$ achievable by any tap whose left boundary is $\ell$.
+Consider the first example, `n = 5` and `ranges = [3, 4, 1, 1, 0, 0]`. Tap `0` (with range `3`) waters `[-3, 3]`, which clamps to `[0, 3]` inside the garden `[0, 5]`. Tap `1` (with range `4`) waters `[-3, 5]`, which clamps to `[0, 5]`. Both taps begin watering at coordinate `0`, so tap `1` completely dominates tap `0` and covers the entire garden `[0, 5]` on its own, yielding `1` tap. In contrast, for the second example `n = 3` and `ranges = [0, 0, 0, 0]`, every tap `i` covers only its single point `[i, i]`, leaving the open unit interval `(0, 1)` dry and forcing `-1`.
+
+Formally, for a garden spanning $[0, n]$ with tap index $i \in \{0, 1, \dots, n\}$, each tap $i$ induces a clamped coverage interval $[\ell_i, r_i]$, where $\ell_i = \max(0, i - \text{ranges}[i])$ is its leftmost covered garden coordinate and $r_i = \min(n, i + \text{ranges}[i])$ is its rightmost covered garden coordinate. Because every interval beginning at the same left endpoint $\ell \in \{0, 1, \dots, n\}$ is completely dominated by the interval with the largest right endpoint, the entire collection of taps collapses into a single reach table `maxReach`, where `maxReach[l]` stores the maximum right endpoint $r$ achievable by any tap whose clamped left boundary is $\ell$.
 
 Once transformed into `maxReach`, selecting the minimum number of intervals covering $[0, n]$ reduces directly to the breadth-first frontier sweep of [Jump Game II](../ch11-greedy/jump-game-ii.md):
 
@@ -50,13 +52,13 @@ for (i in 0 until n) {
 return -1
 ```
 
-**Optimality via Exchange Argument.** Let `currEnd` denote the rightmost coordinate reachable using the currently committed `taps` intervals, and let `farthest` track $\max_{0 \le k \le i} \text{maxReach}[k]$ as the sweep advances to `currEnd`. Whenever the scan reaches the frontier boundary $i = \text{currEnd}$, at least one additional tap starting at or before `currEnd` must be chosen to extend coverage beyond `currEnd`. By a standard greedy exchange argument, selecting the tap that attains `farthest` dominates every alternative choice: any optimal solution that selects a tap reaching some $r < \text{farthest}$ can substitute the tap reaching `farthest` without reducing covered coordinates or increasing the tap count. If `farthest <= i` at the boundary, no tap bridges past coordinate $i$, which certifies an unbridgeable dry gap and yields $-1$.
+**Optimality via Exchange Argument.** During the left-to-right scan over coordinates $i \in \{0, 1, \dots, n - 1\}$, let `currEnd` denote the rightmost coordinate reachable using the currently committed `taps` intervals, and let `farthest` track $\max_{0 \le k \le i} \text{maxReach}[k]$ across all candidate starting coordinates $k$ up to $i$ as the sweep advances to `currEnd`. Whenever the scan reaches the frontier boundary $i = \text{currEnd}$, at least one additional tap starting at or before `currEnd` must be chosen to extend coverage beyond `currEnd`. By a standard greedy exchange argument, selecting the tap that attains `farthest` dominates every alternative choice: any optimal solution that selects a tap reaching some smaller right endpoint $r < \text{farthest}$ can substitute the tap reaching `farthest` without reducing covered coordinates or increasing the tap count. If `farthest <= i` at the boundary, no tap bridges past coordinate $i$, which certifies an unbridgeable dry gap and yields $-1$.
 
-**Dominance Compression into `maxReach`.** Sorting intervals by left endpoint would require $O(n \log n)$ time. Because all left endpoints lie in the bounded integer domain $\{0, 1, \dots, n\}$, bucket-collapsing intervals by $\ell_i$ and retaining only $\max r_i$ preserves optimality while reducing preprocessing to $O(n)$.
+**Dominance Compression into `maxReach`.** Sorting intervals by left endpoint would require $O(n \log n)$ time. Because all clamped left endpoints $\ell_i$ lie in the bounded integer domain $\{0, 1, \dots, n\}$, bucket-collapsing intervals by $\ell_i$ and retaining only the largest right endpoint $\max r_i$ preserves optimality while reducing preprocessing to $O(n)$.
 
 ## Approach 1: Dynamic Programming over Coordinates ($O(n^2)$)
 
-A dynamic programming formulation defines $\text{dp}[x]$ as the minimum number of taps required to water the prefix $[0, x]$, initialized with $\text{dp}[0] = 0$ and $\text{dp}[x] = \infty$ for $x > 0$. For each tap with clamped interval $[\ell_i, r_i]$, every coordinate $x \in [\ell_i + 1, r_i]$ can be updated via $\text{dp}[x] = \min(\text{dp}[x], \text{dp}[\ell_i] + 1)$. Although straightforward, updating all coordinates inside each tap's span incurs $O(n \cdot R)$ time, where $R = \max_i \text{ranges}[i]$, or $O(n^2)$ in the general unbounded-range setting.
+A dynamic programming formulation defines $\text{dp}[x]$ (for coordinate $0 \le x \le n$) as the minimum number of taps required to water the prefix $[0, x]$, initialized with $\text{dp}[0] = 0$ and $\text{dp}[x] = \infty$ for $x > 0$. For each tap $i$ with clamped interval $[\ell_i, r_i]$, every coordinate $x \in [\ell_i + 1, r_i]$ can be updated via $\text{dp}[x] = \min(\text{dp}[x], \text{dp}[\ell_i] + 1)$, which tests whether opening tap $i$ on top of an optimal cover of $[0, \ell_i]$ improves the tap count for $[0, x]$. Although straightforward, updating all coordinates inside each tap's span incurs $O(n \cdot R)$ time, where $R = \max_i \text{ranges}[i]$ denotes the maximum tap range, or $O(n^2)$ in the general unbounded-range setting.
 
 ## Approach 2: Frontier Greedy Sweep (Optimal)
 
@@ -112,6 +114,7 @@ public class MinimumNumberOfTapsToWaterGarden {
         }
 
         int taps = 0, currEnd = 0, farthest = 0;
+
         for (int i = 0; i < n; i++) {
             farthest = Math.max(farthest, maxReach[i]);
 
@@ -122,6 +125,7 @@ public class MinimumNumberOfTapsToWaterGarden {
                 if (currEnd <= i) return -1;
             }
         }
+
         return -1;
     }
 }
@@ -148,6 +152,7 @@ public:
         }
 
         int taps = 0, currEnd = 0, farthest = 0;
+
         for (int i = 0; i < n; i++) {
             farthest = std::max(farthest, maxReach[i]);
 
@@ -158,6 +163,7 @@ public:
                 if (currEnd <= i) return -1;
             }
         }
+
         return -1;
     }
 };
@@ -171,12 +177,14 @@ def min_taps(n: int, ranges: list[int]) -> int:
     @return:       min taps, or -1
     """
     max_reach = [0] * (n + 1)
+
     for i, r in enumerate(ranges):
         left = max(0, i - r)
         right = min(n, i + r)
         max_reach[left] = max(max_reach[left], right)
 
     taps = curr_end = farthest = 0
+
     for i in range(n):
         farthest = max(farthest, max_reach[i])
 
@@ -187,6 +195,7 @@ def min_taps(n: int, ranges: list[int]) -> int:
                 return taps
             if curr_end <= i:
                 return -1
+
     return -1
 ```
 
@@ -206,6 +215,7 @@ impl Solution {
         }
 
         let (mut taps, mut curr_end, mut farthest) = (0, 0, 0);
+
         for i in 0..n {
             farthest = farthest.max(max_reach[i]);
 
@@ -244,17 +254,23 @@ A single tap (tap 1, with range 4) covers the entire interval $[0, 5]$, and the 
 
 ## Complexity
 
+Let $n$ denote the length of the garden $[0, n]$ (with $n + 1$ taps).
+
 **Time.** Constructing `maxReach` requires one linear pass over the $n + 1$ taps, and the frontier sweep requires at most $n$ iterations:
 
 $$
 T(n) = O(n)
 $$
 
+Each tap updates one bucket of `maxReach` in $O(1)$ time, and each coordinate $i$ in the sweep performs constant-time updates to `farthest`, `currEnd`, and `taps`.
+
 **Space.** Storing the `maxReach` array of length $n + 1$ requires linear auxiliary memory:
 
 $$
 S(n) = O(n)
 $$
+
+The algorithm allocates only the single integer array `maxReach` of size $n + 1$ plus three scalar loop variables.
 
 ## Variants and Follow-Ups
 

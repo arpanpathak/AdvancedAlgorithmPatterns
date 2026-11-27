@@ -22,9 +22,11 @@ Output: 3   ("a", "acd", "ace" — "bb" needs two b's)
 
 ## Intuition: Bucket-Indexed State Machine
 
-Running the single-word two-pointer check ([9.17](is-subsequence.md)) independently for each query word scans the entire string `s` once per word, costing $O(|\text{words}| \cdot |s|)$ time. When $|s| = 5 \times 10^4$ and $|\text{words}| = 5000$, this baseline executes up to $2.5 \times 10^8$ character comparisons because it repeatedly inspects characters of `s` that are irrelevant to most words.
+Picture 26 waiting rooms labeled `'a'` through `'z'`. For `s = "abcde"` and `words = ["a", "bb", "acd", "ace"]`, `"a"`, `"acd"`, and `"ace"` start in room `'a'` (each needing `'a'` next), while `"bb"` starts in room `'b'`. When the scan reads `'a'` from `s`, only room `'a'` opens: `"a"` finishes and increments the match count, while `"acd"` and `"ace"` advance to their next letter and move into room `'c'`. Next, reading `'b'` advances `"bb"` past its first `'b'` and places it back in room `'b'` to wait for a second `'b'` that never arrives.
 
-Inverting the outer loop eliminates every redundant scan of `s`. Instead of matching one word at a time against `s`, the algorithm advances all words in lockstep during a **single pass** over `s`. Because each word `w` has a unique next unmatched character `w[charIndex]`, all active words can be partitioned into 26 FIFO queues (`waiting[0..25]`) indexed by that next required character. When the scan reads character `c` from `s`, only the states currently residing in `waiting[c - 'a']` can make progress; every other bucket is untouched in $O(1)$ time.
+Let $|s|$ be the length of `s`, $|\text{words}|$ be the number of candidate words, and $\sum |w|$ be the total number of characters across all words in `words`. Running the single-word two-pointer check ([9.17](is-subsequence.md)) independently for each query word scans the entire string `s` once per word, costing $O(|\text{words}| \cdot |s|)$ time. When $|s| = 5 \times 10^4$ and $|\text{words}| = 5000$, this baseline executes up to $2.5 \times 10^8$ character comparisons because it repeatedly inspects characters of `s` that are irrelevant to most words.
+
+Inverting the outer loop eliminates every redundant scan of `s`. Instead of matching one word at a time against `s`, the algorithm advances all words in lockstep during a **single pass** over `s`. Because each active word `w` has a unique next unmatched character `w[charIndex]`, all active `(wordIndex, charIndex)` states are partitioned into 26 FIFO queues (`waiting[0..25]`) indexed by that next required character. When the scan reads character `c` from `s`, only the states currently residing in `waiting[c - 'a']` are dequeued and advanced by one character (either incrementing `count` upon completion or re-enqueuing into `waiting[nextChar - 'a']`), leaving the other 25 buckets untouched in $O(1)$ time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -126,6 +128,7 @@ public class NumberOfMatchingSubsequences {
     public int numMatchingSubseq(String s, String[] words) {
         @SuppressWarnings("unchecked")
         Deque<State>[] waiting = new ArrayDeque[26];
+
         for (int i = 0; i < 26; i++) waiting[i] = new ArrayDeque<>();
 
         for (int i = 0; i < words.length; i++) {     // bucket by first character
@@ -133,9 +136,11 @@ public class NumberOfMatchingSubsequences {
         }
 
         int count = 0;
+
         for (char c : s.toCharArray()) {
             Deque<State> bucket = waiting[c - 'a'];
             int size = bucket.size();                // snapshot: only words waiting BEFORE this char
+
             for (int k = 0; k < size; k++) {
                 State st = bucket.poll();
                 int nextIdx = st.charIndex() + 1;
@@ -147,6 +152,7 @@ public class NumberOfMatchingSubsequences {
                 }
             }
         }
+
         return count;
     }
 }
@@ -174,9 +180,11 @@ public:
         }
 
         int count = 0;
+
         for (char c : s) {
             auto& bucket = waiting[c - 'a'];
             int size = bucket.size();                   // snapshot
+
             for (int k = 0; k < size; k++) {
                 State st = bucket.front(); bucket.pop();
                 int nextIdx = st.charIndex + 1;
@@ -188,6 +196,7 @@ public:
                 }
             }
         }
+
         return count;
     }
 };
@@ -209,15 +218,18 @@ def num_matching_subseq(s: str, words: list[str]) -> int:
             waiting[w[0]].append((wi, 0))
 
     count = 0
+
     for c in s:
         bucket = waiting[c]                    # words waiting for this char
         waiting[c] = []
+
         for wi, ci in bucket:
             next_idx = ci + 1
             if next_idx == len(words[wi]):
                 count += 1                     # word fully matched
             else:
                 waiting[words[wi][next_idx]].append((wi, next_idx))
+
     return count
 ```
 
@@ -238,8 +250,10 @@ impl Solution {
         }
 
         let mut count = 0;
+
         for &c in s.as_bytes() {
             let bucket = std::mem::take(&mut waiting[(c - b'a') as usize]);
+
             for (wi, ci) in bucket {
                 let next_idx = ci + 1;
                 if let Some(&next) = words[wi].as_bytes().get(next_idx) {
@@ -249,6 +263,7 @@ impl Solution {
                 }
             }
         }
+
         count
     }
 }
@@ -277,13 +292,15 @@ Each `(wordIndex, charIndex)` state advances once per matched character: `"acd"`
 
 ## Complexity
 
-**Time.** Single pass over `s` plus one transition per matched character across all words:
+Let $n = |s|$ be the length of `s`, and let $w = \sum_{u \in \text{words}} |u|$ be the total number of characters across all words in `words`.
+
+**Time.** One linear pass over the $n$ characters of `s` plus at most one enqueue-dequeue transition per character across all words:
 
 $$
 T(n, w) = O(n + \text{total word length})
 $$
 
-**Space.** The 26 queues store at most one state per word:
+**Space.** Across all 26 queues, each word occupies at most one `(wordIndex, charIndex)` state at any moment:
 
 $$
 S = O(|\text{words}|)

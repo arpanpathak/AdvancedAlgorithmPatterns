@@ -22,15 +22,17 @@ Output: [[1],[1,1],[1,2,1],[1,3,3,1],[1,4,6,4,1]]
 
 ## Intuition: Pre-Filling Edges and Computing Interior Entries
 
-Each entry at row $i$ and column $j$ (with $0$-based indexing, $0 \le j \le i$) equals the binomial coefficient $\binom{i}{j}$. A baseline approach that evaluates each entry independently from the factorial formula $\frac{i!}{j!(i - j)!}$ performs $O(i)$ multiplications per entry (leading to $O(n^3)$ total work) and overflows 64-bit integers as early as $i = 21$, well below the constraint $\text{numRows} \le 30$.
+Consider `numRows = 5`. Picture building the triangle one row at a time from top to bottom, starting with `[1]` at row `0` and `[1, 1]` at row `1`. Every row starts and ends with `1`, so pre-filling row `2` as `[1, 1, 1]` leaves only the single interior slot to compute from the two entries directly above it (`1 + 1 = 2`), giving `[1, 2, 1]`. Applying the same two-parent sum produces row `3` (`[1, 3, 3, 1]`) via `1 + 2 = 3` and `2 + 1 = 3`, and row `4` (`[1, 4, 6, 4, 1]`) via `1 + 3 = 4`, `3 + 3 = 6`, and `3 + 1 = 4`.
 
-Pascal's identity eliminates both redundant work and factorial overflow by expressing each interior entry as the sum of the two entries directly above it in row $i - 1$:
+Formally, let $n = \text{numRows}$ be the number of rows. Each entry at $0$-based row $i$ and column $j$ ($0 \le j \le i$) equals the binomial coefficient $\binom{i}{j}$. A baseline approach that evaluates each entry independently from the factorial formula $\frac{i!}{j!(i - j)!}$ performs $O(i)$ multiplications per entry (leading to $O(n^3)$ total work) and overflows 64-bit integers as early as $i = 21$, well below the constraint $\text{numRows} \le 30$.
+
+Pascal's identity eliminates both redundant work and factorial overflow by expressing each interior entry at row $i$ and column $j$ as the sum of the two entries directly above it in row $i - 1$:
 
 $$
 \binom{i}{j} = \binom{i - 1}{j - 1} + \binom{i - 1}{j}, \qquad 1 \le j \le i - 1,
 $$
 
-with boundary values $\binom{i}{0} = \binom{i}{i} = 1$ for every row $i \ge 0$. Because every row $i$ contains $i + 1$ entries whose first and last elements are `1`, pre-filling each row with `1` establishes both boundaries upfront. Rows `0` (`[1]`) and `1` (`[1, 1]`) have no interior indices at all and are already complete upon initialization. Starting at `i = 2`, the inner loop iterates strictly over the interior indices `1 until i`, where both `j - 1 >= 0` and `j <= i - 1` are guaranteed to be valid indices in `result[i - 1]`.
+In the algorithm, this recurrence fills each interior cell `result[i][j]` by reading the two adjacent cells `result[i - 1][j - 1]` and `result[i - 1][j]` from the already-completed previous row in $O(1)$ time. Its boundary values are $\binom{i}{0} = \binom{i}{i} = 1$ for every row $i \ge 0$. Because every row $i$ contains $i + 1$ entries whose first and last elements are `1`, pre-filling each row with `1` establishes both boundaries upfront. Rows `0` (`[1]`) and `1` (`[1, 1]`) have no interior indices at all and are already complete upon initialization. Starting at `i = 2`, the inner loop iterates strictly over the interior indices `1 until i`, where both `j - 1 >= 0` and `j <= i - 1` are guaranteed to be valid indices in `result[i - 1]`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -117,6 +119,7 @@ public class PascalsTriangle {
             }
             result.add(row);
         }
+
         return result;
     }
 }
@@ -142,6 +145,7 @@ public:
             }
             result.push_back(row);
         }
+
         return result;
     }
 };
@@ -172,11 +176,13 @@ impl Solution {
 
         for i in 0..n {
             let mut row = vec![1; i + 1];
+
             for j in 1..i {
                 row[j] = result[i - 1][j - 1] + result[i - 1][j];
             }
             result.push(row);
         }
+
         result
     }
 }
@@ -200,17 +206,21 @@ Pre-filling handles all boundary entries, leaving only six interior entries to b
 
 ## Complexity
 
-**Time.** The triangle contains $\frac{n(n + 1)}{2}$ entries, each computed in $O(1)$ time:
+**Time.** Letting $n = \text{numRows}$ be the number of rows, the triangle contains $\frac{n(n + 1)}{2}$ entries, each computed in $O(1)$ time:
 
 $$
 T(n) = O(n^2)
 $$
+
+Each interior cell performs one addition of two previously stored values from the row directly above it.
 
 **Space.** Storing the full triangle requires quadratic space:
 
 $$
 S(n) = O(n^2)
 $$
+
+Row $i$ allocates $i + 1$ integers, summing to $\frac{n(n + 1)}{2}$ stored entries across all $n$ rows.
 
 ## Variants and Follow-Ups
 

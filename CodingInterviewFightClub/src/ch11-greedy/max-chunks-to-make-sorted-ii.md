@@ -22,13 +22,15 @@ Input:  arr = [5,4,3,2,1]   -> Output: 1
 
 ## Intuition: Prefix Maximum and Suffix Minimum Cut Condition
 
-Testing every subset of partition boundaries requires $O(2^n \cdot n \log n)$ time. An $O(n \log n)$ baseline sorts a copy of `arr` and scans left to right, counting prefixes whose multiset (or running sum) matches the sorted prefix; however, sorting is unnecessary because chunk boundaries are characterized directly by local prefix and suffix extremes.
+Consider `arr = [2, 1, 3, 4, 4]` and test where a vertical divider can separate independently sorted chunks. Placing a divider between `2` and `1` (splitting `[2]` from `[1, 3, 4, 4]`) fails because `2` on the left is larger than `1` on the right; sorting each side separately can never move `1` in front of `2`. Placing a divider after `1` (splitting `[2, 1]` from `[3, 4, 4]`) succeeds because the largest element on the left (`2`) is at most the smallest element on the right (`3`). The same check succeeds after `3` (`3 <= 4`) and after the first `4` (`4 <= 4`), producing four chunks: `[2, 1]`, `[3]`, `[4]`, and `[4]`.
 
-Sorting each chunk independently produces the globally sorted array if and only if no element must move across a partition boundary. A cut placed between index `i` and index `i + 1` is valid if and only if every element in the prefix `arr[0..i]` is less than or equal to every element in the suffix `arr[i + 1..n - 1]`. Equivalently, the prefix maximum must not exceed the suffix minimum:
+For an array of length $n$, testing every subset of partition boundaries requires $O(2^n \cdot n \log n)$ time. An $O(n \log n)$ baseline sorts a copy of `arr` and scans left to right, counting prefixes whose multiset (or running sum) matches the sorted prefix; however, sorting is unnecessary because chunk boundaries are characterized directly by local prefix and suffix extremes.
+
+Sorting each chunk independently produces the globally sorted array if and only if no element must cross a partition boundary. A cut placed between index `i` ($0 \le i < n - 1$) and index `i + 1` is valid if and only if every element at index $p$ in the prefix `arr[0..i]` is less than or equal to every element at index $q$ in the suffix `arr[i + 1..n - 1]`. Equivalently, the prefix maximum must not exceed the suffix minimum:
 
 $$\max_{0 \le p \le i} \text{arr}[p] \le \min_{i + 1 \le q < n} \text{arr}[q]$$
 
-Valid cuts are mutually compatible: introducing one valid boundary never invalidates any other valid boundary because each condition compares the *entire* prefix against the *entire* suffix. Consequently, placing a cut at every index `i` satisfying `leftMax[i] <= rightMin[i + 1]` simultaneously yields the maximum possible number of chunks ($1$ plus the number of valid cuts).
+In the algorithm, `leftMax[i]` stores the left-hand side (the running maximum of `arr[0..i]`) and `rightMin[i + 1]` stores the right-hand side (the running minimum of `arr[i + 1..n - 1]`), so every index `i` satisfying `leftMax[i] <= rightMin[i + 1]` records one valid cut and increments `chunks` by `1`. Valid cuts are mutually compatible: introducing one valid boundary never invalidates any other valid boundary because each condition compares the *entire* prefix against the *entire* suffix. Placing a cut at every qualifying index `i` simultaneously yields the maximum possible number of chunks ($1$ plus the number of valid cuts).
 
 Tracing `arr = [2, 1, 3, 4, 4]`:
 
@@ -120,15 +122,19 @@ public class MaxChunksToMakeSortedII {
         int[] rightMin = new int[n];
 
         leftMax[0] = arr[0];
+
         for (int i = 1; i < n; i++) leftMax[i] = Math.max(leftMax[i - 1], arr[i]);
 
         rightMin[n - 1] = arr[n - 1];
+
         for (int i = n - 2; i >= 0; i--) rightMin[i] = Math.min(rightMin[i + 1], arr[i]);
 
         int chunks = 1;
+
         for (int i = 0; i < n - 1; i++) {
             if (leftMax[i] <= rightMin[i + 1]) chunks++;
         }
+
         return chunks;
     }
 }
@@ -149,15 +155,19 @@ public:
         std::vector<int> leftMax(n), rightMin(n);
 
         leftMax[0] = arr[0];
+
         for (int i = 1; i < n; i++) leftMax[i] = std::max(leftMax[i - 1], arr[i]);
 
         rightMin[n - 1] = arr[n - 1];
+
         for (int i = n - 2; i >= 0; i--) rightMin[i] = std::min(rightMin[i + 1], arr[i]);
 
         int chunks = 1;
+
         for (int i = 0; i < n - 1; i++) {
             if (leftMax[i] <= rightMin[i + 1]) chunks++;
         }
+
         return chunks;
     }
 };
@@ -173,15 +183,18 @@ def max_chunks_to_sorted(arr: list[int]) -> int:
 
     left_max = [0] * n
     left_max[0] = arr[0]
+
     for i in range(1, n):
         left_max[i] = max(left_max[i - 1], arr[i])
 
     right_min = [0] * n
     right_min[-1] = arr[-1]
+
     for i in range(n - 2, -1, -1):
         right_min[i] = min(right_min[i + 1], arr[i])
 
     chunks = 1
+
     for i in range(n - 1):
         if left_max[i] <= right_min[i + 1]:
             chunks += 1
@@ -204,6 +217,7 @@ impl Solution {
         for i in 1..n {
             left_max[i] = left_max[i - 1].max(arr[i]);
         }
+
         for i in (0..n - 1).rev() {
             right_min[i] = right_min[i + 1].min(arr[i]);
         }
@@ -226,7 +240,9 @@ chunks = 1 + 3 = 4 ✓  ([2,1],[3],[4],[4])
 
 ## Complexity
 
-**Time.** Three linear passes over the array:
+Let $n$ denote the length of `arr`.
+
+**Time.** Three linear passes over the array (building `leftMax`, building `rightMin`, and counting valid cuts):
 
 $$
 T(n) = O(n)

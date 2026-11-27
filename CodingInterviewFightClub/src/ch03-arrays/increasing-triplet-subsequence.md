@@ -23,9 +23,11 @@ Input:  nums = [2,1,5,0,4,6] -> Output: true   (1 < 4 < 6)
 
 ## Intuition: Tracking Two Running Minima
 
-Enumerating all index triples `(i, j, k)` requires $O(n^3)$ time. Precomputing a prefix-minimum array and a suffix-maximum array reduces the time complexity to $O(n)$ by testing whether `prefixMin[j] < nums[j] < suffixMax[j]` at each interior index `j`, but it allocates $O(n)$ auxiliary memory. Similarly, applying general patience sorting for Longest Increasing Subsequence ([2.19](../ch02-dynamic-programming/longest-increasing-subsequence.md)) solves the problem in $O(n \log n)$ time and $O(n)$ space. Because the target subsequence length is fixed at `3`, the full dynamic table collapses to two scalar thresholds.
+Picture scanning `nums = [2, 1, 5, 0, 4, 6]` from left to right while maintaining just two thresholds: the smallest single value seen so far (`smallest`) and the smallest second value of any strictly increasing pair seen so far (`secondSmallest`). Reading `2`, then `1`, lowers `smallest` to `1`. Reading `5` exceeds `1` and forms the first valid pair `(1, 5)`, setting `secondSmallest` to `5`. Reading `0` lowers `smallest` to `0` while keeping `secondSmallest` at `5`, because `5` still witnesses the earlier pair `(1, 5)`. Reading `4` exceeds `0` and tightens `secondSmallest` to `4`. Finally, reading `6` exceeds `secondSmallest = 4`, immediately confirming a strictly increasing triplet (`0 < 4 < 6`).
 
-To determine whether an element `nums[k]` completes a strictly increasing triplet, the algorithm only needs to know whether a strictly increasing pair `(nums[i], nums[j])` with `i < j < k` and `nums[j] < nums[k]` exists in the prefix `nums[0..k - 1]`. Among all valid length-2 increasing subsequences seen so far, only the one with the minimum second element `secondSmallest` must be retained, because any value exceeding a larger second element also exceeds `secondSmallest`. By the same dominance argument, minimizing future values of `secondSmallest` requires tracking only the minimum single element `smallest` seen so far.
+To see why two scalar thresholds suffice for an array of length $n$, consider any candidate third element `nums[k]` at index `k`. Completing a strictly increasing triplet requires only that some strictly increasing pair `(nums[i], nums[j])` with indices `i < j < k` and `nums[j] < nums[k]` already exists in the prefix `nums[0..k - 1]`. Among all valid length-2 increasing subsequences seen so far, retaining only the one with the minimum second element `secondSmallest` is sufficient because any later value exceeding a larger second element also exceeds `secondSmallest`. By the same dominance argument, minimizing future values of `secondSmallest` requires tracking only the minimum single element `smallest` seen so far.
+
+This dominance reduction eliminates the overhead of more general baselines. Enumerating all index triples `(i, j, k)` requires $O(n^3)$ time. Precomputing a prefix-minimum array and a suffix-maximum array reduces the time complexity to $O(n)$ by testing whether `prefixMin[j] < nums[j] < suffixMax[j]` at each interior index `j`, but it allocates $O(n)$ auxiliary memory. Similarly, applying general patience sorting for Longest Increasing Subsequence ([2.19](../ch02-dynamic-programming/longest-increasing-subsequence.md)) solves the problem in $O(n \log n)$ time and $O(n)$ space. Because the target subsequence length is fixed at `3`, the full dynamic table collapses to two scalar thresholds in $O(n)$ time and $O(1)$ space.
 
 ```kotlin
 var (smallest, secondSmallest) = Pair(Int.MAX_VALUE, Int.MAX_VALUE)
@@ -110,6 +112,7 @@ public class IncreasingTripletSubsequence {
             else if (num <= second) second = num;
             else return true;
         }
+
         return false;
     }
 }
@@ -133,6 +136,7 @@ public:
             else if (num <= second) second = num;
             else return true;
         }
+
         return false;
     }
 };
@@ -153,6 +157,7 @@ def increasing_triplet(nums: list[int]) -> bool:
             second = num
         else:
             return True
+
     return False
 ```
 
@@ -172,6 +177,7 @@ impl Solution {
                 return true;
             }
         }
+
         false
     }
 }
@@ -195,17 +201,21 @@ Updating `smallest` to `0` does not invalidate `second`. The invariant guarantee
 
 ## Complexity
 
-**Time.** Single linear pass over the array:
+**Time.** For an input array of length $n$, the loop performs a single linear pass with at most two comparisons per element:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two scalar variables:
+Each array element is inspected once and either lowers `smallest`, lowers `secondSmallest`, or terminates the scan early by returning `true`.
+
+**Space.** The algorithm stores two scalar thresholds (`smallest` and `secondSmallest`):
 
 $$
 S(n) = O(1)
 $$
+
+No auxiliary arrays or dynamic tables are allocated regardless of $n$.
 
 ## Variants and Follow-Ups
 

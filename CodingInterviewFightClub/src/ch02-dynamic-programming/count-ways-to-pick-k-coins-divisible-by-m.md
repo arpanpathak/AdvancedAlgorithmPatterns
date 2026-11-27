@@ -13,7 +13,7 @@ Given $n$ distinct coins labeled `0` through `n - 1`, count the number of subset
 
 ```
 Input:  n = 4, k = 2, m = 3   -> Output: 2   ({0,3} and {1,2} both sum to a multiple of 3)
-Input:  n = 5, k = 3, m = 3   -> Output: 2
+Input:  n = 5, k = 3, m = 3   -> Output: 4   ({0,1,2}, {0,2,4}, {1,2,3}, and {2,3,4})
 ```
 
 <figure>
@@ -22,19 +22,21 @@ Input:  n = 5, k = 3, m = 3   -> Output: 2
 
 ## Intuition: Three-Dimensional State with Modular Residue Carry
 
+Consider the first example with `n = 4` coins labeled `{0, 1, 2, 3}`, target count `k = 2`, and divisor `m = 3`. Scanning the coins from `0` to `3`, each coin is either skipped or picked, and divisibility by `3` depends solely on the running remainder modulo `3` rather than the raw sum. Picking coin `0` (remainder `0`) and coin `3` (remainder `(0 + 3) % 3 = 0`) finishes on remainder `0`, and picking coin `1` (remainder `1`) followed by coin `2` (remainder `(1 + 2) % 3 = 0`) likewise finishes on remainder `0`, yielding `2` valid subsets. Any two partial choices that reach the same coin index with the same number of picks remaining and the same remainder modulo `3` admit the exact same valid completions, so their counts collapse into a single subproblem.
+
 ### Why Exhaustive Enumeration and Greedy Selection Fail
 
-Exhaustive enumeration inspects all $\binom{n}{k}$ subsets of size $k$ and checks whether each sum is divisible by $m$. Even for moderate inputs, this binomial coefficient explodes: $\binom{30}{15} = 155{,}117{,}520$, and $\binom{50}{25} > 10^{14}$. A greedy selection strategy does not apply because divisibility modulo $m$ is a global congruence constraint that depends on the collective residue of all $k$ chosen coins rather than any local ordering of individual coins.
+Exhaustive enumeration inspects all $\binom{n}{k}$ subsets of size $k$ chosen from $n$ coins and checks whether each sum is divisible by $m$. Even for moderate inputs, this binomial coefficient explodes: $\binom{30}{15} = 155{,}117{,}520$, and $\binom{50}{25} > 10^{14}$. A greedy selection strategy does not apply because divisibility modulo $m$ is a global congruence constraint that depends on the collective residue of all $k$ chosen coins rather than any local ordering of individual coins.
 
 ### Modular Homomorphism and Minimal Sufficient State
 
-Counting subsets subject to both a cardinality constraint and a divisibility constraint requires tracking three state dimensions:
+Let `n` denote the total number of coins (`0` through `n - 1`) and `m` denote the positive divisor. Counting subsets subject to both a cardinality constraint and a divisibility constraint requires tracking three state dimensions in the subproblem `solve(idx, k, rem)`, which returns the number of ways to pick `k` coins from the suffix `idx..n - 1` so that the final sum, starting from current residue `rem`, is divisible by `m`:
 
 - `idx`: the current coin index under consideration ($0 \le \text{idx} \le n$);
 - `k`: the number of coin selections still required;
-- `rem`: the accumulated sum modulo `m`, which is the sole residue needed to test divisibility by `m`.
+- `rem`: the accumulated sum modulo `m` ($0 \le \text{rem} < m$), which is the sole residue needed to test divisibility by `m`.
 
-Each coin is either excluded or included, yielding the binary-choice recurrence:
+Each coin `idx` is either excluded or included, yielding the binary-choice recurrence:
 
 ```
 solve(idx, k, rem):
@@ -44,7 +46,9 @@ solve(idx, k, rem):
                   +  solve(idx+1, k-1, (rem + idx) % m)   # pick coin idx
 ```
 
-**Compression via modular arithmetic:** Divisibility by `m` depends exclusively on `sum % m`, and modular addition satisfies the homomorphism $(a + b) \bmod m = ((a \bmod m) + (b \bmod m)) \bmod m$. Two partial subsets of the same size drawn from the same prefix that share the same residue `rem` have identical valid completions. Maintaining only `rem` rather than the raw partial sum (which can reach $n(n-1)/2 = O(n^2)$) compresses the third state dimension from $O(n^2)$ down to $m$, bounding the total state space by $O(n \cdot k \cdot m)$.
+In this recurrence, reaching `k == 0` checks whether the accumulated residue `rem` is `0` to record a valid subset, `(n - idx) < k` prunes branches that lack enough remaining coins, and the recursive step advances `idx` to `idx + 1` in both branches while leaving `(k, rem)` unchanged on a skip and decrementing `k` as `idx` is folded into `rem` modulo `m` on a pick.
+
+**Compression via modular arithmetic:** Divisibility by `m` depends exclusively on `sum % m`. For any two integers $a$ and $b$ (such as a partial sum and the next selected coin value), modular addition satisfies the homomorphism $(a + b) \bmod m = ((a \bmod m) + (b \bmod m)) \bmod m$, which means reducing after every pick yields the exact same final remainder as reducing only at the end. Two partial subsets of the same size drawn from the same prefix that share the same residue `rem` have identical valid completions. Maintaining only `rem` rather than the raw partial sum (which can reach $n(n-1)/2 = O(n^2)$) compresses the third state dimension from $O(n^2)$ down to $m$, bounding the total state space by $O(n \cdot k \cdot m)$.
 
 **Feasibility pruning (`(n - idx) < k`):** Only `n - idx` coins remain available from index `idx` onward. Whenever `n - idx < k`, no valid $k$-element completion exists, so the recursion returns `0` immediately without exploring infeasible subtrees. This mirrors the remaining-capacity feasibility check used in [11.2](../ch11-greedy/jump-game-ii.md).
 
@@ -57,7 +61,7 @@ Because <code>(a + b) % m == ((a % m) + (b % m)) % m</code>, replacing the raw p
 
 ### State Progression Table
 
-For `n = 4, k = 2, m = 3` (coins `{0, 1, 2, 3}`), tracking the equivalent forward count `dp[picked][rem]` after considering each coin `idx = 0, 1, 2, 3` shows how counts accumulate across `(picked, rem)` states:
+For `n = 4, k = 2, m = 3` (coins `{0, 1, 2, 3}`), let `dp[picked][rem]` denote the number of subsets of size `picked` chosen from the coins processed so far whose sum has remainder `rem` modulo `m` (with `r` indexing the three possible remainders `0`, `1`, and `2`). Tracking `dp[picked][rem]` after considering each coin `idx = 0, 1, 2, 3` shows how counts accumulate across `(picked, rem)` states:
 
 | After Coin `idx` | `picked=0` (`r=0,1,2`) | `picked=1` (`r=0,1,2`) | `picked=2` (`r=0,1,2`) | Valid 2-Coin Subsets (`r = 0`) |
 |---|---|---|---|---|
@@ -248,17 +252,21 @@ The trace demonstrates modular state compression in practice: selecting coin `3`
 
 ## Complexity
 
-**Time.** There are at most $n \cdot k \cdot m$ reachable states `(idx, k, rem)`, each resolved in $O(1)$ time by combining its `skip` and `pick` transitions:
+**Time.** There are at most $n \cdot k \cdot m$ reachable states `(idx, k, rem)` across `n` coins, `k` picks, and `m` remainders, and each state is resolved in $O(1)$ time by combining its `skip` and `pick` transitions:
 
 $$
 T(n, k, m) = O(n \cdot k \cdot m)
 $$
+
+Every distinct `(idx, k, rem)` entry in the memoization table is evaluated at most once and reused in constant time on subsequent visits.
 
 **Space.** The memoization table holds at most $O(n \cdot k \cdot m)$ entries, and the recursion stack depth is $O(n)$:
 
 $$
 S(n, k, m) = O(n \cdot k \cdot m)
 $$
+
+Because $n \cdot k \cdot m$ dominates the $O(n)$ call stack, total auxiliary memory scales with the number of cached three-dimensional states.
 
 ## Variants and Follow-Ups
 

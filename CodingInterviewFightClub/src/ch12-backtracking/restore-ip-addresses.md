@@ -28,11 +28,15 @@ Output: ["1.0.10.23","1.0.102.3","10.1.0.23","10.10.2.3","101.0.2.3"]
 
 ## Intuition: Four Fixed Segments with Bounded Lengths
 
-Treating IPv4 restoration as an unconstrained 3-cut partitioning problem over a string of length $n$ examines $\binom{n - 1}{3}$ dot placements and validates segments afterward, wasting work on multi-digit segments greater than 255 or strings whose total length exceeds 12 characters (no valid IPv4 address can exceed $4 \times 3 = 12$ digits).
+Trace `s = "101023"` starting at index `i = 0` with an empty `path`. The first octet may consume 1, 2, or 3 digits (`"1"`, `"10"`, or `"101"`), all within `0..255`. Taking `"1"` advances `i` to `1`, where `"0"` is valid, while `"01"` and `"010"` are rejected immediately because multi-digit octets cannot start with `'0'`. Continuing with `"10"` (`i = 2..4`) and `"23"` (`i = 4..6`) reaches `path.size == 4` with `i == 6` and records `"1.0.10.23"`, whereas choosing `"2"` at `i = 4` hits `path.size == 4` with `"3"` still unconsumed (`i = 5 < 6`) and prunes immediately.
 
-The structural invariant imposed by the IPv4 grammar is a **constant-shape search tree**: every valid address has depth exactly $4$ (four octets) and branching factor at most $3$ (octet length `len in 1..3`), because any four-digit substring is either $\ge 1000$ or contains a leading zero. Every octet must also satisfy two local predicates:
+By contrast, treating IPv4 restoration as an unconstrained 3-cut partitioning problem over a string of length $n$ examines $\binom{n - 1}{3}$ dot placements and validates segments afterward, wasting work on multi-digit segments greater than 255 or strings whose total length exceeds 12 characters (no valid IPv4 address can exceed $4 \times 3 = 12$ digits).
+
+The structural invariant imposed by the IPv4 grammar is a **constant-shape search tree**: every valid address has depth exactly $4$ (four octets) and branching factor at most $3$ (octet length `len in 1..3`), because any four-digit substring is either $\ge 1000$ or contains a leading zero. At each position `i`, every candidate `segment = s[i..i + len)` must also satisfy two local predicates:
 - **No leading zeros:** `segment.length == 1 || segment[0] != '0'`.
 - **8-bit range:** `segment.toInt() <= 255`.
+
+In the algorithm, the loop `for (len in 1..3)` combined with the depth guard `if (path.size == 4)` enforces this bounded tree directly, pruning invalid octets before recursing to `dfs(i + len, path)`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -133,6 +137,7 @@ public class RestoreIPAddresses {
             if (i == s.length()) {                       // ...and all digits used: complete
                 result.add(String.join(".", path));
             }
+
             return;                                      // 4 segments but digits remain: prune
         }
 
@@ -162,6 +167,7 @@ class RestoreIPAddresses {
             if (i == (int)s.size()) {                    // ...and all digits used: complete
                 result.push_back(path[0] + "." + path[1] + "." + path[2] + "." + path[3]);
             }
+
             return;                                      // 4 segments but digits remain: prune
         }
 
@@ -204,6 +210,7 @@ def restore_ip_addresses(s: str) -> list[str]:
         if len(path) == 4:                   # four segments placed
             if i == len(s):                  # ...and all digits used: complete
                 result.append(".".join(path))
+
             return                           # 4 segments but digits remain: prune
 
         for length in range(1, 4):           # segments are 1-3 digits
@@ -232,6 +239,7 @@ impl Solution {
                 if i == s.len() {                    // ...and all digits used: complete
                     result.push(path.join("."));
                 }
+
                 return;                              // 4 segments but digits remain: prune
             }
 
@@ -315,17 +323,23 @@ This abridged trace illustrates the pruning behavior: branches that accumulate f
 
 ## Complexity
 
+Let $n$ denote the length of the input string `s`.
+
 **Time.** The recursion tree has depth at most 4 and branching factor at most 3, yielding at most $3^4 = 81$ leaf states regardless of input length:
 
 $$
 T(n) = O(1) \quad \text{(constant, as the shape is fixed)}
 $$
 
+Physically, the algorithm explores at most 81 fixed-depth paths, each performing constant-time 1-to-3-digit substring checks and joining four short segments at valid leaves.
+
 **Space.** Both the recursion path (at most 4 segments) and the output size are bounded by a constant:
 
 $$
 S(n) = O(1) \text{ extra}
 $$
+
+The call stack never exceeds depth 4, and `path` holds at most four strings of length 1 to 3.
 
 ## Variants and Follow-Ups
 

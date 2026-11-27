@@ -21,11 +21,11 @@ Input:  nums = [1, 2, 3]   -> Output: 4   ([1,2]=1, [2,3]=1, [1,2,3]=2)
 
 ## Intuition: Decomposing Range Sum into Maximums Minus Minimums
 
-Computing $\max(b) - \min(b)$ across every contiguous subarray $b$ via nested loops takes $O(n^2)$ time, which scales poorly as $n$ grows. Because subtraction distributes linearly over finite sums, the coupled range query decouples into two independent single-extremum sums:
+Consider `nums = [1, 2, 3]`, which has six contiguous subarrays: `[1]`, `[2]`, `[3]`, `[1, 2]`, `[2, 3]`, and `[1, 2, 3]`. Their maximums sum to `1 + 2 + 3 + 2 + 3 + 3 = 14`, and their minimums sum to `1 + 2 + 3 + 1 + 2 + 1 = 10`, so the sum of all subarray ranges is `14 - 10 = 4`. Evaluating $\max(b) - \min(b)$ across every contiguous subarray $b$ of an $n$-element array via nested loops takes $O(n^2)$ time, which scales poorly as $n$ grows. Because subtraction distributes linearly over finite sums, letting $b$ range over all contiguous subarrays of `nums` decouples the coupled range query into two independent single-extremum sums:
 
 $$\sum_{b} \bigl(\max(b) - \min(b)\bigr) = \sum_{b} \max(b) - \sum_{b} \min(b)$$
 
-Each half uses the monotonic-stack contribution method from [8.25](sum-of-subarray-minimums.md), computed in a single pass with a sentinel index at `i == n` to flush all remaining stack entries:
+In the algorithm, this identity splits the work into two independent sentinel-flushed monotonic-stack sweeps (mirroring [8.25](sum-of-subarray-minimums.md)): one pass accumulates each element's contribution as a subarray maximum, the other accumulates its contribution as a subarray minimum, and a sentinel at `i == n` flushes all remaining stack entries without allocating auxiliary `left[]` or `right[]` arrays:
 
 ```kotlin
 fun calculateSum(comparator: (Int, Int) -> Boolean): Long {
@@ -134,6 +134,7 @@ public class SumOfSubarrayRanges {
             }
             stack.push(i);
         }
+
         return total;
     }
 
@@ -143,6 +144,7 @@ public class SumOfSubarrayRanges {
      */
     public long subArrayRanges(int[] nums) {
         long[] arr = new long[nums.length];
+
         for (int i = 0; i < nums.length; i++) arr[i] = nums[i];
         return calculate(arr, true) + calculate(arr, false);
     }
@@ -173,6 +175,7 @@ class SumOfSubarrayRanges {
             }
             st.push(i);
         }
+
         return total;
     }
 
@@ -244,6 +247,7 @@ impl Solution {
                 }
                 stack.push(i);
             }
+
             total
         }
 

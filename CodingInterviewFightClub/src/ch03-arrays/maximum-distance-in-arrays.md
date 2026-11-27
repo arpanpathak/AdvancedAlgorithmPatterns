@@ -21,9 +21,17 @@ Input:  arrays = [[1,2,3],[4,5],[1,2,3]]   -> Output: 4
 
 ## Intuition: Pairing Current Extremes with Running Global Extremes
 
-Comparing the endpoints of every unordered pair of arrays $(i, j)$ with $i \neq j$ requires $O(k^2)$ time, which exceeds time limits when $k$ reaches $10^5$. Conversely, computing a single global minimum and a single global maximum across all $k$ arrays in one pass fails whenever both extremes originate from the same array: for `[[1, 10], [4, 5]]`, taking `10 - 1 = 9` violates the constraint that the two integers must come from distinct arrays.
+Consider `arrays = [[1, 2, 3], [4, 5], [1, 2, 3]]`. Because every array is already sorted in non-decreasing order, only its first (minimum) and last (maximum) elements can participate in a maximum absolute difference. Seed the running extremes from array `0` (`[1, 2, 3]`): the smallest value seen so far is `minValue = 1` and the largest is `maxValue = 3`. When array `1` (`[4, 5]`) arrives, pairing its maximum `5` with the earlier minimum `1` gives `|5 - 1| = 4`, and pairing its minimum `4` with the earlier maximum `3` gives `|3 - 4| = 1`. Only after recording `maxDistance = 4` does the scan fold `[4, 5]` into the running extremes, updating `maxValue` to `5`. When array `2` (`[1, 2, 3]`) arrives, pairing its endpoints against `minValue = 1` and `maxValue = 5` yields `|3 - 1| = 2` and `|5 - 1| = 4`, confirming `4` as the global maximum.
 
-Because each input array is sorted in non-decreasing order, the maximum absolute difference between any element of array $i$ and any element of an earlier array $j < i$ is achieved exclusively at the endpoints: either `|arrays[i].last() - minValue|` or `|maxValue - arrays[i].first()|`, where `minValue` and `maxValue` denote the global minimum and global maximum across arrays $0, \dots, i - 1$. Evaluating `maxDistance` *before* updating `minValue` and `maxValue` with array $i$'s endpoints guarantees that every candidate difference pairs one endpoint from array $i$ with one endpoint from a strictly earlier array $j < i$. As $i$ sweeps from `1` to `k - 1`, every unordered pair $\{j, i\}$ is implicitly evaluated when its larger index $i$ is visited.
+By contrast, comparing the endpoints of every unordered pair of distinct array indices $(i, j)$ with $i \neq j$ across $k$ arrays requires $O(k^2)$ time, which exceeds time limits when $k$ reaches $10^5$. Conversely, computing a single global minimum and a single global maximum across all $k$ arrays in one pass fails whenever both extremes originate from the same array: for `[[1, 10], [4, 5]]`, taking `10 - 1 = 9` violates the constraint that the two chosen integers must come from distinct arrays.
+
+Formally, for any current array index $i \ge 1$, let `minValue` denote the minimum first element and `maxValue` denote the maximum last element across all strictly earlier arrays $j \in \{0, \dots, i - 1\}$. Because each array is sorted, the maximum absolute difference between any element of array $i$ and any element of an earlier array $j < i$ is achieved at the endpoints:
+
+$$
+\max\bigl(|\text{arrays}[i].\text{last}() - \text{minValue}|,\; |\text{maxValue} - \text{arrays}[i].\text{first}()|\bigr)
+$$
+
+In the algorithm, evaluating this expression and updating `maxDistance` *before* updating `minValue` and `maxValue` with array $i$'s endpoints guarantees that every candidate difference pairs one endpoint from array $i$ with one endpoint from a strictly earlier array $j < i$. As $i$ sweeps from `1` to `k - 1`, every unordered pair $\{j, i\}$ is implicitly evaluated when its larger index $i$ is visited.
 
 ```kotlin
 var minValue = arrays[0].first()
@@ -120,6 +128,7 @@ public class MaximumDistanceInArrays {
             min = Math.min(min, curMin);
             max = Math.max(max, curMax);
         }
+
         return best;
     }
 }
@@ -150,6 +159,7 @@ public:
             min = std::min(min, curMin);
             max = std::max(max, curMax);
         }
+
         return best;
     }
 };
@@ -193,6 +203,7 @@ impl Solution {
             min_value = min_value.min(cur_min);
             max_value = max_value.max(cur_max);
         }
+
         best
     }
 }

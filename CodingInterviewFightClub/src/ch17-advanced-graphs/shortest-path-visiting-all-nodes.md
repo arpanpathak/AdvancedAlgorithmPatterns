@@ -22,18 +22,20 @@ Input:  graph = [[1],[0,2,4],[1,3,4],[2],[1,2]] -> Output: 4
 
 ## Intuition: Multi-Source BFS Over Bitmask States
 
+Consider the 4-node star graph `[[1, 2, 3], [0], [0], [0]]`, where hub `0` connects to leaves `1`, `2`, and `3`. To touch every node starting at leaf `1`, a walk must cross hub `0` twice (`1 -> 0 -> 2 -> 0 -> 3`, length `4`). On the first visit to `0`, the walk has only seen `{0, 1}` (bitmask `0011`); on the second visit to `0`, it has seen `{0, 1, 2}` (bitmask `0111`). Tracking `(node, mask)` rather than `node` alone lets the search pass through hub `0` again whenever it brings a new leaf along, while blocking pointless back-and-forth loops that leave `mask` unchanged.
+
 ### Why the Baseline Fails
 
 Standard BFS deduplicates strictly by vertex (`visited[node]`), which fails here because optimal walks frequently revisit vertices (for example, the hub vertex `0` in a star graph `1 -> 0 -> 2 -> 0 -> 3`). Conversely, omitting `visited` permits infinite cycles between adjacent vertices.
 
 ### The Structural Invariant
 
-This problem shares the subset-tracking structure of Held-Karp ([17.4](travelling-salesman-held-karp.md)), but every edge has unit weight and vertices may be revisited. Augmenting the BFS state to `(node, mask)` where `mask` is an $n$-bit integer recording all vertices visited so far resolves both issues:
+This problem shares the subset-tracking structure of Held-Karp ([17.4](travelling-salesman-held-karp.md)), but every edge has unit weight and vertices may be revisited. Let $n$ be the number of vertices and let `mask` be an $n$-bit integer whose $i$-th bit is `1` if vertex $i$ has been visited so far. Augmenting the BFS state to `(node, mask)` resolves both issues:
 
 - Revisiting `node` with a *strictly larger* `mask` enters a genuinely new state with fewer remaining unvisited vertices.
 - Revisiting `node` with the *exact same* `mask` represents a wasted cycle and is pruned by `visited[node][mask]`.
 
-Seeding the initial queue with `(i, 1 << i, 0)` for all $0 \le i < n$ runs a **multi-source BFS** that evaluates every starting vertex in parallel. Because all transitions cost `1`, the first popped state with `mask == (1 << n) - 1` is guaranteed to have the global minimum step count. With $n \le 12$, the state graph has at most $12 \times 2^{12} = 49{,}152$ states.
+Seeding the initial queue with `(i, 1 << i, 0)` for every starting vertex $i$ ($0 \le i < n$) runs a **multi-source BFS** that evaluates every starting vertex in parallel. Because all transitions cost `1`, the first popped state with `mask == (1 << n) - 1` (all $n$ bits set) is guaranteed to have the global minimum step count. Physically in the queue, every edge step `(node, mask) -> (neighbor, mask | (1 << neighbor))` checks `visited[neighbor][newMask]` to prune redundant cycles immediately and advances `steps` by `1` in strict BFS layer order. With $n \le 12$, the state graph has at most $12 \times 2^{12} = 49{,}152$ states.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -133,6 +135,7 @@ public class ShortestPathVisitingAllNodes {
                 }
             }
         }
+
         return -1;
     }
 }
@@ -172,6 +175,7 @@ public:
                 }
             }
         }
+
         return -1;
     }
 };
@@ -204,6 +208,7 @@ def shortest_path_length(graph: list[list[int]]) -> int:
             if not visited[nxt][new_mask]:
                 visited[nxt][new_mask] = True
                 q.append((nxt, new_mask, steps + 1))
+
     return -1
 ```
 

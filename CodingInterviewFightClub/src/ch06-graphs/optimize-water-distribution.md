@@ -21,14 +21,16 @@ Input:  n = 3, wells = [1,2,2], pipes = [[1,2,1],[2,3,1]]   -> Output: 3
 
 ## Intuition: Modeling Wells with a Virtual Source Vertex
 
-Standard minimum spanning tree algorithms operate solely on edge weights, whereas this problem couples *vertex costs* (digging a well inside house `i` at cost `wells[i - 1]`) with *edge costs* (connecting two houses via a pipe). Selecting the single cheapest well and running an MST over pipes fails whenever the village graph is disconnected or when digging a second well in an isolated cluster is cheaper than laying a costly connecting pipe. Conversely, enumerating all $2^n - 1$ non-empty subsets of well locations and computing a minimum spanning forest for each subset requires exponential time, which is intractable for $n \le 10^4$.
+Consider the example village with $n = 3$ houses, well costs `wells = [1, 2, 2]`, and bidirectional pipes `pipes = [[1, 2, 1], [2, 3, 1]]`. Digging an individual well at every house costs $1 + 2 + 2 = 5$. Instead, digging one well at house `1` (cost `1`) and laying pipes `1-2` (cost `1`) and `2-3` (cost `1`) supplies all three houses for a total cost of $1 + 1 + 1 = 3$.
 
-Vertex costs and edge costs unify cleanly into a single minimum spanning tree problem ([Section 6.6](min-cost-to-connect-all-points.md)) by introducing a **virtual vertex `0`** representing the groundwater source. Adding an edge `(0, i)` with weight `wells[i - 1]` for every house `i` reduces the task to finding an MST over all `n + 1` vertices.
+Let $n$ denote the number of houses and $e = |\text{pipes}|$ denote the number of candidate bidirectional pipes. Standard minimum spanning tree algorithms operate solely on edge weights, whereas this problem couples *vertex costs* (digging a well inside house $i \in \{1, \dots, n\}$ at cost `wells[i - 1]`) with *edge costs* (connecting two houses via a pipe). Selecting the single cheapest well and running an MST over pipes fails whenever the village graph is disconnected or when digging a second well in an isolated cluster is cheaper than laying a costly connecting pipe. Conversely, enumerating all $2^n - 1$ non-empty subsets of well locations and computing a minimum spanning forest for each subset requires exponential time, which is intractable for $n \le 10^4$.
+
+Vertex costs and edge costs unify cleanly into a single minimum spanning tree problem ([Section 6.6](min-cost-to-connect-all-points.md)) by introducing a **virtual vertex `0`** representing the groundwater source. Adding an edge `(0, i)` with weight `wells[i - 1]` for every house $i$ reduces the task to finding an MST over all $n + 1$ vertices and $n + e$ undirected edges. Inside Prim's priority queue `pq`, each house's well edge from `0` competes directly against incoming pipe edges from already watered neighbors, so popping the minimum-cost frontier edge automatically chooses whichever option is cheaper.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Virtual super-source bijection:** Every valid water-supply configuration (a forest of pipes where each connected component has at least one well) corresponds in a cost-preserving bijection to a spanning tree of the augmented $(n + 1)$-vertex graph rooted at virtual vertex `0`, where each component's chosen well becomes the unique edge linking that component to `0`. Running Prim's algorithm from vertex `0` therefore selects the globally optimal mix of wells and pipes in $O((n + e) \log n)$ time.
+**Virtual super-source bijection:** Every valid water-supply configuration (a forest of pipes where each connected component has at least one well) corresponds in a cost-preserving bijection to a spanning tree of the augmented $(n + 1)$-vertex graph rooted at virtual vertex `0`, where each component's chosen well becomes the unique edge linking that component to `0`. Running Prim's algorithm from vertex `0` over the $n$ virtual well edges and $e$ pipe edges therefore selects the globally optimal mix of wells and pipes in $O((n + e) \log n)$ time.
 
 </div>
 
@@ -118,6 +120,7 @@ public class OptimizeWaterDistribution {
      */
     public int minCostToSupplyWater(int n, int[] wells, int[][] pipes) {
         List<List<Edge>> graph = new ArrayList<>();
+
         for (int i = 0; i <= n; i++) graph.add(new ArrayList<>());
 
         for (int i = 0; i < n; i++) graph.get(0).add(new Edge(i + 1, wells[i]));
@@ -131,6 +134,7 @@ public class OptimizeWaterDistribution {
         pq.offer(new Edge(0, 0));
 
         int total = 0;
+
         while (!pq.isEmpty()) {
             Edge e = pq.poll();
             if (visited[e.node]) continue;
@@ -142,6 +146,7 @@ public class OptimizeWaterDistribution {
                 if (!visited[next.node]) pq.offer(next);
             }
         }
+
         return total;
     }
 }
@@ -176,6 +181,7 @@ public:
         pq.push({0, 0});
 
         int total = 0;
+
         while (!pq.empty()) {
             auto e = pq.top(); pq.pop();
             if (visited[e.node]) continue;
@@ -187,6 +193,7 @@ public:
                 if (!visited[next.node]) pq.push(next);
             }
         }
+
         return total;
     }
 };
@@ -245,6 +252,7 @@ impl Solution {
         for (i, &cost) in wells.iter().enumerate() {
             graph[0].push((i + 1, cost));
         }
+
         for p in &pipes {
             graph[p[0] as usize].push((p[1] as usize, p[2]));
             graph[p[1] as usize].push((p[0] as usize, p[2]));
@@ -255,6 +263,7 @@ impl Solution {
         pq.push(Reverse((0, 0)));
 
         let mut total = 0;
+
         while let Some(Reverse((cost, node))) = pq.pop() {
             if visited[node] { continue; }
 
@@ -265,6 +274,7 @@ impl Solution {
                 if !visited[nxt] { pq.push(Reverse((c, nxt))); }
             }
         }
+
         total
     }
 }
@@ -283,17 +293,21 @@ total = 0+1+1+1 = 3 ✓  (pipe 1-2, pipe 2-3, well at 1)
 
 ## Complexity
 
-**Time.** Prim's algorithm with a binary heap over $n + 1$ vertices and $n + e$ edges runs in:
+**Time.** Let $n$ be the number of houses and $e = |\text{pipes}|$ be the number of bidirectional pipes. Prim's algorithm with a binary min-heap over $n + 1$ vertices and $n + e$ edges runs in:
 
 $$
 T(n, e) = O((n + e) \log n)
 $$
+
+In the algorithm, each of the $n$ virtual well edges and $2e$ directed pipe entries is pushed onto and popped from the priority queue `pq` at most once, with each heap operation taking logarithmic time in the number of vertices.
 
 **Space.** Storing the adjacency list, visited array, and priority queue requires:
 
 $$
 S(n, e) = O(n + e)
 $$
+
+The adjacency list `graph` stores $n + 2e$ edge records, the `visited` boolean array holds $n + 1$ entries, and `pq` holds at most $O(n + e)$ frontier candidates at once.
 
 ## Variants & Follow-Ups
 

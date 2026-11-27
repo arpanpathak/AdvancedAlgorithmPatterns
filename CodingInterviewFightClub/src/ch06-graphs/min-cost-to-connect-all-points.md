@@ -25,7 +25,15 @@ Output: 4    (three edges of Manhattan length 1 each — the unit square minus o
 
 ## Intuition: Minimum Spanning Tree over a Geometric Metric
 
-Connecting all $n$ points with minimum total Manhattan edge cost is the formal definition of a **minimum spanning tree (MST)** over the complete undirected graph $K_n$ whose edge weights are $w(i, j) = |x_i - x_j| + |y_i - y_j|$. Exhaustive search over all spanning trees fails immediately: by Cayley's formula, $K_n$ contains $n^{n-2}$ distinct spanning trees, which is astronomical even for $n = 20$. A local nearest-neighbor heuristic also fails because connecting each point to its closest neighbor can partition the plane into disconnected clusters with no edges bridging them.
+Picture the five points from the first example `points = [[0,0],[2,2],[3,10],[5,2],[7,0]]` (labeled `A` through `E`) as five isolated stations on a grid where laying a cable between two stations costs their Manhattan distance (horizontal steps plus vertical steps). The cheapest cable is `B-D` at cost `3`, followed by `A-B` at cost `4` and `D-E` at cost `4`, merging `{A, B, D, E}` into one connected network at cumulative cost `11`. The next three cables in sorted order (`A-D`, `A-E`, and `B-E`, each costing `7`) join stations already linked inside `{A, B, D, E}` and are skipped; finally, `B-C` at cost `9` connects the remaining station `C`, completing a four-edge network of total cost `3 + 4 + 4 + 9 = 20`.
+
+Formally, let $n$ be the number of input points, let $(x_i, y_i)$ and $(x_j, y_j)$ be the coordinates of points $i$ and $j$, and let $K_n$ denote the complete undirected graph on all $n$ points where every pair $(i, j)$ carries the Manhattan edge weight:
+
+$$
+w(i, j) = |x_i - x_j| + |y_i - y_j|
+$$
+
+In the algorithm, the nested preprocessing loops evaluate this sum for every unordered pair $i < j$ and append `Edge(i, j, w)` to the sortable edge list. Connecting all $n$ points at minimum total cost is the exact definition of a **minimum spanning tree (MST)** of $K_n$. Exhaustive search over all spanning trees fails immediately: by Cayley's formula, $K_n$ contains $n^{n-2}$ distinct spanning trees, which is astronomical even for $n = 20$. A local nearest-neighbor heuristic also fails because connecting each point to its closest neighbor can partition the plane into disconnected clusters with no edges bridging them.
 
 Two classical greedy algorithms construct an exact MST in polynomial time:
 
@@ -35,18 +43,18 @@ Two classical greedy algorithms construct an exact MST in polynomial time:
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Kruskal's algorithm relies on the **cut property** of minimum spanning trees: for any partition $(S, V \setminus S)$ of the vertex set into two non-empty subsets, a minimum-weight edge crossing the cut belongs to at least one MST. Scanning edges in non-decreasing weight order applies this invariant inductively. When an edge $(u, v)$ connecting two distinct components is inspected, every strictly lighter edge has already been considered, so $(u, v)$ is guaranteed to be a minimum-weight edge crossing the cut between the component of $u$ and the rest of the graph.
+Kruskal's algorithm relies on the **cut property** of minimum spanning trees: for any partition $(S, V \setminus S)$ of the full vertex set $V$ into a non-empty subset $S$ and its complement $V \setminus S$, a minimum-weight edge crossing between $S$ and $V \setminus S$ belongs to at least one MST. Scanning edges in non-decreasing weight order applies this invariant inductively. When a candidate edge $(u, v)$ connecting two distinct components is inspected, every strictly lighter edge has already been considered, so $(u, v)$ is guaranteed to be a minimum-weight edge crossing the cut between the component of $u$ and the rest of the graph; in code, `uf.find(u) != uf.find(v)` detects that cut crossing, merges the two components via `uf.union(u, v)`, and adds `edge.weight` to `cost`.
 
 </div>
 
 <div class="callout warn">
 <span class="label">Warning</span>
 
-On a complete graph of $n = 1000$ points, materializing all $\binom{n}{2} = 499{,}500$ edges consumes $O(n^2)$ memory and $O(n^2 \log n)$ sorting time. Stopping early once $n - 1$ edges have been accepted avoids scanning the remaining heavier edges, although sorting still dominates runtime. When memory is tight, dense Prim's algorithm computes the same MST in $O(n^2)$ time and $O(n)$ space without storing the edge list.
+On a complete graph of $n = 1000$ points, materializing all $\binom{n}{2} = n(n - 1)/2 = 499{,}500$ unordered point pairs consumes $O(n^2)$ memory and $O(n^2 \log n)$ sorting time. Stopping early once $n - 1$ edges have been accepted avoids scanning the remaining heavier edges, although sorting still dominates runtime. When memory is tight, dense Prim's algorithm computes the same MST in $O(n^2)$ time and $O(n)$ space without storing the edge list.
 
 </div>
 
-**The Union-Find structure** supports `find(x)` (using *path compression* to attach traversed nodes directly to the component root) and `union(x, y)` (using *union by rank* to attach the shallower tree under the deeper tree), achieving amortized $O(\alpha(n))$ time per operation, where $\alpha$ is the inverse Ackermann function.
+**The Union-Find structure** maintains component membership for vertex indices `x` and `y`: `find(x)` uses *path compression* to attach traversed nodes directly to the component root, and `union(x, y)` uses *union by rank* to attach the shallower tree under the deeper tree, achieving amortized $O(\alpha(n))$ time per operation, where $\alpha(n)$ is the inverse Ackermann function (at most `4` for all practical inputs).
 
 Tracing Kruskal's algorithm on the first example `points = [[0,0], [2,2], [3,10], [5,2], [7,0]]` (labeled `A` through `E`) shows how sorted edge inspection and cycle rejection build the MST:
 
@@ -146,6 +154,7 @@ public class MinCostToConnectAllPoints {
     public int minCostConnectPoints(int[][] points) {
         int n = points.length;
         List<int[]> edges = new ArrayList<>();          // {weight, i, j}
+
         for (int i = 0; i < n; i++) {
             for (int j = i + 1; j < n; j++) {
                 int w = Math.abs(points[i][0] - points[j][0]) + Math.abs(points[i][1] - points[j][1]);
@@ -156,15 +165,18 @@ public class MinCostToConnectAllPoints {
 
         parent = new int[n];
         rank = new int[n];
+
         for (int i = 0; i < n; i++) parent[i] = i;
 
         int cost = 0, taken = 0;
+
         for (int[] e : edges) {
             if (union(e[1], e[2])) {                    // returns false if already connected
                 cost += e[0];
                 if (++taken == n - 1) break;            // MST has exactly n-1 edges
             }
         }
+
         return cost;
     }
 
@@ -214,6 +226,7 @@ public:
     int minCostConnectPoints(std::vector<std::vector<int>>& points) {
         int n = points.size();
         std::vector<std::array<int,3>> edges;              // {weight, i, j}
+
         for (int i = 0; i < n; i++)
             for (int j = i + 1; j < n; j++) {
                 int w = std::abs(points[i][0] - points[j][0]) + std::abs(points[i][1] - points[j][1]);
@@ -226,12 +239,14 @@ public:
         std::iota(parent.begin(), parent.end(), 0);
 
         int cost = 0, taken = 0;
+
         for (auto& [w, i, j] : edges) {
             if (unite(i, j)) {
                 cost += w;
                 if (++taken == n - 1) break;
             }
         }
+
         return cost;
     }
 };
@@ -245,6 +260,7 @@ def min_cost_connect_points(points: list[list[int]]) -> int:
     """
     n = len(points)
     edges = []
+
     for i in range(n):
         for j in range(i + 1, n):
             w = abs(points[i][0] - points[j][0]) + abs(points[i][1] - points[j][1])
@@ -257,6 +273,7 @@ def min_cost_connect_points(points: list[list[int]]) -> int:
     def find(x: int) -> int:
         if parent[x] != x:
             parent[x] = find(parent[x])        # path compression
+
         return parent[x]
 
     def unite(x: int, y: int) -> bool:
@@ -270,15 +287,18 @@ def min_cost_connect_points(points: list[list[int]]) -> int:
         else:
             parent[ry] = rx
             rank[rx] += 1
+
         return True
 
     cost = taken = 0
+
     for w, i, j in edges:
         if unite(i, j):
             cost += w
             taken += 1
             if taken == n - 1:                 # MST has exactly n-1 edges
                 break
+
     return cost
 ```
 
@@ -289,6 +309,7 @@ impl Solution {
     pub fn min_cost_connect_points(points: Vec<Vec<i32>>) -> i32 {
         let n = points.len();
         let mut edges = Vec::new();
+
         for i in 0..n {
             for j in (i + 1)..n {
                 let w = (points[i][0] - points[j][0]).abs() + (points[i][1] - points[j][1]).abs();
@@ -309,6 +330,7 @@ impl Solution {
 
         let mut cost = 0;
         let mut taken = 0;
+
         for (w, i, j) in edges {
             let (ri, rj) = (find(&mut parent, i), find(&mut parent, j));
             if ri != rj {
@@ -327,6 +349,7 @@ impl Solution {
                 }
             }
         }
+
         cost
     }
 }
@@ -356,17 +379,23 @@ The accepted edges (`B-D`, `A-B`, `D-E`, and `B-C`) match the example edge set. 
 
 ## Complexity
 
-**Time.** Generating all edges requires $O(n^2)$ time, sorting dominates at $O(n^2 \log n)$, and each Union-Find operation takes amortized $O(\alpha(n))$ time:
+Let $n$ denote the number of input points.
+
+**Time.** Generating all $\binom{n}{2}$ pairwise edges requires $O(n^2)$ time, sorting dominates at $O(n^2 \log n)$, and each Union-Find operation takes amortized $O(\alpha(n))$ time:
 
 $$
 T(n) = O(n^2 \log n)
 $$
+
+Sorting the complete edge list dominates the runtime before the linear scan executes at most $O(n^2)$ `find` and `union` calls.
 
 **Space.** Storing the complete edge list requires:
 
 $$
 S(n) = O(n^2)
 $$
+
+The `edges` list holds all $\binom{n}{2}$ point pairs, whereas the Union-Find `parent` and `rank` arrays require only $O(n)$ space.
 
 ## Variants & Follow-Ups
 

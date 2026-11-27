@@ -22,11 +22,17 @@ Input:  intervals = [[1,2],[1,2],[1,2]]         -> Output: 2
 
 ## Intuition: Sorted Adjacency with an Earliest-Finish Removal Rule
 
-Finding the minimum number of intervals to remove is dual to finding the maximum number of pairwise non-overlapping intervals to retain: $\text{minRemovals} = n - \text{maxCompatible}$. Exhaustive subset search requires exponential time, and dynamic programming over compatible predecessors requires $O(n^2)$ time (or $O(n \log n)$ with binary search and $O(n)$ extra state). Sorting by start time alone without a principled tie-breaking rule also fails: on `[[1, 10], [2, 3], [4, 5]]`, blindly keeping the first interval `[1, 10]` forces two removals instead of one.
+Consider the example `intervals = [[1, 2], [2, 3], [3, 4], [1, 3]]`. Sorting by start coordinate places `[1, 2]` next to `[1, 3]`, followed by `[2, 3]` and `[3, 4]`. Because `[1, 2]` and `[1, 3]` overlap, one of them must be removed. Dropping `[1, 3]` leaves the timeline free at coordinate `2`, so both `[2, 3]` and `[3, 4]` fit with no further removals (`1` removal total). Dropping `[1, 2]` instead keeps the timeline occupied until `3`, causing a second collision with `[2, 3]`. The same trap appears on `[[1, 10], [2, 3], [4, 5]]`: keeping the long interval `[1, 10]` forces two removals instead of one.
 
-The optimal algorithm sorts by start coordinate and scans adjacent entries, mirroring [11.3](meeting-rooms.md), while applying the **earliest-finish dominance rule** whenever two intervals collide (`interval.start < prevEnd`). Between the active retained interval (ending at `prevEnd`) and the incoming overlapping interval (ending at `interval.end`), one must be discarded. Retaining the interval that finishes earlier sets `prevEnd = min(prevEnd, interval.end)`.
+For $n$ input intervals, minimizing the number of removed intervals ($\text{minRemovals}$) is dual to maximizing the number of pairwise non-overlapping intervals retained ($\text{maxCompatible}$):
 
-**Exchange argument (earliest-finish dominance).** Suppose two overlapping intervals $A$ and $B$ satisfy $A.\text{end} \le B.\text{end}$. Every future interval $C$ compatible with $B$ satisfies $C.\text{start} \ge B.\text{end} \ge A.\text{end}$, so $C$ is also compatible with $A$, whereas intervals starting in $[A.\text{end}, B.\text{end})$ are compatible *only* with $A$. Replacing $B$ with $A$ in any optimal non-overlapping subset therefore preserves feasibility and cardinality. By induction across all detected conflicts, counting one removal per overlap while retaining `min(prevEnd, interval.end)` achieves the global minimum removal count.
+$$\text{minRemovals} = n - \text{maxCompatible}.$$
+
+In the algorithm, this duality lets a single scan count removals directly whenever an overlap forces one of two intervals to be dropped, without constructing the retained subset. Exhaustive subset search takes exponential time, and dynamic programming over compatible predecessors takes $O(n^2)$ time (or $O(n \log n)$ with binary search and $O(n)$ extra state). Sorting by start coordinate alone without a tie-breaking rule also fails, as `[[1, 10], [2, 3], [4, 5]]` demonstrates.
+
+The optimal algorithm sorts by start coordinate and scans adjacent entries, mirroring [11.3](meeting-rooms.md), while applying the **earliest-finish dominance rule** whenever two intervals collide (`interval.start < prevEnd`). Between the active retained interval (ending at `prevEnd`) and the incoming overlapping interval (ending at `interval.end`), one must be discarded. Retaining the interval that finishes earlier updates `prevEnd = min(prevEnd, interval.end)`.
+
+**Exchange argument (earliest-finish dominance).** Let $A$ and $B$ be two overlapping intervals with end coordinates $A.\text{end} \le B.\text{end}$, and let $C$ be any future interval compatible with $B$ (meaning $C.\text{start} \ge B.\text{end}$). Because $C.\text{start} \ge B.\text{end} \ge A.\text{end}$, interval $C$ is also compatible with $A$, whereas intervals starting in the half-open range $[A.\text{end}, B.\text{end})$ are compatible *only* with $A$. Replacing $B$ with $A$ in any optimal non-overlapping subset therefore preserves feasibility and size. In the algorithm, this dominance rule maps directly to the overlap branch: whenever `interval.start < prevEnd`, the scan increments `removed` by `1` and sets `prevEnd = min(prevEnd, interval.end)` so the later-ending interval is discarded permanently. By induction across all detected conflicts, this greedy update achieves the global minimum removal count.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -124,6 +130,7 @@ public class NonOverlappingIntervals {
                 prevEnd = intervals[i][1];
             }
         }
+
         return removed;
     }
 }
@@ -153,6 +160,7 @@ public:
                 prevEnd = intervals[i][1];
             }
         }
+
         return removed;
     }
 };
@@ -175,6 +183,7 @@ def erase_overlap_intervals(intervals: list[list[int]]) -> int:
             prev_end = min(prev_end, intervals[i][1])   # keep the earlier-ending one
         else:
             prev_end = intervals[i][1]
+
     return removed
 ```
 
@@ -199,6 +208,7 @@ impl Solution {
                 prev_end = iv[1];
             }
         }
+
         removed
     }
 }
@@ -222,13 +232,15 @@ The decisive step occurs at `i = 1`: `[1, 2]` and `[1, 3]` overlap, and retainin
 
 ## Complexity
 
-**Time.** Sorting dominates:
+Let $n$ be the number of intervals (`intervals.size`).
+
+**Time.** Sorting the $n$ intervals dominates the subsequent $O(n)$ linear scan:
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** In-place sorting (ignoring stack depth of the sort routine):
+**Space.** In-place sorting plus two scalar trackers (`removed` and `prevEnd`), ignoring the sort routine's internal stack depth:
 
 $$
 S(n) = O(1)

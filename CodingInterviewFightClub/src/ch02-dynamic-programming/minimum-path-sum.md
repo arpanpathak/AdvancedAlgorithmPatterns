@@ -21,7 +21,9 @@ Input:  grid = [[1,3,1],[1,5,1],[4,2,1]]   -> Output: 7   (path: 1 -> 3 -> 1 -> 
 
 ## Intuition: Optimal Substructure on a Grid DAG
 
-An exhaustive search over all rightward and downward paths evaluates $\binom{m + n - 2}{m - 1}$ distinct routes, which grows exponentially with $m + n$ and becomes intractable well before the $200 \times 200$ constraint limit. A local greedy strategy, stepping to whichever of the right or bottom neighbor holds the smaller weight, also fails to guarantee global optimality. Consider the $3 \times 3$ counterexample:
+Stand at the bottom-right cell `(2, 2)` of the example grid `[[1, 3, 1], [1, 5, 1], [4, 2, 1]]`, which carries a weight of `1`. Because every move goes either one cell down or one cell right, the final step into `(2, 2)` must arrive either from above at `(1, 2)` (whose cheapest path sum from `(0, 0)` is `6` along `1 -> 3 -> 1 -> 1`) or from the left at `(2, 1)` (whose cheapest path sum is `8` along `1 -> 1 -> 4 -> 2`). Selecting the cheaper arrival (`min(6, 8) = 6`) and adding the local toll `1` yields `7`, and no detail of the earlier route into `(1, 2)` matters once its minimum sum is known.
+
+In a grid with $m$ rows and $n$ columns, an exhaustive search over all rightward and downward paths evaluates $\binom{m + n - 2}{m - 1}$ distinct routes, which grows exponentially with $m + n$ and becomes intractable well before the $200 \times 200$ constraint limit. A local greedy strategy, stepping to whichever of the right or bottom neighbor holds the smaller weight, also fails to guarantee global optimality. Consider the $3 \times 3$ counterexample:
 
 ```
 [[1,   2, 100],
@@ -31,7 +33,7 @@ An exhaustive search over all rightward and downward paths evaluates $\binom{m +
 
 Starting at `(0, 0)`, a greedy step selects `2` (right) over `3` (down). From `(0, 1)`, every remaining exit passes through a cell of weight `100`, forcing a total cost of at least `105`. By contrast, taking the locally more expensive downward step to `3` unlocks the bottom corridor `1 -> 3 -> 1 -> 1 -> 1`, achieving a global minimum of `7`.
 
-Because movement is restricted to rightward and downward transitions, the grid forms a directed acyclic graph (DAG) in which every interior cell `(i, j)` has in-degree at most $2$, with incoming edges exclusively from `(i - 1, j)` and `(i, j - 1)`. Any optimal path from `(0, 0)` to `(i, j)` must arrive via an optimal prefix path to one of those two predecessors; otherwise, replacing the suboptimal prefix would strictly reduce the total sum to `(i, j)`. Letting $\text{dp}[i][j]$ denote the minimum path sum from `(0, 0)` to `(i, j)`, this optimal substructure yields the recurrence:
+Because movement is restricted to rightward and downward transitions, the grid forms a directed acyclic graph (DAG) in which every interior cell `(i, j)` has in-degree at most $2$, with incoming edges exclusively from `(i - 1, j)` and `(i, j - 1)`. Any optimal path from `(0, 0)` to `(i, j)` must arrive via an optimal prefix path to one of those two predecessors; otherwise, replacing the suboptimal prefix would strictly reduce the total sum to `(i, j)`. Letting $i$ denote the row index ($0 \le i < m$), $j$ denote the column index ($0 \le j < n$), $\text{grid}[i][j]$ denote the non-negative weight of cell `(i, j)`, and $\text{dp}[i][j]$ denote the minimum cumulative path sum from `(0, 0)` to `(i, j)`, this optimal substructure yields the recurrence:
 
 $$
 \text{dp}[i][j] = \text{grid}[i][j] + \begin{cases}
@@ -41,6 +43,8 @@ $$
 \min(\text{dp}[i - 1][j],\, \text{dp}[i][j - 1]) & \text{if } i > 0 \text{ and } j > 0.
 \end{cases}
 $$
+
+As the nested loops sweep left to right across each row from top to bottom, every table cell `(i, j)` reads at most two already-finalized neighbors (directly above and directly to the left), adds the local grid weight, and records the cell's optimal cost once.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -132,6 +136,7 @@ public class MinimumPathSum {
                 else dp[j] = Math.min(dp[j], dp[j - 1]) + grid[i][j];
             }
         }
+
         return dp[n - 1];
     }
 }
@@ -159,6 +164,7 @@ public:
                 else dp[j] = std::min(dp[j], dp[j - 1]) + grid[i][j];
             }
         }
+
         return dp[n - 1];
     }
 };
@@ -238,17 +244,21 @@ At cell $(2, 2)$, the minimum path sum $7$ corresponds to the unique optimal rou
 
 ## Complexity
 
-**Time.** Each of the $m \cdot n$ grid cells is evaluated once in $O(1)$ time:
+**Time.** Let $m$ and $n$ be the grid's row and column counts, and let $T(m, n)$ be the total runtime. Each of the $m \cdot n$ grid cells is evaluated once in $O(1)$ time:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** The two-dimensional table uses $O(m \cdot n)$ space, while the single-row rolling array reduces auxiliary memory to one row (or $O(\min(m, n))$ if iterating along the shorter dimension):
+Every cell performs at most one comparison and one addition during the single row-major scan.
+
+**Space.** Letting $S(m, n)$ denote auxiliary memory, the two-dimensional table uses $O(m \cdot n)$ space, while the single-row rolling array reduces auxiliary memory to one row (or $O(\min(m, n))$ if iterating along the shorter dimension):
 
 $$
 S(m, n) = O(n)
 $$
+
+Because updating `dp[j]` in row $i$ reads only the previous row's entry `dp[j]` and the current row's already-updated entry `dp[j - 1]`, a single array of length $n$ suffices.
 
 ## Variants and Follow-Ups
 

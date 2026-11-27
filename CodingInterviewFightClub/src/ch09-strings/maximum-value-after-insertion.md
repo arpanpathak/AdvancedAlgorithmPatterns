@@ -22,9 +22,11 @@ Input:  n = "-13", x = 2   -> Output: "-123"
 
 ## Intuition: Greedy Left-to-Right Placement
 
+Consider inserting `x = 2` into `n = "-13"` versus inserting `x = 9` into `n = "99"`. For the negative input `"-13"`, minimizing the magnitude produces the largest signed integer: placing `'2'` before `'1'` yields `"-213"` (worse), whereas skipping `'1'` and placing `'2'` before `'3'` yields `"-123"` (better than `"-132"`). For the non-negative input `"99"` with `x = 9`, no existing digit is smaller than `'9'`, so `'9'` goes at the end to form `"999"` (whereas for `"73"` with `x = 5`, placing `'5'` before `'3'` lifts the tens place to give `"753"`).
+
 Converting `n` into a fixed-width integer fails immediately because `n` can contain up to $10^5$ digits, overflowing every 64-bit integer type. Generating all $|n| + 1$ candidate strings and taking the maximum via string comparison avoids overflow, yet costs $O(|n|^2)$ time and space, which reaches $10^{10}$ operations for $|n| = 10^5$.
 
-The mathematical invariant that reduces the search to a single linear scan is base-10 positional weight dominance. In a $k$-digit decimal expansion, increasing a digit at index $i$ by at least $1$ adds at least $10^{k - 1 - i}$, which strictly exceeds the maximum possible contribution $\sum_{m = 0}^{k - 2 - i} 9 \cdot 10^m = 10^{k - 1 - i} - 1$ of all less significant positions combined. Consequently, the optimal insertion index is the leftmost position where placing `x` strictly improves the value:
+The mathematical invariant that reduces the search to a single linear scan is base-10 positional weight dominance. Let $k$ be the number of digits in the magnitude of `n`, let $i \in [0, k - 1]$ be a zero-based digit index from left to right, and let $m$ index the remaining less-significant powers of $10$. Increasing the digit at position $i$ by at least $1$ adds at least $10^{k - 1 - i}$, which strictly exceeds the maximum possible contribution $\sum_{m = 0}^{k - 2 - i} 9 \cdot 10^m = 10^{k - 1 - i} - 1$ of all less-significant positions combined. Physically, this inequality means that improving a more-significant digit always beats any possible gain further right, so the algorithm scans `n` left to right and stops at the very first position where placing `x` strictly improves that digit:
 
 - If `n` is non-negative, insert `x` immediately before the first digit strictly smaller than `x`.
 - If `n` is negative, minimizing the magnitude maximizes the signed value; insert `x` immediately before the first digit strictly larger than `x` (skipping the leading `'-'` sign).
@@ -192,13 +194,15 @@ negative.  scan from 1: '1' > '2'? no.  '3' > '2'? yes -> index 2.
 
 ## Complexity
 
-**Time.** Single linear scan and string construction:
+Let $L = |n|$ denote the length of the input string (written $n$ in the asymptotic bounds below).
+
+**Time.** One left-to-right scan to locate the insertion index, followed by one linear-time substring concatenation:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Output string allocation:
+**Space.** Linear memory for the newly constructed output string:
 
 $$
 S(n) = O(n)

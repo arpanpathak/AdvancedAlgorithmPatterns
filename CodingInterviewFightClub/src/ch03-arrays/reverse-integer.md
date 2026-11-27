@@ -24,11 +24,19 @@ Input:  1534236469 -> Output: 0 (overflow)
 
 ## Intuition: Digit Extraction with Overflow Pre-Check
 
+Take `x = 123`. Peeling off the trailing decimal digit via `123 % 10 = 3` and dropping it via `123 / 10 = 12` lets an accumulator build the reversal one place at a time: starting from `reversed = 0`, pushing `3` yields `3`; peeling `2` from `12` and shifting gives `3 * 10 + 2 = 32`; peeling `1` gives `32 * 10 + 1 = 321`. On `x = 120`, peeling the trailing `0` first leaves the accumulator at `0 * 10 + 0 = 0`, so leading zeroes disappear naturally and the final value is `21`. On `x = 1534236469`, the first nine digits assemble `964632435`; before appending the tenth digit `1`, multiplying `964632435` by `10` would exceed the signed 32-bit ceiling `2147483647`, so the loop exits early and returns `0`.
+
 Converting the integer into a character string, reversing the characters, and parsing the result back into an integer allocates heap memory for string buffers and relies on exception handling or string-length heuristics to detect 32-bit range violations. Operating directly on base-10 place values eliminates heap allocation and exposes the exact arithmetic boundary at which overflow occurs.
 
-Every non-negative integer $m$ decomposes into its least significant decimal digit $d = m \bmod 10$ and its remaining prefix $\lfloor m / 10 \rfloor$. Repeatedly popping the trailing digit `d = num % 10` and pushing it onto the accumulator via `reversed = reversed * 10 + d` reverses the positional weights in $O(\log_{10} |x|)$ iterations. Leading zeroes in the reversed result (such as reversing `120` to `21`) disappear automatically because multiplying an initial `0` accumulator by `10` leaves it at `0`.
+Every non-negative remaining magnitude $m$ (initialized to $|x|$) decomposes into its least significant decimal digit $d = m \bmod 10$ and its remaining prefix $\lfloor m / 10 \rfloor$. On each step, popping $d$ from `num` and pushing it onto the accumulator via `reversed = reversed * 10 + d` shifts all previously collected digits one base-10 place to the left and truncates `num` by one digit, completing in $O(\log_{10} |x|)$ iterations.
 
-The central algorithmic obstacle is signed 32-bit overflow. The valid range is $[-2^{31}, 2^{31} - 1] = [-2147483648, 2147483647]$. Executing `reversed * 10 + digit` directly in 32-bit arithmetic can wrap around before the result is tested. Rearranging the upper-bound inequality `reversed * 10 + digit > Int.MAX_VALUE` yields the equivalent pre-check `reversed > (Int.MAX_VALUE - digit) / 10`. Because `Int.MAX_VALUE - digit` never underflows and integer division truncates toward zero, evaluating this guard before multiplying guarantees that no intermediate quantity exceeds the 32-bit limit. This is the same overflow guard used in [9.14](../ch09-strings/string-to-integer-atoi.md).
+The central algorithmic obstacle is signed 32-bit overflow. The valid signed 32-bit range is $[-2^{31}, 2^{31} - 1] = [-2147483648, 2147483647]$. Executing `reversed * 10 + d` directly in 32-bit arithmetic can wrap around before the result is tested. Rearranging the overflow condition for the next digit $d$ against the maximum value $\text{Int.MAX\_VALUE} = 2^{31} - 1$ yields the equivalent pre-check:
+
+$$
+\text{reversed} \cdot 10 + d > \text{Int.MAX\_VALUE} \iff \text{reversed} > \left\lfloor \frac{\text{Int.MAX\_VALUE} - d}{10} \right\rfloor
+$$
+
+Evaluating this guard before multiplying immediately terminates the loop and returns `0` whenever the next base-10 shift would cross `2147483647`, while keeping `Int.MAX_VALUE - d` and all intermediate values safely inside 32-bit bounds. This is the same overflow guard used in [9.14](../ch09-strings/string-to-integer-atoi.md).
 
 ```kotlin
 var reversed: Long = 0
@@ -122,6 +130,7 @@ public class ReverseInteger {
 
             if (reversed > Integer.MAX_VALUE || reversed < Integer.MIN_VALUE) return 0;
         }
+
         return (int) reversed;
     }
 }
@@ -145,6 +154,7 @@ public:
 
             if (reversed > INT_MAX || reversed < INT_MIN) return 0;
         }
+
         return (int) reversed;
     }
 };
@@ -199,17 +209,21 @@ Input: -123: num=123.  reversed: 3 -> 32 -> 321.  sign -1 -> -321 ✓
 
 ## Complexity
 
-**Time.** The loop executes once per base-10 digit of `x` (at most 10 iterations for 32-bit integers):
+**Time.** For an input integer `x`, each loop iteration divides `num` by `10`, so the loop executes once per base-10 digit (at most 10 iterations for signed 32-bit integers):
 
 $$
 T = O(\log x)
 $$
 
-**Space.** Only constant scalar variables are maintained:
+Each iteration performs one modulo, one division, one comparison, and one multiply-add update.
+
+**Space.** Only constant scalar variables (`reversed`, `sign`, and `num`) are maintained:
 
 $$
 S = O(1)
 $$
+
+No string buffer or auxiliary array is allocated.
 
 ## Variants and Follow-Ups
 

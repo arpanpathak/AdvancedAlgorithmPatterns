@@ -22,11 +22,15 @@ Input:  citations = [1,3,1]       -> Output: 1
 
 ## Intuition: Descending Sort and Boundary Scan
 
-Testing each candidate threshold $h \in \{0, 1, \dots, n\}$ directly by scanning the unsorted array to count how many papers satisfy `citations[j] >= h` requires $O(n^2)$ time. The bottleneck is that an unsorted array scatters high-citation papers across arbitrary indices.
+Consider a researcher with citation counts `citations = [3, 0, 6, 1, 5]`. Sorting the five papers from most cited to least cited yields `[6, 5, 3, 1, 0]`. Walking down this ranked list, paper #1 has `6 >= 1` citations, paper #2 has `5 >= 2`, paper #3 has `3 >= 3`, and paper #4 has only `1 < 4`. Because the 4th most-cited paper falls short of `4`, no group of four papers can each have at least four citations; the scan stops immediately and returns `3`.
 
-Sorting `citations` in **descending order** converts this global counting predicate into a single local boundary condition. Once sorted non-increasingly, index `i` holds the $(i + 1)$-th most-cited paper, and every preceding paper `0..i - 1` has at least `citations[i]` citations. Consequently:
+Formally, let $n$ be the total number of papers and let $h \in \{0, 1, \dots, n\}$ be a candidate h-index threshold. Testing each $h$ directly by scanning the unsorted array to count how many papers satisfy `citations[j] >= h` requires $O(n^2)$ time because high-citation papers are scattered across arbitrary indices.
+
+Sorting `citations` in **descending order** converts this global counting predicate into a single local boundary condition. Once sorted non-increasingly, 0-based index `i` holds the $(i + 1)$-th most-cited paper, and every preceding paper `0..i - 1` has at least `citations[i]` citations. Consequently:
 - At least `i + 1` papers have at least `i + 1` citations **if and only if** `citations[i] >= i + 1`.
 - The sequence of values `citations[i]` is non-increasing while the required threshold `i + 1` is strictly increasing, so the predicate `citations[i] >= i + 1` flips from true to false **at most once**.
+
+In the algorithm, this single crossing point means the linear loop needs no backtracking or secondary counters: the first index `i` where `citations[i] < i + 1` terminates the scan and returns `i` directly.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -97,6 +101,7 @@ public class HIndex {
         for (int i = 0; i < sorted.length; i++) {
             if (sorted[i] < i + 1) return i;          // papers 0..i-1 met the bar
         }
+
         return sorted.length;                         // every paper met the bar
     }
 }
@@ -118,6 +123,7 @@ public:
         for (int i = 0; i < (int)citations.size(); i++) {
             if (citations[i] < i + 1) return i;       // papers 0..i-1 met the bar
         }
+
         return citations.size();                      // every paper met the bar
     }
 };
@@ -134,6 +140,7 @@ def h_index(citations: list[int]) -> int:
     for i, c in enumerate(citations):
         if c < i + 1:
             return i                         # papers 0..i-1 met the bar
+
     return len(citations)                    # every paper met the bar
 ```
 

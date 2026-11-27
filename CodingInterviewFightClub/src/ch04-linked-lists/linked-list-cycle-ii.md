@@ -23,12 +23,14 @@ Output: node with value 2
 
 ## Intuition: Modular Arithmetic Recovers the Cycle Entry
 
-A hash-set baseline records every visited node reference and returns the first address seen twice, which works in $O(n)$ time but violates the $O(1)$ auxiliary-space constraint. Phase 1 of Floyd's algorithm ([4.2](linked-list-cycle.md)) detects a collision inside the cycle in $O(1)$ space, yet the collision node is generally an arbitrary point inside the cycle rather than the entry node itself. Phase 2 recovers the exact entry node by placing one pointer (`entry`) at `head`, keeping `slow` at the Phase 1 meeting node, and advancing both by one step per iteration until they collide.
+Consider `3 -> 2 -> 0 -> -4 -> (back to 2)`, where `3 -> 2` is a 1-edge stem leading into a 3-node loop (`2 -> 0 -> -4 -> 2`) whose entry is node `2`. Running Floyd's Phase 1 ([4.2](linked-list-cycle.md)) advances `slow` by $1$ edge and `fast` by $2$ edges per tick until they collide at node `-4`. Notice the geometry at that collision: `-4` is $2$ steps past the entry `2`, leaving only $1$ step (`-4 -> 2`) to finish the loop, which equals the $1$-step stem (`3 -> 2`) from `head` to the entry. Launching one pointer `entry` from `3` and keeping `slow` at `-4`, then stepping both forward by $1$ edge per tick, brings both pointers to node `2` on the exact same step.
 
-Let $a$ denote the number of edges from `head` to the cycle entry, $b$ the number of edges from the cycle entry to the Phase 1 meeting point, and $L$ the length of the cycle. At the moment of collision:
+A hash-set baseline records every visited node reference and returns the first address seen twice, running in $O(n)$ time (where $n$ is the number of nodes) but violating the $O(1)$ auxiliary-space constraint. Phase 2 of Floyd's algorithm eliminates the hash set by exploiting an exact distance congruence between the stem and the Phase 1 meeting point.
+
+Let $a$ denote the number of edges from `head` to the cycle entry, $b$ the number of edges from the cycle entry to the Phase 1 meeting point, and $L$ the number of edges in the cycle. At the moment of the Phase 1 collision:
 
 - `slow` has traversed $a + b$ edges.
-- `fast` has traversed $2(a + b)$ edges, which also equals $a + qL + b$ for some positive integer $q \ge 1$ representing full laps around the cycle.
+- `fast` has traversed $2(a + b)$ edges, which also equals $a + qL + b$ for some positive integer $q \ge 1$ counting how many full laps `fast` completed around the cycle.
 
 Equating the two expressions for the distance covered by `fast`:
 
@@ -36,16 +38,18 @@ $$
 2(a + b) = a + qL + b \quad\Longrightarrow\quad a + b = qL \quad\Longrightarrow\quad a = (q - 1)L + (L - b)
 $$
 
+Physically, this equation states that walking $a$ single-step edges from `head` takes `entry` straight to the cycle entry, while walking the same $a$ single-step edges from the meeting point carries `slow` across the remaining $L - b$ edges back to the entry plus $q - 1$ complete laps of length $L$, landing both pointers on the cycle entry simultaneously.
+
 <figure>
 <img src="../figures/ch04_linked_list_cycle_ii_proof.svg" alt="Linked List Cycle II Floyd congruence and Phase 2 convergence diagram"/>
 </figure>
 
-Because $a \equiv L - b \pmod{L}$, advancing both pointers by $a$ single-step hops yields an exact synchronization:
+Restating this identity as the congruence $a \equiv L - b \pmod{L}$ confirms why the first collision in Phase 2 is always the exact entry node:
 
-- Advancing `entry` $a$ steps from `head` reaches the cycle entry.
-- Advancing `slow` $a$ steps from the meeting point (offset $b$ past the entry) moves $L - b$ steps to complete the current lap and reach the cycle entry, followed by $q - 1$ complete laps of length $L$, landing back on the exact same cycle entry node.
+- Advancing `entry` $a$ steps from `head` reaches the cycle entry for the first time at step $a$.
+- Advancing `slow` $a$ steps from the meeting point (offset $b$ past the entry) moves $L - b$ steps to reach the cycle entry and then completes $q - 1$ full laps of length $L$, arriving at the same entry node at step $a$.
 
-Because `entry` is strictly outside the cycle for its first $a - 1$ steps while `slow` remains inside the cycle, their very first collision is guaranteed to occur at step $a$, at the cycle entry.
+Because `entry` stays strictly outside the cycle during its first $a - 1$ steps while `slow` stays inside the cycle, no earlier collision is possible, so their very first meeting is guaranteed to be the cycle entry.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -118,6 +122,7 @@ public class LinkedListCycleII {
      */
     public ListNode detectCycle(ListNode head) {
         ListNode slow = head, fast = head;
+
         while (fast != null && fast.next != null) {       // phase 1: meet inside
             slow = slow.next;
             fast = fast.next.next;
@@ -126,10 +131,12 @@ public class LinkedListCycleII {
         if (fast == null || fast.next == null) return null;   // no cycle
 
         ListNode entry = head;                              // phase 2: walk to entry
+
         while (entry != slow) {
             entry = entry.next;
             slow = slow.next;
         }
+
         return entry;
     }
 }
@@ -151,6 +158,7 @@ public:
     ListNode* detectCycle(ListNode* head) {
         ListNode* slow = head;
         ListNode* fast = head;
+
         while (fast && fast->next) {
             slow = slow->next;
             fast = fast->next->next;
@@ -159,10 +167,12 @@ public:
         if (!fast || !fast->next) return nullptr;
 
         ListNode* entry = head;
+
         while (entry != slow) {
             entry = entry->next;
             slow = slow->next;
         }
+
         return entry;
     }
 };
@@ -175,6 +185,7 @@ def detect_cycle(head: ListNode | None) -> ListNode | None:
     @return:     the node where the cycle begins, or None if there is no cycle
     """
     slow = fast = head
+
     while fast and fast.next:                 # phase 1: meet inside the cycle
         slow = slow.next
         fast = fast.next.next
@@ -184,9 +195,11 @@ def detect_cycle(head: ListNode | None) -> ListNode | None:
         return None                           # no cycle
 
     entry = head                              # phase 2: walk to the entry
+
     while entry is not slow:
         entry = entry.next
         slow = slow.next
+
     return entry
 ```
 
@@ -222,6 +235,7 @@ impl ListArena {
 
         // Phase 2: advance head and meeting pointers in lockstep to the entry
         let mut entry = head;
+
         while entry != slow {
             entry = entry.and_then(|e| self.nodes[e].next);
             slow = slow.and_then(|s| self.nodes[s].next);
@@ -262,6 +276,7 @@ impl Solution {
         }
 
         let mut entry = head;
+
         while !same(&entry, &slow) {
             entry = entry.and_then(|e| e.borrow().next.clone());
             slow = slow.and_then(|s| s.borrow().next.clone());

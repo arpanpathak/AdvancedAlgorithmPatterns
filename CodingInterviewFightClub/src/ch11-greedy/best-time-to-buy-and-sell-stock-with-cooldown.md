@@ -21,15 +21,17 @@ Input:  prices = [1,2,3,0,2]   -> Output: 3   (buy 1, sell 2; cooldown; buy 0, s
 
 ## Intuition: choose the sell day that maximizes the current trade plus the remaining suffix
 
-The greedy adjacent-difference sum from [11.8](best-time-to-buy-and-sell-stock-ii.md) fails immediately once a one-day cooldown is enforced. On `prices = [1, 2, 3, 0, 2]`, selling at day `1` (price `2`) blocks purchasing on day `2`, whereas holding until day `2` (price `3`) earns a larger first profit at the cost of blocking the low purchase on day `3` (price `0`). Exploring all valid buy-sell schedules via unmemoized recursion branches over every future sell day and incurs exponential $O(2^n)$ time complexity.
+On `prices = [1, 2, 3, 0, 2]`, a one-day cooldown immediately breaks the greedy adjacent-difference sum from [11.8](best-time-to-buy-and-sell-stock-ii.md). Selling on day `1` (price `2`) earns `2 - 1 = 1` now and leaves day `3` open to buy at `0` and sell at `2` for `+2` (total `3`). Holding until day `2` (price `3`) earns a larger first profit of `3 - 1 = 2`, but forces a cooldown on day `3` and blocks buying at `0`, leaving `0` profit afterward (total `2`). Thus, the best sell day depends on the profit still reachable after the cooldown.
 
-Optimal substructure over suffixes restores polynomial time. Once a position is opened on day `buyAt` and closed on day `sellAt > buyAt`, the mandatory cooldown forbids buying on day `sellAt + 1`. Consequently, the remaining future profit depends exclusively on the earliest eligible re-entry day `sellAt + 2`:
+Let $n$ denote the number of days in `prices`. Exploring all valid buy-sell schedules via unmemoized recursion branches over every future sell day and incurs exponential $O(2^n)$ time complexity.
+
+Optimal substructure over suffixes restores polynomial time. Define $\text{solve}(\text{buyAt})$ as the maximum profit obtainable when opening a position on day `buyAt` (or abstaining from trading from day `buyAt` onward). Once a position is opened on day `buyAt` and closed on a later day `sellAt` (with $\text{buyAt} < \text{sellAt} < n$), the mandatory cooldown forbids buying on day `sellAt + 1`, so the earliest eligible re-entry day is `sellAt + 2`:
 
 $$
 \text{solve}(\text{buyAt}) = \max\Bigl(0,\; \max_{\text{sellAt} = \text{buyAt} + 1}^{n - 1} \bigl(\text{prices}[\text{sellAt}] - \text{prices}[\text{buyAt}] + \text{solve}(\text{sellAt} + 2)\bigr)\Bigr)
 $$
 
-Caching each `buyAt` index collapses overlapping subproblems across distinct trade prefixes into $O(n)$ unique states with up to $O(n)$ candidate sell transitions per state, achieving $O(n^2)$ total time.
+In the algorithm, the inner loop sweeps `sellAt` from `buyAt + 1` to `n - 1`, pairs each candidate gain `prices[sellAt] - prices[buyAt]` with the cached suffix value `solve(sellAt + 2)`, and keeps the maximum in `best`. Caching each `buyAt` index collapses overlapping subproblems across distinct trade prefixes into $O(n)$ unique states with up to $O(n)$ candidate sell transitions per state, achieving $O(n^2)$ total time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -124,6 +126,7 @@ public class BestTimeToBuyAndSellStockWithCooldown {
         if (memo.containsKey(buyAt)) return memo.get(buyAt);
 
         int best = 0;
+
         for (int sellAt = buyAt + 1; sellAt < prices.length; sellAt++) {
             best = Math.max(best, prices[sellAt] - prices[buyAt] + solve(prices, sellAt + 2));
         }
@@ -153,9 +156,11 @@ class BestTimeToBuyAndSellStockWithCooldown {
         if (memo.count(buyAt)) return memo[buyAt];
 
         int best = 0;
+
         for (int sellAt = buyAt + 1; sellAt < (int)prices.size(); sellAt++) {
             best = std::max(best, prices[sellAt] - prices[buyAt] + solve(prices, sellAt + 2));
         }
+
         return memo[buyAt] = best;
     }
 
@@ -182,6 +187,7 @@ def max_profit(prices: list[int]) -> int:
     def solve(buy_at: int) -> int:
         if buy_at >= len(prices):
             return 0
+
         return max(
             [0] + [prices[sell] - prices[buy_at] + solve(sell + 2)
                    for sell in range(buy_at + 1, len(prices))]
@@ -234,7 +240,7 @@ The `sellAt + 2` transition enforces the cooldown: after selling on day `1`, rec
 
 ## Complexity
 
-**Time.** $O(n)$ states with up to $O(n)$ transitions per state:
+**Time.** With $n$ daily prices, there are $O(n)$ states with up to $O(n)$ transitions per state:
 
 $$
 T(n) = O(n^2)

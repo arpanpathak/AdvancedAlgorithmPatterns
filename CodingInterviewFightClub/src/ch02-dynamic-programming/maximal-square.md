@@ -27,13 +27,17 @@ Input:  matrix = [["0","1"],["1","0"]]   -> Output: 1
 
 ## Intuition: Anchoring Squares at Their Bottom-Right Corner
 
-A brute-force baseline treats every `'1'` cell as the top-left corner of a candidate square and expands the side length $s = 1, 2, \dots$ while checking the newly added bottom row and right column for `'0'` entries. On an all-`'1'` matrix of size $m \times n$, each cell expands up to $\min(m, n)$ steps, performing $O(\min(m, n)^2)$ checks per cell and $O(m \cdot n \cdot \min(m, n)^2)$ (worst-case $O(m^2 n^2)$) total work. For $m = n = 300$, that reaches roughly $8.1 \times 10^9$ operations. Repeatedly re-verifying the same interior `'1'` cells is redundant because adjacent squares overlap almost completely.
+Consider the $4 \times 5$ example matrix ($m = 4$ rows, $n = 5$ columns). Cell `(2, 3)` holds `'1'` and completes a $2 \times 2$ square of `'1'`s because the three cells immediately above `(1, 3)`, directly to the left `(2, 2)`, and diagonally above-left `(1, 2)` are each already `'1'` (each anchoring a $1 \times 1$ square). At the adjacent cell `(2, 4)`, the cell to its left `(2, 3)` anchors a $2 \times 2$ square, yet the cell directly above `(1, 4)` and the diagonal cell `(1, 3)` only anchor $1 \times 1$ squares, so `(2, 4)` cannot extend to a $3 \times 3$ square and is capped at side length $2$. In general, any square ending at a bottom-right corner is bottlenecked by the smallest square ending at those three immediate predecessors.
 
-To eliminate redundant verification, anchor each square at its **bottom-right corner** and define `dp[i][j]` as the **side length** of the largest all-`'1'` square whose bottom-right corner lies at `(i, j)`. When `matrix[i][j] == '0'`, no valid square can end at `(i, j)`, so `dp[i][j] = 0`. When `matrix[i][j] == '1'` and both `i > 0` and `j > 0`, the side length obeys the local recurrence (similar in spirit to the ending-at-index anchoring in [2.7](maximum-product-subarray.md)):
+A brute-force baseline instead treats every `'1'` cell as the top-left corner of a candidate square and expands the side length $s = 1, 2, \dots$ while checking the newly added bottom row and right column for `'0'` entries. On an all-`'1'` matrix of size $m \times n$, each cell expands up to $\min(m, n)$ steps, performing $O(\min(m, n)^2)$ checks per cell and $O(m \cdot n \cdot \min(m, n)^2)$ (worst-case $O(m^2 n^2)$) total work. For $m = n = 300$, that reaches roughly $8.1 \times 10^9$ operations. Repeatedly re-verifying the same interior `'1'` cells is redundant because adjacent squares overlap almost completely.
+
+To eliminate redundant verification, anchor each square at its **bottom-right corner** and define `dp[i][j]` (for row index $0 \le i < m$ and column index $0 \le j < n$) as the **side length** of the largest all-`'1'` square whose bottom-right corner lies at `(i, j)`. When `matrix[i][j] == '0'`, no valid square can end at `(i, j)`, so `dp[i][j] = 0`. When `matrix[i][j] == '1'` and both `i > 0` and `j > 0`, the side length obeys the local recurrence (similar in spirit to the ending-at-index anchoring in [2.7](maximum-product-subarray.md)):
 
 $$
 dp[i][j] = 1 + \min\big(dp[i-1][j],\; dp[i][j-1],\; dp[i-1][j-1]\big)
 $$
+
+In the algorithm, evaluating cell `(i, j)` in row-major order reads three already-finalized table entries (directly above `dp[i - 1][j]`, directly left `dp[i][j - 1]`, and diagonally above-left `dp[i - 1][j - 1]`), takes their minimum, and adds `1` in constant time.
 
 <figure>
 <img src="../figures/ch02_maximal_square_bottleneck.svg" alt="Maximal Square: Three-Neighbor Geometric Bottleneck"/>
@@ -124,6 +128,7 @@ public class MaximalSquare {
                 }
             }
         }
+
         return maxSize * maxSize;                        // area
     }
 }
@@ -152,6 +157,7 @@ public:
                 }
             }
         }
+
         return maxSize * maxSize;                        // area
     }
 };
@@ -175,6 +181,7 @@ def maximal_square(matrix: list[list[str]]) -> int:
                 else:
                     dp[i][j] = min(dp[i-1][j], dp[i][j-1], dp[i-1][j-1]) + 1
                 max_size = max(max_size, dp[i][j])
+
     return max_size * max_size                       # area
 ```
 
@@ -248,17 +255,23 @@ At `(1, 1)`, all three preceding neighbors report side-1 squares, enabling the c
 
 ## Complexity
 
+Let $m$ and $n$ denote the number of rows and columns in `matrix`.
+
 **Time.** Each cell in the $m \times n$ matrix is visited once with constant work per cell:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
+Every cell `(i, j)` performs at most one three-way minimum, one addition, and one update to `maxSize`.
+
 **Space.** Storing the full dynamic programming table requires $O(m \cdot n)$ space, which can be reduced to $O(n)$ by maintaining a rolling row alongside a single scalar holding the prior diagonal value `dp[i - 1][j - 1]`:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
+
+The full table allocates $m \cdot n$ integer side-length entries, while rolling-row compression keeps only the $n$ entries of the active row plus one scalar diagonal variable.
 
 ## Variants and Follow-Ups
 

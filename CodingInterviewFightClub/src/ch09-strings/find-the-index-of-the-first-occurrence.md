@@ -22,15 +22,17 @@ Input:  haystack = "leetcode", needle = "leeto"  -> Output: -1
 
 ## Intuition: Comparing Rolling Hashes Instead of Substrings
 
-A direct sliding-window scan aligns `needle` at each of the $n - m + 1$ candidate start indices and compares up to $m$ characters per window. On repetitive strings such as `haystack = "aaaa...ab"` and `needle = "aaab"`, almost every window fails on its final character, incurring $\Theta(n \cdot m)$ comparisons (up to $10^8$ operations when $n = m = 10^4$).
+Consider searching for `needle = "sad"` inside `haystack = "sadbutsad"`. Treating each lowercase letter as a base-26 digit (`a = 0, b = 1, ..., s = 18, ..., z = 25`), the 3-letter pattern `"sad"` corresponds to the single base-26 number $18 \cdot 26^2 + 0 \cdot 26 + 3 = 12171$. When a 3-letter window slides one step from `"sad"` to `"adb"`, recomputing from scratch is unnecessary: subtract the outgoing leading digit ($18 \cdot 26^2$), shift the remaining digits left by multiplying by $26$, and add the incoming digit `'b'` ($1$). Almost every non-matching window fails this $O(1)$ numeric check immediately, and character-by-character verification runs only when a window's numeric fingerprint matches `"sad"`.
 
-The **Rabin-Karp** algorithm compresses each length-$m$ substring into a polynomial fingerprint modulo a large prime $P = 10^9 + 7$ using base $B = 26$:
+Let $n = |\text{haystack}|$ be the length of the text and $m = |\text{needle}|$ be the length of the pattern. A direct sliding-window scan aligns `needle` at each of the $n - m + 1$ candidate start indices and compares up to $m$ characters per window. On repetitive strings such as `haystack = "aaaa...ab"` and `needle = "aaab"`, almost every window fails on its final character, incurring $\Theta(n \cdot m)$ comparisons (up to $10^8$ operations when $n = m = 10^4$).
+
+The **Rabin-Karp** algorithm compresses each length-$m$ substring into a polynomial fingerprint. For any string $s$, window start index $i$, character offset $k \in \{0, \dots, m - 1\}$, zero-based letter value $\text{val}(c) = c - \text{'a'}$, base $B = 26$, and large prime modulus $P = 10^9 + 7$, the hash of the window `s[i..i+m-1]` is:
 
 $$
 H(s[i..i+m-1]) = \left(\sum_{k=0}^{m-1} \text{val}(s[i+k]) \cdot B^{m-1-k}\right) \bmod P
 $$
 
-Because consecutive windows `s[i..i+m-1]` and `s[i+1..i+m]` share $m - 1$ overlapping characters, the next fingerprint derives from the previous one in $O(1)$ arithmetic operations: subtract the outgoing leading term $\text{val}(s[i]) \cdot B^{m-1} \bmod P$, multiply the remainder by $B$, and add the incoming character $\text{val}(s[i+m])$. The algorithm invokes the $O(m)$ exact comparison `matches()` only when `windowHash == targetHash`, skipping almost all non-matching alignments in $O(1)$ time.
+In the algorithm, the initialization loop evaluates this sum once to produce `targetHash` for `needle` and the initial `windowHash` for `haystack[0..m-1]`, while precomputing `power = B^{m-1} mod P`. Because consecutive windows `s[i..i+m-1]` and `s[i+1..i+m]` share $m - 1$ overlapping characters, the next fingerprint derives from the previous one in $O(1)$ arithmetic operations: subtract the outgoing leading term $\text{val}(s[i]) \cdot B^{m-1} \bmod P$, multiply the remainder by $B$, and add the incoming character $\text{val}(s[i+m])$. The algorithm invokes the $O(m)$ exact comparison `matches()` only when `windowHash == targetHash`, skipping almost all non-matching alignments in $O(1)$ time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -148,6 +150,7 @@ public class FindTheIndexOfTheFirstOccurrence {
             int start = i - m + 1;
             if (window == target && matches(haystack, needle, start)) return start;
         }
+
         return -1;
     }
 
@@ -157,6 +160,7 @@ public class FindTheIndexOfTheFirstOccurrence {
         for (int j = 0; j < needle.length(); j++) {
             if (haystack.charAt(start + j) != needle.charAt(j)) return false;
         }
+
         return true;
     }
 }
@@ -172,6 +176,7 @@ class FindTheIndexOfTheFirstOccurrence {
         for (int j = 0; j < (int)needle.size(); j++) {
             if (haystack[start + j] != needle[j]) return false;
         }
+
         return true;
     }
 
@@ -204,6 +209,7 @@ public:
             int start = i - m + 1;
             if (window == target && matches(haystack, needle, start)) return start;
         }
+
         return -1;
     }
 };
@@ -227,6 +233,7 @@ def str_str(haystack: str, needle: str) -> int:
     target = 0
     window = 0
     power = 1
+
     for i in range(m):
         target = (target * base + ord(needle[i]) - ord("a")) % mod
         window = (window * base + ord(haystack[i]) - ord("a")) % mod
@@ -246,6 +253,7 @@ def str_str(haystack: str, needle: str) -> int:
         start = i - m + 1
         if window == target and matches(start):
             return start
+
     return -1
 ```
 
@@ -312,13 +320,17 @@ Conceptually, advancing the window from `"sad"` to `"adb"` subtracts $s \cdot 26
 
 ## Complexity
 
-**Time.** Expected linear time across hash updates and rare verifications:
+Let $n = |\text{haystack}|$ and $m = |\text{needle}|$.
+
+**Time.** Initializing both hashes takes $O(m)$ time, and sliding the window across the remaining $n - m$ positions performs $O(1)$ modular arithmetic per step with rare $O(m)$ collision checks:
 
 $$
 T(n, m) = O(n + m) \text{ expected}, \quad O(n \cdot m) \text{ worst case (collisions)}
 $$
 
-**Space.** Constant auxiliary storage for scalar accumulators:
+In practice, only hash-matching windows trigger `matches()`, so expected runtime stays linear in $n + m$, while pathological inputs that collide at every alignment degrade to $O(n \cdot m)$.
+
+**Space.** Only scalar accumulators (`targetHash`, `windowHash`, `power`, and loop indices) are allocated:
 
 $$
 S(n, m) = O(1)

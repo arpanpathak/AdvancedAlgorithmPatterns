@@ -22,11 +22,13 @@ Input:  num = 9973   -> Output: 9973
 
 ## Intuition: Swapping the Leftmost Improvable Digit
 
-An exhaustive baseline tries all $\binom{d}{2}$ pairs of digit indices, swaps each pair, parses the resulting integer, and tracks the maximum, taking $O(d^3)$ time for a $d$-digit number. While small for 32-bit integers, that approach ignores the strict positional dominance of base-10 notation.
+Start with `num = 2736`. Swapping the leftmost digit `'2'` with `'7'` immediately adds `5000` (yielding `7236`), whereas any swap among the remaining digits `'7'`, `'3'`, and `'6'` can alter at most the hundreds place. On `num = 98368`, the leading `'9'` and `'8'` already have no larger digit to their right, so the first improvable position is `'3'` at index `2`; the largest digit to its right is `'8'` at index `4`, so swapping indices `2` and `4` yields `98863`.
 
-In positional notation, increasing a digit at index `i` by even $1$ adds $10^{d - 1 - i}$, which strictly exceeds any possible improvement obtainable by swapping digits strictly to the right of `i`. Therefore, the optimal single swap selects the *leftmost* index `i` for which a strictly larger digit exists in `digits[i + 1..d - 1]`, and promotes the *largest* available digit `d > digits[i]` into position `i`. When that largest digit occurs multiple times to the right of `i`, swapping `digits[i]` with its *rightmost* occurrence `last[d]` places the smaller displaced digit `digits[i]` at the lowest positional weight, maximizing the resulting integer.
+For a number with $m$ decimal digits, an exhaustive baseline tries all $\binom{m}{2}$ pairs of digit indices, swaps each pair, parses the resulting integer, and tracks the maximum, taking $O(m^3)$ time. While small for 32-bit integers, that approach ignores the strict positional dominance of base-10 notation.
 
-Recording `last[d]` as the rightmost index of each decimal digit $0 \dots 9$ allows a left-to-right scan that probes candidate digits from $9$ down to `digits[i] + 1`. Tracing `num = 98368` (with `last`: `3 -> 2`, `6 -> 3`, `8 -> 4`, `9 -> 0`):
+In positional notation, increasing the digit at index `i` ($0 \le i < m$) by even $1$ adds $10^{m - 1 - i}$, which strictly exceeds any possible improvement obtainable by swapping digits strictly to the right of `i`. This positional dominance dictates a direct greedy scan: find the *leftmost* index `i` for which a strictly larger digit value $d > \text{digits}[i]$ exists in `digits[i + 1..m - 1]`, and promote the *largest* such digit $d \in \{0, \dots, 9\}$ into position `i`. When that largest digit $d$ occurs multiple times to the right of `i`, swapping `digits[i]` with its *rightmost* occurrence `last[d]` places the smaller displaced digit `digits[i]` at the lowest positional weight, maximizing the resulting integer.
+
+Recording `last[d]` as the rightmost index of each decimal digit $d \in \{0, \dots, 9\}$ turns the search into a left-to-right scan over `i` that probes candidate digits $d$ from `9` down to `digits[i] + 1` and performs the swap on the first hit with `last[d] > i`. Tracing `num = 98368` (with `last`: `3 -> 2`, `6 -> 3`, `8 -> 4`, `9 -> 0`):
 
 | Index `i` | `digits[i]` | Candidates `d` probed (`9` down to `digits[i] + 1`) | First `last[d] > i` | Decision | Resulting value |
 | --- | --- | --- | --- | --- | --- |
@@ -123,6 +125,7 @@ public class MaximumSwap {
                 }
             }
         }
+
         return num;
     }
 }
@@ -152,6 +155,7 @@ public:
                 }
             }
         }
+
         return num;
     }
 };
@@ -190,6 +194,7 @@ impl Solution {
 
         for i in 0..digits.len() {
             let curr = (digits[i] - b'0') as usize;
+
             for d in ((curr + 1)..=9).rev() {
                 if let Some(j) = last[d].filter(|&j| j > i) {
                     digits.swap(i, j);
@@ -200,6 +205,7 @@ impl Solution {
                 }
             }
         }
+
         num
     }
 }
@@ -216,16 +222,18 @@ i=0 ('2'): d=9..3: last[7]=1 > 0 -> swap digits[0] with digits[1] -> "7236" ✓
 
 ## Complexity
 
-**Time.** At most $10$ candidate checks per digit, where $d$ is the number of decimal digits:
+Let $m$ be the number of decimal digits in `num` ($m = O(\log_{10} \text{num})$).
+
+**Time.** One pass to populate `last`, followed by at most $10$ constant-time candidate checks per digit:
 
 $$
-T = O(d)
+T(m) = O(m)
 $$
 
-**Space.** The digit array and the fixed 10-element index table:
+**Space.** The digit array of length $m$ and the fixed 10-element index table:
 
 $$
-S = O(d)
+S(m) = O(m)
 $$
 
 ## Variants and Follow-Ups

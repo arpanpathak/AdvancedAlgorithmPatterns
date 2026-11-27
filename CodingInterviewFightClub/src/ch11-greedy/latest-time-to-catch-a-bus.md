@@ -22,18 +22,20 @@ Output: 16
 
 ## Intuition: Simulate Greedy Boarding, Then Back Off From the Last Slot
 
-Testing candidate arrival times by repeated boarding simulations or binary search over the time range performs redundant passes over the passenger queue. Because the boarding rule is strictly chronological and deterministic, a single two-pointer simulation over sorted `buses` and sorted `passengers` reveals the exact state of the final bus.
+Walk through `buses = [10, 20]`, `passengers = [2, 17, 18, 19]`, and `capacity = 2`. Bus `10` boards passenger `2` and departs with an empty seat because passenger `17` arrives after `10`. Bus `20` then boards passengers `17` and `18` and fills both seats, leaving passenger `19` behind. To get onto bus `20`, an extra traveler must beat passenger `18` into the final seat. Arriving at `18` or `17` collides with an existing passenger, so stepping backward skips both occupied minutes and lands on `16`.
+
+Testing candidate arrival times by repeated boarding simulations or binary search over the time range performs redundant passes over the passenger queue. Because boarding is strictly chronological and deterministic, sorting `buses` (length $b$) and `passengers` (length $p$) lets a single two-pointer simulation reveal the exact state of the final bus.
 
 Once the final bus has been filled as far as possible, the upper bound on a valid arrival time splits into two exhaustive cases:
 1. **The last bus still has an open seat** (`lastBusPassengerCount < capacity`): arriving as late as `buses.last()` secures a seat on the final bus.
 2. **The last bus is full** (`lastBusPassengerCount == capacity`): to board the final bus, the traveler must displace the last passenger who boarded it (`passengers[lastPassengerIdx - 1]`), which requires arriving strictly earlier than `passengers[lastPassengerIdx - 1]`.
 
-In both cases, any arrival time strictly earlier than that bound also catches a bus (either the final bus or an earlier one), so the problem reduces to finding the largest integer at or below the upper bound that is not occupied by any existing passenger.
+In both cases, any arrival time strictly earlier than that bound also catches a bus (either the final bus or an earlier one). The problem therefore reduces to finding the largest integer at or below the upper bound that is not occupied by any existing passenger.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Sort `buses` and `passengers` ascending and simulate boarding with a single monotone passenger pointer. The unconstrained latest catch time is `buses.last()` if the final bus has spare capacity, or `passengers[lastPassengerIdx - 1] - 1` if it is full. Stepping backward in lockstep with `passengers` from `lastPassengerIdx - 1` skips any contiguous block of occupied minutes in $O(p)$ time without a hash set.
+Sort `buses` and `passengers` ascending and simulate boarding with a single monotone passenger pointer. The unconstrained latest catch time is `buses.last()` if the final bus has spare capacity, or `passengers[lastPassengerIdx - 1] - 1` if it is full. Stepping backward in lockstep with `passengers` from `lastPassengerIdx - 1` skips any contiguous block of occupied minutes in $O(p)$ time (where $p$ is the number of passengers) without a hash set.
 
 </div>
 
@@ -161,10 +163,12 @@ public class LatestTimeToCatchABus {
         int latest = count < capacity ? buses[buses.length - 1] : passengers[idx - 1];
 
         int i = idx - 1;
+
         while (i >= 0 && passengers[i] == latest) {
             latest--;
             i--;
         }
+
         return latest;
     }
 }
@@ -200,10 +204,12 @@ public:
         int latest = count < capacity ? buses.back() : passengers[idx - 1];
 
         int i = idx - 1;
+
         while (i >= 0 && passengers[i] == latest) {
             latest--;
             i--;
         }
+
         return latest;
     }
 };
@@ -233,6 +239,7 @@ def latest_time_catch_the_bus(buses: list[int], passengers: list[int], capacity:
     latest = buses[-1] if count < capacity else passengers[idx - 1]
 
     i = idx - 1
+
     while i >= 0 and passengers[i] == latest:
         latest -= 1
         i -= 1
@@ -255,8 +262,10 @@ impl Solution {
         passengers.sort_unstable();
 
         let (mut idx, mut count) = (0usize, 0);
+
         for &bus in &buses {
             count = 0;
+
             while idx < passengers.len() && count < capacity && passengers[idx] <= bus {
                 idx += 1;
                 count += 1;
@@ -273,6 +282,7 @@ impl Solution {
             latest -= 1;
             idx -= 1;
         }
+
         latest
     }
 }
@@ -296,7 +306,9 @@ Output: 16
 
 ## Complexity
 
-**Time.** Sorting both arrays takes $O(b \log b + p \log p)$, followed by a linear two-pointer simulation and back-off pass of $O(b + p)$:
+Let $b$ be the number of buses and $p$ be the number of passengers.
+
+**Time.** Sorting both arrays takes $O(b \log b + p \log p)$, followed by a linear two-pointer simulation and backward collision scan of $O(b + p)$:
 
 $$
 T(b, p) = O(b \log b + p \log p)

@@ -23,12 +23,16 @@ Output: ["eat","oath"]
 
 ## Intuition: Simultaneous Prefix Pruning with a Trie
 
-Running an independent single-word grid DFS from [12.0](../ch12-backtracking/pattern-primer.md) for each of the $N$ dictionary words scales as $O(N \cdot m \cdot n \cdot 4^L)$. With $N = 3 \times 10^4$ words, this baseline re-walks identical board prefixes thousands of times (for example, searching `"oat"`, `"oath"`, and `"oaths"` independently from every `'o'` cell) and exceeds time limits.
+Trace the $4 \times 4$ example board with `words = ["oath", "pea", "eat", "rain"]`. First insert all four words into a single Trie so `root` has outgoing edges only for `'o'`, `'p'`, `'e'`, and `'r'`. Starting DFS at `(0, 0)` (`'o'`), the board cursor steps `(0,0) -> (0,1) -> (1,1) -> (2,1)` in lockstep with the Trie path `root -> o -> a -> t -> h`, recording `"oath"` and clearing `isWord = false` so `"oath"` is never added twice. Meanwhile, starting at `(2, 3)` (`'r'`) checks its neighbors `{'e', 'k', 'v'}` against `node.children['a']`, finds no match, and prunes `"rain"` at depth 2, while `"pea"` incurs zero DFS steps because `'p'` never appears on the board.
+
+By contrast, on an $m \times n$ grid with $N$ dictionary words of maximum length $L$, running an independent single-word grid DFS from [12.0](../ch12-backtracking/pattern-primer.md) for each of the $N$ words scales as $O(N \cdot m \cdot n \cdot 4^L)$. With $N = 3 \times 10^4$ words, this baseline re-walks identical board prefixes thousands of times (for example, searching `"oat"`, `"oath"`, and `"oaths"` independently from every `'o'` cell) and exceeds time limits.
 
 The structural invariant that collapses $N$ independent board searches into one unified pass is **lockstep Trie + Grid DFS**:
 1. Insert all dictionary words into a prefix tree ([13.1](../ch13-tries/implement-trie.md)), merging shared prefixes into common root-to-node paths.
 2. Start one DFS from each board cell `(r, c)` paired with the Trie `root`. At every step, consult `node.children[board[r][c]]`: if no outgoing edge exists, *no* dictionary word extends the current board path, so the branch terminates immediately in $O(1)$ time.
 3. Mark the active cell in place with a sentinel `'#'` before recursing into its four neighbors, and restore `board[r][c] = ch` upon return.
+
+In the algorithm, advancing `(r, c)` and `node = node.children[ch]` together prunes every dead prefix in $O(1)$ time, while the `'#'` sentinel prevents revisiting a cell along the same path without allocating a visited matrix.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -165,6 +169,7 @@ public class WordSearchII {
         }
 
         board[r][c] = '#';
+
         for (int[] d : dirs) dfs(board, r + d[0], c + d[1], next, result);
         board[r][c] = ch;
     }
@@ -176,8 +181,10 @@ public class WordSearchII {
      */
     public List<String> findWords(char[][] board, String[] words) {
         TrieNode root = new TrieNode();
+
         for (String w : words) {
             TrieNode node = root;
+
             for (char c : w.toCharArray()) {
                 node.children.putIfAbsent(c, new TrieNode());
                 node = node.children.get(c);
@@ -227,6 +234,7 @@ class WordSearchII {
         }
 
         board[r][c] = '#';
+
         for (auto& d : dirs) dfs(board, r + d[0], c + d[1], next, result);
         board[r][c] = ch;
     }
@@ -239,8 +247,10 @@ public:
      */
     std::vector<std::string> findWords(std::vector<std::vector<char>>& board, std::vector<std::string>& words) {
         TrieNode* root = new TrieNode();
+
         for (auto& w : words) {
             TrieNode* node = root;
+
             for (char c : w) {
                 if (!node->children.count(c)) node->children[c] = new TrieNode();
                 node = node->children[c];
@@ -266,7 +276,6 @@ class TrieNode:
         self.children = {}
         self.word = None
 
-
 def find_words(board: list[list[str]], words: list[str]) -> list[str]:
     """
     @param board: letter grid
@@ -274,8 +283,10 @@ def find_words(board: list[list[str]], words: list[str]) -> list[str]:
     @return:      all words found on the board
     """
     root = TrieNode()
+
     for w in words:
         node = root
+
         for ch in w:
             node = node.children.setdefault(ch, TrieNode())
         node.word = w
@@ -301,6 +312,7 @@ def find_words(board: list[list[str]], words: list[str]) -> list[str]:
             nxt.word = None
 
         board[r][c] = "#"
+
         for dr, dc in dirs:
             dfs(r + dr, c + dc, nxt, path + ch)
         board[r][c] = ch
@@ -333,6 +345,7 @@ impl TrieArena {
 
     fn insert(&mut self, word: &str) {
         let mut curr: NodeIndex = 0;
+
         for b in word.bytes() {
             let idx = (b - b'a') as usize;
             let next = match self.nodes[curr].children[idx] {
@@ -352,6 +365,7 @@ impl TrieArena {
 
 pub fn find_words_arena(mut board: Vec<Vec<char>>, words: Vec<String>) -> Vec<String> {
     let mut arena = TrieArena::new();
+
     for w in &words {
         arena.insert(w);
     }
@@ -387,6 +401,7 @@ pub fn find_words_arena(mut board: Vec<Vec<char>>, words: Vec<String>) -> Vec<St
         }
 
         board[r as usize][c as usize] = '#';
+
         for &(dr, dc) in dirs {
             dfs(board, r + dr, c + dc, next_idx, arena, dirs, result);
         }
@@ -398,6 +413,7 @@ pub fn find_words_arena(mut board: Vec<Vec<char>>, words: Vec<String>) -> Vec<St
             dfs(&mut board, r as isize, c as isize, 0, &mut arena, &dirs, &mut result);
         }
     }
+
     result
 }
 ```
@@ -423,8 +439,10 @@ impl Solution {
     /// @return      all words found on the board
     pub fn find_words(mut board: Vec<Vec<char>>, words: Vec<String>) -> Vec<String> {
         let mut root = TrieNode::new();
+
         for w in &words {
             let mut node = &mut root;
+
             for ch in w.chars() {
                 node = node.children.entry(ch).or_insert_with(TrieNode::new);
             }
@@ -462,6 +480,7 @@ impl Solution {
             }
 
             board[r as usize][c as usize] = '#';
+
             for (dr, dc) in dirs {
                 dfs(board, r + dr, c + dc, next, m, n, dirs, result);
             }
@@ -473,6 +492,7 @@ impl Solution {
                 dfs(&mut board, r as i32, c as i32, &mut root, m as i32, n as i32, &dirs, &mut result);
             }
         }
+
         result
     }
 }
@@ -496,17 +516,23 @@ Prefix pruning eliminates unpromising branches immediately: any path beginning w
 
 ## Complexity
 
+Let $m$ and $n$ denote the board dimensions, $L$ denote the maximum length of any word in `words`, and $\sum |w|$ denote the total number of characters across all words in `words`.
+
 **Time.** Building the trie takes $O(\sum |w|)$ time. The grid DFS starts from $m \cdot n$ cells and explores at most 4 directions at the first step and 3 thereafter up to maximum word length $L$:
 
 $$
 T = O(m \cdot n \cdot 4 \cdot 3^{L-1})
 $$
 
+Physically, each of the $m \cdot n$ starting cells can move in up to 4 directions initially and at most 3 unvisited directions on each subsequent step (since the parent cell is marked `'#'`), stopping at depth at most $L$ or earlier whenever `node.children[ch]` is absent.
+
 **Space.** Storing the trie requires space proportional to the total number of characters across all dictionary words:
 
 $$
 S = O(\text{total word length})
 $$
+
+Each unique character prefix occupies one Trie node, and the DFS recursion stack adds at most $O(L)$ auxiliary frames.
 
 ## Variants and Follow-Ups
 

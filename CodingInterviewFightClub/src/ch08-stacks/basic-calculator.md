@@ -23,9 +23,9 @@ Input:  s = "(1+(4+5+2)-3)+(6+8)"  -> Output: 23
 
 ## Intuition: Parentheses Form a Stack of Signs
 
-Without `*` and `/`, every integer in the expression contributes either `+num` or `-num` to the final sum; no partial sub-expression values need to be buffered. Repeatedly locating and rewriting innermost parenthesized substrings takes $O(n^2)$ time on deeply nested expressions such as `"-(1-(2-(3-...)))"`.
+Consider `s = "1-(2-3)"`. Distributing the minus sign across the parentheses rewrites the expression as `1 - 2 + 3 = 2`: the leading `'-'` before `'('` flips every inner sign (`+2` becomes `-2` and `-3` becomes `+3`). Without `*` and `/`, every integer in the expression contributes either `+num` or `-num` to the final sum, so no partial sub-expression values need to be buffered. Repeatedly locating and rewriting innermost parenthesized substrings takes $O(n^2)$ time on deeply nested expressions of length $n$ such as `"-(1-(2-(3-...)))"`.
 
-Distributing signs algebraically reveals that parentheses only ever flip or preserve the sign applied to all terms inside them: `-(a - b) = -a + b`. A **sign stack** initialized to `[1]` tracks the effective enclosing sign at the current nesting depth. Addition preserves `signStack.top`, subtraction negates `signStack.top`, `(` pushes the active `sign` onto the stack as the new enclosing context, and `)` pops it:
+Because parentheses only flip or preserve the sign applied to all terms inside them (`-(a - b) = -a + b`), a **sign stack** initialized to `[+1]` tracks the effective enclosing sign in $\{-1, +1\}$ at the current nesting depth. Addition preserves `signStack.top`, subtraction negates `signStack.top`, `'('` pushes the active `sign` onto the stack as the new enclosing context, and `')'` pops it:
 
 ```
 stack of signs, initialized to [1], currentSign = 1
@@ -132,6 +132,7 @@ public class BasicCalculator {
                 stack.pop();
             }
         }
+
         return result + sign * number;
     }
 }
@@ -169,6 +170,7 @@ public:
                 signs.pop();
             }
         }
+
         return result + sign * number;
     }
 };

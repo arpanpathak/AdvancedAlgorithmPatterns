@@ -25,12 +25,18 @@ Output: [1,2]        (2 + 4, not [0,0] because index 0 cannot be reused)
 
 ## Intuition: One-Pass Complement Lookup
 
-Testing every unordered pair of indices $(j, i)$ with $j < i$ performs $\Theta(n^2)$ comparisons. Sorting the array to apply a two-pointer scan lowers the runtime to $O(n \log n)$, yet reorders elements and discards their original positions unless auxiliary `(value, originalIndex)` tuples are allocated, still falling short of linear time.
+Consider `nums = [3, 2, 4]` with `target = 6`. Scanning left to right while recording visited values in a hash map `seen`: at index `0` (`3`), the required partner `6 - 3 = 3` is not yet in `seen`, so `3 -> 0` is stored (preventing index `0` from pairing with itself). At index `1` (`2`), partner `6 - 2 = 4` is absent, so `2 -> 1` is stored. At index `2` (`4`), partner `6 - 4 = 2` is already present in `seen` at index `1`, immediately returning `[1, 2]` in one pass.
 
-Every valid solution consists of two distinct indices $j < i$ satisfying $\text{nums}[j] + \text{nums}[i] = \text{target}$, or equivalently $\text{nums}[j] = \text{target} - \text{nums}[i]$. Maintaining a hash map `seen` that maps each previously visited value at indices $0 \dots i - 1$ to its index reduces the search for the partner of `nums[i]` to a single $O(1)$ expected-time lookup:
+Testing every unordered pair of indices $(j, i)$ with $j < i$ performs $\Theta(n^2)$ comparisons across an array of length $n$. Sorting the array to apply a two-pointer scan lowers the runtime to $O(n \log n)$, yet reorders elements and discards their original positions unless auxiliary `(value, originalIndex)` tuples are allocated, still falling short of linear time.
 
-- If `target - x` is present in `seen`, the answer is `(seen[target - x], i)`.
-- Otherwise, record `x -> i` and advance to the next index.
+Formalizing the single-pass scan turns pair search into complement lookup. Every valid solution consists of an earlier index $j$ and a later index $i$ with $0 \le j < i < n$ satisfying $\text{nums}[j] + \text{nums}[i] = \text{target}$, or equivalently:
+
+$$\text{nums}[j] = \text{target} - \text{nums}[i]$$
+
+In the algorithm, this rearrangement means that upon reaching index $i$ with current value $x = \text{nums}[i]$, every earlier element at indices $0 \dots i - 1$ is already stored in `seen` (`value -> index`), so a single $O(1)$ expected-time lookup for `target - x` locates the unique partner index $j$ without scanning backward:
+
+- If `target - x` is present in `seen`, return `(seen[target - x], i)`.
+- Otherwise, record `x -> i` in `seen` and advance to the next index.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -101,6 +107,7 @@ public class TwoSum {
             }
             seen.put(nums[i], i);
         }
+
         return new int[0];
     }
 }
@@ -127,6 +134,7 @@ public:
             }
             seen[nums[i]] = i;
         }
+
         return {};
     }
 };
@@ -146,6 +154,7 @@ def two_sum(nums: list[int], target: int) -> list[int]:
         if complement in seen:
             return [seen[complement], i]
         seen[num] = i
+
     return []
 ```
 

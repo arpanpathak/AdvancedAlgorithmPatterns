@@ -22,12 +22,14 @@ Input:  nums = [-1,-1]     -> Output: [0,0]
 
 ## Intuition: Right-to-Left Traversal with a Rank-Indexed Fenwick Tree
 
-Scanning every suffix `j > i` with nested loops takes $O(n^2)$ time because each position `i` re-scans elements to its right from scratch. To break the quadratic barrier, we need a dynamic frequency structure that answers "how many elements to the right of `i` are strictly smaller than `nums[i]`?" in $O(\log n)$ time.
+Consider `nums = [5, 2, 6, 1]`. Walking backward from right to left and dropping each seen number into a running tally gives immediate answers: at `1`, the tally is empty (`0` smaller); at `6`, the tally holds `{1}` (`1` smaller); at `2`, the tally holds `{1, 6}` (`1` smaller); at `5`, the tally holds `{1, 2, 6}` (`2` smaller). Replacing the distinct values `[1, 2, 5, 6]` with dense 1-based ranks `1, 2, 3, 4` allows a Fenwick tree to answer each "how many seen ranks are below `r`?" query in $O(\log n)$ time instead of scanning the suffix linearly.
+
+Formally, let $n$ be the length of `nums`, let $k \le n$ be the number of distinct values in `nums`, and let $r \in [1, k]$ denote the 1-based sorted rank of `nums[i]`. Scanning every suffix `j > i` with nested loops takes $O(n^2)$ time because each position `i` re-scans elements to its right from scratch.
 
 Three structural invariants combine to achieve $O(n \log n)$ time:
 1. **Right-to-left sweep:** Processing indices from `n - 1` down to `0` guarantees that when visiting index `i`, the auxiliary frequency structure contains **exact membership of the suffix** `nums[i + 1..n - 1]`, with zero elements from the prefix `nums[0..i]`.
 2. **Coordinate compression (rank transform):** Input values may be negative or span $[-10^9, 10^9]$, whereas a Fenwick tree ([14.8](segment-tree-and-fenwick.md)) requires dense 1-based indices in $[1, k]$. Mapping each unique sorted value to its 1-based rank $r \in [1, k]$ ($k \le n$) preserves strict ordering while bounding the tree size to $O(n)$ (as in [10.12](../ch10-hash-tables/rank-transform-of-an-array.md)).
-3. **Prefix query at `r - 1`:** Querying `bit.query(r - 1)` sums frequencies over all seen ranks in $[1, r - 1]$, counting strictly smaller elements to the right in $O(\log n)$ time before inserting `r` via `bit.update(r, 1)`.
+3. **Prefix query at `r - 1`:** Querying `bit.query(r - 1)` sums frequencies over all seen ranks in $[1, r - 1]$, counting strictly smaller elements to the right in $O(\log n)$ time before inserting `r` via `bit.update(r, 1)`. Physically, querying `r - 1` reads only the suffix elements strictly smaller than `nums[i]`, and calling `update(r, 1)` immediately exposes `nums[i]` to all earlier indices to its left.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -103,6 +105,7 @@ public class CountOfSmallerNumbersAfterSelf {
 
     private int query(int i) {
         int sum = 0;
+
         while (i > 0) { sum += tree[i]; i -= i & -i; }
         return sum;
     }
@@ -117,6 +120,7 @@ public class CountOfSmallerNumbersAfterSelf {
 
         Map<Integer, Integer> rank = new HashMap<>();
         int r = 1;
+
         for (int v : sorted) if (!rank.containsKey(v)) rank.put(v, r++);
 
         tree = new int[r];
@@ -127,6 +131,7 @@ public class CountOfSmallerNumbersAfterSelf {
             res[i] = query(rk - 1);          // strictly smaller
             update(rk, 1);
         }
+
         return Arrays.asList(res);
     }
 }
@@ -146,6 +151,7 @@ class CountOfSmallerNumbersAfterSelf {
 
     int query(int i) {
         int sum = 0;
+
         while (i > 0) { sum += tree[i]; i -= i & -i; }
         return sum;
     }
@@ -161,6 +167,7 @@ public:
 
         std::unordered_map<int, int> rank;
         int r = 1;
+
         for (int v : sorted) if (!rank.count(v)) rank[v] = r++;
 
         tree.assign(r, 0);
@@ -171,6 +178,7 @@ public:
             res[i] = query(rk - 1);          // strictly smaller
             update(rk, 1);
         }
+
         return res;
     }
 };
@@ -188,11 +196,12 @@ class Fenwick:
 
     def query(self, i: int) -> int:
         total = 0
+
         while i > 0:
             total += self.tree[i]
             i -= i & -i
-        return total
 
+        return total
 
 def count_smaller(nums: list[int]) -> list[int]:
     """
@@ -225,6 +234,7 @@ impl Fenwick {
 
     fn query(&self, mut i: usize) -> i32 {
         let mut total = 0;
+
         while i > 0 { total += self.tree[i]; i -= i & i.wrapping_neg(); }
         total
     }
@@ -249,6 +259,7 @@ impl Solution {
             result[i] = bit.query(r - 1);   // strictly smaller
             bit.update(r, 1);
         }
+
         result
     }
 }

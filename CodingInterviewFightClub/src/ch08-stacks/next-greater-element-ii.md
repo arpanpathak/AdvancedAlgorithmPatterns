@@ -25,9 +25,9 @@ Output: [2,3,4,-1,4] (the last 3 wraps to the first 4)
 
 ## Intuition: Model the Circle as a Doubled Array Swept Once
 
-Scanning forward modulo $n$ from each index $i$ independently requires up to $n$ steps per element, yielding $O(n^2)$ time on strictly decreasing arrays. Circular wrap-around extends the linear monotonic sweep from [8.3](daily-temperatures.md) in one respect: an element may find its next greater value **after wrapping past the end of the array**. Because any element's next greater value lies at most $n - 1$ steps ahead in circular order, unrolling the array once to length $2n$ exposes every possible circular successor in a single left-to-right pass.
+Consider `nums = [1, 2, 1]` of length $n = 3$. In a linear left-to-right scan, index `0` (`1`) resolves immediately at index `1` (`2`), while index `2` (`1`) reaches the end of the array unresolved; wrapping around to the front lets index `2` see `2` at index `1`. Unrolling the array once into `[1, 2, 1, 1, 2, 1]` of length $2n = 6$ exposes that circular neighbor at virtual index `4` (which maps back to `4 % 3 = 1`). By contrast, scanning forward modulo $n$ from each index $i$ independently requires up to $n$ steps per element, yielding $O(n^2)$ time on strictly decreasing arrays.
 
-Two equivalent formulations handle this wrap-around:
+Because any element's next greater value lies at most $n - 1$ steps ahead in circular order, sweeping virtual index `i` across `0` through `2 * n - 1` exposes every possible circular successor in a single monotonic-stack pass, extending [8.3](daily-temperatures.md) to circular arrays. Two equivalent formulations implement this wrap-around:
 
 1. **Doubled array:** Conceptually concatenate `nums` with itself and sweep $2n$ positions, recording results only for the first $n$ indices.
 2. **Modulo indexing:** Sweep `i` from `0` to `2 * n - 1`, read `nums[i % n]`, and push indices onto the stack only during the *first* pass (`i < n`).
@@ -111,11 +111,13 @@ public class NextGreaterElementII {
 
         for (int i = 0; i < 2 * n; i++) {
             int cur = nums[i % n];
+
             while (!stack.isEmpty() && nums[stack.peek()] < cur) {
                 result[stack.pop()] = cur;
             }
             if (i < n) stack.push(i);                // push only first-pass indices
         }
+
         return result;
     }
 }
@@ -138,12 +140,14 @@ public:
 
         for (int i = 0; i < 2 * n; i++) {
             int cur = nums[i % n];
+
             while (!st.empty() && nums[st.top()] < cur) {
                 result[st.top()] = cur;
                 st.pop();
             }
             if (i < n) st.push(i);                   // push only first-pass indices
         }
+
         return result;
     }
 };
@@ -161,10 +165,12 @@ def next_greater_elements(nums: list[int]) -> list[int]:
 
     for i in range(2 * n):
         cur = nums[i % n]
+
         while stack and nums[stack[-1]] < cur:
             result[stack.pop()] = cur
         if i < n:
             stack.append(i)                      # push only first-pass indices
+
     return result
 ```
 
@@ -179,6 +185,7 @@ impl Solution {
 
         for i in 0..2 * n {
             let cur = nums[i % n];
+
             while let Some(&idx) = stack.last() {
                 if nums[idx] >= cur {
                     break;
@@ -190,6 +197,7 @@ impl Solution {
                 stack.push(i); // push only first-pass indices
             }
         }
+
         result
     }
 }

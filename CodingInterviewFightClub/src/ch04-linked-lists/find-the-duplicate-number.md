@@ -22,14 +22,16 @@ Input:  nums = [3,1,3,4,2]   -> Output: 3
 
 ## Intuition: Array Values as Functional-Graph Pointers
 
+Consider `nums = [1, 3, 4, 2, 2]`, which has $5$ positions (indices $0$ through $4$) holding values in $[1, 4]$. Treat each index $i$ as a linked-list node whose `next` pointer is `nums[i]`, and start walking from index `0`: `0 -> 1 -> 3 -> 2 -> 4 -> 2 -> 4 -> ...`. Because both index `3` and index `4` store `2`, two different arrows converge on node `2`, forming the exact entry point of the loop `2 -> 4 -> 2`. Meanwhile, because no array element equals `0`, no arrow ever points back to index `0`, so the walk always begins on an acyclic stem outside the cycle.
+
 A hash-set baseline detects the repeated value in $O(n)$ time but consumes $O(n)$ auxiliary memory, while sorting or in-place sign-flipping mutates `nums`, violating the read-only constraint. A quadratic nested-loop scan preserves both constraints but degrades to $O(n^2)$ time.
 
-The key structural insight is that the range constraint $1 \le \text{nums}[i] \le n$ on an array of length $n + 1$ (valid indices $[0, n]$) turns `nums` into an **implicit singly linked list** (a functional graph with out-degree $1$ at every vertex) defined by the transition $i \mapsto \text{nums}[i]$. By the pigeonhole principle, because $n + 1$ indices map into only $n$ possible target values $[1, n]$, at least two distinct indices $i \ne j$ share the same target value $x = \text{nums}[i] = \text{nums}[j]$. Consequently:
+Formally, let `nums` have length $n + 1$ (valid indices $\{0, 1, \dots, n\}$) with every value in $\{1, \dots, n\}$. The transition rule $i \mapsto \text{nums}[i]$ defines a **functional graph** (an implicit singly linked list where every vertex has out-degree $1$). By the pigeonhole principle, mapping $n + 1$ distinct indices into $n$ possible target values forces at least two distinct indices $i \ne j$ to share a common target value $x = \text{nums}[i] = \text{nums}[j]$:
 
-- Vertex $0$ has in-degree $0$ (no element equals $0$), so vertex $0$ lies strictly outside every cycle and forms the head of a stem entering a cycle.
-- The duplicate value $x$ has in-degree at least $2$ (one edge arriving from the stem and at least one edge from within the cycle), making $x$ the exact **cycle entry node**.
+- Vertex $0$ has in-degree $0$ (since $\text{nums}[k] \ge 1$ for every index $k$), so vertex $0$ lies strictly outside every cycle and forms the head of a stem entering a cycle.
+- The duplicate value $x$ has in-degree at least $2$ (one edge arriving from the stem and at least one edge from within the cycle), making $x$ the exact **cycle entry vertex**.
 
-Finding the duplicate therefore reduces directly to Floyd's two-phase cycle-entry algorithm ([4.2](linked-list-cycle.md), [4.5](linked-list-cycle-ii.md)) executed over array indices rather than heap pointers:
+Physically, advancing `slow = nums[slow]` steps one edge along this implicit list and advancing `fast = nums[nums[fast]]` steps two edges, reducing duplicate detection directly to Floyd's two-phase cycle-entry algorithm ([4.2](linked-list-cycle.md), [4.5](linked-list-cycle-ii.md)) over array indices rather than heap pointers:
 
 ```
 slow = nums[0]; fast = nums[0]
@@ -114,10 +116,12 @@ public class FindTheDuplicateNumber {
         }
 
         slow = nums[0];                       // phase 2: walk to the cycle entry
+
         while (slow != fast) {
             slow = nums[slow];
             fast = nums[fast];
         }
+
         return slow;
     }
 }
@@ -142,10 +146,12 @@ public:
         }
 
         slow = nums[0];                       // phase 2: walk to the cycle entry
+
         while (slow != fast) {
             slow = nums[slow];
             fast = nums[fast];
         }
+
         return slow;
     }
 };
@@ -166,9 +172,11 @@ def find_duplicate(nums: list[int]) -> int:
             break
 
     slow = nums[0]                         # phase 2: walk to the cycle entry
+
     while slow != fast:
         slow = nums[slow]
         fast = nums[fast]
+
     return slow
 ```
 
@@ -189,6 +197,7 @@ impl Solution {
         }
 
         slow = nums[0] as usize;           // phase 2: walk to the cycle entry
+
         while slow != fast {
             slow = nums[slow] as usize;
             fast = nums[fast] as usize;

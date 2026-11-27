@@ -28,9 +28,9 @@ Output: "0"
 
 ## Intuition: Eliminating High-Order Peaks
 
-Enumerating all $\binom{n}{k}$ ways to delete $k$ digits is exponential in $n$, and greedily deleting the $k$ globally largest digits fails whenever a larger digit sits in a lower-order place: on `num = "1432219"` with `k = 1`, removing the global maximum `'9'` yields `"143221"`, whereas removing the earlier peak `'4'` yields `"132219" < "143221"`.
+Consider `num = "1432219"` with `k = 1`. Deleting the globally largest digit `'9'` leaves `"143221"`, whereas deleting the earlier peak `'4'` (which is followed by the smaller digit `'3'`) leaves `"132219"`, a strictly smaller number. Because leftmost digits carry exponentially greater positional weight in base 10, replacing an earlier digit with a smaller neighbor always outweighs any change further right. Enumerating all $\binom{n}{k}$ subsets of $k$ digits to remove from an $n$-digit string is exponential in $n$, and greedily deleting the $k$ globally largest digits fails whenever a larger digit sits in a lower-order place.
 
-In positional notation, leftmost digits carry exponentially greater weight: reducing an earlier digit decreases the numerical value strictly more than any change to later digits. This yields the greedy exchange invariant: scanning left to right, whenever the incoming digit is strictly smaller than the preceding kept digit and deletions remain, removing the preceding kept digit strictly improves the prefix. Enforcing this rule maintains a **monotonic non-decreasing stack** of kept digits, where each incoming digit pops all strictly larger digits above it up to the budget of `k` total deletions.
+This positional dominance yields a greedy exchange invariant: scanning left to right, whenever the incoming digit is strictly smaller than the preceding kept digit and deletions remain, popping the preceding kept digit strictly decreases the resulting $(n - k)$-digit number. Enforcing this rule maintains a **monotonic non-decreasing stack** of kept digits, where each incoming digit pops all strictly larger digits above it up to the budget of `k` total deletions.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -122,6 +122,7 @@ public class RemoveKDigits {
         }
 
         StringBuilder sb = new StringBuilder();
+
         while (!stack.isEmpty()) sb.append(stack.pollLast());   // stack is reversed
         String s = sb.toString();
 
@@ -160,6 +161,7 @@ public:
         if (remaining > 0) st.resize(st.size() - remaining);   // trim increasing tail
 
         int start = 0;
+
         while (start < (int)st.size() && st[start] == '0') start++;  // strip leading zeros
         std::string result = st.substr(start);
         return result.empty() ? "0" : result;
@@ -204,6 +206,7 @@ impl Solution {
         }
 
         let mut stack: Vec<char> = Vec::with_capacity(num.len());
+
         for c in num.chars() {
             while remaining > 0 && stack.last().is_some_and(|&top| top > c) {
                 stack.pop();

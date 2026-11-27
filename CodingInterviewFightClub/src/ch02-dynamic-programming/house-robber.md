@@ -22,16 +22,20 @@ Input:  nums = [2,1,1,2]     -> Output: 4    (rob 0 and 3)
 
 ## Intuition: Binary Decision and Rolling State
 
-**Why exhaustive and greedy baselines fail.** Enumerating every valid non-adjacent subset of $n$ houses generates a recursion tree whose size follows the Fibonacci recurrence $F_{n+2} = \Theta(\phi^n)$ with $\phi = (1 + \sqrt{5}) / 2 \approx 1.618$, which becomes intractable well before $n = 100$. Local greedy heuristics also fail to produce global optima:
+Consider walking along the street `nums = [2, 7, 9, 3, 1]` from the first example. After inspecting the first two houses (`2` and `7`), the best total is `7`. Upon reaching house `2` (value `9`), the robber faces a clean binary choice: either take `9` and add it to the best total from two houses back (`2`, giving `11`), or skip `9` and keep the previous house's best total (`7`). Continuing this same comparison through houses `3` and `1` yields `12` (houses `0`, `2`, and `4`). Notice that at every house, the entire earlier prefix reduces to two numbers: the best total ending in a robbery and the best total ending in a skip.
+
+**Why exhaustive and greedy baselines fail.** Enumerating every valid non-adjacent subset of $n$ houses generates a recursion tree whose size follows the Fibonacci recurrence $F_{n+2} = \Theta(\phi^n)$, where $F_{n+2}$ is the $(n+2)$-th Fibonacci number and $\phi = (1 + \sqrt{5}) / 2 \approx 1.618$ is the golden ratio, which becomes intractable well before $n = 100$. Local greedy heuristics also fail to produce global optima:
 
 - **Largest-value-first greedy:** On `nums = [4, 5, 4]`, selecting the single largest value (`5` at index `1`) blocks both neighbors and yields `5`, whereas selecting indices `0` and `2` yields `8`.
 - **Strict even/odd alternation:** On `nums = [2, 1, 1, 2]`, summing even indices yields `2 + 1 = 3` and summing odd indices yields `1 + 2 = 3`, whereas skipping two consecutive middle houses (selecting indices `0` and `3`) yields `4`.
 
-**Optimal substructure and minimal state.** Define $dp[i]$ as the maximum total collectable from the prefix `nums[0..i]`. At each house `i`, the decision is binary: either select house `i` (which prohibits selecting house `i - 1`, leaving the optimal total from `nums[0..i-2]`) or skip house `i` (retaining the optimal total from `nums[0..i-1]`). This yields the recurrence:
+**Optimal substructure and minimal state.** For each house index $i$ ($0 \le i < n$) with cash value `nums[i]`, define $dp[i]$ as the maximum total collectable from the prefix `nums[0..i]` (with empty-prefix base values $dp[-1] = dp[-2] = 0$). At house $i$, the decision is binary: either select house $i$ (which prohibits selecting house $i - 1$, leaving the optimal total $dp[i-2]$ from `nums[0..i-2]`) or skip house $i$ (retaining the optimal total $dp[i-1]$ from `nums[0..i-1]`). This yields the recurrence:
 
 $$
 dp[i] = \max(dp[i-1],\; nums[i] + dp[i-2])
 $$
+
+At each step of the scan, this recurrence compares carrying forward the previous optimum $dp[i-1]$ against adding `nums[i]` to the non-adjacent optimum $dp[i-2]$ two houses back, updating the running best state in constant time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -100,11 +104,13 @@ public class HouseRobber {
      */
     public int rob(int[] nums) {
         int include = 0, exclude = 0;
+
         for (int num : nums) {
             int temp = include;
             include = num + exclude;                 // rob this: skip the previous
             exclude = Math.max(temp, exclude);       // skip this: keep the best so far
         }
+
         return Math.max(include, exclude);
     }
 }
@@ -122,11 +128,13 @@ public:
      */
     int rob(std::vector<int>& nums) {
         int include = 0, exclude = 0;
+
         for (int num : nums) {
             int temp = include;
             include = num + exclude;                 // rob this: skip the previous
             exclude = std::max(temp, exclude);       // skip this: keep the best so far
         }
+
         return std::max(include, exclude);
     }
 };
@@ -139,10 +147,12 @@ def rob(nums: list[int]) -> int:
     @return:     max money without robbing adjacent houses
     """
     include = exclude = 0
+
     for num in nums:
         temp = include
         include = num + exclude          # rob this: skip the previous
         exclude = max(temp, exclude)     # skip this: keep the best so far
+
     return max(include, exclude)
 ```
 
@@ -152,11 +162,13 @@ impl Solution {
     /// @return     max money without robbing adjacent houses
     pub fn rob(nums: Vec<i32>) -> i32 {
         let (mut include, mut exclude) = (0, 0);
+
         for num in nums {
             let temp = include;
             include = num + exclude;             // rob this: skip the previous
             exclude = temp.max(exclude);         // skip this: keep the best so far
         }
+
         include.max(exclude)
     }
 }
@@ -203,17 +215,21 @@ Each iteration updates the state machine: `include` (selecting the current house
 
 ## Complexity
 
-**Time.** The algorithm performs a single linear pass over the array:
+**Time.** Let $n$ be the number of houses and $T(n)$ be the worst-case running time. The algorithm performs a single linear pass over the array:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Only two scalar state variables and one temporary variable are maintained:
+Each house triggers three constant-time scalar updates (`temp`, `include`, and `exclude`), so work scales linearly with $n$.
+
+**Space.** Let $S(n)$ denote the auxiliary memory used beyond the input. Only two scalar state variables and one temporary variable are maintained:
 
 $$
 S(n) = O(1)
 $$
+
+Because every transition depends solely on the two most recent states, no $O(n)$ array is allocated.
 
 ## Variants and Follow-Ups
 

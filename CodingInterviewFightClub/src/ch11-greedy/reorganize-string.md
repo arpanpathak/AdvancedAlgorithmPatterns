@@ -22,16 +22,18 @@ Input:  s = "aaab"  -> Output: ""   (three 'a's cannot be separated by a single 
 
 ## Intuition: Schedule the Most Frequent Remaining Character with a One-Step Cooldown
 
-Backtracking over character permutations explores an exponential search space, while sorting the string and interleaving halves fails when frequencies are skewed unless placements are explicitly stratified by frequency. Instead, this problem uses the same greedy simulation architecture as [11.6](task-scheduler.md), specialized to an adjacency constraint (`k = 1`) rather than an arbitrary cooldown `n`.
+Compare the two examples `s = "aab"` and `s = "aaab"`. In `"aab"`, the two `'a'` copies require one separator between them, and the single `'b'` fills that slot to yield `"aba"`. In `"aaab"`, the three `'a'` copies require at least two separators (`a _ a _ a`), yet only one `'b'` is available, so no valid arrangement exists. When enough separators exist, always placing the most frequent available character keeps any single letter from taking over the remaining suffix, while holding the just-placed character out for one step guarantees it cannot land next to itself.
 
-Two structural invariants govern correctness:
+Backtracking over character permutations explores an exponential search space, while sorting the string and interleaving halves fails when frequencies are skewed unless placements are explicitly stratified by frequency. Instead, this problem uses the same greedy simulation architecture as [11.6](task-scheduler.md), specialized to an adjacency constraint (`k = 1`, meaning a one-step gap between identical characters) rather than an arbitrary cooldown `n`.
 
-1. **Pigeonhole feasibility bound:** Suppose the most frequent character appears $c$ times in a string of length $n$. Separating all $c$ copies requires at least $c - 1$ distinct separator slots drawn from the remaining $n - c$ characters:
+Two structural invariants govern correctness for an input string of length $n$:
+
+1. **Pigeonhole feasibility bound:** Let $c$ be the count of the most frequent character in `s`. Separating all $c$ copies requires at least $c - 1$ distinct separator slots drawn from the remaining $n - c$ characters:
    $$
    c - 1 \le n - c \iff c \le \left\lfloor \frac{n + 1}{2} \right\rfloor.
    $$
-   If any character exceeds $\lfloor (n + 1) / 2 \rfloor$, no valid arrangement exists.
-2. **Greedy frequency-balance invariant:** Always emitting the available character with the highest remaining count (via a max-heap) and deferring it in a FIFO cooldown queue of size `k = 1` prevents any character from accumulating an unbeatable majority in the unplaced suffix. Whenever the pigeonhole bound holds initially, each greedy step preserves the bound on the remaining characters (with the cooled character excluded for one step), ensuring that the max-heap never runs dry before all $n$ characters are emitted.
+   In the algorithm, this inequality translates into a single upfront guard: if `maxCount > (n + 1) / 2`, the function returns `""` immediately without constructing the heap.
+2. **Greedy frequency-balance invariant:** At every step, popping the available character with the highest remaining count from a max-heap decrements the dominant frequency, and pushing that character into a FIFO cooldown queue `wait` of capacity `k = 1` withholds it for exactly one placement before releasing it back to the heap (when its remaining count is still positive). Whenever the pigeonhole bound holds initially, each greedy step preserves the bound on the remaining characters with the cooled character excluded for one step, ensuring that the max-heap never empties before all $n$ characters are emitted.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -134,9 +136,11 @@ public class ReorganizeString {
      */
     public String reorganizeString(String s) {
         int[] count = new int[26];
+
         for (char c : s.toCharArray()) count[c - 'a']++;
 
         int maxCount = 0;
+
         for (int c : count) maxCount = Math.max(maxCount, c);
         if (maxCount > (s.length() + 1) / 2) return "";    // pigeonhole: impossible
 
@@ -159,6 +163,7 @@ public class ReorganizeString {
                 if (count[released - 'a'] > 0) heap.offer(released);
             }
         }
+
         return result.length() == s.length() ? result.toString() : "";
     }
 }
@@ -178,6 +183,7 @@ public:
      */
     std::string reorganizeString(std::string s) {
         std::vector<int> count(26, 0);
+
         for (char c : s) count[c - 'a']++;
 
         int maxCount = *std::max_element(count.begin(), count.end());
@@ -185,6 +191,7 @@ public:
 
         auto cmp = [&](char a, char b) { return count[a - 'a'] < count[b - 'a']; };
         std::priority_queue<char, std::vector<char>, decltype(cmp)> heap(cmp);
+
         for (char c = 'a'; c <= 'z'; c++) if (count[c - 'a'] > 0) heap.push(c);
 
         std::string result;
@@ -201,6 +208,7 @@ public:
                 if (count[released - 'a'] > 0) heap.push(released);
             }
         }
+
         return result.size() == s.size() ? result : "";
     }
 };
@@ -215,6 +223,7 @@ def reorganize_string(s: str) -> str:
     @return:  rearrangement with no equal adjacent characters, or ""
     """
     count = {}
+
     for c in s:
         count[c] = count.get(c, 0) + 1
 
@@ -226,6 +235,7 @@ def reorganize_string(s: str) -> str:
     wait = []                                 # cooldown window
 
     result = []
+
     while heap:
         neg_cnt, c = heapq.heappop(heap)      # most frequent remaining
         result.append(c)
@@ -248,6 +258,7 @@ impl Solution {
     /// @return  rearrangement with no equal adjacent characters, or ""
     pub fn reorganize_string(s: String) -> String {
         let mut count: HashMap<char, i32> = HashMap::new();
+
         for c in s.chars() {
             *count.entry(c).or_insert(0) += 1;
         }
@@ -299,13 +310,15 @@ Now consider `s = "aaab"`: the frequencies are `{a: 3, b: 1}`. The pigeonhole ch
 
 ## Complexity
 
-**Time.** Each character is inserted and extracted once, with heap operations taking $O(\log n)$ in general (or $O(\log |\Sigma|) = O(1)$ for a fixed alphabet):
+Let $n$ be the length of `s` and let $|\Sigma|$ be the number of distinct characters (at most 26 for lowercase English letters).
+
+**Time.** Each of the $n$ emitted characters triggers at most one heap extraction and one re-insertion, costing $O(\log n)$ in general (or $O(\log |\Sigma|) = O(1)$ per step for a fixed alphabet, giving $O(n)$):
 
 $$
 T(n) = O(n \log n)
 $$
 
-**Space.** Frequency table, priority queue, and cooldown queue:
+**Space.** The output buffer, frequency table, priority queue, and cooldown queue use linear space in $n$:
 
 $$
 S(n) = O(n)

@@ -22,13 +22,15 @@ Input:  word = "aaaaaaaaaaaaa" -> Output: "9a4a"   (13 a's -> 9 + 4)
 
 ## Intuition: Run-Length Encoding with a Nine-Character Chunk Bound
 
+Take `word = "aaaaaaaaaaaaa"` (13 consecutive `'a'` characters) from the examples. Because each encoded count must be a single digit between `1` and `9`, a scanner advancing index `i` across identical letters stops as soon as `count` reaches `9`, emits `"9a"`, and leaves `i` pointing at the tenth `'a'`. The next outer iteration begins right at `i`, counts the remaining `4` occurrences of `'a'`, and emits `"4a"`, producing `"9a4a"` in a single pass without any division or remainder logic.
+
 ### Why Two-Stage Division and Immutable Concatenation Are Inferior
 
-A two-stage baseline first groups `word` into unbounded `(char, totalLength)` runs and then splits each run using integer division (`totalLength / 9` full chunks of `9` followed by a remainder chunk when `totalLength % 9 != 0`). This adds intermediate storage and extra remainder branches. Worse, building the output via repeated concatenation onto an immutable string (`compressed += "$count$ch"`) copies the entire prefix on every emitted pair; on a string with no repeated adjacent letters (such as `"ababab..."`), emitting $n$ chunks degrades time complexity to $O(n^2)$.
+Let $n$ denote the length of `word`. A two-stage baseline first groups `word` into unbounded `(char, totalLength)` runs and then splits each run using integer division (`totalLength / 9` full chunks of `9` followed by a remainder chunk when `totalLength % 9 != 0`). This adds intermediate storage and extra remainder branches. Worse, building the output via repeated concatenation onto an immutable string (`compressed += "$count$ch"`) copies the entire prefix on every emitted pair; on a string with no repeated adjacent letters (such as `"ababab..."`), emitting $n$ chunks degrades time complexity to $O(n^2)$ because each concatenation allocates and copies all prior output characters.
 
 ### Bounded-Run Monotonic Scan Invariant
 
-This problem modifies the run-length encoding from [String Compression (9.21)](string-compression.md) by bounding each emitted count to a single decimal digit (`1` through `9`). Any maximal contiguous run of length $L \ge 1$ decomposes uniquely into $\lfloor (L - 1) / 9 \rfloor$ chunks of length $9$ followed by one final chunk of length $((L - 1) \bmod 9) + 1 \in [1, 9]$. Enforcing the compound inner guard `i < word.length && word[i] == ch && count < 9` maintains two invariants:
+This problem modifies the run-length encoding from [String Compression (9.21)](string-compression.md) by bounding each emitted count to a single decimal digit (`1` through `9`). Let $L \ge 1$ denote the length of any maximal contiguous run of identical characters. That run decomposes uniquely into $\lfloor (L - 1) / 9 \rfloor$ full chunks of length $9$ followed by one final chunk of length $((L - 1) \bmod 9) + 1 \in [1, 9]$. In the algorithm, enforcing the compound inner guard `i < word.length && word[i] == ch && count < 9` produces this exact decomposition automatically by halting the inner loop every `9` characters and letting the outer loop resume from index `i` with `count` reset to `0`. This guard maintains two invariants:
 
 1. Upon exiting the inner loop, `count` equals $\min(9, \text{remaining run length}) \in [1, 9]$, and `i` points to the exact first unconsumed character.
 2. Every outer iteration advances `i` by `count >= 1`, so each character in `word` is inspected at most once across the entire execution.
@@ -122,6 +124,7 @@ public class StringCompressionIII {
 
             sb.append(count).append(ch);
         }
+
         return sb.toString();
     }
 }
@@ -152,6 +155,7 @@ public:
             result += std::to_string(count);
             result += ch;
         }
+
         return result;
     }
 };
@@ -200,6 +204,7 @@ impl Solution {
             result.push((b'0' + count) as char);
             result.push(ch as char);
         }
+
         result
     }
 }
@@ -217,17 +222,23 @@ Output: "9a4a" ✓
 
 ## Complexity
 
+Let $n$ be the length of the input string `word`.
+
 **Time.** The read index `i` advances monotonically through the string in a single linear pass:
 
 $$
 T(n) = O(n)
 $$
 
+Every increment of `i` consumes one input character, and appending `count` and `ch` to a mutable buffer takes $O(1)$ amortized time per chunk.
+
 **Space.** The compressed output string requires at most $2n$ characters:
 
 $$
 S(n) = O(n)
 $$
+
+The worst case occurs when no two adjacent characters match (such as `"abcde"`), emitting two output characters per input character.
 
 ## Variants and Follow-Ups
 

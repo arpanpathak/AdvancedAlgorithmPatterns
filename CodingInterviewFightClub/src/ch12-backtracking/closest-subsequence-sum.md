@@ -22,9 +22,11 @@ Output: 0   (the empty subsequence has sum 0, giving |0 - 0| = 0)
 
 ## Intuition: Enumerate Both Halves and Binary Search Complements
 
-Direct subset enumeration over $n = 40$ elements requires inspecting $2^{40} \approx 1.1 \times 10^{12}$ subsequences, which exceeds practical time limits by several orders of magnitude. Standard subset-sum dynamic programming also fails because element values can be large positive or negative integers (up to $\pm 10^7$), making the reachable sum range far too wide for a DP table.
+Trace `nums = [5, -7, 8]` with `goal = 6`. Split `nums` into left half `[5]` and right half `[-7, 8]`, and enumerate all subset sums of each half independently: `left = [0, 5]` (only $2^1 = 2$ sums) and sorted `right = [-7, 0, 1, 8]` (only $2^2 = 4$ sums). For `l = 0`, the ideal partner is `target = 6 - 0 = 6`, whose insertion point in `right` sits between `1` and `8`, yielding error `|6 - 8| = 2`; for `l = 5`, `target = 6 - 5 = 1` hits `right[2] = 1` directly, achieving `5 + 1 = 6` with error `0`.
 
-The mathematical invariant that breaks the $2^n$ barrier is **Meet-in-the-Middle additive decomposition**: split `nums` into two disjoint halves $L = \text{nums}[0..n/2)$ and $R = \text{nums}[n/2..n)$. Every subsequence sum of `nums` equals $l + r$ for some subset sum $l$ of $L$ and some subset sum $r$ of $R$. Because each half has size at most $20$, enumerating all subset sums of $L$ and $R$ independently produces at most $2^{20} \approx 10^6$ sums each. Sorting the right-half sums allows matching every left-half sum `l` against its closest complement `target = goal - l` via binary search in $O(\log 2^{n/2}) = O(n)$ time.
+By contrast, for an array of length $n$, direct subset enumeration over $n = 40$ elements requires inspecting $2^{40} \approx 1.1 \times 10^{12}$ subsequences, which exceeds practical time limits by several orders of magnitude. Standard subset-sum dynamic programming also fails because element values can be large positive or negative integers (up to $\pm 10^7$), making the reachable sum range far too wide for a DP table.
+
+The mathematical invariant that breaks the $2^n$ barrier is **Meet-in-the-Middle additive decomposition**: split `nums` into two disjoint halves $L = \text{nums}[0..n/2)$ and $R = \text{nums}[n/2..n)$. Every subsequence sum of `nums` equals $l + r$ for some subset sum $l$ of $L$ and some subset sum $r$ of $R$. Because each half has size at most $20$, enumerating all subset sums of $L$ and $R$ independently produces at most $2^{20} \approx 10^6$ sums each. In the algorithm, sorting `right` lets each left-half sum `l` query `right.binarySearch(goal - l)` in $O(\log 2^{n/2}) = O(n)$ time and inspect only the adjacent indices `idx - 1`, `idx`, and `idx + 1` to find the closest partner.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -135,11 +137,13 @@ public class ClosestSubsequenceSum {
 
         for (int mask = 0; mask < (1 << count); mask++) {
             int sum = 0;
+
             for (int i = 0; i < count; i++) {
                 if ((mask & (1 << i)) != 0) sum += nums[start + i];
             }
             sums.add(sum);
         }
+
         return sums;
     }
 
@@ -155,6 +159,7 @@ public class ClosestSubsequenceSum {
         Collections.sort(right);
 
         int best = Integer.MAX_VALUE;
+
         for (int l : left) {
             int target = goal - l;
             int idx = Collections.binarySearch(right, target);
@@ -166,6 +171,7 @@ public class ClosestSubsequenceSum {
                 }
             }
         }
+
         return best;
     }
 }
@@ -183,11 +189,13 @@ class ClosestSubsequenceSum {
 
         for (int mask = 0; mask < (1 << count); mask++) {
             int sum = 0;
+
             for (int i = 0; i < count; i++) {
                 if (mask & (1 << i)) sum += nums[start + i];
             }
             sums.push_back(sum);
         }
+
         return sums;
     }
 
@@ -204,6 +212,7 @@ public:
         std::sort(right.begin(), right.end());
 
         int best = INT_MAX;
+
         for (int l : left) {
             int target = goal - l;
             int idx = std::lower_bound(right.begin(), right.end(), target) - right.begin();
@@ -214,6 +223,7 @@ public:
                 }
             }
         }
+
         return best;
     }
 };
@@ -234,6 +244,7 @@ def min_abs_difference(nums: list[int], goal: int) -> int:
 
         for mask in range(1 << count):
             total = 0
+
             for i in range(count):
                 if mask & (1 << i):
                     total += nums[start + i]
@@ -245,6 +256,7 @@ def min_abs_difference(nums: list[int], goal: int) -> int:
     right = sorted(generate(len(nums) // 2, len(nums)))
 
     best = float("inf")
+
     for l in left:
         target = goal - l
         idx = bisect_left(right, target)
@@ -270,6 +282,7 @@ impl Solution {
 
             for mask in 0..(1usize << count) {
                 let mut sum = 0;
+
                 for (i, &val) in slice.iter().enumerate() {
                     if mask & (1 << i) != 0 {
                         sum += val;
@@ -277,6 +290,7 @@ impl Solution {
                 }
                 sums.push(sum);
             }
+
             sums
         }
 
@@ -286,6 +300,7 @@ impl Solution {
         right.sort_unstable();
 
         let mut best = i32::MAX;
+
         for &l in &left {
             let target = goal - l;
             let idx = right.partition_point(|&x| x < target);
@@ -296,6 +311,7 @@ impl Solution {
                 }
             }
         }
+
         best
     }
 }
@@ -313,17 +329,23 @@ Output: 0 ✓
 
 ## Complexity
 
+Let $n$ denote the length of `nums`.
+
 **Time.** Generating each half takes $O(n \cdot 2^{n/2})$ time, and sorting plus binary searching the right half takes $O(2^{n/2} \log 2^{n/2}) = O(n \cdot 2^{n/2})$ time:
 
 $$
 T(n) = O(2^{n/2} \log 2^{n/2})
 $$
 
+Physically, the algorithm builds two half-sum lists of size at most $2^{\lceil n/2 \rceil}$, sorts `right`, and executes one $O(n)$-step binary search in `right` for each distinct sum `l` in `left`.
+
 **Space.** Storing all subset sums for both halves requires:
 
 $$
 S(n) = O(2^{n/2})
 $$
+
+Memory is dominated by the `left` and `right` sum collections, each storing at most $2^{\lceil n/2 \rceil}$ integers.
 
 ## Variants and Follow-Ups
 

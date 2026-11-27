@@ -21,7 +21,9 @@ Input:  nums = [1,1,1,2,2,3]   -> Output: 5  ([1,1,2,2,3])
 
 ## Intuition: Extending the Write Pointer with a Run Counter
 
-Two baseline strategies fail to meet the in-place linear-time specification. Building a frequency map or copying retained elements into a new array runs in $O(n)$ time but allocates $O(n)$ extra memory, violating the $O(1)$ space constraint. Deleting every third or subsequent duplicate in place by shifting all trailing elements left by one slot keeps space at $O(1)$ but degrades to $O(n^2)$ time when long runs of equal values appear near the front of the array.
+Trace `nums = [1, 1, 1, 2, 2, 3]` from the example left to right. The first two `1`s remain at slots `0` and `1` (run length `1`, then `2`). When the scan reaches the third `1` at slot `2`, the run length reaches `3`, so the write boundary pauses at slot `1` and skips that surplus `1`. At slot `3`, the value changes to `2`: the run counter resets to `1`, and the write boundary advances to slot `2` to overwrite the skipped `1` with `2`. Continuing through the second `2` and the `3` compacts the retained elements into `nums[0..4] = [1, 1, 2, 2, 3]` and returns length `5`.
+
+For an input array `nums` of length $n$, two baseline strategies fail to meet the in-place linear-time specification. Building a frequency map or copying retained elements into a new array runs in $O(n)$ time but allocates $O(n)$ extra memory, violating the $O(1)$ space constraint. Deleting every third or subsequent duplicate in place by shifting all trailing elements left by one slot keeps space at $O(1)$ but degrades to $O(n^2)$ time when long runs of equal values appear near the front of the array.
 
 Because `nums` is sorted in non-decreasing order, all occurrences of any distinct value form a single contiguous run. Building on the read-write pointer compaction from [Section 3.18](remove-duplicates-from-sorted-array.md), the algorithm scans `nums` with a read pointer `i` while maintaining two state variables:
 
@@ -124,6 +126,7 @@ public class RemoveDuplicatesFromSortedArrayII {
                 nums[++index] = nums[i];
             }
         }
+
         return index + 1;
     }
 }
@@ -146,6 +149,7 @@ public:
 
             if (count <= 2) nums[++index] = nums[i];
         }
+
         return index + 1;
     }
 };
@@ -211,7 +215,7 @@ Output: 5, prefix [1,1,2,2,3] ✓
 
 ## Complexity
 
-**Time.** One linear pass over `nums`:
+**Time.** One linear pass over the $n$ elements of `nums`:
 
 $$
 T(n) = O(n)

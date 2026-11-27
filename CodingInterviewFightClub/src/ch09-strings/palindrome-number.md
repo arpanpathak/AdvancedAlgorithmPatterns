@@ -21,6 +21,8 @@ Input:  x = 121   -> true.  x = -121 -> false.  x = 10 -> false.
 
 ## Intuition: Reconstruct the Reverse and Compare
 
+Instead of converting `x` to a string or reversing all of its digits, peel digits off the right end of `num` and append them onto `revertedNumber` until `revertedNumber` catches up to `num`. For `x = 1221`, peeling `'1'` then `'2'` leaves `num = 12` and `revertedNumber = 12`, which match directly. For `x = 121`, peeling `'1'` then `'2'` leaves `num = 1` and `revertedNumber = 12`; dropping the shared middle digit `'2'` via `revertedNumber / 10` leaves `1 == 1`, confirming a palindrome. Negative numbers like `-121` and nonzero multiples of `10` like `10` are rejected immediately because a leading minus sign or a missing leading zero breaks symmetry.
+
 ### Why String Conversion and Full Reversal Fall Short
 
 Converting `x` into a decimal string and checking symmetry with two pointers allocates $O(\log_{10} x)$ auxiliary buffer memory, failing the $O(1)$ space target. An arithmetic baseline avoids string allocation by extracting digits from least significant to most significant and reconstructing the full reversed integer:
@@ -39,7 +41,7 @@ However, full digit reversal risks 32-bit signed integer overflow. For $x = 2{,}
 
 ### Half-Reversal Midpoint Invariant
 
-Let $x \ge 0$ have $k$ decimal digits and no trailing zero (with $x = 0$ handled separately). Then $x$ is a palindrome if and only if its $\lfloor k/2 \rfloor$ most significant digits match the reversal of its $\lfloor k/2 \rfloor$ least significant digits. Transferring one digit per iteration from `num` into `revertedNumber` preserves the invariant that `num` followed by the reverse of `revertedNumber` reconstructs $x$. Because `num` loses a digit while `revertedNumber` gains a digit on every step, the loop condition `num > revertedNumber` terminates at the midpoint after $\lceil k/2 \rceil$ iterations. For any 32-bit integer ($k \le 10$), `revertedNumber` accumulates at most $5$ digits (bounded by $99{,}999 \ll 2^{31} - 1$), eliminating overflow.
+Let $x \ge 0$ have $k$ decimal digits and no trailing zero (with $x = 0$ handled separately). Then $x$ is a palindrome if and only if its $\lfloor k/2 \rfloor$ most-significant digits match the reversal of its $\lfloor k/2 \rfloor$ least-significant digits. In the loop, each iteration transfers the rightmost digit `num % 10` into `revertedNumber` via `revertedNumber = revertedNumber * 10 + num % 10` and shrinks `num` via `num /= 10`, preserving the invariant that `num` followed by the reverse of `revertedNumber` reconstructs $x$. Because `num` loses a digit while `revertedNumber` gains a digit on every step, the loop condition `num > revertedNumber` terminates at the midpoint after $\lceil k/2 \rceil$ iterations. For any 32-bit integer ($k \le 10$), `revertedNumber` accumulates at most $5$ digits (bounded by $99{,}999 \ll 2^{31} - 1$), eliminating overflow.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -107,10 +109,12 @@ public class PalindromeNumber {
         if (x < 0 || (x % 10 == 0 && x != 0)) return false;
 
         int reversed = 0;
+
         while (x > reversed) {
             reversed = reversed * 10 + x % 10;
             x /= 10;
         }
+
         return x == reversed || x == reversed / 10;
     }
 }
@@ -127,10 +131,12 @@ public:
         if (x < 0 || (x % 10 == 0 && x != 0)) return false;
 
         int reversed = 0;
+
         while (x > reversed) {
             reversed = reversed * 10 + x % 10;
             x /= 10;
         }
+
         return x == reversed || x == reversed / 10;
     }
 };
@@ -146,6 +152,7 @@ def is_palindrome(x: int) -> bool:
         return False
 
     reversed_num = 0
+
     while x > reversed_num:
         reversed_num = reversed_num * 10 + x % 10
         x //= 10
@@ -208,13 +215,15 @@ Input: x = 10: x % 10 == 0 && x != 0 -> false ✓
 
 ## Complexity
 
-**Time.** The loop processes half of the decimal digits of `x`:
+Let $k = \lfloor \log_{10} x \rfloor + 1$ be the number of decimal digits in $x > 0$.
+
+**Time.** The loop divides `num` by $10$ on each step and stops at the midpoint after $\lceil k / 2 \rceil$ iterations:
 
 $$
 T = O(\log x)
 $$
 
-**Space.** Only a fixed number of scalar variables are allocated:
+**Space.** Only a fixed number of scalar integer variables (`num`, `revertedNumber`) are allocated:
 
 $$
 S = O(1)

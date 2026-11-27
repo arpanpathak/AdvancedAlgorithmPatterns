@@ -22,15 +22,17 @@ Input:  "FlaG"  -> false.
 
 ## Intuition: Single-Pass Capital Count and Three Valid Shapes
 
-A straightforward baseline compares `word` against three transformed copies (`word.uppercase()`, `word.lowercase()`, and title-cased `word`). Although linear in time, that baseline allocates up to three temporary strings of length $n$ and scans `word` multiple times, raising auxiliary space from $O(1)$ to $O(n)$. Conversely, an index-driven state machine that inspects `word[0]` and `word[1]` to select a mode requires explicit guards for single-character inputs (`n == 1`) and extra mode-transition branches.
+Inspecting the four examples reveals a direct counting pattern: `"USA"` has `3` uppercase letters out of `3` total, `"leetcode"` has `0` uppercase letters, `"Google"` has `1` uppercase letter sitting at index `0`, and `"FlaG"` has `2` uppercase letters out of `4`. Counting uppercase letters in one pass and checking whether index `0` is uppercase distinguishes every valid capitalization shape from every invalid one without building any extra strings.
 
-A scalar counting invariant collapses all three rules into a single allocation-free pass. Let $U = |\{i \in [0, n) : \text{word}[i] \text{ is uppercase}\}|$. The valid capitalization patterns correspond to three exact conditions on $U$:
+A straightforward baseline instead compares `word` against three transformed copies (`word.uppercase()`, `word.lowercase()`, and title-cased `word`). Although linear in time for a word of length $n = |word|$, that baseline allocates up to three temporary strings of length $n$ and scans `word` multiple times, raising auxiliary space from $O(1)$ to $O(n)$. Conversely, an index-driven state machine that inspects `word[0]` and `word[1]` to select a mode requires explicit guards for single-character inputs ($n = 1$) and extra mode-transition branches.
+
+A scalar counting invariant collapses all three rules into a single allocation-free pass. Let $n = |word|$ be the length of `word`, and let $U = |\{i \in [0, n) : \text{word}[i] \text{ is uppercase}\}|$ denote the total number of uppercase letters in `word`. The valid capitalization patterns correspond to three exact conditions on $U$:
 
 1. All letters uppercase: $U = n$.
 2. All letters lowercase: $U = 0$.
 3. Title case: $U = 1$ and $\text{word}[0]$ is uppercase.
 
-Every invalid word either has $1 < U < n$ or has $U = 1$ with $\text{word}[0]$ lowercase. Counting the total number of uppercase letters in one pass and testing this three-way disjunction decides validity directly:
+Every invalid word either has $1 < U < n$ or has $U = 1$ with $\text{word}[0]$ lowercase. Physically, the algorithm scans `word` once to tally $U$ in the integer counter `capitals`, and then returns the three-way disjunction directly in constant time:
 
 ```kotlin
 var capitals = 0
@@ -120,6 +122,7 @@ public class DetectCapital {
      */
     public boolean detectCapitalUse(String word) {
         int caps = 0;
+
         for (char c : word.toCharArray()) if (Character.isUpperCase(c)) caps++;
 
         return caps == word.length() || caps == 0 ||
@@ -140,6 +143,7 @@ public:
      */
     bool detectCapitalUse(std::string word) {
         int caps = 0;
+
         for (char c : word) if (std::isupper(c)) caps++;
 
         return caps == (int)word.size() || caps == 0 ||
@@ -184,13 +188,15 @@ Output: false ✓
 
 ## Complexity
 
-**Time.** One linear scan over `word`:
+Let $n = |word|$ be the length of the input word.
+
+**Time.** The loop inspects each character of `word` once to compute `capitals`, followed by a constant-time boolean check:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constant auxiliary storage for the counter:
+**Space.** Only a single integer counter `capitals` is maintained:
 
 $$
 S(n) = O(1)

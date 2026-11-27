@@ -25,15 +25,15 @@ Output: 4    (bar 4 alone, width 1 — or the 2-high rectangle over both)
 
 ## Intuition: Every Maximal Rectangle Is Anchored by Its Shortest Bar
 
-Enumerating all pairs of endpoints $(l, r)$ and tracking the minimum bar height between them requires $\Theta(n^2)$ time, which exceeds time limits when $n = 10^5$. Similarly, expanding outward from each bar $i$ until hitting a shorter bar degrades to $\Theta(n^2)$ on flat or strictly increasing histograms.
+Consider `heights = [2, 1, 5, 6, 2, 3]`. Focus on bar `2` (height `5`): it cannot extend left past bar `1` (height `1 < 5`), and it cannot extend right past bar `4` (height `2 < 5`), so the widest rectangle of height `5` spans indices `2` and `3` (`5` and `6`) with width $4 - 1 - 1 = 2$ and area $5 \times 2 = 10$. Checking every pair of endpoints $(l, r)$ and tracking the minimum bar height between them requires $\Theta(n^2)$ time (where $n$ is the number of bars), which exceeds time limits when $n = 10^5$. Expanding outward from each bar $i$ until hitting a shorter bar also degrades to $\Theta(n^2)$ on flat or strictly increasing histograms.
 
-For any maximal rectangle within the histogram, its height equals the height of its shortest bar. Consequently, every maximal rectangle is anchored at some bar $i$ of height $h_i$ and extends left and right until encountering a bar strictly shorter than $h_i$. Given the indices of the *previous smaller* and *next smaller* bars for each index $i$, the maximal area anchored at bar $i$ is:
+Every maximal rectangle in the histogram has a height equal to its shortest bar. Therefore, each maximal rectangle is anchored at some bar $i$ of height $h_i$ and stretches across the open interval between $\text{prevSmaller}(i)$ (the nearest index to the left with height strictly less than $h_i$, or $-1$ if none exists) and $\text{nextSmaller}(i)$ (the nearest index to the right with height strictly less than $h_i$, or $n$ if none exists):
 
 $$
 \text{area}(i) = h_i \cdot (\text{nextSmaller}(i) - \text{prevSmaller}(i) - 1)
 $$
 
-A **monotonic increasing stack** of indices resolves both boundaries in a single linear sweep. When an incoming bar at index `i` is strictly shorter than the bar at the stack top, the top bar is popped and both of its boundaries are immediately known: `i` is its *next smaller* bar (the trigger for the pop), and the new stack top remaining underneath after popping is its *previous smaller* bar. Therefore, the width of the rectangle anchored at the popped bar is `i - stack.top - 1` (or `i` if the stack becomes empty, meaning no shorter bar exists to its left).
+In the algorithm, a **monotonic increasing stack** of bar indices resolves both boundaries of a bar at the exact moment it is popped: when an incoming bar at index `i` is strictly shorter than the bar at the stack top, popping the top index `p` sets $\text{nextSmaller}(p) = i$ and exposes $\text{prevSmaller}(p)$ as the new stack top underneath (or `-1` if the stack is empty, yielding width `i`). Every maximal rectangle is therefore evaluated in $O(1)$ time upon pop without separate left and right scans.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -121,6 +121,7 @@ public class LargestRectangleInHistogram {
             }
             stack.push(i);
         }
+
         return maxArea;
     }
 }
@@ -150,6 +151,7 @@ public:
             }
             st.push(i);
         }
+
         return maxArea;
     }
 };
@@ -171,6 +173,7 @@ def largest_rectangle_area(heights: list[int]) -> int:
             width = i if not stack else i - stack[-1] - 1
             max_area = max(max_area, height * width)
         stack.append(i)
+
     return max_area
 ```
 
@@ -191,6 +194,7 @@ impl Solution {
             }
             stack.push(i);
         }
+
         max_area
     }
 }

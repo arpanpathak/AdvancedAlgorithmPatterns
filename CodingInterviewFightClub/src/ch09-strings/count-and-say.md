@@ -25,15 +25,17 @@ The count-and-say sequence is defined recursively with base case `countAndSay(1)
 
 ## Intuition: Iterative Run-Length Encoding
 
-Two naive implementation choices degrade runtime or memory usage. First, constructing each next term through repeated immutable string concatenation (`next = next + count + ch`) copies the entire accumulated prefix on every run emission, turning a linear $O(|S_k|)$ scan into $\Theta(|S_k|^2)$ time per pass; because $|S_{30}| = 4{,}462$, quadratic copying performs millions of redundant character transfers. Second, implementing the recurrence recursively holds $n$ call-stack frames and up to $n$ intermediate strings live simultaneously, even though term $S_{k+1}$ depends solely on its immediate predecessor $S_k$.
+Starting from term 1 (`"1"`), each term is built by reading the previous term aloud as consecutive streaks of identical digits. For example, term 4 is `"1211"`: scanning left to right finds one `'1'`, then one `'2'`, then two `'1'`s. Writing each streak's count immediately before its digit produces `"11"` + `"12"` + `"21"` = `"111221"`, which is term 5.
 
-The structural invariant is that every term $S_k$ decomposes uniquely into maximal contiguous runs of identical digits:
+Two common implementation pitfalls degrade runtime or memory usage. Let $S_k$ denote the $k$-th term of the sequence. First, constructing $S_{k+1}$ through repeated immutable string concatenation (`next = next + count + ch`) copies the entire accumulated prefix on every run emission, turning a linear $O(|S_k|)$ scan into $\Theta(|S_k|^2)$ time per pass; because $|S_{30}| = 4{,}462$, quadratic copying performs millions of redundant character transfers. Second, implementing the recurrence recursively holds $n$ call-stack frames and up to $n$ intermediate strings live simultaneously, even though term $S_{k+1}$ depends solely on its immediate predecessor $S_k$.
+
+The structural invariant is that every term $S_k$ decomposes uniquely into $m$ maximal contiguous runs of identical digits, where the $j$-th run consists of $c_j$ consecutive copies of digit $d_j$ and adjacent runs carry distinct digits ($d_j \neq d_{j+1}$):
 
 $$
 S_k = d_1^{c_1} d_2^{c_2} \cdots d_m^{c_m}, \qquad d_j \neq d_{j+1}
 $$
 
-The run-length operator maps each maximal run $d_j^{c_j}$ to the pair $\langle c_j, d_j \rangle$. Because $S_1 = \text{"1"}$ contains no digit larger than `'3'` and no run ever exceeds length 3 for $k \ge 1$ (a property established by Conway's cosmological theorem, with asymptotic length growth $\lambda \approx 1.303577$), each pass requires a single linear scan into a mutable buffer, and the geometric sum of all intermediate lengths remains $O(|S_n|)$. Repeating this transformation $n - 1$ times starting from `"1"` yields the $n$-th term:
+In the algorithm, a single left-to-right scan over `result` increments `count` while `result[i] == result[i - 1]` to measure $c_j$; whenever the character changes, it appends the pair $\langle c_j, d_j \rangle$ (`count` followed by `result[i - 1]`) to a mutable buffer and resets `count = 1`. Because $S_1 = \text{"1"}$ contains no digit larger than `'3'` and no run ever exceeds length 3 for $k \ge 1$ (a property established by Conway's cosmological theorem, with asymptotic length growth factor $\lambda \approx 1.303577$ per step), each pass costs $O(|S_k|)$ time and the geometric sum of all intermediate lengths remains $O(|S_n|)$. Repeating this transformation $n - 1$ times starting from `"1"` yields the $n$-th term:
 
 ```kotlin
 var result = "1"
@@ -135,6 +137,7 @@ public class CountAndSay {
             next.append(count).append(result.charAt(result.length() - 1));   // flush
             result = next.toString();
         }
+
         return result;
     }
 }
@@ -166,6 +169,7 @@ public:
             next += std::to_string(count) + result.back();   // flush the final run
             result = next;
         }
+
         return result;
     }
 };
@@ -182,6 +186,7 @@ def count_and_say(n: int) -> str:
     for _ in range(n - 1):
         next_seq = []
         count = 1
+
         for i in range(1, len(result)):
             if result[i] == result[i - 1]:
                 count += 1
@@ -221,6 +226,7 @@ impl Solution {
             }
             result = next;
         }
+
         result
     }
 }
@@ -243,13 +249,15 @@ Each iteration encodes the runs of the previous term: `"21"` contains one `'2'` 
 
 ## Complexity
 
-**Time.** Asymptotically, term lengths grow by Conway's constant $\lambda \approx 1.303577$ per step, so the geometric series of all intermediate lengths is bounded by a constant multiple of the final term length:
+Let $S_n$ denote the $n$-th term of the sequence and $|S_n|$ its character length.
+
+**Time.** Asymptotically, term lengths grow by Conway's constant $\lambda \approx 1.303577$ per pass, so the geometric series $\sum_{k=1}^{n} |S_k|$ across all $n - 1$ scans is bounded by a constant multiple of the final term length:
 
 $$
 T(n) = O(\text{length of the n-th term})
 $$
 
-**Space.** Storing the current and next terms simultaneously:
+**Space.** Only the current term `result` and the next term `nextSequence` are held in memory at any moment:
 
 $$
 S = O(\text{term length})

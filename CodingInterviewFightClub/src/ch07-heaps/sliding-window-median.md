@@ -28,14 +28,16 @@ Output: [1, -1, -1, 3, 5, 6]
 
 ## Intuition: Maintaining a Dynamic Partition Under Arbitrary Deletions
 
-The dual-heap data structure from [7.2](find-median-from-data-stream.md) computes the running median of an append-only stream. In the sliding-window variant, each window advance inserts one incoming element `nums[i]` and removes one departing element `nums[i - k]`. Copying and sorting each of the $n - k + 1$ windows costs $O((n - k + 1) k \log k)$ time, while calling `PriorityQueue.remove(x)` directly scans the backing array linearly in $O(k)$ time per step, degrading to $O(n \cdot k)$ when $k = \Theta(n)$.
+Consider `nums = [1, 3, -1, -3, 5, 3]` with window size `k = 3`. On the first window `[1, 3, -1]`, the dual-heap split from [7.2](find-median-from-data-stream.md) places `[-1, 1]` in the lower max-heap (root `1`) and `[3]` in the upper min-heap (root `3`), yielding median `1.0`. When the window slides one step right to `[3, -1, -3]`, `-3` enters and `1` departs. If `1` has been pushed down inside one of the heaps rather than sitting at the root, a binary heap cannot delete it in $O(\log k)$ time. Instead of digging through the heap to remove `1` immediately, the algorithm writes an IOU note `deadCount[1] = 1` and leaves `1` buried until it naturally rises to a heap root, at which point `prune()` discards it in $O(\log k)$ time.
 
-A binary heap supports $O(\log k)$ deletion only at its root, whereas the departing element `nums[i - k]` typically resides in the interior of either `maxHeap` or `minHeap`. **Lazy deletion** resolves this structural limitation by decoupling logical membership from physical eviction. Instead of locating and deleting an interior node immediately, the algorithm records the departed value in an auxiliary frequency map `deadCount[x] += 1` and updates the logical balance between the two heaps. Expired entries remain buried in the heaps until they rise to a root, where a `prune()` loop discards them in $O(\log k)$ amortized time.
+More formally, let $n$ be the length of `nums` and $k$ be the window size. Each of the $n - k + 1$ window slides inserts one incoming element `nums[i]` and expires one departing element `nums[i - k]`. Copying and sorting every window costs $O((n - k + 1) k \log k)$ time, while calling `PriorityQueue.remove(x)` directly scans the backing array linearly in $O(k)$ time per step, degrading to $O(n \cdot k)$ when $k = \Theta(n)$.
+
+**Lazy deletion** resolves this structural limitation by decoupling logical membership from physical eviction. Recording the departed value in an auxiliary frequency map `deadCount[x] += 1` keeps eviction $O(1)$ at the moment an element leaves the window, while a `prune()` loop cleans up expired entries only when they reach the root of `maxHeap` or `minHeap`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Logical-balance and root-pruning invariant:** Track logical (live) element counts across the two halves so that $|\text{lower}_{\text{live}}| - |\text{upper}_{\text{live}}| \in \{0, 1\}$, and call `prune()` on each heap before reading its root. Because every element is inserted once and physically popped at most once across the entire array, total pruning work is bounded by $O(n \log k)$ regardless of how many expired entries temporarily accumulate inside the heaps.
+**Logical-balance and root-pruning invariant:** Let $|\text{lower}_{\text{live}}|$ and $|\text{upper}_{\text{live}}|$ denote the counts of non-expired elements in the lower max-heap and upper min-heap. Maintain $|\text{lower}_{\text{live}}| - |\text{upper}_{\text{live}}| \in \{0, 1\}$, and call `prune()` on both heaps before reading their roots. Physically, `prune()` pops any stale root whose entry in `deadCount` is positive so that `maxHeap.peek()` and `minHeap.peek()` always expose live window values, and because every element enters once and is popped at most once, total pruning work across all $n$ elements stays bounded by $O(n \log k)$.
 
 </div>
 
@@ -215,6 +217,7 @@ public class SlidingWindowMedianLazy {
             int c = dead.get(x);
             if (c == 1) dead.remove(x); else dead.put(x, c - 1);
         }
+
         while (!minHeap.isEmpty() && dead.getOrDefault(minHeap.peek(), 0) > 0) {
             double x = minHeap.poll();
             int c = dead.get(x);
@@ -246,6 +249,7 @@ public class SlidingWindowMedianLazy {
                     : maxHeap.peek();
             }
         }
+
         return result;
     }
 }
@@ -297,6 +301,7 @@ public:
                     : maxHeap.top();
             }
         }
+
         return result;
     }
 };
@@ -334,6 +339,7 @@ def median_sliding_window(nums: list[int], k: int) -> list[float]:
             heapq.heappush(lower, -heapq.heappop(upper))
 
     result = []
+
     for i, num in enumerate(nums):
         if not lower or num <= -lower[0]:
             heapq.heappush(lower, -num)
@@ -351,6 +357,7 @@ def median_sliding_window(nums: list[int], k: int) -> list[float]:
         if i >= k - 1:
             result.append(-lower[0] if len(lower) > len(upper)
                           else (-lower[0] + upper[0]) / 2.0)
+
     return result
 ```
 
@@ -374,6 +381,7 @@ impl Solution {
                 if *e == 0 { break; }
                 *e -= 1; lower.pop();
             }
+
             while let Some(&Reverse(x)) = upper.peek() {
                 let e = dead.entry(x).or_insert(0);
                 if *e == 0 { break; }
@@ -387,6 +395,7 @@ impl Solution {
         }
 
         let mut result = Vec::new();
+
         for (i, &num) in nums.iter().enumerate() {
             let x = num as i64;
             if lower.is_empty() || x <= *lower.peek().unwrap() { lower.push(x); }
@@ -408,6 +417,7 @@ impl Solution {
                 });
             }
         }
+
         result
     }
 }
@@ -532,19 +542,23 @@ Step `i = 5` illustrates why rebalancing after pruning is mandatory. Once the lo
 
 ## Complexity
 
+Let $n$ be the length of `nums` and $k$ be the sliding window size.
+
 **Time.** Each of the $n$ input elements is inserted once, transferred at most a constant number of times, marked deleted once, and pruned at most once. Because each heap operation takes $O(\log k)$ time (or $O(\log n)$ in the worst case if stale entries accumulate before surfacing):
 
 $$
 T(n, k) = O(n \log k)
 $$
 
-(The direct-removal baseline instead requires $O(n \cdot k)$ time due to linear scans in `PriorityQueue.remove`.)
+In the algorithm, every stale entry popped inside `prune()` is paid for by its earlier insertion, amortizing all heap sifts to $O(\log k)$ per window slide. (The direct-removal baseline instead requires $O(n \cdot k)$ time due to linear scans in `PriorityQueue.remove`.)
 
 **Space.** Both heaps store live and logically deleted entries simultaneously, and the counter map tracks pending deletions:
 
 $$
 S(n, k) = O(n)
 $$
+
+Physical memory is $O(n)$ rather than $O(k)$ because expired values can remain buried inside the heaps until later slides bring them to a root.
 
 ## Variants and Follow-Ups
 

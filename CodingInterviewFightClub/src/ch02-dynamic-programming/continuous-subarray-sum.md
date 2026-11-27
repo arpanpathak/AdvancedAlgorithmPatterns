@@ -22,9 +22,17 @@ Input:  nums = [23,2,6,4,7], k = 6   -> Output: true  ([23,2,6,4,7])
 
 ## Intuition: Congruent Prefix Sums Modulo k
 
-**Why exhaustive enumeration and sliding windows fail.** Testing every contiguous subarray of length at least $2$ inspects $\binom{n}{2} = \Theta(n^2)$ index pairs; for $n = 10^5$, this requires roughly $5 \times 10^9$ checks. A two-pointer sliding window cannot be applied either because divisibility by $k$ is *not* monotonic under window expansion or contraction: adding a positive element can convert a non-multiple into a multiple or convert a multiple into a non-multiple, leaving no monotone criterion for advancing the left boundary.
+Consider `nums = [23, 2, 4, 6, 7]` with divisor `k = 6`, tracking the running prefix sum modulo `6` as the scan advances from left to right. Before reading any element, the empty prefix has remainder `0`. After `23`, the remainder is `23 % 6 = 5`; after adding `2`, the remainder is `(5 + 2) % 6 = 1`; after adding `4`, the remainder is `(1 + 4) % 6 = 5`. Returning to remainder `5` after scanning `[2, 4]` means the intervening elements shifted the running sum by `0` modulo `6`, confirming that `2 + 4 = 6` is a multiple of `6`. Viewing prefix remainders as positions on a modular clock of size `k` converts a quadratic search over subarray endpoints into a single linear scan for a repeated remainder separated by at least two indices.
 
-**Modular prefix-sum invariant.** Extending the repeated-prefix technique of [10.24](../ch10-hash-tables/contiguous-array.md) to modular arithmetic resolves the problem in linear time. Let $P_i = \sum_{t=0}^{i} \text{nums}[t]$ denote the prefix sum through index $i$, with $P_{-1} = 0$. The subarray `nums[i + 1 .. j]` has a sum divisible by $k$ if and only if $P_j - P_i \equiv 0 \pmod{k}$, which is equivalent to $P_j \equiv P_i \pmod{k}$. To satisfy the minimum-length requirement of $2$, the indices must satisfy $j - i \ge 2$.
+**Why exhaustive enumeration and sliding windows fail.** For an input array of length $n$, testing every contiguous subarray of length at least $2$ inspects $\binom{n}{2} = \Theta(n^2)$ index pairs; for $n = 10^5$, this requires roughly $5 \times 10^9$ checks. A two-pointer sliding window cannot be applied either because divisibility by $k$ is *not* monotonic under window expansion or contraction: adding a positive element can convert a non-multiple into a multiple or convert a multiple into a non-multiple, leaving no monotone criterion for advancing the left boundary.
+
+**Modular prefix-sum invariant.** Extending the repeated-prefix technique of [10.24](../ch10-hash-tables/contiguous-array.md) to modular arithmetic resolves the problem in linear time. Let $n$ be the length of `nums`, $k$ be the positive divisor, $t$ be the summation index, and $P_i = \sum_{t=0}^{i} \text{nums}[t]$ denote the prefix sum through index $i$ (with the empty prefix defined as $P_{-1} = 0$). For any two prefix boundary indices $i$ and $j$ satisfying $-1 \le i < j < n$, the contiguous subarray `nums[i + 1 .. j]` has sum $P_j - P_i$, which is divisible by $k$ if and only if:
+
+$$
+P_j - P_i \equiv 0 \pmod{k} \quad \Longleftrightarrow \quad P_j \equiv P_i \pmod{k}, \qquad j - i \ge 2
+$$
+
+In the algorithm, whenever the current prefix remainder $P_j \bmod k$ matches a previously stored remainder $P_i \bmod k$ from an index at least two positions earlier ($j - i \ge 2$), the hash lookup immediately certifies a valid subarray and terminates the scan with `true`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -119,6 +127,7 @@ public class ContinuousSubarraySum {
                 first.put(sum, i);
             }
         }
+
         return false;
     }
 }
@@ -146,6 +155,7 @@ public:
             if (seen.count(sum)) return true;
             seen.insert(prev);
         }
+
         return false;
     }
 };
@@ -194,6 +204,7 @@ impl Solution {
                 first.insert(sum, i as i32);
             }
         }
+
         false
     }
 }
@@ -209,17 +220,23 @@ prefix mods: 23%6=5.  (5+2)=7%6=1.  (1+4)=5 — repeated!  indices 0 and 2, leng
 
 ## Complexity
 
+Let $n$ denote the length of `nums` and $k$ denote the positive divisor.
+
 **Time.** The array is scanned once with expected $O(1)$ hash-table operations per element:
 
 $$
 T(n) = O(n)
 $$
 
+Each iteration performs one modular addition, one hash membership check, and one insertion, so total work scales linearly with $n$.
+
 **Space.** The hash set or map stores at most $\min(n, k)$ distinct remainders (by the pigeonhole principle, any array of length exceeding $k + 1$ must repeat a remainder):
 
 $$
 S(n) = O(\min(n, k))
 $$
+
+Because at most one entry is inserted per scanned element and there are only $k$ possible residues in $\{0, 1, \dots, k - 1\}$, auxiliary memory is bounded by the smaller of $n$ and $k$.
 
 ## Variants and Follow-Ups
 

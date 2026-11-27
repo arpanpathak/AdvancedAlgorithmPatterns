@@ -22,13 +22,15 @@ Output: 4  (path: 1 -> 2 -> 6 -> 9)
 
 ## Intuition: Memoized DFS on an Implicit DAG
 
-**Why unmemoized DFS fails.** Exploring every strictly increasing path from each starting cell without caching recomputes the longest suffix from shared intermediate cells exponentially many times. On a matrix whose entries increase along every row and column (for example, `matrix[i][j] = i + j`), the number of strictly increasing paths from `(0, 0)` to `(m - 1, n - 1)` equals $\binom{m + n - 2}{m - 1}$, which grows exponentially in $\min(m, n)$ and times out far below the constraint $m, n \le 200$.
+Consider the example $3 \times 3$ matrix `[[9,9,4],[6,6,8],[2,1,1]]` starting from cell `(2, 1)` (value `1`). Two strictly uphill moves are available: stepping left to `(2, 0)` (value `2`), which continues `2 -> 6 -> 9` for length `3`, or stepping up to `(1, 1)` (value `6`), which continues to `9` or `8` for length `2`; choosing the longer branch gives `1 + max(3, 2) = 4` (`1 -> 2 -> 6 -> 9`). Once the longest path starting at an intermediate cell such as `(1, 0)` (value `6`, length `2`) is computed and stored in `cache[1][0]`, every earlier cell that steps into `(1, 0)` reuses that stored `2` immediately instead of re-exploring its uphill neighbors.
 
-**Structural invariant.** Directing edges from each cell `(i, j)` to every orthogonal neighbor `(ni, nj)` with `matrix[ni][nj] > matrix[i][j]` induces a directed acyclic graph (DAG), because values increase strictly along every edge and no directed cycle can form. Consequently, the longest strictly increasing path starting at `(i, j)` satisfies the optimal substructure recurrence:
+**Why unmemoized DFS fails.** On a grid with $m$ rows and $n$ columns, exploring every strictly increasing path from each starting cell without caching recomputes the longest suffix from shared intermediate cells exponentially many times. On a matrix whose entries increase along every row and column (for example, `matrix[i][j] = i + j`), the number of strictly increasing paths from `(0, 0)` to `(m - 1, n - 1)` equals $\binom{m + n - 2}{m - 1}$, which grows exponentially in $\min(m, n)$ because overlapping subpaths are re-walked from scratch on every branch, timing out far below the constraint $m, n \le 200$.
+
+**Structural invariant.** Directing edges from each cell `(i, j)` to every valid orthogonal neighbor `(ni, nj)` in its 4-directional neighborhood $N(i, j)$ that satisfies `matrix[ni][nj] > matrix[i][j]` induces a directed acyclic graph (DAG), because values increase strictly along every edge and no directed cycle can form. Letting $\text{dfs}(i, j)$ denote the length of the longest strictly increasing path starting at `(i, j)`, the optimal substructure recurrence is:
 
 $$\text{dfs}(i, j) = 1 + \max_{\substack{(ni, nj) \in N(i, j) \\ \text{matrix}[ni][nj] > \text{matrix}[i][j]}} \text{dfs}(ni, nj)$$
 
-with base value $1$ when no neighbor has a strictly larger value. Storing computed results in a `cache` table guarantees that each vertex and each of its at most four outgoing edges is evaluated once.
+with base value $1$ when no neighbor in $N(i, j)$ has a strictly larger value. In the algorithm, each call checks at most four orthogonal neighbors, adds `1` for `(i, j)` to the largest strictly uphill neighbor's result, and writes that value into `cache[i][j]` so every subsequent arrival returns `cache[i][j]` in $O(1)$ time without re-evaluating outgoing edges.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -129,6 +131,7 @@ public class LongestIncreasingPathInAMatrix {
         if (cache[i][j] != 0) return cache[i][j];
 
         int best = 1;
+
         for (int[] d : dirs) {
             int ni = i + d[0], nj = j + d[1];
 
@@ -136,6 +139,7 @@ public class LongestIncreasingPathInAMatrix {
                 best = Math.max(best, 1 + dfs(ni, nj));
             }
         }
+
         return cache[i][j] = best;
     }
 
@@ -150,6 +154,7 @@ public class LongestIncreasingPathInAMatrix {
         cache = new int[m][n];
 
         int best = 0;
+
         for (int i = 0; i < m; i++)
             for (int j = 0; j < n; j++)
                 best = Math.max(best, dfs(i, j));
@@ -178,6 +183,7 @@ class LongestIncreasingPathInAMatrix {
                 best = std::max(best, 1 + dfs(ni, nj, matrix, cache));
             }
         }
+
         return cache[i][j] = best;
     }
 
@@ -214,6 +220,7 @@ def longest_increasing_path(matrix: list[list[int]]) -> int:
             return cache[i][j]
 
         best = 1
+
         for di, dj in dirs:
             ni, nj = i + di, j + dj
 
@@ -240,6 +247,7 @@ impl Solution {
             if cache[i][j] != 0 { return cache[i][j]; }
 
             let mut best = 1;
+
             for (di, dj) in dirs {
                 let ni = i as i32 + di;
                 let nj = j as i32 + dj;
@@ -254,11 +262,13 @@ impl Solution {
         }
 
         let mut best = 0;
+
         for i in 0..m {
             for j in 0..n {
                 best = best.max(dfs(i, j, &matrix, &mut cache, m, n, &dirs));
             }
         }
+
         best
     }
 }
@@ -288,17 +298,21 @@ Output: 4
 
 ## Complexity
 
-**Time.** Each cell is computed once and inspects at most four orthogonal neighbors:
+**Time.** On an $m \times n$ matrix, each cell is computed once and inspects at most four orthogonal neighbors:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** The memoization table and recursion stack each require space proportional to the number of cells:
+Once `cache[i][j]` is populated, every future call to `dfs(i, j)` returns the cached integer in $O(1)$ time, so each cell and each of its at most four uphill edges is processed once.
+
+**Space.** The memoization table `cache` and the DFS recursion stack each require space proportional to the number of cells in the $m \times n$ grid:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
+
+The `cache` table allocates one integer per cell, and a strictly increasing serpentine path through the entire grid can place up to $m \cdot n$ active frames on the call stack.
 
 ## Variants and Follow-Ups
 

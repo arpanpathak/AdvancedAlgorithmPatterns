@@ -26,9 +26,11 @@ Output: [0, 1, 2]    (one SCC — the whole graph)
 
 ## Intuition: Two Passes and the Transposed Graph
 
-Computing strongly connected components directly from the definition requires verifying mutual reachability between pairs of vertices: running a breadth-first or depth-first search from every vertex $u \in V$ to build an all-pairs reachability matrix $R[u][v]$ and grouping vertices with $R[u][v] = R[v][u] = 1$. That baseline requires $O(V(V + E))$ time and $O(V^2)$ space, which is infeasible when $V = 10^5$.
+Consider the example graph with directed edges `0->2, 2->1, 1->0, 2->3, 3->4`. Vertices `0`, `1`, and `2` form a closed cycle (`0 -> 2 -> 1 -> 0`) in which every vertex reaches every other, whereas the cross-component edge `2 -> 3` exits into `3` and `4` with no return path. Launching a single DFS from `0` crosses `2 -> 3` and merges all five vertices together. Reversing every edge turns `2 -> 3` into `3 -> 2` and `3 -> 4` into `4 -> 3`: now the cycle `{0, 1, 2}` has no outgoing escape edge, so a DFS started inside `{0, 1, 2}` stays trapped within `{0, 1, 2}` and isolates that component. The remaining problem is choosing starting vertices in an order that always enters a trapped component rather than starting at `4` and leaking backward along `4 -> 3 -> 2`.
 
-Contracting each strongly connected component $C_i$ of a directed graph $G = (V, E)$ into a single super-vertex produces the *condensation graph* $G^{\text{SCC}}$. Because any directed cycle among super-vertices would merge them into a single larger component, $G^{\text{SCC}}$ is necessarily a directed acyclic graph (DAG). Let $f(C) = \max_{u \in C} f(u)$ denote the maximum post-order finish timestamp of component $C$ during a depth-first search on $G$ (as covered in [5.0](../ch05-trees/pattern-primer.md)). By the parenthesis structure of DFS, if there is a directed edge $(u, v)$ from component $C_1$ to a distinct component $C_2$, then $f(C_1) > f(C_2)$. Reversing every edge of $G$ produces the *transpose graph* $G^T$, which preserves the exact set of strongly connected components while reversing every cross-component edge in $G^{\text{SCC}}$: every source component of $G$ becomes a sink component of $G^T$.
+Computing strongly connected components directly from the definition requires verifying mutual reachability between all pairs of vertices in a directed graph $G = (V, E)$ with $V$ vertices and $E$ directed edges: running a breadth-first or depth-first search from every vertex $u \in V$ builds an all-pairs reachability matrix $R[u][v]$ (where $R[u][v] = 1$ means $v$ is reachable from $u$) and groups vertices satisfying $R[u][v] = R[v][u] = 1$. That baseline requires $O(V(V + E))$ time and $O(V^2)$ space, which is infeasible when $V = 10^5$.
+
+Contracting each strongly connected component $C_i$ of $G = (V, E)$ into a single super-vertex produces the *condensation graph* $G^{\text{SCC}}$. Because any directed cycle among super-vertices would merge them into a single larger component, $G^{\text{SCC}}$ is necessarily a directed acyclic graph (DAG). Let $f(u)$ denote the post-order finish timestamp of vertex $u$ during a depth-first search on $G$ (as covered in [5.0](../ch05-trees/pattern-primer.md)), and define the finish time of a component $C$ as the latest finish timestamp among its members: $f(C) = \max_{u \in C} f(u)$. By the parenthesis structure of DFS, if there is a directed edge $(u, v)$ from a vertex $u \in C_1$ to a vertex $v \in C_2$ in a distinct component, then $f(C_1) > f(C_2)$. In the algorithm, pushing each vertex onto `visitOrderStack` as its Pass 1 recursion returns places the last-finished vertex of an upstream source component $C_1$ above every vertex of any downstream component $C_2$, so popping from the stack top always selects a source component of $G$ first. Reversing every edge of $G$ produces the *transpose graph* $G^T$, which preserves the exact set of strongly connected components while reversing every cross-component edge in $G^{\text{SCC}}$: every source component of $G$ becomes a sink component of $G^T$. Physically, because `revAdj` flips outgoing cross-component edges into incoming edges, running `dfsOnReversed` from a popped source-component vertex cannot leave its component and collects exactly one SCC.
 
 Kosaraju's algorithm exploits this structural invariant in two linear DFS passes:
 
@@ -137,6 +139,7 @@ public class Kosaraju {
     public List<List<Integer>> scc(int n, int[][] edges) {
         adj = new ArrayList<>();
         revAdj = new ArrayList<>();
+
         for (int i = 0; i < n; i++) { adj.add(new ArrayList<>()); revAdj.add(new ArrayList<>()); }
         for (int[] e : edges) {
             adj.get(e[0]).add(e[1]);
@@ -152,6 +155,7 @@ public class Kosaraju {
 
         Arrays.fill(visited, false);
         List<List<Integer>> components = new ArrayList<>();
+
         while (!finishOrder.isEmpty()) {             // Pass 2: walk the transpose
             int v = finishOrder.pop();
             if (!visited[v]) {
@@ -160,11 +164,13 @@ public class Kosaraju {
                 components.add(comp);
             }
         }
+
         return components;
     }
 
     private void fillOrder(int v, boolean[] visited, Deque<Integer> stack) {
         visited[v] = true;
+
         for (int n : adj.get(v)) if (!visited[n]) fillOrder(n, visited, stack);
         stack.push(v);                               // finished -> push
     }
@@ -172,6 +178,7 @@ public class Kosaraju {
     private void dfsTransposed(int v, boolean[] visited, List<Integer> comp) {
         visited[v] = true;
         comp.add(v);
+
         for (int n : revAdj.get(v)) if (!visited[n]) dfsTransposed(n, visited, comp);
     }
 }
@@ -190,6 +197,7 @@ public:
      */
     std::vector<std::vector<int>> scc(int n, std::vector<std::pair<int,int>>& edges) {
         std::vector<std::vector<int>> adj(n), revAdj(n);
+
         for (auto& [u, v] : edges) {
             adj[u].push_back(v);
             revAdj[v].push_back(u);                  // transpose, built up front
@@ -200,9 +208,11 @@ public:
 
         std::function<void(int)> fillOrder = [&](int v) {
             visited[v] = true;
+
             for (int nxt : adj[v]) if (!visited[nxt]) fillOrder(nxt);
             finishOrder.push_back(v);                // finished -> record
         };
+
         for (int i = 0; i < n; i++) if (!visited[i]) fillOrder(i);
 
         std::fill(visited.begin(), visited.end(), false);
@@ -212,8 +222,10 @@ public:
         std::function<void(int)> dfsTransposed = [&](int v) {
             visited[v] = true;
             comp.push_back(v);
+
             for (int nxt : revAdj[v]) if (!visited[nxt]) dfsTransposed(nxt);
         };
+
         for (int i = (int)finishOrder.size() - 1; i >= 0; i--) {   // last finished first
             comp.clear();
             if (!visited[finishOrder[i]]) {
@@ -221,6 +233,7 @@ public:
                 components.push_back(comp);
             }
         }
+
         return components;
     }
 };
@@ -235,6 +248,7 @@ def strongly_connected_components(n: int, edges: list[tuple[int, int]]) -> list[
     """
     adj = [[] for _ in range(n)]
     rev_adj = [[] for _ in range(n)]
+
     for u, v in edges:
         adj[u].append(v)
         rev_adj[v].append(u)            # transpose, built up front
@@ -244,6 +258,7 @@ def strongly_connected_components(n: int, edges: list[tuple[int, int]]) -> list[
 
     def fill_order(v: int) -> None:     # Pass 1: finish order
         visited[v] = True
+
         for nxt in adj[v]:
             if not visited[nxt]:
                 fill_order(nxt)
@@ -259,6 +274,7 @@ def strongly_connected_components(n: int, edges: list[tuple[int, int]]) -> list[
     def dfs_transposed(v: int, comp: list[int]) -> None:
         visited[v] = True
         comp.append(v)
+
         for nxt in rev_adj[v]:
             if not visited[nxt]:
                 dfs_transposed(nxt, comp)
@@ -268,6 +284,7 @@ def strongly_connected_components(n: int, edges: list[tuple[int, int]]) -> list[
             comp: list[int] = []
             dfs_transposed(v, comp)
             components.append(comp)
+
     return components
 ```
 
@@ -279,6 +296,7 @@ impl Solution {
     pub fn strongly_connected_components(n: usize, edges: &[(usize, usize)]) -> Vec<Vec<usize>> {
         let mut adj = vec![Vec::new(); n];
         let mut rev_adj = vec![Vec::new(); n];
+
         for &(u, v) in edges {
             adj[u].push(v);
             rev_adj[v].push(u);             // transpose, built up front
@@ -291,6 +309,7 @@ impl Solution {
             v: usize, adj: &Vec<Vec<usize>>, visited: &mut Vec<bool>, order: &mut Vec<usize>,
         ) {
             visited[v] = true;
+
             for &nxt in &adj[v] {
                 if !visited[nxt] {
                     fill_order(nxt, adj, visited, order);
@@ -298,6 +317,7 @@ impl Solution {
             }
             order.push(v);                  // finished -> record
         }
+
         for v in 0..n {
             if !visited[v] {
                 fill_order(v, &adj, &mut visited, &mut finish_order);
@@ -312,12 +332,14 @@ impl Solution {
         ) {
             visited[v] = true;
             comp.push(v);
+
             for &nxt in &rev_adj[v] {
                 if !visited[nxt] {
                     dfs_transposed(nxt, rev_adj, visited, comp);
                 }
             }
         }
+
         for &v in finish_order.iter().rev() {   // last finished first
             if !visited[v] {
                 let mut comp = Vec::new();
@@ -325,6 +347,7 @@ impl Solution {
                 components.push(comp);
             }
         }
+
         components
     }
 }
@@ -435,17 +458,23 @@ The containment invariant is directly observable at vertex `2`. In the original 
 
 ## Complexity
 
+Let $V$ denote the number of vertices and $E$ denote the number of directed edges in the graph.
+
 **Time Complexity.** Kosaraju's algorithm executes two complete depth-first traversals over all vertices and edges. Because the transposed adjacency list is populated incrementally during `addEdge`, constructing the transpose incurs $O(E)$ work amortized into graph construction:
 
 $$
 T(V, E) = O(V + E)
 $$
 
+Both `fillOrder` on `adj` and `dfsOnReversed` on `revAdj` mark each vertex once in `visited` and scan each directed edge list once, keeping total runtime strictly linear in the graph size.
+
 **Space Complexity.** Storing both the original and transposed adjacency lists alongside the visited set and finish-order stack requires linear space in the size of the graph:
 
 $$
 S(V, E) = O(V + E)
 $$
+
+The `adj` and `revAdj` maps each store $E$ edge entries, while `visited`, `visitOrderStack`, and the recursion call stack each hold at most $V$ vertices.
 
 ## Variants and Follow-Ups
 

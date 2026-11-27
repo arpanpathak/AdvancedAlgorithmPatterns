@@ -22,15 +22,19 @@ Input:  nums = [0, 0, 0]                  -> Output: 6
 
 ## Intuition: A Zero-Run of Length $L$ Contributes $L(L + 1) / 2$ Subarrays
 
-**Why exhaustive enumeration fails.** Scanning all index pairs $(l, r)$ with $0 \le l \le r < n$ and checking whether every element in `nums[l..r]` equals `0` inspects $\Theta(n^2)$ windows (or $\Theta(n^3)$ if each window is rescanned from scratch). For $n = 10^5$, quadratic enumeration performs up to $5 \times 10^9$ checks and exceeds standard time budgets.
+Consider the first example `nums = [1, 3, 0, 0, 2, 0, 0, 0]`, focusing on the trailing run of three zeros at indices `5` to `7`. When the scan visits index `5` (`0`), it forms `1` new zero-filled subarray (`[0]`). At index `6` (`0`), it extends that earlier subarray to `[0, 0]` and starts a fresh `[0]`, adding `2` new subarrays. At index `7` (`0`), it extends both prior suffixes and adds `[0]`, contributing `3` new subarrays, for `1 + 2 + 3 = 6` subarrays in that block alone. Combined with the earlier run of two zeros at indices `2` and `3` (`1 + 2 = 3`), the array contains `3 + 6 = 9` zero-filled subarrays.
 
-**Linear DP on subarray endings and minimal state.** Define $dp[i]$ as the number of zero-filled contiguous subarrays terminating *exactly* at index $i$. Because every valid subarray has a unique right endpoint, the answer is the sum $\sum_{i=0}^{n-1} dp[i]$, governed by a two-branch recurrence:
+**Why exhaustive enumeration fails.** Let $n$ be the length of `nums`. Scanning all index pairs $(l, r)$ with start index $l$ and end index $r$ ($0 \le l \le r < n$) and checking whether every element in `nums[l..r]` equals `0` inspects $\Theta(n^2)$ windows (or $\Theta(n^3)$ if each window is rescanned from scratch). For $n = 10^5$, quadratic enumeration performs up to $5 \times 10^9$ checks and exceeds standard time budgets.
+
+**Linear DP on subarray endings and minimal state.** For each array index $i$ ($0 \le i < n$) with value `nums[i]`, define $dp[i]$ as the number of zero-filled contiguous subarrays terminating *exactly* at index $i$ (with $dp[-1] = 0$ by convention). Because every valid subarray has a unique right endpoint $i$, the answer is the sum $\sum_{i=0}^{n-1} dp[i]$, governed by a two-branch recurrence:
 
 $$
 dp[i] = \begin{cases} dp[i - 1] + 1 & \text{if } \text{nums}[i] = 0 \\ 0 & \text{if } \text{nums}[i] \ne 0 \end{cases}
 $$
 
-Track the length of the current contiguous run of zeros. Each consecutive zero extends all previous zero-only suffixes ending at the prior index and forms a new length-1 subarray of its own. Thus, when the run length reaches `currentZeroCount`, exactly `currentZeroCount` new valid subarrays end at that position. Because $dp[i]$ depends exclusively on $dp[i - 1]$, a single scalar `currentZeroCount` replaces the full $O(n)$ array.
+In the algorithm, a zero at index $i$ increments the scalar run counter `currentZeroCount` by `1` and adds it to `count`, while any non-zero value resets `currentZeroCount` to `0`, reusing the previous state without allocating an $O(n)$ table.
+
+Each consecutive zero extends all previous zero-only suffixes ending at the prior index and forms a new length-1 subarray of its own. Thus, when a contiguous run of zeros reaches length $L$ (tracked by `currentZeroCount`), the $L$ steps add $1 + 2 + \dots + L = L(L + 1) / 2$ valid subarrays to the total. Because $dp[i]$ depends exclusively on $dp[i - 1]$, a single scalar `currentZeroCount` replaces the full $O(n)$ array.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -117,6 +121,7 @@ public class NumberOfZeroFilledSubarrays {
                 run = 0;
             }
         }
+
         return count;
     }
 }
@@ -139,6 +144,7 @@ public:
             if (num == 0) { run++; count += run; }
             else run = 0;
         }
+
         return count;
     }
 };
@@ -178,6 +184,7 @@ impl Solution {
                 run = 0;
             }
         }
+
         count
     }
 }
@@ -220,17 +227,21 @@ Total = 3 + 6 = 9   (for [0,0,0] alone, the result is 6)
 
 ## Complexity
 
-**Time.** Single linear pass over the array:
+**Time.** Let $n$ be the length of `nums` and $T(n)$ be the worst-case running time. The algorithm performs a single linear pass over the array:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constant auxiliary state:
+Each element executes one branch check and at most two scalar arithmetic operations, advancing the scan pointer once per index.
+
+**Space.** Let $S(n)$ denote the auxiliary memory used beyond the input. The algorithm maintains constant auxiliary state:
 
 $$
 S(n) = O(1)
 $$
+
+Only two scalar counters (`count` and `currentZeroCount`) are stored in memory across the entire traversal.
 
 ## Variants and Follow-Ups
 

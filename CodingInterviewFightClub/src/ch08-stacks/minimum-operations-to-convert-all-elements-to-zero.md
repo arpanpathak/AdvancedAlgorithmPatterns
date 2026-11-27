@@ -22,9 +22,9 @@ Input:  nums = [3, 2, 1, 2, 3]   -> Output: 5
 
 ## Intuition: Each Upward Step Starts a New Interval of That Height
 
-Simulating operations by repeatedly locating the longest non-zero contiguous subarray and decrementing it by its minimum value requires up to $O(n)$ passes ($O(n^2)$ total time when heights alternate or form nested valleys at $n = 10^5$).
+Consider `nums = [3, 2, 1, 2, 3]` pictured as a skyline of column heights. Reducing index `0` (height `3`) to zero requires `3` horizontal decrement layers. Stepping down to index `1` (height `2`) and index `2` (height `1`) costs `0` extra operations because existing layers from the left can extend rightward across lower columns. Stepping up from `1` to `2` at index `3` opens `2 - 1 = 1` new layer that could not cross the valley at `1`, and stepping up from `2` to `3` at index `4` opens `3 - 2 = 1` more layer, totaling `3 + 0 + 0 + 1 + 1 = 5` operations. By contrast, simulating operations by repeatedly locating the longest non-zero contiguous subarray of an $n$-element array and decrementing it by its minimum value requires up to $O(n)$ passes ($O(n^2)$ total time when heights alternate or form nested valleys at $n = 10^5$).
 
-Viewing the array as a skyline of column heights transforms the problem into counting horizontal interval starts. Any operation covering column `i - 1` can be extended rightward across column `i` at zero extra cost whenever `nums[i] <= nums[i - 1]`. Conversely, every upward step from `nums[i - 1]` to `nums[i]` opens `nums[i] - nums[i - 1]` new horizontal layers that cannot be inherited from the left. Maintaining a strictly increasing monotonic stack of active height levels accounts for these exact same layers as they close on downward drops and at the end of the array:
+Viewing the array as a skyline transforms the problem into counting horizontal interval starts. Any operation covering column `i - 1` can be extended rightward across column `i` at zero extra cost whenever `nums[i] <= nums[i - 1]`. Conversely, every upward step from `nums[i - 1]` to `nums[i]` opens `nums[i] - nums[i - 1]` new horizontal layers that cannot be inherited from the left. Maintaining a strictly increasing monotonic stack of active height levels accounts for those exact same layers as they close: whenever an incoming height `a` drops below the stack top, popping `top` closes a vertical band of height `top - prev` (where `prev` is the new stack top underneath, or `0` if empty), and flushing the stack at the end closes all remaining bands:
 
 ```kotlin
 var result = 0
@@ -125,6 +125,7 @@ public class MinimumOperationsToConvertAllElementsToZero {
             int prev = stack.isEmpty() ? 0 : stack.peek();
             result += top - prev;
         }
+
         return result;
     }
 }
@@ -158,6 +159,7 @@ public:
             int prev = st.empty() ? 0 : st.top();
             result += top - prev;
         }
+
         return result;
     }
 };
@@ -215,6 +217,7 @@ impl Solution {
             let prev = stack.last().map_or(0, |&v| v);
             result += top - prev;
         }
+
         result
     }
 }

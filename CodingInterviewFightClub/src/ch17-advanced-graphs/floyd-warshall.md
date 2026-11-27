@@ -22,19 +22,21 @@ Output: all-pairs distances ([[0,5,8,9],[INF,0,3,4],[INF,INF,0,1],[INF,INF,INF,0
 
 ## Intuition: Dynamic Programming over Allowed Intermediate Vertices
 
+Look at the 4-vertex example with direct edges `0 -> 1` (`5`), `0 -> 3` (`10`), `1 -> 2` (`3`), and `2 -> 3` (`1`). Initially, the only known route from `0` to `3` is the direct edge of cost `10`, and `0` cannot reach `2` at all (`INF`). Unlock vertex `1` as an allowed layover: now `0 -> 1 -> 2` opens with cost `5 + 3 = 8`. Next, unlock vertex `2` as an allowed layover: combining the newly unlocked `0 -> 2` (`8`) with `2 -> 3` (`1`) lowers `0 -> 3` from `10` to `9` (`0 -> 1 -> 2 -> 3`). Unlocking one intermediate vertex `k` at a time lets every multi-hop shortcut assemble piece by piece from already shortest subpaths.
+
 ### Why the Baseline Fails
 
-Running Bellman-Ford from every vertex computes all-pairs shortest paths with negative edges in $O(V^2 E)$ time, which degrades to $O(V^4)$ on dense graphs where $E = \Theta(V^2)$. Repeated Dijkstra achieves $O(VE \log V)$ only when all edge weights are non-negative.
+Running Bellman-Ford from every vertex in a graph with $V = n$ vertices and $E$ edges computes all-pairs shortest paths with negative edges in $O(V^2 E)$ time, which degrades to $O(V^4)$ on dense graphs where $E = \Theta(V^2)$. Repeated Dijkstra achieves $O(VE \log V)$ only when all edge weights are non-negative.
 
 ### The Structural Invariant
 
-**Floyd-Warshall** decomposes all-pairs shortest paths by restricting which **intermediate vertices** a path may use. Define `dist[k][i][j]` as the shortest distance from $i$ to $j$ using only intermediate vertices from $\{0, \dots, k\}$. When vertex $k$ is added to the allowed set, an optimal path either avoids $k$ or splits at $k$ into two subpaths that use only intermediates in $\{0, \dots, k - 1\}$:
+**Floyd-Warshall** decomposes all-pairs shortest paths by restricting which **intermediate vertices** a path may use. For source vertex $i$, destination vertex $j$, and intermediate-vertex index $k \in \{0, \dots, n - 1\}$, define `dist[k][i][j]` as the shortest distance from $i$ to $j$ using only intermediate vertices from $\{0, \dots, k\}$. When vertex $k$ is added to the allowed set, an optimal path either avoids $k$ or splits at $k$ into two subpaths that use only intermediates in $\{0, \dots, k - 1\}$:
 
 $$
 \text{dist}[k][i][j] = \min\bigl(\text{dist}[k - 1][i][j],\; \text{dist}[k - 1][i][k] + \text{dist}[k - 1][k][j]\bigr)
 $$
 
-Because neither `dist[i][k]` nor `dist[k][j]` changes during stage $k$ (assuming no negative cycles), the 3D table collapses in-place to a 2D matrix:
+In the triple nested loop, stage $k$ scans every pair `(i, j)` and overwrites `dist[i][j]` in place whenever the two-leg route `dist[i][k] + dist[k][j]` improves on the best path known before vertex $k$ was unlocked. Because neither `dist[i][k]` nor `dist[k][j]` changes during stage $k$ (assuming no negative cycles), the 3D table collapses in-place to a 2D matrix:
 
 ```kotlin
 val dist = Array(n) { i -> IntArray(n) { j -> graph[i][j] } }
@@ -117,6 +119,7 @@ public class FloydWarshall {
         int n = graph.length;
         int INF = 1_000_000_000;
         int[][] dist = new int[n][n];
+
         for (int i = 0; i < n; i++) System.arraycopy(graph[i], 0, dist[i], 0, n);
 
         for (int k = 0; k < n; k++)
@@ -191,6 +194,7 @@ impl Solution {
                 }
             }
         }
+
         dist
     }
 }

@@ -21,14 +21,16 @@ Input:  root = [10,5,15,3,7,null,18], low = 7, high = 15   -> Output: 32 (10+7+1
 
 ## Intuition: Pruning Out-of-Range Subtrees
 
-An unpruned depth-first or breadth-first traversal inspects all $n$ nodes and tests membership in `[low, high]` at each visit. Although correct, this baseline always incurs $\Theta(n)$ work even when the query interval contains $k \ll n$ keys in a balanced tree, wasting time exploring subtrees that are provably disjoint from `[low, high]`.
+Walk through the example tree `root = [10,5,15,3,7,null,18]` with query interval `[low, high] = [7, 15]`. Root `10` lies inside `[7, 15]`, so both of its subtrees can contain valid keys. Descending left to `5`, every node in `5`'s left subtree (such as `3`) must be strictly smaller than `5`, which is already below `low = 7`; skipping `5.left` prunes that entire branch immediately while still descending right to `7`. Symmetrically, on the right side at `15`, every node in `15`'s right subtree (such as `18`) is strictly greater than `15 = high`, so `15.right` is pruned without visiting `18`. Only `10`, `7`, and `15` contribute to the final sum `32`.
 
-In a BST with unique keys, every node $u$ partitions its descendants into two open intervals: every key $x$ in `u.left` satisfies $x < \text{val}(u)$, and every key $y$ in `u.right` satisfies $y > \text{val}(u)$. Consequently, if $\text{val}(u) \le \text{low}$, the entire left subtree lies strictly below `low` and cannot intersect `[low, high]`. Symmetrically, if $\text{val}(u) \ge \text{high}$, the entire right subtree lies strictly above `high` and can be pruned without visiting any of its nodes.
+An unpruned depth-first or breadth-first traversal instead inspects all $n$ nodes of the tree and tests membership in `[low, high]` at each visit. Let $k$ denote the number of nodes whose values lie within `[low, high]`. Although correct, an unpruned traversal always incurs $\Theta(n)$ work even when $k \ll n$ in a balanced tree, wasting time exploring subtrees that are provably disjoint from `[low, high]`.
+
+In a BST with unique keys, every node $u$ with value $\text{val}(u)$ partitions its descendants into two open intervals: every key $x$ in `u.left` satisfies $x < \text{val}(u)$, and every key $y$ in `u.right` satisfies $y > \text{val}(u)$. Consequently, if $\text{val}(u) \le \text{low}$, the entire left subtree lies strictly below `low` and cannot intersect `[low, high]`. Symmetrically, if $\text{val}(u) \ge \text{high}$, the entire right subtree lies strictly above `high` and can be pruned without visiting any of its nodes. In the recursive traversal, these two inequalities translate directly into the guards `node.val > low` before `dfs(node.left)` and `node.val < high` before `dfs(node.right)`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Guarding recursive descent with the two strict inequalities `node.val > low` (for `node.left`) and `node.val < high` (for `node.right`) confines the traversal to the two root-to-boundary search paths and the $k$ in-range nodes, reducing time complexity from $\Theta(n)$ to $O(h + k)$.
+Guarding recursive descent with the two strict inequalities `node.val > low` (for `node.left`) and `node.val < high` (for `node.right`) confines the traversal to the two root-to-boundary search paths of height $h$ and the $k$ in-range nodes, reducing time complexity from $\Theta(n)$ to $O(h + k)$.
 
 </div>
 
@@ -205,6 +207,7 @@ impl TreeArena {
         if node.val < high {
             sum += self.range_sum_bst(node.right, low, high);
         }
+
         sum
     }
 }
@@ -237,6 +240,7 @@ impl Solution {
         if val < high {
             sum += Self::range_sum_bst(right, low, high);
         }
+
         sum
     }
 }
@@ -260,17 +264,21 @@ Output: 10 + 7 + 15 = 32
 
 ## Complexity
 
-**Time.** Only the root-to-boundary paths and the $k$ in-range nodes are visited:
+**Time.** On a BST of $n$ total nodes, height $h$, and $k$ nodes inside `[low, high]`, only the root-to-boundary paths and the $k$ in-range nodes are visited:
 
 $$
 T(n) = O(h + k) \quad (k = \text{number of in-range nodes})
 $$
+
+The two boundary guards steer recursion down at most two $O(h)$ search paths toward `low` and `high` while exploring only the $k$ valid keys between them and pruning every out-of-range subtree.
 
 **Space.** The recursion stack depth is bounded by the tree height $h$:
 
 $$
 S(n) = O(h)
 $$
+
+At any moment, the call stack holds at most one active `dfs` frame per level along the current root-to-leaf path.
 
 ## Variants and Follow-Ups
 

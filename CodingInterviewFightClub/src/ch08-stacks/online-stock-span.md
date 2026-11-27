@@ -23,7 +23,7 @@ Design a data structure whose `next(price)` operation returns the number of **co
 
 ## Intuition: Pop Dominated Days and Absorb Their Spans
 
-Appending every historical price to a list and scanning backward on each `next(price)` call requires up to $O(n)$ work per call ($O(n^2)$ total across $n$ monotonically non-decreasing prices). The backward scan repeats work because it re-inspects earlier low prices that have already been dominated by a higher intermediate day.
+Consider the price stream `[100, 80, 60, 70, 60, 75, 85]`. When `70` arrives on day 4, it beats the preceding `60`, so `70` records a compressed span of `2` days (`(70, 2)`). Two days later, when `75` arrives after another `60`, it beats `(60, 1)` and then beats `(70, 2)`, immediately summing `1 + 1 + 2 = 4` days without ever revisiting the earlier `60` that `70` already absorbed. By contrast, appending every historical price to a list and scanning backward on each `next(price)` call requires up to $O(n)$ work per call ($O(n^2)$ total across $n$ monotonically non-decreasing prices) because it repeatedly re-inspects earlier low prices already dominated by an intermediate day.
 
 A day's span equals `1` plus the spans of all immediately preceding days whose prices it equals or exceeds. Maintaining a stack of `(price, span)` pairs kept **strictly decreasing by price** compresses dominated runs into single entries: when a new price arrives, popping every top entry with `top.price <= price` and adding its span to the running total computes the exact span without revisiting individual dominated days:
 
@@ -155,6 +155,7 @@ class StockSpanner:
 
     def next(self, price: int) -> int:
         span = 1
+
         while self.stack and self.stack[-1][0] <= price:
             span += self.stack.pop()[1]     # absorbed days
         self.stack.append((price, span))
@@ -175,6 +176,7 @@ impl StockSpanner {
     /// @return      consecutive days with price <= today's
     fn next(&mut self, price: i32) -> i32 {
         let mut span = 1;
+
         while let Some(&(p, s)) = self.stack.last() {
             if p > price {
                 break;

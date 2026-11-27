@@ -22,13 +22,15 @@ Input:  s1 = "ab", s2 = "eidboaoo"   -> Output: false
 
 ## Intuition: Fixed-Size Frequency Comparison
 
+Trace `s1 = "ab"` and `s2 = "eidbaooo"` concretely. Any permutation of `s1` has length `2` and frequency counts `{a: 1, b: 1}`. Sliding a 2-character frame across `s2` starts with `"ei"` (`{e: 1, i: 1}`), then adds `'d'` and drops `'e'` to form `"id"`, adds `'b'` and drops `'i'` to form `"db"`, and adds `'a'` and drops `'d'` to form `"ba"` (`{a: 1, b: 1}`), which matches `s1` immediately and returns `true`.
+
 ### Why the Baseline Fails
 
-Generating all permutations of `s1` and searching `s2` requires $O(|s_1|! \cdot |s_2|)$ time. Even sorting each length-$|s_1|$ substring of `s2` independently costs $O(|s_2| \cdot |s_1| \log |s_1|)$ time because adjacent windows share $|s_1| - 1$ characters whose frequencies are needlessly recomputed from scratch.
+Let $m = |s_1|$ be the pattern length and $n = |s_2|$ be the text length. Generating all permutations of `s1` and searching `s2` requires $O(m! \cdot n)$ time. Even sorting each length-$m$ substring of `s2` independently costs $O(n \cdot m \log m)$ time because adjacent windows share $m - 1$ characters whose frequencies are needlessly recomputed from scratch.
 
 ### The Structural Invariant
 
-As established in [9.1](../ch09-strings/valid-anagram.md), two strings are permutations (anagrams) of one another if and only if they have identical character frequency vectors. Because every permutation of `s1` has length exactly $m = |s_1|$, the problem reduces to testing **whether any fixed-length window of width $m$ in `s2` matches the 26-element frequency vector of `s1`**. This adapts the fixed-size window from [15.4](maximum-average-subarray.md), replacing the running sum with a 26-slot frequency array:
+As established in [9.1](../ch09-strings/valid-anagram.md), two strings are permutations (anagrams) of one another if and only if they have identical character frequency vectors. Because every permutation of `s1` has length exactly $m = |s_1|$, the problem reduces to testing **whether any fixed-length window of width $m$ in `s2` matches the 26-element frequency vector of `s1`**. In the algorithm, each loop step increments `windowFreq[s2[i]]`, decrements `windowFreq[s2[i - m]]` once `i >= m`, and compares the two 26-slot arrays directly. This adapts the fixed-size window from [15.4](maximum-average-subarray.md), replacing the running sum with a 26-slot frequency array:
 
 ```
 targetFreq = count(s1); windowFreq = zeros(26)
@@ -119,6 +121,7 @@ public class PermutationInString {
             }
             if (Arrays.equals(target, window)) return true;   // anagram window found
         }
+
         return false;
     }
 }
@@ -138,6 +141,7 @@ public:
     bool checkInclusion(std::string s1, std::string s2) {
         std::array<int, 26> target{}; 
         std::array<int, 26> window{};
+
         for (char c : s1) target[c - 'a']++;
 
         for (int i = 0; i < (int)s2.size(); i++) {
@@ -147,6 +151,7 @@ public:
             }
             if (target == window) return true;       // anagram window found
         }
+
         return false;
     }
 };
@@ -171,6 +176,7 @@ def check_inclusion(s1: str, s2: str) -> bool:
             window[ord(s2[i - len(s1)]) - ord("a")] -= 1    # leave the window
         if window == target:                                # anagram window found
             return True
+
     return False
 ```
 
@@ -186,6 +192,7 @@ impl Solution {
         }
 
         let (mut target, mut window) = ([0i32; 26], [0i32; 26]);
+
         for &b in b1 {
             target[(b - b'a') as usize] += 1;
         }
@@ -199,6 +206,7 @@ impl Solution {
                 return true;
             }
         }
+
         false
     }
 }
@@ -224,17 +232,23 @@ Once `i >= 2`, every entering character is paired with the eviction of `s2[i - 2
 
 ## Complexity
 
+Let $m = |s_1|$ be the pattern length and $n = |s_2|$ be the text length.
+
 **Time.** One pass over `s1` and `s2`, performing an $O(26)$ comparison at each position in `s2`:
 
 $$
 T(n, m) = O(m + 26n) = O(n + m)
 $$
 
+Building `targetFreq` takes $m$ increments, and each of the $n$ characters in `s2` triggers one increment, at most one decrement, and one 26-slot equality check.
+
 **Space.** Two fixed 26-element arrays:
 
 $$
 S = O(26) = O(1)
 $$
+
+Both `targetFreq` and `windowFreq` occupy fixed space independent of $n$ and $m$.
 
 ## Variants and Follow-Ups
 

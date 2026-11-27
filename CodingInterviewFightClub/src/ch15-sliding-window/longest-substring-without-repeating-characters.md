@@ -23,13 +23,15 @@ Input:  s = "pwwkew"     -> Output: 3   ("wke")
 
 ## Intuition: Jumping the Left Boundary Past a Duplicate
 
+Trace `s = "pwwkew"` by hand with a growing frame `[left, right]`. Starting at index `0`, the window expands to `"p"` (length 1) and `"pw"` (length 2). At index `2`, a second `'w'` arrives while the previous `'w'` sits at index `1`. Any substring ending at index `2` that starts at index `0` or `1` contains both `'w'`s, so `left` jumps straight past the earlier `'w'` to index `2`, forming `"w"`. Expanding through `'k'` and `'e'` builds `"wke"` (length 3), and when another `'w'` appears at index `5`, `left` jumps past index `2` to index `3`, forming `"kew"` (length 3).
+
 ### Why the Baseline Fails
 
-An exhaustive scan tests every substring `s[l..r]` for duplicate characters. Even with a rolling hash set that restarts from each left endpoint `l`, the inner loop re-reads overlapping characters across consecutive starting positions. On a string of $n$ distinct characters, the baseline inspects $\frac{n(n + 1)}{2}$ positions, yielding $O(n^2)$ time because it discards the fact that the substring `s[l + 1..r - 1]` is already duplicate-free.
+Let $n = |s|$ denote the length of the input string. An exhaustive scan tests every substring `s[l..r]` (for starting index `l` and ending index `r`) for duplicate characters. Even with a rolling hash set that restarts from each left endpoint `l`, the inner loop re-reads overlapping characters across consecutive starting positions. On a string of $n$ distinct characters, the baseline inspects $\frac{n(n + 1)}{2}$ character positions, yielding $O(n^2)$ time because it discards the fact that the substring `s[l + 1..r - 1]` is already duplicate-free.
 
 ### The Structural Invariant
 
-Two indices delimit the active duplicate-free window `[left, right]`. Whenever `s[right]` already lies inside `[left, right - 1]` at position $p$, every substring starting at or before $p$ and ending at `right` contains two copies of `s[right]` and is therefore invalid. Consequently, no valid window ending at `right` can begin before $p + 1$, so the algorithm **advances `left` directly past the previous occurrence of `s[right]`**:
+Two indices delimit the active duplicate-free window `[left, right]`. Suppose the incoming character `s[right]` already lies inside `[left, right - 1]` at an earlier index $p$. Every substring starting at or before $p$ and ending at `right` contains two copies of `s[right]` and is therefore invalid. Consequently, no valid window ending at `right` can begin before $p + 1$, so the algorithm **advances `left` directly past the previous occurrence of `s[right]`** via `left = max(left, p + 1)`. In the algorithm, this single `max` update prunes all invalid starting positions in $[left, p]$ at once without stepping `left` one index at a time:
 
 ```
 lastIndex[c] = the most recent position of c (else -1)
@@ -113,6 +115,7 @@ public class LongestSubstringWithoutRepeatingCharacters {
             max = Math.max(max, i - start + 1);
             lastIndex[s.charAt(i)] = i;            // remember for the future
         }
+
         return max;
     }
 }
@@ -137,6 +140,7 @@ public:
             max = std::max(max, i - start + 1);
             lastIndex[(unsigned char)s[i]] = i;    // remember for the future
         }
+
         return max;
     }
 };
@@ -157,6 +161,7 @@ def length_of_longest_substring(s: str) -> int:
             start = max(start, last_index[c] + 1)   # jump past the repeat
         best = max(best, i - start + 1)
         last_index[c] = i                           # remember for the future
+
     return best
 ```
 
@@ -167,17 +172,18 @@ impl Solution {
     /// @param s input string
     /// @return  length of the longest substring with no repeated characters
     pub fn length_of_longest_substring(s: String) -> i32 {
-        let mut last_index: HashMap<u8, usize> = HashMap::new();
-        let mut start = 0usize;
-        let mut best = 0;
+        let mut last_seen = HashMap::<char, usize>::new();
+        let mut left: usize = 0;
+        let mut best: usize = 0;
 
-        for (i, b) in s.bytes().enumerate() {
-            if let Some(&prev) = last_index.get(&b) {
-                start = start.max(prev + 1);
+        for (right, ch) in s.chars().enumerate() {
+            if let Some(previous) = last_seen.insert(ch, right) {
+                left = left.max(previous + 1);
             }
-            best = best.max(i - start + 1);
-            last_index.insert(b, i);
+
+            best = best.max(right - left + 1);
         }
+
         best as i32
     }
 }
@@ -204,17 +210,23 @@ At `i = 5`, `'w'` was last seen at index 2, so `start` advances directly from 2 
 
 ## Complexity
 
+Let $n = |s|$ be the string length and $|\Sigma|$ be the size of the character alphabet ($256$ for extended ASCII).
+
 **Time.** One linear pass with $O(1)$ work per character:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Bounded by the alphabet size $|\Sigma|$ (256 for ASCII):
+Each iteration reads `s[i]`, updates `windowStart` with one `max` comparison, updates `max`, and writes `lastIndex[s[i]]`, performing constant work with no inner loop.
+
+**Space.** Bounded by the alphabet size $|\Sigma|$ (256 slots for ASCII):
 
 $$
 S(n) = O(|\Sigma|) \subseteq O(n)
 $$
+
+The fixed-size table `lastIndex` stores one integer per alphabet symbol rather than growing with $n$.
 
 ## Variants and Follow-Ups
 

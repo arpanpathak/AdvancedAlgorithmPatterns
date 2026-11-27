@@ -22,15 +22,17 @@ Input:  nums = [0, 1, 0, 3, 2, 3]             -> Output: 4   ([0, 1, 2, 3])
 
 ## Intuition: Optimal Subsequence Ending at Index `i`
 
-An exhaustive search over all $2^n$ subsequences of `nums` verifies strict monotonicity in $O(n)$ time per candidate, resulting in $O(n \cdot 2^n)$ total time. Even for moderate inputs ($n = 2500$), this exponential search space is intractable. Local greedy heuristics also fail because an element that extends a subsequence immediately may foreclose longer chains later in the array. For example, on `nums = [1, 10, 2, 3, 4]`, greedily appending `10` after `1` yields `[1, 10]` (length 2) and blocks the subsequent elements `2, 3, 4`, whereas skipping `10` yields `[1, 2, 3, 4]` (length 4).
+Walk left to right across the first example, `nums = [10, 9, 2, 5, 3, 7, 101, 18]`. The elements `10`, `9`, and `2` have no smaller values to their left, so each can only form a length-1 subsequence by itself. When `5` arrives, it can append to `2` to form `[2, 5]` (length `2`); when `3` arrives, it also appends to `2` to form `[2, 3]` (length `2`). When `7` arrives, it does not need to inspect every earlier subsequence in full: it only needs the best length ending at any smaller earlier element (`2`, `5`, or `3`), extending `[2, 5]` or `[2, 3]` to length `3`, after which `101` or `18` extends that chain to length `4`.
 
-Unlike the contiguous subarray problem in [2.18](maximum-subarray.md), which inspects only the immediately preceding index, a strictly increasing subsequence may skip arbitrary intermediate elements. To capture optimal substructure without tracking entire subsequences, anchor each subproblem at its terminating index. Define `dp[i]` as the length of the longest strictly increasing subsequence that **ends at index `i`**. Because `nums[i]` may append to any earlier subsequence whose terminal value is strictly smaller than `nums[i]`, the recurrence maximizes over all valid predecessors $j < i$:
+For an array of length $n$, an exhaustive search over all $2^n$ subsequences of `nums` verifies strict monotonicity in $O(n)$ time per candidate, resulting in $O(n \cdot 2^n)$ total time. Even for moderate inputs ($n = 2500$), this exponential search space is intractable. Local greedy heuristics also fail because an element that extends a subsequence immediately may foreclose longer chains later in the array. For example, on `nums = [1, 10, 2, 3, 4]`, greedily appending `10` after `1` yields `[1, 10]` (length 2) and blocks the subsequent elements `2, 3, 4`, whereas skipping `10` yields `[1, 2, 3, 4]` (length 4).
+
+Unlike the contiguous subarray problem in [2.18](maximum-subarray.md), which inspects only the immediately preceding index, a strictly increasing subsequence may skip arbitrary intermediate elements. To capture optimal substructure without tracking entire subsequences, anchor each subproblem at its terminating index. Let $i$ ($0 \le i < n$) be the current terminal index, let $j$ ($0 \le j < i$) range over all earlier predecessor indices satisfying $\text{nums}[j] < \text{nums}[i]$, and define `dp[i]` as the length of the longest strictly increasing subsequence that **ends at index `i`**. Because `nums[i]` may append to any earlier subsequence whose terminal value is strictly smaller than `nums[i]`, the recurrence maximizes over all valid predecessors $j < i$:
 
 $$
 dp[i] = 1 + \max_{j < i,\; nums[j] < nums[i]} dp[j]
 $$
 
-If no index $j < i$ satisfies `nums[j] < nums[i]`, the maximum over the empty set is taken as 0, leaving `dp[i] = 1`. Initializing every entry of `dp` to 1 captures this base case directly, since each element by itself forms a valid increasing subsequence of length 1. As `i` advances from `1` to `n - 1`, the inner scan over `j in 0 until i` reads only finalized prefix entries `dp[0..i-1]`. Because the globally longest increasing subsequence may terminate at any index rather than necessarily at `n - 1`, the final answer is $\max_{0 \le i < n} dp[i]$ (with `maxOrNull() ?: 1` handling the single-element case after the empty-array guard).
+In the algorithm, computing table cell `dp[i]` scans all finalized prefix entries `dp[0..i-1]`, filters for indices `j` where `nums[j] < nums[i]`, and updates `dp[i]` to one plus the largest qualifying predecessor length. If no index $j < i$ satisfies `nums[j] < nums[i]`, the maximum over the empty set is taken as 0, leaving `dp[i] = 1`. Initializing every entry of `dp` to 1 captures this base case directly, since each element by itself forms a valid increasing subsequence of length 1. Because the globally longest increasing subsequence may terminate at any index rather than necessarily at `n - 1`, the final answer is $\max_{0 \le i < n} dp[i]$ (with `maxOrNull() ?: 1` handling the single-element case after the empty-array guard).
 
 | Step `i` | `nums[i]` | Valid Predecessors `j` (`nums[j] < nums[i]`) | Best `dp[j] + 1` | `dp[i]` | Running `max(dp)` |
 | :---: | :---: | :--- | :---: | :---: | :---: |
@@ -105,6 +107,7 @@ public class LongestIncreasingSubsequence {
             }
             best = Math.max(best, dp[i]);
         }
+
         return best;
     }
 }
@@ -130,6 +133,7 @@ public:
             }
             best = std::max(best, dp[i]);
         }
+
         return best;
     }
 };
@@ -147,6 +151,7 @@ def length_of_lis(nums: list[int]) -> int:
         for j in range(i):
             if nums[i] > nums[j]:
                 dp[i] = max(dp[i], dp[j] + 1)
+
     return max(dp)
 ```
 
@@ -164,6 +169,7 @@ impl Solution {
                 }
             }
         }
+
         dp.into_iter().max().unwrap()
     }
 }
@@ -225,11 +231,13 @@ public class LongestIncreasingSubsequenceTreeSet {
      */
     public int lengthOfLIS(int[] nums) {
         TreeSet<Integer> tree = new TreeSet<>();
+
         for (int num : nums) {
             Integer ceil = tree.ceiling(num);
             if (ceil != null) tree.remove(ceil);
             tree.add(num);
         }
+
         return tree.size();
     }
 }
@@ -247,11 +255,13 @@ public:
      */
     int lengthOfLIS(const std::vector<int>& nums) {
         std::set<int> tree;
+
         for (int num : nums) {
             auto it = tree.lower_bound(num);
             if (it != tree.end()) tree.erase(it);
             tree.insert(num);
         }
+
         return static_cast<int>(tree.size());
     }
 };
@@ -266,12 +276,14 @@ def length_of_lis_patience(nums: list[int]) -> int:
     @return:     length of the longest strictly increasing subsequence
     """
     tails: list[int] = []
+
     for num in nums:
         idx = bisect_left(tails, num)
         if idx == len(tails):
             tails.append(num)
         else:
             tails[idx] = num
+
     return len(tails)
 ```
 
@@ -283,6 +295,7 @@ impl Solution {
     /// @return     length of the longest strictly increasing subsequence
     pub fn length_of_lis_bst(nums: Vec<i32>) -> i32 {
         let mut tree = BTreeSet::new();
+
         for num in nums {
             if let Some(&ceil) = tree.range(num..).next() {
                 tree.remove(&ceil);
@@ -316,17 +329,23 @@ Scanning all preceding indices enables non-contiguous transitions. At `i = 5` (`
 
 ## Complexity
 
+Let $n$ denote the length of `nums`.
+
 **Time.** Examining all index pairs $(j, i)$ with $0 \le j < i < n$ performs $\binom{n}{2}$ comparisons:
 
 $$
 T(n) = O(n^2)
 $$
 
+For each outer index $i$, the inner loop checks all $i$ preceding entries `dp[0..i-1]`, totaling $n(n - 1) / 2$ comparisons across the nested loops.
+
 **Space.** Storing the one-dimensional `dp` array requires linear memory:
 
 $$
 S(n) = O(n)
 $$
+
+The algorithm allocates one integer entry in `dp` for each index of `nums`.
 
 ## Variants and Follow-Ups
 

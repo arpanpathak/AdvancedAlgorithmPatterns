@@ -22,9 +22,11 @@ Input:  l1 = [9,9,9,9,9,9,9], l2 = [9,9,9,9] -> Output: [8,9,9,9,0,0,0,1]
 
 ## Intuition: Single-Pass Digit-Wise Addition
 
-A baseline that decodes both linked lists into fixed-width integers (`Int` or 64-bit `Long`), adds them, and reconstructs the output list fails immediately under the problem constraints: a list of up to $100$ nodes encodes integers up to $10^{100} - 1$, far exceeding 64-bit integer capacity ($< 2 \times 10^{19}$). Arbitrary-precision addition must operate directly on the linked-list digits.
+Consider adding `l1 = [2, 4, 3]` ($342$) and `l2 = [5, 6, 4]` ($465$). Because the least-significant digits sit at the heads (`2` and `5`), walking both lists forward mirrors elementary column addition from right to left: `2 + 5 = 7` emits `7` with carry `0`; `4 + 6 = 10` emits `0` and carries `1` into the next column; `3 + 4 + 1 = 8` emits `8` with carry `0`, producing `[7, 0, 8]` ($807$).
 
-Because the lists store digits in **least-significant-first** (little-endian) order, the units place sits at `head`, the tens place at `head.next`, and the $10^k$ place at offset $k$. This layout aligns carry propagation with a single forward pointer traversal, mirroring elementary column addition:
+A baseline that decodes both linked lists into fixed-width integers (`Int` or 64-bit `Long`), adds them, and reconstructs the output list fails immediately under the problem constraints: a list of up to $100$ nodes encodes integers up to $10^{100} - 1$, far exceeding 64-bit integer capacity ($< 2 \times 10^{19}$). Arbitrary-precision addition must therefore operate directly on the linked-list digits.
+
+In this **least-significant-first** (little-endian) layout, the $0$-based offset $k$ from `head` corresponds to the $10^k$ place value (units at $k = 0$, tens at $k = 1$, hundreds at $k = 2$). Carry propagation flows strictly forward in lockstep with the list pointers:
 
 ```
 carry = 0
@@ -36,7 +38,13 @@ while l1 or l2 or carry:
     advance any non-null list pointer
 ```
 
-**Loop invariant and carry bound.** At step $k$ ($k \ge 0$), the list rooted at `dummy.next` holds the exact low-order $k$ digits of the sum, and `carry` holds the carry into position $10^k$. Because each digit lies in $[0, 9]$ and the incoming carry lies in $\{0, 1\}$, the column sum is bounded by $9 + 9 + 1 = 19$, so the outgoing carry is always $0$ or $1$ (`sum / 10`, equivalently `if (sum > 9) 1 else 0`). Allocating a sentinel `dummy` head allows `ptr.next = ...` to append every output digit uniformly without branching on the first node, matching the sentinel pattern in [4.3](merge-two-sorted-lists.md) and [18.1](../ch18-design-caches/lru-cache.md).
+**Loop invariant and carry bound.** Let $k \ge 0$ denote the number of completed iterations. At step $k$, the chain rooted at `dummy.next` holds the exact low-order $k$ digits of the sum, and `carry` holds the carry entering position $10^k$. Because each input digit lies in $[0, 9]$ and the incoming carry lies in $\{0, 1\}$, the column sum satisfies:
+
+$$
+0 \le d_1 + d_2 + c_{\text{in}} \le 9 + 9 + 1 = 19
+$$
+
+where $d_1$ and $d_2$ are the current digits of `l1` and `l2` (or $0$ if a list is exhausted) and $c_{\text{in}}$ is the incoming carry. Physically, this upper bound of $19$ guarantees that each iteration emits `sum % 10` as one new node and updates `carry` to either `0` or `1` (`sum / 10`, equivalently `if (sum > 9) 1 else 0`). Allocating a sentinel `dummy` head allows `ptr.next = ...` to append every output digit uniformly without branching on the first node, matching the sentinel pattern in [4.3](merge-two-sorted-lists.md) and [18.1](../ch18-design-caches/lru-cache.md).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -185,6 +193,7 @@ def add_two_numbers(l1: Optional["ListNode"], l2: Optional["ListNode"]) -> Optio
 
     if carry:                    # final carry node
         ptr.next = ListNode(carry)
+
     return head.next
 ```
 

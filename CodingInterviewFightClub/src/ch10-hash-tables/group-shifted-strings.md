@@ -20,9 +20,15 @@ Output: [["abc","bcd","xyz"],["acef"],["az","ba"],["a","z"]]
 
 ## Intuition: The Shift-Class Key Is the Sequence of Gaps
 
-A pairwise-comparison baseline tests each incoming string against a representative from every previously created group, checking whether all character positions differ by a constant offset modulo $26$. When all $n$ strings belong to distinct shift classes, this quadratic comparison performs $\Theta(n^2 \cdot L)$ character inspections because it treats equivalence as a pairwise test rather than computing a canonical class representative in $O(L)$ time.
+Consider `strings = ["abc", "bcd", "xyz", "az", "ba"]` and measure the forward step between adjacent letters on the 26-letter alphabet circle. In `"abc"`, `'b' - 'a' = 1` and `'c' - 'b' = 1`, producing the gap sequence `(1, 1)`; both `"bcd"` and `"xyz"` produce the exact same `(1, 1)` and land in the same hash bucket. Across the `'z'`-to-`'a'` wrap-around, `"az"` steps forward by `'z' - 'a' = 25`, while `"ba"` steps forward by `('a' - 'b' + 26) % 26 = 25`, placing both in bucket `(25)`.
 
-Two strings of equal length belong to the same shift-equivalence class if and only if their sequences of **adjacent-character differences modulo $26$** are identical. Because a circular shift $T_c$ adds the same constant $c \pmod{26}$ to every character position, the difference $(s[i] + c) - (s[i - 1] + c) \equiv s[i] - s[i - 1] \pmod{26}$ remains invariant under shifting, and conversely two equal-length strings with identical modular gap sequences differ at every index by the exact constant $(s_2[0] - s_1[0] + 26) \bmod 26$. For instance, `"abc"`, `"bcd"`, and `"xyz"` all yield the gap sequence $(1, 1)$ and therefore occupy the same equivalence class. Similarly, `"az"` yields $(25)$ because `'z' - 'a' = 25`, while `"ba"` yields $('a' - 'b' + 26) \bmod 26 = 25$ due to wrap-around. Encoding this invariant gap sequence produces a canonical hash table key:
+A pairwise-comparison baseline tests each incoming string against a representative from every previously created group, checking whether all character positions differ by a constant offset modulo $26$. Across $n$ strings of maximum length $L$, when all $n$ strings belong to distinct shift classes, this quadratic baseline performs $\Theta(n^2 \cdot L)$ character inspections because it treats equivalence as a pairwise test rather than computing a canonical class representative in $O(L)$ time.
+
+Formalizing circular shifts proves why adjacent differences are exact. Let $s$ be a string of length $|s|$, let $i$ index adjacent positions ($1 \le i < |s|$), and let $T_c$ denote a uniform circular shift that adds a constant offset $c \pmod{26}$ to every character of $s$. Because $c$ cancels in every adjacent difference:
+
+$$(s[i] + c) - (s[i - 1] + c) \equiv s[i] - s[i - 1] \pmod{26}$$
+
+Conversely, any two equal-length strings $s_1$ and $s_2$ with identical modular gap sequences differ at every index by the exact same constant offset $(s_2[0] - s_1[0] + 26) \bmod 26$. In the algorithm, this invariance-and-completeness property means that computing the normalized adjacent-difference key in one $O(|s|)$ pass routes every shifted copy directly into the same hash bucket without comparing against prior strings:
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -109,15 +115,18 @@ public class GroupShiftedStrings {
             String key = getKey(s);
             map.computeIfAbsent(key, k -> new ArrayList<>()).add(s);
         }
+
         return new ArrayList<>(map.values());
     }
 
     private String getKey(String s) {
         StringBuilder sb = new StringBuilder();
+
         for (int i = 1; i < s.length(); i++) {
             int gap = (s.charAt(i) - s.charAt(i - 1) + 26) % 26;
             sb.append(gap).append('#');
         }
+
         return sb.toString();
     }
 }
@@ -131,10 +140,12 @@ public class GroupShiftedStrings {
 class GroupShiftedStrings {
     std::string key(const std::string& s) {
         std::string k;
+
         for (int i = 1; i < (int)s.size(); i++) {
             int gap = (s[i] - s[i - 1] + 26) % 26;
             k += std::to_string(gap) + "#";
         }
+
         return k;
     }
 
@@ -151,6 +162,7 @@ public:
         }
 
         std::vector<std::vector<std::string>> result;
+
         for (auto& [_, group] : map) result.push_back(group);
         return result;
     }

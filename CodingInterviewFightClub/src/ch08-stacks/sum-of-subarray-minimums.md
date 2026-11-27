@@ -21,11 +21,13 @@ Input:  arr = [3, 1, 2, 4]   -> Output: 17
 
 ## Intuition: Contribution Counting by Left and Right Spans
 
-Enumerating all $\frac{n(n+1)}{2}$ contiguous subarrays and tracking the running minimum for each starting index requires $\Theta(n^2)$ time ($\approx 4.5 \times 10^8$ iterations when $n = 3 \times 10^4$), which exceeds strict time limits.
+Consider `arr = [3, 1, 2, 4]` and focus on element `1` at index `1`. No other element in the array is smaller than `1`, so every contiguous subarray containing index `1` has `1` as its minimum. Such a subarray can start at index `0` or `1` (`2` choices) and end at index `1`, `2`, or `3` (`3` choices), giving $2 \times 3 = 6$ subarrays and a total contribution of $1 \times 6 = 6$ from index `1` alone. By contrast, enumerating all $\frac{n(n+1)}{2}$ contiguous subarrays of an $n$-element array and tracking the running minimum for each starting index requires $\Theta(n^2)$ time ($\approx 4.5 \times 10^8$ iterations when $n = 3 \times 10^4$), exceeding strict time limits.
 
-Inverting the summation order unlocks a linear-time solution: rather than asking *which element is the minimum of each subarray*, ask *for how many subarrays is `arr[i]` the minimum*. For each index `i`, let `left[i]` be the index of the nearest strictly smaller element to the left (or `-1` if none exists), and let `right[i]` be the index of the nearest smaller-or-equal element to the right (or `n` if none exists). Any subarray `[l, r]` satisfying `left[i] < l <= i <= r < right[i]` has `arr[i]` as its minimum. Because there are $(i - \text{left}[i])$ choices for `l` and $(\text{right}[i] - i)$ choices for `r`, index `i` contributes:
+Inverting the summation order unlocks a linear-time solution: rather than asking *which element is the minimum of each subarray*, ask *for how many subarrays is `arr[i]` the minimum*. For each index `i`, let `left[i]` be the index of the nearest strictly smaller element to the left (or `-1` if none exists), and let `right[i]` be the index of the nearest smaller-or-equal element to the right (or `n` if none exists). Any subarray `[l, r]` with start index `l` and end index `r` satisfying `left[i] < l <= i <= r < right[i]` has `arr[i]` as its minimum. Because there are $(i - \text{left}[i])$ choices for `l` and $(\text{right}[i] - i)$ choices for `r`, index `i` contributes:
 
 $$\text{arr}[i] \times (i - \text{left}[i]) \times (\text{right}[i] - i)$$
+
+In the algorithm, two monotonic increasing stack passes populate `left[i]` and `right[i]` for every index in $O(n)$ time (popping larger-or-equal elements from the left and strictly larger elements from the right), after which a single summation loop evaluates this product for each `i`.
 
 ```kotlin
 val stack = ArrayDeque<Int>()
@@ -147,6 +149,7 @@ public class SumOfSubarrayMinimums {
         }
 
         stack.clear();
+
         for (int i = n - 1; i >= 0; i--) {
             while (!stack.isEmpty() && arr[stack.peek()] > arr[i]) stack.pop();
             right[i] = stack.isEmpty() ? n : stack.peek();
@@ -154,9 +157,11 @@ public class SumOfSubarrayMinimums {
         }
 
         long sum = 0;
+
         for (int i = 0; i < n; i++) {
             sum = (sum + (long) arr[i] * (i - left[i]) * (right[i] - i)) % mod;
         }
+
         return (int) sum;
     }
 }
@@ -192,9 +197,11 @@ public:
         }
 
         long long sum = 0;
+
         for (int i = 0; i < n; i++) {
             sum = (sum + (long long)arr[i] * (i - left[i]) * (right[i] - i)) % mod;
         }
+
         return (int)sum;
     }
 };
@@ -211,6 +218,7 @@ def sum_subarray_mins(arr: list[int]) -> int:
 
     left = [-1] * n
     stack = []
+
     for i in range(n):
         while stack and arr[stack[-1]] >= arr[i]:
             stack.pop()
@@ -219,6 +227,7 @@ def sum_subarray_mins(arr: list[int]) -> int:
 
     right = [n] * n
     stack = []
+
     for i in range(n - 1, -1, -1):
         while stack and arr[stack[-1]] > arr[i]:
             stack.pop()
@@ -248,6 +257,7 @@ impl Solution {
         }
 
         stack.clear();
+
         for i in (0..n).rev() {
             while stack.last().is_some_and(|&j| arr[j] > arr[i]) {
                 stack.pop();

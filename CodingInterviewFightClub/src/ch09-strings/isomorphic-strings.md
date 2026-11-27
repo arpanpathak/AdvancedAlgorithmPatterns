@@ -24,11 +24,11 @@ Input:  s = "ab",   t = "aa"        -> Output: false   (two different chars -> s
 
 ## Intuition: Canonical First-Occurrence Encoding
 
-A naive single-direction baseline records `mapST[s[i]] = t[i]` and verifies that repeated characters in `s` always map to the same character in `t`. This check fails on pairs such as `s = "ab"` and `t = "aa"`, where both `'a' -> 'a'` and `'b' -> 'a'` satisfy single-valuedness yet violate injectivity because two distinct source characters collide on `'a'`. Conversely, verifying every pair of indices $(i, j)$ directly for $s[i] = s[j] \iff t[i] = t[j]$ costs $O(n^2)$ time, which reaches $2.5 \times 10^9$ comparisons for $n = 5 \times 10^4$.
+Strip away the specific letters of `s` and `t` and label each distinct character by the sequential ID of its first appearance (`0` for the first new letter, `1` for the second, and so on). Under this numbering, `s = "egg"` becomes `0 1 1` (`'e' -> 0`, `'g' -> 1`) and `t = "add"` also becomes `0 1 1`, confirming that they share the exact same repetition pattern. By contrast, `s = "foo"` encodes to `0 1 1` while `t = "bar"` encodes to `0 1 2`, and `s = "ab"` encodes to `0 1` while `t = "aa"` encodes to `0 0`. Comparing these two canonical ID sequences enforces one-to-one mapping in both directions at once.
 
-The structural invariant that resolves both issues in linear time is that two equal-length strings `s` and `t` are isomorphic if and only if they induce the exact same equivalence partition of index positions $\{0, \dots, n - 1\}$: for every pair $(i, j)$, $s[i] = s[j] \iff t[i] = t[j]$. Replacing each character with the sequential integer ID assigned upon its first appearance maps every string to the canonical representative of its index-partition class.
+Let $n = |s| = |t|$ be the shared length of both strings. A one-way baseline records `mapST[s[i]] = t[i]` and verifies that repeated characters in `s` always map to the same character in `t`. This check fails on pairs such as `s = "ab"` and `t = "aa"`, where both `'a' -> 'a'` and `'b' -> 'a'` satisfy single-valuedness yet violate injectivity because two distinct source characters collide on `'a'`. Conversely, checking every pair of character indices $(i, j)$ in $\{0, \dots, n - 1\}$ directly for $s[i] = s[j] \iff t[i] = t[j]$ costs $O(n^2)$ time, which reaches $2.5 \times 10^9$ comparisons for $n = 5 \times 10^4$.
 
-For example, `s = "egg"` encodes to `0 1 1` (`'e'` receives `0`, `'g'` receives `1`), and `t = "add"` also encodes to `0 1 1`, confirming isomorphism. By contrast, `s = "foo"` encodes to `0 1 1`, whereas `t = "bar"` encodes to `0 1 2`; the encodings differ, so the strings are not isomorphic. For `s = "ab"` and `t = "aa"`, `s` encodes to `0 1` while `t` encodes to `0 0`, so injectivity is enforced structurally. This applies the [encode-then-equate](pattern-primer.md) pattern.
+The structural invariant that resolves both issues in linear time is that two equal-length strings `s` and `t` are isomorphic if and only if they induce the exact same equivalence partition of index positions $\{0, \dots, n - 1\}$: for every pair of indices $(i, j)$, $s[i] = s[j] \iff t[i] = t[j]$. In the algorithm, `encode()` replaces each character with its first-seen integer ID from `map`, converting that pairwise equivalence condition into a single $O(n)$ comparison `encode(s) == encode(t)`. This applies the [encode-then-equate](pattern-primer.md) pattern.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -105,6 +105,7 @@ public class IsomorphicStrings {
             if (!map.containsKey(c)) map.put(c, code++);   // first sighting gets a fresh code
             sb.append(map.get(c)).append(' ');
         }
+
         return sb.toString();
     }
 
@@ -134,6 +135,7 @@ class IsomorphicStrings {
             if (!map.count(c)) map[c] = code++;            // first sighting gets a fresh code
             out += std::to_string(map[c]) + " ";
         }
+
         return out;
     }
 
@@ -160,10 +162,12 @@ def is_isomorphic(s: str, t: str) -> bool:
     def encode(x: str) -> str:
         first = {}
         parts = []
+
         for c in x:
             if c not in first:
                 first[c] = len(first)      # first sighting gets a fresh code
             parts.append(str(first[c]))
+
         return " ".join(parts)
 
     return encode(s) == encode(t)
@@ -219,13 +223,15 @@ For the negative example `s = "ab"` and `t = "aa"`, the encodings `"0 1"` and `"
 
 ## Complexity
 
-**Time.** One linear pass over each string with $O(1)$ average-case map lookups:
+Let $n = |s| = |t|$ be the length of each string and $\Sigma$ be the alphabet size (at most 128 for printable ASCII).
+
+**Time.** Each call to `encode()` performs one linear pass over $n$ characters with $O(1)$ average-case map lookups, followed by an $O(n)$ comparison of the two encodings:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Hash maps storing up to $\Sigma$ distinct characters together with the encoded sequences of length $n$:
+**Space.** Each hash map stores at most $\Sigma$ distinct character-to-ID entries, while the serialized encoded strings occupy $O(n)$ space:
 
 $$
 S(n) = O(\Sigma) \subseteq O(n)

@@ -7,7 +7,7 @@
 
 Given a string `s` consisting of decimal digits, count the number of distinct non-empty substrings in which every digit that appears occurs the same number of times.
 
-- Constraints: $1 \le n \le 1000$.
+- Constraints: $1 \le n \le 1000$, where $n$ is the length of `s`.
 
 ## Examples
 
@@ -22,15 +22,17 @@ Input:  s = "1210"   -> Output: 7
 
 ## Intuition: Constant-Time Digit Counts via Prefix Arrays
 
-A naive brute-force baseline enumerates all $\binom{n + 1}{2} = \Theta(n^2)$ substrings `s[start..end]` and rescans each substring from scratch to build its digit frequency table. Recomputing counts from scratch for every pair `(start, end)` performs $\sum_{i=0}^{n-1} \sum_{j=i}^{n-1} (j - i + 1) = \Theta(n^3)$ character-counting operations before accounting for substring hashing, repeating work across overlapping ranges.
+Consider `s = "1210"`. Its substring `"121"` contains two `'1'`s and one `'2'`, so its digit counts disagree, whereas `"210"` contains one `'2'`, one `'1'`, and one `'0'`, making it balanced. Moreover, the single-character substring `"1"` appears at both index `0` and index `2`, yet it counts once toward the total of `7` distinct balanced substrings.
 
-Because the alphabet is restricted to the $10$ decimal digits, a prefix-frequency table `prefixFreq[i][d]` storing the count of digit `d` in `s[0..i)` satisfies the additive range invariant:
+For a string `s` of length $n$, a brute-force baseline enumerates all $\binom{n + 1}{2} = \Theta(n^2)$ inclusive index pairs `(start, end)` (with $0 \le \text{start} \le \text{end} < n$) and rescans each substring from scratch to build its digit frequency table. Summing the substring length $j - i + 1$ over every start index $i$ and end index $j$ yields $\sum_{i=0}^{n-1} \sum_{j=i}^{n-1} (j - i + 1) = \Theta(n^3)$ character-counting operations before accounting for substring hashing, repeating counting work across overlapping ranges.
+
+Because the alphabet is restricted to the $10$ decimal digits $d \in \{0, \dots, 9\}$, a prefix-frequency table `prefixFreq[i][d]` storing the count of digit $d$ in the prefix `s[0..i)` (for $0 \le i \le n$) eliminates inner rescanning. On `"1210"`, `prefixFreq[4]` records `{0: 1, 1: 2, 2: 1}` and `prefixFreq[1]` records `{1: 1}`; subtracting the two rows yields `{0: 1, 1: 1, 2: 1}` for `"210"` (`s[1..3]`). In general, for any inclusive range `s[start..end]` and every decimal digit $d$, the table satisfies the additive range invariant:
 
 $$
 \text{count}(s[\text{start}..\text{end}], d) = \text{prefixFreq}[\text{end} + 1][d] - \text{prefixFreq}[\text{start}][d] \quad \forall d \in \{0, \dots, 9\}.
 $$
 
-This subtraction answers any substring frequency query in $O(10) = O(1)$ time, decoupling balance verification from substring length. A substring is valid if all nonzero counts in its 10-element frequency vector are equal. Inserting valid substrings into a hash set deduplicates repeated occurrences.
+In the algorithm, this subtraction computes all $10$ digit frequencies of `s[start..end]` in $O(10) = O(1)$ time by reading two precomputed rows rather than scanning the characters between `start` and `end`. A substring is balanced if all positive entries in this 10-element vector are equal, and inserting each valid substring into a hash set deduplicates repeated occurrences.
 
 ```kotlin
 val prefixFreq = Array(n + 1) { IntArray(10) }
@@ -140,15 +142,18 @@ public class UniqueSubstringWithEqualDigitFrequency {
         }
 
         Set<String> result = new HashSet<>();
+
         for (int start = 0; start < n; start++) {
             for (int end = start; end < n; end++) {
                 int[] counts = new int[10];
+
                 for (int d = 0; d < 10; d++) {
                     counts[d] = prefix[end + 1][d] - prefix[start][d];
                 }
 
                 int freq = -1;
                 boolean ok = true;
+
                 for (int count : counts) {
                     if (count > 0) {
                         if (freq == -1) freq = count;
@@ -158,6 +163,7 @@ public class UniqueSubstringWithEqualDigitFrequency {
                 if (ok && freq != -1) result.add(s.substring(start, end + 1));
             }
         }
+
         return result.size();
     }
 }
@@ -183,15 +189,18 @@ public:
         }
 
         std::unordered_set<std::string> result;
+
         for (int start = 0; start < n; start++) {
             for (int end = start; end < n; end++) {
                 int counts[10] = {};
+
                 for (int d = 0; d < 10; d++) {
                     counts[d] = prefix[end + 1][d] - prefix[start][d];
                 }
 
                 int freq = -1;
                 bool ok = true;
+
                 for (int count : counts) {
                     if (count > 0) {
                         if (freq == -1) freq = count;
@@ -201,6 +210,7 @@ public:
                 if (ok && freq != -1) result.insert(s.substr(start, end - start + 1));
             }
         }
+
         return result.size();
     }
 };
@@ -220,6 +230,7 @@ def equal_digit_frequency(s: str) -> int:
         prefix[i][int(s[i - 1])] += 1
 
     result = set()
+
     for start in range(n):
         for end in range(start, n):
             counts = [prefix[end + 1][d] - prefix[start][d] for d in range(10)]
@@ -248,6 +259,7 @@ impl Solution {
         }
 
         let mut unique: HashSet<&str> = HashSet::new();
+
         for start in 0..n {
             for end in start..n {
                 let mut target = None;
@@ -287,17 +299,23 @@ Distinct balanced substrings: {"1", "2", "0", "12", "21", "10", "210"} -> count 
 
 ## Complexity
 
-**Time.** There are $O(n^2)$ substrings, and hashing each valid substring slice takes up to $O(n)$ time (with $O(10)$ digit checks per pair):
+Let $n$ denote the length of `s`.
+
+**Time.** There are $O(n^2)$ index pairs `(start, end)`; each pair performs $10$ constant-time prefix subtractions, and slicing plus hashing a valid substring takes up to $O(n)$ time:
 
 $$
 T(n) = O(n^3)
 $$
 
-**Space.** The prefix table uses $O(n)$ space, and the set of distinct substrings uses up to $O(n^2)$ references (or $O(n^3)$ if copied as owned strings):
+This cubic bound reflects the worst case in which $O(n^2)$ substrings are valid and hashed in linear time per slice.
+
+**Space.** The prefix table stores $10(n + 1) = O(n)$ integers, and the hash set stores up to $O(n^2)$ distinct substring slices (or $O(n^3)$ characters when stored as owned string copies):
 
 $$
 S(n) = O(n^2)
 $$
+
+The hash set of distinct balanced substrings dominates auxiliary memory when slices are stored by reference.
 
 ## Variants and Follow-Ups
 

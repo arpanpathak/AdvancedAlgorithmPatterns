@@ -22,15 +22,17 @@ Input:  nums = [2,1,3,4]     -> Output: false
 
 ## Intuition: At Most One Cyclic Descent
 
-A baseline approach constructs a sorted copy of `nums` in $O(n \log n)$ time and tests all $n$ cyclic shifts of the sorted copy against the input in $O(n^2)$ time (or concatenates `nums` with itself and searches for the sorted copy as a contiguous subarray). Both strategies perform redundant work because verifying cyclic sortedness requires neither sorting nor materializing rotated copies.
+Imagine bending the array into a closed loop where the last element wraps directly back to the first. Walking around `[3, 4, 5, 1, 2]` visits the five consecutive transitions `3 -> 4`, `4 -> 5`, `5 -> 1`, `1 -> 2`, and the wrap-around `2 -> 3`; the values climb everywhere except at the single drop `5 > 1`, so cutting the loop immediately after `5` restores the sorted array `[1, 2, 3, 4, 5]`. Walking around `[2, 1, 3, 4]` visits `2 -> 1`, `1 -> 3`, `3 -> 4`, and the wrap-around `4 -> 2`, which drops twice (`2 > 1` and `4 > 2`), so no single cut can straighten the loop into non-decreasing order.
 
-Consider arranging the elements of a non-decreasing array $a_0 \le a_1 \le \dots \le a_{n-1}$ around a directed ring so that $a_{n-1}$ is followed immediately by $a_0$. Around this ring, every consecutive step satisfies $a_i \le a_{(i+1) \bmod n}$ except possibly the single wrap-around edge from the global maximum $a_{n-1}$ back to the global minimum $a_0$, where $a_{n-1} > a_0$ whenever the array contains at least two distinct values. Rotating the linear array by $r$ positions moves the starting index along the ring without altering any directed adjacency edge. Consequently, the number of strict descents $nums[i] > nums[(i + 1) \bmod n]$ is a rotation invariant.
+A baseline approach constructs a sorted copy of an input array `nums` of length $n$ in $O(n \log n)$ time and tests all $n$ cyclic shifts of the sorted copy against the input in $O(n^2)$ time (or concatenates `nums` with itself and searches for the sorted copy as a contiguous subarray). Both strategies perform redundant work because verifying cyclic sortedness requires neither sorting nor materializing rotated copies.
+
+Formally, arrange the elements of a non-decreasing array $a_0 \le a_1 \le \dots \le a_{n-1}$ of length $n$ around a directed ring so that the last element $a_{n-1}$ is followed immediately by $a_0$. Around this ring, every consecutive step from index $i$ to its cyclic successor $(i + 1) \bmod n$ satisfies $a_i \le a_{(i+1) \bmod n}$, except possibly the single wrap-around edge from the global maximum $a_{n-1}$ back to the global minimum $a_0$, where $a_{n-1} > a_0$ whenever the array contains at least two distinct values. Rotating the linear array by any shift $r$ moves the starting index along the ring without altering any directed adjacency edge. Consequently, the number of strict descents $\text{nums}[i] > \text{nums}[(i + 1) \bmod n]$ is a rotation invariant; the algorithm checks each cyclic pair once and rejects the input as soon as a second descent appears.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span> An array is a cyclic rotation of a non-decreasing sequence if and only if the directed ring formed by connecting <code>nums[n - 1]</code> to <code>nums[0]</code> contains at most one strict descent where <code>nums[i] &gt; nums[(i + 1) % n]</code>.
 </div>
 
-The sufficiency of this invariant follows directly from cutting the ring. If the ring contains zero strict descents, all elements are equal and every rotation is non-decreasing. If the ring contains exactly one strict descent at index $p$, cutting the ring immediately after $p$ places `nums[(p + 1) % n]` at the front and traverses the remaining $n - 1$ edges with no strict descents, yielding a non-decreasing linear sequence. Conversely, if two or more strict descents exist on the ring, any single cut removes at most one descent, leaving at least one inversion in the linearized array.
+The sufficiency of this invariant follows directly from cutting the ring. If the ring contains zero strict descents, all elements are equal and every rotation is non-decreasing. If the ring contains exactly one strict descent at some index $p$, cutting the ring immediately after index $p$ places `nums[(p + 1) % n]` at the front and traverses the remaining $n - 1$ edges with no strict descents, yielding a non-decreasing linear sequence. Conversely, if two or more strict descents exist on the ring, any single cut removes at most one descent, leaving at least one inversion in the linearized array.
 
 ```kotlin
 var count = 0
@@ -92,6 +94,7 @@ public class CheckIfArrayIsSortedAndRotated {
         for (int i = 0; i < n; i++) {
             if (nums[i] > nums[(i + 1) % n]) count++;
         }
+
         return count <= 1;
     }
 }
@@ -113,6 +116,7 @@ public:
         for (int i = 0; i < n; i++) {
             if (nums[i] > nums[(i + 1) % n]) count++;
         }
+
         return count <= 1;
     }
 };

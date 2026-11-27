@@ -23,14 +23,16 @@ Input:  s = "a"        -> Output: "a"
 
 ## Intuition: Every Palindrome Has a Center
 
-Enumerating every substring `s[l..r]` and checking whether it reads the same forward and backward evaluates $\binom{n + 1}{2} = \Theta(n^2)$ intervals at $O(n)$ verification cost each, requiring $\Theta(n^3)$ time (up to $10^9$ character comparisons when $n = 1000$). A two-dimensional dynamic programming table `pal[l][r]` removes the repeated verification pass by reusing inner intervals in $O(n^2)$ time, but it allocates $\Theta(n^2)$ memory (one million boolean entries at $n = 1000$) to store subproblems that are inspected only once.
+Picture folding the string around a pin placed at a candidate center and stepping two pointers outward in lockstep. On `s = "babad"`, pinning the center on `'a'` at index `1` lets the left and right pointers expand to `'b'` and `'b'` (matching to form `"bab"`) before hitting the left boundary of the string. On `s = "cbbd"`, pinning the center in the gap between the two `'b'` characters lets the pointers match `'b'` with `'b'` (forming `"bb"`) and stop immediately when `'c'` disagrees with `'d'`.
+
+Let $n = |s|$ be the length of the input string. Enumerating every substring `s[l..r]` (where $l$ and $r$ are inclusive endpoint indices) and checking whether it reads the same forward and backward evaluates $\binom{n + 1}{2} = \Theta(n^2)$ intervals at $O(n)$ verification cost each, requiring $\Theta(n^3)$ time (up to $10^9$ character comparisons when $n = 1000$). A two-dimensional dynamic programming table `pal[l][r]` removes the repeated verification pass by reusing inner intervals in $O(n^2)$ time, but it allocates $\Theta(n^2)$ memory (one million boolean entries at $n = 1000$) to store subproblems that are inspected only once.
 
 Exploiting reflectional symmetry removes both the cubic verification cost and the quadratic memory footprint. Every palindromic substring is symmetric about a unique center, and a string of length $n$ contains exactly $2n - 1$ candidate centers:
 
-- the $n$ single-character centers `(i, i)` for odd-length palindromes (such as `"aba"` centered at `'b'`);
-- the $n - 1$ inter-character gap centers `(i, i + 1)` for even-length palindromes (such as `"abba"` centered between the two `'b'` characters).
+- the $n$ single-character centers `(i, i)` for odd-length palindromes (such as `"bab"` centered at `'a'`);
+- the $n - 1$ inter-character gap centers `(i, i + 1)` for even-length palindromes (such as `"bb"` centered between the two `'b'` characters).
 
-Starting at each center and decrementing `l` while incrementing `r` as long as `s[l] == s[r]` verifies symmetry incrementally: if `s[l..r]` fails to match, no wider substring sharing that center can be a palindrome, so the expansion terminates immediately.
+Starting at each center and decrementing `l` while incrementing `r` as long as `s[l] == s[r]` verifies symmetry incrementally: as soon as `s[l]` and `s[r]` disagree, no wider substring sharing that center can be a palindrome, so the expansion loop terminates and records the maximal span `[l + 1 .. r - 1]`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -64,7 +66,7 @@ Because the algorithm retains only two integers (`start` and `maxLength`) during
 
 ## Approach 1: Dynamic Programming Table
 
-Defining `pal[i][j] = (s[i] == s[j]) && (j - i < 2 || pal[i + 1][j - 1])` and tracking the longest `true` interval achieves $O(n^2)$ time and $O(n^2)$ space. Center expansion matches this time complexity while reducing auxiliary space to $O(1)$.
+For any inclusive endpoint indices `i <= j`, defining `pal[i][j] = (s[i] == s[j]) && (j - i < 2 || pal[i + 1][j - 1])` checks whether the outer characters match and the enclosed inner substring is already a palindrome (or has length at most `1`). Tracking the longest `true` interval achieves $O(n^2)$ time and $O(n^2)$ space. Center expansion matches this time complexity while reducing auxiliary space to $O(1)$.
 
 ## Approach 2: Expand Around Every Center (Optimal)
 
@@ -122,6 +124,7 @@ public class LongestPalindromicSubstring {
             expand(s, i, i);         // odd length: center is s[i]
             expand(s, i, i + 1);     // even length: center between s[i], s[i+1]
         }
+
         return s.substring(lo, lo + maxLen);
     }
 
@@ -167,6 +170,7 @@ public:
             expand(s, i, i);         // odd length
             expand(s, i, i + 1);     // even length
         }
+
         return s.substr(lo, maxLen);
     }
 };
@@ -182,14 +186,17 @@ def longest_palindrome(s: str) -> str:
         while left >= 0 and right < len(s) and s[left] == s[right]:
             left -= 1
             right += 1
+
         return left + 1, right - left - 1      # (start, length) of the palindrome
 
     start = best = 0
+
     for i in range(len(s)):
         for l, length in (expand(i, i), expand(i, i + 1)):   # odd and even centers
             if length > best:
                 best = length
                 start = l
+
     return s[start:start + best]
 ```
 
@@ -208,6 +215,7 @@ impl Solution {
         };
 
         let (mut start, mut max_len) = (0, 0);
+
         for i in 0..bytes.len() as isize {
             for (l, len) in [expand(i, i), expand(i, i + 1)] {
                 if len > max_len {
@@ -245,13 +253,15 @@ For the start-index calculation `start = i - (len - 1) / 2`: at `i = 1` with `le
 
 ## Complexity
 
-**Time.** There are $2n - 1$ centers, each expanding at most $n$ steps:
+Let $n = |s|$ be the length of the input string.
+
+**Time.** There are $2n - 1$ candidate centers, and each outward expansion performs at most $O(n)$ character comparisons before hitting a mismatch or string boundary:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** Constant auxiliary space beyond the returned substring:
+**Space.** Constant auxiliary space for the loop pointers and the best `(start, maxLength)` bounds beyond the returned substring:
 
 $$
 S(n) = O(1)

@@ -21,11 +21,19 @@ Input:  nums = [-4,-1,0,3,10]   -> Output: [0,1,9,16,100]
 
 ## Intuition: The Largest Square Lies at One of the Ends
 
-Squaring every element of `nums` and invoking a general-purpose comparison sort takes $O(n \log n)$ time because sorting ignores the non-decreasing order already guaranteed by the input. Although squaring reverses the relative order of negative numbers, it does not scramble the array arbitrarily.
+Take the example `nums = [-4, -1, 0, 3, 10]`. Squaring each entry in place yields `[16, 1, 0, 9, 100]`: the values decrease from `16` down to `0` across the negative prefix and then rise from `0` up to `100` across the non-negative suffix. Because the largest remaining square always sits at one of the two ends, comparing `|-4| = 4` against `|10| = 10` immediately places `100` in the final slot `result[4]`. Comparing the next pair of endpoints (`|-4| = 4` against `|3| = 3`) places `16` in `result[3]`, and repeating inward fills the entire output from right to left without ever searching for the zero crossing.
 
-Consider the sequence of squared values $f(i) = \text{nums}[i]^2$ across indices $0 \le i < n$. Because `nums` is non-decreasing, the negative prefix has strictly or weakly decreasing absolute values as $i$ increases toward zero, while the non-negative suffix has non-decreasing absolute values as $i$ increases away from zero. The resulting sequence of squares is **bitonic** (first non-increasing, then non-decreasing), forming a V-shape whose minimum lies closest to zero and whose maxima sit at the two extremes.
+For an input of length $n$, squaring every element of `nums` and invoking a general-purpose comparison sort takes $O(n \log n)$ time because sorting ignores the non-decreasing order already guaranteed by the input. Although squaring reverses the relative order of negative numbers, it does not scramble the array arbitrarily.
 
-This unimodal geometry yields a direct two-pointer invariant. For any active unprocessed window `nums[left..right]`, the maximum remaining square must occur at either `left` or `right`, because every interior element $k$ with $\text{left} < k < \text{right}$ satisfies $|\text{nums}[k]| \le \max(|\text{nums}[\text{left}]|, |\text{nums}[\text{right}]|)$. By comparing `abs(nums[left])` against `abs(nums[right])`, writing the larger square to the rightmost unoccupied slot `result[index]`, and advancing the winning pointer inward, the algorithm maintains the loop invariant that `result[index + 1 .. n - 1]` holds the largest $n - 1 - \text{index}$ squares in sorted non-decreasing order.
+Consider the sequence of squared values $f(i) = \text{nums}[i]^2$ across indices $0 \le i < n$. Because `nums` is non-decreasing, the negative prefix has non-increasing absolute values as index $i$ moves toward zero, while the non-negative suffix has non-decreasing absolute values as $i$ moves away from zero. The resulting sequence of squares is **bitonic** (first non-increasing, then non-decreasing), forming a V-shape whose minimum lies closest to zero and whose maxima sit at the two extremes.
+
+This unimodal geometry yields a direct two-pointer invariant. For any active unprocessed window `nums[left..right]` bounded by indices `left` and `right`, every interior index $k$ satisfying $\text{left} < k < \text{right}$ obeys:
+
+$$
+|\text{nums}[k]| \le \max(|\text{nums}[\text{left}]|, |\text{nums}[\text{right}]|)
+$$
+
+Because no interior entry can exceed both endpoints in magnitude, comparing `abs(nums[left])` against `abs(nums[right])` identifies the maximum remaining square, writes it to the rightmost unoccupied slot `result[index]`, decrements `index`, and advances the winning pointer inward (`left++` or `right--`). After each step, `result[index + 1 .. n - 1]` holds the largest $n - 1 - \text{index}$ squares in sorted non-decreasing order.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -120,6 +128,7 @@ public class SquaresOfASortedArray {
                 right--;
             }
         }
+
         return result;
     }
 }
@@ -148,6 +157,7 @@ public:
                 right--;
             }
         }
+
         return result;
     }
 };
@@ -193,6 +203,7 @@ impl Solution {
                 right = right.saturating_sub(1);
             }
         }
+
         result
     }
 }
@@ -210,18 +221,22 @@ Output: [0,1,9,16,100] ✓
 
 ## Complexity
 
-**Time.** One linear pass over the array:
+**Time.** One linear pass over the $n$ elements:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The output array:
+Each iteration writes one slot of `result`, decrements `index`, and advances either `left` or `right` by one, executing $n$ steps in total.
+
+**Space.** The output array of length $n$:
 
 $$
 S(n) = O(n)
 $$
 
+Only three scalar indices (`left`, `right`, `index`) are allocated beyond the required output array.
+
 ## Variants and Follow-Ups
 
-- **Interview follow-up:** "Why fill the output array from back to front?" Because $x^2$ increases monotonically with $|x|$, the two endpoints of the remaining subarray always contain the maximum remaining square. Writing from the highest index downward produces a sorted array without locating the zero crossing first.
+- **Interview follow-up:** "Why fill the output array from back to front?" Because for any value $x$, $x^2$ increases monotonically with $|x|$, the two endpoints of the remaining subarray always contain the maximum remaining square. Writing from the highest index downward produces a sorted array without locating the zero crossing first.

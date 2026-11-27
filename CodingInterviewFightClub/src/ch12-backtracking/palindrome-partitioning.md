@@ -25,9 +25,11 @@ Output: [["a"]]
 
 ## Intuition: Choosing the Length of the Next Palindromic Piece
 
-An exhaustive baseline enumerates all $2^{n-1}$ subsets of cut positions between adjacent characters of `s`, slices the string into segments, and checks whether every segment is a palindrome. Whenever the very first prefix `s[0..end]` fails the palindrome check, that baseline still constructs all $2^{n - 1 - \text{end}}$ suffix segmentations before discarding the entire subtree.
+Trace `s = "aab"` from left to right starting at cursor `start = 0`. Trying a 1-character cut `end = 0` yields `"a"` (a palindrome), so the algorithm appends `"a"` to `path` and recurses to `start = 1`; cutting `"a"` at `end = 1` and `"b"` at `end = 2` reaches `start = 3` and records `["a", "a", "b"]`. Backtracking to `start = 1` and trying `end = 2` (`"ab"`) fails the palindrome check immediately, pruning that branch before any deeper call. Back at `start = 0`, `end = 1` (`"aa"`) passes, recurses to `start = 2` (`"b"`), and records `["aa", "b"]`, while `end = 2` (`"aab"`) is rejected at the root.
 
-The structural invariant that eliminates wasted suffix work is **local prefix decomposability**: a partition of `s` is valid if and only if its first piece `s[start..end]` is a palindrome *and* the remaining suffix `s[end + 1..n - 1]` admits a valid palindrome partition. Because no global constraint couples distinct pieces, validating `s[start..end]` before recursing guarantees that every leaf reached at `start == s.length` is automatically valid.
+By contrast, for a string `s` of length $n$, an exhaustive baseline enumerates all $2^{n-1}$ subsets of cut positions between adjacent characters of `s`, slices the string into segments, and checks whether every segment is a palindrome. Whenever the very first prefix `s[0..end]` fails the palindrome check, that baseline still constructs all $2^{n - 1 - \text{end}}$ suffix segmentations before discarding the entire subtree.
+
+The structural invariant that eliminates wasted suffix work is **local prefix decomposability**: a partition of the suffix `s[start..n - 1]` is valid if and only if its first piece `s[start..end]` (where `start <= end < n`) is a palindrome *and* the remaining suffix `s[end + 1..n - 1]` admits a valid palindrome partition. Because no global constraint couples distinct pieces, validating `isPalindrome(s, start, end)` before recursing to `dfs(end + 1, path)` guarantees that every leaf reached at `start == s.length` is automatically valid.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -121,6 +123,7 @@ public class PalindromePartitioning {
             result.add(new ArrayList<>(path));
             return;
         }
+
         for (int end = start; end < s.length(); end++) {
             if (isPalindrome(s, start, end)) {       // only extend with palindromic pieces
                 path.add(s.substring(start, end + 1));
@@ -134,6 +137,7 @@ public class PalindromePartitioning {
         while (l < r) {
             if (s.charAt(l++) != s.charAt(r--)) return false;
         }
+
         return true;
     }
 }
@@ -148,6 +152,7 @@ class PalindromePartitioning {
         while (l < r) {
             if (s[l++] != s[r--]) return false;
         }
+
         return true;
     }
 
@@ -157,6 +162,7 @@ class PalindromePartitioning {
             result.push_back(path);
             return;
         }
+
         for (int end = start; end < (int)s.size(); end++) {
             if (isPalindrome(s, start, end)) {       // only extend with palindromic pieces
                 path.push_back(s.substr(start, end - start + 1));
@@ -195,6 +201,7 @@ def partition(s: str) -> list[list[str]]:
                 return False
             l += 1
             r -= 1
+
         return True
 
     def dfs(start: int) -> None:
@@ -225,6 +232,7 @@ impl Solution {
                 if bytes[l] != bytes[r] { return false; }
                 l += 1; r -= 1;
             }
+
             true
         }
 
@@ -233,6 +241,7 @@ impl Solution {
                 result.push(path.clone());
                 return;
             }
+
             for end in start..bytes.len() {
                 if is_palindrome(bytes, start, end) {   // only extend with palindromic pieces
                     path.push(String::from_utf8(bytes[start..=end].to_vec()).unwrap());
@@ -272,17 +281,23 @@ The pruning effect is visible at `end=2` during `dfs(1)`: the substring `"ab"` f
 
 ## Complexity
 
+Let $n$ denote the length of the input string `s`.
+
 **Time.** In the worst case (such as a string of identical characters), there are $2^{n-1}$ valid partitions, each requiring $O(n)$ work to copy at the leaf and up to $O(n)$ work for palindrome checks:
 
 $$
 T(n) = O(n \cdot 2^n)
 $$
 
+This bound reflects up to $2^{n-1}$ root-to-leaf cut paths, each copying a partition whose substrings total length $n$.
+
 **Space.** The call stack reaches depth $O(n)$, while storing all output partitions requires:
 
 $$
 S(n) = O(n \cdot 2^n)
 $$
+
+Excluding the returned output list, auxiliary memory for the recursion stack and active `path` list is $O(n)$.
 
 ## Variants and Follow-Ups
 

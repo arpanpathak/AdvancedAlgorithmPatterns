@@ -29,16 +29,18 @@ Output: [1, 2, 3, 4, 8, 12, 11, 10, 9, 5, 6, 7]
 
 ## Intuition: Concentric Boundary Peeling
 
-A naive simulation tracks the current coordinate `(r, c)`, a direction index, and an $m \times n$ boolean `visited` matrix to detect when to turn clockwise. Although this simulation runs in $O(mn)$ time, it allocates $O(mn)$ auxiliary memory solely to record which cells have been consumed. That bookkeeping is redundant because a clockwise spiral never leaves irregular holes: after each edge traversal completes, the remaining unvisited cells always form a single axis-aligned rectangle.
+Consider the $3 \times 3$ example `[[1, 2, 3], [4, 5, 6], [7, 8, 9]]`. Walking clockwise around its outer perimeter visits the top row `[1, 2, 3]`, the right column `[6, 9]`, the bottom row `[8, 7]`, and the left column `[4]`, leaving an untouched $1 \times 1$ center `[5]`. On the $3 \times 4$ example `[[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]]`, peeling the outer perimeter emits `[1, 2, 3, 4, 8, 12, 11, 10, 9, 5]` and shrinks the remaining unvisited region to the single interior row `[6, 7]`.
 
-A spiral traversal therefore decomposes the matrix into **concentric rectangular rings**, visited clockwise from the outermost perimeter toward the interior. Four scalar index boundaries (`top`, `bottom`, `left`, `right`) completely specify the unprocessed submatrix `[top..bottom] x [left..right]`. Each iteration of the outer loop peels one full ring in four linear passes:
+A straightforward simulation tracks the current coordinate `(r, c)`, a direction index, and an $m \times n$ boolean `visited` matrix (where $m$ is the row count and $n$ is the column count) to detect when to turn clockwise. Although that simulation runs in $O(mn)$ time, it allocates $O(mn)$ auxiliary memory solely to record which cells have been consumed. That bookkeeping is redundant because a clockwise spiral never leaves irregular holes: after each edge traversal completes, the remaining unvisited cells always form a single axis-aligned rectangle.
+
+A spiral traversal therefore decomposes the $m \times n$ matrix into **concentric rectangular rings**, visited clockwise from the outermost perimeter toward the interior. Four inclusive scalar boundary indices (`top = 0`, `bottom = m - 1`, `left = 0`, `right = n - 1`) completely specify the unprocessed submatrix `[top..bottom] x [left..right]`. Each iteration of the outer loop peels one full ring in four linear passes:
 
 1. Traverse the **top row** from `left` to `right`, then increment `top` so the top row is excluded from all future passes.
 2. Traverse the **right column** from `top` to `bottom`, then decrement `right` to exclude the rightmost column.
 3. Traverse the **bottom row** from `right` to `left` (guarded by `top <= bottom`), then decrement `bottom` to exclude the bottom row.
 4. Traverse the **left column** from `bottom` to `top` (guarded by `left <= right`), then increment `left` to exclude the leftmost column.
 
-Because every pass strictly contracts one boundary inward by one unit, the active rectangle shrinks monotonically until `top > bottom` or `left > right`. Every cell outside `[top..bottom] x [left..right]` has been appended to `result` once, and every cell inside remains unvisited.
+Because every pass strictly contracts one boundary inward by one unit, the active rectangle shrinks monotonically until `top > bottom` or `left > right`, at which point the unprocessed submatrix is empty and the outer loop halts. Throughout execution, every cell outside `[top..bottom] x [left..right]` has been appended to `result` once, and every cell inside remains unvisited.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -134,6 +136,7 @@ public class SpiralMatrix {
         while (top <= bottom && left <= right) {
             for (int j = left; j <= right; j++) result.add(matrix[top][j]);
             top++;
+
             for (int i = top; i <= bottom; i++) result.add(matrix[i][right]);
             right--;
             if (top <= bottom) {
@@ -145,6 +148,7 @@ public class SpiralMatrix {
                 left++;
             }
         }
+
         return result;
     }
 }
@@ -167,6 +171,7 @@ public:
         while (top <= bottom && left <= right) {
             for (int j = left; j <= right; j++) result.push_back(matrix[top][j]);
             top++;
+
             for (int i = top; i <= bottom; i++) result.push_back(matrix[i][right]);
             right--;
             if (top <= bottom) {
@@ -178,6 +183,7 @@ public:
                 left++;
             }
         }
+
         return result;
     }
 };
@@ -197,6 +203,7 @@ def spiral_order(matrix: list[list[int]]) -> list[int]:
         for j in range(left, right + 1):
             result.append(matrix[top][j])     # top row
         top += 1
+
         for i in range(top, bottom + 1):
             result.append(matrix[i][right])   # right column
         right -= 1
@@ -208,6 +215,7 @@ def spiral_order(matrix: list[list[int]]) -> list[int]:
             for i in range(bottom, top - 1, -1):
                 result.append(matrix[i][left])    # left column
             left += 1
+
     return result
 ```
 
@@ -226,6 +234,7 @@ impl Solution {
         while top <= bottom && left <= right {
             for j in left..=right { result.push(matrix[top][j]); }
             top += 1;
+
             for i in top..=bottom { result.push(matrix[i][right]); }
             if right == 0 { break; }
             right -= 1;
@@ -239,6 +248,7 @@ impl Solution {
                 left += 1;
             }
         }
+
         result
     }
 }
@@ -281,13 +291,15 @@ Result: [1, 2, 3, 4] ✓   (no double-read, no crash)
 
 ## Complexity
 
-**Time.** Every cell is visited once:
+**Time.** Every cell in the $m \times n$ matrix is visited once:
 
 $$
 T(m, n) = O(mn)
 $$
 
-**Space.** $O(1)$ auxiliary space, excluding the $O(mn)$ output list.
+Each entry is appended to `result` by one of the four inner edge loops, and each boundary index moves monotonically across at most one dimension.
+
+**Space.** $O(1)$ auxiliary space for the four boundary indices, excluding the $O(mn)$ output list.
 
 ## Variants and Follow-Ups
 

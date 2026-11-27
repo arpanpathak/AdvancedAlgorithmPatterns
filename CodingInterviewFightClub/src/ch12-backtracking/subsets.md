@@ -22,9 +22,17 @@ Output: [[],[1],[2],[1,2],[3],[1,3],[2,3],[1,2,3]]   (all 8 subsets, any order)
 
 ## Intuition: Positional Include/Exclude Decisions
 
-A brute-force enumeration that generates all ordered sequences of length $0$ through $n$ and deduplicates them using a set performs $O(n!)$ work and spends most of its effort discarding equivalent reorderings such as `[1, 2]` and `[2, 1]`. Even an iterative bitmask loop over `0..(1 shl n) - 1` works for unconstrained power sets, yet it cannot prune infeasible branches early when subset problems add sum, cardinality, or duplicate constraints.
+Picture building every subset of `nums = [1, 2, 3]` with one shared buffer `currentSubset`. Starting from `[]`, the algorithm records `[]`, appends `1` to record `[1]`, appends `2` to record `[1, 2]`, and appends `3` to record `[1, 2, 3]`. Unwinding pops `3` and `2`, then tries `3` after `1` to record `[1, 3]`, and finally pops `1` to explore subsets starting at `2` (`[2]`, `[2, 3]`) and `3` (`[3]`). Because choices always move strictly to the right in `nums`, unordered duplicates such as `[2, 1]` are never constructed.
 
-The structural invariant that unlocks optimal backtracking is **canonical index monotonicity**: every subset of an $n$-element array corresponds to a unique strictly increasing sequence of indices $0 \le i_1 < i_2 < \dots < i_k < n$. Enforcing that each recursive step only considers indices strictly greater than the most recently chosen index guarantees that each of the $2^n$ subsets is visited along exactly one root-to-node path.
+By contrast, a brute-force enumeration that generates all ordered sequences of length $0$ through $n$ (where $n = \text{nums.size}$) and deduplicates them using a set performs $O(n!)$ work, spending most of its effort discarding equivalent reorderings such as `[1, 2]` and `[2, 1]`. Even an iterative bitmask loop over `0..(1 shl n) - 1` works for unconstrained power sets, yet it cannot prune infeasible branches early when subset problems add sum, cardinality, or duplicate constraints.
+
+The structural invariant that unlocks optimal backtracking is **canonical index monotonicity**: for an array of length $n$, every subset of size $k$ ($0 \le k \le n$) corresponds to a unique strictly increasing sequence of chosen array indices $i_1, i_2, \dots, i_k$ satisfying:
+
+$$
+0 \le i_1 < i_2 < \dots < i_k < n
+$$
+
+In the algorithm, this inequality is enforced directly by the cursor `start`: after choosing `nums[i]`, the recursive call `backtrack(i + 1)` restricts all subsequent picks to indices strictly greater than `i`, guaranteeing that each of the $2^n$ subsets is visited along exactly one root-to-node path.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -214,17 +222,23 @@ The `i + 1` index rule prevents `[2, 1]` from ever being generated: once `1` at 
 
 ## Complexity
 
-**Time.** There are $2^n$ subsets, and copying each subset at record time takes up to $O(n)$ work:
+Let $n$ denote the number of elements in `nums`.
+
+**Time.** There are $2^n$ subsets, and copying `currentSubset` into `result` at record time takes up to $O(n)$ work per node:
 
 $$
 T(n) = O(n \cdot 2^n)
 $$
+
+This product reflects visiting $2^n$ recursion frames and cloning a buffer of length at most $n$ in each frame.
 
 **Space.** Accounting for the recursion stack ($O(n)$) and the stored power set:
 
 $$
 S(n) = O(n \cdot 2^n)
 $$
+
+Excluding the returned output list, auxiliary memory for the recursion stack and shared `currentSubset` buffer is $O(n)$.
 
 ## Variants and Follow-Ups
 

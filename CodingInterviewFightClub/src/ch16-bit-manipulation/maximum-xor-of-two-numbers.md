@@ -22,19 +22,21 @@ Input:  nums = [14,70,53,83,49,91,36,80,92,51,66,70] -> Output: 127
 
 ## Intuition: Greedy Per-Bit Maximization with a Binary Trie
 
+Consider `nums = [3, 10, 5, 25, 2, 8]` in 5-bit binary (`00011`, `01010`, `00101`, `11001`, `00010`, `01000`) and suppose the query element is `5` (`00101`). Winning bit 4 alone adds `16` to the XOR, which strictly beats winning bits 3, 2, 1, and 0 combined (`8 + 4 + 2 + 1 = 15`). Because `5` has `0` at bit 4, any partner with `1` at bit 4 immediately outperforms every partner with `0` at bit 4, locking in `25` (`11001`) on the very first decision and yielding `5 ^ 25 = 11100_2 = 28`.
+
 ### Why the Baseline Fails
 
 Evaluating `nums[i] ^ nums[j]` for every unordered pair $(i, j)$ requires $\binom{n}{2} = \Theta(n^2)$ operations. For $n = 2 \times 10^5$, this baseline performs roughly $2 \times 10^{10}$ XOR comparisons, exceeding time limits by two orders of magnitude.
 
 ### The Structural Invariant
 
-Bitwise XOR acts independently on each bit position: bit $i$ of $x \oplus y$ equals 1 if and only if $x$ and $y$ differ at bit $i$. Because binary place values satisfy the strict dominance inequality:
+Let $x$ and $y$ be any two 32-bit integers, let $i \in \{0, \dots, 31\}$ be a bit position, and let $j$ index all strictly lower bit positions ($0 \le j < i$). Bitwise XOR acts independently on each bit position: bit $i$ of $x \oplus y$ equals 1 if and only if $x$ and $y$ differ at bit $i$. Binary place values satisfy the strict dominance inequality:
 
 $$
 2^i > \sum_{j=0}^{i-1} 2^j = 2^i - 1
 $$
 
-securing a `1` at bit position $i$ outweighs any combination of `1`s across all lower bit positions $0 \dots i - 1$. Therefore, for any fixed element `num`, the globally optimal partner is determined greedily from the most significant bit (bit 31) down to bit 0: at every level $i$, prefer candidates whose $i$-th bit equals `curBit ^ 1`.
+In the algorithm, this inequality guarantees that descending from bit 31 down to bit 0 and moving the trie pointer to `children[curBit ^ 1]` whenever it exists is unconditionally optimal, pruning the entire same-bit subtree at level $i$ without ever needing to backtrack.
 
 A **binary trie** (adapting the prefix tree from [Chapter 13](../ch13-tries/index.md) to the two-symbol alphabet $\{0, 1\}$) stores every element's 32-bit binary representation from MSB to LSB. During a query for `num`, checking whether any element shares the current prefix and has the opposite bit at level $i$ reduces from an $O(n)$ scan to a single $O(1)$ child lookup.
 
@@ -134,8 +136,10 @@ public class MaximumXorOfTwoNumbers {
      */
     public int findMaximumXOR(int[] nums) {
         Trie root = new Trie();
+
         for (int num : nums) {                       // build: MSB first
             Trie node = root;
+
             for (int i = 31; i >= 0; i--) {
                 int bit = (num >>> i) & 1;
                 if (node.children[bit] == null) node.children[bit] = new Trie();
@@ -144,9 +148,11 @@ public class MaximumXorOfTwoNumbers {
         }
 
         int max = 0;
+
         for (int num : nums) {                       // query: prefer the opposite bit
             Trie node = root;
             int cur = 0;
+
             for (int i = 31; i >= 0; i--) {
                 int bit = (num >>> i) & 1;
                 if (node.children[bit ^ 1] != null) {   // opposite exists: take it
@@ -158,6 +164,7 @@ public class MaximumXorOfTwoNumbers {
             }
             max = Math.max(max, cur);
         }
+
         return max;
     }
 }
@@ -178,8 +185,10 @@ public:
      */
     int findMaximumXOR(std::vector<int>& nums) {
         Trie* root = new Trie();
+
         for (int num : nums) {                       // build: MSB first
             Trie* node = root;
+
             for (int i = 31; i >= 0; i--) {
                 int bit = (num >> i) & 1;
                 if (!node->children[bit]) node->children[bit] = new Trie();
@@ -188,9 +197,11 @@ public:
         }
 
         int max = 0;
+
         for (int num : nums) {                       // query: prefer the opposite bit
             Trie* node = root;
             int cur = 0;
+
             for (int i = 31; i >= 0; i--) {
                 int bit = (num >> i) & 1;
                 if (node->children[bit ^ 1]) {       // opposite exists: take it
@@ -202,6 +213,7 @@ public:
             }
             max = std::max(max, cur);
         }
+
         return max;
     }
 };
@@ -218,8 +230,10 @@ def find_maximum_xor(nums: list[int]) -> int:
     @return:     maximum XOR of any two elements
     """
     root = Trie()
+
     for num in nums:                         # build: MSB first
         node = root
+
         for i in range(31, -1, -1):
             bit = (num >> i) & 1
             if not node.children[bit]:
@@ -227,9 +241,11 @@ def find_maximum_xor(nums: list[int]) -> int:
             node = node.children[bit]
 
     best = 0
+
     for num in nums:                         # query: prefer the opposite bit
         node = root
         cur = 0
+
         for i in range(31, -1, -1):
             bit = (num >> i) & 1
             if node.children[bit ^ 1]:       # opposite exists: take it
@@ -238,6 +254,7 @@ def find_maximum_xor(nums: list[int]) -> int:
             else:
                 node = node.children[bit]
         best = max(best, cur)
+
     return best
 ```
 
@@ -255,6 +272,7 @@ pub fn find_maximum_xor(nums: &[i32]) -> i32 {
 
     for &num in nums {                       // build: MSB first
         let mut curr: NodeIndex = 0;
+
         for i in (0..32).rev() {
             let bit = ((num >> i) & 1) as usize;
             curr = match nodes[curr].children[bit] {
@@ -270,9 +288,11 @@ pub fn find_maximum_xor(nums: &[i32]) -> i32 {
     }
 
     let mut best = 0;
+
     for &num in nums {                       // query: prefer the opposite bit
         let mut curr: NodeIndex = 0;
         let mut cur_xor = 0;
+
         for i in (0..32).rev() {
             let bit = ((num >> i) & 1) as usize;
             if let Some(opp) = nodes[curr].children[bit ^ 1] {
@@ -284,6 +304,7 @@ pub fn find_maximum_xor(nums: &[i32]) -> i32 {
         }
         best = best.max(cur_xor);
     }
+
     best
 }
 ```
@@ -298,6 +319,7 @@ impl Solution {
 
         for &num in &nums {                  // build: MSB first
             let mut curr = 0;
+
             for i in (0..32).rev() {
                 let bit = ((num >> i) & 1) as usize;
                 if let Some(next) = nodes[curr][bit] {
@@ -312,9 +334,11 @@ impl Solution {
         }
 
         let mut best = 0;
+
         for &num in &nums {                  // query: prefer the opposite bit
             let mut curr = 0;
             let mut cur_xor = 0;
+
             for i in (0..32).rev() {
                 let bit = ((num >> i) & 1) as usize;
                 if let Some(opp) = nodes[curr][bit ^ 1] {
@@ -326,6 +350,7 @@ impl Solution {
             }
             best = best.max(cur_xor);
         }
+
         best
     }
 }

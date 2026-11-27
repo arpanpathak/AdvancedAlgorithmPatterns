@@ -5,7 +5,7 @@
 
 ## The Problem
 
-Given a string `s`, determine the length of the **longest palindromic subsequence** in `s`. Unlike a substring, a subsequence preserves the relative order of characters without requiring them to be contiguous.
+Given a string `s` of length `n`, determine the length of the **longest palindromic subsequence** in `s`. Unlike a substring, a subsequence preserves the relative order of characters without requiring them to be contiguous.
 
 - Constraints: $1 \le n \le 1000$.
 
@@ -22,14 +22,16 @@ Input:  s = "cbbd"    -> Output: 2   ("bb")
 
 ## Intuition: Matching Endpoints or Discarding One End
 
+Consider `s = "bbbab"` (length `n = 5`, indices `0` through `4`) from the first example. Comparing the two outer characters `s[0] = 'b'` and `s[4] = 'b'` shows an immediate match, so those two characters can form the outer shell of a palindrome and add `2` to the longest palindromic subsequence inside the inner slice `s[1..3] = "bba"`. Inside `"bba"`, the endpoints `s[1] = 'b'` and `s[3] = 'a'` disagree, meaning both cannot appear together as the outer pair; comparing the result of dropping the left endpoint (`"ba"`, best length `1`) against dropping the right endpoint (`"bb"`, best length `2`) keeps `2`, and wrapping `"bb"` with the outer `'b'` pair produces `"bbbb"` of length `2 + 2 = 4`.
+
 An exhaustive baseline enumerates all $2^n$ subsequences of `s` and checks each for symmetry in $O(n)$ time, resulting in $O(n \cdot 2^n)$ total time. For $n = 1000$, exponential enumeration is infeasible. Local greedy heuristics also fail whenever the two outer characters disagree (`s[i] != s[j]`): deciding which endpoint to discard based on the nearest repeating character can miss a much longer interior palindrome. For example, in `s = "abacdefgfed"`, `s[0] = 'a'` repeats at distance 2 (forming `"aba"` of length 3), whereas `s[10] = 'd'` repeats at distance 6; greedily preserving `'a'` and discarding `'d'` misses the optimal palindrome `"defgfed"` of length 7.
 
-Optimal substructure emerges over contiguous index intervals `[start, end]`. Let `lps(start, end)` denote the length of the longest palindromic subsequence within the slice `s[start..end]`. If the slice has length 0 or 1, it is already palindromic with length equal to its size. Otherwise, comparing the two endpoints yields two mutually exclusive cases:
+Optimal substructure emerges over contiguous index intervals `[start, end]`, where `start` is the inclusive left index and `end` is the inclusive right index ($0 \le \text{start} \le \text{end} < n$). Let `lps(start, end)` denote the length of the longest palindromic subsequence within the slice `s[start..end]`. If the slice has length 0 or 1, it is already palindromic with length equal to its size. Otherwise, comparing the two endpoints yields two mutually exclusive cases:
 
 - If `s[start] == s[end]`, an exchange argument proves that pairing both endpoints is optimal: any palindrome inside `s[start..end]` that omits one or both endpoints can be weakly improved by wrapping the interior subsequence with `s[start]` and `s[end]`, contributing `2 + lps(start + 1, end - 1)`.
 - If `s[start] != s[end]`, the two endpoints cannot both belong to the same palindrome, so at least one must be excluded, yielding `max(lps(start + 1, end), lps(start, end - 1))`.
 
-Because every recursive transition strictly reduces the interval length (`length - 2` on a match, `length - 1` on a mismatch), the subproblem dependency graph is acyclic. In bottom-up tabulation, filling `dp[i][j]` in ascending order of interval length (`len = 1` through `n`) guarantees that the three prerequisite cells `dp[i + 1][j - 1]` (south-west), `dp[i + 1][j]` (south), and `dp[i][j - 1]` (west) are finalized before `dp[i][j]` is computed. On `s = "bbbab"`, the upper-triangular `dp[i][j]` table evolves diagonal by diagonal to reach `dp[0][4] = 4`:
+Because every recursive transition strictly reduces the interval length (`length - 2` on a match, `length - 1` on a mismatch), the subproblem dependency graph is acyclic. In bottom-up tabulation, let `dp[i][j]` denote the length of the longest palindromic subsequence inside `s[i..j]` for left index `i` and right index `j` ($0 \le i \le j < n$). Filling `dp[i][j]` in ascending order of interval length `len = j - i + 1` (`len = 1` through `n`) guarantees that the three prerequisite cells `dp[i + 1][j - 1]` (south-west), `dp[i + 1][j]` (south), and `dp[i][j - 1]` (west) are finalized before `dp[i][j]` is computed. On `s = "bbbab"`, the upper-triangular `dp[i][j]` table evolves diagonal by diagonal to reach `dp[0][4] = 4`:
 
 | `i \ j` | `0 ('b')` | `1 ('b')` | `2 ('b')` | `3 ('a')` | `4 ('b')` |
 | :---: | :---: | :---: | :---: | :---: | :---: |
@@ -68,7 +70,7 @@ fun lps(start: Int, length: Int): Int {
 }
 ```
 
-This interval recurrence shares the same algebraic structure as the Longest Common Subsequence formulation in [2.3](longest-common-subsequence.md). Formally, $\text{LPS}(s) = \text{LCS}(s, \text{reverse}(s))$: any common subsequence of $s$ and its reversal reads identically forward and backward, and conversely every palindromic subsequence of $s$ appears in both $s$ and $\text{reverse}(s)$. Whereas [9.5](../ch09-strings/longest-palindromic-substring.md) enforces contiguity and admits center expansion, relaxing contiguity turns the problem into interval dynamic programming over $(i, j)$ pairs.
+This interval recurrence shares the same algebraic structure as the Longest Common Subsequence formulation in [2.3](longest-common-subsequence.md). Formally, writing $\text{LPS}(s)$ for the longest palindromic subsequence length of $s$ and $\text{LCS}(s, \text{reverse}(s))$ for the longest common subsequence length between $s$ and its character-by-character reversal gives $\text{LPS}(s) = \text{LCS}(s, \text{reverse}(s))$: any common subsequence of $s$ and its reversal reads identically forward and backward, and conversely every palindromic subsequence of $s$ appears in both $s$ and $\text{reverse}(s)$. Whereas [9.5](../ch09-strings/longest-palindromic-substring.md) enforces contiguity and admits center expansion, relaxing contiguity turns the problem into interval dynamic programming over $(i, j)$ pairs.
 
 ## Approach 1: Memoized Interval DP (Repository Implementation, Optimal)
 
@@ -150,6 +152,7 @@ public:
                 else dp[i][j] = std::max(dp[i + 1][j], dp[i][j - 1]);
             }
         }
+
         return dp[0][n - 1];
     }
 };
@@ -220,17 +223,21 @@ At length 5, the outer `'b'` characters at indices 0 and 4 match, adding 2 to th
 
 ## Complexity
 
-**Time.** There are $\Theta(n^2)$ distinct intervals $(i, j)$ with $0 \le i \le j < n$, and each state is evaluated in $O(1)$ time:
+**Time.** For a string `s` of length `n`, there are $\Theta(n^2)$ distinct intervals $(i, j)$ with $0 \le i \le j < n$, and each state is evaluated in $O(1)$ time:
 
 $$
 T(n) = O(n^2)
 $$
+
+Each upper-triangular cell `dp[i][j]` is filled once by reading at most two already-computed neighbors in constant time.
 
 **Space.** Storing the $n \times n$ memoization or dynamic programming table requires quadratic memory (reducible to $O(n)$ in the bottom-up formulation by keeping only the previous two diagonals):
 
 $$
 S(n) = O(n^2)
 $$
+
+The $n \times n$ table dominates the $O(n)$ recursion depth in the top-down implementation, and rolling two diagonals reduces the bottom-up footprint to linear space.
 
 ## Variants and Follow-Ups
 

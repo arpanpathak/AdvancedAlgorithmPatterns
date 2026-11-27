@@ -139,6 +139,7 @@ public class RemoveDuplicateLetters {
         }
 
         StringBuilder sb = new StringBuilder();
+
         for (char c : stack) sb.append(c);
         return sb.reverse().toString();
     }
@@ -174,6 +175,7 @@ public:
             stack.push_back(c);
             placed[c - 'a'] = true;
         }
+
         return stack;
     }
 };
@@ -209,6 +211,7 @@ impl Solution {
     pub fn remove_duplicate_letters(s: String) -> String {
         let bytes = s.as_bytes();
         let mut last = [0usize; 26];
+
         for (i, &b) in bytes.iter().enumerate() {
             last[(b - b'a') as usize] = i;
         }

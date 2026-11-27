@@ -25,16 +25,18 @@ query: (5,5), k = 2 -> the two nearest are (5,4) [dist 1] and (4,7) [dist √5 �
 
 ## Intuition: Axis-Alternating Binary Space Partitioning
 
-A flat linear scan with a size-$k$ max-heap evaluates all $n$ stored points on every query ($O(n \log k)$ per query), even when 99% of the points lie far away in unrelated quadrants of the plane. A standard 1-D binary search tree cannot index 2-D points directly because ordering on a single coordinate (such as $x$) leaves $y$-coordinates unconstrained and prevents pruning vertically distant points.
+Consider searching for the `k = 2` nearest neighbors of `query = (5, 5)` among `(2, 3), (5, 4), (9, 6), (4, 7), (8, 1), (7, 2)`. Picture slicing the plane with alternating vertical and horizontal fences. At the root `(2, 3)` (a vertical fence along $x = 2$), `(5, 5)` lies to the right, so the search explores the right half first and quickly finds `(5, 4)` at squared distance `1` and `(4, 7)` at squared distance `5`. Once the best two candidates lie within squared radius `5`, the vertical fence $x = 2$ sits at squared perpendicular distance $(5 - 2)^2 = 9 > 5$ from `(5, 5)`: a circle of radius $\sqrt{5}$ around `(5, 5)` cannot cross $x = 2$, so the entire left subtree can be skipped without inspecting a single point inside it.
 
-A **2-D kd-tree** generalizes BST partitioning by alternating the splitting axis with tree depth (`axis = depth % 2`):
+Formally, let $n$ be the number of stored points, $k$ be the number of nearest neighbors requested, $q = (q_x, q_y)$ be the query point, and $p = (p_x, p_y)$ be the point stored at the current node. A flat linear scan with a size-$k$ max-heap evaluates all $n$ stored points on every query ($O(n \log k)$ per query), even when most points lie far away in unrelated quadrants. A standard 1-D binary search tree cannot index 2-D points directly because ordering on a single coordinate (such as $x$) leaves $y$-coordinates unconstrained and prevents pruning vertically distant points.
+
+A **2-D kd-tree** generalizes BST partitioning by alternating the splitting axis with tree depth (`axis = depth % 2`, where `0` selects $x$ and `1` selects $y$):
 - Even depths (`0, 2, 4, ...`) split the plane with a vertical line $x = p_x$: points with $x < p_x$ go left, and points with $x \ge p_x$ go right.
 - Odd depths (`1, 3, 5, ...`) split the plane with a horizontal line $y = p_y$: points with $y < p_y$ go left, and points with $y \ge p_y$ go right.
 
-During `findKNearestNeighbors(query, k)`, the search maintains a size-$k$ **max-heap** (so the worst of the current $k$ best squared distances sits at the top) and applies branch-and-bound pruning at each node:
-1. Update the max-heap with the current node's squared distance `d²`.
-2. Recurse into the **near** subtree first (the half-plane containing `query`) to tighten the $k$-th best distance threshold as early as possible.
-3. Compute the squared perpendicular distance from `query` to the splitting line: `axisDistanceSq = (q_axis - p_axis)²`. If the heap already holds $k$ candidates and `axisDistanceSq >= heap.peek().distanceSq`, the query hypersphere of radius `sqrt(heap.peek().distanceSq)` does not cross the splitting line, so the entire **far** subtree is pruned.
+During `findKNearestNeighbors(query, k)`, the search maintains a size-$k$ **max-heap** whose root stores `worstBestSq` (the largest squared distance among the current $k$ best candidates) and applies branch-and-bound pruning at each node:
+1. Update the max-heap with the current node's squared distance `d² = (q_x - p_x)² + (q_y - p_y)²`.
+2. Recurse into the **near** subtree first (the half-plane containing `query`) to shrink `worstBestSq` as early as possible.
+3. Compute the squared perpendicular distance from `query` to the splitting line: `axisDistanceSq = (q_axis - p_axis)²`. If the heap already holds $k$ candidates and `axisDistanceSq >= worstBestSq` (`heap.peek().distanceSq`), the query circle of radius $\sqrt{\text{worstBestSq}}$ does not cross the splitting line. Physically, this inequality causes the search to skip `search(far)` completely, pruning every node in the far half-plane in $O(1)$ time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -353,6 +355,7 @@ impl KDTreeArena {
                 } else {
                     self.nodes[curr].right = Some(idx);
                 }
+
                 return;
             }
         }
@@ -473,6 +476,7 @@ impl KDTree {
             let (dx, dy) = (a[0] - b[0], a[1] - b[1]);
             dx * dx + dy * dy
         }
+
         fn search(node: &Option<Box<BoxNode>>, q: [f64; 2], k: usize, heap: &mut BinaryHeap<Neighbor>) {
             let Some(n) = node.as_deref() else { return };
             let d = dist_sq(q, n.point);

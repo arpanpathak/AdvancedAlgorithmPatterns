@@ -21,15 +21,19 @@ Input:  boxes = "110"   -> Output: [1,1,3]
 
 ## Intuition: Prefix and Suffix Running Costs
 
-Computing `answer[i]` directly by summing $|i - j|$ across every box $j$ containing a ball requires $O(n)$ work per target box, resulting in $O(n^2)$ total time. That quadratic baseline repeatedly recomputes nearly identical distance sums for adjacent boxes.
+Consider `boxes = "110"`, which holds balls at indices `0` and `1` and an empty box at index `2`. Walk left to right while maintaining two running numbers: how many balls have been seen so far (`leftCount`) and how many total moves are needed to bring all of them to the current box (`leftMoves`). At box `0`, no balls lie to its left, so the left-side cost is `0`; box `0` contains a ball, raising `leftCount` to `1`. Stepping one box right to box `1` forces that `1` ball to travel `1` extra step, so `leftMoves` becomes `0 + 1 = 1`. Box `1` also contains a ball, raising `leftCount` to `2`. Stepping one box right to box `2` forces both balls to travel `1` extra step each, so `leftMoves` becomes `1 + 2 = 3`. The left-to-right pass therefore records `[0, 1, 3]`. A symmetric right-to-left pass then adds the cost of balls to the right of each box: only box `0` has a ball to its right (the ball at index `1`, distance `1`), adding `[1, 0, 0]` to produce `[1, 1, 3]`.
 
-Splitting the absolute-value sum at index $i$ separates the contributions of balls strictly to the left of $i$ from those strictly to the right of $i$:
+By contrast, computing `answer[i]` directly for each target box index $i \in \{0, \dots, n - 1\}$ by summing $|i - j|$ across every ball index $j$ where `boxes[j] == '1'` requires $O(n)$ work per box and $O(n^2)$ total time, repeatedly recomputing nearly identical distance sums for adjacent boxes.
+
+Splitting the absolute-value sum at target index $i$ separates the contributions of balls at indices $j < i$ (strictly to the left of $i$) from balls at indices $j > i$ (strictly to the right of $i$):
 
 $$
 \text{answer}[i] = \sum_{\substack{j < i \\ \text{boxes}[j] = \text{'1'}}} (i - j) + \sum_{\substack{j > i \\ \text{boxes}[j] = \text{'1'}}} (j - i)
 $$
 
-Consider how the left sum evolves as the target index advances from $i$ to $i + 1$. Let `leftCount` denote the cumulative number of balls in `boxes[0..i]` and `leftMoves` denote the cumulative moves required to bring all balls strictly to the left of the current index to that index. After adding `leftMoves` to `result[i]`, box $i$ is incorporated into `leftCount` if `boxes[i] == '1'`. Advancing one position rightward to $i + 1$ increases the travel distance of every ball at or to the left of $i$ by exactly `1`, so the prefix cost updates in $O(1)$ time via `leftMoves += leftCount`. A symmetric right-to-left sweep with `rightCount` and `rightMoves` accumulates the second summation into `result[i]`, completing all $n$ answers in two linear passes.
+In the algorithm, the first summation is accumulated during a left-to-right sweep over `i = 0 .. n - 1`, and the second summation is added during a symmetric right-to-left sweep over `i = n - 1 .. 0`.
+
+To see how the left summation updates in constant time, let `leftCount` denote the cumulative number of balls in `boxes[0..i]` and `leftMoves` denote the cumulative moves required to bring all balls strictly to the left of the current index to that index. After adding `leftMoves` to `result[i]`, box $i$ is incorporated into `leftCount` if `boxes[i] == '1'`. Advancing one position rightward to $i + 1$ increases the travel distance of every ball at or to the left of $i$ by exactly `1`, so the prefix cost updates in $O(1)$ time via `leftMoves += leftCount`. A symmetric right-to-left sweep with `rightCount` and `rightMoves` accumulates the second summation into `result[i]`, completing all $n$ answers in two linear passes.
 
 ```kotlin
 val n = boxes.length
@@ -119,6 +123,7 @@ public class MinimumOperationsToMoveAllBalls {
         int[] result = new int[n];
 
         int moves = 0, count = 0;
+
         for (int i = 0; i < n; i++) {
             result[i] += moves;
             if (boxes.charAt(i) == '1') count++;
@@ -127,11 +132,13 @@ public class MinimumOperationsToMoveAllBalls {
 
         moves = 0;
         count = 0;
+
         for (int i = n - 1; i >= 0; i--) {
             result[i] += moves;
             if (boxes.charAt(i) == '1') count++;
             moves += count;
         }
+
         return result;
     }
 }
@@ -152,6 +159,7 @@ public:
         std::vector<int> result(n, 0);
 
         int moves = 0, count = 0;
+
         for (int i = 0; i < n; i++) {
             result[i] += moves;
             if (boxes[i] == '1') count++;
@@ -160,11 +168,13 @@ public:
 
         moves = 0;
         count = 0;
+
         for (int i = n - 1; i >= 0; i--) {
             result[i] += moves;
             if (boxes[i] == '1') count++;
             moves += count;
         }
+
         return result;
     }
 };
@@ -180,6 +190,7 @@ def min_operations(boxes: str) -> list[int]:
     result = [0] * n
 
     moves = count = 0
+
     for i in range(n):
         result[i] += moves
         if boxes[i] == "1":
@@ -187,6 +198,7 @@ def min_operations(boxes: str) -> list[int]:
         moves += count
 
     moves = count = 0
+
     for i in range(n - 1, -1, -1):
         result[i] += moves
         if boxes[i] == "1":
@@ -206,6 +218,7 @@ impl Solution {
         let mut result = vec![0; n];
 
         let (mut moves, mut count) = (0, 0);
+
         for i in 0..n {
             result[i] += moves;
             if bytes[i] == '1' { count += 1; }
@@ -213,11 +226,13 @@ impl Solution {
         }
 
         let (mut moves, mut count) = (0, 0);
+
         for i in (0..n).rev() {
             result[i] += moves;
             if bytes[i] == '1' { count += 1; }
             moves += count;
         }
+
         result
     }
 }

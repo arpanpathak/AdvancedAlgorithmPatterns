@@ -22,9 +22,11 @@ Output: ["cats and dog", "cat sand dog"]
 
 ## Intuition: Extending Word Break from Reachability to Path Enumeration
 
-Word Break ([13.2](word-break.md)) answers a boolean reachability query ("does at least one valid segmentation exist?"), so memoizing a single boolean per index collapses overlapping subproblems into $O(n^2)$ time. Word Break II asks for **every valid sentence**, meaning overlapping suffix paths cannot be merged into one boolean: if index `7` is reachable through two distinct prefixes (`"cat sand"` and `"cats and"`), both prefixes must be paired with every valid segmentation of `s[7..]`.
+Trace `s = "catsanddog"` with `wordDict = ["cat", "cats", "and", "sand", "dog"]`. Starting at index `0`, two prefixes match dictionary words: `"cat"` (indices `0..2`, advancing to index `3`) and `"cats"` (indices `0..3`, advancing to index `4`). From index `3`, matching `"sand"` lands on index `7` (`"dog"`); from index `4`, matching `"and"` lands on the exact same index `7` (`"dog"`). Both branches complete with `"dog"` at index `10`, emitting `"cat sand dog"` and `"cats and dog"`.
 
-Generating all $2^{|s| - 1}$ possible space placements and filtering afterward wastes exponential work on prefixes that do not even exist in `wordDict`. Prefix backtracking prunes invalid prefixes immediately: at index `i`, test each substring `s[i..j]` against the dictionary `HashSet` (or walk a trie), and recurse to `j + 1` **only when `s[i..j]` is a valid dictionary word**:
+Word Break ([13.2](word-break.md)) answers a boolean reachability query ("does at least one valid segmentation exist?"), so memoizing a single boolean per index collapses overlapping subproblems into $O(n^2)$ time, where $n = |s|$ denotes the length of `s`. Word Break II asks for **every valid sentence**, meaning overlapping suffix paths cannot be merged into one boolean: because index `7` is reachable through both `"cat sand"` and `"cats and"`, both prefixes must be paired with every valid segmentation of `s[7..]`.
+
+Generating all $2^{|s| - 1}$ possible space placements across the $|s| - 1$ gaps between characters and filtering afterward wastes exponential work on prefixes that do not exist in `wordDict`. Prefix backtracking prunes invalid prefixes immediately: at index `i`, test each substring `s[i..j]` ($i \le j < |s|$) against the dictionary `HashSet` (or walk a trie), and recurse to `j + 1` **only when `s[i..j]` is a valid dictionary word**:
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -226,6 +228,7 @@ impl Solution {
                 result.push(cur.join(" "));
                 return;
             }
+
             for j in (i + 1)..=s.len() {
                 let prefix = &s[i..j];
                 if words.contains(prefix) {
@@ -262,17 +265,21 @@ The two valid segmentations diverge at index $3$ (`"cat"` versus `"cats"`) and r
 
 ## Complexity
 
-**Time.** Exponential in the worst case, proportional to the number of valid segmentations multiplied by the string length:
+**Time.** Let $|s|$ be the length of the input string. Worst-case time is exponential and output-sensitive, proportional to the number of valid segmentations multiplied by $|s|$:
 
 $$
 T = O(\text{number of valid sentences} \times |s|)
 $$
 
-**Space.** Recursion stack and mutable path buffer plus the output list:
+In the algorithm, each leaf reached at `i == s.length` copies the accumulated `current` buffer of length $O(|s|)$ into `result`, while invalid prefixes are pruned before recursing.
+
+**Space.** Memory holds the recursion stack of depth at most $|s|$, the single mutable path buffer of length $O(|s|)$, and the output list of all valid sentences:
 
 $$
 S = O(|s| + \text{output})
 $$
+
+Reusing one `StringBuilder` via `setLength(originalLength)` avoids allocating intermediate sentence copies at internal recursion frames.
 
 ## Variants and Follow-Ups
 

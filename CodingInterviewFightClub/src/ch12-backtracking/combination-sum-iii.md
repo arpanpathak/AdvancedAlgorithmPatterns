@@ -22,11 +22,13 @@ Input:  k = 3, n = 9   -> Output: [[1,2,6],[1,3,5],[2,3,4]]
 
 ## Intuition: Combinations with a Sum Constraint
 
-Generating all $\binom{9}{k}$ subsets of `{1..9}` and filtering for those summing to `n` explores branches whose running sum has already overshot `n` (for example, continuing from `[1, 2, 5]` when `n = 7`).
+Trace `k = 3, n = 7` starting from digit `1`. Choosing `1` and `2` leaves `remaining = 4` and one slot to fill from `3..9`. Trying `3` leaves `remaining = 1` with next candidates starting at `4`: because `1 - 4 < 0`, `4` already overshoots, and every larger digit `5..9` overshoots by even more, so the loop exits immediately via `break`. Backtracking to `[1, 2]` tries `4`, hitting both `curr.size == 3` and `remaining == 0` to record `[1, 2, 4]`, and the next candidate `5` immediately triggers `4 - 5 < 0` and breaks out of `5..9`.
 
-Two invariants work together to prune infeasible branches immediately:
-1. **Ascending-candidate monotonic pruning:** Because the loop iterates `i` in ascending order `start..9`, as soon as `remaining - i < 0`, every subsequent value `j > i` also satisfies `remaining - j < 0`. Executing `break` discards the entire remaining loop suffix in $O(1)$ time.
-2. **Conjoined leaf invariant:** A path is recorded if and only if *both* `curr.size == k` and `remaining == 0` hold simultaneously, while `i + 1` enforces distinctness (`1..9` each used at most once) and canonical ordering.
+Generating all $\binom{9}{k}$ subsets of `{1..9}` (where $k$ is the required combination size) and filtering for those summing to `n` explores branches whose running sum has already overshot `n` (for example, continuing from `[1, 2, 5]` when `n = 7`).
+
+Two invariants work together to prune infeasible branches immediately, where `remaining` is the leftover sum needed to reach `n` and `start` is the smallest digit still eligible:
+1. **Ascending-candidate monotonic pruning:** Because the loop iterates candidate digit `i` in strictly ascending order `start..9`, as soon as `remaining - i < 0`, every subsequent candidate digit `j > i` also satisfies `remaining - j < 0`. Executing `break` discards the entire remaining suffix `i..9` in $O(1)$ time.
+2. **Conjoined leaf invariant:** A path is recorded if and only if *both* `curr.size == k` and `remaining == 0` hold simultaneously, while recursing with `i + 1` enforces distinctness (`1..9` each used at most once) and canonical sorted order.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -213,6 +215,7 @@ impl Solution {
                 result.push(cur.clone());
                 return;
             }
+
             for i in start..=9 {
                 if remaining - i < 0 { break; }    // prune: too big
                 cur.push(i);
@@ -251,17 +254,23 @@ Both base-case conditions are required: `curr.size == k` enforces the exact coun
 
 ## Complexity
 
-**Time.** Bounded by the number of $k$-combinations from 9 digits:
+Let $k$ denote the target combination size ($1 \le k \le 9$) and $C(9, k) = \binom{9}{k}$ denote the number of $k$-element subsets of `{1..9}`.
+
+**Time.** Bounded by the number of $k$-combinations from the 9 fixed digits:
 
 $$
 T(k) = O(C(9, k))
 $$
 
-**Space.** Recursion stack depth and current path storage:
+Because the candidate alphabet `{1..9}` has constant size 9 and `remaining - i < 0` prunes overshooting branches via `break`, at most $\binom{9}{k} \le 126$ leaves can ever be reached.
+
+**Space.** Recursion stack depth and current path storage (excluding the returned output list):
 
 $$
 S(k) = O(k)
 $$
+
+Both `curr` and the active call stack hold at most $k$ chosen digits along any root-to-leaf path.
 
 ## Variants and Follow-Ups
 

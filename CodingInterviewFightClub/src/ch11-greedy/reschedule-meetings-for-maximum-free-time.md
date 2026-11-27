@@ -22,15 +22,19 @@ Output: 2   (shift the first meeting to join the first two gaps)
 
 ## Intuition: Moving $k$ Meetings Merges $k + 1$ Consecutive Gaps
 
-Searching over continuous timestamp shifts or running dynamic programming over meeting placements wastes work because the exact coordinates of shifted meetings do not matter: only the total free space trapped between stationary barriers determines the answer. The $n$ non-overlapping meetings partition `[0, eventTime]` into $n + 1$ free-time gaps:
+Consider the example `eventTime = 5`, `k = 1`, `startTime = [1, 3]`, `endTime = [2, 5]`. The two meetings `[1, 2]` and `[3, 5]` partition the day `[0, 5]` into three free-time gaps: `[0, 1]` of length `1`, `[2, 3]` of length `1`, and `[5, 5]` of length `0`. Shifting the single meeting `[1, 2]` right to `[2, 3]` presses it tightly against `[3, 5]` and merges the first two gaps into one uninterrupted free interval `[0, 2]` of length `1 + 1 = 2`. Moving `1` meeting coalesces `2` adjacent gaps; in general, sliding `k` consecutive meetings tightly to one side coalesces `k + 1` consecutive gaps.
+
+Searching over continuous timestamp shifts or running dynamic programming over meeting placements wastes work because the exact coordinates of shifted meetings do not matter: only the total free space trapped between stationary barriers determines the answer. Let $n$ be the number of meetings. Those $n$ non-overlapping meetings partition `[0, eventTime]` into $n + 1$ free-time gaps: $g_0$ before the first meeting, $g_i$ between meeting $i - 1$ and meeting $i$ (for $1 \le i < n$), and $g_n$ after the last meeting:
 
 $$
 g_0 = \text{startTime}[0], \quad g_i = \text{startTime}[i] - \text{endTime}[i - 1] \; (1 \le i < n), \quad g_n = \text{eventTime} - \text{endTime}[n - 1].
 $$
 
-**Gap-coalescence invariant.** Because rescheduling must preserve the relative order of meetings and each meeting's duration is fixed, moving a meeting cannot pass over an adjacent stationary meeting. Instead, sliding a contiguous block of $k$ meetings tightly against one boundary of its enclosing span eliminates the $k$ separating barriers between them and merges the $k + 1$ surrounding gaps $g_j, g_{j+1}, \dots, g_{j+k}$ into a single uninterrupted free interval of length $\sum_{m=j}^{j+k} g_m$. Spending the $k$-move budget on non-consecutive meetings splits the merged free space across disconnected regions separated by unmoved meetings, so no non-contiguous choice can produce a longer single free interval than merging $k + 1$ consecutive gaps.
+In the algorithm, materializing these $n + 1$ values into the `gaps` array converts the meeting schedule into a flat sequence of gap lengths so timestamps are no longer needed.
 
-The optimization problem therefore reduces to finding the maximum fixed-length **sliding window sum** of width $k + 1$ over the array `gaps` of length $n + 1$.
+**Gap-coalescence invariant.** Because rescheduling must preserve the relative order of meetings and each meeting's duration is fixed, moving a meeting cannot pass over an adjacent stationary meeting. Instead, sliding a contiguous block of $k$ meetings starting after gap $j$ tightly against one boundary eliminates the $k$ separating barriers between them and merges the $k + 1$ surrounding gaps $g_j, g_{j+1}, \dots, g_{j+k}$ into a single uninterrupted free interval of length $\sum_{m=j}^{j+k} g_m$ (summing gap index $m$ from $j$ through $j + k$). Spending the $k$-move budget on non-consecutive meetings splits the merged free space across disconnected regions separated by unmoved meetings, so no non-contiguous choice can produce a longer single free interval than merging $k + 1$ consecutive gaps.
+
+In code, this sum reduces directly to a fixed-length **sliding window sum** of width `k + 1` over `gaps`: after summing the first `k + 1` entries into `windowSum`, each step shifts the window right by one slot via `windowSum += gaps[i] - gaps[i - k - 1]` and updates `maxFree`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -123,17 +127,21 @@ public class RescheduleMeetingsForMaximumFreeTime {
         int[] gaps = new int[n + 1];
 
         gaps[0] = startTime[0];
+
         for (int i = 1; i < n; i++) gaps[i] = startTime[i] - endTime[i - 1];
         gaps[n] = eventTime - endTime[n - 1];
 
         int window = 0;
+
         for (int i = 0; i <= k; i++) window += gaps[i];
 
         int best = window;
+
         for (int i = k + 1; i < gaps.length; i++) {
             window += gaps[i] - gaps[i - k - 1];
             best = Math.max(best, window);
         }
+
         return best;
     }
 }
@@ -157,17 +165,21 @@ public:
         std::vector<int> gaps(n + 1);
 
         gaps[0] = startTime[0];
+
         for (int i = 1; i < n; i++) gaps[i] = startTime[i] - endTime[i - 1];
         gaps[n] = eventTime - endTime[n - 1];
 
         int window = 0;
+
         for (int i = 0; i <= k; i++) window += gaps[i];
 
         int best = window;
+
         for (int i = k + 1; i < (int)gaps.size(); i++) {
             window += gaps[i] - gaps[i - k - 1];
             best = std::max(best, window);
         }
+
         return best;
     }
 };
@@ -183,6 +195,7 @@ def max_free_time(event_time: int, k: int, start_time: list[int], end_time: list
     @return:           max contiguous free time
     """
     gaps = [start_time[0]]
+
     for i in range(1, len(start_time)):
         gaps.append(start_time[i] - end_time[i - 1])
     gaps.append(event_time - end_time[-1])
@@ -209,6 +222,7 @@ impl Solution {
         let mut gaps = Vec::with_capacity(n + 1);
 
         gaps.push(start_time[0]);
+
         for i in 1..n {
             gaps.push(start_time[i] - end_time[i - 1]);
         }
@@ -221,6 +235,7 @@ impl Solution {
             window += gaps[i] - gaps[i - k - 1];
             best = best.max(window);
         }
+
         best
     }
 }
@@ -238,13 +253,15 @@ window of k+1=2: 1+1 = 2.  slide: 1+1 = 2.  best 2
 
 ## Complexity
 
-**Time.** Gap construction followed by a single sliding-window pass:
+Let $n$ be the number of meetings (`startTime.size`).
+
+**Time.** Building the $n + 1$ gaps and sliding a window of width $k + 1$ across them each take linear time:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Auxiliary gap array:
+**Space.** Storing the auxiliary `gaps` array of length $n + 1$ requires linear space:
 
 $$
 S(n) = O(n)

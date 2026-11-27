@@ -23,12 +23,14 @@ Input:  s = "aabb"       -> Output: -1  (every character repeats)
 
 ## Intuition: Separating Global Frequency From Positional Order
 
-A direct nested-loop baseline checks each index $i \in [0, n)$ against every other index $j \neq i$ to determine whether `s[i]` repeats, incurring $\Theta(n^2)$ worst-case time (up to $10^{10}$ character comparisons for $n = 10^5$) when duplicates occur near the end of the string. Conversely, a single-pass scan without deferred state cannot commit to an answer early because uniqueness is non-monotonic: a character that appears unique over the prefix `s[0..i]` can be invalidated by a matching character at index $n - 1$.
+Consider `s = "loveleetcode"`. Reading index `0` (`'l'`) alone cannot certify that `'l'` is unique because a second `'l'` appears later at index `4`. Counting all occurrences first produces `{l: 2, o: 2, v: 1, e: 4, t: 1, c: 1, d: 1}`; a second left-to-right scan over `s` then skips `'l'` (count `2`) and `'o'` (count `2`) before stopping immediately at index `2` (`'v'`, count `1`).
 
-Identifying the first character with frequency $1$ requires two distinct pieces of information: each character's global occurrence count $f(c) = |\{i \in [0, n) : s[i] = c\}|$ across the entire string, and its earliest positional index $\min\{i \in [0, n) : f(s[i]) = 1\}$. Decomposing the task into two linear passes resolves both requirements cleanly:
+Let $n$ denote the string length and $|\Sigma|$ denote the alphabet size ($26$ for lowercase English letters). A direct nested-loop baseline checks each index $i \in [0, n)$ against every other index $j \neq i$ to determine whether `s[i]` repeats, incurring $\Theta(n^2)$ worst-case time (up to $10^{10}$ character comparisons for $n = 10^5$) when duplicates occur near the end of the string. Conversely, a single-pass scan without deferred state cannot commit to an answer early because uniqueness is non-monotonic: a character that appears unique over the prefix `s[0..i]` can be invalidated by a matching character at index $n - 1$.
 
-1. **Pass 1 (frequency tally):** traverse `s` once to compute the exact occurrence count of every character.
-2. **Pass 2 (positional scan):** traverse `s` a second time from left to right and return the first index whose character has a recorded count of `1`.
+Identifying the first non-repeating character separates into two exact quantities: each character $c$'s global occurrence count $f(c) = |\{i \in [0, n) : s[i] = c\}|$ across the entire string, and the earliest index $\min\{i \in [0, n) : f(s[i]) = 1\}$ whose character has count $1$. In the algorithm, decomposing the work into two linear passes computes each quantity directly:
+
+1. **Pass 1 (frequency tally):** traverse `s` once to populate `count[c] = f(c)` for every character $c$.
+2. **Pass 2 (positional scan):** traverse `s` a second time from index `0` to `n - 1` and return the first index `i` with `count[s[i]] == 1`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -86,11 +88,13 @@ public class FirstUniqueCharacter {
      */
     public int firstUniqChar(String s) {
         int[] count = new int[26];                     // lowercase alphabet
+
         for (char c : s.toCharArray()) count[c - 'a']++;
 
         for (int i = 0; i < s.length(); i++) {
             if (count[s.charAt(i) - 'a'] == 1) return i;   // first index with count 1
         }
+
         return -1;
     }
 }
@@ -108,11 +112,13 @@ public:
      */
     int firstUniqChar(std::string s) {
         int count[26] = {0};                           // lowercase alphabet
+
         for (char c : s) count[c - 'a']++;
 
         for (int i = 0; i < (int)s.size(); i++) {
             if (count[s[i] - 'a'] == 1) return i;      // first index with count 1
         }
+
         return -1;
     }
 };
@@ -127,9 +133,11 @@ def first_uniq_char(s: str) -> int:
     from collections import Counter
 
     count = Counter(s)                       # frequency map
+
     for i, c in enumerate(s):
         if count[c] == 1:                    # first index with count 1
             return i
+
     return -1
 ```
 
@@ -141,6 +149,7 @@ impl Solution {
     /// @return  index of the first character that appears exactly once, -1 if none
     pub fn first_uniq_char(s: String) -> i32 {
         let mut count: HashMap<char, i32> = HashMap::new();
+
         for c in s.chars() {
             *count.entry(c).or_insert(0) += 1;      // frequency map
         }

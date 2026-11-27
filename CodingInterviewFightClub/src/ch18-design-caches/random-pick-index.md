@@ -23,7 +23,9 @@ Given an integer array `nums` that may contain duplicates, implement `pick(targe
 
 ## Intuition: Pre-Indexed Value Buckets Versus Streaming Reservoir Sampling
 
-Scanning `nums` linearly on every `pick(target)` call to collect matching indices (or to run reservoir sampling) requires $O(n)$ time per query, which degrades to $O(qn)$ across $q$ repeated calls. Conversely, if `nums` is read-only and fits in memory, pre-indexing every value's positions once during construction eliminates repeated scans entirely.
+Trace `nums = [1, 2, 3, 3, 3]`. Grouping positions once during initialization maps value `3` to the compact list `[2, 3, 4]` (multiplicity $c = 3$). Every subsequent `pick(3)` then draws a uniform integer from `{0, 1, 2}` and returns `indices[r]` in $O(1)$ time, selecting `2`, `3`, or `4` with exact probability $1/3$ each without ever scanning `nums` again.
+
+For an array of length $n$ serving $q$ queries, scanning `nums` linearly on every `pick(target)` call to collect matching indices (or to run reservoir sampling) requires $O(n)$ time per query, which degrades to $O(qn)$ overall. Conversely, if `nums` is read-only and fits in memory, pre-indexing every value's positions once during construction eliminates repeated scans entirely.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -155,6 +157,7 @@ import random
 class Solution:
     def __init__(self, nums: list[int]):
         self.map = {}
+
         for i, num in enumerate(nums):
             self.map.setdefault(num, []).append(i)
 
@@ -174,6 +177,7 @@ struct Solution {
 impl Solution {
     fn new(nums: Vec<i32>) -> Self {
         let mut map: HashMap<i32, Vec<i32>> = HashMap::new();
+
         for (i, num) in nums.into_iter().enumerate() {
             map.entry(num).or_default().push(i as i32);
         }

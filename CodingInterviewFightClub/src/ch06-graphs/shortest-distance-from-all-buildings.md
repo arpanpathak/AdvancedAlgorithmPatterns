@@ -22,13 +22,15 @@ Output: 7
 
 ## Intuition: Per-Building BFS with Decrementing Reachability Markers
 
+Consider `grid = [[1,0,2,0,1],[0,0,0,0,0],[0,0,1,0,0]]`, which has three buildings at `(0, 0)`, `(0, 4)`, and `(2, 2)` and an obstacle at `(0, 2)`. Launching a BFS from `(0, 0)` reaches the central empty cell `(1, 2)` in `3` steps and stamps it `-1`; the second BFS from `(0, 4)` enters only cells stamped `-1`, reaches `(1, 2)` in `3` steps (raising its running total to `6`), and stamps it `-2`; the third BFS from `(2, 2)` enters only cells stamped `-2`, reaches `(1, 2)` in `1` step (running total `7`), and stamps it `-3`. Any cell that finishes with stamp `-3` is reachable from all three buildings, and `(1, 2)` achieves the minimum sum `7`.
+
 ### Why Baseline Approaches Fail
 
-Running a breadth-first search from every empty land cell (`0`) to measure its distance to all buildings takes $O(E \cdot R \cdot C)$ time, where $E$ is the number of empty cells. In typical grids with few buildings and many open cells ($E \gg B$), searching from empty land performs far more traversals than searching from buildings. Even when reversing the direction to run one BFS per building, an unfiltered traversal allocates a fresh `visited` matrix for every building and repeatedly explores pockets of empty land that are already unreachable from earlier buildings.
+On an $R \times C$ grid with $R$ rows, $C$ columns, $E$ empty land cells (`0`), and $B$ buildings (`1`), running a breadth-first search from every empty cell to measure its distance to all buildings takes $O(E \cdot R \cdot C)$ time. In typical grids with few buildings and many open cells ($E \gg B$), searching from empty land performs far more traversals than searching from buildings. Even when reversing the direction to run one BFS per building, an unfiltered traversal allocates a fresh `visited` matrix for every building and repeatedly explores pockets of empty land that are already unreachable from earlier buildings.
 
 ### Structural Invariant
 
-Let $R_i$ denote the set of empty cells reachable from the $i$-th building without passing through obstacles (`2`) or other buildings (`1`). A candidate cell is valid if and only if it belongs to the intersection $\bigcap_{i=1}^{B} R_i$. Maintain an integer marker `emptyLandValue` initialized to `0` and decremented by $1$ after each building's BFS. During the $i$-th BFS (where `emptyLandValue == -(i - 1)`), expand only into adjacent cells whose grid value equals `emptyLandValue`, immediately updating each visited cell to `emptyLandValue - 1` and adding the current BFS level `distance` to `totalDistance[nr][nc]`. By induction on $i$, after $i$ traversals, a cell holds value $-i$ if and only if it belongs to $\bigcap_{j=1}^{i} R_j$, and `totalDistance[r][c]` equals the exact sum of shortest-path distances from the first $i$ buildings.
+Let $B$ be the total number of buildings, and for each 1-based building index $i \in \{1, \dots, B\}$, let $R_i$ denote the set of empty cells reachable from the $i$-th building without passing through obstacles (`2`) or other buildings (`1`). A candidate cell is valid if and only if it belongs to the common intersection $\bigcap_{i=1}^{B} R_i$. Maintain an integer marker `emptyLandValue` initialized to `0` and decremented by $1$ after each building's BFS. During the $i$-th BFS (where `emptyLandValue == -(i - 1)`), expand only into adjacent cells whose grid value equals `emptyLandValue`, immediately updating each visited cell to `emptyLandValue - 1` and adding the current BFS level `distance` to `totalDistance[nr][nc]`. By induction on $i$, after $i$ traversals, a cell holds value $-i$ if and only if it belongs to $\bigcap_{j=1}^{i} R_j$, and `totalDistance[r][c]` equals the exact sum of shortest-path distances from the first $i$ buildings. In the algorithm, the single guard `grid[nr][nc] == emptyLandValue` enforces this intersection directly: any pocket missed by an earlier building retains a larger marker, so later traversals skip it without enqueuing or updating `totalDistance`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -181,6 +183,7 @@ public class ShortestDistanceFromAllBuildings {
         }
 
         int best = Integer.MAX_VALUE;
+
         for (int r = 0; r < rows; r++)
             for (int c = 0; c < cols; c++)
                 if (grid[r][c] == marker) best = Math.min(best, total[r][c]);
@@ -218,6 +221,7 @@ public:
 
                     while (!q.empty()) {
                         int size = q.size();
+
                         while (size--) {
                             auto [cr, cc] = q.front(); q.pop();
 
@@ -240,6 +244,7 @@ public:
         }
 
         int best = INT_MAX;
+
         for (int r = 0; r < rows; r++)
             for (int c = 0; c < cols; c++)
                 if (grid[r][c] == marker) best = std::min(best, total[r][c]);
@@ -287,6 +292,7 @@ def shortest_distance(grid: list[list[int]]) -> int:
                 marker -= 1
 
     best = float("inf")
+
     for r in range(rows):
         for c in range(cols):
             if grid[r][c] == marker:
@@ -340,6 +346,7 @@ impl Solution {
         }
 
         let mut best = i32::MAX;
+
         for r in 0..rows {
             for c in 0..cols {
                 if grid[r][c] == marker { best = best.min(total[r][c]); }
@@ -364,17 +371,21 @@ Final scan over cells equal to -3: minimum total distance is 7 at (1,2)
 
 ## Complexity
 
-**Time.** One BFS per building across the grid (where $B$ is the number of buildings):
+**Time.** Let $B$ be the number of buildings on an $R \times C$ grid with $R$ rows and $C$ columns. Running one BFS per building takes:
 
 $$
 T = O(B \cdot R \cdot C)
 $$
 
-**Space.** The distance matrix and BFS queue:
+Each of the $B$ buildings launches a level-fenced BFS that decrements `grid[nr][nc]` and accumulates `totalDistance[nr][nc]` at most once per cell across the $R \cdot C$ grid.
+
+**Space.** The distance matrix and BFS queue require:
 
 $$
 S = O(R \cdot C)
 $$
+
+The `totalDistance` array stores one running sum per grid cell and the BFS queue holds at most $R \cdot C$ coordinates, while the decrementing reachability markers overwrite `grid` in place.
 
 ## Variants and Follow-Ups
 

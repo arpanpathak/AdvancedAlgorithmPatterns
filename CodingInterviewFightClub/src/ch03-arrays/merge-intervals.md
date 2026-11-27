@@ -27,14 +27,16 @@ Explanation: touching at 4 counts as overlapping (inclusive bounds).
 
 ## Intuition: Sorting and Single-Pass Merging
 
-Without ordering the input, determining which intervals belong to the same merged component requires comparing every pair of intervals for overlap in $O(n^2)$ time. Furthermore, merging two intervals can bridge a gap and create new overlaps with previously disjoint intervals, forcing cascading passes or connected-component traversal over an explicit overlap graph.
+Consider `intervals = [[1, 3], [2, 6], [8, 10], [15, 18]]`. Because the intervals are ordered by their start coordinates, a single left-to-right scan can maintain one active merged interval and absorb every overlapping neighbor. Starting with `[1, 3]`, the next interval `[2, 6]` begins at `2 <= 3`, so it overlaps and extends the active right endpoint to `max(3, 6) = 6`, producing `[1, 6]`. The following interval `[8, 10]` begins at `8 > 6`, leaving a gap; since every remaining interval (`[15, 18]` onward) also starts at `8` or later, no later interval can reach back to `6`. Thus `[1, 6]` is permanently finalized and `[8, 10]` opens a new active interval. Touching closed endpoints merge under the same rule: for `[[1, 4], [4, 5]]`, `4 <= 4` merges the pair into `[1, 5]`.
 
-Sorting the collection in non-decreasing order of start coordinates eliminates this cascading complexity: every connected component of overlapping intervals becomes a contiguous run in the sorted sequence. The algorithm maintains a single active merged interval `intervals[index]` and sweeps linearly over `i = 1 .. n - 1`. At each step, exactly two mutually exclusive cases arise:
+Without ordering the $n$ input intervals first, determining which intervals belong to the same merged component requires comparing every pair for overlap in $O(n^2)$ time. Furthermore, merging two intervals can bridge a gap and create new overlaps with previously disjoint intervals, forcing cascading passes or connected-component traversal over an explicit overlap graph.
 
-1. **Disjoint (`intervals[i][0] > intervals[index][1]`):** Because the array is sorted by start coordinate, every subsequent interval `intervals[k]` (`k >= i`) starts at or after `intervals[i][0]`, which is strictly greater than `intervals[index][1]`. No unprocessed interval can ever overlap the active interval, so `intervals[index]` is permanently finalized and `intervals[i]` opens a new active interval at `++index`.
-2. **Overlapping (`intervals[i][0] <= intervals[index][1]`):** The new interval overlaps or touches the active interval, so the active interval's upper bound is extended to `max(intervals[index][1], intervals[i][1])`.
+Sorting the collection in non-decreasing order of start coordinates eliminates this cascading complexity: every connected component of overlapping intervals becomes a contiguous run in the sorted sequence. Let `index` denote the write position of the current active merged interval `intervals[index]`, and let `i` sweep linearly across `1 .. n - 1`. At each step, exactly two mutually exclusive cases arise:
 
-Because `index <= i` holds throughout the sweep, the reference implementation compacts finalized intervals in place at the front of `intervals` and truncates the array to `index + 1` elements at the end, avoiding an auxiliary output list.
+1. **Disjoint (`intervals[i][0] > intervals[index][1]`):** Because the array is sorted by start coordinate, every subsequent interval `intervals[k]` (for every later index `k >= i`) starts at or after `intervals[i][0]`, which is strictly greater than `intervals[index][1]`. No unprocessed interval can ever overlap the active interval, so the algorithm finalizes `intervals[index]`, advances `++index`, and starts a new active interval at `intervals[index] = intervals[i]`.
+2. **Overlapping (`intervals[i][0] <= intervals[index][1]`):** The new interval overlaps or touches the active interval, so the algorithm keeps `index` fixed and extends the active upper bound to `max(intervals[index][1], intervals[i][1])`.
+
+Because `index <= i` holds throughout the sweep, every finalized write targets a slot already read by `i`, allowing the reference implementation to compact finalized intervals in place at the front of `intervals` and truncate the array to `index + 1` elements at the end without an auxiliary output list.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -110,6 +112,7 @@ public class MergeIntervals {
                 intervals[index][1] = Math.max(intervals[index][1], intervals[i][1]);
             }
         }
+
         return Arrays.copyOf(intervals, index + 1);
     }
 }
@@ -150,11 +153,13 @@ def merge(intervals: list[list[int]]) -> list[list[int]]:
     """
     intervals.sort(key=lambda iv: iv[0])        # sort by start
     result: list[list[int]] = []
+
     for start, end in intervals:
         if not result or start > result[-1][1]:
             result.append([start, end])         # no overlap: flush + start new
         else:
             result[-1][1] = max(result[-1][1], end)   # overlap: extend
+
     return result
 ```
 
@@ -163,21 +168,22 @@ impl Solution {
     /// @param intervals the intervals to merge, each [start, end] inclusive
     /// @return          the merged non-overlapping intervals
     pub fn merge(mut intervals: Vec<Vec<i32>>) -> Vec<Vec<i32>> {
-        intervals.sort();                        // sorts by start
-        let mut result: Vec<Vec<i32>> = Vec::new();
+        intervals.sort_unstable_by_key(|interval| interval[0]);
 
-        for iv in intervals {
-            if let Some(last) = result.last_mut() {
-                if iv[0] > last[1] {
-                    result.push(iv);             // no overlap: flush + start new
-                } else {
-                    last[1] = last[1].max(iv[1]); // overlap: extend
-                }
-            } else {
-                result.push(iv);
+        let mut merged = Vec::<Vec<i32>>::new();
+
+        for interval in intervals {
+            if let Some(last) = merged.last_mut()
+                && interval[0] <= last[1]
+            {
+                last[1] = last[1].max(interval[1]);
+                continue;
             }
+
+            merged.push(interval);
         }
-        result
+
+        merged
     }
 }
 ```

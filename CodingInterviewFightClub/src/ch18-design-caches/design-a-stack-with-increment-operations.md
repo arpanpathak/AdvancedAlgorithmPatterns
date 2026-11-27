@@ -22,7 +22,9 @@ increment(5,100); increment(2,100); pop() -> 103;  pop() -> 202;  pop() -> 201; 
 
 ## Intuition: Recording Deferred Increments and Propagating on Pop
 
-An eager implementation of `increment(k, val)` loops over the bottom $\min(k, \text{size})$ entries and adds `val` directly, degrading $n$ increment operations to $O(k \cdot n)$ total time. Because stack elements are observable only when popped from the top in strict LIFO order, eager mutation performs wasted work on buried elements that cannot be read until every element above them is popped.
+Trace `CustomStack(3)` after pushing `1, 2, 3`, with a parallel delta array `increments = [0, 0, 0]`. When `increment(5, 100)` arrives, it clamps `5` to the current stack size `3` and adds `100` to only the top affected slot: `increments[2] = 100`. When `increment(2, 100)` arrives, it adds `100` to only `increments[1] = 100`. Nothing below is touched yet. When `pop()` removes `3` at index `2`, it adds `increments[2]` to return `103`, carries that `100` down into `increments[1]` (raising it to `200`), and zeroes `increments[2]`. The next `pop()` removes `2` at index `1`, returns `2 + 200 = 202`, and carries `200` down to index `0`.
+
+By contrast, an eager implementation of `increment(k, val)` loops over the bottom $\min(k, \text{size})$ entries and adds `val` directly, degrading a sequence of $n$ increment operations to $O(k \cdot n)$ total time. Because stack elements are observable only when popped from the top in strict LIFO order, eager mutation performs wasted work on buried elements that cannot be read until every element above them is popped.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -59,7 +61,7 @@ Two resets and clamps are mandatory: first, resetting `increments[index] = 0` du
 
 </div>
 
-**Correctness of downward propagation.** No element below index $m$ can be popped before element $m$ itself is popped because of last-in, first-out (LIFO) ordering. When element $m$ is eventually popped, it receives its accumulated delta and transfers that exact delta to `increments[m - 1]`, preserving the exact pending sum for the remaining prefix $[0 \dots m - 1]$.
+**Correctness of downward propagation.** Consider any stack slot at index $m \in [0, \text{size} - 1]$ carrying a pending prefix delta `increments[m]`. Because of last-in, first-out (LIFO) ordering, no element below index $m$ can be popped before element $m$ itself is popped. When element $m$ is eventually popped, it adds `increments[m]` to its own return value and transfers that exact delta into `increments[m - 1]`; in the algorithm, that single carry addition preserves the exact pending sum for the remaining prefix $[0 \dots m - 1]$ before slot $m$ is reset to `0`.
 
 ## Approach 1: Eager Increment ($O(k)$ per Call)
 

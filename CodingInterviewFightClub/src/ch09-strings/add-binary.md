@@ -21,15 +21,17 @@ Input:  a = "11", b = "1"   -> Output: "100"
 
 ## Intuition: Right-to-Left Carry Propagation Over Bits
 
-A straightforward baseline converts `a` and `b` into fixed-width machine integers, sums them, and formats the result back to binary. That baseline fails on two fronts: signed 64-bit integers overflow once a binary string exceeds 63 bits, whereas inputs reach $10^4$ bits. A second naive approach performs bit-by-bit addition but prepends each output bit to the front of a string buffer; because each front insertion shifts all previously written bits rightward, prepending degrades total time from $O(\max(n, m))$ to $\Theta(\max(n, m)^2)$.
+Adding `a = "11"` and `b = "1"` works just like paper-and-pencil addition aligned at the right edge. In the rightmost column, `1 + 1 = 2`, which writes `'0'` and carries `1` into the next column to the left. The second column adds `1 + 0 + 1 = 2`, again writing `'0'` and carrying `1` left. With both strings exhausted, the leftover carry of `1` writes a final `'1'`. Reading the emitted bits `"001"` in reverse order produces the sum `"100"`.
 
-Positional binary arithmetic provides the structural invariant that avoids both bottlenecks. Representing `a` as $\sum_{k=0}^{n-1} a_k 2^k$ and `b` as $\sum_{k=0}^{m-1} b_k 2^k$, column $k$ satisfies the recurrence:
+Two common baselines break down on large inputs. Converting `a` and `b` into fixed-width machine integers fails because signed 64-bit integers overflow once a binary string exceeds 63 bits, whereas inputs reach $10^4$ bits. A second baseline adds bit by bit but prepends each output bit to the front of a string buffer; letting $n = |a|$ and $m = |b|$ be the lengths of the two strings, each front insertion shifts all previously written bits rightward and degrades total time from $O(\max(n, m))$ to $\Theta(\max(n, m)^2)$.
+
+Positional binary arithmetic provides the invariant that avoids both bottlenecks. Let $n = |a|$ and $m = |b|$ denote the input lengths, and index columns from right to left starting at $k = 0$. At column $k$, let $a_k, b_k \in \{0, 1\}$ be the bits of `a` and `b` (treating out-of-range positions as $0$), let $c_k \in \{0, 1\}$ be the incoming carry (with $c_0 = 0$), let $r_k \in \{0, 1\}$ be the emitted result bit, and let $c_{k+1} \in \{0, 1\}$ be the outgoing carry. Representing `a` as $\sum_{k=0}^{n-1} a_k 2^k$ and `b` as $\sum_{k=0}^{m-1} b_k 2^k$, column $k$ satisfies the recurrence:
 
 $$
 a_k + b_k + c_k = 2 c_{k+1} + r_k, \qquad a_k, b_k, c_k \in \{0, 1\}
 $$
 
-Because the column sum $a_k + b_k + c_k$ lies in $\{0, 1, 2, 3\}$, the emitted bit is $r_k = \text{sum} \bmod 2 \in \{0, 1\}$ and the outgoing carry is $c_{k+1} = \lfloor \text{sum} / 2 \rfloor \in \{0, 1\}$. Two pointers start at the least-significant bits (the right ends of `a` and `b`) and advance leftward while propagating this carry bit:
+In the algorithm, each loop iteration computes `sum = a_k + b_k + c_k` (which lies in $\{0, 1, 2, 3\}$), appends the emitted bit $r_k = \text{sum} \bmod 2$ to the end of the buffer, updates the outgoing carry to $c_{k+1} = \lfloor \text{sum} / 2 \rfloor$, and steps both pointers `i` and `j` one position leftward:
 
 ```kotlin
 val result = StringBuilder()
@@ -121,6 +123,7 @@ public class AddBinary {
             sb.append(sum % 2);
             carry = sum / 2;
         }
+
         return sb.reverse().toString();
     }
 }
@@ -221,13 +224,15 @@ carry: sum = 1 -> append 1.  "001" reversed -> "100" ✓
 
 ## Complexity
 
-**Time.** One pass over the longer input string:
+Let $n = |a|$ and $m = |b|$ be the lengths of the two input strings.
+
+**Time.** The loop executes at most $\max(n, m) + 1$ iterations, performing constant work per column, followed by one linear reversal of the output buffer:
 
 $$
 T(n, m) = O(\max(n, m))
 $$
 
-**Space.** Auxiliary buffer storing the output digits:
+**Space.** The mutable buffer stores at most $\max(n, m) + 1$ output bits:
 
 $$
 S(n, m) = O(\max(n, m))

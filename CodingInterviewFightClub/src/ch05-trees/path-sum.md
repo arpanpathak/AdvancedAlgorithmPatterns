@@ -21,18 +21,20 @@ Input:  root = [5,4,8,11,null,13,4,7,2,null,null,null,1], targetSum = 22 -> Outp
 
 ## Intuition: Target Subtraction and the Leaf Test
 
-A naive baseline enumerates every root-to-leaf path into an explicit list and sums each list upon reaching a leaf. On a tree with $\Theta(n)$ leaves at depth $\Theta(h)$, materializing those paths consumes $O(n \cdot h)$ time and $O(n \cdot h)$ auxiliary memory. Even a recursive traversal that passes both an accumulated `runningSum` and `targetSum` duplicates state in every stack frame and obscures the local termination condition.
+Think of `targetSum` as a remaining budget that decreases as the traversal descends from the root toward a leaf. On the example tree `[5,4,8,11,null,13,4,7,2,null,null,null,1]` with `targetSum = 22`, stepping onto root `5` leaves a remaining budget of `22 - 5 = 17` for its children. Descending left to `4` leaves `17 - 4 = 13`, and descending to `11` leaves `13 - 11 = 2`. At leaf `7`, the remaining budget `2` does not equal `7`, so that branch returns `false`; backtracking to leaf `2`, the remaining budget `2` matches `2` exactly, confirming the path `5 -> 4 -> 11 -> 2`.
 
-The optimal recursion exploits additive reduction along the root-to-node prefix. For any node $u$ with ancestor path $P(r \leadsto u)$ excluding $u$, a root-to-leaf path passing through $u$ and terminating at a leaf $v$ sums to $T$ if and only if the suffix path from $u$ to $v$ satisfies:
+A brute-force baseline enumerates every root-to-leaf path into an explicit list and sums each list upon reaching a leaf. On a tree of $n$ nodes and height $h$ with $\Theta(n)$ leaves at depth $\Theta(h)$, materializing those paths consumes $O(n \cdot h)$ time and $O(n \cdot h)$ auxiliary memory. Even a recursive traversal that passes both an accumulated `runningSum` and `targetSum` duplicates state in every stack frame and obscures the local termination condition.
+
+The optimal recursion formalizes this budget-subtraction idea as additive reduction along the root-to-node prefix. Let $r$ denote the root of the tree, $T$ denote the original `targetSum`, and $u$ be any node with ancestor set $\text{anc}(u)$ along the path from $r$ to $u$ (excluding $u$ itself). A root-to-leaf path passing through $u$ and terminating at a leaf $v$ sums to $T$ if and only if the sum of node values $\text{val}(w)$ over all nodes $w$ on the suffix path $P(u \leadsto v)$ from $u$ to $v$ satisfies:
 
 $$\sum_{w \in P(u \leadsto v)} \text{val}(w) = T - \sum_{a \in \text{anc}(u)} \text{val}(a).$$
 
-Instead of passing a running sum downward and comparing it to the original target at every leaf, the recursion subtracts each node's value from `targetSum` as it descends. At any node, the parameter `targetSum` represents the remaining residual sum required from the current subtree.
+In the algorithm, this identity means each recursive call subtracts `root.val` from `targetSum` and passes only that single residual sum downward to `root.left` and `root.right`, eliminating any need to carry prior ancestor values. At any node $u$, the parameter `targetSum` therefore holds the exact residual sum $R(u)$ required from the subtree rooted at $u$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Subtracting `root.val` from `targetSum` before recursing into `root.left` and `root.right` folds the prefix sum and the global target into a single scalar invariant $R(u)$. The global path-sum query then reduces to a local equality check $R(v) = \text{val}(v)$ at each leaf $v$, combined by short-circuiting logical disjunction across the left and right subtrees.
+Subtracting `root.val` from `targetSum` before recursing into `root.left` and `root.right` folds the prefix sum and the global target into a single scalar invariant $R(u)$, the residual sum still needed from node $u$'s subtree. The global path-sum query then reduces to a local equality check $R(v) = \text{val}(v)$ at each leaf $v$, combined by short-circuiting logical disjunction across the left and right subtrees.
 
 </div>
 
@@ -233,17 +235,21 @@ Tracing `targetSum = 22` on the example tree: node `5` leaves remainder `17`, no
 
 ## Complexity
 
-**Time.** Each node is visited at most once in the worst case:
+**Time.** For a binary tree of $n$ nodes, each node is visited at most once in the worst case:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The recursion stack depth is bounded by the tree height $h$:
+Each call performs $O(1)$ subtraction and leaf-check work, and short-circuiting `||` returns immediately once any matching root-to-leaf branch succeeds.
+
+**Space.** For a tree of height $h$, the recursion stack depth is bounded by the longest root-to-leaf path:
 
 $$
 S(n) = O(h)
 $$
+
+At any point during traversal, the call stack holds one active frame per ancestor along the current branch, using $O(\log n)$ space on a balanced tree and $O(n)$ space on a skewed chain.
 
 ## Variants and Follow-Ups
 

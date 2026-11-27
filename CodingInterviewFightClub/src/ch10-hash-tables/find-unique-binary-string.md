@@ -22,9 +22,11 @@ Input:  nums = ["00","01"]   -> Output: "10"  (or "11")
 
 ## Intuition: Cantor Diagonalization
 
+Consider `nums = ["111", "011", "001"]`. Stack the three strings as rows of a `3 x 3` grid and read down the main diagonal: row `0` has `'1'` at position `0`, row `1` has `'1'` at position `1`, and row `2` has `'1'` at position `2`. Flipping every diagonal bit produces `"000"`, which disagrees with `"111"` at index `0`, with `"011"` at index `1`, and with `"001"` at index `2`, guaranteeing that `"000"` cannot match any input string.
+
 A search-based baseline inserts all $n$ input strings into a hash set and enumerates candidate binary strings of length $n$ until an absent string is located. Even when integer iteration stops after at most $n + 1$ probes, hashing or parsing all $n$ strings of length $n$ still incurs $\Omega(n^2)$ time and $\Omega(n^2)$ auxiliary space, while unpruned backtracking explores up to $O(2^n)$ branches. Both strategies pay to inspect all $n^2$ input characters even though excluding $n$ strings requires distinguishing each string at only a single coordinate.
 
-Although there are $2^n$ binary strings of length $n$, only $n$ of them appear in `nums`. Viewing `nums` as an $n \times n$ binary matrix $A$ with entries $A_{i,j} = \text{nums}[i][j]$, Cantor's diagonalization argument constructs a guaranteed-missing string directly in linear time by inverting the $i$-th character of the $i$-th input string, setting `result[i] = flip(nums[i][i])`:
+Although there are $2^n$ binary strings of length $n$, only $n$ of them appear in `nums`. View `nums` as an $n \times n$ binary matrix $A$ whose entry $A_{i,j} = \text{nums}[i][j]$ is the $j$-th bit of the $i$-th string. Cantor's diagonalization argument constructs a guaranteed-missing string directly in linear time by inverting each diagonal entry $A_{i,i}$, setting `result[i] = flip(nums[i][i])` for every index $0 \le i < n$. In the algorithm, a single loop over `i` from `0` to `n - 1` reads only the $n$ diagonal characters and appends their flipped bits to a `StringBuilder`:
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -96,6 +98,7 @@ public class FindUniqueBinaryString {
         for (int i = 0; i < nums.length; i++) {
             sb.append(nums[i].charAt(i) == '0' ? '1' : '0');
         }
+
         return sb.toString();
     }
 }
@@ -117,6 +120,7 @@ public:
         for (int i = 0; i < (int)nums.size(); i++) {
             result += nums[i][i] == '0' ? '1' : '0';
         }
+
         return result;
     }
 };

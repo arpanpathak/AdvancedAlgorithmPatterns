@@ -38,7 +38,7 @@ The algorithmic design reduces to specifying the `combine` operation and selecti
 
 ## Recursive versus iterative implementations
 
-**Recursion** mirrors the mathematical definition of a tree, but the call stack consumes $O(h)$ memory, where $h$ is the tree height. On a skewed tree with $10^5$ nodes, call-stack depth can cause a stack overflow. **Iteration** with an explicit heap-allocated stack or queue also requires $O(h)$ (or $O(w)$) memory while avoiding call-stack limits. A standard engineering progression is to establish correctness with a recursive solution first, then provide an iterative version when stack depth is a constraint.
+**Recursion** mirrors the mathematical definition of a tree, but the call stack consumes $O(h)$ memory, where $h$ is the tree height. On a skewed tree with $10^5$ nodes, call-stack depth can cause a stack overflow. **Iteration** with an explicit heap-allocated stack or queue also requires $O(h)$ memory for depth-first traversal (or $O(w)$ memory for breadth-first traversal, where $w$ is the maximum level width) while avoiding call-stack limits. A standard engineering progression is to establish correctness with a recursive solution first, then provide an iterative version when stack depth is a constraint.
 
 ## The global-optimum idiom
 

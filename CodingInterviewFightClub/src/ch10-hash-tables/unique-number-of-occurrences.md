@@ -22,13 +22,15 @@ Input:  arr = [1,2]           -> Output: false  (both appear once)
 
 ## Intuition: Frequency Counting and Set-Cardinality Comparison
 
-Counting the multiplicity of each element by rescanning the input array for every index requires $\Theta(n^2)$ time. Sorting the array groups equal values in $O(n \log n)$ time, after which sorting the resulting frequency list detects duplicate counts in $O(k \log k)$ time (where $k$ is the number of distinct values), still exceeding the linear $O(n)$ bound achievable with hashing.
+Compare `arr = [1, 2, 2, 1, 1, 3]` with `arr = [1, 2]`. Counting occurrences in `[1, 2, 2, 1, 1, 3]` gives `{1: 3, 2: 2, 3: 1}`: there are `3` distinct keys and `3` distinct counts `{3, 2, 1}`, so the counts are unique (`true`). By contrast, `[1, 2]` gives `{1: 1, 2: 1}`: there are `2` distinct keys, but collapsing the counts into a set `{1}` shrinks the count size to `1 < 2`, immediately revealing a collision (`false`).
 
-Let $D$ denote the finite set of distinct values in `arr`, and let $f : D \to \mathbb{Z}^+$ map each value $v \in D$ to its occurrence count. The problem asks whether $f$ is injective (one-to-one). For any finite domain $D$, a function $f$ is injective if and only if the cardinality of its image equals the cardinality of its domain:
+For an array of length $n$, counting the multiplicity of each element by rescanning the input array for every index requires $\Theta(n^2)$ time. Sorting the array groups equal values in $O(n \log n)$ time, after which sorting the resulting frequency list detects duplicate counts in $O(k \log k)$ time (where $k$ is the number of distinct values), still exceeding the linear $O(n)$ bound achievable with hashing.
+
+Formalizing uniqueness in set-theoretic terms motivates the one-line check. Let $D$ denote the finite set of distinct values in `arr`, let $f : D \to \mathbb{Z}^+$ map each value $v \in D$ to its positive occurrence count, and let $f(D)$ denote the set of all resulting counts (the image of $D$). The problem asks whether $f$ is injective (one-to-one). For any finite domain $D$, $f$ is injective if and only if the cardinality of its image equals the cardinality of its domain:
 
 $$|f(D)| = |D|$$
 
-Computing $f$ with a hash map gives $|D| = \text{map.size}$, and inserting all frequency values into a hash set gives $|f(D)|$, deciding injectivity in $O(n)$ expected time.
+In the algorithm, this cardinality criterion means populating a hash map yields $|D| = \text{map.size}$ and inserting the map's values into a hash set yields $|f(D)|$, deciding uniqueness via `map.values.toSet().size == map.size` in $O(n)$ expected time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -88,6 +90,7 @@ public class UniqueNumberOfOccurrences {
      */
     public boolean uniqueOccurrences(int[] arr) {
         Map<Integer, Integer> count = new HashMap<>();
+
         for (int num : arr) count.merge(num, 1, Integer::sum);
 
         return count.values().stream().distinct().count() == count.size();
@@ -108,9 +111,11 @@ public:
      */
     bool uniqueOccurrences(std::vector<int>& arr) {
         std::unordered_map<int, int> count;
+
         for (int num : arr) count[num]++;
 
         std::unordered_set<int> freq;
+
         for (auto& [_, c] : count) freq.insert(c);
         return freq.size() == count.size();
     }
@@ -136,6 +141,7 @@ impl Solution {
     /// @return    true iff every frequency occurs exactly once
     pub fn unique_occurrences(arr: Vec<i32>) -> bool {
         let mut count = HashMap::new();
+
         for num in arr {
             *count.entry(num).or_insert(0) += 1;
         }

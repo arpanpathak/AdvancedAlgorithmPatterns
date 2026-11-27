@@ -21,13 +21,17 @@ Input:  m = 3, n = 7   -> Output: 28
 
 ## Intuition: every cell sums the path counts of its two predecessors
 
-An exhaustive depth-first search that explores every rightward and downward branch from `(0, 0)` to `(m - 1, n - 1)` enumerates each valid path individually. Because every valid path consists of $m - 1$ downward moves and $n - 1$ rightward moves, the number of distinct paths equals $\binom{m + n - 2}{m - 1}$, which grows exponentially as $\Theta\!\left(2^{m+n} / \sqrt{m+n}\right)$ for square grids. For $m = n = 100$, this count far exceeds what can be enumerated in polynomial time, because the recursion repeatedly re-traverses the same subgrids from different prefixes.
+Consider the example $3 \times 7$ grid ($m = 3$ rows, $n = 7$ columns). Because the robot moves only right or down, every cell along the top row (`r = 0`) and left column (`c = 0`) is reachable by exactly `1` straight path. Any interior cell `(r, c)` can be entered only from the cell directly above `(r - 1, c)` or from the cell directly to the left `(r, c - 1)`: thus cell `(1, 1)` has `1 + 1 = 2` paths, cell `(1, 2)` has `1 + 2 = 3` paths, and accumulating row by row across all seven columns reaches `28` distinct paths at the bottom-right corner `(2, 6)`.
 
-Restricting movement strictly to right and down turns the $m \times n$ grid into a directed acyclic graph (DAG). Any path reaching an interior cell `(r, c)` must enter either from `(r - 1, c)` via a downward step or from `(r, c - 1)` via a rightward step. Those two sets of paths are disjoint, because their final edges differ, and their union exhausts all valid paths ending at `(r, c)`. Consequently, the minimal sufficient state is the single integer `dp[r][c]` storing the count of distinct paths from `(0, 0)` to `(r, c)`, governed by the additive recurrence:
+An exhaustive depth-first search that explores every rightward and downward branch from `(0, 0)` to `(m - 1, n - 1)` enumerates each valid path individually. Because every valid path across an $m \times n$ grid consists of $m - 1$ downward moves and $n - 1$ rightward moves, the number of distinct paths equals $\binom{m + n - 2}{m - 1}$, which grows exponentially as $\Theta\!\left(2^{m+n} / \sqrt{m+n}\right)$ for square grids. For $m = n = 100$, this count exceeds what can be enumerated in polynomial time, because the recursion repeatedly re-traverses the same subgrids from different prefixes.
+
+Restricting movement strictly to right and down turns the $m \times n$ grid into a directed acyclic graph (DAG). For any interior row index $r \in \{1, \dots, m - 1\}$ and column index $c \in \{1, \dots, n - 1\}$, any path reaching `(r, c)` must enter either from `(r - 1, c)` via a downward step or from `(r, c - 1)` via a rightward step. Those two sets of paths are disjoint, because their final edges differ, and their union exhausts all valid paths ending at `(r, c)`. Consequently, the minimal sufficient state is the single integer `dp[r][c]` storing the count of distinct paths from `(0, 0)` to `(r, c)`, governed by the additive recurrence:
 
 $$
 dp[r][c] = dp[r - 1][c] + dp[r][c - 1]
 $$
+
+In the algorithm, filling the table in row-major order computes each interior cell `(r, c)` in $O(1)$ time by adding the already-finalized path count directly above it in row `r - 1` to the already-finalized path count directly to its left in column `c - 1`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -36,13 +40,15 @@ Because every path to an interior cell arrives from either the cell directly abo
 
 </div>
 
-Tabulation populates the table in row-major order (top to bottom, left to right). When cell `(r, c)` is evaluated, both `dp[r - 1][c]` (from the preceding row) and `dp[r][c - 1]` (from the preceding column of the current row) are already finalized. For a $3 \times 4$ grid, the state matrix evolves row by row as follows:
+Tabulation populates the table in row-major order (top to bottom, left to right). When cell `(r, c)` is evaluated, both `dp[r - 1][c]` (from the preceding row) and `dp[r][c - 1]` (from the preceding column of the current row) are already finalized. For the first four columns of the $3 \times 7$ example (a $3 \times 4$ subgrid), the state matrix evolves row by row as follows:
 
 | Row `r` | `c = 0` | `c = 1` | `c = 2` | `c = 3` | Transition Rule |
 | :---: | :---: | :---: | :---: | :---: | :--- |
 | `r = 0` | `1` | `1` | `1` | `1` | Base case: single straight rightward path |
 | `r = 1` | `1` | `1 + 1 = 2` | `1 + 2 = 3` | `1 + 3 = 4` | `dp[1][c] = dp[0][c] + dp[1][c - 1]` |
 | `r = 2` | `1` | `2 + 1 = 3` | `3 + 3 = 6` | `4 + 6 = 10` | `dp[2][c] = dp[1][c] + dp[2][c - 1]` |
+
+Continuing the same rule across columns `4, 5, 6` extends row `1` to `[1, 2, 3, 4, 5, 6, 7]` and row `2` to `[1, 3, 6, 10, 15, 21, 28]`, matching the example output `28`.
 
 In the rolling-row compression (`dp[c] += dp[c - 1]`), a single array of length $n$ starts as `[1, 1, 1, 1]`. Scanning `c` from left to right updates `dp[c]` using its unedited previous-row value (representing the top neighbor) plus the already-updated `dp[c - 1]` (representing the left neighbor), transforming the array from `[1, 1, 1, 1]` to `[1, 2, 3, 4]` and then to `[1, 3, 6, 10]`.
 
@@ -110,6 +116,7 @@ public class UniquePaths {
                 dp[c] += dp[c - 1];
             }
         }
+
         return dp[n - 1];
     }
 }
@@ -133,6 +140,7 @@ public:
                 dp[c] += dp[c - 1];
             }
         }
+
         return dp[n - 1];
     }
 };
@@ -205,17 +213,23 @@ Output: 6 ✓  (3x3 grid has 6 paths)
 
 ## Complexity
 
+Let $m$ and $n$ denote the number of rows and columns in the grid.
+
 **Time.** Every cell in the grid is evaluated once:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
+The nested loops perform one constant-time addition for each of the $(m - 1)(n - 1)$ interior cells after initializing the boundary entries.
+
 **Space.** One rolling row (or $O(mn)$ for the full 2-D table):
 
 $$
 S(m, n) = O(n)
 $$
+
+The space-optimized implementations maintain a single length-$n$ array updated in place from left to right, whereas the 2-D Kotlin reference allocates an $m \times n$ matrix.
 
 ## Variants and follow-ups
 

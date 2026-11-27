@@ -25,15 +25,17 @@ Input:  sentence = "I speak Goat Latin"   -> Output: "Imaa peaksmaaa oatGmaaaa a
 
 ## Intuition: Indexed Split, Transform, and Join
 
-A naive baseline builds the transformed sentence by repeatedly concatenating each converted word onto an immutable result string (`result = result + " " + transformed`). Because each concatenation copies the entire accumulated prefix, building $w$ words incurs $\Theta(w \cdot |O|)$ character copies where $|O|$ is the output length. In addition, checking only lowercase vowels (`"aeiou"`) misclassifies capitalized vowel-initial words such as `"I"` or `"Apple"`, moving their leading vowel to the end.
+Take the example `sentence = "I speak Goat Latin"`. Each word converts completely on its own using only its letters and its 0-based position in the sentence: word 0 (`"I"`) starts with a vowel, so it stays `"I"`, appends `"ma"`, and adds 1 `'a'` to become `"Imaa"`; word 1 (`"speak"`) starts with a consonant, so `'s'` moves to the end (`"peaks"`), appends `"ma"`, and adds 2 `'a'` characters to become `"peaksmaaa"`. Because no word's transformation depends on any neighbor, splitting once on spaces, transforming each word by index, and joining once at the end avoids repeated prefix copying.
 
-Because words are delimited by single spaces and each word's output depends solely on its own characters and its 0-based word index $i \in \{0, \dots, w - 1\}$, the sentence transformation decomposes into $w$ independent word morphisms:
+Let $|S|$ be the character length of the input sentence, $w$ be the number of words, and $|O|$ be the character length of the transformed output. A direct repeated-concatenation baseline appends each converted word onto an immutable result string (`result = result + " " + transformed`). Because each concatenation copies the entire accumulated prefix, building $w$ words incurs $\Theta(w \cdot |O|)$ character copies. In addition, checking only lowercase vowels (`"aeiou"`) misclassifies capitalized vowel-initial words such as `"I"` or `"Apple"`, moving their leading vowel to the end.
+
+Because words are delimited by single spaces and each word's output depends solely on its own characters and its 0-based word index $i \in \{0, \dots, w - 1\}$, let $W_i$ denote the $i$-th word and let $\mathbin{\Vert}$ denote string concatenation. The sentence transformation decomposes into $w$ independent word morphisms:
 
 $$
 f_i(W_i) = \text{stem}(W_i) \mathbin{\Vert} \text{"ma"} \mathbin{\Vert} \text{'a'}^{i + 1}
 $$
 
-where $\text{stem}(W_i) = W_i$ if $W_i[0]$ is a vowel (case-insensitive) and $\text{stem}(W_i) = W_i[1..] \mathbin{\Vert} W_i[0]$ otherwise. The exact output length is $|S| + 2w + \frac{w(w + 1)}{2}$, so any algorithm requires $\Omega(|S| + w^2)$ time to write the result. Splitting the sentence on spaces and mapping each indexed word with an $O(1)$ vowel-set lookup achieves this output-sensitive lower bound:
+Here $\text{stem}(W_i) = W_i$ if $W_i[0]$ is a vowel (case-insensitive) and $\text{stem}(W_i) = W_i[1..] \mathbin{\Vert} W_i[0]$ otherwise, while $\text{'a'}^{i + 1}$ denotes `'a'` repeated $i + 1$ times. In the implementation, `mapIndexed` evaluates $f_i(W_i)$ once per token by testing `word[0] in vowels` in $O(1)$ time, assembling the stem and `"ma"`, and appending `"a".repeat(index + 1)`. Across all $w$ words, the output contains the $|S|$ original characters, $2w$ characters from `"ma"`, and $\sum_{i=1}^{w} i = \frac{w(w + 1)}{2}$ trailing `'a'` characters, giving an exact output length of $|S| + 2w + \frac{w(w + 1)}{2}$. Any algorithm therefore requires $\Omega(|S| + w^2)$ time just to write the result, and splitting on spaces, mapping each indexed word, and joining once achieves this output-sensitive lower bound:
 
 ```kotlin
 return sentence.split(" ").mapIndexed { index, word ->
@@ -113,9 +115,11 @@ public class GoatLatin {
             }
 
             StringBuilder a = new StringBuilder();
+
             for (int j = 0; j <= i; j++) a.append('a');
             words[i] += a;
         }
+
         return String.join(" ", words);
     }
 }
@@ -136,6 +140,7 @@ public:
         std::istringstream iss(sentence);
         std::vector<std::string> words;
         std::string word;
+
         while (iss >> word) words.push_back(word);
 
         auto isVowel = [](char c) {
@@ -151,10 +156,12 @@ public:
         }
 
         std::string result;
+
         for (int i = 0; i < (int)words.size(); i++) {
             if (i) result += ' ';
             result += words[i];
         }
+
         return result;
     }
 };
@@ -170,6 +177,7 @@ def to_goat_latin(sentence: str) -> str:
 
     return " ".join(
         (word if word[0] in vowels else word[1:] + word[0]) + "ma" + "a" * (i + 1)
+
         for i, word in enumerate(sentence.split())
     )
 ```
@@ -215,13 +223,17 @@ Output: "Imaa peaksmaaa oatGmaaaa atinLmaaaaa" ✓
 
 ## Complexity
 
-**Time.** Each character in the input and generated output is processed once. For an input of length $n$ containing $w$ words, the trailing `'a'` suffixes contribute $\sum_{i=1}^{w} i = O(w^2)$ characters, which is $O(n^2)$ in the worst case and $O(n)$ relative to output size:
+Let $n = |S|$ be the length of the input sentence and $w$ be the number of words.
+
+**Time.** Each character in the input and generated output is processed once. The trailing `'a'` suffixes contribute $\sum_{i=1}^{w} i = \frac{w(w + 1)}{2} = O(w^2)$ characters, which is $O(n^2)$ in the worst case (when words are single letters) and linear in the total output size $O(n + w^2)$:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Proportional to the constructed output string:
+In the algorithm, the single `split`, `mapIndexed`, and `joinToString` pipeline touches each input and output character a constant number of times.
+
+**Space.** The intermediate word list and final joined string store all output characters:
 
 $$
 S(n) = O(n)

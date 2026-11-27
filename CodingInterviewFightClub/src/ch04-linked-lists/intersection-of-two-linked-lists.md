@@ -22,9 +22,11 @@ Output: node with value 8 (shared suffix [8,4,5])
 
 ## Intuition: Path Concatenation Equalizes Prefix Lengths
 
-A hash-set baseline records every node reference from list A and scans list B for the first membership hit, running in $O(n + m)$ time but consuming $O(n)$ auxiliary memory. A brute-force nested scan achieves $O(1)$ space at the cost of $O(n \cdot m)$ time. The obstacle preventing a single $O(1)$-space synchronized walk is that the two lists may have different unique prefix lengths $a \ne b$ before their shared suffix of length $c$.
+Consider `listA = [4, 1, 8, 4, 5]` ($2$ unique prefix nodes `4 -> 1` before the shared suffix `[8, 4, 5]`) and `listB = [5, 6, 1, 8, 4, 5]` ($3$ unique prefix nodes `5 -> 6 -> 1` before the same shared suffix `[8, 4, 5]`). Walking both lists together misses node `8` on the first pass because `pA` reaches `8` in $2$ hops while `pB` needs $3$ hops. However, if `pA` jumps to `headB` upon reaching `null` and `pB` jumps to `headA` upon reaching `null`, both pointers traverse the same total distance before entering `[8, 4, 5]` on the second pass: `pA` walks `5` nodes of `listA` + `null` + `3` unique nodes of `listB`, while `pB` walks `6` nodes of `listB` + `null` + `2` unique nodes of `listA`, arriving together at node `8`.
 
-Concatenating the two paths virtually eliminates the length difference without explicitly counting lengths. Let $a$ denote the unique prefix length of list A, $b$ the unique prefix length of list B, and $c$ the length of their shared suffix ($c = 0$ if disjoint). Pointer `pA` traverses list A and, upon reaching `null`, jumps to `headB`; pointer `pB` traverses list B and, upon reaching `null`, jumps to `headA`:
+Let $n$ and $m$ denote the lengths of `listA` and `listB`. A hash-set baseline records every node reference from list A and scans list B for the first membership hit, running in $O(n + m)$ time but consuming $O(n)$ auxiliary memory. A brute-force nested scan achieves $O(1)$ space at the cost of $O(n \cdot m)$ time.
+
+Formally, let $a$ denote the number of unique prefix nodes in list A, $b$ the number of unique prefix nodes in list B, and $c$ the number of nodes in their shared suffix ($c = 0$ if the lists are disjoint). Pointer `pA` traverses list A and, upon reaching `null`, jumps to `headB`; pointer `pB` traverses list B and, upon reaching `null`, jumps to `headA`:
 
 ```kotlin
 var pA = headA
@@ -39,8 +41,14 @@ return pA
 
 **Algebraic synchronization invariant:**
 
-- **Intersecting lists ($c > 0$):** Pointer `pA` reaches the intersection node after $(a + c) + b$ steps; pointer `pB` reaches the same intersection node after $(b + c) + a$ steps. Because $(a + c) + b = (b + c) + a = a + b + c$, both pointers arrive at the first shared node on the exact same iteration.
-- **Disjoint lists ($c = 0$):** After $a + b$ steps (counting the `null` transition step), both `pA` and `pB` simultaneously become `null`, satisfying `pA == pB` and terminating the loop with `null`.
+- **Intersecting lists ($c > 0$):** Pointer `pA` reaches the intersection node after $(a + c) + b$ hops (plus the single `null` transition), and pointer `pB` reaches the same intersection node after $(b + c) + a$ hops (plus the single `null` transition). Because:
+
+$$
+(a + c) + b = (b + c) + a = a + b + c
+$$
+
+physically, switching heads absorbs the prefix-length mismatch $|a - b|$ so both pointers arrive at the first shared node on the exact same iteration.
+- **Disjoint lists ($c = 0$):** After traversing all $a$ nodes of A, `null`, and all $b$ nodes of B (and symmetrically for `pB`), both `pA` and `pB` become `null` simultaneously after $a + b$ node transitions, satisfying `pA == pB` and exiting the loop with `null`.
 
 This is the identical equalization principle used in Lowest Common Ancestor III ([5.29](../ch05-trees/lowest-common-ancestor-iii.md)).
 
@@ -111,10 +119,12 @@ public class IntersectionOfTwoLinkedLists {
         if (headA == null || headB == null) return null;
 
         ListNode a = headA, b = headB;
+
         while (a != b) {
             a = a == null ? headB : a.next;
             b = b == null ? headA : b.next;
         }
+
         return a;
     }
 }
@@ -138,6 +148,7 @@ public:
             a = a ? a->next : headB;
             b = b ? b->next : headA;
         }
+
         return a;
     }
 };
@@ -154,6 +165,7 @@ def get_intersection_node(headA: Optional["ListNode"], headB: Optional["ListNode
         return None
 
     a, b = headA, headB
+
     while a is not b:
         a = headB if a is None else a.next
         b = headA if b is None else b.next
@@ -220,6 +232,7 @@ impl Solution {
         };
 
         let (mut a, mut b) = (head_a.clone(), head_b.clone());
+
         while !same_node(&a, &b) {
             a = match a {
                 Some(node) => node.borrow().next.clone(),

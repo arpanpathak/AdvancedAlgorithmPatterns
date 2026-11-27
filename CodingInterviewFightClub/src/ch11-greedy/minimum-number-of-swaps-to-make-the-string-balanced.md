@@ -22,9 +22,19 @@ Input:  s = "]]][[[" -> Output: 2
 
 ## Intuition: Peak Imbalance and Pairwise Correction
 
-Searching over pairwise swaps via breadth-first search or backtracking explores a state space of size $\binom{n}{n/2}$, which grows exponentially in $n$. Even simulating greedy swaps explicitly with two pointers requires $O(n)$ auxiliary memory for a mutable character buffer, although the minimum swap count depends only on a single scalar invariant.
+Consider `s = "]]][[["`. Scanning from left to right and counting how many more closing brackets `']'` than opening brackets `'['` have appeared yields running excesses `1, 2, 3, 2, 1, 0`, peaking at `3` after the third `']'`. Swapping the first `']'` (index 0) with the last `'['` (index 5) turns the string into `"[]][[]"`, resolving two unmatched pairs at once and cutting the peak excess from `3` to `1`. One more swap between index 2 and index 3 produces `"[][][]"`, balancing the string in `2` swaps.
 
-Scanning `s` from left to right, define `imbalance` at index $i$ as the running excess of closing brackets `']'` over opening brackets `'['`, incrementing on `']'` and decrementing on `'['`. Because `s` contains equal numbers of `'['` and `']'`, the string is balanced if and only if `imbalance <= 0` at every prefix. Let $M = \text{maxImbalance}$ be the maximum prefix excess reached during the scan. Swapping a closing bracket `']'` at index $p$ with an opening bracket `'['` at index $q > p$ changes the prefix contribution at $p$ from $+1$ to $-1$, lowering `imbalance` by exactly $2$ across every prefix $i \in [p, q - 1]$ and leaving all other prefixes unchanged. Because no swap can reduce $M$ by more than $2$, at least $\lceil M / 2 \rceil$ swaps are necessary. Conversely, repeatedly exchanging the leftmost unmatched `']'` with the rightmost unmatched `'['` reduces $M$ by $2$ (or to $0$ when $M = 1$) per swap, achieving the exact bound $\lceil M / 2 \rceil = (M + 1) / 2$.
+For a bracket string of even length $n$, searching over pairwise swaps via breadth-first search or backtracking explores a state space of size $\binom{n}{n/2}$, which grows exponentially in $n$. Even simulating greedy swaps explicitly with two pointers requires $O(n)$ auxiliary memory for a mutable character buffer, although the minimum swap count depends only on a single scalar invariant.
+
+Scanning `s` from left to right, define `imbalance` at index $i$ as the running excess of closing brackets `']'` over opening brackets `'['`, incrementing on `']'` and decrementing on `'['`. Because `s` contains equal numbers of `'['` and `']'`, the string is balanced if and only if `imbalance <= 0` at every prefix. Let $M = \text{maxImbalance}$ denote the peak prefix excess reached during the scan.
+
+Swapping a closing bracket `']'` at index $p$ with an opening bracket `'['` at a later index $q > p$ changes the prefix contribution at $p$ from $+1$ to $-1$, lowering `imbalance` by exactly $2$ across every prefix index $i \in [p, q - 1]$ and leaving all other prefixes unchanged. Because no swap can reduce $M$ by more than $2$, at least $\lceil M / 2 \rceil$ swaps are necessary; conversely, repeatedly exchanging the leftmost unmatched `']'` with the rightmost unmatched `'['` reduces $M$ by $2$ (or to $0$ when $M = 1$) per swap, achieving the exact bound:
+
+$$
+\text{swaps} = \left\lceil \frac{M}{2} \right\rceil = \left\lfloor \frac{M + 1}{2} \right\rfloor.
+$$
+
+In the algorithm, this closed form means no swaps are ever simulated: the loop updates `imbalance`, records its maximum in `maxImbalance`, and returns `(maxImbalance + 1) / 2`.
 
 Tracing `s = "]]][[["`:
 
@@ -106,6 +116,7 @@ public class MinimumNumberOfSwapsToMakeTheStringBalanced {
 
             maxImbalance = Math.max(maxImbalance, imbalance);
         }
+
         return (maxImbalance + 1) / 2;
     }
 }
@@ -130,6 +141,7 @@ public:
 
             maxImbalance = std::max(maxImbalance, imbalance);
         }
+
         return (maxImbalance + 1) / 2;
     }
 };
@@ -177,13 +189,13 @@ impl Solution {
 
 ## Complexity
 
-**Time.** A single linear pass over the string:
+**Time.** For a string of length $n$, the single linear pass performs one constant-time update per character:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two scalar counters:
+**Space.** Two scalar counters (`imbalance` and `maxImbalance`):
 
 $$
 S(n) = O(1)

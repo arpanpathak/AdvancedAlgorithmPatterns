@@ -30,18 +30,22 @@ Explanation: from position 4, the reachable jump sizes are k-1, k, and k+1 of ea
 
 ## Intuition: Encoding Reachable Arrival Jumps
 
-An exhaustive depth-first search over valid jumps branches up to three ways (`k - 1`, `k`, `k + 1`) at every stone, exploring up to $O(3^n)$ paths in the worst case when dense stone clusters allow many distinct jump sequences to converge on the same stone. Local greedy heuristics also fail: always taking the longest available jump (`k + 1`) can accelerate past a required intermediate stone or land at a position with a velocity $k$ so large that even $k - 1$ overshoots all subsequent stones. Conversely, always taking the shortest jump can fail to build enough momentum to clear a wider gap later in the river.
+Consider the frog arriving at stone `6` in `stones = [0, 1, 3, 5, 6, 8, 12, 17]`. Two distinct paths reach stone `6`: jumping `3` units from stone `3` (`0 -> 1 -> 3 -> 6`), or jumping `1` unit from stone `5` (`0 -> 1 -> 3 -> 5 -> 6`). From that same stone, the two arrivals unlock different future reaches: arriving with jump length `3` permits next jumps of `{2, 3, 4}` (reaching up to coordinate `10`), whereas arriving with jump length `1` permits only `{1, 2}` (reaching at most `8`). On `stones = [0, 1, 2, 3, 4, 8, 9, 11]`, every path into stone `4` arrives with jump length at most `2`, so the longest legal next jump is `3` (reaching at most `7`), making the gap to stone `8` impossible to clear. Knowing *where* the frog stands is insufficient without knowing *how far* it jumped to get there.
 
-The central difficulty is that a stone's position alone does not satisfy the Markov property for future transitions: the allowable next jumps depend on the **size `k` of the jump that landed on that stone**. A single boolean array recording whether stone `p` is reachable would be insufficient, because multiple paths can reach the same stone with different arrival jump lengths, and those distinct `k` values unlock different subsequent stones. Consequently, the minimal sufficient dynamic programming state is the ordered pair consisting of both the current stone position and the arrival jump length:
+An exhaustive depth-first search over valid jumps branches up to three ways (`k - 1`, `k`, `k + 1`) at every stone, exploring up to $O(3^n)$ paths in the worst case for $n$ stones when dense stone clusters allow many distinct jump sequences to converge on the same stone. Local greedy heuristics also fail: always taking the longest available jump (`k + 1`) can accelerate past a required intermediate stone or land at a position with a velocity $k$ so large that even $k - 1$ overshoots all subsequent stones. Conversely, always taking the shortest jump can fail to build enough momentum to clear a wider gap later in the river.
+
+The central difficulty is that a stone's position alone does not satisfy the Markov property for future transitions: the allowable next jumps depend on the **size `k` of the jump that landed on that stone**. A single boolean array recording whether stone `p` is reachable would be insufficient, because multiple paths can reach the same stone with different arrival jump lengths, and those distinct `k` values unlock different subsequent stones. Letting $p$ denote the integer coordinate of the current stone and $k$ denote the length of the jump that landed on $p$, the minimal sufficient dynamic programming state is the ordered pair:
 
 $$
 \text{state} = (\text{stone position } p, \text{last jump } k)
 $$
 
+In the algorithm, each reachable pair $(p, k)$ acts as a node in the state graph that probes at most three candidate next stone coordinates, $p + k - 1$, $p + k$, and $p + k + 1$, whenever the candidate step is positive.
+
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Starting from jump size $k = 0$ at stone $0$, the frog can increase its jump length by at most $1$ per stone visited. After traversing at most $i$ stones, every reachable jump size satisfies $k \le i < n$. Because each of the $n$ stones can accumulate at most $O(n)$ distinct arrival jump sizes, the entire reachable state space contains at most $O(n^2)$ pairs $(p, k)$.
+Let $n$ be the total number of stones in `stones`. Starting from jump size $k = 0$ at stone $0$, the frog can increase its jump length by at most $1$ per stone visited. After traversing at most $i$ stones ($0 \le i < n$), every reachable jump size satisfies $k \le i < n$. Because each of the $n$ stones can accumulate at most $O(n)$ distinct arrival jump sizes $k$, the entire reachable state space contains at most $O(n^2)$ pairs $(p, k)$.
 
 
 </div>
@@ -153,6 +157,7 @@ public class FrogJump {
      */
     public boolean canCross(int[] stones) {
         Map<Integer, Set<Integer>> stoneMap = new HashMap<>();
+
         for (int s : stones) stoneMap.put(s, new HashSet<>());
         stoneMap.get(0).add(0);                        // "arrival" jump at the start
 
@@ -165,6 +170,7 @@ public class FrogJump {
                 }
             }
         }
+
         return !stoneMap.get(stones[stones.length - 1]).isEmpty();
     }
 }
@@ -183,6 +189,7 @@ public:
      */
     bool canCross(const std::vector<int>& stones) {
         std::unordered_map<int, std::unordered_set<int>> stoneMap;
+
         for (int s : stones) stoneMap[s];
         stoneMap[0].insert(0);
 
@@ -195,6 +202,7 @@ public:
                 }
             }
         }
+
         return !stoneMap[stones.back()].empty();
     }
 };
@@ -214,6 +222,7 @@ def can_cross(stones: list[int]) -> bool:
             for step in (k - 1, k, k + 1):
                 if step > 0 and (stone + step) in stone_map:
                     stone_map[stone + step].add(step)
+
     return bool(stone_map[stones[-1]])
 ```
 
@@ -232,6 +241,7 @@ impl Solution {
 
         for &stone in &stones {
             let jumps: Vec<i32> = stone_map[&stone].iter().map(|&x| x).collect();
+
             for k in jumps {
                 for step in (k - 1).max(1)..=(k + 1) {
                     if let Some(next_jumps) = stone_map.get_mut(&(stone + step)) {
@@ -240,6 +250,7 @@ impl Solution {
                 }
             }
         }
+
         stones
             .last()
             .is_some_and(|last| !stone_map[last].is_empty())
@@ -285,28 +296,30 @@ init:       stoneMap[0] = {0}
 stone 0:    k=0 -> step 1 -> land on 1             => stoneMap[1] = {1}
 stone 1:    k=1 -> steps 1, 2 -> land on 3         => stoneMap[3] = {2}
 stone 3:    k=2 -> steps 1, 2, 3 -> land on 5, 6   => stoneMap[5] = {2}, stoneMap[6] = {3}
-stone 5:    k=2 -> steps 1, 2, 3 -> land on 6, 8   => stoneMap[6] = {3, 2}, stoneMap[8] = {3}
+stone 5:    k=2 -> steps 1, 2, 3 -> land on 6, 8   => stoneMap[6] = {3, 1}, stoneMap[8] = {3}
 stone 6:    k=3 -> steps 2, 3, 4 -> land on 8      => stoneMap[8] = {3, 2}
-            k=2 -> steps 1, 2, 3 -> land on 8      => stoneMap[8] = {3, 2} (unchanged)
+            k=1 -> steps 1, 2 -> land on 8         => stoneMap[8] = {3, 2} (unchanged)
 stone 8:    k=3 -> steps 2, 3, 4 -> land on 12     => stoneMap[12] = {4}
             k=2 -> steps 1, 2, 3 -> no stones
 stone 12:   k=4 -> steps 3, 4, 5 -> land on 17     => stoneMap[17] = {5}
 stone 17:   stoneMap[17] = {5} is non-empty -> true
 ```
 
-Tracing backwards from stone 17 reveals a valid crossing: $0 \to 1$ ($k=1$), $1 \to 3$ ($k=2$), $3 \to 5$ ($k=2$), $5 \to 8$ ($k=3$), $8 \to 12$ ($k=4$), and $12 \to 17$ ($k=5$). Stone 6 receives two distinct arrival jumps, $\{2, 3\}$, demonstrating why a set is required: retaining $k = 3$ at stone 8 is what makes the subsequent jump of length 4 from stone 8 to stone 12 possible.
+Tracing backwards from stone 17 reveals a valid crossing: $0 \to 1$ ($k=1$), $1 \to 3$ ($k=2$), $3 \to 5$ ($k=2$), $5 \to 8$ ($k=3$), $8 \to 12$ ($k=4$), and $12 \to 17$ ($k=5$). Stone 6 receives two distinct arrival jumps, $\{1, 3\}$, demonstrating why a set is required: retaining $k = 3$ at stone 8 is what makes the subsequent jump of length 4 from stone 8 to stone 12 possible.
 
 Because stone positions are sparse and can span up to $2^{31} - 1$, $O(1)$ hash-table membership testing via `stoneMap.containsKey` is essential. Without a hash map or binary search, verifying whether a stone exists at `p + step` would incur $O(n)$ work per probe, inflating the overall runtime to $O(n^3)$.
 
 ## Complexity
 
-**Time.** Each of the $n$ stones can accumulate at most $O(n)$ distinct arrival jump sizes, and each `(stone, jump)` pair generates at most three candidate probes:
+**Time.** Let $n$ be the number of stones in `stones` and $T(n)$ be the total runtime. Each of the $n$ stones can accumulate at most $O(n)$ distinct arrival jump sizes, and each `(stone, jump)` pair generates at most three candidate probes:
 
 $$
 T(n) = O(n^2) \quad \text{(each reachable (stone, jump) pair is processed once)}
 $$
 
-**Space.** In the worst case, storing one set of up to $O(n)$ jump lengths per stone requires $O(n^2)$ memory.
+Because every reachable pair $(p, k)$ is expanded once and performs at most three $O(1)$ expected-time hash-map lookups, total work scales quadratically with the number of stones.
+
+**Space.** In the worst case, storing one set of up to $O(n)$ jump lengths per stone across all $n$ stones requires $O(n^2)$ auxiliary memory.
 
 ## Variants and Follow-Ups
 

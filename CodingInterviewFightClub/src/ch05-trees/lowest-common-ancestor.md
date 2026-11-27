@@ -29,15 +29,17 @@ p = 5, q = 4      -> Output: 5   (5 is an ancestor of 4, and 5 is its own descen
 
 ## Intuition: Bottom-Up Target Propagation
 
-Two standard baselines reveal the trade-offs of computing an LCA without parent pointers. Testing at each node whether `p` and `q` reside in its left or right subtrees via repeated containment traversals revisits lower subtrees at every level, degrading to $\Theta(n^2)$ time on skewed trees. Recording every node's parent in a hash map and intersecting ancestor chains runs in $O(n)$ time, but consumes $O(n)$ heap memory for hash tables even when the tree is balanced ($h = O(\log n)$).
+In the example tree rooted at `3`, consider `p = 5` and `q = 1`. Standing at `3`, the left subtree reports finding `5` and the right subtree reports finding `1`, so `3` identifies itself as the split point where the two targets meet. Now consider `p = 5` and `q = 4`, where `4` lies inside `5`'s subtree: the moment the traversal reaches `5`, it stops descending and reports `5` upward, while the entire right subtree rooted at `1` reports `null`. At the root `3`, receiving `5` from the left and `null` from the right means both targets reside in the left subtree and `5` is already their lowest common ancestor.
 
-A single post-order traversal resolves the LCA in $O(n)$ time and $O(h)$ stack space by propagating a four-state summary $f(u)$ upward from every subtree $T_u$:
+Two standard baselines reveal the trade-offs of computing an LCA without parent pointers in a tree of $n$ nodes and height $h$. Testing at each node whether `p` and `q` reside in its left or right subtrees via repeated containment traversals revisits lower subtrees at every level, degrading to $\Theta(n^2)$ time on skewed trees. Recording every node's parent in a hash map and intersecting ancestor chains runs in $O(n)$ time, but consumes $O(n)$ heap memory for hash tables even when the tree is balanced ($h = O(\log n)$).
+
+A single post-order traversal resolves the LCA in $O(n)$ time and $O(h)$ stack space by propagating a four-state summary $f(u)$ upward from the subtree $T_u$ rooted at each node $u$:
 
 - $f(u) = \text{null}$ if neither `p` nor `q` lies in $T_u$.
 - $f(u) = p$ (respectively $q$) if $T_u$ contains `p` (respectively `q`) and excludes the other target.
 - $f(u) = \text{LCA}(p, q)$ if $T_u$ contains both `p` and `q`.
 
-Because `u.left` and `u.right` root disjoint subtrees, the unique split node where one target lies in each child subtree is the first node whose recursive calls both return non-null values. When `u === p` or `u === q`, returning `u` immediately preserves the invariant in both subcases: if the other target is a descendant of `u`, then `u` is already the LCA; otherwise, `u` is the sole target in $T_u$ and must propagate upward to its ancestors.
+In the algorithm, each recursive call returns that single reference $f(u)$ to its parent so no extra boolean flags or ancestor tables are needed. Because `u.left` and `u.right` root disjoint subtrees, the unique split node where one target lies in each child subtree is the first node whose recursive calls both return non-null values. When `u === p` or `u === q`, returning `u` immediately preserves the invariant in both subcases: if the other target is a descendant of `u`, then `u` is already the LCA; otherwise, `u` is the sole target in $T_u$ and must propagate upward to its ancestors.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -151,6 +153,7 @@ def lowest_common_ancestor(root: TreeNode | None, p: TreeNode, q: TreeNode) -> T
 
     if left is not None and right is not None:
         return root
+
     return left if left is not None else right
 ```
 
@@ -263,17 +266,21 @@ The first trace demonstrates early termination: once a subtree root matches a ta
 
 ## Complexity
 
-**Time.** Each node is visited at most once (target subtrees terminate early, while the worst-case bound remains linear):
+**Time.** For a tree of $n$ nodes, each node is visited at most once (target subtrees terminate early, while the worst-case bound remains linear):
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion stack proportional to tree height $h$:
+Every visited frame performs constant-time reference comparisons and returns a single node reference upward.
+
+**Space.** The recursion stack depth is bounded by the tree height $h$:
 
 $$
 S(n) = O(h), \quad h \in [\log n, n]
 $$
+
+At most $h$ active stack frames exist simultaneously along the current root-to-node path, ranging from $O(\log n)$ on a balanced tree to $O(n)$ on a skewed chain.
 
 ## Variants and Follow-Ups
 

@@ -22,19 +22,21 @@ Input:  nums = [5], k = 1                  -> Output: 5.0
 
 ## Intuition: Fixed-Size Arithmetic Window
 
+Trace `nums = [1, 12, -5, -6, 50, 3]` with window size `k = 4`. The first full window `[1, 12, -5, -6]` has sum `1 + 12 + (-5) + (-6) = 2` (average `0.50`). When the window shifts one slot right to `[12, -5, -6, 50]`, the three interior values `12, -5, -6` do not change at all; adding the entering `50` and subtracting the leaving `1` produces the new sum `2 + 50 - 1 = 51` (average `12.75`) in two arithmetic operations instead of re-summing four elements.
+
 ### Why the Baseline Fails
 
-Summing each contiguous length-$k$ subarray independently performs $k$ additions for every one of the $n - k + 1$ starting positions, totaling $\Theta(nk)$ operations. Adjacent windows `[i - k + 1, i]` and `[i - k + 2, i + 1]` share $k - 1$ identical elements; recomputing their sum from scratch repeats $k - 2$ additions at every step.
+Let $n = |\text{nums}|$ be the length of the input array. Summing each contiguous length-$k$ subarray independently performs $k$ additions for every one of the $n - k + 1$ starting positions, totaling $\Theta(nk)$ operations. Adjacent windows `[i - k + 1, i]` and `[i - k + 2, i + 1]` share $k - 1$ identical elements; recomputing their sum from scratch repeats $k - 2$ additions at every step.
 
 ### The Structural Invariant
 
-Because the window length is fixed at `k`, the left endpoint is determined arithmetically (`left = right - k + 1`) rather than conditionally, requiring no inner contraction loop. Let $S_i = \sum_{j = i - k + 1}^{i} \text{nums}[j]$ denote the sum of the window ending at index `i`. Consecutive window sums satisfy the constant-time recurrence:
+Because the window length is fixed at `k`, the left endpoint is determined arithmetically (`left = right - k + 1`) rather than conditionally, requiring no inner contraction loop. For each ending index $i \ge k - 1$, let $S_i = \sum_{j = i - k + 1}^{i} \text{nums}[j]$ denote the sum of the $k$-element window ending at index `i`, where $j$ ranges across the active indices in `[i - k + 1, i]`. Consecutive window sums satisfy the constant-time recurrence:
 
 $$
 S_{i} = S_{i - 1} + \text{nums}[i] - \text{nums}[i - k]
 $$
 
-Because $k > 0$ is constant across all windows, maximizing the average $S_i / k$ is mathematically equivalent to maximizing the running sum $S_i$.
+In the algorithm, this recurrence maps directly to two updates per step: the loop adds the entering element `nums[i]` to `windowSum`, records `windowSum / k` once `i >= k - 1`, and immediately subtracts the leaving element `nums[i - k + 1]` so `windowSum` holds the partial sum of the next $k - 1$ overlapping elements. Because $k > 0$ is constant across all windows, maximizing the average $S_i / k$ is mathematically equivalent to maximizing the running sum $S_i$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -112,6 +114,7 @@ public class MaximumAverageSubarray {
                 windowSum -= nums[i - k + 1];           // the leaving element
             }
         }
+
         return maxAverage;
     }
 }
@@ -139,6 +142,7 @@ public:
                 windowSum -= nums[i - k + 1];            // the leaving element
             }
         }
+
         return maxAverage;
     }
 };
@@ -160,6 +164,7 @@ def find_max_average(nums: list[int], k: int) -> float:
         if i >= k - 1:                   # window is full
             max_average = max(max_average, window_sum / k)
             window_sum -= nums[i - k + 1]   # the leaving element
+
     return max_average
 ```
 
@@ -181,6 +186,7 @@ impl Solution {
                 window_sum -= nums[i - k + 1] as f64;
             }
         }
+
         max_average
     }
 }
@@ -207,17 +213,23 @@ From `i = 3` onward, each addition is paired with a subsequent subtraction so `w
 
 ## Complexity
 
+Let $n = |\text{nums}|$ denote the array length.
+
 **Time.** One pass with $O(1)$ work per element:
 
 $$
 T(n) = O(n)
 $$
 
+Each element is added to `windowSum` once upon entry and subtracted at most once upon departure.
+
 **Space.** Two scalar accumulators:
 
 $$
 S(n) = O(1)
 $$
+
+Only `windowSum` and `maxAverage` are maintained alongside the loop index.
 
 ## Variants and Follow-Ups
 

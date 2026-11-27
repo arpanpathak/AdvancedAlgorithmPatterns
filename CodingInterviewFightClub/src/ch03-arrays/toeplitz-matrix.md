@@ -22,11 +22,17 @@ Input:  [[1,2],[2,2]]                     -> Output: false
 
 ## Intuition: Each Interior Cell Must Match Its Top-Left Neighbor
 
-A direct implementation enumerates all $m + n - 1$ diagonals explicitly by starting from every cell along the top row `(0, c)` and every cell along the left column `(r, 0)`, then stepping down-right via `(r + 1, c + 1)` while comparing each entry against the diagonal's first value. Although that traversal also runs in $O(mn)$ time, it requires two separate driver loops, explicit bounds checks on every step, and strided memory accesses that jump across rows on every comparison.
+Consider the $3 \times 4$ example `[[1, 2, 3, 4], [5, 1, 2, 3], [9, 5, 1, 2]]`. Along its main diagonal `(0, 0) -> (1, 1) -> (2, 2)`, the values are `1, 1, 1`. Rather than walking that entire diagonal at once, checking that `(1, 1)` matches its top-left neighbor `(0, 0)` and that `(2, 2)` matches its top-left neighbor `(1, 1)` forces all three cells to equal `1`. On the second example `[[1, 2], [2, 2]]`, the single interior cell `(1, 1) = 2` disagrees with its top-left neighbor `(0, 0) = 1`, which immediately proves the matrix is not Toeplitz.
 
-A sharper algebraic characterization eliminates diagonal bookkeeping altogether. Every top-left to bottom-right diagonal consists of cells sharing a constant coordinate difference $r - c = d$. Along any fixed diagonal $d$, the cells form a linear chain $(r_0, c_0), (r_0 + 1, c_0 + 1), \dots, (r_k, c_k)$. Because equality is a transitive relation, all entries on diagonal $d$ are identical if and only if every adjacent link in the chain satisfies `matrix[r][c] == matrix[r - 1][c - 1]`.
+A direct implementation on an $m \times n$ matrix (with $m$ rows and $n$ columns) enumerates all $m + n - 1$ diagonals explicitly by starting from every cell along the top row `(0, c)` and every cell along the left column `(r, 0)`, then stepping down-right via `(r + 1, c + 1)` while comparing each entry against the diagonal's first value. Although that traversal also runs in $O(mn)$ time, it requires two separate driver loops, explicit bounds checks on every step, and strided memory accesses that jump across rows on every comparison.
 
-Consequently, a matrix is Toeplitz if and only if `matrix[r][c] == matrix[r - 1][c - 1]` holds for every interior cell `(r, c)` with `r >= 1` and `c >= 1`. Checking this single local predecessor in standard row-major order takes $O(1)$ time per cell, preserves sequential cache locality, and generalizes naturally to streaming inputs where only two consecutive rows fit in main memory at once.
+A sharper algebraic characterization eliminates diagonal bookkeeping altogether. Every top-left to bottom-right diagonal consists of cells `(r, c)` sharing a constant coordinate difference $r - c = d$ for some integer diagonal index $d$. Starting from the diagonal's first cell $(r_0, c_0)$ on the top row or left column, the cells along diagonal $d$ form a linear chain $(r_0, c_0), (r_0 + 1, c_0 + 1), \dots, (r_0 + k, c_0 + k)$, where $k \ge 0$ is the number of down-right steps before reaching the bottom or right border. Because equality is a transitive relation, all entries on diagonal $d$ are identical if and only if every adjacent link in the chain satisfies:
+
+$$
+\text{matrix}[r][c] = \text{matrix}[r - 1][c - 1]
+$$
+
+Scanning every interior cell `(r, c)` with `r >= 1` and `c >= 1` in standard row-major order and comparing it against its top-left predecessor `(r - 1, c - 1)` therefore verifies every diagonal link in $O(1)$ time per cell, preserves sequential cache locality, and generalizes naturally to streaming inputs where only two consecutive rows fit in main memory at once.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -135,6 +141,7 @@ def is_toeplitz_matrix(matrix: list[list[int]]) -> bool:
     """
     return all(
         matrix[r][c] == matrix[r - 1][c - 1]
+
         for r in range(1, len(matrix))
         for c in range(1, len(matrix[0]))
     )
@@ -183,11 +190,13 @@ Output: true ✓
 
 ## Complexity
 
-**Time.** One pass over all interior cells:
+**Time.** One pass over all $(m - 1)(n - 1)$ interior cells of the $m \times n$ matrix:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
+
+Each interior cell `(r, c)` performs one constant-time comparison against `(r - 1, c - 1)` and returns `false` on the first mismatch.
 
 **Space.** Constant auxiliary state:
 
@@ -198,4 +207,4 @@ $$
 ## Variants and Follow-Ups
 
 - **Transpose Matrix** ([3.28](transpose-matrix.md)): related index-based matrix transformation.
-- **Interview follow-up:** "Why is checking one neighbor per cell sufficient?" Equality along a diagonal is transitive: $a = b$ and $b = c$ imply $a = c$. Verifying every adjacent diagonal pair therefore guarantees uniformity along the entire diagonal.
+- **Interview follow-up:** "Why is checking one neighbor per cell sufficient?" Equality along a diagonal is transitive: for any three consecutive entries $a$, $b$, and $c$ along a diagonal, $a = b$ and $b = c$ imply $a = c$. Verifying every adjacent diagonal pair therefore guarantees uniformity along the entire diagonal.

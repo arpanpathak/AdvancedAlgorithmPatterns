@@ -22,15 +22,17 @@ Input:  nums = [2, 3, 0, 1, 4]  -> Output: 2   (0 -> 1 -> 4)
 
 ## Intuition: Jumps as Layers of the Reachable Frontier
 
-A dynamic programming baseline computes `dp[i] = 1 + min_{j < i, j + nums[j] >= i} dp[j]` in $O(n^2)$ time and $O(n)$ space, while explicit breadth-first search over the implicit jump graph materializes and inspects up to $O(n^2)$ directed edges. Both baselines do redundant work because shortest-path distances in the jump graph are monotonically non-decreasing across indices, partitioning the array into contiguous BFS layers.
+Picture `nums = [2, 3, 1, 1, 4]` as a row of stepping stones. Starting at index `0` with `nums[0] = 2`, the first jump can land anywhere in the range `[1, 2]`. Rather than choosing between index `1` and index `2` up front, the algorithm scans the entire landing zone of jump 1: index `1` (`nums[1] = 3`) reaches `1 + 3 = 4`, and index `2` (`nums[2] = 1`) reaches `2 + 1 = 3`. The best reach from that zone is `4`, so jump 2 covers `[3, 4]` and reaches the last index in `2` jumps.
 
-While [11.1](jump-game.md) determines reachability using a single frontier variable, minimizing the jump count exposes the **layer structure** of that frontier. Define $L_k$ as the rightmost index reachable in at most $k$ jumps:
+For an array of length $n$, a dynamic programming baseline computes `dp[i] = 1 + min_{j < i, j + nums[j] >= i} dp[j]` in $O(n^2)$ time and $O(n)$ space, while explicit breadth-first search over the implicit jump graph materializes and inspects up to $O(n^2)$ directed edges. Both baselines repeat work because shortest-path distances in the jump graph are monotonically non-decreasing across indices, partitioning the array into contiguous BFS layers.
+
+While [11.1](jump-game.md) determines reachability using a single frontier variable, minimizing the jump count exposes the **layer structure** of that frontier. Let $k \ge 0$ be the number of jumps taken, and define $L_k$ as the rightmost index reachable in at most $k$ jumps, where $i$ ranges over all indices in the prefix $[0, L_k]$:
 
 $$
 L_0 = 0, \qquad L_{k + 1} = \max_{0 \le i \le L_k} \bigl(i + \text{nums}[i]\bigr)
 $$
 
-Every index in the half-open interval $(L_{k - 1}, L_k]$ has exact shortest-path distance $k$. This recurrence replicates breadth-first search using the level-fencing technique from [5.2](../ch05-trees/binary-tree-level-order-traversal.md) without a queue: `currentEnd` stores the current fence $L_k$ (reachable within `jumps` jumps), and `farthest` accumulates the next fence $L_{k + 1}$ (reachable within `jumps + 1` jumps). Whenever the scan index `i` reaches `currentEnd`, every index in layer $k$ has been inspected, so the algorithm increments `jumps` and advances `currentEnd` to `farthest`.
+Physically, this recurrence says that every index in the half-open interval $(L_{k - 1}, L_k]$ has exact shortest-path distance $k$, and scanning those indices reveals the boundary $L_{k + 1}$ of the next layer. In code, this replicates breadth-first search using the level-fencing technique from [5.2](../ch05-trees/binary-tree-level-order-traversal.md) without a queue: `currentEnd` stores the current fence $L_k$ (reachable within `jumps` jumps), and `farthest` accumulates the next fence $L_{k + 1}$ (reachable within `jumps + 1` jumps). Whenever the scan index `i` reaches `currentEnd`, every index in layer $k$ has been inspected, so the algorithm increments `jumps` and advances `currentEnd` to `farthest`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -102,6 +104,7 @@ public class JumpGameII {
                 currentEnd = farthest;                     // boundary of the next layer
             }
         }
+
         return jumps;
     }
 }
@@ -127,6 +130,7 @@ public:
                 currentEnd = farthest;                     // boundary of the next layer
             }
         }
+
         return jumps;
     }
 };
@@ -146,6 +150,7 @@ def jump(nums: list[int]) -> int:
         if i == current_end:                   # current layer exhausted: take a jump
             jumps += 1
             current_end = farthest             # boundary of the next layer
+
     return jumps
 ```
 
@@ -164,6 +169,7 @@ impl Solution {
                 current_end = farthest;
             }
         }
+
         jumps
     }
 }
@@ -215,13 +221,15 @@ Partitioned by layers, jump `1` covers `[1, 2]` and jump `2` covers `[3, 4]`. Th
 
 ## Complexity
 
-**Time.** Single linear pass:
+Let $n$ denote the length of `nums`.
+
+**Time.** Single linear pass visiting each index `0..n - 2` once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Three scalar variables:
+**Space.** Three scalar variables (`jumps`, `currentEnd`, and `farthest`):
 
 $$
 S(n) = O(1)

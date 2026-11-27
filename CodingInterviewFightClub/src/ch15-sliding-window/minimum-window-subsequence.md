@@ -21,16 +21,18 @@ Input:  s1 = "abcdebdde", s2 = "bde"   -> Output: "bcde"
 
 ## Intuition: Forward Match Followed by Backward Contraction
 
+Trace `s1 = "abcdebdde"` and `s2 = "bde"` concretely. Scanning forward from index `0` matches `'b'` at index `1`, `'d'` at index `3`, and `'e'` at index `4`, establishing that the earliest window containing `"bde"` as a subsequence ends at `end = 4`. Walking backward from index `4` to match `'e'` (`4`), `'d'` (`3`), and `'b'` (`1`) in reverse tightens the left boundary to index `1`, yielding `"bcde"` (length `4`). Resuming the next forward scan at `start + 1 = 2` matches `'b'` (`5`), `'d'` (`6`), and `'e'` (`8`), and walking backward from `8` tightens to `"bdde"` (`[5..8]`, also length `4`), so the earlier tie-winner `"bcde"` is retained.
+
 ### Why the Baseline Fails
 
-Frequency-map sliding windows such as [15.2](minimum-window-substring.md) cannot solve this problem because character *order* matters: `"edb"` contains the same character counts as `"bde"` but does not contain `"bde"` as a subsequence. Meanwhile, a brute-force scan that tests every substring `s1[l..r]` for subsequence membership requires $O(n^3)$ time, and full two-dimensional dynamic programming requires $O(n \cdot m)$ space.
+Let $n = |s_1|$ be the haystack length and $m = |s_2|$ be the needle length. Frequency-map sliding windows such as [15.2](minimum-window-substring.md) cannot solve this problem because character *order* matters: `"edb"` contains the same character counts as `"bde"` but does not contain `"bde"` as a subsequence. Meanwhile, a brute-force scan that tests every substring `s1[l..r]` for subsequence membership requires $O(n^3)$ time, and full two-dimensional dynamic programming requires $O(n \cdot m)$ space.
 
 ### The Structural Invariant
 
-Subsequence validity is monotone in both directions: if `s2` is a subsequence of `s1[l..r]`, then for a fixed endpoint `end`, walking backward from `end` and greedily matching `s2` in reverse locates the *rightmost* starting index `start` such that `s2` is a subsequence of `s1[start..end]`. The two-pointer sweep therefore alternates between two phases:
+Subsequence validity is monotone in both directions: if `s2` is a subsequence of `s1[l..r]`, then for a fixed ending index `end`, walking backward from `end` and greedily matching `s2` in reverse locates the *rightmost* starting index `start` such that `s2` is a subsequence of `s1[start..end]`. In the algorithm, pointer `i` scans `s1` while pointer `j` tracks the matched position in `s2`, alternating between two phases:
 
 1. **Forward expansion:** Scan `i` rightward while matching `s2[0..m - 1]` in order to locate the earliest ending index `end` of a valid window.
-2. **Backward contraction:** Starting at `end`, walk `i` leftward while matching `s2[m - 1..0]` in reverse to tighten the left boundary to its rightmost valid index `start`.
+2. **Backward contraction:** Starting at `end`, walk `i` leftward while matching `s2[m - 1..0]` in reverse to tighten the left boundary to its rightmost valid index `start`, then reset `j = 0` and resume scanning at `start + 1`.
 
 ```kotlin
 if (s2.length > s1.length) return ""
@@ -177,6 +179,7 @@ public class MinimumWindowSubsequence {
             }
             i++;
         }
+
         return minStart == -1 ? "" : s1.substring(minStart, minStart + minLength);
     }
 }
@@ -222,6 +225,7 @@ public:
             }
             i++;
         }
+
         return minStart == -1 ? "" : s1.substr(minStart, minLength);
     }
 };
@@ -286,6 +290,7 @@ impl Solution {
                 if j == b.len() {
                     let end = i;
                     let mut back = i;
+
                     while j > 0 {
                         if a[back] == b[j - 1] {
                             j -= 1;
@@ -345,17 +350,23 @@ Output: "bcde" ✓
 
 ## Complexity
 
-**Time.** Each forward-backward cycle advances the start index `i` by at least 1, and in the worst case a match can re-scan up to $O(n)$ characters per matched position:
+Let $n = |s_1|$ be the haystack length and $m = |s_2|$ be the subsequence length.
+
+**Time.** Each forward-backward cycle advances the starting position by at least 1, and in the worst case a match can re-scan up to $O(n)$ characters per matched subsequence:
 
 $$
 T(n, m) = O(n \cdot m)
 $$
+
+Because resuming at `start + 1` can revisit overlapping characters between consecutive matches (for example, repeated copies of `s2[0]` followed by a long suffix), the backward contraction and subsequent forward rescan multiply to $O(n \cdot m)$ in the worst case.
 
 **Space.** Constant scalar indices:
 
 $$
 S(n, m) = O(1)
 $$
+
+Only the four integer trackers `i`, `j`, `minStart`, and `minLength` are stored in place of an $n \times m$ DP table.
 
 ## Variants and Follow-Ups
 

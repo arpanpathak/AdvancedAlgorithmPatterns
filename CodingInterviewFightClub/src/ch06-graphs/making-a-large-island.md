@@ -22,9 +22,17 @@ Input:  grid = [[1,1],[1,0]]   -> Output: 4
 
 ## Intuition: Component Labeling Followed by Neighbor Aggregation
 
-**Why per-cell flood fill fails.** Evaluating each candidate water cell by temporarily setting `grid[r][c] = 1`, running a fresh DFS or BFS to measure the resulting connected component, and restoring `grid[r][c] = 0` performs $O(n^2)$ work per water cell across up to $O(n^2)$ water cells. The resulting $O(n^4)$ worst-case complexity reaches $6.25 \times 10^{10}$ operations at $n = 500$, exceeding practical time budgets.
+Consider the first example `grid = [[1,0],[0,1]]`, where two isolated land cells sit at `(0, 0)` and `(1, 1)` separated by water at `(0, 1)` and `(1, 0)`. Painting each connected island with its own integer badge (`2` for `(0, 0)` with size `1`, and `3` for `(1, 1)` with size `1`) lets water cell `(0, 1)` glance at its four orthogonal neighbors, see the distinct badges `2` and `3`, and immediately compute the merged area `1 + 1 + 1 = 3` without re-walking either island. On the second example `grid = [[1,1],[1,0]]`, all three land cells receive badge `2` (size `3`); water cell `(1, 1)` sees badge `2` on both its top and left sides, deduplicates `{2}`, and computes `1 + 3 = 4`.
 
-**Structural invariant.** Converting a single water cell `(r, c)` to land merges only the connected components of land that share an orthogonal edge with `(r, c)`, at most four distinct components. Decomposing the algorithm into two linear passes unlocks constant-time evaluation per water cell: in Pass 1, DFS labels every cell of each connected component with a unique integer identifier $id \ge 2$ (avoiding collision with `0` and `1`) and records its exact area in `islandSizes[id]`; in Pass 2, each `0` cell inspects its four orthogonal neighbors, collects the *distinct* adjacent component identifiers $S(r, c)$, and computes the merged area as $1 + \sum_{id \in S(r, c)} \text{islandSizes}[id]$.
+**Why per-cell flood fill fails.** For an $n \times n$ grid of side length $n$, evaluating each candidate water cell by temporarily setting `grid[r][c] = 1`, running a fresh DFS or BFS to measure the resulting connected component, and restoring `grid[r][c] = 0` performs $O(n^2)$ work per water cell across up to $O(n^2)$ water cells. The resulting $O(n^4)$ worst-case complexity reaches $6.25 \times 10^{10}$ operations at $n = 500$, exceeding practical time budgets.
+
+**Structural invariant.** Converting a single water cell at row `r` and column `c` to land merges only the connected components of land that share an orthogonal edge with `(r, c)`, at most four distinct components. Decomposing the algorithm into two linear passes unlocks constant-time evaluation per water cell: in Pass 1, DFS labels every cell of each connected component with a unique integer identifier $id \ge 2$ (avoiding collision with `0` and `1`) and records its exact area in `islandSizes[id]`; in Pass 2, each `0` cell inspects its four orthogonal neighbors, collects the set $S(r, c)$ of *distinct* adjacent component identifiers, and computes the merged area:
+
+$$
+\text{area}(r, c) = 1 + \sum_{id \in S(r, c)} \text{islandSizes}[id]
+$$
+
+In the algorithm, the leading `1` counts the newly flipped cell `(r, c)`, and each term in the sum performs an $O(1)$ hash-map lookup into `islandSizes` for one deduplicated identifier in `neighborIds`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -141,6 +149,7 @@ public class MakingALargeIsland {
         grid[r][c] = id;
 
         int size = 1;
+
         for (int[] d : dirs) size += dfs(r + d[0], c + d[1], id);
         return size;
     }
@@ -167,6 +176,7 @@ public class MakingALargeIsland {
                 if (grid[r][c] == 0) {
                     Set<Integer> seen = new HashSet<>();
                     int candidate = 1;
+
                     for (int[] d : dirs) {
                         int nr = r + d[0], nc = c + d[1];
                         if (nr >= 0 && nr < n && nc >= 0 && nc < n && grid[nr][nc] > 1
@@ -198,6 +208,7 @@ class MakingALargeIsland {
         grid[r][c] = id;
 
         int size = 1;
+
         for (auto& d : dirs) size += dfs(r + d[0], c + d[1], id);
         return size;
     }
@@ -225,6 +236,7 @@ public:
                 if (grid[r][c] == 0) {
                     std::unordered_set<int> seen;
                     int candidate = 1;
+
                     for (auto& d : dirs) {
                         int nr = r + d[0], nc = c + d[1];
                         if (nr >= 0 && nr < n && nc >= 0 && nc < n && grid[nr][nc] > 1
@@ -269,6 +281,7 @@ def largest_island(grid: list[list[int]]) -> int:
         for c in range(n):
             if grid[r][c] == 0:
                 seen = set()
+
                 for dr, dc in dirs:
                     nr, nc = r + dr, c + dc
                     if 0 <= nr < n and 0 <= nc < n and grid[nr][nc] > 1:
@@ -313,6 +326,7 @@ impl Solution {
             for c in 0..n {
                 if grid[r][c] == 0 {
                     let mut seen = HashSet::new();
+
                     for (dr, dc) in dirs {
                         let (nr, nc) = (r as i32 + dr, c as i32 + dc);
                         if nr >= 0 && nc >= 0 && nr < n as i32 && nc < n as i32 && grid[nr as usize][nc as usize] > 1 {
@@ -323,6 +337,7 @@ impl Solution {
                 }
             }
         }
+
         best
     }
 }
@@ -354,17 +369,23 @@ The second example demonstrates why deduplication is required for correctness. F
 
 ## Complexity
 
+Let $n$ denote the side length of the $n \times n$ grid.
+
 **Time.** The labeling pass visits each cell once, and the testing pass inspects at most four orthogonal neighbors per water cell with $O(1)$ expected hash-map lookups:
 
 $$
 T(n) = O(n^2)
 $$
 
+Each of the $n^2$ cells is stamped with an identifier at most once during Pass 1 and queried once during Pass 2 with at most four `islandSizes` lookups.
+
 **Space.** The `islandSizes` map stores at most $O(n^2)$ component entries, and the depth-first search recursion stack reaches depth $O(n^2)$ in the worst case (for example, a single serpentine island spanning the grid):
 
 $$
 S(n) = O(n^2)
 $$
+
+Both the `islandSizes` map and the active DFS call stack store at most one entry per cell of the grid.
 
 ## Variants and Follow-Ups
 

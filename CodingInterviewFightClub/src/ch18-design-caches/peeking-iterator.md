@@ -22,7 +22,9 @@ it.next() -> 1;  it.peek() -> 2;  it.next() -> 2;  it.next() -> 3;  it.hasNext()
 
 ## Intuition: One-Element Lookahead Buffering
 
-A standard single-pass iterator exposes only destructive consumption (`next()`), so inspecting the next element without advancing is impossible through the base interface alone. Materializing the entire iterator into a list solves `peek()`, but consumes $O(n)$ memory upfront and breaks completely on unbounded or infinite streams.
+Trace `PeekingIterator` on `[1, 2, 3]`. During construction, the wrapper pulls `1` out of the underlying iterator and stages it in a single field `nextValue = 1`, while the inner iterator waits before `2`. Calling `next()` returns the staged `1` and refills `nextValue` with `2`; calling `peek()` then reads `nextValue` (`2`) directly without touching the inner iterator, so the subsequent `next()` still returns `2` and stages `3`.
+
+A standard single-pass iterator exposes only destructive consumption (`next()`), so inspecting the next element without advancing is impossible through the base interface alone. Materializing all $n$ elements of the iterator into a list solves `peek()`, but consumes $O(n)$ memory upfront and breaks completely on unbounded or infinite streams.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

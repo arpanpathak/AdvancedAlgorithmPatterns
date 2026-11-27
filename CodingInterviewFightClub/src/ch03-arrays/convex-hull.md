@@ -22,13 +22,15 @@ Output: [[1,1],[2,0],[3,3],[2,4],[4,2]]   (the enclosing fence)
 
 ## Intuition: Andrew's Monotone Chain
 
-Gift-wrapping algorithms such as Jarvis March locate hull vertices one edge at a time by scanning all $n$ points to find the next extreme polar angle. When all $n$ points lie on the perimeter of a circle or polygon, the output size $h$ equals $n$ and the running time degrades to $O(n^2)$. Graham Scan avoids this quadratic blowup by sorting points by polar angle around a pivot, yet polar-angle sorting requires careful tie-breaking for collinear rays and trigonometric or squared-distance comparisons.
+Imagine stretching a rubber band around the six posts `[(1,1), (2,2), (2,0), (2,4), (3,3), (4,2)]` and splitting that band into a bottom half and a top half at the leftmost post `(1,1)` and rightmost post `(4,2)`. Sorting the points from left to right gives `[(1,1), (2,0), (2,2), (2,4), (3,3), (4,2)]`. Walking along the bottom fence from `(1,1)` through `(2,0)`, `(2,2)`, and `(2,4)` keeps turning counter-clockwise or continuing straight. When the walk reaches `(3,3)`, the segment `(2,2) -> (2,4) -> (3,3)` bends clockwise inward, showing that `(2,4)` sits above the lower boundary; popping `(2,4)` and `(2,2)` pulls the lower string taut from `(1,1)` through `(2,0)` directly to `(3,3)`, and arriving at `(4,2)` similarly pops `(3,3)` to leave the lower boundary `[(1,1), (2,0), (4,2)]`. Sweeping the same sorted list in reverse builds the upper boundary `[(4,2), (3,3), (2,4), (1,1)]`, and combining both chains yields all five perimeter posts while excluding the interior post `(2,2)`.
 
-Andrew's monotone chain algorithm replaces polar-angle sorting with a deterministic lexicographical sort by `(x, y)` and constructs the convex hull as the union of two monotone polygonal chains: a **lower hull** swept left to right and an **upper hull** swept right to left. Both sweeps reuse the exact same stack transition rule governed by the 2D signed cross product:
+Gift-wrapping algorithms such as Jarvis March locate hull vertices one edge at a time by scanning all $n$ input points to find the next extreme polar angle. When all $n$ points lie on the perimeter of a circle or polygon, the number of hull vertices $h$ equals $n$ and the running time degrades to $O(n^2)$. Graham Scan avoids this quadratic blowup by sorting points by polar angle around a pivot, yet polar-angle sorting requires careful tie-breaking for collinear rays and trigonometric or squared-distance comparisons.
+
+Andrew's monotone chain algorithm replaces polar-angle sorting with a deterministic lexicographical sort by `(x, y)` and constructs the convex hull as the union of two monotone polygonal chains: a **lower hull** swept left to right and an **upper hull** swept right to left. Both sweeps reuse the exact same stack transition rule governed by the 2D signed cross product for three ordered points $a = (a_x, a_y)$, $b = (b_x, b_y)$, and $c = (c_x, c_y)$:
 
 $$\text{cross}(a, b, c) = (b_x - a_x)(c_y - a_y) - (b_y - a_y)(c_x - a_x)$$
 
-Geometrically, $\text{cross}(a, b, c)$ equals twice the signed area of triangle $\triangle abc$. It is positive when the directed path $a \to b \to c$ makes a counter-clockwise (left) turn, zero when $a, b, c$ are collinear, and negative when $a \to b \to c$ makes a clockwise (right) turn. Tracing a convex polygon in counter-clockwise order allows only non-negative turns. Whenever appending a new candidate vertex `point` creates a strict clockwise turn (`cross < 0`) with the top two vertices on the stack, the previous top vertex lies strictly inside the triangle formed by its predecessor, the new candidate, and the opposite hull chain, so it is popped permanently.
+In the stack sweep, $a$ and $b$ are the top two vertices currently on the half-hull stack and $c$ is the next incoming candidate point; whenever this quantity is strictly negative, the algorithm pops $b$ from the stack and retests with the preceding vertex. Geometrically, $\text{cross}(a, b, c)$ equals twice the signed area of triangle $\triangle abc$. It is positive when the directed path $a \to b \to c$ makes a counter-clockwise (left) turn, zero when $a, b, c$ are collinear, and negative when $a \to b \to c$ makes a clockwise (right) turn. Tracing a convex polygon in counter-clockwise order allows only non-negative turns. Whenever appending a new candidate vertex `point` creates a strict clockwise turn (`cross < 0`) with the top two vertices on the stack, the previous top vertex lies strictly inside the triangle formed by its predecessor, the new candidate, and the opposite hull chain, so it is popped permanently.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span> Sorting points lexicographically by <code>(x, y)</code> lets two identical stack-based linear sweeps build the lower and upper convex chains. Each point enters each half-hull stack once and is popped at most once, guaranteeing $O(n)$ sweep time after the $O(n \log n)$ sort.
@@ -131,12 +133,14 @@ public class ConvexHull {
 
     private static List<Point> half(List<Point> points) {
         List<Point> hull = new ArrayList<>();
+
         for (Point p : points) {
             while (hull.size() >= 2 && cross(hull.get(hull.size() - 2), hull.get(hull.size() - 1), p) < 0) {
                 hull.remove(hull.size() - 1);
             }
             hull.add(p);
         }
+
         return hull;
     }
 
@@ -148,6 +152,7 @@ public class ConvexHull {
         if (trees.length <= 3) return trees;
 
         List<Point> points = new ArrayList<>();
+
         for (int[] t : trees) points.add(new Point(t[0], t[1]));
         points.sort((a, b) -> a.x != b.x ? a.x - b.x : a.y - b.y);
 
@@ -160,6 +165,7 @@ public class ConvexHull {
 
         int[][] result = new int[seen.size()][2];
         int i = 0;
+
         for (Point p : seen) { result[i][0] = p.x; result[i][1] = p.y; i++; }
         return result;
     }
@@ -180,12 +186,14 @@ class ConvexHull {
 
     static std::vector<Point> half(std::vector<Point>& points) {
         std::vector<Point> hull;
+
         for (const auto& p : points) {
             while (hull.size() >= 2 && cross(hull[hull.size() - 2], hull.back(), p) < 0) {
                 hull.pop_back();
             }
             hull.push_back(p);
         }
+
         return hull;
     }
 
@@ -198,6 +206,7 @@ public:
         if (trees.size() <= 3) return trees;
 
         std::vector<Point> points;
+
         for (auto& t : trees) points.push_back({t[0], t[1]});
         std::sort(points.begin(), points.end(), [](const Point& a, const Point& b) {
             return a.x != b.x ? a.x < b.x : a.y < b.y;
@@ -208,10 +217,12 @@ public:
         auto upper = half(points);
 
         std::set<std::pair<int, int>> seen;
+
         for (auto& p : lower) seen.insert({p.x, p.y});
         for (auto& p : upper) seen.insert({p.x, p.y});
 
         std::vector<std::vector<int>> result;
+
         for (auto& [x, y] : seen) result.push_back({x, y});
         return result;
     }
@@ -229,10 +240,12 @@ def outer_trees(trees: list[list[int]]) -> list[list[int]]:
 
     def half(points):
         hull = []
+
         for p in points:
             while len(hull) >= 2 and cross(hull[-2], hull[-1], p) < 0:
                 hull.pop()              # clockwise turn: inside
             hull.append(p)
+
         return hull
 
     if len(trees) <= 3:
@@ -263,6 +276,7 @@ impl Solution {
 
         let build_half = |iter: Box<dyn Iterator<Item = &Vec<i32>>>| -> Vec<Vec<i32>> {
             let mut hull: Vec<Vec<i32>> = Vec::new();
+
             for p in iter {
                 while hull.len() >= 2 && cross(&hull[hull.len() - 2], &hull[hull.len() - 1], p) < 0
                 {
@@ -270,6 +284,7 @@ impl Solution {
                 }
                 hull.push(p.clone());
             }
+
             hull
         };
 

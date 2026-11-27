@@ -21,11 +21,19 @@ Input:  nums = [1,2,2]   -> Output: [[],[1],[1,2],[1,2,2],[2],[2,2]]
 
 ## Intuition: Sorted Backtracking with Sibling Duplicate Skipping
 
-Applying the distinct-element template of [12.1](subsets.md) directly to an input with duplicates such as `nums = [1, 2, 2]` generates `[1, 2]` twice (once using index `1`, once using index `2`) and `[2]` twice. Sorting every generated subset and inserting it into a hash set corrects the output, yet it still explores every redundant exponential subtree and pays $O(n \log n)$ sorting and hashing overhead per duplicate subset.
+Consider `nums = [1, 2, 2]` after sorting so equal values sit adjacent at indices `1` and `2`. At the root frame (`start = 0`), choosing `1` (`i = 0`) leads into `backtrack(1)` where picking the first `2` (`i = 1`) and then recursing into `backtrack(2)` to pick the second `2` (`i = 2`) builds `[1, 2, 2]`. Once `backtrack(2)` unwinds back to `backtrack(1)`, the loop advances to `i = 2` (the second `2`); choosing it in that *same* frame would build a duplicate `[1, 2]`, so that sibling branch must be skipped.
+
+Applying the distinct-element template of [12.1](subsets.md) directly to an input of length $n$ with duplicates generates `[1, 2]` twice (once using index `1`, once using index `2`) and `[2]` twice. Sorting every generated subset and inserting it into a hash set corrects the output, yet it still explores every redundant exponential subtree and pays $O(n \log n)$ sorting and hashing overhead per duplicate subset.
 
 The structural invariant that eliminates duplicate subsets *during* traversal is **sorted sibling-only skipping**:
 1. Sort `nums` ascending in $O(n \log n)$ time so all equal values occupy contiguous runs.
-2. Within recursion frame `start`, skip candidate index `i` whenever `i > start && nums[i - 1] == nums[i]`.
+2. Within recursion frame `start` (the first eligible index at the current depth), skip candidate index `i` whenever:
+
+$$
+i > \text{start} \quad \land \quad \text{nums}[i - 1] = \text{nums}[i]
+$$
+
+In the algorithm, `i == start` allows a child frame to extend the current subset with another copy of the same value (preserving `[1, 2, 2]`), while `i > start` detects that the immediately preceding sibling iteration already explored every subset starting with `nums[i]` at this depth and skips `i` via `continue`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -230,17 +238,23 @@ Output: [[],[1],[1,2],[2],[2,2]] ✓
 
 ## Complexity
 
-**Time.** Sorting takes $O(n \log n)$, and in the worst case (when all elements are distinct) there are $2^n$ subsets copied in $O(n)$ time each:
+Let $n$ denote the number of elements in `nums`.
+
+**Time.** Sorting takes $O(n \log n)$, and in the worst case (when all $n$ elements are distinct) there are $2^n$ subsets copied in $O(n)$ time each:
 
 $$
 T(n) = O(n \cdot 2^n)
 $$
+
+Sorting is dominated by cloning up to $2^n$ subsets of length at most $n$ into `result`.
 
 **Space.** Accounting for the recursion stack ($O(n)$) and the output collection:
 
 $$
 S(n) = O(n \cdot 2^n)
 $$
+
+Excluding the returned list of subsets, auxiliary space for the call stack and `current` buffer is $O(n)$.
 
 ## Variants and Follow-Ups
 

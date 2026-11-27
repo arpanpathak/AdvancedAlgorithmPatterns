@@ -22,15 +22,17 @@ Output: [[3,-1,0,1],[2,2,1,-1],[1,-1,2,-1],[0,-1,3,4]]
 
 ## Intuition: Multi-Source BFS Expanding Simultaneously from All Gates
 
+Look at the `4 x 4` example grid with two gates at `(0, 2)` and `(3, 0)`. Instead of asking each empty room to search for a gate, imagine pouring water simultaneously from both gates at time `0`: after `1` step, `(0, 3)` and `(1, 2)` fill from `(0, 2)` while `(2, 0)` fills from `(3, 0)`; after `2` steps, `(1, 1)` and `(2, 2)` fill from `(1, 2)` while `(1, 0)` fills from `(2, 0)`; after `3` steps, `(0, 0)` fills from `(1, 0)` and `(3, 2)` fills from `(2, 2)`. Because both wavefronts expand at the exact same speed of one cell per tick, the first wavefront to touch any empty room stamps its exact shortest distance to the closest gate.
+
 ### Why the Baseline Fails
 
-Launching a separate BFS from every empty room (`INF`) to locate its closest gate visits up to $O(mn)$ cells per room, resulting in $O((mn)^2)$ worst-case time. On a $250 \times 250$ open grid, that reaches nearly $4 \times 10^9$ cell visits.
+Launching a separate BFS from every empty room (`INF`) in an $m \times n$ grid to locate its closest gate visits up to $O(mn)$ cells per room, resulting in $O((mn)^2)$ worst-case time. On a $250 \times 250$ open grid, that reaches nearly $4 \times 10^9$ cell visits.
 
 ### The Structural Invariant
 
-**Multi-source BFS** reverses the direction of search: enqueue *all gates* (`rooms[i][j] == 0`) simultaneously at distance `0` and expand outward in a single wave. Because every grid step has unit cost `1`, the FIFO queue invariant guarantees that all rooms at distance $d$ from their nearest gate are discovered before any room at distance $d + 1$. Consequently, the first time an `INF` cell is reached, `rooms[x][y] + 1` is provably its exact shortest distance to the closest gate.
+**Multi-source BFS** reverses the direction of search: enqueue *all gates* (`rooms[i][j] == 0`) simultaneously at distance `0` and expand outward in a single wave. Let $d$ denote the current shortest distance from any gate to a popped cell `(x, y)`. Because every grid step has unit cost `1`, the FIFO queue invariant guarantees that all rooms at distance $d$ from their nearest gate are discovered before any room at distance $d + 1$. Consequently, the first time an `INF` cell `(newX, newY)` is reached, `rooms[x][y] + 1` is provably its exact shortest distance to the closest gate.
 
-Writing `rooms[newX][newY] = rooms[x][y] + 1` immediately upon enqueueing makes `rooms[newX][newY] == Int.MAX_VALUE` serve simultaneously as the emptiness test and the `visited` predicate. Unlike Rotting Oranges ([6.14](../ch06-graphs/rotting-oranges.md)), explicit level-size loops are unnecessary because each cell records its own distance directly.
+Physically in the BFS loop, overwriting `rooms[newX][newY] = rooms[x][y] + 1` immediately upon enqueueing turns the single test `rooms[newX][newY] == Int.MAX_VALUE` into both the emptiness check and the `visited` guard, ensuring each reachable cell enters the queue once. Unlike Rotting Oranges ([6.14](../ch06-graphs/rotting-oranges.md)), explicit level-size loops are unnecessary because each cell records its own distance directly.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -117,6 +119,7 @@ public class WallsAndGates {
 
         while (!queue.isEmpty()) {
             int[] cell = queue.poll();
+
             for (int[] d : dirs) {
                 int nx = cell[0] + d[0], ny = cell[1] + d[1];
                 if (nx >= 0 && nx < m && ny >= 0 && ny < n && rooms[nx][ny] == Integer.MAX_VALUE) {
@@ -150,6 +153,7 @@ public:
 
         while (!queue.empty()) {
             auto [x, y] = queue.front(); queue.pop();
+
             for (auto& [dx, dy] : dirs) {
                 int nx = x + dx, ny = y + dy;
                 if (nx >= 0 && nx < m && ny >= 0 && ny < n && rooms[nx][ny] == INT_MAX) {
@@ -179,6 +183,7 @@ def walls_and_gates(rooms: list[list[int]]) -> None:
 
     while queue:
         x, y = queue.popleft()
+
         for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)):
             nx, ny = x + dx, y + dy
             if 0 <= nx < rows and 0 <= ny < cols and rooms[nx][ny] == 2**31 - 1:

@@ -22,12 +22,16 @@ Input:  nums = [1,2,3,4], k = 3         -> Output: false  (sum 10 not divisible 
 
 ## Intuition: Building Subsets Sequentially Under a Target Cap
 
-Assigning each of the $n$ elements independently to one of $k$ labeled buckets yields $k^n$ configurations (up to $16^{16}$), most of which are redundant relabelings of the same partition or exceed the per-subset budget before finishing.
+Walk through `nums = [4, 3, 2, 3, 5, 2, 1]` with `k = 4`. The elements sum to `20`, so every subset must sum to `target = 20 / 4 = 5`. Building the first subset from index `0`, the solver picks `4` (`currentSum = 4`), skips `3, 2, 3, 5, 2` because each pushes `currentSum` past `5`, and picks `1` (`i = 6`) to hit `5`. Once `{4, 1}` is complete, indices `0` and `6` stay marked `used`, `start` and `currentSum` reset to `0`, and `remainingSubsets` drops from `4` to `3`, allowing the solver to assemble `{3, 2}`, `{5}`, and `{3, 2}` from the remaining unused elements.
 
-Three invariants turn this exponential search into a tightly pruned subset-building procedure:
+By contrast, for an array of $n$ elements, assigning each element independently to one of $k$ labeled buckets yields $k^n$ configurations (up to $16^{16}$), most of which are redundant relabelings of the same partition or exceed the per-subset budget before finishing.
+
+Three invariants turn this exponential search into a tightly pruned subset-building procedure, where `total` is the sum of `nums`, `target = total / k` is the required sum per subset, `start` is the scan cursor within the active subset, `currentSum` is the active subset's running sum, and `remainingSubsets` counts subsets left to complete:
 1. **Divisibility precondition:** Every valid partition must give each of the $k$ subsets the exact integer sum `target = total / k`. If `total % k != 0`, no partition exists and the algorithm returns `false` in $O(1)$ time.
 2. **Capacity pruning:** Because all elements are positive, any placement with `currentSum + nums[i] > target` can never be rebalanced later and is pruned immediately.
 3. **Two-tier indexing discipline:** Within the *current* subset, recursing with `i + 1` constructs that subset in strictly increasing index order (preventing intra-subset permutations). Once `currentSum == target`, transitioning via `backtrack(0, 0, remainingSubsets - 1)` resets `start` to `0` so the next subset may pick any remaining unused element.
+
+In the algorithm, these three rules map directly to the upfront divisibility guard, the loop filter `!used[i] && currentSum + nums[i] <= target`, and the handoff call `backtrack(0, 0, remainingSubsets - 1)`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -113,6 +117,7 @@ public class PartitionToKEqualSumSubsets {
      */
     public boolean canPartitionKSubsets(int[] nums, int k) {
         int total = 0;
+
         for (int x : nums) total += x;
         if (total % k != 0) return false;            // equal sums need an integer target
 
@@ -134,6 +139,7 @@ public class PartitionToKEqualSumSubsets {
                 used[i] = false;                     // undo
             }
         }
+
         return false;
     }
 }
@@ -155,6 +161,7 @@ class PartitionToKEqualSumSubsets {
                 used[i] = false;                     // undo
             }
         }
+
         return false;
     }
 
@@ -166,6 +173,7 @@ public:
      */
     bool canPartitionKSubsets(std::vector<int>& nums, int k) {
         int total = 0;
+
         for (int x : nums) total += x;
         if (total % k != 0) return false;            // equal sums need an integer target
 
@@ -202,6 +210,7 @@ def can_partition_k_subsets(nums: list[int], k: int) -> bool:
                 if backtrack(i + 1, cur + nums[i], remaining):
                     return True
                 used[i] = False                        # undo
+
         return False
 
     return backtrack(0, 0, k)
@@ -227,6 +236,7 @@ impl Solution {
             if cur == target {
                 return backtrack(0, 0, remaining - 1, target, nums, used);   // complete
             }
+
             for i in start..nums.len() {
                 if !used[i] && cur + nums[i] <= target {
                     used[i] = true;
@@ -236,6 +246,7 @@ impl Solution {
                     used[i] = false;                   // undo
                 }
             }
+
             false
         }
 
@@ -264,17 +275,23 @@ The handoff between completed subsets is clearly visible in this trace: each tim
 
 ## Complexity
 
+Let $n$ denote the length of `nums` and $k$ denote the number of target equal-sum subsets.
+
 **Time.** The worst-case time complexity is exponential, though the `<= target` bound and descending-order sorting substantially reduce the explored search tree in practice:
 
 $$
 T(n) = O(k \cdot 2^n) \text{ worst}
 $$
 
+Physically, building each of the $k$ subsets can make include/exclude choices over up to $n$ elements, while capacity pruning (`currentSum + nums[i] <= target`) and `used[i]` discard infeasible branches early.
+
 **Space.** The `used` array and recursion stack require linear auxiliary space:
 
 $$
 S(n) = O(n)
 $$
+
+Memory is bounded by the length-$n$ boolean `used` array and at most $n$ active recursion frames (one per chosen element).
 
 ## Variants and Follow-Ups
 

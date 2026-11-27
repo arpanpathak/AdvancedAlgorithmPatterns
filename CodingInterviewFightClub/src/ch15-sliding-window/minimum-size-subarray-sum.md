@@ -22,13 +22,15 @@ Input:  target = 11, nums = [1,1,1,1,1,1]  -> Output: 0
 
 ## Intuition: Expanding Until Valid, Then Contracting to Minimal Length
 
+Trace `target = 7` on `nums = [2, 3, 1, 2, 4, 3]`. Expanding rightward from index `0` accumulates `2`, `5`, `6`, and reaches sum `8 >= 7` at `[2, 3, 1, 2]` (length `4`). Shedding the leftmost `2` drops the sum to `6 < 7`, so expansion resumes. Adding `4` yields `[3, 1, 2, 4]` with sum `10`, which can shed `3` (leaving sum `7`, length `3`) and then `1` (dropping to `6`). Finally, adding `3` yields `[2, 4, 3]` (sum `9`), which sheds `2` to expose `[4, 3]` (sum `7`, length `2`), the shortest valid subarray.
+
 ### Why the Baseline Fails
 
-An exhaustive nested scan restarts the running sum from every index `left`, spending $O(n^2)$ time. Even the prefix-sum binary search approach performs $O(\log n)$ search work for every starting index, requiring $O(n \log n)$ time and $O(n)$ auxiliary space despite the fact that the optimal right endpoint moves monotonically rightward as `left` increases.
+Let $n = |\text{nums}|$ denote the array length. An exhaustive nested scan restarts the running sum from every index `left`, spending $O(n^2)$ time. Even the prefix-sum binary search approach performs $O(\log n)$ search work for every starting index, requiring $O(n \log n)$ time and $O(n)$ auxiliary space despite the fact that the optimal right endpoint moves monotonically rightward as `left` increases.
 
 ### The Structural Invariant
 
-Because all array values are strictly positive, the subarray sum is monotonically increasing with expansion and monotonically decreasing with contraction. Once a window achieves `windowSum >= target`, extending `right` further cannot produce a shorter valid window starting at the same `left`, whereas contracting from the left may yield shorter valid subarrays ending at `right`. This monotonicity directly satisfies the variable-size template in [15.0](pattern-primer.md):
+Because all array values are strictly positive (`nums[i] > 0`), the subarray sum is monotonically increasing with expansion and monotonically decreasing with contraction. Once a window `[left, right]` achieves `windowSum >= target`, extending `right` further cannot produce a shorter valid window starting at the same `left`, whereas contracting from the left may yield shorter valid subarrays ending at `right`. Physically, this monotonicity means `left` never needs to retreat once it passes an index, so the inner `while` loop drains excess sum from the left boundary until `windowSum` drops strictly below `target`. This directly satisfies the variable-size template in [15.0](pattern-primer.md):
 
 ```
 for right in nums.indices:
@@ -114,6 +116,7 @@ public class MinimumSizeSubarraySum {
                 sum -= nums[start++];                  // shrink
             }
         }
+
         return minLen == Integer.MAX_VALUE ? 0 : minLen;
     }
 }
@@ -140,6 +143,7 @@ public:
                 sum -= nums[start++];                  // shrink
             }
         }
+
         return minLen == INT_MAX ? 0 : minLen;
     }
 };
@@ -163,6 +167,7 @@ def min_sub_array_len(target: int, nums: list[int]) -> int:
             min_len = min(min_len, i - start + 1)
             total -= nums[start]                # shrink
             start += 1
+
     return min_len if min_len != float("inf") else 0
 ```
 
@@ -213,17 +218,23 @@ At `i = 4`, the window `[3, 1, 2, 4]` (sum 10) contracts twice, recording length
 
 ## Complexity
 
+Let $n = |\text{nums}|$ denote the number of elements in the array.
+
 **Time.** Each element enters and leaves the window at most once:
 
 $$
 T(n) = O(n)
 $$
 
+Across the entire run, `i` advances $n$ times and `windowStart` advances at most $n$ times, bounding total additions and subtractions by $2n$.
+
 **Space.** Constant scalar state:
 
 $$
 S(n) = O(1)
 $$
+
+Only `windowStart`, `windowSum`, and `minLength` are stored in memory.
 
 ## Variants and Follow-Ups
 

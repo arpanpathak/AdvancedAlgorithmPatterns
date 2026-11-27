@@ -24,6 +24,8 @@ Explanation: take items 2 and 3: weight 20+30=50, value 100+120=220.
 
 ## Intuition: the binary take-or-skip decision
 
+Consider the example `items = [(w=10, v=60), (w=20, v=100), (w=30, v=120)]` with `capacity = 50`. When deciding what to do with item 3 (`w = 30, v = 120`), there are two mutually exclusive choices: skip item 3 and keep the best total value already achievable from items 1 and 2 within capacity `50` (`60 + 100 = 160`), or take item 3 to earn `120` and add the best value achievable from items 1 and 2 in the remaining `50 - 30 = 20` units of capacity (`100`), reaching `120 + 100 = 220`. Because every item poses this exact take-or-skip fork, tracking the best value for each prefix of items and each capacity budget captures every possible combination without enumerating subsets.
+
 ### Why Exhaustive Search and Greedy Selection Fail
 
 Exhaustive enumeration inspects every subset of the $n$ items, requiring $\Theta(2^n)$ evaluations. At $n = 100$, the search space exceeds $10^{30}$ subsets and is computationally infeasible.
@@ -34,11 +36,13 @@ A natural alternative is a greedy heuristic that sorts items by value-to-weight 
 
 When items are processed sequentially, decisions made on the first $i$ items affect the remaining items $i + 1, \dots, n$ exclusively through the remaining capacity $c$. Two distinct subsets of the first $i$ items that consume the same weight are indistinguishable to future items, so only the maximum achievable value needs to be retained for each `(i, c)` pair.
 
-Define $dp[i][c]$ as the maximum value achievable using the **first `i` items** with **capacity `c`**. At item `i`, there are exactly two mutually exclusive choices: skip item `i` or take item `i`:
+Let $n$ be the total number of items, $W$ be the total knapsack capacity, and $(w_i, v_i)$ be the weight and value of the $i$-th item ($1 \le i \le n$). For any item prefix count $i$ ($0 \le i \le n$) and capacity budget $c$ ($0 \le c \le W$), define $dp[i][c]$ as the maximum value achievable using the **first `i` items** with **capacity at most `c`**. At item `i`, there are two mutually exclusive choices: skip item `i` or take item `i`:
 
 $$
 dp[i][c] = \max\!\big(\underbrace{dp[i-1][c]}_{\text{skip } i}, \underbrace{dp[i-1][c - w_i] + v_i}_{\text{take } i \text{ (if } w_i \le c\text{)}}\big)
 $$
+
+When computing cell `(i, c)` of the table, the algorithm reads two finalized entries from row `i - 1` (the cell directly above at column `c` for skipping, and the cell shifted left by $w_i$ at column `c - w_i` for taking) and writes the larger value into `dp[i][c]`.
 
 - **Base cases:** $dp[0][c] = 0$ for all $0 \le c \le W$ (zero items yield zero value) and $dp[i][0] = 0$ for all $0 \le i \le n$ (zero capacity holds no positive-weight item).
 - **Skip:** retain the optimal value achievable with the first `i - 1` items and unchanged capacity `c`.
@@ -139,11 +143,13 @@ public class ZeroOneKnapsack {
      */
     public int knapsack(int[] weights, int[] values, int capacity) {
         int[] dp = new int[capacity + 1];
+
         for (int i = 0; i < weights.length; i++) {
             for (int c = capacity; c >= weights[i]; c--) {   // descending = 0/1 semantics
                 dp[c] = Math.max(dp[c], dp[c - weights[i]] + values[i]);
             }
         }
+
         return dp[capacity];
     }
 }
@@ -163,11 +169,13 @@ public:
      */
     int knapsack(const std::vector<int>& weights, const std::vector<int>& values, int capacity) {
         std::vector<int> dp(capacity + 1, 0);
+
         for (int i = 0; i < (int)weights.size(); i++) {
             for (int c = capacity; c >= weights[i]; c--) {   // descending = 0/1 semantics
                 dp[c] = std::max(dp[c], dp[c - weights[i]] + values[i]);
             }
         }
+
         return dp[capacity];
     }
 };
@@ -182,9 +190,11 @@ def knapsack(weights: list[int], values: list[int], capacity: int) -> int:
     @return:         the maximum total value achievable with total weight <= capacity
     """
     dp = [0] * (capacity + 1)
+
     for w, v in zip(weights, values):
         for c in range(capacity, w - 1, -1):     # descending = 0/1 semantics
             dp[c] = max(dp[c], dp[c - w] + v)
+
     return dp[capacity]
 ```
 
@@ -200,6 +210,7 @@ impl Solution {
 
         for (&w, &v) in weights.iter().zip(&values) {
             let w = w as usize;
+
             for c in (w..=cap).rev() { // descending = 0/1 semantics
                 dp[c] = dp[c].max(dp[c - w] + v);
             }
@@ -236,11 +247,13 @@ Descending iteration preserves `dp[20] = 100` (from the item-2 pass) when item 3
 
 ## Complexity
 
-**Time.** One pass over the capacity axis per item:
+**Time.** Let $n$ be the number of items, $W$ be the integer knapsack capacity, and $T(n, W)$ be the worst-case running time. The algorithm performs one pass over the capacity axis per item:
 
 $$
 T(n, W) = O(nW)
 $$
+
+Each of the $n$ items updates at most $W + 1$ capacity entries in constant time per cell.
 
 **Space.** 2-D table: $\Theta(nW)$. 1-D rolling array: $O(W)$.
 

@@ -25,7 +25,9 @@ Output: 6   (0 -> 1 -> 2: capital 0 -> 1 -> 3 -> 6)
 
 ## Intuition: affordability as a monotone gate, profit as a dynamic ranking
 
-Sorting projects by descending profit alone fails because a high-profit project may require initial capital greater than `w`; cheaper projects must be completed first to unlock it. Conversely, scanning all $n$ projects on each of the $k$ rounds to locate the highest-profit affordable project requires $O(k \cdot n)$ time, which reaches $10^{10}$ operations when $k, n = 10^5$.
+Consider `k = 2`, starting capital `w = 0`, `profits = [1, 2, 3]`, and `capital = [0, 1, 1]`. At capital `0`, only project `0` (requires `0`, yields `1`) is unlocked; completing it raises capital from `0` to `1`. That single step opens the gate for both project `1` (requires `1`, yields `2`) and project `2` (requires `1`, yields `3`). Between those two unlocked projects, taking profit `3` raises final capital to `4`. Notice two physical facts: capital only grows (never shrinks), so an unlocked project never locks again, and among all currently unlocked projects, picking the largest profit is always strictly best.
+
+More formally, let $n$ be the number of available projects, $k$ be the maximum number of projects to complete, and $w$ be the initial capital. Sorting projects by descending profit alone fails because a high-profit project may require initial capital greater than `w`; cheaper projects must be completed first to unlock it. Conversely, scanning all $n$ projects on each of the $k$ rounds to locate the highest-profit affordable project requires $O(k \cdot n)$ time, which reaches $10^{10}$ operations when $k, n = 10^5$.
 
 Because every project yields non-negative profit (`profits[i] >= 0`), `currentCapital` is monotonically non-decreasing across rounds. Once a project becomes affordable (`capital[i] <= currentCapital`), it remains affordable forever. This monotonicity splits the problem into two decoupled structures:
 
@@ -35,7 +37,7 @@ Because every project yields non-negative profit (`profits[i] >= 0`), `currentCa
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Greedy exchange and monotone-gate invariant:** At every round, selecting the affordable project with maximum profit strictly dominates every other feasible choice: it maximizes `currentCapital` for all subsequent rounds, which in turn maximizes the superset of projects unlocked by the capital gate. Because the pointer `i` advances monotonically from `0` to `n`, each project is pushed into the max-heap at most once, bounding total work to $O((n + k) \log n)$.
+**Greedy exchange and monotone-gate invariant:** At every round, selecting the affordable project with maximum profit strictly dominates every other feasible choice: it maximizes `currentCapital` for all subsequent rounds, which in turn maximizes the superset of projects unlocked by the capital gate. Physically, pointer `i` advances monotonically from `0` to `n` pushing each project's profit into `maxHeap` at most once, while each of the $k$ rounds performs one `maxHeap.poll()`, bounding total work to $O((n + k) \log n)$.
 
 </div>
 
@@ -111,6 +113,7 @@ public class IPO {
     public int findMaximizedCapital(int k, int w, int[] profits, int[] capital) {
         int n = profits.length;
         int[][] projects = new int[n][2];               // {capital, profit}
+
         for (int i = 0; i < n; i++) { projects[i][0] = capital[i]; projects[i][1] = profits[i]; }
         Arrays.sort(projects, Comparator.comparingInt(p -> p[0]));   // gate: by capital
 
@@ -124,6 +127,7 @@ public class IPO {
             if (maxHeap.isEmpty()) break;               // nothing affordable: stop
             current += maxHeap.poll();                  // most profitable affordable
         }
+
         return current;
     }
 }
@@ -147,6 +151,7 @@ public:
     int findMaximizedCapital(int k, int w, std::vector<int>& profits, std::vector<int>& capital) {
         int n = profits.size();
         std::vector<std::pair<int,int>> projects;       // {capital, profit}
+
         for (int i = 0; i < n; i++) projects.push_back({capital[i], profits[i]});
         std::sort(projects.begin(), projects.end());    // gate: by capital
 
@@ -161,6 +166,7 @@ public:
             current += maxHeap.top();
             maxHeap.pop();
         }
+
         return current;
     }
 };
@@ -182,6 +188,7 @@ def find_maximized_capital(k: int, w: int, profits: list[int], capital: list[int
 
     current = w
     i = 0
+
     for _ in range(k):
         while i < len(projects) and projects[i][0] <= current:
             heapq.heappush(max_heap, -projects[i][1])   # newly affordable -> heap
@@ -189,6 +196,7 @@ def find_maximized_capital(k: int, w: int, profits: list[int], capital: list[int
         if not max_heap:
             break                                   # nothing affordable: stop
         current += -heapq.heappop(max_heap)         # most profitable affordable
+
     return current
 ```
 
@@ -217,6 +225,7 @@ impl Solution {
             let Some(profit) = max_heap.pop() else { break; };
             current += profit;
         }
+
         current
     }
 }
@@ -246,17 +255,23 @@ In round 2, both remaining projects cross the affordability threshold when capit
 
 ## Complexity
 
+Let $n$ be the number of projects and $k$ be the maximum number of projects that can be completed.
+
 **Time.** Sorting $n$ projects requires $O(n \log n)$ time; each project is pushed at most once and at most $k$ extractions occur:
 
 $$
 T(n, k) = O(n \log n + k \log n)
 $$
 
+In the algorithm, the $O(n \log n)$ term covers the initial sort by required capital plus at most $n$ heap insertions as pointer `i` sweeps forward, while the $O(k \log n)$ term covers up to $k$ calls to `maxHeap.poll()`.
+
 **Space.** The sorted project array and the profit max-heap each require linear space:
 
 $$
 S(n) = O(n)
 $$
+
+Both `projects` and `maxHeap` store at most one entry per input project, bounding auxiliary memory by $O(n)$.
 
 ## Variants and follow-ups
 

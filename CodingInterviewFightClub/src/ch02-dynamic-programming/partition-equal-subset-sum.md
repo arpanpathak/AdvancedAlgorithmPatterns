@@ -23,9 +23,11 @@ Input:  nums = [1, 2, 5]       -> false  (even total 8, but no subset sums to 4)
 
 ## Intuition: Reduce to Subset-Sum
 
+Consider `nums = [1, 5, 11, 5]`. All four numbers add up to `22`, so splitting them into two equal-sum groups means each group must sum to `11`. Once any subset sums to `11` (for example `{11}`), the remaining elements `{1, 5, 5}` automatically sum to `22 - 11 = 11`. Instead of balancing two separate piles, the algorithm maintains a single checklist of reachable sums from `0` to `11`, beginning with only `{0}` reachable (the empty subset). Adding `1` unlocks `{1}`; adding `5` shifts `{0, 1}` by `5` to unlock `{5, 6}`; adding `11` shifts `0` by `11` to mark `11` reachable, confirming that an equal partition exists.
+
 ### Why Exhaustive Search and Greedy Balancing Fail
 
-Evaluating all $2^n$ subsets requires exponential time and is intractable at the constraint limit $n = 200$ ($2^{200} > 10^{60}$).
+Let $n = |\text{nums}|$ denote the number of input elements. Evaluating all $2^n$ subsets requires exponential time and is intractable at the constraint limit $n = 200$ ($2^{200} > 10^{60}$).
 
 A greedy balancing strategy that sorts `nums` in descending order and assigns each number to whichever partition currently has the smaller sum also fails. Consider `nums = [3, 3, 3, 4, 5]`, whose total sum is $18$ (target $9$). Sorted descending as `[5, 4, 3, 3, 3]`, greedy assignment places `5` in $A$ ($A = 5$), `4` in $B$ ($B = 4$), `3` in $B$ ($B = 7$), `3` in $A$ ($A = 8$), and `3` in $B$ ($B = 10$), producing the imbalanced split $(8, 10)$. The valid equal partition is $\{5, 4\}$ and $\{3, 3, 3\}$, both summing to $9$. Because local balance decisions cannot be undone when smaller elements arrive, global state tracking is required.
 
@@ -33,22 +35,22 @@ A greedy balancing strategy that sorts `nums` in descending order and assigns ea
 
 Two structural observations reduce equal partitioning directly to 0/1 knapsack reachability:
 
-1. **The target sum is fixed.** If the total sum $S = \sum_{i=0}^{n-1} \text{nums}[i]$ is odd, no integer split into two equal halves exists and the answer is immediately `false`. Otherwise, both subsets must sum to $T = S / 2$.
+1. **The target sum is fixed.** If the total sum $S = \sum_{i=0}^{n-1} \text{nums}[i]$ is odd, no integer split into two equal halves exists and the answer is immediately `false`. Otherwise, both subsets must sum to the half-sum target $T = S / 2$.
 2. **A single subset determines both halves.** It suffices to decide whether *any* subset of `nums` sums to $T$; the complementary elements automatically sum to $S - T = T$.
 
-This is the **subset-sum** problem, equivalent to 0/1 knapsack where every item's value equals its weight and the objective is boolean reachability. In the 2-D formulation, let $dp[i][s]$ indicate whether some subset of the first $i$ elements sums to $s$:
+This is the **subset-sum** problem, equivalent to 0/1 knapsack where every item's value equals its weight and the objective is boolean reachability. In the 2-D formulation, let $i \in \{1, \dots, n\}$ be the count of prefix elements considered, let $x_i = \text{nums}[i - 1]$ be the $i$-th element, let $s \in \{0, 1, \dots, T\}$ be a candidate subset sum, and let $dp[i][s]$ indicate whether some subset of the first $i$ elements sums to $s$ (treating $dp[i - 1][s - x_i]$ as `false` whenever $s < x_i$):
 
 $$
 dp[i][s] = dp[i - 1][s] \;\lor\; dp[i - 1][s - x_i]
 $$
 
-Because row $i$ depends solely on row $i - 1$, compressing to a 1-D boolean array `dp[0..target]` and iterating $s$ in **descending** order from `target` down to $x$ preserves 0/1 semantics (following the discipline developed in [2.4](zero-one-knapsack.md)):
+In the 2-D table, cell `(i, s)` becomes `true` if sum `s` was already reachable from the first `i - 1` elements (skipping $x_i$) or if sum `s - x_i` was reachable before $x_i$ arrived (including $x_i$). Because row $i$ depends solely on row $i - 1$, compressing to a 1-D boolean array `dp[0..target]` (where `target` $= T$ and $x$ denotes the current element from `nums`) and iterating $s$ in **descending** order from `target` down to $x$ preserves 0/1 semantics (following the discipline developed in [2.4](zero-one-knapsack.md)):
 
 $$
 dp[s] = dp[s] \;\lor\; dp[s - x]
 $$
 
-Here $dp[s]$ represents skipping $x$, and $dp[s - x]$ represents including $x$. The base case is `dp[0] = true` (the empty subset sums to 0), and the answer is `dp[target]`.
+For each element $x$, sweeping `s` downward from `target` to `x` updates `dp[s]` in place by combining the skip branch `dp[s]` with the include branch `dp[s - x]`, reading `dp[s - x]` from the previous item's pass before it can be overwritten so $x$ is used at most once. The base case is `dp[0] = true` (the empty subset sums to 0), and the answer is `dp[target]`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -140,6 +142,7 @@ public class PartitionEqualSubsetSum {
      */
     public boolean canPartition(int[] nums) {
         int sum = 0;
+
         for (int x : nums) sum += x;
         if (sum % 2 != 0) return false;
 
@@ -152,6 +155,7 @@ public class PartitionEqualSubsetSum {
                 dp[s] = dp[s] || dp[s - num];
             }
         }
+
         return dp[target];
     }
 }
@@ -168,6 +172,7 @@ public:
      */
     bool canPartition(const std::vector<int>& nums) {
         int sum = 0;
+
         for (int x : nums) sum += x;
         if (sum % 2 != 0) return false;
 
@@ -180,6 +185,7 @@ public:
                 dp[s] = dp[s] || dp[s - num];
             }
         }
+
         return dp[target];
     }
 };
@@ -202,6 +208,7 @@ def can_partition(nums: list[int]) -> bool:
     for num in nums:
         for s in range(target, num - 1, -1):     # descending: 0/1 semantics
             dp[s] = dp[s] or dp[s - num]
+
     return dp[target]
 ```
 
@@ -220,6 +227,7 @@ impl Solution {
 
         for num in nums {
             let num = num as usize;
+
             for s in (num..=target).rev() {              // descending: 0/1 semantics
                 dp[s] = dp[s] || dp[s - num];
             }
@@ -237,9 +245,9 @@ impl Solution {
 dp (booleans over sums 0..11):
 initial:        T F F F F F F F F F F F
 after 1:        T T F F F F F F F F F F      (1 reachable)
-after 5:        T T F F F F T T F F F F      (5 and 6 reachable)
-after 11:       T T F F F F T T F F F T      (11 reachable)
-after 5 (2nd):  T T F F F T T T T T T T      (5, 6, 7, 8, 10, 11 reachable)
+after 5:        T T F F F T T F F F F F      (5 and 6 reachable)
+after 11:       T T F F F T T F F F F T      (11 reachable)
+after 5 (2nd):  T T F F F T T F F F T T      (10 newly reachable via 5 + 5)
 Answer: dp[11] = true  (subset {11}, or {1, 5, 5})
 ```
 
@@ -260,15 +268,15 @@ In ascending order, item `1` reaches sum 3 by reusing itself three times, violat
 
 ## Complexity
 
-**Time.** One pass over the sum axis per item:
+**Time.** Let $n = |\text{nums}|$ be the array length and $S = \sum_{i=0}^{n-1} \text{nums}[i]$ be the total sum of all elements. One pass over the sum axis per item gives:
 
 $$
 T(n, S) = O\!\left(n \cdot \frac{S}{2}\right) = O(nS)
 $$
 
-With $n = 200$ and $S = 20{,}000$, this executes at most $2 \times 10^6$ operations.
+The outer loop processes each of the $n$ elements once, and the inner loop updates at most $S / 2$ boolean entries in constant time per entry. With $n = 200$ and $S = 20{,}000$, this executes at most $2 \times 10^6$ operations.
 
-**Space.** $O(S / 2)$ for the one-dimensional boolean array (or $O(nS / 2)$ for the top-down memoized table).
+**Space.** $O(S / 2)$ for the one-dimensional boolean array `dp[0..target]` (or $O(nS / 2)$ for the top-down memoized table).
 
 ## Variants and Follow-Ups
 

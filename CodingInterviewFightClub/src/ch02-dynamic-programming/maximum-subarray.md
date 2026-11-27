@@ -22,18 +22,22 @@ Input:  nums = [1]                       -> Output: 1
 
 ## Intuition: Optimal Substructure on Subarray Endings
 
-**Why exhaustive and local greedy baselines fail.** Enumerating all contiguous windows $[l, r]$ with $0 \le l \le r < n$ inspects $n(n + 1) / 2 = \Theta(n^2)$ subarrays; for $n = 10^5$, this requires roughly $5 \times 10^9$ additions and exceeds standard time limits. A local greedy heuristic that terminates the current subarray whenever a negative element appears also fails: on `nums = [4, -1, 2, 1]`, splitting at `-1` yields `[4]` (sum `4`) and `[2, 1]` (sum `3`), missing the full subarray `[4, -1, 2, 1]` with sum `6`. A negative element is worth absorbing whenever the accumulated prefix sum remains positive.
+**Concrete scan on the running example.** Walk left to right across `nums = [-2, 1, -3, 4, -1, 2, 1, -5, 4]` while tracking the best sum ending at the current element. Starting at `-2`, when the scan reaches `1`, carrying the negative prefix `-2` produces `-1`, which is worse than restarting fresh at `1`. After restarting at `4`, the next element `-1` drops the running sum to `3`, yet keeping that positive prefix pays off when `2` and `1` arrive to form `[4, -1, 2, 1]` with sum `6`. A negative element is therefore worth absorbing whenever the accumulated prefix sum remains positive, whereas any negative accumulated prefix is strictly harmful and should be discarded.
 
-**Optimal substructure and carry-or-restart recurrence.** Kadane's algorithm formulates the problem around a local state: let $\text{bestEnding}[i]$ denote the maximum sum of any non-empty contiguous subarray that terminates *exactly* at index $i$. Every such subarray either consists solely of `nums[i]` or extends the optimal subarray ending at index $i - 1$:
+**Why exhaustive and local greedy baselines fail.** Let $n$ denote the length of `nums`. Enumerating all contiguous windows $[l, r]$ with inclusive start index $l$ and end index $r$ ($0 \le l \le r < n$) inspects $n(n + 1) / 2 = \Theta(n^2)$ subarrays; for $n = 10^5$, this requires roughly $5 \times 10^9$ additions and exceeds standard time limits. A local greedy heuristic that terminates the current subarray whenever a negative element appears also fails: on `nums = [4, -1, 2, 1]`, splitting at `-1` yields `[4]` (sum `4`) and `[2, 1]` (sum `3`), missing the full subarray `[4, -1, 2, 1]` with sum `6`.
+
+**Optimal substructure and carry-or-restart recurrence.** Kadane's algorithm formulates the problem around a local state: for each index $i$ with $0 \le i < n$, let `nums[i]` denote the element at index $i$ and let $\text{bestEnding}[i]$ denote the maximum sum of any non-empty contiguous subarray that terminates *exactly* at index $i$. For $i \ge 1$, every such subarray either consists solely of `nums[i]` or extends the optimal subarray ending at index $i - 1$:
 
 $$
-\text{bestEnding}[i] = \max(nums[i],\; \text{bestEnding}[i-1] + nums[i])
+\text{bestEnding}[i] = \max(\text{nums}[i],\; \text{bestEnding}[i-1] + \text{nums}[i])
 $$
+
+At each step $i$, this recurrence reuses the single preceding state $\text{bestEnding}[i - 1]$ to decide whether to extend the active subarray by adding `nums[i]` or to discard the prior prefix and start a new subarray at index $i$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Addition preserves inequality ordering ($a \le b \implies a + x \le b + x$), so a suboptimal subarray ending at $i - 1$ can never overtake the optimal one after appending <code>nums[i]</code>. Furthermore, carrying the preceding prefix improves upon restarting at <code>nums[i]</code> if and only if $\text{bestEnding}[i - 1] > 0$; discarding any negative prefix is therefore provably optimal.
+For any two candidate prefix sums $a \le b$ ending at $i - 1$ and any next element $x = \text{nums}[i]$, addition preserves inequality ordering ($a \le b \implies a + x \le b + x$), so a suboptimal subarray ending at $i - 1$ can never overtake the optimal one after appending <code>nums[i]</code>. Furthermore, carrying the preceding prefix improves upon restarting at <code>nums[i]</code> if and only if $\text{bestEnding}[i - 1] > 0$; discarding any negative prefix is therefore provably optimal.
 
 </div>
 
@@ -110,6 +114,7 @@ public class MaximumSubarray {
             bestEnding = Math.max(nums[i], bestEnding + nums[i]);   // carry or restart
             best = Math.max(best, bestEnding);
         }
+
         return best;
     }
 }
@@ -132,6 +137,7 @@ public:
             bestEnding = std::max(nums[i], bestEnding + nums[i]);   // carry or restart
             best = std::max(best, bestEnding);
         }
+
         return best;
     }
 };
@@ -148,6 +154,7 @@ def max_sub_array(nums: list[int]) -> int:
     for num in nums[1:]:
         best_ending = max(num, best_ending + num)   # carry or restart
         best = max(best, best_ending)
+
     return best
 ```
 
@@ -163,6 +170,7 @@ impl Solution {
             best_ending = num.max(best_ending + num);   // carry or restart
             best = best.max(best_ending);
         }
+
         best
     }
 }
@@ -211,17 +219,23 @@ At $i = 2$, the carried sum drops to `-2`. At $i = 3$, the restart branch `nums[
 
 ## Complexity
 
+Let $n$ denote the length of `nums`.
+
 **Time.** The algorithm performs a single linear pass over the array:
 
 $$
 T(n) = O(n)
 $$
 
+The loop advances index $i$ once from $1$ to $n - 1$, performing two constant-time `max` updates per element.
+
 **Space.** Only two scalar state variables are maintained:
 
 $$
 S(n) = O(1)
 $$
+
+Rolling-state compression overwrites `dp[0]` and `dp[1]` in place rather than storing an $n$-element dynamic programming table.
 
 ## Variants and Follow-Ups
 

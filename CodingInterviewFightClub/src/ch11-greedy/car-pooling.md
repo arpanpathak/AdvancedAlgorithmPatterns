@@ -22,9 +22,17 @@ Input:  trips = [[2,1,5],[3,3,7]], capacity = 5   -> Output: true
 
 ## Intuition: a difference array over locations whose prefix sum is occupancy
 
-A direct simulation that increments an occupancy counter for every mile in $[\text{from}, \text{to})$ per trip takes $O(t \cdot L)$ time, performing redundant work across the interior of long intervals. Because passenger count changes *only* at pickup and drop-off coordinates, each trip can be compressed into two point deltas.
+Picture the vehicle in the example `trips = [[2, 1, 5], [3, 3, 7]]` driving east from mile `0` with `capacity = 4` empty seats. Two passengers board at mile `1` (raising occupancy to `2`) and stay seated until mile `5`, while three more board at mile `3` (pushing occupancy to `5`, which exceeds `capacity = 4`) before alighting at mile `7`. Across interior miles such as mile `2`, occupancy stays flat; the passenger count changes *only* at pickup and drop-off coordinates.
 
-Representing the route as a difference array `locations` of length $L = 1001$, each trip `[passengers, from, to]` adds `+passengers` at `locations[from]` and `-passengers` at `locations[to]`. By linearity of prefix sums, the cumulative sum $\sum_{x=0}^{k} \text{locations}[x]$ equals the exact number of passengers on board along the segment $[k, k + 1)$.
+A direct simulation that increments an occupancy counter for every mile in $[\text{from}, \text{to})$ across each of the $t$ trips over a route of $L = 1001$ mile markers takes $O(t \cdot L)$ time, performing redundant work across the interior of long intervals. Compressing each trip into two boundary deltas eliminates that inner loop.
+
+Let `locations` be a difference array of length $L = 1001$ indexed by mile coordinate $x$, where each trip `[passengers, from, to]` adds `+passengers` at `locations[from]` and `-passengers` at `locations[to]`. By linearity of prefix sums, the cumulative sum up to any mile $k$,
+
+$$
+\sum_{x=0}^{k} \text{locations}[x]
+$$
+
+equals the exact number of passengers on board along the segment $[k, k + 1)$. In the algorithm, a single left-to-right loop adds each delta `locations[k]` into the running occupancy (or equivalently subtracts it from remaining `capacity`), reconstructing the occupancy at every mile and returning `false` the instant remaining `capacity` drops below `0`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -115,10 +123,12 @@ public class CarPooling {
         }
 
         int onBoard = 0;
+
         for (int p : diff) {
             onBoard += p;
             if (onBoard > capacity) return false;
         }
+
         return true;
     }
 }
@@ -143,10 +153,12 @@ public:
         }
 
         int onBoard = 0;
+
         for (int p : diff) {
             onBoard += p;
             if (onBoard > capacity) return false;
         }
+
         return true;
     }
 };
@@ -166,10 +178,12 @@ def car_pooling(trips: list[list[int]], capacity: int) -> bool:
         diff[to] -= passengers
 
     on_board = 0
+
     for p in diff:
         on_board += p
         if on_board > capacity:
             return False
+
     return True
 ```
 
@@ -187,12 +201,14 @@ impl Solution {
         }
 
         let mut on_board = 0;
+
         for delta in diff {
             on_board += delta;
             if on_board > capacity {
                 return false;
             }
         }
+
         true
     }
 }

@@ -25,18 +25,20 @@ Output: ["JFK","ATL","JFK","SFO","ATL","SFO"]
 
 ## Intuition: Lexicographically Smallest Eulerian Path via Hierholzer's Algorithm
 
+Trace the 3-ticket trap `[["JFK", "KUL"], ["JFK", "NRT"], ["NRT", "JFK"]]`. Starting at `"JFK"`, the alphabetically smaller ticket flies to `"KUL"`, which has zero outgoing flights. Instead of undoing that choice, recognize that `"KUL"` must be the final stop of the entire itinerary because no flight ever leaves it. Pin `"KUL"` at the back of the answer (`["KUL"]`), return to `"JFK"`, fly the remaining loop `"JFK" -> "NRT" -> "JFK"`, and prepend each finished airport to the front as it runs out of flights: `"JFK"` -> `"NRT"` -> `"JFK"`, yielding `["JFK", "NRT", "JFK", "KUL"]`.
+
 ### Why the Baseline Fails
 
 A greedy pre-order traversal that always takes the lexicographically smallest outgoing ticket fails on dead-end traps. Consider tickets `[["JFK","KUL"], ["JFK","NRT"], ["NRT","JFK"]]`: choosing `"KUL"` before `"NRT"` strands the traversal at `"KUL"` (out-degree 0) while leaving the `"JFK" -> "NRT" -> "JFK"` cycle unused. Fixing this with exhaustive backtracking over all ticket orderings degrades to factorial time on graphs with parallel edges and multiple cycles.
 
 ### The Structural Invariant
 
-Modeling each airport as a vertex and each ticket as a directed edge casts the problem as constructing a directed **Eulerian path** (a trail using every edge once). **Hierholzer's algorithm** resolves dead ends in a single depth-first traversal without backtracking by combining two invariants:
+Modeling each airport as a vertex (total $V$ vertices) and each ticket as a directed edge (total $E$ edges) casts the problem as constructing a directed **Eulerian path** (a trail using every edge once). **Hierholzer's algorithm** resolves dead ends in a single depth-first traversal without backtracking by combining two invariants:
 
 1. **Per-vertex min-heap ordering:** Store each airport's outgoing destinations in a min-heap (`PriorityQueue<String>`) and remove each ticket immediately when traversed, ensuring every edge is consumed once in lexicographical order.
 2. **Post-order prepending:** Record an airport at the *front* of `itinerary` (`addFirst`) only after all of its outgoing edges are exhausted.
 
-Because a valid Eulerian path has at most one vertex whose out-degree is less than its in-degree (the true terminal airport), the first vertex to get stuck must be the final destination of the itinerary. Recording it at the tail (via post-order `addFirst`) and unwinding to ancestors that still hold unused tickets splices every side cycle directly ahead of the dead-end suffix.
+Because a valid Eulerian path has at most one vertex whose out-degree is less than its in-degree (the true terminal airport), the first vertex to get stuck must be the final destination of the itinerary. Physically in the recursion, `destinations.poll()` consumes each ticket permanently so no edge is ever retried, and `itinerary.addFirst(airport)` locks the dead-end suffix at the tail while splicing every remaining side cycle directly ahead of it as the call stack unwinds.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -133,6 +135,7 @@ public class ReconstructItinerary {
 
     private void dfs(String airport) {
         PriorityQueue<String> destinations = adj.get(airport);
+
         while (destinations != null && !destinations.isEmpty()) {
             dfs(destinations.poll());          // smallest destination first
         }
@@ -154,6 +157,7 @@ class ReconstructItinerary {
 
     void dfs(const std::string& airport) {
         auto& q = adj[airport];
+
         while (!q.empty()) {
             auto next = q.top(); q.pop();
             dfs(next);                          // smallest destination first
@@ -184,6 +188,7 @@ def find_itinerary(tickets: list[list[str]]) -> list[str]:
     @return:        itinerary starting at "JFK" using every ticket
     """
     adj = {}
+
     for frm, to in tickets:
         heapq.heappush(adj.setdefault(frm, []), to)   # min-heap of destinations
 
@@ -207,6 +212,7 @@ impl Solution {
     /// @return       itinerary starting at "JFK" using every ticket
     pub fn find_itinerary(tickets: Vec<Vec<String>>) -> Vec<String> {
         let mut adj: HashMap<String, BinaryHeap<Reverse<String>>> = HashMap::new();
+
         for t in &tickets {
             adj.entry(t[0].clone()).or_default().push(Reverse(t[1].clone()));
         }

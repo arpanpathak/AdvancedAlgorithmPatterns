@@ -22,13 +22,15 @@ Input:  head = [0,1,2], k = 4       -> Output: [2,0,1]
 
 ## Intuition: Forming a Ring and Cutting at the Rotation Point
 
-A baseline that moves the tail node to the front one step at a time scans $O(n)$ nodes per rotation, requiring $O(n \cdot k)$ time; with $k \le 2 \times 10^9$, this times out immediately. Even after reducing $k \bmod n$, repeated single-step shifts still take $O(n^2)$ time.
+Consider rotating `head = [1, 2, 3, 4, 5]` to the right by $k = 2$ places. Moving the last $2$ nodes `[4, 5]` to the front yields `[4, 5, 1, 2, 3]`: if we close the list into a ring by linking `5 -> 1`, that entire shift reduces to making one cut immediately after node `3` (the $5 - 2 = 3$rd node), turning `4` into `newHead` and `3` into `newTail`. Likewise, on `head = [0, 1, 2]` with $k = 4$, every $3$ right-rotations return to the starting order, so only $4 \bmod 3 = 1$ effective shift is needed, cutting after node `1` to produce `[2, 0, 1]`.
 
-Rotating a list of length $L$ to the right by $k$ positions is structurally equivalent to moving the final $r = k \bmod L$ nodes as an intact block to the front of the list. Because a singly linked list lacks random access, the optimal algorithm performs this block move in two linear passes by temporarily closing the list into a ring and cutting it at the exact split boundary:
+Let $n$ (also denoted $L$ below for list length) be the number of nodes in the list. A baseline that moves the tail node to the front one step at a time scans $O(n)$ nodes per rotation, requiring $O(n \cdot k)$ time; with $k \le 2 \times 10^9$, this times out immediately. Even after reducing $k \bmod n$, repeated single-step shifts still take $O(n^2)$ time.
+
+Let $r = k \bmod L$ denote the effective right shift ($0 \le r \le L - 1$). Rotating a list of length $L$ to the right by $k$ positions moves the final $r$ nodes as an intact block to the front. Because a singly linked list lacks random access, the optimal algorithm performs this block move in two linear passes by closing the list into a ring and cutting it at the exact split boundary:
 
 1. **Measure and locate `tail`:** Walk from `head` to `tail` to compute `length` ($L$) in one pass.
 2. **Modular reduction:** Compute `rotations = k % length` ($r$). If $r = 0$, the list is unchanged and returns `head` immediately.
-3. **Circularize and cut:** Link `tail.next = head` to form a cycle of length $L$. The new tail resides at 0-based index $L - r - 1$ from `head` (requiring `length - rotations - 1` hops). Saving `newHead = newTail.next` and severing `newTail.next = null` restores a valid acyclic list:
+3. **Circularize and cut:** Link `tail.next = head` to form a cycle of length $L$. Because the final $r$ nodes move to the front, the new tail resides at 0-based index $L - r - 1$ from `head`, requiring `length - rotations - 1` hops. Physically, advancing `newTail` to that index, saving `newHead = newTail.next`, and severing `newTail.next = null` restores a valid acyclic list rotated by $r$ positions:
 
 ```kotlin
 var length = 1
@@ -126,6 +128,7 @@ public class RotateList {
 
         int length = 1;
         ListNode tail = head;
+
         while (tail.next != null) { tail = tail.next; length++; }
 
         int rotations = k % length;
@@ -135,6 +138,7 @@ public class RotateList {
 
         int steps = length - rotations;
         ListNode newTail = head;
+
         while (steps > 1) { newTail = newTail.next; steps--; }
 
         ListNode newHead = newTail.next;
@@ -157,6 +161,7 @@ public:
 
         int length = 1;
         ListNode* tail = head;
+
         while (tail->next) { tail = tail->next; length++; }
 
         int rotations = k % length;
@@ -166,6 +171,7 @@ public:
 
         int steps = length - rotations;
         ListNode* newTail = head;
+
         while (steps > 1) { newTail = newTail->next; steps--; }
 
         ListNode* newHead = newTail->next;
@@ -187,6 +193,7 @@ def rotate_right(head: Optional["ListNode"], k: int) -> Optional["ListNode"]:
 
     length = 1
     tail = head
+
     while tail.next:
         tail = tail.next
         length += 1
@@ -199,6 +206,7 @@ def rotate_right(head: Optional["ListNode"], k: int) -> Optional["ListNode"]:
 
     steps = length - rotations
     new_tail = head
+
     while steps > 1:
         new_tail = new_tail.next
         steps -= 1
@@ -226,6 +234,7 @@ impl ListArena {
         let head_idx = head?;
         let mut length = 1;
         let mut tail = head_idx;
+
         while let Some(next) = self.nodes[tail].next {
             tail = next;
             length += 1;
@@ -238,6 +247,7 @@ impl ListArena {
 
         self.nodes[tail].next = Some(head_idx);
         let mut new_tail = head_idx;
+
         for _ in 1..(length - rotations) {
             new_tail = self.nodes[new_tail].next.unwrap();
         }
@@ -258,6 +268,7 @@ impl Solution {
     pub fn rotate_right(mut head: Option<Box<ListNode>>, k: i32) -> Option<Box<ListNode>> {
         let mut len = 0;
         let mut cur = head.as_ref();
+
         while let Some(node) = cur {
             len += 1;
             cur = node.next.as_ref();
@@ -272,12 +283,14 @@ impl Solution {
         }
 
         let mut split = &mut head;
+
         for _ in 1..(len - rotations) {
             split = &mut split.as_mut().unwrap().next;
         }
         let mut new_head = split.as_mut().unwrap().next.take();
 
         let mut tail = &mut new_head;
+
         while let Some(node) = tail {
             if node.next.is_none() {
                 node.next = head;
@@ -285,6 +298,7 @@ impl Solution {
             }
             tail = &mut node.next;
         }
+
         new_head
     }
 }

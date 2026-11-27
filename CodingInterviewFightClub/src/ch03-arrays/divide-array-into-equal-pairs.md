@@ -22,9 +22,11 @@ Input:  nums = [1,2,3,4]       -> Output: false
 
 ## Intuition: Frequency Parity Condition
 
-A naive baseline sorts `nums` in $O(n \log n)$ time and verifies that every adjacent pair at indices `(2k, 2k + 1)` consists of identical values. Sorting establishes a global ordering across all elements, yet pairability depends on neither relative magnitude nor element positions; it depends exclusively on the multiplicity of each distinct value.
+In the example `nums = [3, 2, 3, 2, 2, 2]`, collecting identical elements yields two copies of `3` (forming one pair `(3, 3)`) and four copies of `2` (forming two pairs `(2, 2)`), leaving no element unmatched, so the output is `true`. In `nums = [1, 2, 3, 4]`, every distinct value appears once, so no equal pair can be formed and the output is `false`. Pairability depends on neither relative magnitude nor element positions; it depends exclusively on whether every distinct value appears an even number of times.
 
-Because pairs must contain two equal elements and every element must belong to exactly one pair, each distinct value $x$ appearing $c_x$ times can be fully paired if and only if $c_x \equiv 0 \pmod 2$. If every distinct value satisfies $c_x = 2k_x$, partitioning each group into $k_x$ identical pairs covers all $\sum_x 2k_x = 2n$ elements. Conversely, if any value has an odd count $2k_x + 1$, at least one copy of $x$ remains unpaired regardless of how the other elements are grouped. Counting frequencies in a hash map (or toggling membership in a hash set modulo $2$) evaluates this parity invariant in $O(n)$ expected time.
+A sorting baseline orders `nums` in $O(n \log n)$ time (where $2n$ is the array length) and checks whether every adjacent pair at indices `(2k, 2k + 1)` for pair index $k \in \{0, \dots, n - 1\}$ holds equal values. Sorting performs unnecessary work because global order is irrelevant once per-value counts are known.
+
+Formally, let $x$ denote any distinct value in `nums` and let $c_x$ denote its frequency (occurrence count). Because each pair requires two equal elements and every element must belong to exactly one pair, the copies of $x$ can be partitioned cleanly if and only if $c_x \equiv 0 \pmod 2$. If every distinct value satisfies $c_x = 2k_x$ for a positive integer $k_x$, partitioning each value's copies into $k_x$ identical pairs accounts for all $\sum_x 2k_x = 2n$ elements. Conversely, if any value has an odd count $c_x = 2k_x + 1$, at least one copy of $x$ remains unpaired regardless of how the remaining elements are grouped. Operationally, a single linear pass evaluates this parity invariant in $O(n)$ expected time by either incrementing `freqMap[x]` and testing `count % 2 == 0` for every recorded key, or toggling membership of `x` in an `unpaired` hash set (inserting on odd occurrences and removing on even occurrences) so that an empty set at termination confirms every value paired off completely.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span> An array of length $2n$ can be partitioned into $n$ equal pairs if and only if every distinct element has even frequency ($c_x \bmod 2 = 0$). A single linear pass with a frequency map or a parity-toggling hash set decides pairability in $O(n)$ expected time.
@@ -88,6 +90,7 @@ public class DivideArrayIntoEqualPairs {
         for (int num : nums) {
             if (!unpaired.add(num)) unpaired.remove(num);
         }
+
         return unpaired.isEmpty();
     }
 }
@@ -109,6 +112,7 @@ public:
         for (int num : nums) {
             if (!unpaired.insert(num).second) unpaired.erase(num);
         }
+
         return unpaired.empty();
     }
 };
@@ -136,6 +140,7 @@ impl Solution {
         for num in nums {
             if !unpaired.insert(num) { unpaired.remove(&num); }
         }
+
         unpaired.is_empty()
     }
 }
@@ -153,7 +158,7 @@ return freqMap.values.all { it % 2 == 0 }
 
 Partitioning an array into equal pairs imposes a strict parity invariant: every distinct value must appear an even number of times. If any value appears with odd multiplicity (for example, three copies of `2` and one copy of `3`), at least one copy remains unmatched after all identical pairs are formed. Consequently, the existence of a valid pairing is mathematically equivalent to every frequency being congruent to $0 \pmod 2$.
 
-In the Kotlin reference implementation, the `for` loop constructs a frequency table `freqMap` mapping each distinct value to its occurrence count via `getOrDefault(num, 0) + 1`. Once the single linear pass completes, `freqMap.values.all { it % 2 == 0 }` evaluates the parity predicate across all recorded multiplicities, short-circuiting to `false` upon encountering the first odd count. Because every even count $2k$ decomposes directly into $k$ equal pairs, this check is both necessary and sufficient.
+In the Kotlin reference implementation, the `for` loop constructs a frequency table `freqMap` mapping each distinct value to its occurrence count via `getOrDefault(num, 0) + 1`. Once the single linear pass completes, `freqMap.values.all { it % 2 == 0 }` evaluates the parity predicate across all recorded multiplicities, short-circuiting to `false` upon encountering the first odd count. Because every even count $2k$ (for a non-negative integer $k$) decomposes directly into $k$ equal pairs, this check is both necessary and sufficient.
 
 The Java, C++, and Rust implementations encode the same parity invariant using a toggling hash set rather than an explicit frequency map. On each occurrence of a value `num`, the algorithm inserts `num` if absent and removes it if already present. Each appearance flips membership modulo $2$, so at termination the set contains precisely those values with odd multiplicity. The array is pairable if and only if the set is empty, avoiding integer counter storage altogether.
 

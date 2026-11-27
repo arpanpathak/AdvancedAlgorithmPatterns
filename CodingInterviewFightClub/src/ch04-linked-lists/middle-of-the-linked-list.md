@@ -22,9 +22,17 @@ Input:  head = [1,2,3,4,5,6] -> Output: node 4   (second of the two middles)
 
 ## Intuition: Two-Speed Pointer Traversal
 
-A baseline that copies all node references into an auxiliary array returns `arr[arr.size / 2]` in $O(n)$ time at the cost of $O(n)$ extra space. A two-pass counting baseline eliminates the auxiliary array by measuring the length $n$ in pass 1 and walking $\lfloor n / 2 \rfloor$ hops in pass 2, but traverses the first half twice.
+Picture two runners starting together at node `1` of `[1, 2, 3, 4, 5]`, where `fast` takes $2$ steps for every $1$ step of `slow`. After $1$ tick, `slow` is at `2` and `fast` is at `3`; after $2$ ticks, `slow` is at `3` and `fast` reaches the final node `5` (`fast.next == null`), so `slow` sits directly on the center node `3`. On an even-length list `[1, 2, 3, 4, 5, 6]`, a third tick carries `fast` past `6` onto `null` while `slow` steps onto `4`, landing on the second of the two middle nodes.
 
-The slow-and-fast pointer invariant locates index $\lfloor n / 2 \rfloor$ in a single pass and $O(1)$ space. Both `slow` and `fast` start at `head` (index $0$); each iteration advances `slow` by $1$ node and `fast` by $2$ nodes. After $k$ iterations, the invariant $\text{index}(\text{fast}) = 2 \cdot \text{index}(\text{slow}) = 2k$ holds identically:
+A baseline that copies all node references into an auxiliary array returns `arr[arr.size / 2]` in $O(n)$ time (where $n$ is the list length) at the cost of $O(n)$ extra space. A two-pass counting baseline eliminates the auxiliary array by measuring $n$ in pass 1 and walking $\lfloor n / 2 \rfloor$ hops in pass 2, but traverses the first half twice.
+
+The slow-and-fast pointer invariant locates 0-based index $\lfloor n / 2 \rfloor$ in a single pass and $O(1)$ space. Both `slow` and `fast` start at `head` (index $0$); each iteration advances `slow` by $1$ node and `fast` by $2$ nodes. After $k \ge 0$ completed iterations, the position invariant holds identically:
+
+$$
+\text{index}(\text{fast}) = 2 \cdot \text{index}(\text{slow}) = 2k
+$$
+
+Physically, whenever `fast` finishes a legal two-hop jump, `slow` advances by one hop to stay at exactly half of `fast`'s distance from `head`:
 
 ```kotlin
 var slow = head
@@ -36,7 +44,7 @@ while (fast?.next != null) {
 return slow
 ```
 
-**Parity analysis of the loop guard.** The condition `fast != null && fast.next != null` (written `fast?.next != null` in Kotlin) determines which middle node is returned for even lengths:
+**Parity analysis of the loop guard.** Let $m = \lfloor n / 2 \rfloor$ be the integer half-length of the list. The condition `fast != null && fast.next != null` (written `fast?.next != null` in Kotlin) determines which middle node is returned for even lengths:
 
 - **Odd length $n = 2m + 1$:** After $m$ iterations, `fast` reaches the final node at index $2m$ (where `fast.next == null`) and the loop exits with `slow` at index $m = \lfloor n / 2 \rfloor$.
 - **Even length $n = 2m$:** After $m$ iterations, `fast` steps from index $2m - 2$ past the tail to `null` (virtual index $2m$) and the loop exits with `slow` at index $m = n / 2$, which is the **second** of the two central nodes.
@@ -108,6 +116,7 @@ public class MiddleOfTheLinkedList {
             slow = slow.next;
             fast = fast.next.next;
         }
+
         return slow;
     }
 }
@@ -128,6 +137,7 @@ public:
             slow = slow->next;
             fast = fast->next->next;
         }
+
         return slow;
     }
 };
@@ -144,6 +154,7 @@ def middle_node(head: Optional["ListNode"]) -> Optional["ListNode"]:
     while fast and fast.next:
         slow = slow.next
         fast = fast.next.next
+
     return slow
 ```
 
@@ -180,6 +191,7 @@ impl ListArena {
             slow = slow.and_then(|s| self.nodes[s].next);
             fast = self.nodes[f1].next;
         }
+
         slow
     }
 }
@@ -193,6 +205,7 @@ impl Solution {
     pub fn middle_node(mut head: Option<Box<ListNode>>) -> Option<Box<ListNode>> {
         let mut len = 0;
         let mut curr = head.as_ref();
+
         while let Some(node) = curr {
             len += 1;
             curr = node.next.as_ref();
@@ -201,6 +214,7 @@ impl Solution {
         for _ in 0..(len / 2) {
             head = head.unwrap().next;
         }
+
         head
     }
 }

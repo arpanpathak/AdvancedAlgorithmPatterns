@@ -23,7 +23,9 @@ The `book(start, end)` operation determines whether a half-open interval $[start
 
 ## Intuition: Generalizing the Overlap Counter to a Maximum of Two
 
-Unlike My Calendar I ([18.11](my-calendar.md)), accepted bookings are no longer mutually disjoint, so a `TreeMap` floor/ceiling neighbor check fails: a new interval may legally overlap one earlier booking while colliding with a double-booked sub-interval elsewhere in its span. Scanning two lists of single and double bookings works in $O(n)$ per call, but degrades to $O(n^2)$ as the booking count grows. Meanwhile, allocating a flat array-backed segment tree over $[0, 10^9]$ would require $4 \times 10^9$ nodes and exhaust memory immediately.
+Trace the example bookings `[10, 20)`, `[50, 60)`, `[10, 40)`, and `[5, 15)`. Adding `[10, 20)` and `[50, 60)` sets overlap count `1` on those ranges. Next, `[10, 40)` sees a peak count of `1` over `[10, 39]`, so it is accepted and raises `[10, 20)` to count `2` while setting `[20, 40)` to `1`. When `[5, 15)` arrives, querying the peak over `[5, 14]` returns `2` (from the double-booked overlap `[10, 14]`), so `[5, 15)` is rejected immediately without modifying any stored range.
+
+Unlike My Calendar I ([18.11](my-calendar.md)), accepted bookings are no longer mutually disjoint, so a `TreeMap` floor/ceiling neighbor check fails: a new interval may legally overlap one earlier booking while colliding with a double-booked sub-interval elsewhere in its span. Over $n$ bookings, scanning two lists of single and double bookings works in $O(n)$ per call, but degrades to $O(n^2)$ total time. Meanwhile, allocating a flat array-backed segment tree over the coordinate universe $[0, U]$ with $U = 10^9$ would require $4 \times 10^9$ nodes and exhaust memory immediately.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -286,7 +288,6 @@ class Node:
         self.left = None
         self.right = None
 
-
 class MyCalendarTwo:
     def __init__(self):
         self.root = Node()
@@ -324,6 +325,7 @@ class MyCalendarTwo:
             best = max(best, self._query(node.left, lo, mid, ql, qr))
         if qr > mid and node.right:
             best = max(best, self._query(node.right, mid + 1, hi, ql, qr))
+
         return best
 
     def _update(self, node: Node, lo: int, hi: int, ql: int, qr: int, v: int) -> None:
@@ -364,6 +366,7 @@ impl MyCalendarTwo {
         for &(os, oe) in &self.overlaps {
             if start < oe && os < end { return false; }   // triple!
         }
+
         for &(bs, be) in &self.bookings {
             let s = start.max(bs);
             let e = end.min(be);

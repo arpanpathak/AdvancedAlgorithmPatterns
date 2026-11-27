@@ -22,13 +22,15 @@ Output: [[2,2],[4,49],[51,74],[76,99]]
 
 ## Intuition: Tracking the Next Expected Value
 
-A baseline approach that iterates over every integer $v \in [\text{lower}, \text{upper}]$ and tests membership in `nums` runs in $O(\text{upper} - \text{lower} + 1)$ time. When the interval bounds span signed 32-bit integers (up to $2 \times 10^9$ distinct values), iterating over the value domain is infeasible even when `nums` contains at most $1000$ elements. Because `nums` is sorted in strictly increasing order and every element lies inside $[\text{lower}, \text{upper}]$, the missing integers form contiguous maximal intervals separated exclusively by the elements of `nums`. The algorithm can therefore iterate over the $n$ array elements instead of the value domain.
+Consider `nums = [0, 1, 3, 50, 75]` on the interval `[0, 99]`. Imagine walking along the number line from `lower = 0` to `upper = 99` while tracking the smallest integer not yet accounted for, called `currentRangePointer`, initially `0`. Seeing `0` matches the expected value and advances the pointer to `1`; seeing `1` advances it to `2`. When `3` arrives, `2` was skipped, immediately revealing the missing range `[2, 2]` and advancing the pointer to `4`. The next element `50` exposes `[4, 49]` and moves the pointer to `51`; `75` exposes `[51, 74]` and moves the pointer to `76`. Once the array ends, the remaining stretch from `76` through `upper = 99` emits the final range `[76, 99]`.
 
-To emit every missing interval in a single pass, the algorithm maintains a single state variable, `currentRangePointer`, representing the smallest integer in $[\text{lower}, \text{upper}]$ that has not yet been accounted for as either present or already emitted in a gap. At initialization, no elements have been inspected, so `currentRangePointer = lower`. When the scan arrives at an element `num`:
+By contrast, a baseline approach that tests every candidate integer $v \in [\text{lower}, \text{upper}]$ for membership in `nums` runs in $O(\text{upper} - \text{lower} + 1)$ time. When the interval bounds span signed 32-bit integers (up to $2 \times 10^9$ distinct values), iterating over the value domain is infeasible even when `nums` has length $n \le 1000$. Because `nums` is sorted in strictly increasing order and every element lies inside $[\text{lower}, \text{upper}]$, the missing integers form contiguous maximal intervals separated exclusively by the elements of `nums`. The algorithm therefore iterates over the $n$ array elements instead of the value domain.
 
-1. **Gap detection:** If `num > currentRangePointer`, then every integer in the closed interval `[currentRangePointer, num - 1]` is absent from `nums`, because `nums` is strictly increasing and all previous elements were smaller than `currentRangePointer`. The interval `[currentRangePointer, num - 1]` is therefore a maximal missing range and is appended to the output.
+To emit every missing interval in a single pass, `currentRangePointer` tracks the smallest integer in $[\text{lower}, \text{upper}]$ that has neither appeared in `nums` nor been emitted in a prior gap, starting at `currentRangePointer = lower`. When the scan arrives at an element `num`:
+
+1. **Gap detection:** If `num > currentRangePointer`, then every integer in the closed interval `[currentRangePointer, num - 1]` is absent from `nums`, because `nums` is strictly increasing and all previous elements were smaller than `currentRangePointer`. The algorithm appends `[currentRangePointer, num - 1]` as a maximal missing range.
 2. **Cursor advancement:** Whether or not a gap preceded `num`, the value `num` itself is present. Consequently, the next unaccounted integer is `num + 1`, so `currentRangePointer` advances to `num + 1`.
-3. **Trailing gap:** After all elements of `nums` have been processed, any integers from `currentRangePointer` through `upper` remain uncovered. If `currentRangePointer <= upper`, the final range `[currentRangePointer, upper]` is appended.
+3. **Trailing gap:** After all $n$ elements of `nums` have been processed, any integers from `currentRangePointer` through `upper` remain uncovered. If `currentRangePointer <= upper`, the algorithm appends the final range `[currentRangePointer, upper]`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -193,6 +195,7 @@ impl Solution {
         if pointer <= upper as i64 {
             result.push(vec![pointer as i32, upper]);
         }
+
         result
     }
 }
@@ -215,17 +218,21 @@ Output: [[2,2],[4,49],[51,74],[76,99]] ✓
 
 ## Complexity
 
-**Time.** The algorithm inspects each element of `nums` once:
+**Time.** Letting $n$ denote the length of `nums`, the algorithm inspects each element once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Excluding the output list, the algorithm uses $O(1)$ auxiliary space. Including the output ranges, total space is:
+Each iteration performs one boundary comparison, at most one interval append, and one pointer update.
+
+**Space.** Excluding the output list, the algorithm uses $O(1)$ auxiliary space. Including the output ranges (at most $n + 1$ gaps), total space is:
 
 $$
 S(n) = O(n)
 $$
+
+Every emitted range corresponds to a gap between consecutive elements of `nums` or an endpoint boundary, bounding the output size linearly in $n$.
 
 ## Variants and Follow-Ups
 

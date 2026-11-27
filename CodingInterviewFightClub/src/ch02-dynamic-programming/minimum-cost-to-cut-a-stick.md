@@ -28,22 +28,26 @@ Output: 22
 
 ## Intuition: Interval Decomposition and Boundary Augmentation
 
-An exhaustive baseline that evaluates all $c!$ permutations of the $c$ cuts requires factorial time and fails long before the $c = 100$ limit. A natural greedy heuristic, repeatedly selecting the cut closest to the geometric midpoint of the current stick segment to balance the two resulting pieces, also fails to guarantee optimality. Consider `n = 8` with `cuts = [1, 3, 4, 5]`:
+Consider the stick `[0, 7]` of length `n = 7` with required cuts at `[1, 3, 4, 5]`. Whichever cut is executed first on the intact stick, the blade crosses the full length `7` and incurs cost `7` regardless of where the cut lands. Cutting first at `3` divides the stick permanently into two independent subsegments: `[0, 3]` (which needs a cut at `1`, costing `3`) and `[3, 7]` (which needs cuts at `4` and `5`, costing `4 + 2 = 6` when cut at `5` first). Because those two pieces never interact again, the total cost for choosing `3` first is `7 + 3 + 6 = 16`. Every subsegment obeys the same rule: pay its current length once for the first cut inside it, then add the optimal costs of the resulting left and right subsegments.
+
+Let $c = |\text{cuts}|$ denote the number of required cuts. An exhaustive baseline that evaluates all $c!$ permutations of the $c$ cuts requires factorial time and fails long before the $c = 100$ limit. A natural greedy heuristic, repeatedly selecting the cut closest to the geometric midpoint of the current stick segment to balance the two resulting pieces, also fails to guarantee optimality. Consider `n = 8` with `cuts = [1, 3, 4, 5]`:
 - The geometric midpoint of `[0, 8]` is `4`, so greedy midpoint splitting chooses `4` first (cost `8`). The left segment `[0, 4]` with cuts `{1, 3}` requires cost `4 + 3 = 7`, and the right segment `[4, 8]` with cut `{5}` requires cost `4`, giving a total cost of `8 + 7 + 4 = 19`.
 - Choosing the off-center cut `3` first (cost `8`) produces `[0, 3]` with cut `{1}` (cost `3`) and `[3, 8]` with cuts `{4, 5}` (cut at `5` costing `5`, then `[3, 5]` at `4` costing `2`, for a subtotal of `7`), yielding a strictly lower total cost of `8 + 3 + 7 = 18`.
 
-This problem exemplifies canonical **interval dynamic programming**. Augment the sorted cut coordinates with the two physical endpoints of the stick to form `points = [0] + sorted(cuts) + [n]`, of length $m = c + 2$. Indexing the DP table by cut indices $0 \dots m - 1$ rather than raw stick coordinates $0 \dots n$ is essential because $n \le 10^6$ while $m \le 102$. Sorting the coordinates is mandatory so that every index pair `(left, right)` corresponds to a contiguous subsegment `[points[left], points[right]]` whose internal cuts partition cleanly without cross-boundary interference.
+This problem exemplifies canonical **interval dynamic programming**. Augment the sorted cut coordinates with the two physical endpoints `0` and `n` of the stick to form `points = [0] + sorted(cuts) + [n]`, of length $m = c + 2$. Indexing the DP table by compressed cut indices `left` and `right` ($0 \le \text{left} < \text{right} < m$) rather than raw stick coordinates $0 \dots n$ is essential because $n \le 10^6$ while $m \le 102$. Sorting the coordinates is mandatory so that every index pair `(left, right)` corresponds to a contiguous subsegment `[points[left], points[right]]` whose internal cuts partition cleanly without cross-boundary interference.
 
-Define $dp[\text{left}][\text{right}]$ as the minimum cost to perform all required cuts strictly inside the intact segment bounded by `points[left]` and `points[right]`. Consider any valid cutting sequence for this segment, and focus on the dividing cut at index $k \in (\text{left}, \text{right})$ that splits the intact segment `[points[left], points[right]]` into `[points[left], points[k]]` and `[points[k], points[right]]` (equivalently, when viewed in reverse time as reassembling the stick, the *last* merge that rejoins the two halves):
+Define $dp[\text{left}][\text{right}]$ as the minimum total cost to perform all required cuts strictly inside the intact segment bounded by `points[left]` and `points[right]`. Consider any valid cutting sequence for this segment, and focus on the dividing cut at an interior index $k \in (\text{left}, \text{right})$ that splits the intact segment `[points[left], points[right]]` into `[points[left], points[k]]` and `[points[k], points[right]]` (equivalently, when viewed in reverse time as reassembling the stick, the *last* merge that rejoins the two halves):
 
 - Because the entire segment `[points[left], points[right]]` is intact at the moment of this split, the cost of executing the cut at $k$ is deterministically `points[right] - points[left]`, independent of the internal order used within either half.
 - Once split at $k$, the left subsegment `(left, k)` and the right subsegment `(k, right)` never interact again, yielding completely independent subproblems.
 
-Minimizing over every candidate split index $k$ produces the interval recurrence:
+Minimizing over every candidate interior split index $k$ ($\text{left} < k < \text{right}$) produces the interval recurrence:
 
 $$
 dp[left][right] = \min_{k \in (left, right)} \Big( dp[left][k] + dp[k][right] + \underbrace{(points[right] - points[left])}_{\text{cost of splitting the intact segment}} \Big)
 $$
+
+In the algorithm, evaluating `(left, right)` iterates `k` from `left + 1` to `right - 1`, queries the cached left and right subproblem costs `dp[left][k]` and `dp[k][right]`, adds the fixed segment length `points[right] - points[left]`, and stores the smallest total in `dp[left][right]`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -131,6 +135,7 @@ public class MinimumCostToCutAStick {
         points[points.length - 1] = n;
 
         memo = new int[points.length][points.length];
+
         for (int[] row : memo) Arrays.fill(row, -1);
         return solve(0, points.length - 1);
     }
@@ -144,10 +149,12 @@ public class MinimumCostToCutAStick {
         if (memo[left][right] != -1) return memo[left][right];
         if (left + 1 >= right) return 0;
         int best = Integer.MAX_VALUE;
+
         for (int k = left + 1; k < right; k++) {
             best = Math.min(best,
                 (points[right] - points[left]) + solve(left, k) + solve(k, right));
         }
+
         return memo[left][right] = best;
     }
 }
@@ -189,10 +196,12 @@ private:
         if (memo[left][right] != -1) return memo[left][right];
         if (left + 1 >= right) return 0;
         int best = INT_MAX;
+
         for (int k = left + 1; k < right; k++) {
             best = std::min(best,
                 (points[right] - points[left]) + solve(left, k) + solve(k, right));
         }
+
         return memo[left][right] = best;
     }
 };
@@ -218,8 +227,10 @@ def min_cost(n: int, cuts: list[int]) -> int:
         """
         if left + 1 >= right:
             return 0                                   # no cuts inside: free
+
         return min(
             (points[right] - points[left]) + solve(left, k) + solve(k, right)
+
             for k in range(left + 1, right)
         )
 
@@ -337,13 +348,13 @@ The optimal plan reads directly from the trace: divide `[0, 7]` at `3` (cost `7`
 
 ## Complexity
 
-**Time.** There are $O(m^2)$ interval states `(left, right)`, and each state evaluates $O(m)$ split positions $k$, where $m = |\text{cuts}| + 2$:
+**Time.** Let $m = |\text{cuts}| + 2$ denote the number of augmented boundary coordinates in `points`. There are $O(m^2)$ interval states `(left, right)`, and each state evaluates $O(m)$ interior split positions $k$:
 
 $$
 T(n) = O(m^3), \qquad m = \#cuts + 2
 $$
 
-With $|\text{cuts}| \le 100$, the cubic bound requires at most roughly $10^6$ operations. Note that the stick length $n$ does not enter the asymptotic complexity; it affects only the arithmetic values stored in `points`.
+Each of the $\binom{m}{2}$ interval pairs `(left, right)` is computed and cached once, and its inner loop scans at most $m - 2$ split indices `k` with $O(1)$ table lookups per candidate. With $|\text{cuts}| \le 100$, the cubic bound requires at most roughly $10^6$ operations. Note that the stick length $n$ does not enter the asymptotic complexity; it affects only the arithmetic values stored in `points`.
 
 **Space.** The two-dimensional memoization table requires $O(m^2)$ space, and the recursion stack depth is at most $O(m)$.
 

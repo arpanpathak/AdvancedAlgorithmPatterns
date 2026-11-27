@@ -22,13 +22,15 @@ Input:  nums = [5,2,1,2,5,2,1,2,5] -> Output: 8    ([5,2,1] or [1,2,5])
 
 ## Intuition: All-Unique Window with Running Sum
 
+Trace `nums = [4, 2, 4, 5, 6]` concretely. Expanding from index `0` builds `[4]` (sum `4`) and `[4, 2]` (sum `6`). When a second `4` arrives at index `2`, the window cannot hold two `4`s, so the left boundary evicts `nums[0] = 4` (subtracting `4` from the sum) while preserving `2` inside the window. Inserting the new `4` yields `[2, 4]` (sum `6`), which then expands cleanly across `5` and `6` to form `[2, 4, 5, 6]` with maximum sum `17`.
+
 ### Why the Baseline Fails
 
-Evaluating every subarray by starting a fresh hash set and running sum at each index `left` requires $O(n^2)$ time in the worst case (for example, when all elements are distinct). When a duplicate is encountered at `right`, restarting at `left + 1` discards the distinctness and partial sum already established for `nums[left + 1..right - 1]`.
+Let $n = |\text{nums}|$ denote the array length. Evaluating every subarray by starting a fresh hash set and running sum at each index `left` requires $O(n^2)$ time in the worst case (for example, when all elements are distinct). When a duplicate is encountered at `right`, restarting at `left + 1` discards the distinctness and partial sum already established for `nums[left + 1..right - 1]`.
 
 ### The Structural Invariant
 
-The uniqueness constraint matches [15.1](longest-substring-without-repeating-characters.md), while the objective shifts from maximizing length to maximizing **sum**. Because all elements of `nums` are positive, extending a valid unique window strictly increases its sum, and contracting a window removes elements from the left without introducing duplicates. The algorithm couples a hash set and a left index `windowStart` with a running `windowSum`:
+The uniqueness constraint matches [15.1](longest-substring-without-repeating-characters.md), while the objective shifts from maximizing length to maximizing **sum**. Because all elements of `nums` are positive (`nums[i] > 0`), extending a valid unique window strictly increases its sum, and contracting a window removes elements from the left without introducing duplicates. Physically, whenever the incoming element `num` is already in `set`, the inner `while` loop advances `windowStart`, removes `nums[windowStart]` from `set`, and subtracts it from `windowSum` until the earlier duplicate is evicted. The algorithm couples the hash set and `windowStart` with the running `windowSum`:
 
 ```
 for num in nums:
@@ -118,6 +120,7 @@ public class MaximumErasureValue {
             best = Math.max(best, sum);
             set.add(num);
         }
+
         return best;
     }
 }
@@ -146,6 +149,7 @@ public:
             best = std::max(best, sum);
             set.insert(num);
         }
+
         return best;
     }
 };
@@ -193,6 +197,7 @@ impl Solution {
             best = best.max(total);
             seen.insert(num);
         }
+
         best
     }
 }
@@ -220,17 +225,23 @@ At index 2, the `while` loop stops immediately after evicting `nums[0] = 4`, bec
 
 ## Complexity
 
+Let $n = |\text{nums}|$ denote the array length.
+
 **Time.** Each element is inserted into and removed from the set at most once:
 
 $$
 T(n) = O(n)
 $$
 
+Because `windowStart` only moves rightward, the outer scan and inner `while` loop together perform at most $2n$ set and sum updates.
+
 **Space.** The hash set stores at most $n$ distinct elements:
 
 $$
 S(n) = O(n)
 $$
+
+In the worst case where all elements of `nums` are distinct, `set` grows to hold all $n$ values simultaneously.
 
 ## Variants and Follow-Ups
 

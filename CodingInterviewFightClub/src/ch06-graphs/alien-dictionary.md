@@ -24,14 +24,16 @@ Input:  words = ["z","x","z"]   -> Output: ""   (cycle: z before x and x before 
 
 ## Intuition: Adjacent Word Pairs Define Directed Edges
 
-A brute-force search that enumerates all $|\Sigma|!$ permutations of the alphabet and verifies whether `words` is sorted under each candidate order takes $O(|\Sigma|! \cdot N \cdot L)$ time, which is intractable even for a 26-letter alphabet. Similarly, comparing all $\binom{N}{2}$ word pairs instead of consecutive pairs performs $O(N^2 L)$ redundant scans because lexicographical order is transitive: if `words[i-1] <= words[i]` and `words[i] <= words[i+1]`, then `words[i-1] <= words[i+1]` holds automatically.
+Consider the sorted list `words = ["wrt", "wrf", "er", "ett", "rftt"]`. Comparing the first two words `"wrt"` and `"wrf"` shows that they share the prefix `"wr"` and diverge at index `2`, which immediately forces `t` before `f` (`t -> f`). Comparing `"wrf"` and `"er"` diverges at index `0`, forcing `w -> e`. Repeating this comparison across `"er"` vs `"ett"` (`r -> t`) and `"ett"` vs `"rftt"` (`e -> r`) chains all five letters into a single ordering: `w -> e -> r -> t -> f`.
 
-Lexicographical ordering between two consecutive words is determined entirely by their first differing index $j$, which yields one direct precedence constraint `words[i-1][j] -> words[i][j]`. Collecting all such edges over the vertex set of every distinct character in `words` forms a directed precedence graph. A valid alien alphabet exists if and only if no strict prefix follows a longer word and this directed graph is a directed acyclic graph (DAG); every topological ordering of the DAG is a valid alphabet.
+Let $|\Sigma|$ denote the number of distinct letters in the alphabet, $N$ the number of words in `words`, and $L$ the maximum word length. A brute-force search that enumerates all $|\Sigma|!$ permutations of the alphabet and verifies whether `words` is sorted under each candidate order takes $O(|\Sigma|! \cdot N \cdot L)$ time, which is intractable even for a 26-letter alphabet. Similarly, comparing all $\binom{N}{2}$ word pairs instead of consecutive pairs performs $O(N^2 L)$ redundant character scans because lexicographical order is transitive: if `words[i-1] <= words[i]` and `words[i] <= words[i+1]`, then `words[i-1] <= words[i+1]` holds automatically, so non-adjacent pairs add no new constraints.
+
+For each consecutive pair `words[i-1]` and `words[i]` (where $i$ indexes the second word), lexicographical ordering is determined entirely by their first differing character index $j$, which yields one direct precedence edge `words[i-1][j] -> words[i][j]`. Collecting all such edges over the vertex set of every distinct character in `words` forms a directed precedence graph with $V$ distinct letters and $E$ precedence edges. A valid alien alphabet exists if and only if no strict prefix follows a longer word and this directed graph is a directed acyclic graph (DAG); every topological ordering of the DAG is a valid alphabet.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Three-state depth-first search (`NOT_VISITED`, `VISITING`, `VISITED`) combines cycle detection and topological sorting in a single $O(V + E)$ traversal. Encountering a `VISITING` vertex identifies a back-edge and therefore a contradiction; appending each vertex upon completion (post-order) places all successors before their predecessors, so reversing the buffer yields a valid forward topological order.
+Three-state depth-first search (`NOT_VISITED`, `VISITING`, `VISITED`) combines cycle detection and topological sorting over the $V$ distinct letters and $E$ extracted edges in a single $O(V + E)$ traversal. Encountering a `VISITING` vertex identifies a back-edge on the active recursion stack and therefore a contradiction; appending each vertex upon completion (post-order) places all successors before their predecessors in the output buffer, so reversing the buffer yields a valid forward topological order.
 
 </div>
 
@@ -153,6 +155,7 @@ public class AlienDictionary {
     public String alienOrder(String[] words) {
         Map<Character, Set<Character>> graph = new HashMap<>();
         Map<Character, Integer> state = new HashMap<>();
+
         for (String w : words) {
             for (char c : w.toCharArray()) {
                 graph.putIfAbsent(c, new HashSet<>());
@@ -173,9 +176,11 @@ public class AlienDictionary {
         }
 
         StringBuilder result = new StringBuilder();
+
         for (char c : state.keySet()) {
             if (state.get(c) == NOT && !dfs(c, graph, state, result)) return "";
         }
+
         return result.toString();
     }
 
@@ -185,6 +190,7 @@ public class AlienDictionary {
         if (state.get(node) == DONE) return true;
 
         state.put(node, VISITING);
+
         for (char next : graph.get(node)) {
             if (!dfs(next, graph, state, result)) return false;
         }
@@ -207,6 +213,7 @@ class AlienDictionary {
         if (state[node] == 1) return false;      // cycle (1 = VISITING)
         if (state[node] == 2) return true;       // done
         state[node] = 1;
+
         for (char next : graph[node]) {
             if (!dfs(next, graph, state, result)) return false;
         }
@@ -223,6 +230,7 @@ public:
     std::string alienOrder(std::vector<std::string>& words) {
         std::unordered_map<char, std::unordered_set<char>> graph;
         std::unordered_map<char, int> state;     // 0 not, 1 visiting, 2 done
+
         for (auto& w : words) for (char c : w) { graph[c]; state[c] = 0; }
 
         for (int i = 1; i < (int)words.size(); i++) {
@@ -234,9 +242,11 @@ public:
         }
 
         std::string result;
+
         for (auto& [c, _] : state) {
             if (state[c] == 0 && !dfs(c, graph, state, result)) return "";
         }
+
         return result;
     }
 };
@@ -267,6 +277,7 @@ def alien_order(words: list[str]) -> str:
         if state[node] == 2:
             return True
         state[node] = 1
+
         for nxt in graph[node]:
             if not dfs(nxt):
                 return False
@@ -277,6 +288,7 @@ def alien_order(words: list[str]) -> str:
     for c in list(state):
         if state[c] == 0 and not dfs(c):
             return ""
+
     return "".join(reversed(result))               # reverse the post-order
 ```
 
@@ -289,6 +301,7 @@ impl Solution {
     pub fn alien_order(words: Vec<String>) -> String {
         let mut graph: HashMap<u8, HashSet<u8>> = HashMap::new();
         let mut state: HashMap<u8, u8> = HashMap::new();
+
         for w in &words {
             for b in w.bytes() { graph.entry(b).or_default(); state.entry(b).or_insert(0); }
         }
@@ -310,6 +323,7 @@ impl Solution {
                 _ => {}
             }
             state.insert(node, 1);
+
             for &nxt in &graph[&node] {
                 if !dfs(nxt, graph, state, result) { return false; }
             }
@@ -319,6 +333,7 @@ impl Solution {
         }
 
         let keys: Vec<u8> = state.keys().map(|&k| k).collect();
+
         for c in keys {
             if state[&c] == 0 && !dfs(c, &graph, &mut state, &mut result) {
                 return String::new();
@@ -412,17 +427,21 @@ Post-order emission followed by reversal guarantees correctness: DFS appends eac
 
 ## Complexity
 
-**Time.** One DFS traversal over $V$ distinct letters and $E$ precedence edges:
+**Time.** Let $V$ be the number of distinct letters across `words` and $E$ be the number of directed precedence edges extracted from adjacent word pairs (in addition to the linear $O(C)$ character scan over all $C$ total characters to build the graph). One DFS traversal over the precedence graph takes:
 
 $$
 T(V, E) = O(V + E)
 $$
 
-**Space.** Adjacency sets, state map, and recursion stack:
+During DFS, each letter transitions through `NOT_VISITED`, `VISITING`, and `VISITED` once, and each directed edge in `graph[node]` is inspected once.
+
+**Space.** Storing the adjacency sets, three-state visitation map, and recursion stack requires:
 
 $$
 S = O(V + E)
 $$
+
+The adjacency sets hold at most $E$ directed edges, while `visited`, the recursion stack, and the post-order output buffer each hold at most $V$ letters.
 
 ## Variants and Follow-Ups
 

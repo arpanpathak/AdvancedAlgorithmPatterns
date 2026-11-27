@@ -22,9 +22,11 @@ Input:  root = [5,3,6,2,4,null,null,1], p = 6 -> Output: null
 
 ## Intuition: Descend and Record Every Left Turn
 
-Performing a full inorder traversal of the tree yields all keys in sorted order, after which the element immediately following `p` can be returned. That baseline visits $\Theta(n)$ nodes and requires $\Theta(n)$ auxiliary memory (or $\Theta(h)$ stack space with early termination), discarding the BST ordering property that prunes an entire subtree at every comparison.
+Trace the search on `root = [2,1,3]` with `p = 1`. Starting at `current = 2`, because `1 < 2`, node `2` is a valid candidate strictly greater than `p`; the walk records `successor = 2` and turns left into `1` to look for a tighter upper bound. At `current = 1`, `1 < 1` is false, so the walk moves right to `1.right` (`null`) and terminates, returning the saved candidate `2`. On the second example (`root = [5,3,6,2,4,null,null,1]`, `p = 6`), every node visited satisfies `6 >= current.val`, so the walk moves right at `5` and `6` without ever recording a candidate and returns `null`.
 
-By definition, the inorder successor of `p` is the unique node attaining $\min \{u.\text{val} \mid u \in V,\, u.\text{val} > p.\text{val}\}$. During a root-to-leaf descent maintaining a candidate pointer `successor`, the following loop invariant holds before every iteration: `successor` holds the node with the smallest key strictly greater than `p.val` among all ancestors already visited, and any strictly tighter candidate must reside in the subtree rooted at `current`.
+Performing a full inorder traversal of an $n$-node tree yields all keys in sorted order, after which the element immediately following `p` can be returned. That baseline visits $\Theta(n)$ nodes and requires $\Theta(n)$ auxiliary memory (or $\Theta(h)$ stack space with early termination, where $h$ is the tree height), discarding the BST ordering property that prunes an entire subtree at every comparison.
+
+Let $V$ denote the set of all nodes in the BST. By definition, the inorder successor of `p` is the unique node $u \in V$ attaining $\min \{u.\text{val} \mid u \in V,\, u.\text{val} > p.\text{val}\}$. During a root-to-leaf descent maintaining a traversal pointer `current` and a candidate pointer `successor`, the following loop invariant holds before every iteration: `successor` holds the node with the smallest key strictly greater than `p.val` among all ancestors already visited, and any strictly tighter candidate must reside in the subtree rooted at `current`.
 
 - If `p.val < current.val`, `current` is a strictly tighter upper bound than any prior left-turn ancestor; record `successor = current` and descend left to search for a smaller candidate.
 - Otherwise (`p.val >= current.val`), neither `current` nor any node in `current.left` has a key strictly greater than `p.val`; prune both and descend right.
@@ -116,6 +118,7 @@ public class InorderSuccessorInBST {
                 root = root.right;
             }
         }
+
         return successor;
     }
 }
@@ -140,6 +143,7 @@ public:
                 root = root->right;
             }
         }
+
         return successor;
     }
 };
@@ -191,6 +195,7 @@ pub fn inorder_successor(
             current = nodes[idx].right;
         }
     }
+
     successor
 }
 ```
@@ -226,6 +231,7 @@ impl Solution {
                 current = right;
             }
         }
+
         successor
     }
 }
@@ -246,17 +252,21 @@ Output: 3 ✓
 
 ## Complexity
 
-**Time.** The descent follows a single path from the root to a leaf, bounded by the tree height $h$:
+**Time.** Let $n$ be the number of nodes and $h$ be the tree height. The descent follows a single path from the root to a `null` child, bounded by $h$:
 
 $$
 T(n) = O(h)
 $$
 
-**Space.** Only constant pointer variables are maintained:
+Each iteration compares `p.val` against `current.val` and discards an entire subtree, yielding $O(\log n)$ time for balanced trees and $O(n)$ for skewed trees.
+
+**Space.** Only constant pointer variables (`current` and `successor`) are maintained:
 
 $$
 S(n) = O(1)
 $$
+
+Because the descent is iterative, no call stack or auxiliary list is allocated.
 
 ## Variants and Follow-Ups
 

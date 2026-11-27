@@ -22,14 +22,22 @@ Input:  prices = [1,2,3,4,5]         -> Output: 4   (one transaction suffices)
 
 ## Intuition: partition at a split day into prefix profit plus suffix profit
 
-Enumerating all valid quadruples $(b_1, s_1, b_2, s_2)$ with $b_1 < s_1 \le b_2 < s_2$ costs $O(n^4)$ time. Even fixing a split day `i` and running the single-transaction scan from [11.16](best-time-to-buy-and-sell-stock.md) independently on `prices[0..i]` and `prices[i..n-1]` requires $O(n)$ work per split, resulting in $O(n^2)$ total time, which exceeds the budget for $n \le 10^5$.
+On `prices = [3, 3, 5, 0, 0, 3, 1, 4]`, the optimal schedule buys at `3` and sells at `5` on days `0..2` (profit `2`), then buys at `0` and sells at `4` on days `3..7` (profit `4`), for a total of `6`. Cutting the timeline at day `2` separates the array into a left prefix `[3, 3, 5]` (best single trade `2`) and a right suffix `[5, 0, 0, 3, 1, 4]` (best single trade `4`). Because two valid transactions cannot overlap, every valid two-trade schedule has some **partition day** `i` where the first trade finishes on or before day `i` and the second begins on or after day `i`.
 
-Because two valid transactions cannot overlap, there exists a **partition day** `i` such that the first transaction finishes on or before day `i` and the second begins on or after day `i`. Precomputing two monotonic prefix and suffix tables eliminates the redundant scans:
+Let $n$ denote the number of days in `prices`, and let $(b_1, s_1)$ and $(b_2, s_2)$ denote the buy and sell days of the first and second transactions satisfying $0 \le b_1 < s_1 \le b_2 < s_2 < n$. Enumerating all valid quadruples $(b_1, s_1, b_2, s_2)$ costs $O(n^4)$ time. Even fixing a split day `i` and running the single-transaction scan from [11.16](best-time-to-buy-and-sell-stock.md) independently on `prices[0..i]` and `prices[i..n-1]` requires $O(n)$ work per split, resulting in $O(n^2)$ total time, which exceeds the budget for $n \le 10^5$.
+
+Precomputing two monotonic prefix and suffix tables eliminates the redundant scans across all candidate split days $i$ ($0 \le i < n$):
 
 - `left[i]` stores the maximum single-transaction profit achievable inside the prefix `prices[0..i]`, computed left to right using a running minimum `minPrice`.
 - `right[i]` stores the maximum single-transaction profit achievable inside the suffix `prices[i..n-1]`, computed right to left using a running maximum `maxPrice`.
 
-The global optimum is then the single linear maximization $\max_{0 \le i < n} (\text{left}[i] + \text{right}[i])$.
+Evaluating every candidate split day $i$ yields the global optimum:
+
+$$
+\max_{0 \le i < n} \bigl(\text{left}[i] + \text{right}[i]\bigr)
+$$
+
+In the algorithm, the forward pass fills `left` by updating `minPrice` and taking `maxOf(left[i - 1], prices[i] - minPrice)`, the backward pass fills `right` by updating `maxPrice` and taking `maxOf(right[i + 1], maxPrice - prices[i])`, and a final linear sweep picks the largest combined profit `left[i] + right[i]`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -125,6 +133,7 @@ public class BestTimeToBuyAndSellStockIII {
 
         int[] left = new int[n];
         int min = prices[0];
+
         for (int i = 1; i < n; i++) {
             min = Math.min(min, prices[i]);
             left[i] = Math.max(left[i - 1], prices[i] - min);
@@ -132,12 +141,14 @@ public class BestTimeToBuyAndSellStockIII {
 
         int[] right = new int[n];
         int max = prices[n - 1];
+
         for (int i = n - 2; i >= 0; i--) {
             max = Math.max(max, prices[i]);
             right[i] = Math.max(right[i + 1], max - prices[i]);
         }
 
         int best = 0;
+
         for (int i = 0; i < n; i++) best = Math.max(best, left[i] + right[i]);
         return best;
     }
@@ -160,18 +171,21 @@ public:
 
         std::vector<int> left(n), right(n);
         int min = prices[0];
+
         for (int i = 1; i < n; i++) {
             min = std::min(min, prices[i]);
             left[i] = std::max(left[i - 1], prices[i] - min);
         }
 
         int max = prices[n - 1];
+
         for (int i = n - 2; i >= 0; i--) {
             max = std::max(max, prices[i]);
             right[i] = std::max(right[i + 1], max - prices[i]);
         }
 
         int best = 0;
+
         for (int i = 0; i < n; i++) best = std::max(best, left[i] + right[i]);
         return best;
     }
@@ -190,12 +204,14 @@ def max_profit(prices: list[int]) -> int:
 
     left = [0] * n
     min_price = prices[0]
+
     for i in range(1, n):
         min_price = min(min_price, prices[i])
         left[i] = max(left[i - 1], prices[i] - min_price)
 
     right = [0] * n
     max_price = prices[-1]
+
     for i in range(n - 2, -1, -1):
         max_price = max(max_price, prices[i])
         right[i] = max(right[i + 1], max_price - prices[i])
@@ -215,6 +231,7 @@ impl Solution {
 
         let mut left = vec![0; n];
         let mut min_price = prices[0];
+
         for i in 1..n {
             min_price = min_price.min(prices[i]);
             left[i] = left[i - 1].max(prices[i] - min_price);
@@ -222,6 +239,7 @@ impl Solution {
 
         let mut right = vec![0; n];
         let mut max_price = prices[n - 1];
+
         for i in (0..n - 1).rev() {
             max_price = max_price.max(prices[i]);
             right[i] = right[i + 1].max(max_price - prices[i]);
@@ -246,7 +264,7 @@ sums:  4,4,6,6,6,6,6,4  -> max 6 ✓
 
 ## Complexity
 
-**Time.** Three linear passes:
+**Time.** Three linear passes over the $n$ daily prices:
 
 $$
 T(n) = O(n)

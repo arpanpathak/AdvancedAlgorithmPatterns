@@ -28,15 +28,17 @@ Output: [[0, 0, 0]]
 
 ## Intuition: Fix One Element, Then Converge
 
-Testing every index triple `(i, j, k)` with a three-level nested loop requires $\binom{n}{3} = O(n^3)$ time and still demands canonical sorting and hashing of each matching triple to remove duplicates. For $n = 3000$, evaluating roughly $4.5 \times 10^9$ triples exceeds standard execution budgets.
+Consider the example `nums = [-1, 0, 1, 2, -1, -4]`. Sorting the array yields `[-4, -1, -1, 0, 1, 2]`, which groups equal values contiguously and makes pairwise sums monotonic. Fixing the pivot at `nums[1] = -1` leaves the sorted suffix `[-1, 0, 1, 2]` to supply two values summing to `+1`. Placing `start` at `-1` and `end` at `2` immediately hits `-1 + 2 = 1` and records `[-1, -1, 2]`; stepping both pointers inward to `0` and `1` hits `0 + 1 = 1` and records `[-1, 0, 1]`. When the outer loop reaches `nums[2] = -1`, skipping it because it equals `nums[1]` prevents recording `[-1, 0, 1]` a second time.
 
-Sorting `nums` once in $O(n \log n)$ time unlocks two structural advantages simultaneously: **monotonic pair search** and **local duplicate grouping**. Once `nums` is sorted, fixing a pivot `i` reduces the remaining subproblem to finding all distinct pairs `(start, end)` in the sorted suffix `nums[i + 1 .. n - 1]` that satisfy `nums[start] + nums[end] == -nums[i]`, which is an instance of Two Sum II ([3.1](two-sum-ii.md)). Because the suffix is ordered:
+Without sorting, testing every index triple `(i, j, k)` in an array of length $n$ with a three-level nested loop requires $\binom{n}{3} = O(n^3)$ time and still demands canonical sorting and hashing of each matching triple to remove duplicates. For $n = 3000$, evaluating roughly $4.5 \times 10^9$ triples exceeds standard execution budgets.
 
-- When `nums[i] + nums[start] + nums[end] < 0`, pairing `start` with any smaller right index `end' < end` produces an even smaller sum, so `start` can advance without losing any valid solution.
-- When `nums[i] + nums[start] + nums[end] > 0`, pairing `end` with any larger left index `start' > start` produces an even larger sum, so `end` can retreat safely.
-- When the sum equals `0`, the triple `(nums[i], nums[start], nums[end])` is recorded and both pointers step inward past all duplicate copies of the matched values.
+Sorting `nums` once in $O(n \log n)$ time unlocks both **monotonic pair search** and **local duplicate grouping**. Once `nums` is sorted, fixing a pivot index `i` reduces the remaining subproblem to finding all distinct index pairs `(start, end)` in the sorted suffix `nums[i + 1 .. n - 1]` that satisfy `nums[start] + nums[end] == -nums[i]`, which is an instance of Two Sum II ([3.1](two-sum-ii.md)). Because the suffix is ordered:
 
-Each of the $n$ pivots performs an $O(n)$ linear convergence pass, yielding $O(n^2)$ total time. This bound is asymptotically optimal for enumeration because an array can contain $\Theta(n^2)$ distinct zero-sum triples.
+- When `nums[i] + nums[start] + nums[end] < 0`, pairing `start` with any smaller right index `end'` in the range `start < end' < end` produces an even smaller sum, so incrementing `start` prunes all those pairs without losing any valid solution.
+- When `nums[i] + nums[start] + nums[end] > 0`, pairing `end` with any larger left index `start'` in the range `start < start' < end` produces an even larger sum, so decrementing `end` prunes all those pairs safely.
+- When the sum equals `0`, the triple `(nums[i], nums[start], nums[end])` is recorded and both pointers step inward past all adjacent duplicate copies of the matched values.
+
+Each of the $n$ pivots performs an $O(n)$ linear convergence pass, yielding $O(n^2)$ total time. This bound is asymptotically optimal for enumeration because an array of length $n$ can contain $\Theta(n^2)$ distinct zero-sum triples.
 
 Correct **deduplication** relies on three structural invariants:
 
@@ -141,6 +143,7 @@ public class ThreeSum {
                 int sum = nums[i] + nums[start] + nums[end];
                 if (sum == 0) {
                     result.add(Arrays.asList(nums[i], nums[start], nums[end]));
+
                     while (start < end && nums[start] == nums[start + 1]) start++;
                     while (start < end && nums[end] == nums[end - 1]) end--;
                     start++;
@@ -152,6 +155,7 @@ public class ThreeSum {
                 }
             }
         }
+
         return result;
     }
 }
@@ -179,6 +183,7 @@ public:
                 int sum = nums[i] + nums[start] + nums[end];
                 if (sum == 0) {
                     result.push_back({nums[i], nums[start], nums[end]});
+
                     while (start < end && nums[start] == nums[start + 1]) start++;
                     while (start < end && nums[end] == nums[end - 1]) end--;
                     start++;
@@ -190,6 +195,7 @@ public:
                 }
             }
         }
+
         return result;
     }
 };
@@ -208,10 +214,12 @@ def three_sum(nums: list[int]) -> list[list[int]]:
         if i > 0 and nums[i] == nums[i - 1]:
             continue                              # skip duplicate pivots
         start, end = i + 1, len(nums) - 1
+
         while start < end:
             s = nums[i] + nums[start] + nums[end]
             if s == 0:
                 result.append([nums[i], nums[start], nums[end]])
+
                 while start < end and nums[start] == nums[start + 1]:
                     start += 1                    # skip duplicate second values
                 while start < end and nums[end] == nums[end - 1]:
@@ -222,6 +230,7 @@ def three_sum(nums: list[int]) -> list[list[int]]:
                 end -= 1                          # need a smaller sum
             else:
                 start += 1                        # need a bigger sum
+
     return result
 ```
 
@@ -240,10 +249,12 @@ impl Solution {
                 continue;
             }
             let (mut start, mut end) = (i + 1, nums.len() - 1);
+
             while start < end {
                 match (nums[i] + nums[start] + nums[end]).cmp(&0) {
                     Ordering::Equal => {
                         result.push(vec![nums[i], nums[start], nums[end]]);
+
                         while start < end && nums[start] == nums[start + 1] { start += 1; }
                         while start < end && nums[end] == nums[end - 1] { end -= 1; }
                         start += 1;
@@ -254,6 +265,7 @@ impl Solution {
                 }
             }
         }
+
         result
     }
 }
@@ -291,11 +303,13 @@ Pivot `i = 1` locates both valid triples: `[-1, -1, 2]` and `[-1, 0, 1]`. Skippi
 
 ## Complexity
 
-**Time.** Sorting takes $O(n \log n)$ and each pivot runs an $O(n)$ two-pointer scan:
+**Time.** Sorting takes $O(n \log n)$ and each pivot runs an $O(n)$ two-pointer scan across an input of length $n$:
 
 $$
 T(n) = O(n \log n) + O(n^2) = O(n^2)
 $$
+
+Each pivot moves `start` and `end` across the suffix in at most $n - 1$ steps, so the quadratic sweep dominates the initial sort.
 
 **Space.** $O(1)$ auxiliary space (excluding the output list), or $O(n)$ when using a hash set for deduplication.
 

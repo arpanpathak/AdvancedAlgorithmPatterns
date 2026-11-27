@@ -24,7 +24,9 @@ Input:  nums = [1, 3, 5, 6], target = 0  -> Output: 0   (would be prepended)
 
 ## Intuition
 
-A linear scan walks from index `0` to `n - 1` and stops at the first element satisfying `nums[i] >= target`, taking $O(n)$ time. Because `nums` is sorted in strictly increasing order, the predicate $P(i) \equiv (\text{nums}[i] \ge \text{target})$ is **monotone** across the index range: every index before the insertion point evaluates to `false`, and every index from the insertion point onward evaluates to `true`.
+Consider `nums = [1, 3, 5, 6]`. When `target = 2`, index `0` (`1 < 2`) is too small, while indices `1, 2, 3` (`3, 5, 6`) are all at least `2`; the first index where the array reaches or exceeds `2` is index `1`, which is the exact slot between `1` and `3`. When `target = 7`, every existing element is smaller than `7`, so the insertion slot falls one position past the last element at index `4` (`nums.size`).
+
+A linear scan walks from index `0` to `n - 1` and stops at the first element satisfying `nums[i] >= target`, taking $O(n)$ time. Because `nums` is sorted in strictly increasing order, for any candidate index $i \in [0, n]$, the predicate $P(i) \equiv (\text{nums}[i] \ge \text{target})$ (with conceptual sentinel `nums[n] = +infinity`) is **monotone** across the index range: every index before the insertion point evaluates to `false`, and every index from the insertion point onward evaluates to `true`. In the loop, seeing `nums[mid] > target` (`P(mid)` is `true`) pulls the upper bound leftward (`end = mid`), while seeing `nums[mid] < target` (`P(mid)` is `false`) advances the lower bound rightward (`start = mid + 1`).
 
 The required answer is therefore the **lower bound** of `target`, defined as the smallest index $i \in [0, n]$ where `nums[i] >= target`:
 
@@ -94,12 +96,14 @@ public class SearchInsertPosition {
      */
     public int searchInsert(int[] nums, int target) {
         int start = 0, end = nums.length;           // end is exclusive (append sentinel)
+
         while (start < end) {
             int mid = start + (end - start) / 2;
             if (nums[mid] == target) return mid;
             if (nums[mid] > target) end = mid;
             else start = mid + 1;
         }
+
         return start;
     }
 }
@@ -117,12 +121,14 @@ public:
      */
     int searchInsert(const std::vector<int>& nums, int target) {
         int start = 0, end = (int)nums.size();      // end is exclusive
+
         while (start < end) {
             int mid = start + (end - start) / 2;
             if (nums[mid] == target) return mid;
             if (nums[mid] > target) end = mid;
             else start = mid + 1;
         }
+
         return start;
     }
 };
@@ -136,6 +142,7 @@ def search_insert(nums: list[int], target: int) -> int:
     @return:       the index of target if present, else the index where it would be inserted
     """
     start, end = 0, len(nums)         # end is exclusive (append sentinel)
+
     while start < end:
         mid = start + (end - start) // 2
         if nums[mid] == target:
@@ -144,6 +151,7 @@ def search_insert(nums: list[int], target: int) -> int:
             end = mid
         else:
             start = mid + 1
+
     return start
 ```
 
@@ -156,6 +164,7 @@ impl Solution {
     /// @return       the index of target if present, else the index where it would be inserted
     pub fn search_insert(nums: Vec<i32>, target: i32) -> i32 {
         let (mut start, mut end) = (0usize, nums.len()); // end is exclusive
+
         while start < end {
             let mid = start + (end - start) / 2;
             match nums[mid].cmp(&target) {
@@ -206,6 +215,8 @@ The loop never dereferences `nums[end]`. Because `mid` is strictly less than `en
 $$
 T(n) = \lceil \log_2(n+1) \rceil = O(\log n)
 $$
+
+The `+1` inside the logarithm reflects the $n + 1$ possible insertion positions `[0, n]` (including appending after the last element), halved on every iteration.
 
 **Space.** $O(1)$.
 

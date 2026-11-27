@@ -21,19 +21,21 @@ Input:  nums = [1,2,1,3,2,5]   -> Output: [3,5]  (either order)
 
 ## Intuition: XOR Accumulation Followed by Lowbit Partitioning
 
+Consider `nums = [1, 2, 1, 3, 2, 5]`. XORing every element cancels the duplicate `1`s and `2`s, leaving `3 ^ 5 = 011_2 ^ 101_2 = 110_2` (`6`). Each `1` in `110_2` marks a bit position where `3` and `5` disagree; picking the rightmost disagreement (bit 1, mask `010_2 = 2`) splits the array into two rooms: elements with bit 1 set (`[2, 3, 2]`) and elements with bit 1 clear (`[1, 1, 5]`). Every duplicate pair shares identical bits and enters the same room, while `3` and `5` land in opposite rooms, so running a separate XOR in each room recovers `3` and `5` cleanly.
+
 ### Why the Baseline Fails
 
 A hash set tracks elements with odd multiplicity in $O(n)$ time, but it requires $O(n)$ auxiliary space to store up to $n / 2 + 1$ entries. Running a single XOR pass as in [16.3](single-number.md) uses $O(1)$ space, yet it collapses the two distinct answers $a$ and $b$ into a single combined value `xorSum = a ^ b`, from which $a$ and $b$ cannot be directly separated without additional structure.
 
 ### The Mathematical Invariant
 
-Because $a \ne b$, their XOR `xorSum = a ^ b` is strictly nonzero, meaning $a$ and $b$ differ in at least one bit position. Any bit position where `xorSum` has a `1` guarantees that one of $\{a, b\}$ has a `1` at that position while the other has a `0`. Under two's complement arithmetic, negating `xorSum` inverts every bit and adds 1, which flips all trailing zeros back to zero and restores only the rightmost set bit. Isolating that **rightmost set bit** (lowbit) requires a single constant-time expression:
+Let $a$ and $b$ denote the two unique elements in `nums`, and let $\text{xorSum} = a \oplus b$ be the XOR of the entire array. Because $a \ne b$, $\text{xorSum}$ is strictly nonzero, meaning $a$ and $b$ differ in at least one bit position. Any bit position where $\text{xorSum}$ has a `1` guarantees that one of $\{a, b\}$ has a `1` at that position while the other has a `0`. Under two's complement arithmetic, negating $\text{xorSum}$ inverts every bit and adds 1, which flips all trailing zeros back to zero and restores only the rightmost set bit. Defining $\text{lowbit}$ as the single-bit power-of-two mask isolating that **rightmost set bit** requires one constant-time expression:
 
 $$
 \text{lowbit} = \text{xorSum} \,\&\, (-\text{xorSum})
 $$
 
-Partitioning all elements of `nums` into two disjoint buckets according to whether `(num & lowbit) != 0` enforces two simultaneous guarantees:
+In the second pass, testing `(num & lowbit) != 0` uses this mask as a one-bit router that directs every element into one of two independent XOR accumulators (`a` or `b`), enforcing two simultaneous guarantees:
 1. Every paired element appears twice with identical bits, so both copies always enter the same bucket and cancel under XOR.
 2. The two unique elements $a$ and $b$ differ at the lowbit position, so they enter opposite buckets and survive independently.
 
@@ -118,14 +120,17 @@ public class SingleNumberIII {
      */
     public int[] singleNumber(int[] nums) {
         int xor = 0;
+
         for (int num : nums) xor ^= num;           // a xor b
 
         int lowbit = xor & -xor;                   // rightmost set bit where a and b differ
         int a = 0, b = 0;
+
         for (int num : nums) {
             if ((num & lowbit) != 0) a ^= num;     // group with the bit set
             else b ^= num;                         // group without it
         }
+
         return new int[]{a, b};
     }
 }
@@ -142,14 +147,17 @@ public:
      */
     std::vector<int> singleNumber(std::vector<int>& nums) {
         int xorSum = 0;
+
         for (int num : nums) xorSum ^= num;        // a xor b
 
         int lowbit = xorSum & -xorSum;             // rightmost set bit where a and b differ
         int a = 0, b = 0;
+
         for (int num : nums) {
             if (num & lowbit) a ^= num;            // group with the bit set
             else b ^= num;                         // group without it
         }
+
         return {a, b};
     }
 };
@@ -162,16 +170,19 @@ def single_number(nums: list[int]) -> list[int]:
     @return:     the two elements that appear once
     """
     xor = 0
+
     for num in nums:
         xor ^= num                          # a xor b
 
     lowbit = xor & -xor                     # rightmost set bit where a and b differ
     a = b = 0
+
     for num in nums:
         if num & lowbit:
             a ^= num                        # group with the bit set
         else:
             b ^= num                        # group without it
+
     return [a, b]
 ```
 
@@ -184,6 +195,7 @@ impl Solution {
 
         let lowbit = xor & xor.wrapping_neg();             // rightmost set bit (i32::MIN safe)
         let (mut a, mut b) = (0, 0);
+
         for &num in &nums {
             if num & lowbit != 0 {
                 a ^= num;                                  // group with the bit set

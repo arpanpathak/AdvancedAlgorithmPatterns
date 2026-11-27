@@ -26,9 +26,11 @@ Output: 0   (cog isn't in the list, so it's unreachable)
 
 ## Intuition: Breadth-First Search on an Implicit Graph
 
-Two straightforward baselines fail under the constraints $n \le 5000$ and $L \le 10$. First, constructing an explicit adjacency list by comparing every pair of dictionary words to test whether they differ in one character requires $\binom{n}{2} \cdot L = \Theta(n^2 \cdot L)$ time (over $1.25 \times 10^8$ character comparisons at the upper bound) and up to $\Theta(n^2)$ memory for dense clusters. Second, running depth-first search instead of breadth-first search finds an arbitrary path rather than a shortest path, forcing exhaustive backtracking across cyclic subgraphs to guarantee minimality.
+Starting from `beginWord = "hit"` (chain length `1`) in the example `wordList = ["hot","dot","dog","lot","log","cog"]`, changing one letter reaches `"hot"` at length `2`, then `"dot"` and `"lot"` at length `3`, then `"dog"` and `"log"` at length `4`, and finally `"cog"` at length `5`. To find neighbors of `"hot"`, comparing it against all $5000$ dictionary entries wastes work when `"hot"` has only $3$ letter slots: substituting each of the $26$ lowercase letters at each slot tests at most $3 \times 26 = 78$ candidate strings against a `HashSet`, immediately finding `"dot"` and `"lot"`. Expanding words layer by layer in a FIFO queue ensures that the first time `"cog"` is generated, its length `5` is minimal.
 
-The single-character edit rule defines an unweighted, undirected implicit graph $G = (V, E)$ in which each word is a vertex and $(u, v) \in E$ if and only if the Hamming distance $d_H(u, v) = 1$. Instead of materializing $E$, the algorithm evaluates neighborhoods on demand (the implicit-graph formulation of [6.0](pattern-primer.md)) by substituting each of the $26$ lowercase letters at each of the $L$ positions and testing membership in a `HashSet`. Each word expansion performs $26 \cdot L$ lookups in $O(26 \cdot L^2)$ time, dominating $O(n \cdot L)$ explicit scanning whenever $26 \cdot L \ll n$. Because every edge has unit weight, breadth-first search explores vertices in strictly non-decreasing order of hop distance from `beginWord`, so the first generation of `endWord` is guaranteed to yield the minimum chain length `level + 1`.
+Let $n$ denote the number of words in `wordList` and $L$ denote the shared length of every word. Two straightforward baselines fail under the constraints $n \le 5000$ and $L \le 10$. First, constructing an explicit adjacency list by comparing every pair of dictionary words to test whether they differ in one character requires $\binom{n}{2} \cdot L = \Theta(n^2 \cdot L)$ time (over $1.25 \times 10^8$ character comparisons at the upper bound) and up to $\Theta(n^2)$ memory for dense clusters. Second, running depth-first search instead of breadth-first search finds an arbitrary path rather than a shortest path, forcing exhaustive backtracking across cyclic subgraphs to guarantee minimality.
+
+The single-character edit rule defines an unweighted, undirected implicit graph $G = (V, E)$ in which the vertex set $V$ consists of the dictionary words (plus `beginWord`) and an edge $(u, v) \in E$ connects two words $u$ and $v$ if and only if their Hamming distance (the number of differing character positions) satisfies $d_H(u, v) = 1$. Instead of materializing $E$, the algorithm evaluates neighborhoods on demand (the implicit-graph formulation of [6.0](pattern-primer.md)) by substituting each of the $26$ lowercase letters at each of the $L$ positions and testing membership in a `HashSet`. Each word expansion performs $26 \cdot L$ lookups in $O(26 \cdot L^2)$ time, dominating $O(n \cdot L)$ explicit scanning whenever $26 \cdot L \ll n$. In the code, the nested loops over position `i` and character `ch` generate every candidate with $d_H(\text{currentWord}, \text{newWord}) = 1$, remove each valid hit from `wordSet` immediately to mark it visited, and push `(newWord, level + 1)` onto the queue. Because every edge has unit weight, breadth-first search explores vertices in strictly non-decreasing order of hop distance from `beginWord`, so the first generation of `endWord` is guaranteed to yield the minimum chain length `level + 1`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -129,8 +131,10 @@ public class WordLadder {
             int level = state.getValue();
 
             char[] chars = current.toCharArray();
+
             for (int i = 0; i < chars.length; i++) {
                 char original = chars[i];
+
                 for (char c = 'a'; c <= 'z'; c++) {
                     chars[i] = c;
                     String next = new String(chars);
@@ -143,6 +147,7 @@ public class WordLadder {
                 chars[i] = original;
             }
         }
+
         return 0;
     }
 }
@@ -175,6 +180,7 @@ public:
 
             for (int i = 0; i < (int)word.size(); i++) {
                 char original = word[i];
+
                 for (char c = 'a'; c <= 'z'; c++) {
                     word[i] = c;
                     if (word == endWord) return level + 1;
@@ -185,6 +191,7 @@ public:
                 word[i] = original;
             }
         }
+
         return 0;
     }
 };
@@ -205,6 +212,7 @@ def ladder_length(begin_word: str, end_word: str, word_list: list[str]) -> int:
         return 0
 
     queue = deque([(begin_word, 1)])          # state = (word, level)
+
     while queue:
         word, level = queue.popleft()
 
@@ -216,6 +224,7 @@ def ladder_length(begin_word: str, end_word: str, word_list: list[str]) -> int:
                 if next_word in word_set:
                     word_set.remove(next_word)  # visited == removed
                     queue.append((next_word, level + 1))
+
     return 0
 ```
 
@@ -238,6 +247,7 @@ impl Solution {
 
         while let Some((word, level)) = queue.pop_front() {
             let bytes = word.as_bytes();
+
             for i in 0..bytes.len() {
                 for c in b'a'..=b'z' {
                     let mut next = word.clone();
@@ -283,17 +293,23 @@ Both valid shortest chains (`hit -> hot -> dot -> dog -> cog` and `hit -> hot ->
 
 ## Complexity
 
+Let $n$ denote the number of words in `wordList` and $L$ denote the shared length of every word.
+
 **Time Complexity.** Each of the $n$ words is enqueued at most once and generates at most $26 \cdot L$ candidate strings, with each candidate taking $O(L)$ time to construct and hash:
 
 $$
 T(n, L) = O(n \cdot 26 \cdot L^2) = O(n \cdot L^2)
 $$
 
+Every word removed from `wordSet` is popped from `queue` once, mutates $L$ character positions across $26$ letters, and spends $O(L)$ time allocating and hashing each candidate string.
+
 **Space Complexity.** The hash set and BFS queue together store at most $n$ words of length $L$:
 
 $$
 S(n, L) = O(n \cdot L)
 $$
+
+Removing each discovered word from `wordSet` as it enters `queue` avoids a separate visited set and bounds total string storage to the dictionary size.
 
 ## Variants and Follow-Ups
 

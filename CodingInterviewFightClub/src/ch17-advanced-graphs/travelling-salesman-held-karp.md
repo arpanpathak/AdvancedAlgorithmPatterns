@@ -23,25 +23,27 @@ Optimal tour: 0 -> 1 -> 2 -> 0 = 10 + 35 + 15 = 60
 
 ## Intuition: Collapsing $n!$ Permutations into $n \cdot 2^n$ Subset States
 
+Consider the 3-city triangle with distances `0 <-> 1 = 10`, `0 <-> 2 = 15`, and `1 <-> 2 = 35`, starting at city `0`. After visiting `{0, 1}` and standing at city `1`, the best prefix cost is `10`; extending to city `2` gives subset `{0, 1, 2}` ending at `2` with cost `10 + 35 = 45`, and returning to `0` closes the tour at `45 + 15 = 60`. On a larger 5-city graph, two partial routes `0 -> 1 -> 2 -> 3` and `0 -> 2 -> 1 -> 3` both cover the exact same subset `{0, 1, 2, 3}` and stop at city `3`, so the costlier prefix can be discarded immediately because both face the exact same remaining leg to city `4` and back to `0`.
+
 ### Why the Baseline Fails
 
-Exhaustive search evaluates all $(n - 1)!$ permutations of cities starting from `startCity`. For $n = 15$, $(15 - 1)! = 87{,}178{,}291{,}200$ tours, which exceeds practical time limits by orders of magnitude. Most of that work is redundant because different orderings of the same prefix of visited cities share identical remaining subproblems.
+Exhaustive search evaluates all $(n - 1)!$ permutations of the $n$ cities starting from `startCity`. For $n = 15$, $(15 - 1)! = 87{,}178{,}291{,}200$ tours, which exceeds practical time limits by orders of magnitude. Most of that work is redundant because different orderings of the same prefix of visited cities share identical remaining subproblems.
 
 ### The Structural Invariant
 
-The **Held-Karp algorithm** exploits optimal substructure over vertex subsets. Any two partial paths that have visited the exact same subset of cities `mask` and end at the same vertex `c` face the exact same set of remaining unvisited cities, so only the cheaper prefix can belong to an optimal tour. This defines the dynamic programming state:
+The **Held-Karp algorithm** exploits optimal substructure over vertex subsets. Let `mask` be an $n$-bit integer whose $i$-th bit is `1` if city $i$ has been visited, let $c$ be the current ending city (with bit $c$ set in `mask`), and let $d[p][c]$ denote the direct edge weight from predecessor city $p$ to city $c$. Any two partial paths that have visited the exact same subset `mask` and end at the same city $c$ face the exact same set of remaining unvisited cities, so only the cheaper prefix can belong to an optimal tour. This defines the dynamic programming state:
 
 $$
 \text{cost}[\text{mask}][c] = \min \text{ cost to visit exactly the cities in } \text{mask} \text{ and end at } c
 $$
 
-To extend a partial path to city `c`, the recurrence takes the minimum over all valid predecessors `p` in `before = mask xor (1 shl c)`:
+To extend a partial path to city $c$, remove bit $c$ to form the predecessor subset $\text{before} = \text{mask} \oplus (1 \ll c)$ (written `mask xor (1 shl c)` in Kotlin) and take the minimum over every city $p$ present in `before`:
 
 $$
 \text{cost}[\text{mask}][c] = \min_{p \in \text{before}} \bigl(\text{cost}[\text{before}][p] + d[p][c]\bigr)
 $$
 
-Encoding subsets as bitmasks (as introduced in [16.0](../ch16-bit-manipulation/pattern-primer.md)) turns set membership and element removal into $O(1)$ bitwise operations. Iterating `mask` in ascending integer order from `1` to `(1 shl n) - 1` guarantees that every strictly smaller subset `before < mask` is finalized before `mask` is evaluated.
+In the DP loop, this recurrence looks up an already finalized smaller row `cost[before][p]` for each set bit $p$, adds the single edge `distanceMatrix[p][c]`, and overwrites `cost[mask][c]` (and `cameFrom[mask][c]`) whenever a cheaper predecessor is found. Encoding subsets as bitmasks (as introduced in [16.0](../ch16-bit-manipulation/pattern-primer.md)) turns set membership and element removal into $O(1)$ bitwise operations. Iterating `mask` in ascending integer order from `1` to `(1 shl n) - 1` guarantees that every strictly smaller subset `before < mask` is finalized before `mask` is evaluated.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -153,6 +155,7 @@ public class TspHeldKarp {
         int n = dist.length;
         int size = 1 << n;
         int[][] cost = new int[size][n];
+
         for (int[] row : cost) Arrays.fill(row, INF);
 
         cost[1 << start][start] = 0;                 // start state
@@ -162,6 +165,7 @@ public class TspHeldKarp {
             for (int cur = 0; cur < n; cur++) {
                 if ((mask & (1 << cur)) == 0) continue;
                 int before = mask ^ (1 << cur);      // set minus current
+
                 for (int prev = 0; prev < n; prev++) {
                     if ((before & (1 << prev)) == 0) continue;
                     cost[mask][cur] = Math.min(cost[mask][cur],
@@ -172,10 +176,12 @@ public class TspHeldKarp {
 
         int full = size - 1;
         int best = INF;
+
         for (int last = 0; last < n; last++) {
             if (last == start) continue;
             best = Math.min(best, cost[full][last] + dist[last][start]);   // close the cycle
         }
+
         return best;
     }
 }
@@ -206,6 +212,7 @@ public:
             for (int cur = 0; cur < n; cur++) {
                 if ((mask & (1 << cur)) == 0) continue;
                 int before = mask ^ (1 << cur);      // set minus current
+
                 for (int prev = 0; prev < n; prev++) {
                     if ((before & (1 << prev)) == 0) continue;
                     cost[mask][cur] = std::min(cost[mask][cur],
@@ -216,10 +223,12 @@ public:
 
         int full = size - 1;
         int best = INF;
+
         for (int last = 0; last < n; last++) {
             if (last == start) continue;
             best = std::min(best, cost[full][last] + dist[last][start]);   // close the cycle
         }
+
         return best;
     }
 };
@@ -246,6 +255,7 @@ def tsp_held_karp(dist: list[list[int]], start: int = 0) -> int:
             if not (mask & (1 << cur)):
                 continue
             before = mask ^ (1 << cur)       # set minus current
+
             for prev in range(n):
                 if not (before & (1 << prev)):
                     continue
@@ -275,6 +285,7 @@ impl Solution {
             for cur in 0..n {
                 if mask & (1 << cur) == 0 { continue; }
                 let before = mask ^ (1 << cur);         // set minus current
+
                 for prev in 0..n {
                     if before & (1 << prev) == 0 { continue; }
                     cost[mask][cur] = cost[mask][cur].min(cost[before][prev] + dist[prev][cur]);

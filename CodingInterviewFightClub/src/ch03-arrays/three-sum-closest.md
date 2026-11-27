@@ -21,13 +21,15 @@ Input:  nums = [-1,2,1,-4], target = 1   -> Output: 2  (-1+2+1)
 
 ## Intuition: Converging Two-Pointer Search Tracking the Minimum Distance
 
-Enumerating every triple `(i, j, k)` with `0 <= i < j < k < n` evaluates $\binom{n}{3} = O(n^3)$ sums. Even for $n = 500$, that exhaustive search performs over $2 \times 10^7$ iterations because it cannot discard candidate pairs once a sum overshoots or undershoots `target`.
+Consider the example `nums = [-1, 2, 1, -4]` with `target = 1`. Sorting the array produces `[-4, -1, 1, 2]`. Fixing the first value at `-4` and placing pointers at the two remaining ends (`-1` and `2`) yields `-4 + (-1) + 2 = -3`, which is below `1`. Retreating the right pointer from `2` to `1` could only make the sum smaller and farther from `1`, so the left pointer must advance from `-1` to `1`, improving the sum to `-4 + 1 + 2 = -1`. Next, fixing `-1` with pointers at `1` and `2` gives `-1 + 1 + 2 = 2`, at distance `1` from `target = 1`, which beats every earlier candidate.
 
-Sorting `nums` in non-decreasing order in $O(n \log n)$ time unlocks the same monotonic pruning structure used in [3.2](three-sum.md). For each fixed pivot `i`, pointers `left = i + 1` and `right = n - 1` bound the remaining sorted suffix and evaluate `sum = nums[i] + nums[left] + nums[right]`. After updating `closestSum` whenever `abs(sum - target) < abs(closestSum - target)`, the comparison between `sum` and `target` dictates a safe elimination step:
+On an unsorted array of length $n$, enumerating every index triple `(i, j, k)` with `0 <= i < j < k < n` evaluates $\binom{n}{3} = O(n^3)$ sums. Even for $n = 500$, that exhaustive search performs over $2 \times 10^7$ iterations because it cannot discard candidate pairs once a sum overshoots or undershoots `target`.
 
-- If `sum < target`, any index $r' < \text{right}$ satisfies `nums[i] + nums[left] + nums[r'] <= sum < target`, so every pair `(left, r')` is at least as far from `target` as the current pair. Incrementing `left` eliminates all dominated pairs in $O(1)$ time while moving the sum closer to `target`.
-- If `sum > target`, any index $l' > \text{left}$ satisfies `nums[i] + nums[l'] + nums[right] >= sum > target`, so decrementing `right` eliminates all dominated pairs without missing a closer sum.
-- If `sum == target`, the distance is zero, which is globally minimal, so the algorithm returns immediately.
+Sorting `nums` in non-decreasing order in $O(n \log n)$ time unlocks the same monotonic pruning structure used in [3.2](three-sum.md). For each fixed pivot index `i`, pointers `left = i + 1` and `right = n - 1` bound the remaining sorted suffix and evaluate `sum = nums[i] + nums[left] + nums[right]`. After updating `closestSum` whenever `abs(sum - target) < abs(closestSum - target)`, the comparison between `sum` and `target` dictates a safe elimination step:
+
+- If `sum < target`, every index $r'$ in the range $\text{left} < r' < \text{right}$ satisfies `nums[i] + nums[left] + nums[r'] <= sum < target`, so every pair `(left, r')` is at least as far from `target` as `(left, right)`. Incrementing `left` eliminates all dominated pairs in $O(1)$ time and moves the candidate sum upward toward `target`.
+- If `sum > target`, every index $l'$ in the range $\text{left} < l' < \text{right}$ satisfies `nums[i] + nums[l'] + nums[right] >= sum > target`, so every pair `(l', right)` is at least as far from `target` as `(left, right)`. Decrementing `right` eliminates all dominated pairs in $O(1)$ time and moves the candidate sum downward toward `target`.
+- If `sum == target`, the distance $|\text{sum} - \text{target}|$ is zero, which is globally minimal, so the algorithm returns `sum` immediately.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -133,6 +135,7 @@ public class ThreeSumClosest {
                 else return sum;
             }
         }
+
         return closest;
     }
 }
@@ -166,6 +169,7 @@ public:
                 else return sum;
             }
         }
+
         return closest;
     }
 };
@@ -225,6 +229,7 @@ impl Solution {
                 }
             }
         }
+
         closest
     }
 }
@@ -244,11 +249,13 @@ Output: 2 ✓
 
 ## Complexity
 
-**Time.** Sorting takes $O(n \log n)$ and the nested two-pointer sweep takes $O(n^2)$:
+**Time.** Sorting takes $O(n \log n)$ and the nested two-pointer sweep over an array of length $n$ takes $O(n^2)$:
 
 $$
 T(n) = O(n^2)
 $$
+
+Each of the $n - 2$ pivots runs one converging scan of at most $n - 1$ pointer moves, which dominates the initial sort.
 
 **Space.** In-place sorting and constant auxiliary state:
 

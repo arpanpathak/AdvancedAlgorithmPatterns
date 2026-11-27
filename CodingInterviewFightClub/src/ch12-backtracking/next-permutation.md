@@ -23,13 +23,21 @@ Input:  nums = [1,1,5]   -> Output: [1,5,1]
 
 ## Intuition: Locate the Rightmost Ascent, Swap, and Reverse
 
-Generating all $n!$ permutations in sorted order to locate the successor of `nums` takes $O(n \cdot n!)$ time, which is completely infeasible for $n = 100$. Even sorting the suffix after finding the pivot costs $O(n \log n)$ unnecessary comparisons.
+Walk through `nums = [1, 3, 5, 4, 2]` from right to left. The trailing block `[5, 4, 2]` is already in descending order, so no rearrangement of those three digits alone can produce a larger sequence. Stepping one slot left reaches `3` at index `1`, where `3 < 5`: index `1` is the rightmost position that can increase. To make the smallest possible increase at index `1`, swap `3` with the smallest element in `[5, 4, 2]` that is strictly larger than `3`, which is `4`, giving `[1, 4, 5, 3, 2]`. The tail `[5, 3, 2]` is still descending, so reversing it into `[2, 3, 5]` yields the exact next permutation `[1, 4, 2, 3, 5]`.
 
-The mathematical invariant that enables an exact $O(n)$ in-place solution (the **Narayana-Pandita algorithm**) is the **maximal descending-suffix property**: a subarray is already at its lexicographically greatest permutation if and only if its elements are in non-increasing order ($a_k \ge a_{k+1} \ge \dots \ge a_{n-1}$). Therefore, to advance `nums` to its *immediate* lexicographic successor:
+For an array of length $n$, generating all $n!$ permutations in sorted order to locate the successor of `nums` takes $O(n \cdot n!)$ time, which is completely infeasible for $n = 100$. Even sorting the suffix after finding the pivot costs $O(n \log n)$ unnecessary comparisons.
 
-1. **Locate the pivot:** Scan right to left for the rightmost ascent `nums[i] < nums[i + 1]`. Every suffix strictly to the right of `i` is non-increasing and therefore already maximal; index `i` is the rightmost position that *can* increase.
+The mathematical invariant that enables an exact $O(n)$ in-place solution (the **Narayana-Pandita algorithm**) is the **maximal descending-suffix property**: letting $a_j = \text{nums}[j]$ denote the element at index $j$, a suffix starting at index $k$ ($0 \le k < n$) is already at its lexicographically greatest permutation if and only if its elements are non-increasing:
+
+$$
+a_k \ge a_{k+1} \ge \dots \ge a_{n-1}
+$$
+
+In the algorithm, this property drives three direct linear pointer operations to advance `nums` to its *immediate* lexicographic successor:
+
+1. **Locate the pivot:** Scan right to left for the rightmost ascent `nums[i] < nums[i + 1]`. Every suffix strictly to the right of `i` satisfies the non-increasing invariant above and is therefore already maximal; index `i` is the rightmost position that *can* increase.
 2. **Swap with the smallest larger successor:** Scan the non-increasing suffix from right to left for the first element strictly greater than `nums[i]` and swap it with `nums[i]`. Because the suffix is non-increasing, this yields the minimal possible increase at position `i` while *preserving* the non-increasing order of the suffix.
-3. **Reverse the suffix:** Because the suffix after the swap remains non-increasing, reversing it in $O(n)$ time converts it into non-decreasing (minimal) order without sorting.
+3. **Reverse the suffix:** Because the suffix after the swap remains non-increasing, a two-pointer reversal converts it into non-decreasing (minimal) order in $O(n)$ time without sorting.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -120,6 +128,7 @@ public class NextPermutation {
      */
     public void nextPermutation(int[] nums) {
         int pivot = -1;
+
         for (int i = nums.length - 2; i >= 0; i--) {         // find the rightmost ascent
             if (nums[i] < nums[i + 1]) { pivot = i; break; }
         }
@@ -130,6 +139,7 @@ public class NextPermutation {
         }
 
         int swapIdx = nums.length - 1;
+
         while (nums[swapIdx] <= nums[pivot]) swapIdx--;      // smallest larger element
         swap(nums, pivot, swapIdx);
 
@@ -138,6 +148,7 @@ public class NextPermutation {
 
     private void reverse(int[] nums, int start) {
         int l = start, r = nums.length - 1;
+
         while (l < r) swap(nums, l++, r--);
     }
 
@@ -158,6 +169,7 @@ public:
      */
     void nextPermutation(std::vector<int>& nums) {
         int pivot = -1;
+
         for (int i = nums.size() - 2; i >= 0; i--) {         // find the rightmost ascent
             if (nums[i] < nums[i + 1]) { pivot = i; break; }
         }
@@ -168,6 +180,7 @@ public:
         }
 
         int swapIdx = nums.size() - 1;
+
         while (nums[swapIdx] <= nums[pivot]) swapIdx--;      // smallest larger element
         std::swap(nums[pivot], nums[swapIdx]);
 
@@ -182,6 +195,7 @@ def next_permutation(nums: list[int]) -> None:
     @param nums: array to advance to its next permutation (in place)
     """
     pivot = -1
+
     for i in range(len(nums) - 2, -1, -1):         # find the rightmost ascent
         if nums[i] < nums[i + 1]:
             pivot = i
@@ -192,6 +206,7 @@ def next_permutation(nums: list[int]) -> None:
         return
 
     swap_idx = len(nums) - 1
+
     while nums[swap_idx] <= nums[pivot]:           # smallest larger element
         swap_idx -= 1
     nums[pivot], nums[swap_idx] = nums[swap_idx], nums[pivot]
@@ -257,17 +272,23 @@ For `nums = [3, 2, 1]`, no index satisfies `nums[i] < nums[i + 1]`, so `pivot = 
 
 ## Complexity
 
-**Time.** Two linear scans and one linear suffix reversal:
+Let $n$ denote the number of elements in `nums`.
+
+**Time.** Two linear scans (pivot search and swap-partner search) plus one linear two-pointer suffix reversal:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** In-place mutation:
+Each element is inspected at most a constant number of times across the three passes.
+
+**Space.** In-place mutation using only index variables:
 
 $$
 S(n) = O(1)
 $$
+
+Every swap and reversal operates directly on `nums` without allocating auxiliary arrays.
 
 ## Variants and Follow-Ups
 

@@ -25,9 +25,9 @@ getMin() -> -2
 
 ## Intuition: The Running Minimum Is a History That Requires Its Own Stack
 
-Supporting `getMin()` in $O(1)$ time is the central requirement. Scanning the primary stack on demand costs $O(n)$ per query ($O(n^2)$ across $n$ operations), while caching a single scalar minimum fails upon `pop`: once the current minimum is removed, the next smallest element buried deeper in the stack cannot be recovered in $O(1)$ time. A min-heap supports minimum queries in $O(1)$ time, yet insertion and removal require $O(\log n)$ time and cannot delete arbitrary LIFO tops without lazy deletion overhead.
+Consider pushing `-2`, then `0`, then `-3` onto a stack. After all three pushes, the minimum is `-3`, but the moment `pop()` removes `-3`, the stack contains `[-2, 0]` and the minimum must snap back to `-2` without scanning the remaining elements. Storing only a single scalar minimum fails on that pop because the prior minimum (`-2`) was overwritten when `-3` arrived. Scanning the primary stack on demand costs $O(n)$ per query ($O(n^2)$ across $n$ operations), and a min-heap requires $O(\log n)$ per push and pop while struggling to remove arbitrary LIFO tops without lazy deletion.
 
-Because elements leave strictly in LIFO order, the minimum of any prefix `stack[0..k]` depends solely on the elements at or below depth $k$. Recording the **running minimum as a synchronized second stack** preserves that prefix-minimum history: whenever an element is pushed, the auxiliary stack records the current global minimum; whenever the current minimum is popped, the auxiliary stack reverts directly to the prior minimum.
+Because elements leave strictly in LIFO order, the minimum of any stack prefix `stack[0..k]` (from the bottom element at index `0` up to depth `k`) depends solely on the elements at or below depth `k`. Recording the **running minimum as a synchronized second stack** preserves that prefix-minimum history: whenever a value is pushed, `minStack` records the new minimum across the active prefix; whenever the current minimum is popped from `stack`, popping `minStack` restores the previous prefix minimum in $O(1)$ time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

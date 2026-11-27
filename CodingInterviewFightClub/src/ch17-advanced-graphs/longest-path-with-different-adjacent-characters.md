@@ -22,13 +22,15 @@ Output: 3   (e.g. 1→3: a→c or 0→1→4: a→a? no... the answer path is 3)
 
 ## Intuition: Post-Order Tree DP with an Adjacent-Character Filter
 
+Walk bottom-up through the example tree `parent = [-1, 0, 0, 1, 1, 2]` with labels `s = "abacbe"`. At vertex `1` (`'b'`), its two leaf children are `3` (`'c'`, chain length `1`) and `4` (`'b'`, chain length `1`): vertex `3` differs from `'b'` so it extends `1` to a downward chain of length `2` (`1 -> 3`), whereas vertex `4` matches `'b'` and cannot attach. At root `0` (`'a'`), child `1` (`'b'`, chain length `2`) attaches to form the 3-vertex path `0 -> 1 -> 3` (`'a'-'b'-'c'`), while child `2` (`'a'`) is blocked from attaching to `0` even though `2`'s own subtree (`2 -> 5`, `'a'-'e'`) was still measured internally.
+
 ### Why the Baseline Fails
 
-Running BFS or DFS from every vertex to find the longest valid alternating-character path costs $\Theta(n^2)$ time, which times out for $n = 10^5$. Because the graph is a tree, every simple path has a unique highest vertex (lowest common ancestor), so recomputing overlapping subpaths from every start vertex is redundant.
+Running BFS or DFS from each of the $n$ vertices to find the longest valid alternating-character path costs $\Theta(n^2)$ time, which times out for $n = 10^5$. Because the graph is a tree, every simple path has a unique highest vertex (lowest common ancestor), so recomputing overlapping subpaths from every start vertex is redundant.
 
 ### The Structural Invariant
 
-This problem inverts the post-order chain dynamic program from [Section 5.21](../ch05-trees/longest-univalue-path.md): a child's downward valid chain can connect to `node` if and only if **`s[child] != s[node]`**. Each `dfs(node)` call returns the length (in vertices) of the longest valid downward chain starting at `node`, while updating the global diameter `maxLength` by combining the best two valid child branches meeting at `node` (mirroring [Section 5.4](../ch05-trees/binary-tree-maximum-path-sum.md)):
+This problem inverts the post-order chain dynamic program from [Section 5.21](../ch05-trees/longest-univalue-path.md): a child's downward valid chain can connect to `node` if and only if **`s[child] != s[node]`**. Each `dfs(node)` call returns the length (in vertices) of the longest valid downward chain starting at `node`, while updating the global diameter `maxLength` by combining the best two valid child branches meeting at `node` (mirroring [Section 5.4](../ch05-trees/binary-tree-maximum-path-sum.md)). Physically in the loop over `children[node]`, `dfs(child)` always executes first so internal paths inside `child`'s subtree still update `maxLength`, and only when `s[child] != s[node]` does the algorithm splice `maxDepth + childDepth` into `maxLength` and raise `maxDepth` to `max(maxDepth, childDepth + 1)`:
 
 ```kotlin
 fun dfs(node: Int): Int {
@@ -132,6 +134,7 @@ public class LongestPathWithDifferentAdjacentCharacters {
                 maxDepth = Math.max(maxDepth, childDepth + 1);
             }
         }
+
         return maxDepth;
     }
 
@@ -144,6 +147,7 @@ public class LongestPathWithDifferentAdjacentCharacters {
         this.s = s;
         int n = parent.length;
         children = new ArrayList[n];
+
         for (int i = 0; i < n; i++) children[i] = new ArrayList<>();
 
         for (int i = 1; i < n; i++) children[parent[i]].add(i);
@@ -175,6 +179,7 @@ class LongestPathWithDifferentAdjacentCharacters {
                 maxDepth = std::max(maxDepth, childDepth + 1);
             }
         }
+
         return maxDepth;
     }
 
@@ -204,6 +209,7 @@ def longest_path(parent: list[int], s: str) -> int:
     @return:       longest path with differing adjacent chars
     """
     children = [[] for _ in range(len(parent))]
+
     for i in range(1, len(parent)):
         children[parent[i]].append(i)
 
@@ -234,6 +240,7 @@ impl Solution {
     pub fn longest_path(parent: Vec<i32>, s: String) -> i32 {
         let n = parent.len();
         let mut children = vec![Vec::new(); n];
+
         for i in 1..n { children[parent[i] as usize].push(i); }
 
         let bytes: Vec<char> = s.chars().collect();
@@ -250,6 +257,7 @@ impl Solution {
                     max_depth = max_depth.max(child_depth + 1);
                 }
             }
+
             max_depth
         }
 

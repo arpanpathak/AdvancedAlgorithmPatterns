@@ -28,7 +28,9 @@ Output: []
 
 ## Intuition: Queueing Zero-In-Degree Vertices
 
-Courses and prerequisites form a **directed graph** with an edge `preReq -> course` representing each dependency. A valid course schedule is a **topological ordering** in which every directed edge points forward. A brute-force baseline that tests permutations of all courses takes $O(V! \cdot E)$ time. A repeated-scan baseline that searches all $V$ vertices on every iteration to locate an unscheduled course with no unsatisfied prerequisites still takes $O(V^2 + V \cdot E)$ time because it rescans vertices whose prerequisite counts did not change.
+Consider the four-course example `prerequisites = [[1,0],[2,0],[3,1],[3,2]]`. Course `0` has no prerequisites, so it can be taken immediately. Completing `0` satisfies the single prerequisite of both course `1` and course `2`, unlocking them next; course `3` requires both `1` and `2` (`2` prerequisites) and becomes available once both are finished. By contrast, in the two-course cycle `[[0,1],[1,0]]`, both courses start with `1` unsatisfied prerequisite, so neither can ever begin.
+
+Modeling courses and prerequisites as a **directed graph** with $V = \text{numCourses}$ vertices and $E$ directed edges `preReq -> course` turns a valid schedule into a **topological ordering** in which every directed edge points forward. A brute-force baseline that tests permutations of all $V$ courses and checks all $E$ edges takes $O(V! \cdot E)$ time. A repeated-scan baseline that searches all $V$ vertices on every iteration to locate an unscheduled course with no unsatisfied prerequisites still takes $O(V^2 + V \cdot E)$ time, because each pass rescans every vertex even when only a few prerequisite counts changed.
 
 **Kahn's algorithm** eliminates repeated scanning by maintaining an explicit `inDegree` count for every vertex and a FIFO queue of vertices whose `inDegree` has reached zero:
 
@@ -123,6 +125,7 @@ public class CourseScheduleII {
      */
     public int[] findOrder(int numCourses, int[][] prerequisites) {
         List<List<Integer>> graph = new ArrayList<>();
+
         for (int i = 0; i < numCourses; i++) graph.add(new ArrayList<>());
         int[] inDegree = new int[numCourses];
 
@@ -132,15 +135,18 @@ public class CourseScheduleII {
         }
 
         Queue<Integer> queue = new LinkedList<>();
+
         for (int i = 0; i < numCourses; i++) {
             if (inDegree[i] == 0) queue.offer(i);
         }
 
         int[] result = new int[numCourses];
         int written = 0;
+
         while (!queue.isEmpty()) {
             int course = queue.poll();
             result[written++] = course;
+
             for (int next : graph.get(course)) {
                 if (--inDegree[next] == 0) queue.offer(next);
             }
@@ -172,15 +178,18 @@ public:
         }
 
         std::queue<int> q;
+
         for (int i = 0; i < numCourses; i++) {
             if (inDegree[i] == 0) q.push(i);
         }
 
         std::vector<int> result;
+
         while (!q.empty()) {
             int course = q.front();
             q.pop();
             result.push_back(course);
+
             for (int next : graph[course]) {
                 if (--inDegree[next] == 0) q.push(next);
             }
@@ -213,6 +222,7 @@ def find_order(num_courses: int, prerequisites: list[list[int]]) -> list[int]:
     while queue:
         course = queue.popleft()
         result.append(course)
+
         for next_course in graph[course]:
             in_degree[next_course] -= 1
             if in_degree[next_course] == 0:
@@ -243,6 +253,7 @@ impl Solution {
 
         while let Some(course) = queue.pop_front() {
             result.push(course as i32);
+
             for &next in &graph[course] {
                 in_degree[next] -= 1;
                 if in_degree[next] == 0 {
@@ -340,17 +351,21 @@ For `prerequisites = [[0,1],[1,0]]`, both vertices start with in-degree `1`, the
 
 ## Complexity
 
-**Time.** Each vertex is dequeued at most once and each directed edge is examined at most once:
+**Time.** Let $V = \text{numCourses}$ be the number of courses and $E$ be the number of directed prerequisite edges. Each vertex is dequeued at most once and each directed edge is examined at most once:
 
 $$
 T(V, E) = O(V + E)
 $$
+
+In the algorithm, each course enters and leaves the FIFO queue at most once, and each prerequisite edge executes a single decrement of `inDegree[neighbor]`.
 
 **Space.** The adjacency list, in-degree array, queue, and output array require linear space:
 
 $$
 S(V, E) = O(V + E)
 $$
+
+The adjacency list holds $V$ lists totaling $E$ edges, while `inDegree`, the queue, and `result` each store at most $V$ course indices.
 
 ## Variants and Follow-Ups
 

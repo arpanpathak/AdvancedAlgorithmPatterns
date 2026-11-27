@@ -28,15 +28,17 @@ Output: 2
 
 ## Intuition: Reducing 2D Overlap to 1D Sweep-Line Intervals
 
+Slide a vertical scanner from left to right across the example rectangles `A = [0, 5, 5, 10]`, `B = [3, 3, 7, 7]`, `C = [6, 2, 10, 6]`, and `D = [15, 10, 20, 15]`. At `x = 0`, `A` enters the active set (`y`-span `[5, 10]`). At `x = 3`, `B` enters (`y`-span `[3, 7]`); because `A` is currently active and `[5, 10]` overlaps `[3, 7]`, pair `A ∩ B` is counted (`count = 1`). At `x = 5`, `A` exits the active set, so when `C` enters at `x = 6` (`y`-span `[2, 6]`), `A` is already gone and `C` is tested only against `B`, finding `B ∩ C` (`count = 2`). By tracking which rectangles currently straddle the vertical line, 2D overlap reduces to a 1D vertical interval test among active rectangles.
+
 ### Why the Baseline Fails
 
-Checking all $\binom{n}{2}$ pairs via the 2D axis-separation test from [Section 3.31](../ch03-arrays/rectangle-overlap.md) requires $\Theta(n^2)$ comparisons. At $n = 10^5$, this reaches $5 \times 10^9$ checks even when most rectangles are horizontally disjoint.
+Checking all $\binom{n}{2}$ pairs among $n$ rectangles via the 2D axis-separation test from [Section 3.31](../ch03-arrays/rectangle-overlap.md) requires $\Theta(n^2)$ comparisons. At $n = 10^5$, this reaches $5 \times 10^9$ checks even when most rectangles are horizontally disjoint.
 
 ### The Structural Invariant
 
-Applying the vertical sweep-line technique from [Section 7.8](../ch07-heaps/the-skyline-problem.md) eliminates the $x$-dimension by sorting events along the $x$-axis. Each rectangle contributes a `START` event at `bottomX` and an `END` event at `topX`. A rectangle is **active** while the sweep line lies strictly between its left and right edges. Two rectangles overlap with positive area **if and only if** at the moment the later rectangle enters (`START`), the earlier rectangle is active and their vertical $y$-intervals intersect (`r1.bottomY < r2.topY && r2.bottomY < r1.topY`).
+Applying the vertical sweep-line technique from [Section 7.8](../ch07-heaps/the-skyline-problem.md) eliminates the $x$-dimension by sorting events along the $x$-axis. Each rectangle contributes a `START` event at `bottomX` and an `END` event at `topX`. A rectangle is **active** while the sweep line lies strictly between its left and right edges. Two rectangles `r1` and `r2` overlap with positive area **if and only if** at the moment the later rectangle enters (`START`), the earlier rectangle is active and their vertical $y$-intervals intersect (`r1.bottomY < r2.topY && r2.bottomY < r1.topY`).
 
-Maintaining the active set in a balanced binary search tree (`TreeSet` sorted by `bottomY`) allows `headSet` to skip every active rectangle whose `bottomY >= R.topY`, reducing runtime to $O(n \log n + k)$ where $k$ is the number of reported overlaps.
+Maintaining the active set in a balanced binary search tree (`TreeSet` sorted by `bottomY`) allows `headSet` to prune every active rectangle whose `bottomY >= currentRect.topY` without inspecting it, reducing runtime to $O(n \log n + k)$ where $n$ is the number of rectangles and $k$ is the number of inspected vertical candidates (reported overlaps when using an interval tree). Physically in the sweep loop, each `START` event queries `activeRects.headSet(...)` to count intersections and inserts `currentRect`, while each `END` event removes `event.rect` so horizontally disjoint rectangles never meet.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -154,6 +156,7 @@ class Rectangle:
 def count_overlapping_pairs_sweep_line(rects):
     # events: (x, type, rect) with type START before END on equal x
     events = []
+
     for r in rects:
         events.append((r.bottomX, 1, r))   # START
         events.append((r.topX, -1, r))     # END
@@ -164,6 +167,7 @@ def count_overlapping_pairs_sweep_line(rects):
 
     active = []   # sorted by bottomY (kept with insort)
     count = 0
+
     for x, typ, r in events:
         if typ == 1:
             # candidates: active rects with bottomY < r.topY
@@ -175,6 +179,7 @@ def count_overlapping_pairs_sweep_line(rects):
             insort(active, r, key=lambda a: a.bottomY)
         else:
             active.remove(r)
+
     return count
 ```
 
@@ -194,6 +199,7 @@ class CountOverlappingPairs {
      */
     public int countOverlappingPairs(int[][] rectangles) {
         List<int[]> events = new ArrayList<>();   // {x, type, bx, by, tx, ty}
+
         for (int[] r : rectangles) {
             events.add(new int[]{r[0], 1, r[0], r[1], r[2], r[3]});   // START
             events.add(new int[]{r[2], -1, r[0], r[1], r[2], r[3]});  // END
@@ -207,6 +213,7 @@ class CountOverlappingPairs {
         for (int[] e : events) {
             if (e[1] == 1) {   // START
                 Rect cur = new Rect(e[2], e[3], e[4], e[5]);
+
                 for (int[] a : active.headSet(new int[]{0, cur.ty(), 0, 0, 0, 0}, false)) {
                     Rect ar = new Rect(a[2], a[3], a[4], a[5]);
                     if (ar.ty() > cur.by() && yOverlap(cur, ar)) count++;
@@ -216,6 +223,7 @@ class CountOverlappingPairs {
                 active.remove(e);
             }
         }
+
         return count;
     }
 }

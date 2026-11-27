@@ -22,7 +22,9 @@ Input:  word = "apple", abbr = "a2e"                       -> false
 
 ## Intuition: Synchronized Two-Pointer Expansion
 
-A naive baseline expands `abbr` into an explicit wildcard string (replacing each skip count $k$ with $k$ placeholder characters) and compares the expanded buffer against `word` index by index. Beyond allocating $\Theta(|\text{word}|)$ auxiliary memory, an adversarial abbreviation such as `"999999999"` encodes a skip length far exceeding `word.length`, triggering massive unnecessary allocation before a length mismatch is detected.
+Walk through `word = "internationalization"` alongside `abbr = "i12iz4n"`. Starting at the front of both strings, `'i'` matches `word[0]`, the digit run `"12"` jumps the word cursor forward by $12$ characters over `"nternational"` to index `13` (`'i'`), `'i'` and `'z'` match `word[13]` and `word[14]`, `'4'` jumps over `"atio"` to index `19`, and `'n'` matches `word[19]`. Both cursors land at the exact ends of their strings. By contrast, on `word = "apple"` and `abbr = "a2e"`, `'a'` matches `word[0]`, `'2'` jumps over `"pp"` to `word[3] = 'l'`, and `'e'` mismatches `'l'`, returning `false`.
+
+A wildcard-expansion baseline expands `abbr` into an explicit pattern string by replacing each decimal skip count $k$ with $k$ placeholder characters and comparing the expanded buffer against `word` index by index. Beyond allocating $\Theta(|\text{word}|)$ auxiliary memory (where $|\text{word}|$ is the length of `word`), an adversarial abbreviation such as `"999999999"` encodes a skip length far exceeding `word.length`, triggering massive unnecessary allocation before a length mismatch is detected.
 
 Validating an abbreviation does not require materializing an expanded string; instead, two indices `i` (into `word`) and `j` (into `abbr`) walk forward in lockstep while maintaining the prefix-alignment invariant that `abbr[0..j)` is a valid abbreviation of `word[0..i)`. Whenever `abbr[j]` is a lowercase letter, it must match `word[i]` directly, and both pointers advance by one. Whenever `abbr[j]` is a decimal digit, the algorithm first checks for an illegal leading zero (`abbr[j] == '0'`) and immediately rejects if found; otherwise, it parses the entire maximal run of consecutive digits into an integer skip count `count` and advances `i` by `count`. After the loop terminates, `abbr` is valid if and only if both pointers have reached the exact end of their respective strings (`i == word.length && j == abbr.length`), which simultaneously detects both skip overshoots (`i > word.length`) and unconsumed trailing characters.
 
@@ -125,6 +127,7 @@ public class ValidWordAbbreviation {
                 if (abbr.charAt(j) == '0') return false;
 
                 int count = 0;
+
                 while (j < abbr.length() && Character.isDigit(abbr.charAt(j))) {
                     count = count * 10 + (abbr.charAt(j) - '0');
                     j++;
@@ -136,6 +139,7 @@ public class ValidWordAbbreviation {
                 j++;
             }
         }
+
         return i == word.length() && j == abbr.length();
     }
 }
@@ -160,6 +164,7 @@ public:
                 if (abbr[j] == '0') return false;
 
                 int count = 0;
+
                 while (j < (int)abbr.size() && std::isdigit(abbr[j])) {
                     count = count * 10 + (abbr[j] - '0');
                     j++;
@@ -171,6 +176,7 @@ public:
                 j++;
             }
         }
+
         return i == (int)word.size() && j == (int)abbr.size();
     }
 };
@@ -191,6 +197,7 @@ def valid_word_abbreviation(word: str, abbr: str) -> bool:
                 return False
 
             count = 0
+
             while j < len(abbr) and abbr[j].isdigit():
                 count = count * 10 + int(abbr[j])
                 j += 1
@@ -219,6 +226,7 @@ impl Solution {
                 if a[j] == '0' { return false; }
 
                 let mut count = 0;
+
                 while j < a.len() && a[j].is_ascii_digit() {
                     count = count * 10 + a[j] as i32 - '0' as i32;
                     j += 1;
@@ -251,17 +259,23 @@ Walking through the 20-character word (`"internationalization"`) with `i = 0` an
 
 ## Complexity
 
-**Time.** Each character of `abbr` is processed once and pointer `i` advances monotonically across `word`, giving linear time in the combined input length ($O(|word| + |abbr|)$):
+Let $n = |\text{word}| + |\text{abbr}|$ denote the combined length of `word` and `abbr`.
+
+**Time.** Each character of `abbr` is processed once and pointer `i` advances monotonically across `word`:
 
 $$
 T(n) = O(n)
 $$
+
+Neither pointer ever moves backward, so total work is linear in the combined input length.
 
 **Space.** Only constant-size scalar variables (`i`, `j`, and `count`) are allocated:
 
 $$
 S(n) = O(1)
 $$
+
+No expanded buffer or sliced substring is created.
 
 ## Variants & follow-ups
 

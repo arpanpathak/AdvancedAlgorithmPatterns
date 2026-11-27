@@ -21,9 +21,17 @@ Input:  n = 4, k = 2   -> Output: [[1,2],[1,3],[1,4],[2,3],[2,4],[3,4]]
 
 ## Intuition: The Subsets Backtrack with a Size Cap
 
+Picture selecting `k = 2` numbers from `1..4` (`n = 4`). After picking `1` as the first element, the second element only needs to come from `{2, 3, 4}`, yielding `[1, 2]`, `[1, 3]`, and `[1, 4]`. As soon as `current` reaches length `2`, recursion stops immediately rather than extending `[1, 2]` into `[1, 2, 3]`. Unwinding then picks `2` and pairs it only with `{3, 4}` to emit `[2, 3]` and `[2, 4]`, and finally picks `3` with `4` to emit `[3, 4]`.
+
 Generating all $2^n$ subsets from [12.1](subsets.md) and retaining only those of length `k` wastes exponential work whenever `k` is small or close to `n`: for $n = 20$ and $k = 2$, the power-set baseline constructs $2^{20} = 1{,}048{,}576$ subsets to emit only $\binom{20}{2} = 190$ pairs.
 
-The structural invariant that restricts the search strictly to $k$-element combinations is a **depth-bounded strictly increasing sequence**: every $k$-combination of $\{1, \dots, n\}$ is uniquely represented as $1 \le x_1 < x_2 < \dots < x_k \le n$. By stopping recursion immediately once `current.size == k` and advancing the loop bound to `i + 1` on every recursive call, the search never exceeds depth `k` and never produces unordered duplicates such as `[2, 1]`.
+The structural invariant that restricts the search strictly to $k$-element combinations is a **depth-bounded strictly increasing sequence**: every $k$-combination chosen from $\{1, \dots, n\}$ is uniquely represented by $k$ selected integers $x_1, x_2, \dots, x_k$ satisfying:
+
+$$
+1 \le x_1 < x_2 < \dots < x_k \le n
+$$
+
+In the algorithm, the base guard `if (current.size == k)` truncates every path at depth `k`, while passing `i + 1` as the next `start` forces each subsequent choice to be strictly larger than the previous one, eliminating unordered duplicates such as `[2, 1]`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -228,17 +236,23 @@ Output: [[1,2],[1,3],[1,4],[2,3],[2,4],[3,4]] ✓
 
 ## Complexity
 
-**Time.** There are $C(n, k)$ valid combinations, each requiring $O(k)$ time to copy into the output:
+Let $n$ be the upper bound of `1..n`, $k$ be the target combination size, and $C(n, k) = \binom{n}{k}$ be the number of $k$-element subsets of $n$ elements.
+
+**Time.** There are $C(n, k)$ valid combinations, each requiring $O(k)$ time to copy `current` into `result`:
 
 $$
 T(n, k) = O(k \cdot C(n, k))
 $$
 
-**Space.** Recursion stack depth and current path storage:
+Each leaf at depth `k` clones a list of $k$ integers, which dominates the work across internal nodes.
+
+**Space.** Recursion stack depth and current path storage (excluding the returned output list):
 
 $$
 S(n, k) = O(k)
 $$
+
+Because recursion terminates as soon as `current.size == k`, both the call stack and `current` hold at most $k$ entries at any instant.
 
 ## Variants and Follow-Ups
 

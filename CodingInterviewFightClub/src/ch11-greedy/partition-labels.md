@@ -22,9 +22,11 @@ Input:  s = "eccbbbbdec"                 -> Output: [10]
 
 ## Intuition: A Partition Ends Where Its Characters' Last Occurrences Peak
 
-Testing all $2^{n - 1}$ cut subsets takes exponential time, and even a quadratic greedy scan that checks at each index whether any character in the current prefix reappears in the remaining suffix repeats $O(n)$ membership work per position.
+Consider the first example `s = "ababcbacadefegdehijhklij"`. The very first character `'a'` appears again at index `8`, so the first partition cannot close before index `8`. Scanning through indices `0` to `8` encounters `'b'` (last seen at `5`) and `'c'` (last seen at `7`), neither of which extends past `8`. Once the scan reaches index `8`, every character inside `"ababcbaca"` has made its final appearance in the string, so the first cut closes immediately with length `9`. In contrast, on `s = "eccbbbbdec"`, `'e'` starts at `0` and reappears at `8`, while `'c'` inside that span reappears at `9`, pushing the required boundary all the way to the end for a single partition of length `10`.
 
-Every distinct character `c` appearing in `s` defines an indivisible span $[\text{first}(c), \text{last}(c)]$ that must lie completely inside one partition. Precomputing `lastSeenAt[c]` as the rightmost index of each character converts the partitioning constraint into a frontier-closure invariant: once a partition starts at `startIndex`, scanning index `i` forces the current partition's right endpoint to reach at least `maxLastIndex = max(maxLastIndex, lastSeenAt[s[i]])`. At the earliest index where `i == maxLastIndex`, every character seen in `[startIndex, i]` has reached its final occurrence, so the partition closes. Cutting earlier splits an active character span (invalid), whereas delaying the cut merges two independent valid partitions and strictly reduces the total partition count.
+For a string of length $n$, testing all $2^{n - 1}$ cut subsets takes exponential time, and even a quadratic greedy scan that checks at each index whether any character in the current prefix reappears in the remaining suffix repeats $O(n)$ membership work per position.
+
+Instead, view each distinct character `c` in `s` as defining an indivisible span $[\text{first}(c), \text{last}(c)]$, where $\text{first}(c)$ and $\text{last}(c)$ are the leftmost and rightmost indices of `c` in `s`. Because `c` may appear in at most one part, its entire span must lie inside a single partition. Precomputing `lastSeenAt[c] = last(c)` turns the partitioning rule into a frontier-closure invariant: let `startIndex` mark the start of the active partition, `i` be the current scan index, and `maxLastIndex` track the farthest last occurrence among all characters seen in `[startIndex, i]`. At each step, the algorithm updates `maxLastIndex = max(maxLastIndex, lastSeenAt[s[i]])`, extending the partition's minimum required right endpoint whenever a character recurs further ahead. At the earliest index where `i == maxLastIndex`, no character in `[startIndex, i]` appears later in `s`, so the algorithm emits the part length `i - startIndex + 1` and advances `startIndex` to `i + 1`. Cutting earlier splits an active character span (invalid), whereas delaying the cut merges two independent valid partitions and strictly reduces the total partition count.
 
 Tracing `s = "abacdc"` with precomputed last occurrences (`a -> 2`, `b -> 1`, `c -> 5`, `d -> 4`):
 
@@ -111,6 +113,7 @@ public class PartitionLabels {
      */
     public List<Integer> partitionLabels(String s) {
         int[] last = new int[26];
+
         for (int i = 0; i < s.length(); i++) last[s.charAt(i) - 'a'] = i;
 
         List<Integer> result = new ArrayList<>();
@@ -124,6 +127,7 @@ public class PartitionLabels {
                 start = i + 1;
             }
         }
+
         return result;
     }
 }
@@ -143,6 +147,7 @@ public:
      */
     std::vector<int> partitionLabels(std::string s) {
         std::array<int, 26> last{};
+
         for (int i = 0; i < (int)s.size(); i++) last[s[i] - 'a'] = i;
 
         std::vector<int> result;
@@ -156,6 +161,7 @@ public:
                 start = i + 1;
             }
         }
+
         return result;
     }
 };
@@ -188,6 +194,7 @@ impl Solution {
     /// @return  partition lengths
     pub fn partition_labels(s: String) -> Vec<i32> {
         let mut last = [0usize; 26];
+
         for (i, b) in s.bytes().enumerate() {
             last[(b - b'a') as usize] = i;
         }
@@ -203,6 +210,7 @@ impl Solution {
                 start = i + 1;
             }
         }
+
         result
     }
 }
@@ -223,13 +231,15 @@ Output: [9,7,8]
 
 ## Complexity
 
-**Time.** Two linear passes over `s`:
+Let $n$ be the length of the input string `s`.
+
+**Time.** One pass populates `lastSeenAt` and a second pass tracks `maxLastIndex` and emits partition lengths:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Fixed-size alphabet table (26 lowercase letters):
+**Space.** The last-occurrence table stores at most 26 entries for lowercase English letters (excluding the output list):
 
 $$
 S(n) = O(1)

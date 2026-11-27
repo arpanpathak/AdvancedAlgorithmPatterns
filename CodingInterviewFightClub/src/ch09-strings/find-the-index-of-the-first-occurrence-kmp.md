@@ -22,14 +22,16 @@ Input:  haystack = "aabaabaafa", needle = "aabaaf" -> Output: 3
 
 ## Intuition: Reusing Partial Matches via the LPS Array
 
-A direct sliding-window matcher aligns `needle[0]` with each text offset $s \in [0, n - m]$ and compares characters from left to right. On repetitive inputs such as `haystack = "aaaaa...ab"` and `needle = "aaab"`, the scan matches $m - 1$ characters before failing on the last position, then discards all $m - 1$ verified comparisons by retreating the text pointer to $s + 1$ and resetting the pattern pointer `j` to `0`. This redundant rescanning degrades worst-case time complexity to $\Theta(n \cdot m)$ (up to $10^8$ comparisons at $n = m = 10^4$). Even Rabin-Karp ([9.8](find-the-index-of-the-first-occurrence.md)) relies on probabilistic collision avoidance and falls back to $O(n \cdot m)$ under adversarial hash collisions.
+Consider Example 2 with `haystack = "aabaabaafa"` and `needle = "aabaaf"`. Scanning from the start matches the first five characters `"aabaa"` before failing at text index `5` (`'b'` in `haystack` against `'f'` in `needle`). A brute-force matcher discards all five verified characters and restarts at text index `1`. Notice, however, that the matched prefix `"aabaa"` ends with `"aa"`, which is also the first two characters of `needle`. Keeping the text pointer fixed at index `5` (`'b'`) and sliding the pattern pointer back to index `2` (`'b'`) reuses those two matched `'a'`s and immediately matches `"baaf"` to locate `needle` at index `3`.
 
-The Knuth-Morris-Pratt (KMP) algorithm eliminates every backward step of the text pointer `i` by precomputing the self-overlapping structure of `needle`. The **Longest Proper Prefix which is also a Suffix (LPS)** array stores, at each index $k$, the maximum length $\text{lps}[k] < k + 1$ such that `needle[0..lps[k]-1] == needle[k-lps[k]+1..k]`. When a mismatch occurs at `haystack[i] != needle[j]` with `j > 0`, the algorithm already knows that `haystack[i-j..i-1]` equals `needle[0..j-1]`. Consequently, any shift smaller than $j - \text{lps}[j - 1]$ is mathematically guaranteed to mismatch before reaching index `i`, while shifting directly to `j = lps[j - 1]` preserves the maximal already-matched prefix without re-examining `haystack[i]`.
+Let $n = |haystack|$ and $m = |needle|$ denote the lengths of the text and pattern. A direct sliding-window matcher aligns `needle[0]` with each text offset $s \in [0, n - m]$ and compares characters from left to right. On repetitive inputs such as `haystack = "aaaaa...ab"` and `needle = "aaab"`, the scan matches $m - 1$ characters before failing on the last position, then discards all $m - 1$ verified comparisons by retreating the text pointer to $s + 1$ and resetting the pattern pointer `j` to `0`. This redundant rescanning degrades worst-case time complexity to $\Theta(n \cdot m)$ (up to $10^8$ comparisons at $n = m = 10^4$). Even Rabin-Karp ([9.8](find-the-index-of-the-first-occurrence.md)) relies on probabilistic collision avoidance and falls back to $O(n \cdot m)$ under adversarial hash collisions.
+
+The Knuth-Morris-Pratt (KMP) algorithm eliminates every backward step of the text pointer `i` by precomputing the self-overlapping structure of `needle`. For each pattern index $k \in [0, m)$, the **Longest Proper Prefix which is also a Suffix (LPS)** array stores the maximum length $\text{lps}[k] < k + 1$ such that `needle[0..lps[k]-1] == needle[k-lps[k]+1..k]` (the longest prefix of `needle[0..k]` strictly shorter than `needle[0..k]` that also appears at the end of `needle[0..k]`). When a mismatch occurs at `haystack[i] != needle[j]` with `j > 0`, the algorithm already knows that `haystack[i-j..i-1]` equals `needle[0..j-1]`. Consequently, any shift smaller than $j - \text{lps}[j - 1]$ is mathematically guaranteed to mismatch before reaching index `i`; physically, the search loop keeps `i` fixed and updates `j = lps[j - 1]`, sliding the pattern forward to preserve the longest already-matched prefix without re-examining earlier characters of `haystack`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Because `lps[j - 1]` records the longest proper border of `needle[0..j - 1]`, setting `j = lps[j - 1]` on a mismatch skips all provably futile alignments and keeps the text pointer `i` monotonically non-decreasing. By an amortized potential argument ($\Phi = j$), each increment of `i` increases $j$ by at most $1$ and each fallback strictly decreases $j \ge 0$, bounding total search operations to at most $2n$ and total LPS construction operations to at most $2m$ for deterministic $O(n + m)$ worst-case time.
+Because `lps[j - 1]` records the longest proper border of `needle[0..j - 1]`, setting `j = lps[j - 1]` on a mismatch skips all provably futile alignments and keeps the text pointer `i` monotonically non-decreasing. Tracking the number of currently matched pattern characters with the potential function $\Phi = j$, each increment of `i` increases $j$ by at most $1$ and each fallback strictly decreases $j \ge 0$; thus total fallbacks cannot exceed total increments, bounding total search operations to at most $2n$ and total LPS construction operations to at most $2m$ for deterministic $O(n + m)$ worst-case time.
 
 </div>
 
@@ -59,7 +61,7 @@ Constructing the LPS array applies the exact same automaton transition to `needl
 
 ## Approach 1: Direct Comparison and Rabin-Karp (see [9.8](find-the-index-of-the-first-occurrence.md))
 
-Direct character-by-character comparison takes $O(n \cdot m)$ time in the worst case. Rabin-Karp achieves $O(n + m)$ expected time through rolling hashes, with a worst-case bound of $O(n \cdot m)$ under adversarial collisions due to the confirmation pass.
+For text length $n = |haystack|$ and pattern length $m = |needle|$, direct character-by-character comparison takes $O(n \cdot m)$ time in the worst case. Rabin-Karp achieves $O(n + m)$ expected time through rolling hashes, with a worst-case bound of $O(n \cdot m)$ under adversarial collisions due to the confirmation pass.
 
 ## Approach 2: KMP with the LPS Array (Optimal)
 
@@ -129,17 +131,20 @@ public class FindTheIndexOfTheFirstOccurrenceKmp {
 
             if (j == needle.length()) return i - j;      // pattern found
         }
+
         return -1;
     }
 
     private int[] buildLPS(String needle) {
         int[] lps = new int[needle.length()];
         int i = 0, j = 1;
+
         while (j < needle.length()) {
             if (needle.charAt(j) == needle.charAt(i)) lps[j++] = ++i;
             else if (i != 0) i = lps[i - 1];
             else lps[j++] = 0;
         }
+
         return lps;
     }
 }
@@ -153,11 +158,13 @@ class FindTheIndexOfTheFirstOccurrenceKmp {
     std::vector<int> buildLPS(const std::string& needle) {
         std::vector<int> lps(needle.size(), 0);
         int len = 0, i = 1;
+
         while (i < (int)needle.size()) {
             if (needle[i] == needle[len]) lps[i++] = ++len;
             else if (len != 0) len = lps[len - 1];
             else lps[i++] = 0;
         }
+
         return lps;
     }
 
@@ -172,6 +179,7 @@ public:
 
         auto lps = buildLPS(needle);
         int i = 0, j = 0;
+
         while (i < (int)haystack.size()) {
             if (haystack[i] == needle[j]) { i++; j++; }
             else if (j > 0) j = lps[j - 1];              // fall back
@@ -179,6 +187,7 @@ public:
 
             if (j == (int)needle.size()) return i - j;   // pattern found
         }
+
         return -1;
     }
 };
@@ -197,6 +206,7 @@ def str_str(haystack: str, needle: str) -> int:
     def build_lps(p: str) -> list[int]:
         lps = [0] * len(p)
         i, j = 0, 1
+
         while j < len(p):
             if p[j] == p[i]:
                 i += 1
@@ -207,10 +217,12 @@ def str_str(haystack: str, needle: str) -> int:
             else:
                 lps[j] = 0
                 j += 1
+
         return lps
 
     lps = build_lps(needle)
     i = j = 0
+
     while i < len(haystack):
         if haystack[i] == needle[j]:
             i += 1
@@ -222,6 +234,7 @@ def str_str(haystack: str, needle: str) -> int:
 
         if j == len(needle):
             return i - j                # pattern found
+
     return -1
 ```
 
@@ -238,6 +251,7 @@ impl Solution {
 
         let mut lps = vec![0usize; n.len()];
         let (mut len, mut j) = (0usize, 1usize);
+
         while j < n.len() {
             if n[j] == n[len] {
                 len += 1;
@@ -251,6 +265,7 @@ impl Solution {
         }
 
         let (mut i, mut j) = (0usize, 0usize);
+
         while i < h.len() {
             if h[i] == n[j] {
                 i += 1;
@@ -288,7 +303,9 @@ The mismatch at `i = 5` illustrates the KMP transition: instead of restarting at
 
 ## Complexity
 
-**Time.** Both pointers perform amortized linear work:
+Let $n = |haystack|$ and $m = |needle|$ be the lengths of the text and pattern.
+
+**Time.** Building the LPS array performs at most $2m$ iterations and the search loop performs at most $2n$ iterations because `i` never retreats and each fallback strictly decreases `j`:
 
 $$
 T(n, m) = O(n + m) \quad \text{(worst case, guaranteed)}

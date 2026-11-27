@@ -22,12 +22,16 @@ Input:  nums = [2,10,20,19,1] -> Output: 47
 
 ## Intuition: Right-to-Left Greedy Splitting
 
+Consider `nums = [5, 7, 3]`. Splitting the rightmost `3` would only shrink the ceiling allowed for `7` and `5`, so `3` stays intact as the upper bound for everything to its left. Moving left to `7`, since `7 > 3`, `7` must be broken into parts that are each at most `3`. At least 3 parts are required (2 splits), because two parts of size at most `3` sum to at most `6`. Splitting `7` as evenly as possible into `[2, 2, 3]` keeps every piece at most `3` while making the leftmost piece as large as possible (`2`), which becomes the new upper bound for `5`. Moving left to `5`, since `5 > 2`, splitting `5` into 3 balanced parts `[1, 2, 2]` (2 more splits) yields `[1, 2, 2, 2, 2, 3]` in 4 operations total.
+
 A left-to-right greedy pass fails because splitting an earlier element cannot repair a smaller element discovered later in the array, while searching over all integer partitions of each element grows exponentially in the element values.
 
-Because splitting replaces a positive integer with strictly smaller positive integers, splitting the rightmost element `nums[n - 1]` only tightens the upper bound imposed on all earlier elements without benefiting any suffix. Therefore, `nums[n - 1]` must remain unsplit, and the array should be processed from right to left. Whenever `nums[i] > bound` (where `bound = nums[i + 1]` is the maximum allowed value for the rightmost piece of `nums[i]`), two coupled optimality requirements govern the split:
+For an array `nums` of length $n$, splitting replaces a positive integer with strictly smaller positive integers, so splitting the rightmost element `nums[n - 1]` only tightens the upper bound imposed on all earlier elements without benefiting any suffix. Therefore, `nums[n - 1]` remains unsplit, and the array is processed from right to left. Whenever index $i$ satisfies `nums[i] > bound` (where `bound = nums[i + 1]` is the maximum allowed value for the rightmost piece of `nums[i]`), two coupled optimality requirements govern the split:
 
-1. **Minimum split count (ceiling division):** Every resulting piece must be at most `bound`, so at least `pieces = ceil(nums[i] / bound) = (nums[i] + bound - 1) / bound` pieces are required, costing `pieces - 1` split operations.
-2. **Maximum leftmost piece (floor division):** To give `nums[i - 1]` the loosest possible upper bound, the smallest (leftmost) piece among those `pieces` parts must be as large as possible. By the pigeonhole principle, the minimum of `pieces` positive integers summing to `nums[i]` cannot exceed `floor(nums[i] / pieces)`. Distributing the remainder `nums[i] % pieces` across the rightmost parts achieves that exact bound while keeping every part at most `bound`.
+1. **Minimum split count (ceiling division):** Every resulting piece must be at most `bound`, so splitting `nums[i]` requires at least $k = \lceil \text{nums}[i] / \text{bound} \rceil$ pieces (computed in integer arithmetic as `pieces = (nums[i] + bound - 1) / bound`), costing $k - 1$ split operations.
+2. **Maximum leftmost piece (floor division):** To give `nums[i - 1]` the loosest possible upper bound, the smallest (leftmost) piece among those $k$ parts must be as large as possible. By the pigeonhole principle, the minimum of $k$ positive integers summing to `nums[i]` cannot exceed $\lfloor \text{nums}[i] / k \rfloor$ (`nums[i] / pieces`). Distributing the remainder `nums[i] % pieces` across the rightmost parts achieves that exact bound while keeping every part at most `bound`.
+
+In the backward loop, these two formulas translate directly into adding `pieces - 1` to `answer` and overwriting `nums[i]` with `nums[i] / pieces` so the next iteration at `i - 1` reads the maximized upper bound in constant time.
 
 Tracing `nums = [5, 7, 3]` illustrates how non-divisible splits apply both ceiling division and floor division:
 
@@ -107,6 +111,7 @@ public class MinimumReplacementToSortTheArray {
             answer += pieces - 1;
             nums[i] = nums[i] / pieces;
         }
+
         return answer;
     }
 }
@@ -132,6 +137,7 @@ public:
             answer += pieces - 1;
             nums[i] = nums[i] / pieces;
         }
+
         return answer;
     }
 };
@@ -176,6 +182,7 @@ impl Solution {
             answer += pieces - 1;
             nums[i] = (curr / pieces) as i32;
         }
+
         answer
     }
 }
@@ -193,13 +200,13 @@ Output: 2 ✓  ([3,3,3,3] via splitting 9 into three 3s)
 
 ## Complexity
 
-**Time.** A single right-to-left linear pass:
+**Time.** For an array of length $n$, the single right-to-left linear pass performs constant-time arithmetic per element:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** In-place update using constant auxiliary space:
+**Space.** In-place update of `nums[i]` using constant auxiliary space:
 
 $$
 S(n) = O(1)

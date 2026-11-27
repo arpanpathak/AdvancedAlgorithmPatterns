@@ -22,13 +22,15 @@ Input:  s = "aeiou", k = 2       -> Output: 2
 
 ## Intuition: Fixed-Size Vowel Counter
 
+Trace `s = "abciiidef"` with window length `k = 3`. The first 3-character frame `"abc"` contains `1` vowel (`'a'`). Shifting one slot right to `"bci"` adds `'i'` (`+1`) and drops `'a'` (`-1`), keeping the count at `1` without re-checking `'b'` or `'c'`. Shifting to `"cii"` adds `'i'` (`+1`) and drops `'b'` (`-0`) to reach `2`, and shifting to `"iii"` adds `'i'` (`+1`) and drops `'c'` (`-0`) to reach the maximum of `3`.
+
 ### Why the Baseline Fails
 
-Counting vowels from scratch across every length-$k$ substring scans $k$ characters at each of the $n - k + 1$ starting indices, costing $\Theta(nk)$ time. Because consecutive substrings overlap on $k - 1$ characters, all interior vowel indicators remain unchanged between adjacent positions.
+Let $n = |s|$ be the string length. Counting vowels from scratch across every length-$k$ substring scans $k$ characters at each of the $n - k + 1$ starting indices, costing $\Theta(nk)$ time. Because consecutive substrings overlap on $k - 1$ characters, all interior vowel indicators remain unchanged between adjacent positions.
 
 ### The Structural Invariant
 
-Define the binary indicator $v(c) = 1$ if $c \in \{\text{a}, \text{e}, \text{i}, \text{o}, \text{u}\}$ and $0$ otherwise. The vowel count of the window `[i - k + 1, i]` is the fixed-size running sum of this indicator array, obeying the same $O(1)$ recurrence as [15.4](maximum-average-subarray.md): add $v(s[i])$ on entry, score the window once `i >= k - 1`, and subtract $v(s[i - k + 1])$ before advancing:
+Define the binary indicator $v(c) = 1$ if character $c \in \{\text{a}, \text{e}, \text{i}, \text{o}, \text{u}\}$ and $v(c) = 0$ otherwise. The vowel count of the window `[i - k + 1, i]` is the fixed-size running sum of this indicator array, obeying the same $O(1)$ recurrence as [15.4](maximum-average-subarray.md): add $v(s[i])$ on entry, record `maxCount` once `i >= k - 1`, and subtract $v(s[i - k + 1])$ before advancing. In the algorithm, each loop iteration performs at most one increment for the entering character `s[i]` and one decrement for the leaving character `s[i - k + 1]`:
 
 ```kotlin
 for (i in 0 until s.length) {
@@ -114,6 +116,7 @@ public class MaximumNumberOfVowelsInASubstringOfGivenLength {
                 if (VOWELS.indexOf(s.charAt(i - k + 1)) >= 0) count--;
             }
         }
+
         return best;
     }
 }
@@ -134,6 +137,7 @@ public:
         auto isVowel = [](char c) { return c == 'a' || c == 'e' || c == 'i' || c == 'o' || c == 'u'; };
 
         int count = 0, best = 0;
+
         for (int i = 0; i < (int)s.size(); i++) {
             if (isVowel(s[i])) count++;
 
@@ -142,6 +146,7 @@ public:
                 if (isVowel(s[i - k + 1])) count--;
             }
         }
+
         return best;
     }
 };
@@ -191,6 +196,7 @@ impl Solution {
                 }
             }
         }
+
         best
     }
 }
@@ -211,17 +217,23 @@ Output: 3 ✓
 
 ## Complexity
 
+Let $n = |s|$ denote the length of the input string.
+
 **Time.** One pass over the string with $O(1)$ work per character:
 
 $$
 T(n) = O(n)
 $$
 
+Each character is tested for vowel membership at most twice: once upon entering at index `i` and once upon departing at index `i - k + 1`.
+
 **Space.** Constant scalar state:
 
 $$
 S(n) = O(1)
 $$
+
+Only the two integer counters (`vowelWindowCount` and `maxCount`) and the fixed 5-character vowel set are stored.
 
 ## Variants and Follow-Ups
 

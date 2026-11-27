@@ -22,9 +22,11 @@ Input:  numOnes = 3, numZeros = 2, numNegOnes = 1, k = 4   -> Output: 2
 
 ## Intuition: Selecting in Descending Value Order
 
-Materializing the bag as an explicit array of length `numOnes + numZeros + numNegOnes`, sorting it in descending order, and summing the first `k` elements requires $O(n \log n)$ time and $O(n)$ memory. Even a simulation loop that decrements `k` one item at a time runs in $O(k)$ time, which exceeds time limits when each bucket contains up to $10^9$ items.
+Consider a bag holding `numOnes = 3` ones, `numZeros = 2` zeros, and `numNegOnes = 1` negative one. Selecting `k = 2` items maximizes the sum by drawing two `1`s for a total of `2`. Increasing the quota to `k = 4` exhausts all three `1`s and draws one `0`, holding the total at `3`. Only when the quota reaches `k = 6` are both non-negative buckets empty, forcing one `-1` that lowers the total from `3` to `2`. Because items within each bucket are identical, the three bucket counts determine the exact maximum sum directly by arithmetic.
 
-Because the bag contains only three distinct item values ordered strictly as $1 > 0 > -1$, the optimal selection follows an exact greedy exchange argument. Suppose a valid subset of size $k$ excludes an available item of value $v_{\text{high}}$ while including an item of strictly smaller value $v_{\text{low}}$. Replacing $v_{\text{low}}$ with $v_{\text{high}}$ preserves the cardinality $k$ while strictly increasing the sum by $v_{\text{high}} - v_{\text{low}} > 0$. Therefore, an optimal selection must exhaust the `1`s bucket before selecting any `0`, and must exhaust both the `1`s and `0`s buckets before selecting any `-1`.
+Letting $n = \text{numOnes} + \text{numZeros} + \text{numNegOnes}$ be the total number of items in the bag, materializing an explicit array of length $n$, sorting it in descending order, and summing the first `k` elements requires $O(n \log n)$ time and $O(n)$ memory. Even a simulation loop that decrements `k` one item at a time runs in $O(k)$ time, which exceeds time limits when each bucket contains up to $10^9$ items.
+
+Because the bag contains only three distinct item values ordered strictly as $1 > 0 > -1$, the optimal selection follows an exact greedy exchange argument. Suppose a valid subset of size $k$ excludes an available item of higher value $v_{\text{high}}$ while including an item of strictly smaller value $v_{\text{low}}$. Replacing the item of value $v_{\text{low}}$ with the item of value $v_{\text{high}}$ preserves the cardinality $k$ while strictly increasing the sum by $v_{\text{high}} - v_{\text{low}} > 0$. This exchange property means an optimal selection must exhaust the `1`s bucket before selecting any `0`, and must exhaust both the `1`s and `0`s buckets before selecting any `-1`.
 
 This bucket-exhaustion rule turns the total sum into a three-segment piecewise-linear function of `k`:
 
@@ -137,6 +139,7 @@ def k_items_with_maximum_sum(num_ones: int, num_zeros: int, num_neg_ones: int, k
         return k
     if k <= num_ones + num_zeros:
         return num_ones
+
     return num_ones - (k - num_ones - num_zeros)
 ```
 
@@ -199,11 +202,15 @@ $$
 T = O(1)
 $$
 
+At most two threshold comparisons and one subtraction evaluate the closed-form sum directly without iterating over `k`.
+
 **Space.** Constant auxiliary space:
 
 $$
 S = O(1)
 $$
+
+The calculation reads only the four scalar input counts and allocates no auxiliary storage.
 
 ## Variants and Follow-Ups
 

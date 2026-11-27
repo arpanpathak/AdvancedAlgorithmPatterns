@@ -22,13 +22,17 @@ Input:  cost = [1,100,1,1,1,100,1,1,100,1]  -> Output: 6
 
 ## Intuition: Two-Step Lookback Recurrence
 
-**Why exhaustive recursion and greedy stepping fail.** A direct recursive search that branches on both one-step and two-step moves from each stair explores $\Theta(\phi^n)$ paths (where $\phi = (1 + \sqrt{5}) / 2$), recomputing the same suffix subproblems exponentially many times. A local greedy policy that always moves to the cheaper of the next two stairs also fails: on `cost = [10, 15, 20]`, starting at the cheaper initial stair `0` (`cost = 10`) and then choosing the cheaper reachable stair `1` (`cost = 15`) totals `25`, whereas starting at the higher-cost stair `1` (`15`) and taking a two-step jump past the top totals `15`.
+Consider climbing the three-stair example `cost = [10, 15, 20]`. Standing before stair `0`, a climber can enter at stair `0` (paying `10`) or stair `1` (paying `15`) with no entry fee. Stepping onto stair `1` (`15`) and taking a two-step jump clears stair `2` (`20`) and reaches the unpaid top floor for a total cost of `15`, whereas starting at stair `0` (`10`) and jumping to stair `2` (`20`) totals `30`. Because every move advances by one or two stairs, reaching any stair `i` at minimum cost depends solely on the cheapest cumulative totals already paid to stand on stairs `i - 1` and `i - 2`.
 
-**Optimal substructure and minimal state.** Define $dp[i]$ as the minimum total cost to reach step $i$ and pay its toll `cost[i]`. Because step $i$ can be entered only from step $i - 1$ (a one-step move) or step $i - 2$ (a two-step move), the recurrence takes the constant-lookback form shared with [2.4](house-robber.md):
+**Why exhaustive recursion and greedy stepping fail.** A direct recursive search that branches on both one-step and two-step moves from each stair explores $\Theta(\phi^n)$ paths (where $n = |\text{cost}|$ is the number of stairs and $\phi = (1 + \sqrt{5}) / 2$ is the golden ratio), recomputing the same suffix subproblems exponentially many times. A local greedy policy that always moves to the cheaper of the next two stairs also fails: on `cost = [10, 15, 20]`, starting at the cheaper initial stair `0` (`cost = 10`) and then choosing the cheaper reachable stair `1` (`cost = 15`) totals `25`, whereas starting at the higher-cost stair `1` (`15`) and taking a two-step jump past the top totals `15`.
+
+**Optimal substructure and minimal state.** Let $n = |\text{cost}|$ be the number of stairs, let $i \in \{0, \dots, n - 1\}$ be the zero-based stair index, and let `cost[i]` be the toll paid upon stepping on stair $i$. Define $dp[i]$ as the minimum total cost to reach stair $i$ and pay its toll `cost[i]`. For every stair $i \ge 2$, stair $i$ can be entered only from stair $i - 1$ (a one-step move) or stair $i - 2$ (a two-step move), so the recurrence takes the constant-lookback form shared with [2.4](house-robber.md):
 
 $$
 dp[i] = \text{cost}[i] + \min(dp[i - 1],\; dp[i - 2])
 $$
+
+At each iteration `i`, the algorithm reads the two immediately preceding entries `dp[i - 1]` and `dp[i - 2]`, picks the cheaper arrival path, and adds the current stair toll `cost[i]` to compute `dp[i]`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -113,6 +117,7 @@ public class MinCostClimbingStairs {
             prev2 = prev1;
             prev1 = cur;
         }
+
         return Math.min(prev1, prev2);
     }
 }
@@ -136,6 +141,7 @@ public:
             prev2 = prev1;
             prev1 = cur;
         }
+
         return std::min(prev1, prev2);
     }
 };
@@ -168,6 +174,7 @@ impl Solution {
             prev2 = prev1;
             prev1 = cur;
         }
+
         prev1.min(prev2)
     }
 }
@@ -205,17 +212,21 @@ return min(30, 15) = 15   (start at 1, pay 15, 2-step to the top)
 
 ## Complexity
 
-**Time.** A single linear pass computes all states:
+**Time.** Let $n = |\text{cost}|$ denote the number of stairs. A single linear pass computes all states:
 
 $$
 T(n) = O(n)
 $$
+
+The loop advances index `i` from `2` to `n - 1`, performing one minimum comparison and one addition per stair.
 
 **Space.** The full-table version uses $O(n)$ space, whereas the rolling-variable version uses constant auxiliary memory:
 
 $$
 S(n) = O(1)
 $$
+
+The two scalar variables `prev2` and `prev1` shift forward by one stair on each iteration, discarding earlier states that are never read again.
 
 ## Variants and Follow-Ups
 

@@ -22,11 +22,19 @@ Output: ["((()))","(()())","(())()","()(())","()()()"]   (all 5 valid strings)
 
 ## Intuition: Two Counters Encode the Balance Constraint
 
-Generating all $2^{2n} = 4^n$ binary strings of `'('` and `')'` and validating each leaf afterward wastes nearly all of its work on unbalanced prefixes. At $n = 8$, the exhaustive baseline inspects $2^{16} = 65{,}536$ full strings even though only the 8th Catalan number, $C_8 = \frac{1}{9}\binom{16}{8} = 1{,}430$, are well-formed.
+Trace `n = 2` starting with two `'('` and two `')'` left to place, written as the remaining budget `(open = 2, close = 2)`. At the empty string `""`, `close` equals `open`, so appending `')'` would create an unmatched closing bracket and is blocked immediately; the only legal move is `'('`, giving `"("` with state `(1, 2)`. From `"("`, both choices are legal: appending `'('` reaches `"(("` at `(0, 2)` (which can only finish as `"(())"`), while appending `')'` reaches `"()"` at `(1, 1)` (which must open next and finishes as `"()()"`). Invalid strings such as `")("` or `"))(("` are never started.
 
-The mathematical invariant that prunes every invalid branch at its earliest violation is the **Dyck prefix-balance condition**: a string of $n$ `'('` and $n$ `')'` characters is well-formed if and only if every prefix contains at least as many `'('` as `')'`, and the final counts are equal. Tracking the remaining budgets `(open, close)` translates this condition into two $O(1)$ guards:
-- Appending `'('` is legal whenever `open > 0`.
-- Appending `')'` is legal only when `close > open` (strictly more `')'` remain than `'('`, meaning strictly more `'('` have already been placed than `')'`).
+By contrast, for $n$ pairs of parentheses, generating all $2^{2n} = 4^n$ binary strings of `'('` and `')'` and validating each leaf afterward wastes nearly all of its work on unbalanced prefixes. At $n = 8$, the exhaustive baseline inspects $2^{16} = 65{,}536$ full strings even though only the $n$-th Catalan number $C_n = \frac{1}{n+1}\binom{2n}{n}$ (for $n = 8$, $C_8 = \frac{1}{9}\binom{16}{8} = 1{,}430$) are well-formed.
+
+The mathematical invariant that prunes every invalid branch at its earliest violation is the **Dyck prefix-balance condition**: a string of $n$ `'('` and $n$ `')'` characters is well-formed if and only if every prefix contains at least as many `'('` as `')'`, and the final counts are equal. Tracking the remaining budgets `open` (unplaced `'('`) and `close` (unplaced `')'`) encodes this condition as:
+
+$$
+0 \le \text{open} \le \text{close} \le n
+$$
+
+In the algorithm, this invariant translates into two $O(1)$ branch guards:
+- Appending `'('` is legal whenever `open > 0`, decrementing `open` by `1`.
+- Appending `')'` is legal only when `close > open` (strictly more `')'` remain than `'('`, meaning strictly more `'('` have already been placed than `')'`), decrementing `close` by `1`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -261,17 +269,23 @@ The guard `close > open` maintains the prefix-balance invariant by construction 
 
 ## Complexity
 
-**Time.** The number of outputs equals the $n$-th Catalan number, with $O(n)$ string-copy work per leaf:
+Let $n$ denote the number of parenthesis pairs.
+
+**Time.** The number of outputs equals the $n$-th Catalan number $C_n = \frac{1}{n+1}\binom{2n}{n}$, with $O(n)$ string-copy work per leaf:
 
 $$
 T(n) = O\left(n \cdot \binom{2n}{n}\right)
 $$
+
+At each `(0, 0)` leaf, `current.toString()` copies $2n$ characters into `result`, and the total number of valid leaves is bounded by $\binom{2n}{n}$.
 
 **Space.** Recursion stack depth ($O(n)$) plus output storage:
 
 $$
 S(n) = O\left(n \cdot \binom{2n}{n}\right)
 $$
+
+Excluding the returned output list, the shared `StringBuilder` and recursion stack use $O(n)$ auxiliary memory (depth $2n$).
 
 ## Variants and Follow-Ups
 

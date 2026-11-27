@@ -21,15 +21,17 @@ Input:  root = [4,8,5,0,1,null,6]   -> Output: 5
 
 ## Intuition: Post-Order `(sum, count)` Aggregation
 
-**Why the baseline fails.** Computing the average of each subtree independently by running a nested traversal from every node visits each node at depth $d$ a total of $d + 1$ times. On a skewed tree of $n$ nodes, total work reaches $\sum_{i=1}^{n} i = \Theta(n^2)$ time due to redundant summation of overlapping subtrees.
+Consider the example tree `[4, 8, 5, 0, 1, null, 6]`, where root `4` has left child `8` (with leaves `0` and `1`) and right child `5` (with right leaf `6`). Rather than recounting every descendant from scratch at each node, each subtree reports two numbers upward to its parent: the total sum of its values and its node count. Leaves `0` and `1` return `(0, 1)` and `(1, 1)` to node `8`, which adds itself to form `(0 + 1 + 8, 1 + 1 + 1) = (9, 3)`; its integer average is `9 / 3 = 3`, which does not equal `8`. On the right, leaf `6` returns `(6, 1)` to node `5`, giving `(11, 2)` and floor average `11 / 2 = 5`, a match. Finally, root `4` combines `(9, 3)` and `(11, 2)` into `(24, 6)` with average `24 / 6 = 4`, bringing the total matching nodes (`0`, `1`, `6`, `5`, and `4`) to `5`.
 
-**Mathematical invariant.** Both subtree sum and subtree cardinality are additive over disjoint child subtrees. For any non-null node $v$ with left subtree $L$ and right subtree $R$:
+**Why the baseline fails.** Computing the average of each subtree independently by running a nested traversal from every node visits each node at depth $d$ (measured from the root at depth $0$) a total of $d + 1$ times. On a skewed tree of $n$ nodes, indexing nodes $i = 1, \dots, n$ down the chain, total work reaches $\sum_{i=1}^{n} i = \Theta(n^2)$ time due to redundant summation of overlapping subtrees.
+
+**Mathematical invariant.** Both subtree sum and subtree cardinality are additive over disjoint child subtrees. For any non-null node $v$ with integer value $v.\text{val}$, left subtree $L$, and right subtree $R$, let $\text{sum}(\cdot)$ denote the sum of all node values in a subtree and $\text{size}(\cdot)$ denote its node count:
 
 $$
 \text{sum}(v) = v.\text{val} + \text{sum}(L) + \text{sum}(R), \qquad \text{size}(v) = 1 + \text{size}(L) + \text{size}(R)
 $$
 
-with base case $(\text{sum}(\text{null}), \text{size}(\text{null})) = (0, 0)$. Because post-order traversal resolves $L$ and $R$ before processing $v$, returning a `(sum, count)` pair from each recursive call computes both quantities bottom-up in a single pass:
+In the post-order helper, each call adds `node.val` and `1` to the `(sum, count)` pairs returned by its left and right children, tests `node.val == sum / size`, and returns the updated pair to its parent. The base case for an empty child is $(\text{sum}(\text{null}), \text{size}(\text{null})) = (0, 0)$. Because post-order traversal resolves $L$ and $R$ before processing $v$, returning a `(sum, count)` pair from each recursive call computes both quantities bottom-up in a single pass:
 
 ```kotlin
 data class Result(val sum: Int, val count: Int)
@@ -289,17 +291,21 @@ Output: 5 (nodes 0, 1, 6, 5, 4)
 
 ## Complexity
 
-**Time.** Each node is visited once:
+**Time.** Let $n$ denote the number of nodes in the tree. Each node is visited once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The recursion stack depth equals the tree height $h$:
+Each post-order frame combines its two child pairs and performs one integer division in $O(1)$ time.
+
+**Space.** Let $h$ denote the height of the tree (ranging from $\log n$ for a balanced tree to $n$ for a skewed chain). The recursion stack depth equals $h$:
 
 $$
 S(n) = O(h)
 $$
+
+At most $h$ post-order frames reside on the call stack simultaneously, each storing a constant-size `(sum, count)` pair.
 
 ## Variants and Follow-Ups
 

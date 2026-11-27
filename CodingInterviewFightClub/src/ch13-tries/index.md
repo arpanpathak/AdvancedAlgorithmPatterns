@@ -4,7 +4,7 @@
 
 > **Source:** `src/main/kotlin/trie/`
 >
-> **Core principle:** A trie (prefix tree) stores *shared prefixes once*: each edge corresponds to a character along a path, and a stored word corresponds to a path from the root to a node marked as a word terminator. Prefix membership queries ("does any stored word begin with this prefix?") execute as an $O(L)$ root-to-node traversal, making the trie the canonical data structure for prefix indexing, autocomplete, and dictionary-guided search.
+> **Core principle:** A trie (prefix tree) stores *shared prefixes once*: each edge corresponds to a character along a path, and a stored word corresponds to a path from the root to a node marked as a word terminator. Prefix membership queries ("does any stored word begin with this prefix?") execute as an $O(L)$ root-to-node traversal, where $L$ is the length of the queried prefix, making the trie the canonical data structure for prefix indexing, autocomplete, and dictionary-guided search.
 >
 > **Prerequisites:** Tree recursion from [Chapter 5](../ch05-trees/index.md), hash maps from [Chapter 10](../ch10-hash-tables/index.md) for child-node tables, and the [Backtracking](../ch12-backtracking/index.md) template for search-intensive problems.
 

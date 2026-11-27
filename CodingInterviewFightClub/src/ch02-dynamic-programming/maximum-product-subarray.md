@@ -24,12 +24,14 @@ Input:  nums = [-1, -2, -3]     -> 6   (subarray [-2, -3])
 
 ## Intuition: Why Tracking Only the Maximum Fails
 
-**Why exhaustive and single-track baselines fail.** Testing every contiguous subarray $[i, j]$ examines $n(n + 1) / 2 = \Theta(n^2)$ windows; for $n = 2 \times 10^4$, this performs up to $2 \times 10^8$ multiplications. Attempting to compress the search with a single-track recurrence modeled directly after Kadane's algorithm, $\maxEnd_i = \max(\text{nums}[i], \maxEnd_{i-1} \cdot \text{nums}[i])$, fails whenever negative elements appear. Consider `nums = [-2, 3, -4]`:
+Walk left to right across `nums = [-2, 3, -4]`. At index `1` (`nums[1] = 3`), the subarray `[3]` achieves the largest product ending there (`3`), while `[-2, 3]` yields a deeply negative `-6`. One step later at index `2` (`nums[2] = -4`), multiplying that negative `-6` by `-4` flips its sign into `+24`, beating every positive prefix (`-4` and `3 * (-4) = -12`). Because a negative multiplier reverses sign and magnitude order, the most negative product ending at index `i - 1` is a latent candidate for the largest positive product at index `i`.
+
+**Why exhaustive and single-track baselines fail.** Testing every contiguous subarray $[i, j]$ in an array of length $n$ examines $n(n + 1) / 2 = \Theta(n^2)$ windows; for $n = 2 \times 10^4$, this performs up to $2 \times 10^8$ multiplications. Attempting to compress the search with a single-track recurrence modeled directly after Kadane's algorithm, $\maxEnd_i = \max(\text{nums}[i], \maxEnd_{i-1} \cdot \text{nums}[i])$, fails whenever negative elements appear. On `nums = [-2, 3, -4]`:
 
 - At index 1 (`x = 3`), the single-track recurrence computes $\max(3, -2 \cdot 3) = 3$.
 - At index 2 (`x = -4`), it computes $\max(-4, 3 \cdot (-4)) = -4$, returning a global maximum of 3, whereas the true maximum product is **24** from `[-2, 3, -4]`.
 
-**Optimal substructure and two-track invariant.** The omitted state is the *minimum* product of any subarray ending at index $i - 1$. Because multiplying two negative numbers yields a positive number, the most negative product ending at $i - 1$ becomes the largest positive product ending at $i$ upon multiplication by a negative `nums[i]`. Maintaining both extremes simultaneously restores optimal substructure:
+**Optimal substructure and two-track invariant.** The omitted state is the *minimum* product of any subarray ending at index $i - 1$. Let $n$ be the length of `nums`, let $i$ be the current array index ($1 \le i < n$) with element $\text{nums}[i]$, let $\maxEnd_i$ denote the maximum product of any contiguous subarray ending at index $i$, and let $\minEnd_i$ denote the minimum product of any contiguous subarray ending at index $i$ (initialized with $\maxEnd_0 = \minEnd_0 = \text{nums}[0]$). Because multiplying two negative numbers yields a positive number, maintaining both extremes simultaneously restores optimal substructure:
 
 $$
 \begin{aligned}
@@ -38,10 +40,12 @@ $$
 \end{aligned}
 $$
 
+At each iteration $i$, the algorithm evaluates these three candidate products from the previous step's two scalars and updates both `maxEnd` and `minEnd` simultaneously before advancing the index pointer.
+
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-For any fixed multiplier $x = \text{nums}[i]$, the linear map $p \mapsto p \cdot x$ is monotonic on the interval $[\minEnd_{i-1}, \maxEnd_{i-1}]$ (non-decreasing when $x \ge 0$, non-increasing when $x < 0$). Consequently, the extreme products attainable by extending a subarray ending at $i - 1$ are guaranteed to arise from the two interval endpoints $\maxEnd_{i-1} \cdot x$ and $\minEnd_{i-1} \cdot x$, together with the fresh-start candidate $x$.
+For any fixed multiplier $x = \text{nums}[i]$ and any prior subarray product $p$ in the interval $[\minEnd_{i-1}, \maxEnd_{i-1}]$, the linear map $p \mapsto p \cdot x$ is monotonic (non-decreasing when $x \ge 0$, non-increasing when $x < 0$). Consequently, the extreme products attainable by extending a subarray ending at $i - 1$ are guaranteed to arise from the two interval endpoints $\maxEnd_{i-1} \cdot x$ and $\minEnd_{i-1} \cdot x$, together with the fresh-start candidate $x$.
 
 </div>
 
@@ -70,7 +74,7 @@ Both <code>newMax</code> and <code>newMin</code> must be evaluated from the <em>
 
 ## Approach 1: Brute-Force Enumeration ($O(n^2)$)
 
-Evaluating every contiguous subarray $[i, j]$ by updating the running product incrementally as $j$ advances takes $O(1)$ per pair and $O(n^2)$ time overall. For $n = 2 \times 10^4$, this performs up to $4 \times 10^8$ multiplications, exceeding typical time limits.
+Evaluating every contiguous subarray $[i, j]$ by updating the running product incrementally as $j$ advances takes $O(1)$ per pair and $O(n^2)$ time overall. For $n = 2 \times 10^4$, this performs up to $2 \times 10^8$ multiplications, exceeding typical time limits.
 
 ## Approach 2: Two-Track Dynamic Programming (Optimal)
 
@@ -109,6 +113,7 @@ public class MaximumProductSubarray {
      */
     public int maxProduct(int[] nums) {
         int maxEnd = nums[0], minEnd = nums[0], result = nums[0];
+
         for (int i = 1; i < nums.length; i++) {
             int x = nums[i];
             int newMax = Math.max(x, Math.max(maxEnd * x, minEnd * x));
@@ -117,6 +122,7 @@ public class MaximumProductSubarray {
             minEnd = newMin;
             result = Math.max(result, maxEnd);
         }
+
         return result;
     }
 }
@@ -134,6 +140,7 @@ public:
      */
     int maxProduct(const std::vector<int>& nums) {
         int maxEnd = nums[0], minEnd = nums[0], result = nums[0];
+
         for (int i = 1; i < (int)nums.size(); i++) {
             int x = nums[i];
             int newMax = std::max({x, maxEnd * x, minEnd * x});
@@ -142,6 +149,7 @@ public:
             minEnd = newMin;
             result = std::max(result, maxEnd);
         }
+
         return result;
     }
 };
@@ -154,11 +162,13 @@ def max_product(nums: list[int]) -> int:
     @return:     the maximum product of any contiguous non-empty subarray
     """
     max_end = min_end = result = nums[0]
+
     for x in nums[1:]:
         new_max = max(x, max_end * x, min_end * x)   # start fresh / extend max / flip min
         new_min = min(x, max_end * x, min_end * x)
         max_end, min_end = new_max, new_min
         result = max(result, max_end)
+
     return result
 ```
 
@@ -168,6 +178,7 @@ impl Solution {
     /// @return     the maximum product of any contiguous non-empty subarray
     pub fn max_product(nums: Vec<i32>) -> i32 {
         let (mut max_end, mut min_end, mut result) = (nums[0], nums[0], nums[0]);
+
         for &x in &nums[1..] {
             let new_max = x.max(max_end * x).max(min_end * x);
             let new_min = x.min(max_end * x).min(min_end * x);
@@ -175,6 +186,7 @@ impl Solution {
             min_end = new_min;
             result = result.max(max_end);
         }
+
         result
     }
 }
@@ -220,17 +232,21 @@ Zero handling emerges naturally from the recurrence without branching: when `x =
 
 ## Complexity
 
-**Time.** The algorithm makes a single linear pass with constant work per element:
+**Time.** Let $n$ be the length of `nums` and $T(n)$ be the total runtime. The algorithm makes a single linear pass with constant work per element:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Only three scalar state variables (`maxEnd`, `minEnd`, `result`) plus two temporaries are maintained:
+Each array index $i$ is visited once, executing two three-way comparisons and two multiplications in $O(1)$ time.
+
+**Space.** Letting $S(n)$ denote auxiliary space, only three scalar state variables (`maxEnd`, `minEnd`, `result`) plus two temporaries (`newMax`, `newMin`) are maintained:
 
 $$
 S(n) = O(1)
 $$
+
+Because step $i$ depends strictly on step $i - 1$, both running tracks are overwritten in place without allocating a DP array.
 
 ## Variants and Follow-Ups
 

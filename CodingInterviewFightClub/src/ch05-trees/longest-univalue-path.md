@@ -22,9 +22,17 @@ Input:  root = [1,4,5,4,4,null,5]   -> Output: 2
 
 ## Intuition: Reporting a Straight Chain While Updating a Bent Global Best
 
-A naive baseline evaluates each node $u$ independently by launching downward traversals into its left and right subtrees to measure the longest equal-value chains starting at $u$. On a skewed tree or a tree whose $n$ nodes all carry the same value, a node at depth $d$ is revisited by all $d$ of its ancestors, yielding $\sum_{i=1}^{n} (n - i) = \Theta(n^2)$ edge inspections.
+In the first example `root = [5,4,5,1,1,null,5]`, the root `5` connects to its right child `5`, which connects to its own right child `5`, forming a two-edge chain `5 -> 5 -> 5`. In the second example `[1,4,5,4,4,null,5]`, the node `4` matches both its left child `4` and its right child `4`, forming a bent path `4 <- 4 -> 4` of length `2`. A parent above that `4` could extend either the left arm or the right arm, never both at once, because a valid path cannot split into three directions.
 
-The structural invariant that removes this redundancy is that every univalue path in a binary tree has a unique highest node $u$ (the lowest common ancestor of its two endpoints). At $u$, the path decomposes into at most two edge-disjoint downward univalue chains: one entering `u.left` and one entering `u.right`. Let $L(u)$ denote the edge length of the longest single-direction downward univalue chain starting at $u$. Because a downward chain starting at a child $c$ extends to $u$ if and only if $c.\text{val} = u.\text{val}$, a single post-order traversal computes both child contributions in $O(1)$ work per node.
+A brute-force baseline evaluates each node $u$ independently by launching downward traversals into its left and right subtrees to measure the longest equal-value chains starting at $u$. In a tree of $n$ nodes that is skewed or carries the same value everywhere, a node at depth $d$ is revisited by all $d$ of its ancestors. Summing the remaining chain length $(n - i)$ over each node position $i = 1, \dots, n$ yields:
+
+$$
+\sum_{i=1}^{n} (n - i) = \Theta(n^2)
+$$
+
+In the algorithm, that quadratic cost comes from repeatedly re-walking the same downward matching edges from every ancestor above them.
+
+The structural invariant that removes this redundancy is that every univalue path in a binary tree has a unique highest node $u$ (the lowest common ancestor of its two endpoints). At $u$, the path decomposes into at most two edge-disjoint downward univalue chains: one entering `u.left` and one entering `u.right`. Let $L(u)$ denote the edge length of the longest single-direction downward univalue chain starting at $u$, and let $c$ denote a child of $u$. Because a downward chain starting at $c$ extends to $u$ if and only if $c.\text{val} = u.\text{val}$, a single post-order traversal computes both child contributions in $O(1)$ work per node.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -291,17 +299,21 @@ The right child `5` receives `cr = 1` from its right child `5`, and the root `5`
 
 ## Complexity
 
-**Time.** Each node is visited once:
+**Time.** For a tree with $n$ nodes, each node is visited once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion stack proportional to tree height $h$:
+Each recursive frame performs two child-value comparisons and two maximum updates, so every edge is inspected once.
+
+**Space.** The recursion stack depth is bounded by the tree height $h$ (ranging from $\log n$ for a balanced tree to $n$ for a skewed chain):
 
 $$
 S(n) = O(h)
 $$
+
+At most $h$ stack frames remain active simultaneously along a single root-to-leaf path, with no auxiliary containers allocated.
 
 ## Variants and Follow-Ups
 

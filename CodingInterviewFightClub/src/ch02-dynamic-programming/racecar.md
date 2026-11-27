@@ -27,7 +27,9 @@ Input:  target = 6   -> Output: 5   (A A A R A: 0 -> 1 -> 3 -> 7 -> 7 [speed -1]
 
 ## Intuition: Shortest Path over the `(position, speed)` State Space
 
-Every configuration of the vehicle is uniquely determined by the ordered pair `(pos, speed)`. The two commands `A` and `R` define unit-weight directed transitions out of `(pos, speed)` into `(pos + speed, speed * 2)` and `(pos, reverseSpeed)`, respectively. Finding the shortest sequence of instructions therefore corresponds to finding a shortest path in this implicit state graph.
+Starting at coordinate `0` with speed `+1`, consecutive `A` instructions advance the car through positions `0 -> 1 -> 3 -> 7 -> 15` (distance $2^k - 1$ after $k$ accelerations). For `target = 3`, two accelerations (`A A`) land directly on `3` in `2` steps. For `target = 6`, stopping short at `3` requires reversing to reset speed and reversing again to move forward, whereas accelerating once more to `7` (overshooting `6` by `1`), reversing to set speed to `-1`, and accelerating one step back to `6` (`A A A R A`) reaches `6` in `5` steps. Because the next position depends on both the current coordinate `pos` and the current velocity `speed`, the ordered pair `(pos, speed)` captures the complete state needed to choose between `A` and `R`.
+
+Every configuration of the vehicle is uniquely determined by the ordered pair `(pos, speed)`. The two commands `A` and `R` define unit-weight directed transitions out of `(pos, speed)` into `(pos + speed, speed * 2)` and `(pos, reverseSpeed)`, respectively, where `reverseSpeed` is `-1` when `speed > 0` and `+1` when `speed < 0`. Finding the shortest sequence of instructions therefore corresponds to finding a shortest path in this implicit state graph.
 
 A memoized depth-first search bounds the explored coordinates to a symmetric window around the origin:
 
@@ -44,13 +46,13 @@ fun dfs(pos: Int, speed: Int): Int {
 }
 ```
 
-**Validity of the Coordinate Window.** Because $k$ consecutive `A` commands from speed $1$ advance the car by $2^k - 1$ units, the first overshoot beyond `target` occurs at $2^k - 1 < 2 \cdot \text{target}$. Any trajectory that travels farther than $2 \cdot \text{target}$ (or below $0$) can be strictly shortened by reversing earlier. Restricting positions to a finite window guarantees a finite state graph because the velocity magnitude is always a power of two bounded by the window width.
+**Validity of the Coordinate Window.** Let $k$ denote the count of consecutive `A` commands issued from unit speed $+1$, which advances the car by $2^k - 1$ units. The first overshoot beyond `target` occurs at $2^k - 1 < 2 \cdot \text{target}$. Any trajectory that travels farther than $2 \cdot \text{target}$ (or below $0$) can be strictly shortened by reversing earlier. Pruning any branch that leaves this finite coordinate window guarantees a finite state graph because the velocity magnitude is always a power of two bounded by the window width.
 
 **Effect of the Reverse Transition.** Unlike `A`, the `R` instruction produces zero displacement and alters only the velocity component to $\pm 1$ with the opposite sign. Framing the problem as an implicit state graph parallels [Word Ladder](../ch06-graphs/word-ladder.md), where nodes represent states and edges correspond to valid single-step operations.
 
 ## Approach 1: Breadth-First Search over `(position, speed)`
 
-Because every transition has uniform cost $1$, breadth-first search (BFS) with a visited set over `(pos, speed)` discovers the shortest sequence in level order and avoids cycles such as repeated `R` instructions. Pruning states outside $[0, 2 \cdot \text{target}]$ keeps the BFS frontier compact and yields an $O(\text{target} \cdot \log(\text{target}))$ time bound. A one-dimensional dynamic programming formulation over remaining distance $d$ also achieves $O(\text{target} \cdot \log(\text{target}))$ time by considering either overshooting $d$ with $k$ accelerations followed by a reverse, or stopping short with $k - 1$ accelerations, reversing for $m < k - 1$ steps, and reversing again.
+Because every transition has uniform cost $1$, breadth-first search (BFS) with a visited set over `(pos, speed)` discovers the shortest sequence in level order and avoids cycles such as repeated `R` instructions. Pruning states outside $[0, 2 \cdot \text{target}]$ keeps the BFS frontier compact and yields an $O(\text{target} \cdot \log(\text{target}))$ time bound. A one-dimensional dynamic programming formulation over remaining distance $d$ also achieves $O(\text{target} \cdot \log(\text{target}))$ time: letting $k$ be the smallest integer with $2^k - 1 \ge d$, each subproblem either overshoots $d$ with $k$ accelerations followed by a reverse, or stops short with $k - 1$ accelerations, reverses for $m$ steps ($0 \le m < k - 1$), and reverses again toward $d$.
 
 ## Approach 2: Bounded Memoized Search
 
@@ -221,13 +223,15 @@ $$
 T = O(W \cdot \log W)
 $$
 
-For the tight window $W = 2 \cdot \text{target}$, this specializes to $O(\text{target} \cdot \log(\text{target}))$.
+Each reachable `(pos, speed)` state is expanded at most once in the memoization table (or BFS visited set), evaluating its two outgoing transitions (`A` and `R`) in constant time. For the tight window $W = 2 \cdot \text{target}$, this specializes to $O(\text{target} \cdot \log(\text{target}))$.
 
 **Space.** Storing the memoization table (or BFS visited set) requires space proportional to the number of reachable `(pos, speed)` pairs:
 
 $$
 S = O(W \cdot \log W)
 $$
+
+Each visited `(pos, speed)` pair occupies one entry in the memoization map (or BFS queue and visited set).
 
 ## Variants and Follow-Ups
 

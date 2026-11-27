@@ -22,7 +22,9 @@ Input:  head = [1,2]       -> Output: false
 
 ## Intuition: Halving, Reversing, and Synchronized Comparison
 
-A sequence of length $n$ is a palindrome if and only if its first $\lfloor n / 2 \rfloor$ elements match its last $\lfloor n / 2 \rfloor$ elements in reverse order. A baseline that copies node values into an array or pushes the first half onto a stack runs in $O(n)$ time, but it allocates $O(n)$ auxiliary memory and fails the strict $O(1)$-space constraint. Because a singly linked list lacks backward pointers, achieving $O(1)$ space requires temporarily reversing the direction of the second half so both halves can be scanned forward in lockstep.
+Consider checking whether `1 -> 2 -> 2 -> 1` or `1 -> 2 -> 3 -> 2 -> 1` reads identically forward and backward without allocating extra memory. Because a singly linked list has no `prev` pointers, walking inward from the tail is impossible as given. However, reversing the back half `[2, 1]` in place turns it into `1 -> 2`, folding the list so two forward pointers can compare `1 == 1` and `2 == 2` in lockstep (leaving the unpaired center node `3` untouched on odd-length lists).
+
+Formally, a list of length $n$ is a palindrome if and only if its first $\lfloor n / 2 \rfloor$ values match its last $\lfloor n / 2 \rfloor$ values in reverse order. A baseline that copies node values into an array or pushes the first half onto a stack runs in $O(n)$ time, but it allocates $O(n)$ auxiliary memory and fails the strict $O(1)$-space constraint.
 
 The optimal algorithm composes three fundamental linked-list primitives: locating the **first** midpoint via slow-and-fast pointers ([4.8](middle-of-the-linked-list.md)), reversing the sublist starting at `slow.next` in place ([4.1](reverse-linked-list.md)), and comparing `firstHalf` against `secondHalf` node by node:
 
@@ -41,7 +43,7 @@ while (secondHalf != null) {
 return true
 ```
 
-**Exact half-length invariant.** Guarding the midpoint loop with `fast?.next != null && fast.next?.next != null` places `slow` at index $\lfloor (n - 1) / 2 \rfloor$: the exact center for odd $n$, and the first middle node for even $n$. Consequently, the suffix starting at `slow.next` always contains exactly $\lfloor n / 2 \rfloor$ nodes. Iterating while `secondHalf != null` therefore compares every mirrored pair $(i, n - 1 - i)$ for $0 \le i < \lfloor n / 2 \rfloor$, automatically skipping the unpaired center node when $n$ is odd.
+**Exact half-length invariant.** Guarding the midpoint loop with `fast?.next != null && fast.next?.next != null` stops `slow` at 0-based index $\lfloor (n - 1) / 2 \rfloor$ (index `1` for $n = 4$, index `2` for $n = 5$): the exact center for odd $n$, and the first middle node for even $n$. Consequently, the suffix starting at `slow.next` always contains exactly $\lfloor n / 2 \rfloor$ nodes. Letting $i$ denote the 0-based offset from `head`, iterating while `secondHalf != null` physically compares every mirrored pair $(i, n - 1 - i)$ for $0 \le i < \lfloor n / 2 \rfloor$ and terminates before touching the unpaired center node when $n$ is odd.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -133,6 +135,7 @@ public class PalindromeLinkedList {
         if (head == null || head.next == null) return true;
 
         ListNode slow = head, fast = head;                 // step 1: middle
+
         while (fast.next != null && fast.next.next != null) {
             slow = slow.next;
             fast = fast.next.next;
@@ -140,22 +143,26 @@ public class PalindromeLinkedList {
 
         ListNode second = reverse(slow.next);              // step 2: reverse second half
         ListNode first = head;                             // step 3: compare
+
         while (second != null) {
             if (first.val != second.val) return false;
             first = first.next;
             second = second.next;
         }
+
         return true;
     }
 
     private ListNode reverse(ListNode head) {
         ListNode prev = null;
+
         while (head != null) {
             ListNode next = head.next;
             head.next = prev;
             prev = head;
             head = next;
         }
+
         return prev;
     }
 }
@@ -165,12 +172,14 @@ public class PalindromeLinkedList {
 class PalindromeLinkedList {
     ListNode* reverse(ListNode* head) {
         ListNode* prev = nullptr;
+
         while (head) {
             ListNode* next = head->next;
             head->next = prev;
             prev = head;
             head = next;
         }
+
         return prev;
     }
 
@@ -183,6 +192,7 @@ public:
         if (!head || !head->next) return true;
 
         ListNode* slow = head, *fast = head;               // step 1: middle
+
         while (fast->next && fast->next->next) {
             slow = slow->next;
             fast = fast->next->next;
@@ -190,11 +200,13 @@ public:
 
         ListNode* second = reverse(slow->next);            // step 2: reverse second half
         ListNode* first = head;                            // step 3: compare
+
         while (second) {
             if (first->val != second->val) return false;
             first = first->next;
             second = second->next;
         }
+
         return true;
     }
 };
@@ -210,12 +222,14 @@ def is_palindrome(head: Optional["ListNode"]) -> bool:
         return True
 
     slow = fast = head                       # step 1: middle (first middle for even)
+
     while fast.next and fast.next.next:
         slow = slow.next
         fast = fast.next.next
 
     prev = None                              # step 2: reverse the second half
     curr = slow.next
+
     while curr:
         nxt = curr.next
         curr.next = prev
@@ -227,6 +241,7 @@ def is_palindrome(head: Optional["ListNode"]) -> bool:
             return False
         head = head.next
         prev = prev.next
+
     return True
 ```
 
@@ -256,12 +271,14 @@ impl ListArena {
 
     fn reverse(&mut self, mut head: Option<NodeIndex>) -> Option<NodeIndex> {
         let mut prev = None;
+
         while let Some(curr) = head {
             let next = self.nodes[curr].next;
             self.nodes[curr].next = prev;
             prev = Some(curr);
             head = next;
         }
+
         prev
     }
 
@@ -274,6 +291,7 @@ impl ListArena {
         // Step 1: locate the first middle node
         let mut slow = head;
         let mut fast = head;
+
         while let Some(f) = fast {
             let Some(f1) = self.nodes[f].next else { break };
             let Some(f2) = self.nodes[f1].next else { break };
@@ -294,6 +312,7 @@ impl ListArena {
             first = self.nodes[a].next;
             second = self.nodes[b].next;
         }
+
         true
     }
 }
@@ -307,6 +326,7 @@ impl Solution {
     pub fn is_palindrome(mut head: Option<Box<ListNode>>) -> bool {
         let mut len = 0;
         let mut curr = head.as_ref();
+
         while let Some(node) = curr {
             len += 1;
             curr = node.next.as_ref();
@@ -317,6 +337,7 @@ impl Solution {
 
         // Split after the first ceil(len / 2) nodes in place
         let mut split = &mut head;
+
         for _ in 0..((len + 1) / 2) {
             split = &mut split.as_mut().unwrap().next;
         }
@@ -324,6 +345,7 @@ impl Solution {
 
         // Reverse the second half in place
         let mut prev = None;
+
         while let Some(mut node) = second {
             let next = node.next.take();
             node.next = prev;
@@ -334,6 +356,7 @@ impl Solution {
         // Compare the first half against the reversed second half
         let mut first = head.as_ref();
         let mut rev = prev.as_ref();
+
         while let (Some(a), Some(b)) = (first, rev) {
             if a.val != b.val {
                 return false;
@@ -341,6 +364,7 @@ impl Solution {
             first = a.next.as_ref();
             rev = b.next.as_ref();
         }
+
         true
     }
 }

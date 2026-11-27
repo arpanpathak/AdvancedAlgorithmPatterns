@@ -22,9 +22,11 @@ Output: [1,3,4]   (level 0: 1, level 1: 3, level 2: 4)
 
 ## Intuition: First Node Visited at Each Depth from the Right
 
-**Why the baseline fails.** Following only `node.right` pointers from the root fails whenever the left subtree extends deeper than the right subtree, omitting visible nodes below the bottom of the right spine. Conversely, a level-order breadth-first search ([Section 5.2](binary-tree-level-order-traversal.md)) is correct, but requires an explicit queue proportional to the maximum tree width $w$, consuming $\Theta(n)$ auxiliary space on a balanced tree whose bottom level contains $\lceil n / 2 \rceil$ nodes.
+Imagine standing to the right of the example tree `[1, 2, 3, null, 5, null, 4]` and looking horizontally across each level. At depth `0`, node `1` is visible; at depth `1`, node `3` blocks node `2`; at depth `2`, node `4` (under `3`) blocks node `5` (under `2`), producing `[1, 3, 4]`. If a depth-first search visits the right child before the left child, it reaches `1` (depth `0`), then `3` (depth `1`), then `4` (depth `2`) first, claiming each depth slot before any node in the left subtree (`2` or `5`) is visited.
 
-**Structural invariant.** Consider a right-first pre-order traversal (`node`, `node.right`, `node.left`). For any two distinct nodes $u$ and $v$ at the same depth $d$, let $a$ be their lowest common ancestor. Node $u$ lies strictly to the right of $v$ if and only if $u$ resides in the right subtree of $a$ and $v$ resides in the left subtree of $a$. Because right-first pre-order explores the entire right subtree of $a$ before entering its left subtree, $u$ is guaranteed to be visited before $v$. By induction over all nodes at depth $d$, the rightmost node at depth $d$ is the first node reached at depth $d$:
+**Why the baseline fails.** Following only `node.right` pointers from the root fails whenever the left subtree extends deeper than the right subtree, omitting visible nodes below the bottom of the right spine. Conversely, a level-order breadth-first search ([Section 5.2](binary-tree-level-order-traversal.md)) is correct, but requires an explicit queue proportional to the maximum tree width $w$ (the largest number of nodes on any single level). On a balanced tree of $n$ nodes, the bottom level contains $\lceil n / 2 \rceil$ nodes, so the queue consumes $\Theta(n)$ auxiliary space.
+
+**Structural invariant.** Consider a right-first pre-order traversal (`node`, `node.right`, `node.left`). For any two distinct nodes $u$ and $v$ at the same depth $d$ (measured from the root at depth $0$), let $a$ be their lowest common ancestor. Node $u$ lies strictly to the right of $v$ if and only if $u$ resides in the right subtree of $a$ and $v$ resides in the left subtree of $a$. Because right-first pre-order explores the entire right subtree of $a$ before entering its left subtree, $u$ is guaranteed to be visited before $v$. By induction over all nodes at depth $d$, the rightmost node at depth $d$ is the first node reached at depth $d$:
 
 ```
 dfs(node, level):
@@ -34,7 +36,7 @@ dfs(node, level):
     dfs(node.left, level + 1)
 ```
 
-**Why `level == rightSide.size` selects the rightmost node.** Because a node at depth $k > 0$ can be reached only through its parent at depth $k - 1$, depths are discovered contiguously from $0$ upward. The list `rightSide` grows by one entry per newly reached depth, strictly in top-down order. The first time the traversal reaches depth $k$, `rightSide` holds exactly $k$ elements (for depths $0$ through $k - 1$), so `level == rightSide.size` evaluates to true on that initial visit and evaluates to false (`level < rightSide.size`) on all subsequent visits to depth $k$.
+**Why `level == rightSide.size` selects the rightmost node.** Let $k > 0$ be any positive depth. Because a node at depth $k$ can be reached only through its parent at depth $k - 1$, depths are discovered contiguously from $0$ upward. The list `rightSide` grows by one entry per newly reached depth, strictly in top-down order. The first time the traversal reaches depth $k$, `rightSide` holds exactly $k$ elements (for depths $0$ through $k - 1$), so `level == rightSide.size` evaluates to true on that initial visit and evaluates to false (`level < rightSide.size`) on all subsequent visits to depth $k$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -247,17 +249,21 @@ The right-first ordering resolves level 2: node `4` (in the right subtree) is vi
 
 ## Complexity
 
-**Time.** Every node is visited once:
+**Time.** Let $n$ denote the number of nodes in the tree. Every node is visited once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The recursion stack depth is $O(h)$, which reaches $O(n)$ for a skewed tree:
+Each recursive call performs one constant-time size check and at most one list append before descending into its right and left children.
+
+**Space.** Let $h$ denote the height of the tree. The recursion stack depth is $O(h)$, which reaches $O(n)$ for a skewed tree:
 
 $$
 S(n) = O(n)
 $$
+
+At most $h$ stack frames are active along a root-to-leaf path, and the output list `rightSide` stores one value per tree level.
 
 ## Variants and Follow-Ups
 

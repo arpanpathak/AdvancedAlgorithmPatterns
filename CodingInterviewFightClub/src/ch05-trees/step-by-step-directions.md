@@ -22,14 +22,14 @@ Output: "UURL"   (3 -> 1 [U], 1 -> 5 [U], 5 -> 2 [R], 2 -> 6 [L])
 
 ## Intuition: Lowest Common Ancestor Path Decomposition
 
-Converting the binary tree into an undirected graph (by constructing a parent map or adjacency list) and running BFS from `startValue` to `destValue` finds the shortest path in $O(n)$ time, but allocates $O(n)$ auxiliary graph storage (parent pointers, visited set, queue, and predecessor map) even when the tree is balanced with height $h = O(\log n)$. A second common pitfall is building root-to-node direction strings via immutable string concatenation (`path + "L"`) at each recursive frame, which degrades to $O(h^2)$ time and allocation cost on skewed trees (up to $10^{10}$ character copies for $n = 10^5$).
+Consider the example tree `root = [5,1,2,3,null,6,4]` with `startValue = 3` and `destValue = 6`. To travel from `3` to `6`, the path must climb upward from `3` to `1` (`'U'`) and from `1` to `5` (`'U'`), where the branches of `3` and `6` first meet, and then descend from `5` right to `2` (`'R'`) and left to `6` (`'L'`), yielding `"UURL"`. Because a tree contains no cycles, there is exactly one simple path between any two nodes, and it always pivots at their [Lowest Common Ancestor (5.3)](lowest-common-ancestor.md): an upward leg of `'U'` moves from `start` to the LCA, followed by a downward leg of `'L'` and `'R'` moves from the LCA to `dest`.
 
-In any tree, the unique simple path between two nodes passes through their [Lowest Common Ancestor (5.3)](lowest-common-ancestor.md). Once the LCA is identified, the path decomposes into two disjoint segments: an upward segment from `start` to the LCA (consisting solely of `'U'` steps) and a downward segment from the LCA to `dest` (consisting of `'L'` and `'R'` steps).
+Two alternative approaches carry avoidable overhead. Converting the binary tree of $n$ nodes into an undirected graph (using a parent map or adjacency list) and running BFS from `startValue` to `destValue` finds the shortest path in $O(n)$ time, but allocates $O(n)$ auxiliary graph storage (parent pointers, visited set, queue, and predecessor map) even when the tree is balanced with height $h = O(\log n)$. A second common pitfall is building root-to-node direction strings via immutable string concatenation (`path + "L"`) at each recursive frame, which degrades to $O(h^2)$ time and allocation cost on skewed trees (up to $10^{10}$ character copies for $n = 10^5$).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-In any rooted tree, the unique simple path between vertices $u$ and $v$ pivots at $w = \text{LCA}(u, v)$. The path factors into $d(w, u)$ upward `'U'` edges from $u$ to $w$, followed by the $d(w, v)$ downward `'L'`/`'R'` edges from $w$ to $v$. Restricting both walks to the subtree rooted at $w$ avoids traversing redundant edges above $w$ and requires only $O(h)$ stack and buffer space.
+In any rooted tree, let $u$ be the start node, $v$ be the destination node, and $w = \text{LCA}(u, v)$ be their lowest common ancestor. Let $d(w, u)$ and $d(w, v)$ denote the edge distances from $w$ down to $u$ and $v$, respectively. The unique simple path from $u$ to $v$ factors into $d(w, u)$ upward `'U'` edges from $u$ to $w$, followed by the $d(w, v)$ downward `'L'`/`'R'` edges from $w$ to $v$. Mechanically, locating $w$ first restricts both `walk` traversals to the subtree rooted at $w$, skipping all edges above $w$ and using only $O(h)$ recursion stack and mutable buffer space.
 
 </div>
 
@@ -231,6 +231,7 @@ def get_directions(root: Optional["TreeNode"], start_value: int, dest_value: int
     def find_node(node, key):
         if not node or node.val == key:
             return node
+
         return find_node(node.left, key) or find_node(node.right, key)
 
     def lca(node, p, q):
@@ -242,6 +243,7 @@ def get_directions(root: Optional["TreeNode"], start_value: int, dest_value: int
 
         if left and right:
             return node
+
         return left or right
 
     def walk(node, target, sb, up):
@@ -256,6 +258,7 @@ def get_directions(root: Optional["TreeNode"], start_value: int, dest_value: int
         if walk(node.right, target, sb, up):
             sb.append("U" if up else "R")
             return True
+
         return False
 
     start = find_node(root, start_value)
@@ -343,6 +346,7 @@ impl TreeArena {
             path.push(if up { 'U' } else { 'R' });
             return true;
         }
+
         false
     }
 }
@@ -417,6 +421,7 @@ impl Solution {
                 path.push(if up { 'U' } else { 'R' });
                 return true;
             }
+
             false
         }
 
@@ -461,17 +466,21 @@ Tree structure:
 
 ## Complexity
 
-**Time.** Constant number of linear traversals (node lookups, LCA, and two path walks):
+**Time.** Let $n$ be the number of nodes in the tree. The algorithm performs a constant number of linear traversals (two node lookups, one LCA pass, and two path walks):
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion stack and path buffers bounded by tree height $h$:
+Each DFS visits every node in its target subtree at most once, and reversing `destPath` touches each downward edge once.
+
+**Space.** Let $h$ be the height of the tree. Both the recursion call stack and the mutable path buffers `startPath` and `destPath` are bounded by $h$:
 
 $$
 S(n) = O(h)
 $$
+
+In a balanced tree this requires $O(\log n)$ auxiliary space, while in a skewed chain it grows to $O(n)$.
 
 ## Variants and Follow-Ups
 

@@ -21,14 +21,16 @@ Input:  n = 2   -> Output: ["11","69","88","96"]
 
 ## Intuition: Recursive Construction from the Outside In
 
-Enumerating all $10^n$ numeric strings of length $n$ and checking each for 180-degree rotational symmetry is intractable: at $n = 14$, that baseline would inspect $10^{14}$ strings even though only $4 \times 5^6 = 62{,}500$ strobogrammatic numbers exist.
+Walk through `n = 2` and `n = 3` from the center outward. For `n = 2`, the length-0 core is `[""]`; wrapping `""` with each valid outer rotation pair (`("1", "1")`, `("6", "9")`, `("8", "8")`, `("9", "6")`, skipping `("0", "0")` at the outermost layer to prevent leading zeros) produces `["11", "69", "88", "96"]`. For `n = 3`, the length-1 core is `["0", "1", "8"]` (the three digits that look identical upside down), and wrapping each center with those same four non-zero outer pairs produces `4 * 3 = 12` strings such as `"101"`, `"609"`, `"888"`, and `"916"`.
 
-The mathematical invariant that generates *only* valid strobogrammatic strings is **180-degree paired rotational symmetry**: a string $s[0..n - 1]$ reads identically upside down if and only if:
-1. Every mirrored endpoint pair `(s[k], s[n - 1 - k])` belongs to the 5-element set `{("0","0"), ("1","1"), ("6","9"), ("8","8"), ("9","6")}`.
+By contrast, enumerating all $10^n$ numeric strings of length $n$ and checking each for 180-degree rotational symmetry is intractable: at $n = 14$, that baseline would inspect $10^{14}$ strings even though only $4 \times 5^6 = 62{,}500$ strobogrammatic numbers exist.
+
+The mathematical invariant that generates *only* valid strobogrammatic strings is **180-degree paired rotational symmetry**: a string $s[0..n - 1]$ of length $n$ reads identically upside down if and only if:
+1. Every mirrored endpoint pair `(s[k], s[n - 1 - k])` (for $0 \le k < \lfloor n / 2 \rfloor$) belongs to the 5-element set `{("0","0"), ("1","1"), ("6","9"), ("8","8"), ("9","6")}`.
 2. If $n$ is odd, the single middle digit $s[\lfloor n / 2 \rfloor]$ is self-symmetric (`"0"`, `"1"`, or `"8"`).
 3. If $n > 1$, the outermost pair is not `("0", "0")` (no leading zero).
 
-Consequently, every length-$n$ strobogrammatic string decomposes recursively into an outer rotation pair wrapping an arbitrary length-$(n - 2)$ strobogrammatic core.
+Consequently, every length-$n$ strobogrammatic string decomposes recursively into an outer rotation pair wrapping an arbitrary length-$(n - 2)$ strobogrammatic core. In the algorithm, `generateStrobogrammatic(currentLength - 2)` computes the inner cores and prepends/appends `(left, right)`, while the boundary guard `if (currentLength == n && left == "0") continue` blocks leading zeros exclusively at the outermost layer.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -119,6 +121,7 @@ public class StrobogrammaticNumberII {
         if (current == 1) return Arrays.asList("0", "1", "8");
 
         List<String> result = new ArrayList<>();
+
         for (String[] pair : PAIRS) {
             if (current == n && pair[0].equals("0")) continue;
 
@@ -126,6 +129,7 @@ public class StrobogrammaticNumberII {
                 result.add(pair[0] + inner + pair[1]);
             }
         }
+
         return result;
     }
 
@@ -153,6 +157,7 @@ class StrobogrammaticNumberII {
         if (current == 1) return {"0", "1", "8"};
 
         std::vector<std::string> result;
+
         for (auto& [l, r] : pairs) {
             if (current == n && l == "0") continue;
 
@@ -160,6 +165,7 @@ class StrobogrammaticNumberII {
                 result.push_back(l + inner + r);
             }
         }
+
         return result;
     }
 
@@ -189,6 +195,7 @@ def find_strobogrammatic(n: int) -> list[str]:
             return ["0", "1", "8"]
 
         result = []
+
         for left, right in pairs:
             if length == n and left == "0":
                 continue
@@ -213,6 +220,7 @@ impl Solution {
             if current == 1 { return vec!["0".into(), "1".into(), "8".into()]; }
 
             let mut result = Vec::new();
+
             for &(l, r) in pairs {
                 if current == n && l == "0" { continue; }
 
@@ -220,6 +228,7 @@ impl Solution {
                     result.push(format!("{}{}{}", l, inner, r));
                 }
             }
+
             result
         }
 
@@ -240,17 +249,23 @@ Output: ["11","69","88","96"] ✓
 
 ## Complexity
 
+Let $n$ denote the target length of the strobogrammatic strings.
+
 **Time.** Each recursive step reduces the length by 2 and multiplies the number of strings by up to 5 (4 at the outermost layer), generating $O(5^{n/2})$ strings of length $n$:
 
 $$
 T(n) = O(n \cdot 5^{n/2})
 $$
 
+Physically, the $\lfloor n/2 \rfloor$ wrapping layers expand into $O(5^{n/2})$ output strings, and concatenating `left + inner + right` copies up to $O(n)$ characters per string at the top layer.
+
 **Space.** Storing the generated output list requires:
 
 $$
 S(n) = O(n \cdot 5^{n/2})
 $$
+
+Holding the $O(5^{n/2})$ strings of length $n$ dominates memory, while the recursion stack itself has depth $\lfloor n/2 \rfloor + 1 = O(n)$.
 
 ## Variants and Follow-Ups
 

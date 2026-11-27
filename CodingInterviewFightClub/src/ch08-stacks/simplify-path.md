@@ -22,7 +22,7 @@ Input:  path = "/a/./b/../../c/" -> Output: "/c"
 
 ## Intuition: Split on `'/'`, Push Directory Names, and Pop on `".."`
 
-Attempting to simplify a Unix path via repeated string substitutions (replacing `"//"` with `"/"`, `"/./"` with `"/"`, and `"dir/.."` with `""`) is fragile and degrades to $O(n^2)$ time because chained parent references such as `"/a/b/c/../../.."` require repeated rescans and risk corrupting valid directory names containing dots such as `"..."` or `".hidden"`.
+Consider `path = "/a/./b/../../c/"`. Splitting on `'/'` produces the token sequence `["", "a", ".", "b", "..", "..", "c", ""]`. Walking those tokens with a directory stack pushes `"a"`, ignores `"."`, pushes `"b"`, pops `"b"` and `"a"` on the two `".."` parent references, and pushes `"c"`, leaving `["c"]`, which joins to `"/c"`. By contrast, simplifying a Unix path via repeated string substitutions (replacing `"//"` with `"/"`, `"/./"` with `"/"`, and `"dir/.."` with `""`) is fragile and degrades to $O(n^2)$ time on an $n$-character path because chained parent references such as `"/a/b/c/../../.."` require repeated rescans and risk corrupting valid directory names containing dots such as `"..."` or `".hidden"`.
 
 A hierarchical filesystem path is a stack of directory frames rooted at `'/'`: entering a subdirectory pushes a frame, `"."` and empty segments (from repeated slashes) leave the stack unchanged, and `".."` pops the most recently entered directory frame (or stays at root if the stack is empty). Splitting `path` on `'/'` isolates every exact component in one linear pass:
 
@@ -116,6 +116,7 @@ public class SimplifyPath {
         }
 
         StringBuilder sb = new StringBuilder();
+
         while (!stack.isEmpty()) sb.append("/").append(stack.pollLast());
         return sb.length() == 0 ? "/" : sb.toString();
     }
@@ -149,6 +150,7 @@ public:
         }
 
         std::string result;
+
         for (auto& s : stack) result += "/" + s;
         return result.empty() ? "/" : result;
     }

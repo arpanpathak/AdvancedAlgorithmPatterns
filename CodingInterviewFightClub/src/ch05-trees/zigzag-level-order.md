@@ -22,14 +22,16 @@ Output: [[3],[20,9],[15,7]]   (level 1 reversed)
 
 ## Intuition: Level-Fenced BFS with Parity-Controlled Insertion
 
-Two naive attempts fail or degrade asymptotically. First, alternating the child enqueue order (enqueueing `right` before `left` on odd levels) inside a single FIFO queue corrupts the traversal of subsequent levels, because nodes pushed in reverse order are still popped in FIFO rather than LIFO order. Second, storing each level in a contiguous dynamic array (`ArrayList` or `Vec`) and inserting at index `0` on odd levels shifts all previously inserted elements of that level, degrading a level of width $w$ from $O(w)$ to $O(w^2)$ and total runtime to $O(n^2)$ on wide trees.
+Trace `root = [3,9,20,null,null,15,7]` level by level. A standard left-to-right breadth-first search dequeues level `0` as `3`, level `1` as `9` followed by `20`, and level `2` as `15` followed by `7`. Rather than changing the order in which nodes enter or leave the queue, keep the queue strictly left to right and toggle only the end of the level list where each dequeued value is inserted: on level `0` (even), append `3` to obtain `[3]`; on level `1` (odd), prepend `9` (`[9]`) and then prepend `20` (`[20, 9]`); on level `2` (even), append `15` and `7` to obtain `[15, 7]`.
 
-The traversal retains the standard level-fenced breadth-first search from [5.2](binary-tree-level-order-traversal.md). The sole modification is the end of the level container at which each dequeued value is inserted:
+Two straightforward alternatives fail or degrade asymptotically. First, alternating the child enqueue order (enqueueing `right` before `left` on odd levels) inside a single FIFO queue corrupts the traversal of subsequent levels, because nodes pushed in reverse order are still popped in FIFO rather than LIFO order. Second, storing each level in a contiguous dynamic array (`ArrayList` or `Vec`) and inserting at index `0` on odd levels shifts all previously inserted elements of that level, degrading a level of width $w$ from $O(w)$ to $O(w^2)$ and total runtime on an $n$-node wide tree to $O(n^2)$.
+
+The traversal therefore retains the standard level-fenced breadth-first search from [5.2](binary-tree-level-order-traversal.md), modifying only the insertion end of the per-level container:
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Decouple BFS traversal order from output order. The FIFO queue visits every depth $d$ strictly left to right ($v_0, v_1, \dots, v_{w-1}$), while each level writes into a double-ended structure (`LinkedList` / `deque` / `VecDeque`): appending at the back when $d \equiv 0 \pmod 2$ preserves $[v_0, \dots, v_{w-1}]$, and prepending at the front when $d \equiv 1 \pmod 2$ constructs $[v_{w-1}, \dots, v_0]$ in $O(1)$ time per node without a second reversal pass.
+Decouple BFS traversal order from output order. Let $d$ be the zero-based depth of the current level, let $w$ be the number of nodes at depth $d$, and let $v_0, v_1, \dots, v_{w-1}$ be their values in left-to-right FIFO dequeue order. Writing each level into a double-ended structure (`LinkedList` / `deque` / `VecDeque`) appends at the back when $d \equiv 0 \pmod 2$ to preserve $[v_0, \dots, v_{w-1}]$, and prepends at the front when $d \equiv 1 \pmod 2$ to build $[v_{w-1}, \dots, v_0]$. Mechanically, flipping between `add` and `addFirst` reverses odd levels on the fly in $O(1)$ time per node without altering the BFS queue or running a second reversal pass.
 
 </div>
 
@@ -156,6 +158,7 @@ public class BinaryTreeZigzagLevelOrderTraversal {
             leftToRight = !leftToRight;
             result.add(level);
         }
+
         return result;
     }
 }
@@ -197,6 +200,7 @@ public:
             leftToRight = !leftToRight;
             result.emplace_back(level.begin(), level.end());
         }
+
         return result;
     }
 };
@@ -219,6 +223,7 @@ def zigzag_level_order(root: Optional["TreeNode"]) -> list[list[int]]:
 
     while queue:
         level = deque()
+
         for _ in range(len(queue)):
             node = queue.popleft()
 
@@ -290,6 +295,7 @@ impl TreeArena {
             result.push(level.into_iter().collect());
             left_to_right = !left_to_right;
         }
+
         result
     }
 }
@@ -339,6 +345,7 @@ impl Solution {
             result.push(level.into_iter().collect());
             left_to_right = !left_to_right;
         }
+
         result
     }
 }
@@ -359,17 +366,21 @@ The parity flip accounts for the entire difference from [5.2](binary-tree-level-
 
 ## Complexity
 
-**Time.** Each node is enqueued, dequeued, and inserted into its level container once:
+**Time.** Let $n$ be the number of nodes in the tree. Each node is enqueued, dequeued, and inserted at either the front or back of its double-ended level container once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The queue and active level container hold at most $O(n)$ nodes (up to the maximum width of the tree):
+Both `add` and `addFirst` run in $O(1)$ time, so every node performs constant total work across the entire traversal.
+
+**Space.** The BFS queue and active level container hold at most one full level of the tree (up to $n / 2$ nodes on the bottom level of a complete binary tree):
 
 $$
 S(n) = O(n)
 $$
+
+Combined with the output list of all $n$ node values, total memory scales linearly with the number of nodes.
 
 ## Variants and Follow-Ups
 

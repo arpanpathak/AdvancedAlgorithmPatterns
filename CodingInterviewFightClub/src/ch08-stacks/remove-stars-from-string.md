@@ -21,9 +21,9 @@ Input:  s = "leet**cod*e"   -> Output: "lecoe"
 
 ## Intuition: Push Characters and Pop on Each Star
 
-Repeatedly scanning the string to locate the first `'*'` and deleting both it and its immediate left neighbor via string slicing shifts up to $O(n)$ characters per star, degrading to $O(n^2)$ time when $n = 10^5$ (for example, $n/2$ letters followed by $n/2$ stars).
+Consider `s = "leet**cod*e"`. Typing `'l'`, `'e'`, `'e'`, `'t'` builds `"leet"` on the stack; the two consecutive `'*'` characters act like two backspace presses, popping `'t'` and then `'e'` to leave `"le"`; typing `'c'`, `'o'`, `'d'` gives `"lecod"`, the next `'*'` pops `'d'`, and `'e'` finishes `"lecoe"`. By contrast, repeatedly scanning an $n$-character string to locate the first `'*'` and deleting both it and its immediate left neighbor via string slicing shifts up to $O(n)$ characters per star, degrading to $O(n^2)$ time when $n = 10^5$ (for example, $n/2$ letters followed by $n/2$ stars).
 
-Every `'*'` behaves identically to a backspace key: it deletes the most recently typed surviving character. That LIFO semantics means a character stack maintains the exact surviving prefix at every index. Scanning left to right, push every non-star character onto the stack and pop the top element whenever `'*'` is encountered:
+Because every `'*'` deletes the most recently typed surviving character, LIFO ordering means a character stack maintains the exact surviving prefix at every index. Scanning left to right, push every non-star character onto the stack and pop the top element whenever `'*'` is encountered:
 
 ```kotlin
 val stack = mutableListOf<Char>()
@@ -100,6 +100,7 @@ public class RemoveStarsFromString {
                 sb.append(ch);
             }
         }
+
         return sb.toString();
     }
 }
@@ -124,6 +125,7 @@ public:
                 result += ch;
             }
         }
+
         return result;
     }
 };
@@ -161,6 +163,7 @@ impl Solution {
                 result.push(ch);
             }
         }
+
         result
     }
 }

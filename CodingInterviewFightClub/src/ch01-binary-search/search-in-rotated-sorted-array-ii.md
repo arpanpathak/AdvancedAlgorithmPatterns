@@ -22,7 +22,9 @@ Input:  nums = [2,5,6,0,0,1,2], target = 3   -> Output: false
 
 ## Intuition: Shrinking the Window on Ambiguous Ties
 
-In [1.17](search-in-rotated-sorted-array.md), all elements are distinct, so comparing `nums[left]` with `nums[mid]` always identifies which half of `[left, right]` is monotonically sorted. When **duplicates** are permitted, a single tie `nums[left] == nums[mid]` breaks that guarantee: both `[1, 0, 1, 1, 1]` (pivot in the left half) and `[1, 1, 1, 0, 1]` (pivot in the right half) have `nums[left] == nums[mid] == 1`, making it impossible to determine from the endpoints alone which half contains the rotation cliff.
+Compare `nums = [1, 0, 1, 1, 1]` and `nums = [1, 1, 1, 0, 1]` when searching for `target = 0`. At `left = 0`, `right = 4`, and `mid = 2`, both arrays have `nums[left] = 1` and `nums[mid] = 1`, yet the `0` sits to the left of `mid` in the first array and to the right of `mid` in the second. Because `nums[mid] = 1 != 0`, the tied left endpoint `nums[left] = 1` is also guaranteed not to equal `0`. Advancing `left` from `0` to `1` discards that single non-matching duplicate and exposes `nums[1] = 0 < nums[2] = 1`, immediately restoring standard rotated-array halving.
+
+In [1.17](search-in-rotated-sorted-array.md), all elements are distinct, so comparing `nums[left]` with `nums[mid]` always identifies which half of `[left, right]` is monotonically sorted. When **duplicates** are permitted, a single tie `nums[left] == nums[mid]` breaks that guarantee, making it impossible to determine from the endpoints alone which half contains the rotation cliff.
 
 The resolution relies on a safe elimination invariant. Before inspecting `nums[left]`, the loop already verified that `nums[mid] != target`. Whenever `nums[left] == nums[mid]`, it follows immediately that `nums[left] != target` as well. Incrementing `left` by one therefore discards a provably non-matching duplicate without ever losing `target`, restoring progress until strict inequality separates the two halves again:
 
@@ -126,6 +128,7 @@ public class SearchInRotatedSortedArrayII {
                 else right = mid - 1;
             }
         }
+
         return false;
     }
 }
@@ -158,6 +161,7 @@ public:
                 else right = mid - 1;
             }
         }
+
         return false;
     }
 };
@@ -227,6 +231,7 @@ impl Solution {
                 right = mid - 1;
             }
         }
+
         false
     }
 }

@@ -25,21 +25,25 @@ Explanation: 100 × item 1 = 100 value beats 2 × item 2 = 60.
 
 ## Intuition: ascending instead of descending capacity iteration
 
+Consider the first example, `items = [(w=5, v=10), (w=10, v=30), (w=15, v=20)]` with `capacity = 100`. Because each item may be reused without limit, packing ten copies of item 2 (`w = 10, v = 30`) fills the knapsack to weight `100` for value `300`. Notice how that solution builds incrementally across smaller capacities: once capacity `10` reaches value `30` (one copy of item 2), capacity `20` stacks a second copy on top of capacity `10` to reach `60`, capacity `30` stacks a third copy on top of capacity `20` to reach `90`, and the chain continues up to `300` at capacity `100`. Allowing each capacity cell to read an already-updated smaller capacity during the same item pass is the mechanism that turns 0/1 Knapsack into Unbounded Knapsack.
+
 ### Why Exhaustive Search and Greedy Selection Fail
 
-Because each item $i$ of weight $w_i$ can be selected any integer number of times from $0$ up to $\lfloor W / w_i \rfloor$, enumerating all valid multiplicity vectors $(k_1, \dots, k_n)$ requires $\prod_{i=1}^n (\lfloor W / w_i \rfloor + 1)$ combinations in the worst case, which grows exponentially in $n$.
+Let $n$ denote the number of distinct item types, $W$ denote the knapsack `capacity`, and $w_i$ and $v_i$ denote the weight and value of item $i$. Because each item $i$ can be selected any integer copy count $k_i$ from $0$ up to $\lfloor W / w_i \rfloor$, enumerating all valid multiplicity vectors $(k_1, \dots, k_n)$ requires $\prod_{i=1}^n (\lfloor W / w_i \rfloor + 1)$ combinations in the worst case, which grows exponentially in $n$.
 
 Greedy selection by maximum value-to-weight density $v_i / w_i$ also fails under integer weights because indivisible items can leave unused slack. Consider `items = [(w=6, v=30), (w=5, v=24)]` with `capacity = 10`. Item 1 has density $5.0$, which exceeds item 2's density of $4.8$. Greedy selection picks one copy of item 1 for value $30$, leaving $4$ units of capacity that cannot fit either item. Taking two copies of item 2 fills the capacity completely and achieves value $48$.
 
 ### Optimal Substructure and the Forward-Scan Invariant
 
-In the full 2-D formulation, let $dp[i][c]$ denote the maximum value achievable using unlimited copies of the first $i$ items within capacity $c$. At item $i$, skipping it reads row $i - 1$, whereas taking one copy of it leaves item $i$ still available for further selection, so the take branch reads **row $i$ itself** at capacity $c - w_i$:
+In the full 2-D formulation, let $i$ ($1 \le i \le n$) index the prefix of the first $i$ item types, let $c$ ($0 \le c \le W$) denote the current weight capacity, and let $dp[i][c]$ denote the maximum value achievable using unlimited copies of the first $i$ items within capacity $c$. At item $i$ (with weight $w_i \le c$ and value $v_i$), skipping it reads row $i - 1$, whereas taking one copy of it leaves item $i$ still available for further selection, so the take branch reads **row $i$ itself** at capacity $c - w_i$:
 
 $$
 dp[i][c] = \max\!\big(\underbrace{dp[i-1][c]}_{\text{skip } i}, \underbrace{dp[i][c - w_i] + v_i}_{\text{take } i \text{ (reusable)}}\big)
 $$
 
-Compare the 1-D compressed recurrences for 0/1 and unbounded knapsack side by side:
+In table terms, cell `dp[i][c]` either copies the value directly above it (`dp[i - 1][c]`) or adds `v_i` to an already computed cell to its left on the *same* row (`dp[i][c - w_i]`), enabling arbitrary reuse of item $i$.
+
+Collapsing the table into a single rolling array `dp[c]` (for capacity $c$) and writing $(w, v)$ for the current item's weight and value yields the 1-D compressed recurrences for 0/1 and unbounded knapsack side by side:
 
 $$
 \text{0/1: } dp[c] = \max(dp[c],\; dp[c - w] + v) \quad \text{with } c \text{ descending}
@@ -49,7 +53,7 @@ $$
 \text{unbounded: } dp[c] = \max(dp[c],\; dp[c - w] + v) \quad \text{with } c \text{ ascending}
 $$
 
-The update equation is identical; *only* the loop direction changes:
+The update equation is identical; *only* the loop direction changes, which controls whether `dp[c - w]` holds the previous item's row or the current item's already-updated row:
 
 - **Descending iteration** ensures `dp[c - w]` has not yet been updated by the current item, so it reflects row $i - 1$ (previous items only). The current item can appear **at most once** in any selection (0/1 semantics).
 - **Ascending iteration** allows `dp[c - w]` to already reflect row $i$ (one or more copies of the current item) because `c - w < c` was updated earlier in the same loop. The current item can appear **multiple times** (unbounded semantics).
@@ -109,11 +113,13 @@ public class UnboundedKnapsack {
      */
     public int unboundedKnapsack(int[] weights, int[] values, int capacity) {
         int[] dp = new int[capacity + 1];
+
         for (int i = 0; i < weights.length; i++) {
             for (int c = weights[i]; c <= capacity; c++) {   // ascending = unbounded semantics
                 dp[c] = Math.max(dp[c], dp[c - weights[i]] + values[i]);
             }
         }
+
         return dp[capacity];
     }
 }
@@ -133,11 +139,13 @@ public:
      */
     int unboundedKnapsack(const std::vector<int>& weights, const std::vector<int>& values, int capacity) {
         std::vector<int> dp(capacity + 1, 0);
+
         for (int i = 0; i < (int)weights.size(); i++) {
             for (int c = weights[i]; c <= capacity; c++) {   // ascending = unbounded semantics
                 dp[c] = std::max(dp[c], dp[c - weights[i]] + values[i]);
             }
         }
+
         return dp[capacity];
     }
 };
@@ -152,9 +160,11 @@ def unbounded_knapsack(weights: list[int], values: list[int], capacity: int) -> 
     @return:         the maximum total value achievable with total weight <= capacity
     """
     dp = [0] * (capacity + 1)
+
     for w, v in zip(weights, values):
         for c in range(w, capacity + 1):       # ascending = unbounded semantics
             dp[c] = max(dp[c], dp[c - w] + v)
+
     return dp[capacity]
 ```
 
@@ -170,6 +180,7 @@ impl Solution {
 
         for (&w, &v) in weights.iter().zip(&values) {
             let w = w as usize;
+
             for c in w..=cap { // ascending = unbounded semantics
                 dp[c] = dp[c].max(dp[c - w] + v);
             }
@@ -200,13 +211,17 @@ After processing all items, `dp[30] = 90` (three copies of item 2). For `capacit
 
 ## Complexity
 
+Let $n$ denote the number of distinct item types and $W$ denote the knapsack `capacity`.
+
 **Time.** One pass over capacity per item, identical to 0/1 Knapsack:
 
 $$
 T(n, W) = O(nW)
 $$
 
-**Space.** $O(W)$.
+The outer loop iterates over all $n$ items and the inner ascending loop visits at most $W$ capacities per item, performing $O(1)$ work per cell update.
+
+**Space.** Storing the single rolling `dp` array of length $W + 1$ requires $O(W)$ auxiliary space.
 
 ## Variants and follow-ups
 

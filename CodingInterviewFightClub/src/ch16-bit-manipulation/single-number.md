@@ -22,19 +22,21 @@ Input:  nums = [4,1,2,1,2]     -> Output: 4
 
 ## Intuition: Algebraic Pair Cancellation with XOR
 
+Consider `nums = [4, 1, 2, 1, 2]` and picture 32 independent light switches (one per bit position), all initially off (`0`). Processing `1` (`001_2`) flips switch 0 on; seeing the second `1` flips switch 0 back off. Processing `2` (`010_2`) flips switch 1 on; seeing the second `2` flips switch 1 back off. Only `4` (`100_2`) appears once, so switch 2 stays on and the final switch pattern reads `100_2` (`4`), regardless of how the elements are interleaved.
+
 ### Why the Baseline Fails
 
 A hash map or hash set counts element frequencies in $O(n)$ time, but it stores up to $\lceil n / 2 \rceil$ distinct keys in memory, violating the $O(1)$ auxiliary space requirement. Sorting the array in place groups duplicates adjacently in $O(1)$ extra space (for heapsort), but it requires $O(n \log n)$ time and mutates the input array.
 
 ### The Mathematical Invariant
 
-Bitwise XOR ($\oplus$) forms an abelian group over fixed-width integers with identity element $0$ and every element acting as its own inverse:
+For any fixed-width integers $x$, $y$, and $z$, bitwise XOR ($\oplus$) forms an abelian group with identity element $0$ in which every element is its own inverse:
 
 $$
 x \oplus x = 0, \qquad x \oplus 0 = x, \qquad x \oplus y = y \oplus x, \qquad (x \oplus y) \oplus z = x \oplus (y \oplus z)
 $$
 
-Because XOR is both commutative and associative, folding XOR across the entire array allows every matching pair to be conceptually regrouped adjacent to itself regardless of how elements are interleaved in memory. Every pair cancels to $0$, leaving the sole unpaired element intact:
+In the algorithm, these four identities mean a single scalar accumulator (`xorSum`) can fold the entire array in one left-to-right pass while cancelling every matching pair in place as if duplicates were adjacent in memory. Every pair collapses to $0$, leaving the sole unpaired element intact:
 
 ```
 xorSum = 0
@@ -90,6 +92,7 @@ public class SingleNumber {
      */
     public int singleNumber(int[] nums) {
         int xor = 0;
+
         for (int num : nums) xor ^= num;          // pairs cancel, singleton survives
         return xor;
     }
@@ -107,6 +110,7 @@ public:
      */
     int singleNumber(std::vector<int>& nums) {
         int xorSum = 0;
+
         for (int num : nums) xorSum ^= num;       // pairs cancel, singleton survives
         return xorSum;
     }
@@ -120,8 +124,10 @@ def single_number(nums: list[int]) -> int:
     @return:     the element that appears once
     """
     xor = 0
+
     for num in nums:
         xor ^= num                   # pairs cancel, singleton survives
+
     return xor
 ```
 

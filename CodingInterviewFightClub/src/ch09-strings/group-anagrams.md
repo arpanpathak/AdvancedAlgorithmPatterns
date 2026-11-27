@@ -25,11 +25,11 @@ Input:  strs = ["a"]       -> Output: [["a"]]
 
 ## Intuition: Canonical Keys for Multiset Equivalence
 
-A straightforward baseline compares every pair of words directly for anagram equivalence, requiring $O(n^2 \cdot L)$ time. For $n = 10^4$ and $L = 100$, this performs up to $10^{10}$ character inspections. A stronger baseline canonicalizes each word by sorting its characters (`"eat"` and `"tea"` both sort to `"aet"`), reducing the runtime to $O(n \cdot L \log L)$, yet it still pays a logarithmic sorting factor per word even though the alphabet is fixed at $\Sigma = 26$ lowercase letters.
+Consider `strs = ["eat", "tea", "tan", "ate", "nat", "bat"]`. The words `"eat"`, `"tea"`, and `"ate"` share the exact same letter inventory: one `'a'`, one `'e'`, and one `'t'`. Instead of comparing words pairwise or sorting each word's characters, stamp each word with its 26-slot letter tally (`{a:1, e:1, t:1}`, with `0` for all other letters) and place the word into the hash bucket keyed by that tally. Every anagram shares the same tally and lands in the same bucket in a single pass.
 
-The structural invariant that eliminates both bottlenecks is that the anagram relation is an equivalence relation on $\Sigma^*$ whose equivalence classes stand in bijection with character multiplicity vectors $\mathbf{f}(w) \in \mathbb{N}^{26}$, where $f_c(w)$ counts occurrences of letter $c$ in word $w$. Two words are anagrams if and only if $\mathbf{f}(u) = \mathbf{f}(v)$. Because $\Sigma = 26$ is constant, computing $\mathbf{f}(w)$ requires $O(L)$ time and hashing $\mathbf{f}(w)$ requires $O(\Sigma) = O(1)$ time.
+Let $n$ be the number of words in `strs`, $L$ be the maximum word length, and $\Sigma = 26$ be the fixed size of the lowercase English alphabet. A straightforward baseline compares every pair of words directly for anagram equivalence, requiring $O(n^2 \cdot L)$ time (up to $10^{10}$ character inspections when $n = 10^4$ and $L = 100$). A stronger baseline canonicalizes each word by sorting its characters (`"eat"` and `"tea"` both sort to `"aet"`), reducing the runtime to $O(n \cdot L \log L)$, yet it still pays a logarithmic sorting factor per word despite the fixed alphabet size.
 
-A hash map from canonical frequency key to word bucket reduces equivalence partitioning to repeated hash lookups: for each word, compute its 26-element count vector, locate or initialize its bucket, and append the word. This applies the encode-then-equate pattern introduced in the [pattern primer](pattern-primer.md) and generalizes the single-pair check in [9.1](valid-anagram.md).
+The structural invariant that eliminates both bottlenecks is that anagram equivalence partitions the set $\Sigma^*$ of all lowercase strings into equivalence classes that stand in bijection with 26-element non-negative integer frequency vectors $\mathbf{f}(w) \in \mathbb{N}^{26}$, where each coordinate $f_c(w)$ counts the occurrences of letter $c$ in word $w$. Two words $u, v \in \Sigma^*$ are anagrams if and only if $\mathbf{f}(u) = \mathbf{f}(v)$. In the algorithm, scanning `word` populates the 26-element `count` array representing $\mathbf{f}(w)$ in $O(L)$ time, and looking up `anagramMap[count.toList()]` hashes the fixed-length vector in $O(\Sigma) = O(1)$ time to locate or initialize its bucket and append `word`. This applies the encode-then-equate pattern introduced in the [pattern primer](pattern-primer.md) and generalizes the single-pair check in [9.1](valid-anagram.md).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -96,12 +96,15 @@ public class GroupAnagrams {
 
         for (String word : strs) {
             int[] count = new int[26];
+
             for (char c : word.toCharArray()) count[c - 'a']++;
 
             StringBuilder key = new StringBuilder();     // canonical form: "1#2#0#..."
+
             for (int c : count) key.append(c).append('#');
             map.computeIfAbsent(key.toString(), k -> new ArrayList<>()).add(word);
         }
+
         return new ArrayList<>(map.values());
     }
 }
@@ -123,14 +126,17 @@ public:
 
         for (auto& word : strs) {
             int count[26] = {0};
+
             for (char c : word) count[c - 'a']++;
 
             std::string key;                             // canonical form: counts concatenated
+
             for (int c : count) key += std::to_string(c) + "#";
             map[key].push_back(word);
         }
 
         std::vector<std::vector<std::string>> result;
+
         for (auto& [_, bucket] : map) result.push_back(bucket);
         return result;
     }
@@ -144,12 +150,15 @@ def group_anagrams(strs: list[str]) -> list[list[str]]:
     @return:     words grouped by anagram class
     """
     buckets: dict[tuple[int, ...], list[str]] = {}
+
     for word in strs:
         count = [0] * 26
+
         for c in word:
             count[ord(c) - ord('a')] += 1
         key = tuple(count)                     # canonical form: the counts
         buckets.setdefault(key, []).append(word)
+
     return list(buckets.values())
 ```
 
@@ -164,11 +173,13 @@ impl Solution {
 
         for word in strs {
             let mut count = [0i32; 26];
+
             for b in word.bytes() {
                 count[(b - b'a') as usize] += 1;
             }
             buckets.entry(count).or_default().push(word);
         }
+
         buckets.into_values().collect()
     }
 }
@@ -214,13 +225,15 @@ The words `"eat"` and `"tea"` are never compared directly against each other; bo
 
 ## Complexity
 
-**Time.** Each of the $n$ words of length at most $L$ is scanned once to build its 26-element count vector and inserted into the hash map:
+Let $n$ be the number of words in `strs` and $L$ be the maximum word length.
+
+**Time.** Each of the $n$ words is scanned once in $O(L)$ time to populate its 26-element frequency vector and inserted into the hash map in $O(1)$ average time:
 
 $$
 T(n, L) = O(n \cdot L)
 $$
 
-**Space.** The hash map stores all input strings and their associated keys:
+**Space.** The hash map stores all $n$ input strings across its buckets along with one constant-size 26-element key per distinct anagram class:
 
 $$
 S(n, L) = O(n \cdot L)

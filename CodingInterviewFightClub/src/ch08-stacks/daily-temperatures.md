@@ -26,9 +26,15 @@ Output: [1,1,1,0]
 
 ## Intuition: Monotonic Stack of Unresolved Days
 
-A nested forward scan that checks subsequent days for each index $i$ requires $O(n^2)$ time in the worst case: on a monotonically non-increasing sequence of $10^5$ days, the inner loop performs $\frac{n(n-1)}{2} \approx 5 \times 10^9$ comparisons, exceeding standard execution budgets. The monotonic-stack formulation eliminates redundant comparisons through a structural observation: a day remains unresolved only while subsequent days are colder or equal in temperature. As soon as a strictly warmer day arrives, it simultaneously resolves every preceding unresolved day whose temperature is strictly lower.
+Consider `temperatures = [73, 74, 75, 71, 69, 72, 76, 73]`. On days `2`, `3`, and `4`, temperatures drop steadily (`75`, `71`, `69`), so none of those three days has seen a warmer day yet. When day `5` arrives with temperature `72`, it immediately answers both day `4` (`69`, wait `5 - 4 = 1`) and day `3` (`71`, wait `5 - 3 = 2`), while stopping before day `2` (`75`), which stays unresolved until day `6` (`76`, wait `6 - 2 = 4`). A nested forward scan that checks subsequent days for each index $i$ repeats this work and requires $O(n^2)$ time in the worst case: on a monotonically non-increasing sequence of $n = 10^5$ days, the inner loop performs $\frac{n(n-1)}{2} \approx 5 \times 10^9$ comparisons, exceeding execution budgets.
 
-To exploit this property, the algorithm maintains a stack of indices corresponding to unresolved days, ordered so that their temperatures are monotonically non-increasing from bottom to top (`temperatures[s_0] >= temperatures[s_1] >= ... >= temperatures[s_k]`). Upon visiting day `i`, the algorithm repeatedly checks whether `temperatures[i] > temperatures[stack.top]`. Whenever the condition holds, day `i` is the first warmer day for `top`, so the algorithm records `answer[top] = i - top` and pops `top`. After all colder unresolved days are resolved, index `i` is pushed onto the stack.
+To eliminate those redundant comparisons, the algorithm maintains a stack of indices $s_0, s_1, \dots, s_k$ (ordered from bottom to top) representing all days still waiting for a warmer future day. Because any colder day is popped as soon as a warmer day arrives, the temperatures at those stored indices stay monotonically non-increasing from bottom to top:
+
+$$
+\text{temperatures}[s_0] \ge \text{temperatures}[s_1] \ge \dots \ge \text{temperatures}[s_k]
+$$
+
+In the algorithm, this invariant guarantees that when day `i` arrives, every unresolved day colder than `temperatures[i]` sits contiguously at the top of the stack: the `while` loop pops each index `top` satisfying `temperatures[i] > temperatures[top]`, records `answer[top] = i - top`, and then pushes `i` once the invariant is restored.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -113,6 +119,7 @@ public class DailyTemperatures {
             }
             stack.push(i);
         }
+
         return result;                               // leftovers already 0
     }
 }
@@ -139,6 +146,7 @@ public:
             }
             st.push(i);
         }
+
         return result;                               // leftovers already 0
     }
 };
@@ -158,6 +166,7 @@ def daily_temperatures(temperatures: list[int]) -> list[int]:
             idx = stack.pop()
             result[idx] = i - idx               # first warmer day is i
         stack.append(i)
+
     return result
 ```
 
@@ -177,6 +186,7 @@ impl Solution {
             }
             stack.push(i);
         }
+
         result
     }
 }

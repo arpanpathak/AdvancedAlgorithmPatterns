@@ -22,7 +22,9 @@ Input:  head = [1,2,3,4,5], k = 3   -> Output: [3,2,1,4,5]
 
 ## Intuition: Probe, Reverse, and Stitch
 
-A baseline that reverses each $k$-node block recursively consumes $O(n / k)$ call-stack frames, failing strict $O(1)$-space requirements when $k$ is small. Reversing eagerly without first checking whether $k$ nodes remain is even worse: if a trailing block has fewer than $k$ nodes, the algorithm must reverse that partial block a second time to undo the mutation.
+Consider `head = [1, 2, 3, 4, 5]` with group size $k = 3$. Before rewiring any pointer, start from a sentinel `dummy` node preceding `1` and probe $3$ steps forward (`1 -> 2 -> 3`) to verify a full group exists and capture the seam `nextGroupStart = 4`. Reversing `[1, 2, 3]` yields `3 -> 2 -> 1`, stitching `dummy.next = 3` and `1.next = 4` produces `3 -> 2 -> 1 -> 4 -> 5`, and advancing the frame anchor to `1` prepares the next group. On the second probe, walking $3$ steps from `1` visits `4`, `5`, and hits `null` on step 3, immediately terminating so the short suffix `[4, 5]` stays intact without any rollback.
+
+Let $n$ denote the number of nodes in the list. A baseline that reverses each $k$-node block recursively consumes $O(n / k)$ call-stack frames, failing strict $O(1)$-space requirements when $k$ is small. Reversing eagerly without first checking whether $k$ nodes remain is even worse: if a trailing block has fewer than $k$ nodes, the algorithm must reverse that partial block a second time to undo the mutation.
 
 This problem generalizes full-list reversal ([4.1](reverse-linked-list.md)) and pairwise swapping ([4.11](swap-nodes-in-pairs.md)) to fixed-size contiguous blocks in $O(1)$ space. A sentinel `dummy` node precedes `head`, and two boundary pointers frame each candidate block: `start` points to the node immediately **before** the block, while `end` probes $k$ steps forward to locate the **final** node of the block:
 
@@ -154,6 +156,7 @@ public class ReverseNodesInKGroup {
             start = rev[1];
             end = rev[1];
         }
+
         return dummy.next;
     }
 
@@ -167,6 +170,7 @@ public class ReverseNodesInKGroup {
             prev = cur;
             cur = next;
         }
+
         return new ListNode[]{prev, newTail};
     }
 }
@@ -185,6 +189,7 @@ class ReverseNodesInKGroup {
             prev = cur;
             cur = next;
         }
+
         return {prev, newTail};
     }
 
@@ -216,6 +221,7 @@ public:
 
             start = end = newEnd;
         }
+
         return dummy.next;
     }
 };
@@ -246,6 +252,7 @@ def reverse_k_group(head: Optional["ListNode"], k: int) -> Optional["ListNode"]:
         # reverse [start.next, end]
         prev, cur = None, start.next
         new_tail = start.next
+
         while prev is not end:
             nxt = cur.next
             cur.next = prev
@@ -289,6 +296,7 @@ impl ListArena {
 
         loop {
             let mut end = Some(start);
+
             for _ in 0..k {
                 end = end.and_then(|i| self.nodes[i].next);
                 if end.is_none() {
@@ -302,6 +310,7 @@ impl ListArena {
 
             let mut prev = None;
             let mut cur = Some(first);
+
             while prev != Some(tail) {
                 let idx = cur.unwrap();
                 let next = self.nodes[idx].next;
@@ -326,6 +335,7 @@ impl Solution {
     /// @return     head with each k-group reversed
     pub fn reverse_k_group(mut head: Option<Box<ListNode>>, k: i32) -> Option<Box<ListNode>> {
         let mut cur = &mut head;
+
         for _ in 0..k {
             if let Some(node) = cur {
                 cur = &mut node.next;
@@ -335,6 +345,7 @@ impl Solution {
         }
 
         let mut prev = Self::reverse_k_group(cur.take(), k);
+
         for _ in 0..k {
             if let Some(mut node) = head {
                 head = node.next.take();
@@ -342,6 +353,7 @@ impl Solution {
                 prev = Some(node);
             }
         }
+
         prev
     }
 }

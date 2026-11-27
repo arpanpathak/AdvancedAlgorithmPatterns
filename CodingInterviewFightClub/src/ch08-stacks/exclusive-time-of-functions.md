@@ -22,7 +22,7 @@ Output: [3,4]   (fn 0: [0,2) + [5,6] = 3; fn 1: [2,5] = 4)
 
 ## Intuition: Track Active Functions on a Stack and Account for Intervals
 
-Computing each function's total duration as `end - start + 1` and attempting to subtract overlapping intervals after sorting fails because functions can be recursive or invoke one another across multiple disjoint time slices; resolving pairwise interval containment without simulating nesting order degrades to $O(L^2)$ time and miscounts self-recursive calls.
+Consider `logs = ["0:start:0", "1:start:2", "1:end:5", "0:end:6"]`. Function `0` begins at the start of unit `0` and runs through units `0` and `1` (`2 - 0 = 2` units) before function `1` preempts it at the start of unit `2`. Function `1` owns units `2, 3, 4, 5` (`5 - 2 + 1 = 4` units) and finishes at the end of unit `5`, handing the CPU back to function `0` at the start of unit `6`. Function `0` then completes unit `6` (`6 - 6 + 1 = 1` unit), yielding `[3, 4]`. Attempting to compute each function's total duration as `end - start + 1` and subtract overlapping intervals after sorting fails on recursive or interleaved calls and degrades to $O(L^2)$ time across $L$ log entries.
 
 Single-threaded CPU execution nests strictly in LIFO order: the most recently started function is the sole function running on the CPU at any instant. A stack of active function identifiers paired with a time cursor `prevTime` (the start of the current unaccounted slice) resolves every log event in $O(1)$ time. When a `start` event arrives, the currently active function at the stack top has executed over the half-open interval `[prevTime, timestamp)`, so `timestamp - prevTime` is credited to it before pushing the callee and setting `prevTime = timestamp`. When an `end` event arrives, the top function has executed over the closed interval `[prevTime, timestamp]`, so `timestamp - prevTime + 1` is credited to it, the function is popped, and `prevTime` advances to `timestamp + 1`:
 
@@ -141,6 +141,7 @@ public class ExclusiveTimeOfFunctions {
                 prev = time + 1;
             }
         }
+
         return result;
     }
 }
@@ -180,6 +181,7 @@ public:
                 prev = time + 1;
             }
         }
+
         return result;
     }
 };
@@ -241,6 +243,7 @@ impl Solution {
                 prev = time + 1;
             }
         }
+
         result
     }
 }

@@ -23,7 +23,9 @@ Design an iterator over a binary search tree (BST) that yields elements in ascen
 
 ## Intuition: The Iterative Inorder Traversal as a Stateful Iterator
 
-Flattening the entire BST into an array inside the constructor delivers $O(1)$ `next()` and `hasNext()`, but allocates $\Theta(n)$ auxiliary memory and violates the $O(h)$ space contract. Standard recursive inorder traversal uses $O(h)$ stack frames, but cannot pause and resume across arbitrary external calls to `next()`.
+Trace the example BST `[7, 3, 15, null, null, 9, 20]`. Starting at the root `7`, walking down left pointers pushes `[7, 3]` onto an explicit stack so the smallest value `3` sits on top. Calling `next()` pops `3` (which has no right child), leaving `[7]`. The second `next()` pops `7` and walks the left spine of its right child `15`, pushing `[15, 9]` so the next smallest value `9` immediately sits on top.
+
+For a tree with $n$ nodes and height $h$, flattening the entire BST into an array inside the constructor delivers $O(1)$ `next()` and `hasNext()`, but allocates $\Theta(n)$ auxiliary memory and violates the $O(h)$ space contract. Standard recursive inorder traversal uses $O(h)$ stack frames, but cannot pause and resume across arbitrary external calls to `next()`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

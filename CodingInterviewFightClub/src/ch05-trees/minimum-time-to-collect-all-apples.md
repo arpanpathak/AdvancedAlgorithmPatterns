@@ -23,14 +23,22 @@ Output: 6   (edges (0,1), (1,4), and (0,2) are each traversed twice: 3 * 2 = 6)
 
 ## Intuition: Post-Order Edge Accounting
 
+In the 7-node example (`edges = [[0,1],[0,2],[1,3],[1,4],[2,5],[2,6]]`) with apples at vertices `2` and `4`, a walk starting and ending at `0` needs to cross three edges: `(0, 1)` and `(1, 4)` to collect the apple at `4`, plus `(0, 2)` to collect the apple at `2`. The branches leading to `3`, `5`, and `6` contain no apples and are skipped. Because a tree has no cycles, each of those three required edges must be traversed once downward and once on the return trip, giving $3 \times 2 = 6$ seconds.
+
 Computing the shortest path from vertex `0` to each apple-bearing vertex independently and summing their round-trip lengths overcounts shared prefix edges whenever two apples lie in the same subtree. Moreover, the input `edges` array describes an undirected tree without parent-child orientation, so an algorithm cannot climb directly from apple vertices to `0` without first rooting the tree via a traversal.
 
-Because the graph is a tree, there is a unique simple path between vertex `0` and any apple-bearing vertex. Let $S$ denote the minimal connected subgraph (the Steiner subtree) containing vertex `0` and every vertex $v$ with `hasApple[v] == true`. Any closed walk starting and ending at `0` that visits all apples must traverse every edge of $S$ at least once downward and once upward, and an Euler tour of $S$ achieves the exact lower bound $2 \cdot |E(S)|$. An edge `(node, child)` belongs to $E(S)$ if and only if the subtree rooted at `child` contains at least one apple (either at `child` itself or deeper in its subtree).
+Because the graph is a tree, there is a unique simple path between vertex `0` and any apple-bearing vertex. Let $S$ denote the minimal connected subgraph (the Steiner subtree) containing vertex `0` and every vertex $v$ with `hasApple[v] == true`, and let $E(S)$ be its edge set. Any closed walk starting and ending at `0` that visits all apples must traverse every edge of $S$ at least once downward and once upward, and an Euler tour of $S$ achieves the exact lower bound $2 \cdot |E(S)|$. An edge `(node, child)` belongs to $E(S)$ if and only if the subtree rooted at `child` contains at least one apple (either at `child` itself or deeper in its subtree).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Root the undirected tree at vertex `0` using `dfs(node, parent)` and accumulate post-order subtree costs via $\text{cost}(u) = \sum_{c \in \text{children}(u)} \mathbf{1}[\text{cost}(c) > 0 \lor \text{hasApple}[c]] \cdot (\text{cost}(c) + 2)$. Every edge leading to a nonempty apple subtree contributes `+2` seconds (one down, one back), while empty subtrees contribute `0` and are pruned from $E(S)$.
+Root the undirected tree at vertex `0` using `dfs(node, parent)`. Let $\text{cost}(u)$ be the minimum round-trip time to collect all apples inside the subtree rooted at node $u$, and let $\mathbf{1}[\cdot]$ be `1` when its bracketed condition holds and `0` otherwise. Summing over every child $c$ of $u$ gives:
+
+$$
+\text{cost}(u) = \sum_{c \in \text{children}(u)} \mathbf{1}\big[\text{cost}(c) > 0 \lor \text{hasApple}[c]\big] \cdot \big(\text{cost}(c) + 2\big)
+$$
+
+In the DFS, each child `c` whose subtree contains at least one apple adds `childTime + 2` to the parent's `totalTime` (one second down and one second back across edge `(u, c)`), while apple-free child subtrees contribute `0` and are pruned from $E(S)$.
 
 </div>
 
@@ -131,6 +139,7 @@ public class MinimumTimeToCollectAllApples {
                 total += childTime + 2;
             }
         }
+
         return total;
     }
 
@@ -142,12 +151,14 @@ public class MinimumTimeToCollectAllApples {
      */
     public int minTime(int n, int[][] edges, List<Boolean> hasApple) {
         graph = new ArrayList<>();
+
         for (int i = 0; i < n; i++) graph.add(new ArrayList<>());
 
         for (int[] e : edges) {
             graph.get(e[0]).add(e[1]);
             graph.get(e[1]).add(e[0]);
         }
+
         return dfs(0, -1, hasApple);
     }
 }
@@ -169,6 +180,7 @@ class MinimumTimeToCollectAllApples {
 
             if (childTime > 0 || hasApple[child]) total += childTime + 2;
         }
+
         return total;
     }
 
@@ -181,10 +193,12 @@ public:
      */
     int minTime(int n, std::vector<std::vector<int>>& edges, std::vector<bool>& hasApple) {
         graph.assign(n, {});
+
         for (auto& e : edges) {
             graph[e[0]].push_back(e[1]);
             graph[e[1]].push_back(e[0]);
         }
+
         return dfs(0, -1, hasApple);
     }
 };
@@ -199,6 +213,7 @@ def min_time(n: int, edges: list[list[int]], has_apple: list[bool]) -> int:
     @return:          minimum traversal time
     """
     graph = [[] for _ in range(n)]
+
     for u, v in edges:
         graph[u].append(v)
         graph[v].append(u)
@@ -229,6 +244,7 @@ impl Solution {
     pub fn min_time(n: i32, edges: Vec<Vec<i32>>, has_apple: Vec<bool>) -> i32 {
         let n = n as usize;
         let mut graph = vec![Vec::new(); n];
+
         for edge in &edges {
             let (u, v) = (edge[0] as usize, edge[1] as usize);
             graph[u].push(v);
@@ -248,6 +264,7 @@ impl Solution {
                     total += child_time + 2;
                 }
             }
+
             total
         }
 
@@ -282,11 +299,15 @@ $$
 T(n) = O(n)
 $$
 
-**Space.** Adjacency list and recursion stack:
+Each undirected edge is inserted into the adjacency list twice and inspected once from each endpoint during the DFS.
+
+**Space.** Adjacency list and recursion stack for $n$ vertices:
 
 $$
 S(n) = O(n)
 $$
+
+The adjacency list holds $2(n - 1)$ entries and the DFS call stack reaches depth at most $n$ on a skewed tree.
 
 ## Variants and Follow-Ups
 

@@ -30,7 +30,9 @@ Output: 1.0
 
 ## Intuition: Binary Search on a Partition
 
-The median divides the combined sorted sequence into a left half and a right half of equal size (with the left half holding one extra element when $m + n$ is odd). Rather than merging the two arrays, the algorithm determines **where the partition boundary falls within each array**.
+Consider `nums1 = [1, 2]` and `nums2 = [3, 4]`. Together they have `4` elements, so the median sits between the `2` smallest elements (left half) and the `2` largest elements (right half). Suppose a cut takes `1` element from `nums1` (`[1 | 2]`), which forces taking `1` element from `nums2` (`[3 | 4]`) so the left half has size `2`. Comparing across the cuts shows `3 > 2`, meaning `3` from `nums2` is larger than `2` from `nums1` and does not belong on the left. Moving the cut in `nums1` one step right to `[1, 2 | ]` forces the cut in `nums2` one step left to `[ | 3, 4]`. Now every element on the left (`1, 2`) is at most every element on the right (`3, 4`), and the median is the average of the largest left border (`2`) and smallest right border (`3`), giving `2.5`.
+
+In general, let $m$ and $n$ be the lengths of `nums1` and `nums2`. The median divides the combined sorted sequence into a left half and a right half of equal size (with the left half holding one extra element when $m + n$ is odd). Rather than merging the two arrays, the algorithm determines **where the partition boundary falls within each array**.
 
 Let `partitionX` denote the number of elements contributed by `nums1` to the left half, and let `partitionY` denote the number contributed by `nums2`. Balancing the two halves requires:
 
@@ -38,13 +40,15 @@ $$
 \text{partitionX} + \text{partitionY} = \frac{m + n + 1}{2} \quad \text{(integer division)}
 $$
 
+In the algorithm, this equation eliminates one degree of freedom: choosing `partitionX` immediately fixes `partitionY = (m + n + 1) / 2 - partitionX`, so the binary search only needs to search over `partitionX`.
+
 Let `leftX = nums1[partitionX - 1]` and `rightX = nums1[partitionX]` be the elements immediately bordering the cut in `nums1`, and define `leftY` and `rightY` analogously for `nums2`. Because each individual array is already sorted (`leftX <= rightX` and `leftY <= rightY`), the combined partition is **valid** if and only if every element in the left half is less than or equal to every element in the right half:
 
 $$
 \text{leftX} \le \text{rightY} \quad \text{and} \quad \text{leftY} \le \text{rightX}
 $$
 
-If `leftX > rightY`, too many elements were placed from `nums1` into the left half, so `partitionX` must move left. If `leftY > rightX`, too few elements were placed from `nums1` into the left half, so `partitionX` must move right. Each comparison eliminates half of the remaining candidate cut positions, yielding a binary search over `partitionX`.
+Each violated inequality directly chooses which pointer moves: if `leftX > rightY`, too many elements were placed from `nums1` into the left half, so `partitionX` must move left (`end = partitionX - 1`); if `leftY > rightX`, too few elements were placed from `nums1` into the left half, so `partitionX` must move right (`start = partitionX + 1`). Each comparison eliminates half of the remaining candidate cut positions, yielding a binary search over `partitionX`.
 
 The search ranges over `partitionX ∈ [0, m]`, where `nums1` is guaranteed to be the shorter array ($m \le n$). Once a valid partition is found, the median is determined directly from the four border elements:
 
@@ -55,6 +59,8 @@ $$
 \dfrac{\max(\text{leftX},\text{leftY}) + \min(\text{rightX},\text{rightY})}{2}, & m + n \text{ even}
 \end{cases}
 $$
+
+Physically, $\max(\text{leftX}, \text{leftY})$ is the rightmost element of the combined left half, and $\min(\text{rightX}, \text{rightY})$ is the leftmost element of the combined right half, so reading those two values yields the exact median in $O(1)$ time without ever merging the arrays.
 
 Empty sides at the array boundaries are represented by sentinels: $-\infty$ for a missing left element and $+\infty$ for a missing right element (`Int.MIN_VALUE` and `Int.MAX_VALUE` in fixed-width integer code). These sentinels allow boundary partitions to satisfy the cross-inequalities without special-case branches.
 
@@ -137,11 +143,13 @@ public class MedianOfTwoSortedArrays {
                 if ((m + n) % 2 == 0) {
                     return (Math.max(leftX, leftY) + Math.min(rightX, rightY)) / 2.0;
                 }
+
                 return Math.max(leftX, leftY);
             }
             if (leftX > rightY) end = partitionX - 1;
             else start = partitionX + 1;
         }
+
         return -1.0;
     }
 }
@@ -177,11 +185,13 @@ public:
                 if ((m + n) % 2 == 0) {
                     return (std::max(leftX, leftY) + std::min(rightX, rightY)) / 2.0;
                 }
+
                 return std::max(leftX, leftY);
             }
             if (leftX > rightY) end = partitionX - 1;
             else start = partitionX + 1;
         }
+
         return -1.0;
     }
 };
@@ -214,11 +224,13 @@ def find_median_sorted_arrays(nums1: list[int], nums2: list[int]) -> float:
         if left_x <= right_y and left_y <= right_x:
             if (m + n) % 2 == 0:
                 return (max(left_x, left_y) + min(right_x, right_y)) / 2.0
+
             return float(max(left_x, left_y))
         if left_x > right_y:
             end = partition_x - 1
         else:
             start = partition_x + 1
+
     return -1.0
 ```
 

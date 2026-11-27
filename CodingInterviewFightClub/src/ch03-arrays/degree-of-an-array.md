@@ -22,9 +22,11 @@ Input:  nums = [1,2,2,3,1,4,2] -> Output: 6
 
 ## Intuition: Minimal Span of a Maximum-Frequency Value
 
-A direct baseline enumerates every contiguous subarray `nums[l..r]`, computes its maximum element frequency, and keeps the shortest subarray whose degree matches the global degree $d$ of `nums`. Evaluating all $O(n^2)$ subarrays requires $O(n^2)$ or $O(n^3)$ time, which is infeasible when $n = 5 \times 10^4$.
+Consider `nums = [1, 2, 2, 3, 1]`. Both `1` and `2` appear twice, so the array has degree `2`. Any contiguous subarray preserving degree `2` must contain both occurrences of `1` (spanning indices `0` through `4`, length `5`) or both occurrences of `2` (spanning indices `1` through `2`, length `2`); choosing `[2, 2]` yields the shortest valid length of `2`. Extending the input to `[1, 2, 2, 3, 1, 4, 2]` adds a third `2` at index `6`, raising the degree to `3`. Now `2` is the sole value achieving maximum frequency, so the shortest valid subarray must stretch from the first `2` at index `1` to the last `2` at index `6`, giving length `6 - 1 + 1 = 6`.
 
-The structural observation that collapses the search space to linear time is that a subarray achieves degree $d$ if and only if it contains all $d$ occurrences of at least one value $x$ whose global frequency equals $d$. Any shorter subarray omits at least one occurrence of every degree-$d$ value, reducing its maximum frequency below $d$. Conversely, for a fixed value $x$ with first occurrence `first[x]` and last occurrence `last[x]`, the minimal contiguous subarray containing all occurrences of $x$ is the exact closed interval `[first[x], last[x]]`, whose length is `last[x] - first[x] + 1`.
+A direct baseline enumerates every contiguous subarray `nums[l..r]` with endpoints $0 \le l \le r < n$ in an array of length $n$, computes its maximum element frequency, and keeps the shortest subarray whose degree matches the global degree $d$ of `nums`. Evaluating all $O(n^2)$ subarrays requires $O(n^2)$ or $O(n^3)$ time, which is infeasible when $n = 5 \times 10^4$.
+
+The structural observation that collapses the search space to linear time is that a subarray achieves the global degree $d$ if and only if it contains all $d$ occurrences of at least one value $x$ whose global frequency equals $d$. Any shorter subarray omits at least one occurrence of every degree-$d$ value, reducing its maximum frequency below $d$. Conversely, for any fixed value $x$ with first occurrence `first[x]` and last occurrence `last[x]`, the minimal contiguous subarray containing all occurrences of $x$ is the exact closed interval `[first[x], last[x]]`, whose length is `last[x] - first[x] + 1`. Rather than testing all endpoint pairs, the algorithm records `first[x]` and updates the running frequency and span of each value $x$ in a single pass.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span> The shortest subarray matching the global degree $d$ equals $\min_{x : \text{count}[x] = d} (\text{last}[x] - \text{first}[x] + 1)$. Maintaining <code>first</code>, <code>count</code>, <code>maxFreq</code>, and <code>minLength</code> online updates both the degree and the optimal span in a single left-to-right pass.
@@ -125,6 +127,7 @@ public class DegreeOfAnArray {
                 length = Math.min(length, i - first.get(nums[i]) + 1);
             }
         }
+
         return length;
     }
 }
@@ -156,6 +159,7 @@ public:
                 length = std::min(length, i - first[nums[i]] + 1);
             }
         }
+
         return length;
     }
 };

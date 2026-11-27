@@ -26,9 +26,11 @@ Output: 3   (the path 3 -> 20 -> 15 contains three nodes)
 
 ## Intuition: Recursive Definition of Subtree Depth
 
-Measuring tree depth by enumerating every root-to-leaf path explicitly allocates path buffers and repeats ancestor traversal across sibling leaves. Breadth-first level counting avoids recursion limits, but its queue holds up to the maximum tree width $w$, which reaches $\lceil n/2 \rceil = \Theta(n)$ on a complete binary tree. By contrast, post-order recursion requires only $O(h)$ stack space ($O(\log n)$ on balanced trees) and no auxiliary containers.
+In the example tree `[3,9,20,null,null,15,7]`, the left child `9` is a leaf of depth `1`, while the right child `20` sits above two leaves (`15` and `7`) and therefore has depth `2`. Standing at the root `3`, the longest root-to-leaf path must continue into the taller of those two subtrees (`max(1, 2) = 2`) and add `1` for node `3` itself, yielding `3`. Every node resolves its own subtree depth from the two integers returned by its left and right children.
 
-The problem exhibits exact optimal substructure over disjoint subtrees: any longest path from `node` to a leaf consists of `node` followed by a longest path in either `node.left` or `node.right`. Consequently, the depth of a subtree obeys a direct recurrence:
+Measuring tree depth by enumerating every root-to-leaf path explicitly allocates path buffers and repeats ancestor traversal across sibling leaves. On a tree of $n$ nodes, breadth-first level counting avoids recursion limits, but its queue holds up to the maximum tree width $w$, which reaches $\lceil n/2 \rceil = \Theta(n)$ on a complete binary tree. By contrast, post-order recursion requires only $O(h)$ stack space, where $h$ is the tree height ($O(\log n)$ on balanced trees), and no auxiliary containers.
+
+The problem exhibits exact optimal substructure over disjoint subtrees: any longest path from `node` to a leaf consists of `node` followed by a longest path in either `node.left` or `node.right`. Let $\text{depth}(node)$ denote the maximum number of nodes along a downward path starting at `node`. That quantity obeys a direct recurrence:
 
 $$
 \text{depth}(node) =
@@ -38,7 +40,7 @@ $$
 \end{cases}
 $$
 
-The `+ 1` accounts for the current node, and `max` selects the deeper child subtree. The base case `null -> 0` terminates the recursion because an empty subtree contains no nodes. This is a post-order evaluation: both child depths must be computed before the parent's depth can be combined, making it the simplest complete instance of tree dynamic programming with no auxiliary state.
+In the algorithm, each recursive frame awaits the integer depths returned by `node.left` and `node.right`, picks the larger branch, adds `1` for `node` itself, and returns that value to its parent (with `null` returning `0` to terminate the recursion). Because both child depths must be computed before the parent's depth can be combined, this post-order evaluation is the simplest complete instance of tree dynamic programming with no auxiliary state.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -118,6 +120,7 @@ def max_depth(root: TreeNode | None) -> int:
     """
     if root is None:
         return 0
+
     return 1 + max(max_depth(root.left), max_depth(root.right))
 ```
 
@@ -197,17 +200,21 @@ The maximum call-stack depth equals the tree height (`3` in this example), which
 
 ## Complexity
 
-**Time.** Every node is visited once:
+**Time.** For a tree of $n$ nodes, every node is visited once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Recursion stack proportional to tree height $h$:
+Each recursive call executes one null check, one maximum comparison, and one addition in $O(1)$ time per node.
+
+**Space.** The recursion stack depth is bounded by the tree height $h$:
 
 $$
 S(n) = O(h), \quad h \in [\log n, n]
 $$
+
+At most $h$ stack frames are live simultaneously along a root-to-leaf path, ranging from $O(\log n)$ on a balanced tree to $O(n)$ on a skewed chain.
 
 ## Variants and Follow-Ups
 

@@ -24,9 +24,11 @@ An oracle API `isBadVersion(version)` returns `true` if and only if `version` is
 
 ## Intuition
 
-A linear scan invokes `isBadVersion(v)` for $v = 1, 2, \dots, n$ until the first `true` response appears. Because $n$ can reach $2^{31} - 1 \approx 2.1 \times 10^9$, this baseline requires billions of oracle calls in the worst case and ignores the causal structure of the build history.
+Consider the 7-version build history `G G B B B B B`, where version `3` introduced the first defect. Probing the midpoint version `4` returns `true` (bad), which immediately proves that versions `5`, `6`, and `7` cannot be the first bad version and contracts the search to `[1, 4]`. Probing the new midpoint `2` returns `false` (good), which proves versions `1` and `2` are clean and narrows the search to `[3, 4]`. Probing `3` returns `true`, pinning down version `3` in three oracle calls instead of scanning sequentially.
 
-The defect predicate $P(v) = \text{isBadVersion}(v)$ is **monotone by definition**: because every release inherits the state of its predecessor, once a defect enters the codebase at version $b^*$, every version $v \ge b^*$ also fails. Consequently, the oracle partitions the integer domain $[1, n]$ into a contiguous prefix of `false` values $[1, b^* - 1]$ followed by a contiguous suffix of `true` values $[b^*, n]$, with a single transition boundary at $b^*$.
+For a general release history of $n$ versions, let $v \in [1, n]$ denote a candidate version number and let $b^*$ denote the first bad version. A linear scan invokes `isBadVersion(v)` for $v = 1, 2, \dots, n$ until the first `true` response appears. Because $n$ can reach $2^{31} - 1 \approx 2.1 \times 10^9$, this baseline requires billions of oracle calls in the worst case and ignores the causal structure of the build history.
+
+The defect predicate $P(v) = \text{isBadVersion}(v)$ is **monotone by definition**: because every release inherits the state of its predecessor, once a defect enters the codebase at version $b^*$, every version $v \ge b^*$ also fails. Consequently, the oracle partitions the integer domain $[1, n]$ into a contiguous prefix of `false` values $[1, b^* - 1]$ followed by a contiguous suffix of `true` values $[b^*, n]$, with a single transition boundary at $b^*$. In the algorithm, a `true` response at `mid` prunes everything strictly after `mid` (`end = mid`), while a `false` response prunes `mid` and everything before it (`start = mid + 1`).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -92,6 +94,7 @@ public class FirstBadVersion {
      */
     public int firstBadVersion(int n) {
         int start = 1, end = n;
+
         while (start < end) {
             int mid = start + (end - start) / 2;   // overflow-safe midpoint
             if (isBadVersion(mid)) {
@@ -100,6 +103,7 @@ public class FirstBadVersion {
                 start = mid + 1;                  // mid is good -> first bad is strictly after mid
             }
         }
+
         return start;
     }
 }
@@ -119,6 +123,7 @@ public:
      */
     int firstBadVersion(int n) {
         int start = 1, end = n;
+
         while (start < end) {
             int mid = start + (end - start) / 2;
             if (isBadVersion(mid)) {
@@ -127,6 +132,7 @@ public:
                 start = mid + 1;
             }
         }
+
         return start;
     }
 };
@@ -140,12 +146,14 @@ def first_bad_version(n: int, is_bad: callable) -> int:
     @return:       the first version that is bad
     """
     start, end = 1, n
+
     while start < end:
         mid = start + (end - start) // 2
         if is_bad(mid):
             end = mid            # mid is bad -> first bad is at or before mid
         else:
             start = mid + 1      # mid is good -> first bad is strictly after mid
+
     return start
 ```
 
@@ -158,6 +166,7 @@ impl Solution {
     /// @return  the first version that is bad (isBadVersion returns true)
     pub fn first_bad_version(n: i32) -> i32 {
         let (mut start, mut end) = (1i64, n as i64);
+
         while start < end {
             let mid = start + (end - start) / 2;
             if Self::is_bad_version(mid as i32) {

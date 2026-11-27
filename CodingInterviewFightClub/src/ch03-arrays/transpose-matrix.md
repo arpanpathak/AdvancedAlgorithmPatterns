@@ -21,9 +21,15 @@ Input:  [[1,2,3],[4,5,6]]   -> Output: [[1,4],[2,5],[3,6]]
 
 ## Intuition: Index Swapping into an Output Matrix
 
-For a square $n \times n$ matrix, transposition can be performed in place by swapping `matrix[i][j]` with `matrix[j][i]` across the upper triangle ($i < j$) in $O(1)$ auxiliary space. That strategy fails for general rectangular $m \times n$ matrices ($m \neq n$) because transposition changes the matrix dimensions from $m \times n$ to $n \times m$. For example, in a $2 \times 3$ matrix, entry `(0, 2)` must move to `(2, 0)`, which does not exist in a two-row array.
+Consider the $2 \times 3$ example `[[1, 2, 3], [4, 5, 6]]`: flipping it across its main diagonal turns row `0` (`[1, 2, 3]`) into column `0` and row `1` (`[4, 5, 6]`) into column `1`, producing the $3 \times 2$ matrix `[[1, 4], [2, 5], [3, 6]]`. In particular, entry `3` begins at row `0`, column `2` and lands at row `2`, column `0`, a position that does not exist inside a two-row array. For a square $n \times n$ matrix, transposition can be performed in place by swapping `matrix[i][j]` with `matrix[j][i]` across the upper triangle ($i < j$) in $O(1)$ auxiliary space; for a general rectangular matrix with $m$ rows and $n$ columns ($m \neq n$), transposition changes the dimensions from $m \times n$ to $n \times m$, so direct pairwise swapping cannot stay within the original array bounds.
 
-Matrix transposition is a one-to-one coordinate bijection $(i, j) \mapsto (j, i)$ from the input index domain $[0, m) \times [0, n)$ onto the output index domain $[0, n) \times [0, m)$. Allocating a destination matrix `transposed` of shape `cols x rows` establishes the required geometry upfront. Iterating `i` over `0 until rows` and `j` over `0 until cols` visits every input cell in contiguous row-major order and writes `transposed[j][i] = matrix[i][j]` once per cell.
+Formally, let $m$ and $n$ denote the input row and column counts, and let $i \in [0, m)$ and $j \in [0, n)$ denote the row and column indices of an input cell. Matrix transposition is the one-to-one coordinate bijection:
+
+$$
+(i, j) \mapsto (j, i) \quad \text{from } [0, m) \times [0, n) \text{ onto } [0, n) \times [0, m)
+$$
+
+In the algorithm, this bijection translates directly into allocating a destination matrix `transposed` of shape $n \times m$ (`cols x rows`) upfront, then scanning `i` over `0 until rows` and `j` over `0 until cols` in contiguous row-major order to write `transposed[j][i] = matrix[i][j]` once per cell.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -152,6 +158,7 @@ impl Solution {
                 result[j][i] = matrix[i][j];
             }
         }
+
         result
     }
 }

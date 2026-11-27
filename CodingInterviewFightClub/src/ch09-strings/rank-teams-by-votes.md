@@ -22,13 +22,15 @@ Input:  votes = ["WXYZ","XYZW"]                   -> Output: "XWYZ"
 
 ## Intuition: Position-Count Vectors and Lexicographic Sorting
 
+Consider the first example `votes = ["ABC","ACB","ABC","ACB","ACB"]`. Counting how many times each team finishes first, second, and third gives three small tally vectors: `A` gets `[5, 0, 0]`, `B` gets `[0, 2, 3]`, and `C` gets `[0, 3, 2]`. Comparing those tally vectors from left to right immediately ranks `A` first (`5 > 0` at index `0`), then breaks the `0`-to-`0` first-place tie between `B` and `C` at index `1` (`3 > 2`), producing `"ACB"`. Rather than re-reading ballots during sorting, the algorithm builds one tally vector per team once and sorts the teams by comparing their vectors coordinate by coordinate.
+
 ### Why Scalar Scoring and Repeated Ballot Scans Fail
 
-A naive scoring baseline attempts to assign a single scalar score to each team using positional weights, such as $\sum_{p=0}^{n-1} w_p \cdot F[c][p]$. To guarantee that a single vote at rank $p$ outweighs all possible votes at ranks $p + 1, \dots, n - 1$, each weight must satisfy $w_p > v \cdot w_{p+1}$, requiring weights up to $(v + 1)^{n-1} \le 1001^{25} \approx 10^{75}$, which overflows 64-bit integers. A second baseline avoids precomputing a table and scans all $v$ ballots inside the sort comparator; each comparison then takes $O(v \cdot n)$ time, inflating sorting cost to $O(v \cdot n^2 \log n)$.
+Let $v$ denote the number of ballots in `votes` and $n$ denote the number of participating teams (the length of each ballot). A direct scoring baseline attempts to collapse each team $c$ into a single scalar score using positional weights $w_p$ for each zero-based rank $p \in \{0, \dots, n - 1\}$ and frequency counts $F[c][p]$ (the number of ballots placing team $c$ at rank $p$): $\sum_{p=0}^{n-1} w_p \cdot F[c][p]$. To guarantee that a single vote at rank $p$ outweighs all possible votes at later ranks $p + 1, \dots, n - 1$, each weight must satisfy $w_p > v \cdot w_{p+1}$, requiring weights up to $(v + 1)^{n-1} \le 1001^{25} \approx 10^{75}$. Because this magnitude overflows 64-bit integers, scalar weights cannot be evaluated in standard fixed-width registers without arbitrary-precision arithmetic. A second baseline avoids precomputing a table and scans all $v$ ballots inside the sort comparator; each pairwise comparison then takes $O(v \cdot n)$ time, inflating sorting cost to $O(v \cdot n^2 \log n)$.
 
 ### Position-Frequency Vector Invariant
 
-Every ballot is a permutation of the same $n \le 26$ participating teams. Precomputing a frequency matrix `map[team][pos]` compresses all $v$ ballots into one vector $\mathbf{v}(c) \in \mathbb{Z}_{\ge 0}^n$ per team in $O(v \cdot n)$ time. The ranking rules define a strict total order $\prec$ on teams: team $a$ precedes team $b$ if and only if at the smallest position $p \in \{0, \dots, n - 1\}$ where $F[a][p] \ne F[b][p]$, $F[a][p] > F[b][p]$; if all $n$ coordinates are equal, $a < b$ alphabetically. Because this relation is irreflexive, asymmetric, and transitive, sorting with a lexicographic vector comparator produces the unique valid ranking.
+Every ballot is a permutation of the same $n \le 26$ participating teams. Precomputing a frequency table `map[team][pos]` compresses all $v$ ballots into one non-negative integer vector $\mathbf{v}(c) = (F[c][0], F[c][1], \dots, F[c][n - 1]) \in \mathbb{Z}_{\ge 0}^n$ per team $c$ in $O(v \cdot n)$ time. The ranking rules define a strict total order $\prec$ ("ranks ahead of") on teams: team $a \prec b$ if and only if at the smallest rank index $p \in \{0, \dots, n - 1\}$ where $F[a][p] \ne F[b][p]$, the count satisfies $F[a][p] > F[b][p]$; if all $n$ coordinates are equal, $a < b$ alphabetically. In the algorithm, this relation translates directly into a sort comparator that scans index `i` from `0` to `n - 1`, returns `map[b][i] - map[a][i]` at the first differing coordinate, and falls back to `a - b` only when both vectors match everywhere. Because $\prec$ is irreflexive, asymmetric, and transitive, sorting with this lexicographic vector comparator produces the unique valid ranking.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -130,6 +132,7 @@ public class RankTeamsByVotes {
         }
 
         List<Character> teams = new ArrayList<>();
+
         for (int i = 0; i < 26; i++) if (present[i]) teams.add((char) ('A' + i));
 
         teams.sort((a, b) -> {
@@ -137,10 +140,12 @@ public class RankTeamsByVotes {
                 if (count[a - 'A'][i] != count[b - 'A'][i])
                     return count[b - 'A'][i] - count[a - 'A'][i];
             }
+
             return a - b;
         });
 
         StringBuilder sb = new StringBuilder();
+
         for (char c : teams) sb.append(c);
         return sb.toString();
     }
@@ -172,6 +177,7 @@ public:
         }
 
         std::string teams;
+
         for (int i = 0; i < 26; i++) if (present[i]) teams += (char)('A' + i);
 
         std::sort(teams.begin(), teams.end(), [&](char a, char b) {
@@ -179,6 +185,7 @@ public:
                 if (count[a - 'A'][i] != count[b - 'A'][i])
                     return count[a - 'A'][i] > count[b - 'A'][i];
             }
+
             return a < b;
         });
 
@@ -239,17 +246,23 @@ Output: "ACB" ✓
 
 ## Complexity
 
-**Time.** Tallying $v$ ballots of length $n$ takes $O(v \cdot n)$, and sorting $n$ teams with $O(n)$ vector comparisons takes $O(n^2 \log n)$ (with $n \le 26$ bounded by a constant, the vote scan dominates):
+Let $v$ be the number of ballots in `votes` and $n$ be the number of participating teams ($n \le 26$).
+
+**Time.** Tallying all $v$ ballots of length $n$ visits each character once in $O(v \cdot n)$ time. Sorting the $n$ team keys performs $O(n \log n)$ comparisons, each scanning at most $n \le 26$ coordinates in $O(n)$ time (constant for a fixed alphabet), so the vote scan dominates:
 
 $$
 T(v, n) = O(v \cdot n + n \log n)
 $$
 
-**Space.** Storing the frequency table for at most 26 teams across $n$ positions requires:
+In practice, the outer tally loop accounts for almost all runtime because $n$ is capped at $26$.
+
+**Space.** Storing the position-frequency table for at most $26$ teams across $n$ rank slots requires:
 
 $$
 S = O(26 \cdot n)
 $$
+
+Each team entry holds one integer array of length $n$, plus the output list of $n$ sorted team characters.
 
 ## Variants and Follow-Ups
 

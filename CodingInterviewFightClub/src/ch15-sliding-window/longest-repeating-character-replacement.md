@@ -22,19 +22,21 @@ Input:  s = "AABABBA", k = 1 -> Output: 4  ("AABA" or "ABBB")
 
 ## Intuition: Validity Condition `len - maxCount <= k`
 
+Trace `s = "AABABBA"` with replacement budget `k = 1`. Inside the prefix `"AABA"` (length `4`), `'A'` appears `3` times, so replacing the single non-`'A'` character (`'B'`) makes the entire 4-character window uniform (`4 - 3 = 1 <= 1`). When the next `'B'` enters at index `4`, the 5-character window `"AABAB"` would require `5 - 3 = 2` replacements, which exceeds `k = 1`. Rather than shrinking below the best length already achieved (`4`), the algorithm slides the left boundary forward by one slot to `"ABAB"`, keeping the window width at `4` as it searches for a future window with at least `4` copies of some character.
+
 ### Why the Baseline Fails
 
-For each starting index `left`, scanning `right` forward while tracking character frequencies requires $O(n^2)$ time because every new `left` discards the frequency histogram built for the previous start. Even inside a standard sliding window, recomputing the true maximum frequency across all 26 letters whenever `left` advances adds an $O(|\Sigma|)$ scan per contraction.
+Let $n = |s|$ be the string length and $|\Sigma| = 26$ be the uppercase English alphabet size. For each starting index `left`, scanning `right` forward while tracking character frequencies requires $O(n^2)$ time because every new `left` discards the frequency histogram built for the previous start. Even inside a standard sliding window, recomputing the true maximum frequency across all 26 letters whenever `left` advances adds an $O(|\Sigma|)$ scan per contraction.
 
 ### The Structural Invariant
 
-A window can be made uniform with at most $k$ replacements **if and only if the number of non-dominant characters does not exceed $k$**:
+A window `[left, right]` of length $\text{len} = \text{right} - \text{left} + 1$ can be made uniform with at most $k$ replacements **if and only if the number of non-dominant characters does not exceed $k$**:
 
 $$
 \text{window length} - \text{count of the most frequent character} \le k
 $$
 
-Replacing every non-dominant character with the dominant character minimizes the number of edits. The validity predicate therefore reduces to an arithmetic check on two running quantities:
+Replacing every non-dominant character with the dominant character minimizes the number of edits. In the algorithm, whenever `right - left + 1 - maxCount > k`, the window has too many non-dominant characters to be repaired, so `left` advances by one and decrements `count[s[left]]` to keep the window width capped at the best valid length seen so far. The validity predicate therefore reduces to an arithmetic check on two running quantities:
 
 - `maxCount`: the highest frequency observed for any single character in any window so far;
 - `len = right - left + 1`: the current window length.
@@ -42,7 +44,7 @@ Replacing every non-dominant character with the dominant character minimizes the
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Because the objective is the *maximum* valid length $L^*$, `maxCount` never needs to be decremented when `left` advances. To exceed $L^*$, a future window must reach length $L^* + 1$, which requires a true dominant character frequency strictly greater than the historical `maxCount` (since $(L^* + 1) - \text{maxCount} > k$). A stale `maxCount` can therefore only preserve the current best width $L^*$ and never produce a false larger length.
+Let $L^*$ denote the maximum valid window length found so far. Because the objective is only to exceed $L^*$, `maxCount` never needs to be decremented when `left` advances. To reach length $L^* + 1$, a future window must satisfy $(L^* + 1) - \text{maxCount} \le k$, which requires a true dominant character frequency strictly greater than the historical `maxCount` (since $(L^* + 1) - \text{maxCount} > k$ holds whenever $L^* = \text{maxCount} + k$). Physically, a stale `maxCount` only keeps the `if` branch sliding `left` in lockstep with `right` at width $L^*$, and never permits the window to grow past $L^*$ without a genuinely higher character count.
 
 </div>
 
@@ -128,6 +130,7 @@ public class LongestRepeatingCharacterReplacement {
             }
             best = Math.max(best, right - left + 1);
         }
+
         return best;
     }
 }
@@ -158,6 +161,7 @@ public:
             }
             best = std::max(best, right - left + 1);
         }
+
         return best;
     }
 };
@@ -183,6 +187,7 @@ def character_replacement(s: str, k: int) -> int:
             count[s[left]] -= 1
             left += 1
         best = max(best, right - left + 1)
+
     return best
 ```
 
@@ -207,6 +212,7 @@ impl Solution {
             }
             best = best.max((right - left + 1) as i32);
         }
+
         best
     }
 }
@@ -237,17 +243,23 @@ The single-step contraction keeps the window length non-decreasing once it reach
 
 ## Complexity
 
+Let $n = |s|$ denote the length of the input string.
+
 **Time.** A single pass with $O(1)$ work per character:
 
 $$
 T(n) = O(n)
 $$
 
+Each iteration performs one array increment, one `max` update, and at most one `left` shift with one array decrement.
+
 **Space.** A fixed 26-element frequency array:
 
 $$
 S(n) = O(1)
 $$
+
+The `count` array has constant length 26 regardless of $n$.
 
 ## Variants and Follow-Ups
 

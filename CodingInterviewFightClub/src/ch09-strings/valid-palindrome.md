@@ -7,7 +7,7 @@
 
 Given a string `s`, determine whether it reads the same forward and backward after converting all uppercase letters to lowercase and removing all non-alphanumeric characters.
 
-- Constraints: $1 \le n \le 2 \times 10^5$; `s` consists of printable ASCII characters.
+- Constraints: $1 \le n \le 2 \times 10^5$, where $n$ is the length of `s`; `s` consists of printable ASCII characters.
 
 ## Examples
 
@@ -22,9 +22,11 @@ Input:  s = "race a car"                       -> Output: false
 
 ## Intuition: Filtered Inward Two-Pointer Comparison
 
-A straightforward baseline constructs a cleaned copy of `s` containing only lowercase alphanumeric characters, reverses that buffer into a second string, and compares the two strings for equality. Although linear in time, materializing the filtered string and its reversal allocates $\Theta(n)$ auxiliary memory, which is unnecessary when palindrome symmetry can be verified directly on the original index range.
+Place one pointer at the start and one at the end of `s = "A man, a plan, a canal: Panama"`. At the outer ends, `'A'` and `'a'` match after lowercasing. Stepping inward lands the left pointer on a space `' '` while the right pointer sits on `'m'`, so the left pointer skips the space and advances to `'m'`, matching `'m'` on the right. On `s = "race a car"`, the first three pairs (`'r'`, `'a'`, `'c'`) match, the right pointer skips the space at index `6`, and then `'e'` mismatches `'a'`, returning `false` immediately.
 
-This problem adapts the inward two-pointer traversal of [3.1](../ch03-arrays/two-sum-ii.md) by pairing pointer advancement with a character-filtering predicate. Let $F(s)$ denote the subsequence of lowercase alphanumeric characters of `s`. Starting from `left = 0` and `right = s.lastIndex`, the pointers maintain the invariant that every alphanumeric character strictly before `left` matches, in reverse order, the corresponding alphanumeric character strictly after `right`. Each side independently skips non-alphanumeric characters until both pointers rest on valid letters or digits, at which point their lowercase forms are compared for equality. In the reference Kotlin implementation, an `isAlpha` predicate drives a four-branch `when` expression:
+For a string `s` of length $n$, a straightforward baseline constructs a cleaned copy of `s` containing only lowercase alphanumeric characters, reverses that buffer into a second string, and compares the two strings for equality. Although linear in time, materializing the filtered string and its reversal allocates $\Theta(n)$ auxiliary memory, which is unnecessary when palindrome symmetry can be verified directly on the original index range.
+
+This problem adapts the inward two-pointer traversal of [3.1](../ch03-arrays/two-sum-ii.md) by pairing pointer advancement with a character-filtering predicate. Let $F(s)$ denote the subsequence of lowercase alphanumeric characters of `s`. Starting from `left = 0` and `right = n - 1`, the pointers maintain the invariant that every alphanumeric character strictly before `left` matches, in reverse order, the corresponding alphanumeric character strictly after `right`. In the loop, each side independently advances past non-alphanumeric characters until both pointers rest on valid letters or digits, at which point their lowercase forms are compared and both pointers move inward. In the reference Kotlin implementation, an `isAlpha` predicate drives a four-branch `when` expression:
 
 ```
 left = 0, right = last
@@ -126,6 +128,7 @@ public class ValidPalindrome {
                 left++; right--;
             }
         }
+
         return true;
     }
 }
@@ -153,6 +156,7 @@ public:
                 left++; right--;
             }
         }
+
         return true;
     }
 };
@@ -176,6 +180,7 @@ def is_palindrome(s: str) -> bool:
         else:
             left += 1
             right -= 1
+
     return True
 ```
 
@@ -197,6 +202,7 @@ impl Solution {
                 right -= 1;
             }
         }
+
         true
     }
 }
@@ -222,17 +228,23 @@ The skip rules interleave naturally during traversal: whenever `left` encounters
 
 ## Complexity
 
+Let $n$ denote the length of `s`.
+
 **Time.** Each pointer moves monotonically toward the center and inspects every character at most once in $O(1)$ work per step:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Only two integer index variables are maintained beyond the input string:
+Every iteration advances `left`, retreats `right`, or moves both pointers inward, so the loop executes at most $n$ iterations.
+
+**Space.** Only two integer index variables (`left` and `right`) are maintained beyond the input string:
 
 $$
 S(n) = O(1)
 $$
+
+Skipping non-alphanumeric characters in place avoids allocating a filtered copy of `s`.
 
 ## Variants & follow-ups
 

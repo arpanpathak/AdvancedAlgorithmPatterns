@@ -25,9 +25,11 @@ Output: 10
 
 ## Intuition: Index Parity Shift
 
+Inspect `nums = [1, 1, 2, 3, 3, 4, 4, 8, 8]`. Before the lone `2` at index `2`, the pair `(1, 1)` sits at indices `(0, 1)` (`even, odd`). Once the lone `2` occupies index `2`, every following pair shifts by one position: `(3, 3)` sits at `(3, 4)`, `(4, 4)` at `(5, 6)`, and `(8, 8)` at `(7, 8)` (`odd, even`). Probing the even midpoint `mid = 4` compares `nums[4] = 3` with `nums[5] = 4`. Because they do not match, the parity shift must have occurred at or before index `4`, immediately discarding indices `5..8` (`high = 4`).
+
 A bitwise XOR scan cancels every duplicate pair ($x \oplus x = 0$) in $O(n)$ time and $O(1)$ space, but it ignores the sorted order and cannot break the linear barrier. Achieving $O(\log n)$ time requires finding a monotone structural property that changes exactly once at the lone element.
 
-Prior to the single element, every duplicate pair occupies an `(even, odd)` index pair `(2i, 2i + 1)`:
+For any pair index $i \ge 0$, prior to the single element every duplicate pair occupies an `(even, odd)` index pair `(2i, 2i + 1)`:
 
 ```
 index:  0  1  2  3  4  5  6  7  8
@@ -48,7 +50,7 @@ nums:   3  3  7  7  10 11 11
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Restricting the midpoint to even indices (<code>if (mid % 2 == 1) mid--</code>) creates a strictly anti-monotone predicate <code>P(e) = (nums[e] == nums[e + 1])</code>. Before the unique element, every even index matches its right neighbor (<code>true</code>); at and after the unique element, every even index mismatches its right neighbor (<code>false</code>). Template A locates the first broken even index in <code>O(log n)</code> time.
+For any even index <code>e</code>, restricting the midpoint to even positions (<code>if (mid % 2 == 1) mid--</code>) creates a strictly anti-monotone predicate <code>P(e) = (nums[e] == nums[e + 1])</code>. Before the unique element, every even index matches its right neighbor (<code>true</code>); at and after the unique element, every even index mismatches its right neighbor (<code>false</code>). Template A locates the first broken even index in <code>O(log n)</code> time.
 
 </div>
 
@@ -113,6 +115,7 @@ public class SingleElementInSortedArray {
      */
     public int singleNonDuplicate(int[] nums) {
         int low = 0, high = nums.length - 1;
+
         while (low < high) {
             int mid = low + (high - low) / 2;
             if (mid % 2 == 1) mid--;               // make mid even
@@ -122,6 +125,7 @@ public class SingleElementInSortedArray {
                 high = mid;                        // pair broken -> at or left
             }
         }
+
         return nums[low];
     }
 }
@@ -138,12 +142,14 @@ public:
      */
     int singleNonDuplicate(const std::vector<int>& nums) {
         int low = 0, high = (int)nums.size() - 1;
+
         while (low < high) {
             int mid = low + (high - low) / 2;
             if (mid % 2 == 1) mid--;
             if (nums[mid] == nums[mid + 1]) low = mid + 2;
             else high = mid;
         }
+
         return nums[low];
     }
 };
@@ -156,6 +162,7 @@ def single_non_duplicate(nums: list[int]) -> int:
     @return:     the value that appears exactly once
     """
     low, high = 0, len(nums) - 1
+
     while low < high:
         mid = low + (high - low) // 2
         if mid % 2 == 1:
@@ -164,6 +171,7 @@ def single_non_duplicate(nums: list[int]) -> int:
             low = mid + 2                  # pair intact -> right side
         else:
             high = mid                     # pair broken -> at or left
+
     return nums[low]
 ```
 
@@ -173,6 +181,7 @@ impl Solution {
     /// @return     the value that appears exactly once
     pub fn single_non_duplicate(nums: Vec<i32>) -> i32 {
         let (mut low, mut high) = (0usize, nums.len() - 1);
+
         while low < high {
             let mut mid = low + (high - low) / 2;
             if mid % 2 == 1 {

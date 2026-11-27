@@ -29,9 +29,11 @@ Input:  arr = [0, 1, 2, 3, 6, 5, 4, 3]  -> Output: 4
 
 ## Intuition
 
+Take the mountain array `arr = [0, 1, 2, 3, 6, 5, 4, 3]` and probe the midpoint `mid = 3`. Comparing `arr[3] = 3` against its right neighbor `arr[4] = 6` shows `3 < 6`, meaning index `3` still sits on the uphill left ramp; the summit must lie strictly to the right, so indices `0..3` are discarded immediately (`left = 4`). Next, probing `mid = 5` reads `arr[5] = 5 > arr[6] = 4`, meaning index `5` already sits on the downhill right ramp; the summit lies at or to the left, so `right` contracts leftward until the search pins down index `4` (`6`).
+
 A linear scan walks from left to right until `arr[i] > arr[i + 1]`, taking $O(n)$ time. That baseline inspects every ascending element individually even though the global shape of the array allows eliminating half of the indices at every step.
 
-This problem specializes [1.6](find-peak-element.md) with a stronger structural guarantee: the array is **unimodal**, meaning it strictly increases up to a unique peak index $p$ and strictly decreases thereafter. Define the local slope predicate $P(i) \equiv (\text{arr}[i] > \text{arr}[i + 1])$ on $[0, n - 2]$. Because the sequence rises everywhere to the left of $p$ and falls everywhere at or to the right of $p$, $P(i)$ is **strictly monotone**:
+This problem specializes [1.6](find-peak-element.md) with a stronger structural guarantee: the array is **unimodal**, meaning it strictly increases up to a unique peak index $p$ and strictly decreases thereafter. For any candidate index $i \in [0, n - 2]$, define the local slope predicate $P(i) \equiv (\text{arr}[i] > \text{arr}[i + 1])$. Because the sequence rises everywhere to the left of $p$ and falls everywhere at or to the right of $p$, $P(i)$ is **strictly monotone**:
 
 ```
 slope:  /  /  /  /  |  \  \  \
@@ -39,6 +41,8 @@ P(i):   F  F  F  F  T  T  T
                     ^
                 peak = first true
 ```
+
+In the loop, evaluating `arr[mid + 1] > arr[mid]` tests whether $P(\text{mid})$ is `false` (still climbing, so `left = mid + 1` discards the ascending prefix) or `true` (at or past the summit, so `right = mid - 1` pulls the upper bound leftward until `left` settles on $p$).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -98,6 +102,7 @@ public class PeakIndexInMountainArray {
      */
     public int peakIndexInMountainArray(int[] arr) {
         int left = 0, right = arr.length - 1;
+
         while (left <= right) {
             int mid = left + (right - left) / 2;
             if (arr[mid + 1] > arr[mid]) {
@@ -106,6 +111,7 @@ public class PeakIndexInMountainArray {
                 right = mid - 1;      // falling -> peak is at or left of mid
             }
         }
+
         return left;
     }
 }
@@ -122,11 +128,13 @@ public:
      */
     int peakIndexInMountainArray(const std::vector<int>& arr) {
         int left = 0, right = (int)arr.size() - 1;
+
         while (left <= right) {
             int mid = left + (right - left) / 2;
             if (arr[mid + 1] > arr[mid]) left = mid + 1;
             else right = mid - 1;
         }
+
         return left;
     }
 };
@@ -139,12 +147,14 @@ def peak_index_in_mountain_array(arr: list[int]) -> int:
     @return:    the index of the single peak
     """
     left, right = 0, len(arr) - 1
+
     while left <= right:
         mid = left + (right - left) // 2
         if arr[mid + 1] > arr[mid]:
             left = mid + 1        # still rising -> peak is to the right
         else:
             right = mid - 1       # falling -> peak is at or left of mid
+
     return left
 ```
 
@@ -154,6 +164,7 @@ impl Solution {
     /// @return    the index of the single peak
     pub fn peak_index_in_mountain_array(arr: Vec<i32>) -> i32 {
         let (mut left, mut right) = (0usize, arr.len() - 1);
+
         while left <= right {
             let mid = left + (right - left) / 2;
             if arr[mid + 1] > arr[mid] {

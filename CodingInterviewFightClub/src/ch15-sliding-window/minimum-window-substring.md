@@ -23,18 +23,20 @@ Input:  s = "a", t = "aa"                -> Output: ""   (needs two a's)
 
 ## Intuition: Maintaining Coverage in $O(1)$ with a `formed` Counter
 
+Trace `s = "ADOBECODEBANC"` and `t = "ABC"` concretely. Expanding `right` from index `0` first covers all three required letters at index `5`, producing `"ADOBEC"` (length `6`). Advancing `left` drops `'A'`, immediately breaking coverage, so `right` must expand again until a new `'A'` arrives at index `10` (`"DOBECODEBA"`). Trimming unneeded characters (`'D'`, `'O'`, an extra `'B'`, `'E'`) shrinks the window until dropping `'C'` breaks coverage at `left = 6`. Expanding to the final `'C'` at index `12` (`"ODEBANC"`) and trimming `'O'`, `'D'`, `'E'` exposes `"BANC"` (length `4`), the shortest valid window, before dropping `'B'` breaks coverage once more.
+
 ### Why the Baseline Fails
 
-Testing every candidate starting index `left` and scanning `right` forward until all characters of `t` are covered requires $O(n^2)$ work in the worst case, because the inner scan discards all frequency counts accumulated for the previous `left`. Even with a two-pointer window, comparing `windowMap` against `targetMap` from scratch on every pointer movement costs $O(|\Sigma|)$ per step.
+Let $n = |s|$ be the source string length, $m = |t|$ be the target string length, and $|\Sigma|$ be the alphabet size. Testing every candidate starting index `left` and scanning `right` forward until all characters of `t` are covered requires $O(n^2)$ work in the worst case, because the inner scan discards all frequency counts accumulated for the previous `left`. Even with a two-pointer window, comparing `windowMap` against `targetMap` from scratch on every pointer movement costs $O(|\Sigma|)$ per step.
 
 ### The Structural Invariant
 
 A window `[left, right]` is valid if and only if every character `c` in `t` satisfies `windowMap[c] >= targetMap[c]`. Two frequency maps represent this requirement:
 
-- `targetMap[c]`: the required multiplicity of `c` in `t`;
-- `windowMap[c]`: the current multiplicity of `c` inside `[left, right]`.
+- `targetMap[c]`: the required multiplicity of character `c` in `t`;
+- `windowMap[c]`: the current multiplicity of character `c` inside `[left, right]`.
 
-Each distinct character `c` in `targetMap` contributes one boolean satisfaction predicate `windowMap[c] >= targetMap[c]`. That predicate transitions from false to true only when `windowMap[c]` increments to *exact equality* with `targetMap[c]`, and from true to false only when `windowMap[c]` decrements away from *exact equality*. Maintaining a scalar counter **`formed`** of satisfied distinct characters reduces every coverage test to a single integer comparison `formed == targetMap.size` in $O(1)$ time.
+Each distinct character `c` in `targetMap` contributes one boolean satisfaction predicate `windowMap[c] >= targetMap[c]`. That predicate transitions from false to true only when `windowMap[c]` increments to *exact equality* with `targetMap[c]`, and from true to false only when `windowMap[c]` decrements away from *exact equality*. Maintaining a scalar counter **`formed`** of satisfied distinct characters reduces every coverage test to a single integer comparison `formed == targetMap.size` in $O(1)$ time. In the algorithm, expanding `right` increments `formed` only on exact upward threshold crossings, and the inner contraction loop advances `left` until an essential character crosses downward and decrements `formed`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -131,6 +133,7 @@ public class MinimumWindowSubstring {
      */
     public String minWindow(String s, String t) {
         Map<Character, Integer> target = new HashMap<>();
+
         for (char c : t.toCharArray()) target.merge(c, 1, Integer::sum);
 
         Map<Character, Integer> window = new HashMap<>();
@@ -152,6 +155,7 @@ public class MinimumWindowSubstring {
                 left++;
             }
         }
+
         return bestL == -1 ? "" : s.substring(bestL, bestR + 1);
     }
 }
@@ -170,6 +174,7 @@ public:
      */
     std::string minWindow(std::string s, std::string t) {
         std::unordered_map<char, int> target;
+
         for (char c : t) target[c]++;
 
         std::unordered_map<char, int> window;
@@ -191,6 +196,7 @@ public:
                 left++;
             }
         }
+
         return bestL == -1 ? "" : s.substr(bestL, minLen);
     }
 };
@@ -243,6 +249,7 @@ impl Solution {
         }
 
         let mut target: HashMap<u8, i32> = HashMap::new();
+
         for &b in tb {
             *target.entry(b).or_insert(0) += 1;
         }
@@ -304,17 +311,23 @@ Because the `while` loop updates `best` on every valid contraction step, it capt
 
 ## Complexity
 
-**Time.** Each character in `s` enters and exits the window at most once, with $O(1)$ expected hash-map operations per step:
+Let $n = |s|$, $m = |t|$, and $|\Sigma|$ be the number of distinct characters in the alphabet.
+
+**Time.** Building `targetMap` takes $O(m)$ time, and each character in `s` enters and exits the window at most once with $O(1)$ expected hash-map operations per step:
 
 $$
 T(n, m) = O(n + m)
 $$
+
+Because neither `right` nor `left` ever moves backward, the outer loop and inner `while` loop together execute at most $2n$ pointer advances.
 
 **Space.** Two frequency maps storing at most $|\Sigma|$ distinct characters:
 
 $$
 S(n, m) = O(|\Sigma|) \subseteq O(n + m)
 $$
+
+Both `targetMap` and `windowMap` hold at most one entry per distinct character present in `t` and `s`.
 
 ## Variants and Follow-Ups
 

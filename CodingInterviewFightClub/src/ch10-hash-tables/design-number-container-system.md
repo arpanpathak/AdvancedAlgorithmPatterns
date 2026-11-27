@@ -26,12 +26,14 @@ Design a number container system supporting two operations:
 
 ## Intuition: Dual Maps with Ordered Index Sets
 
-Using a single map `indexToNumber` makes `change(index, number)` run in $O(1)$ time, but forces `find(number)` to scan every populated index to locate the minimum matching position, costing $\Theta(n)$ per query and $\Theta(n^2)$ across $2 \times 10^5$ operations. Conversely, maintaining only an inverted map `numberToIndices` (mapping each number to an ordered set of indices) answers `find(number)` in $O(1)$ or $O(\log n)$ time, but cannot efficiently execute an overwrite `change(index, newNumber)` because the previous number stored at `index` is unknown without scanning every bucket in `numberToIndices`.
+Trace the sequence `change(2, 10)`, `change(1, 10)`, `find(10)`, `change(1, 20)`, `find(10)`. After the first two writes, value `10` lives at indices `{1, 2}`, so `find(10)` returns the smallest index `1`. When `change(1, 20)` overwrites index `1`, the structure must immediately know that index `1` previously held `10` so it can remove `1` from `10`'s index set and expose `2` as the new minimum on the next `find(10)` call.
 
-Efficiently supporting both operations requires a **bidirectional index** composed of two synchronized structures:
+Let $n$ denote the number of populated indices. Using a single map `indexToNumber` makes `change(index, number)` run in $O(1)$ time, but forces `find(number)` to scan every populated index to locate the minimum matching position, costing $\Theta(n)$ per query and $\Theta(n^2)$ across $2 \times 10^5$ operations. Conversely, maintaining only an inverted map `numberToIndices` (mapping each number to an ordered set of indices) answers `find(number)` in $O(1)$ or $O(\log n)$ time, but cannot efficiently execute an overwrite `change(index, newNumber)` because the previous number stored at `index` is unknown without scanning every bucket in `numberToIndices`.
 
-1. `indexToNumber: Map<Int, Int>` maps each populated index to its current value in $O(1)$ expected time, allowing `change` to locate the evicted value `previousNumber` immediately.
-2. `numberToIndices: Map<Int, SortedSet<Int>>` maps each value to a balanced ordered set of indices currently holding that value, allowing removal of an overwritten index and insertion of the new index in $O(\log n)$ time while exposing the smallest index via `first()` in $O(\log n)$ (or $O(1)$ with a cached minimum pointer).
+Efficiently supporting both operations requires a **bidirectional index** composed of two synchronized structures maintaining the bijection invariant `indexToNumber[i] == v` if and only if `i in numberToIndices[v]`:
+
+1. `indexToNumber: Map<Int, Int>` maps each populated index `i` to its current value `v` in $O(1)$ expected time, allowing `change` to locate the evicted value `previousNumber` immediately.
+2. `numberToIndices: Map<Int, SortedSet<Int>>` maps each value `v` to a balanced ordered set of indices currently holding `v`. In the algorithm, each `change` removes `index` from `numberToIndices[previousNumber]` and inserts `index` into `numberToIndices[number]` in $O(\log n)$ time, while `find(number)` reads the smallest index via `first()` in $O(\log n)$ time (or $O(1)$ with a cached minimum pointer).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -171,7 +173,6 @@ public:
 ```python
 from sortedcontainers import SortedSet
 # or a plain set + heap; the standard solution uses heap + lazy deletion
-
 
 class NumberContainers:
     def __init__(self):

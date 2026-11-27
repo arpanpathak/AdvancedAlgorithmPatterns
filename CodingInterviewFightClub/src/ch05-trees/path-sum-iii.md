@@ -22,9 +22,23 @@ Output: 3   (paths: 5 -> 3, 5 -> 2 -> 1, and -3 -> 11)
 
 ## Intuition: Prefix-Sum Difference Along the Active Root-to-Node Branch
 
-The brute-force baseline launches a secondary downward DFS from every node $u$ to count all paths starting at $u$ whose values sum to `targetSum`. On a skewed tree of $n$ nodes, a node at depth $d$ is visited by all $d + 1$ of its ancestors, yielding $\sum_{i=1}^{n} i = \Theta(n^2)$ work. Because node values can be negative or zero, running path sums are non-monotonic along a branch, so early termination when the running sum exceeds `targetSum` is invalid.
+Trace the downward branch `10 -> 5 -> 3` in the example tree with `targetSum = 8`. As the traversal descends from the root, the cumulative sums are `10` at node `10`, `15` at node `5`, and `18` at node `3`. At node `3`, subtracting `targetSum` from the running sum gives `18 - 8 = 10`. Because ancestor `10` on this active branch already recorded a running sum of `10`, the downward segment immediately below it (`5 -> 3`) must sum to `18 - 10 = 8`. The same lookup at node `1` along `10 -> 5 -> 2 -> 1` (running sum `18`, looking up `10`) counts `5 -> 2 -> 1`, and at node `11` along `10 -> -3 -> 11` (running sum `18`, looking up `10`) counts `-3 -> 11`.
 
-For any downward path from `start` to `node`, the path sum equals $P(\text{node}) - P(\text{parent}(\text{start}))$, where $P(u)$ denotes the cumulative sum from the root to $u$ and $P(\text{parent}(\text{root})) = 0$. Counting valid downward paths ending at `node` therefore reduces to counting strict ancestors whose prefix sum equals $P(\text{node}) - \text{targetSum}$. This is the same prefix-sum hash map technique used for 1-D arrays in [10.8](../ch10-hash-tables/subarray-sum-equals-k.md), adapted to a tree via DFS state carry and restore:
+The brute-force baseline launches a secondary downward DFS from every node $u$ to count all paths starting at $u$ whose values sum to `targetSum`. On a skewed tree of $n$ nodes, a node at depth $d$ (with the root at depth `0`) is visited by all $d + 1$ of its ancestors. Summing the ancestor visits over node positions $i = 1, \dots, n$ yields:
+
+$$
+\sum_{i=1}^{n} i = \Theta(n^2)
+$$
+
+Physically, the quadratic work comes from re-traversing the same lower path segments from every ancestor above them. Because node values can be negative or zero, running path sums are non-monotonic along a branch, so early termination when the running sum exceeds `targetSum` is invalid.
+
+Let $P(u)$ denote the cumulative sum of node values from the root to node $u$, with the empty prefix before the root defined as $P(\text{parent}(\text{root})) = 0$. For any downward path from `start` to `node`, the path sum equals the difference of two prefix sums:
+
+$$
+\text{sum}(\text{start} \to \text{node}) = P(\text{node}) - P(\text{parent}(\text{start}))
+$$
+
+In the algorithm, counting valid downward paths ending at `node` reduces to querying `prefixCount[newSum - targetSum]` for the number of strict ancestors on the active root-to-node branch whose prefix sum equals $P(\text{node}) - \text{targetSum}$. This is the same prefix-sum hash map technique used for 1-D arrays in [10.8](../ch10-hash-tables/subarray-sum-equals-k.md), adapted to a tree via DFS state carry and restore:
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -304,17 +318,21 @@ At every step, the map holds the exact multiset of prefix sums along the active 
 
 ## Complexity
 
-**Time.** Each node is visited once with $O(1)$ expected hash-map operations:
+**Time.** For a tree of $n$ nodes, each node is visited once with $O(1)$ expected hash-map operations:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Prefix-sum map and recursion stack (bounded by tree height $h$, at most $O(n)$):
+Each recursive call performs one lookup for `newSum - targetSum`, one increment of `prefixCount[newSum]` before descending, and one decrement upon returning.
+
+**Space.** The prefix-sum map and recursion stack are bounded by the tree height $h$ (up to $n$ on a skewed tree):
 
 $$
 S(n) = O(n)
 $$
+
+Along the deepest active root-to-node branch, at most $h$ stack frames and $h + 1$ active prefix sums reside in memory simultaneously.
 
 ## Variants and Follow-Ups
 

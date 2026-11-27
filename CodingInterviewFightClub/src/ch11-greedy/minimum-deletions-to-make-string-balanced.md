@@ -22,14 +22,16 @@ Input:  s = "bbaaaaabb"  -> Output: 2
 
 ## Intuition: Maintaining the Minimum Prefix Cost
 
-Enumerating all $2^n$ subsequences to locate the longest balanced subsequence takes exponential time. A split-boundary formulation that counts `'b'` characters to the left and `'a'` characters to the right of every cut achieves $O(n)$ time, yet requires either two passes or $O(n)$ auxiliary arrays.
+Consider `s = "aababbab"`. Reading from left to right, the prefix `"aab"` is already balanced (`"aa"` followed by `"b"`). When the next `'a'` arrives at index 3 to form `"aaba"`, that `'a'` conflicts with the single preceding `'b'`. Restoring balance requires either deleting the new `'a'` (1 deletion) or deleting every preceding `'b'` (also 1 deletion). Later, after `"aababb"`, three `'b'` characters have appeared while the best prefix deletion cost is 1; when the `'a'` at index 6 arrives, deleting that `'a'` raises the cost to `1 + 1 = 2`, which is cheaper than deleting all 3 earlier `'b'` characters.
 
-A string over `{'a', 'b'}` is balanced if and only if it has the form $a^p b^q$ for non-negative integers $p, q$. Let `deletions` denote the minimum number of deletions required to balance the prefix processed so far, and let `bCount` record the total number of `'b'` characters seen in that prefix. Appending `'b'` to an already balanced prefix preserves balance at zero additional cost, so only `bCount` increments. Appending `'a'` conflicts with every earlier `'b'`, leaving two exhaustive and mutually exclusive options to restore balance for the extended prefix:
+For a string `s` of length $n$, enumerating all $2^n$ subsequences to locate the longest balanced subsequence takes exponential time. A split-boundary formulation that counts `'b'` characters to the left and `'a'` characters to the right of every cut achieves $O(n)$ time, yet requires either two passes or $O(n)$ auxiliary arrays.
+
+Formally, a string over `{'a', 'b'}` is balanced if and only if it has the form $a^p b^q$ for non-negative integers $p$ (leading `'a'` characters) and $q$ (trailing `'b'` characters). Let `deletions` denote the minimum number of deletions required to balance the prefix processed so far, and let `bCount` record the total number of `'b'` characters seen in that prefix. Appending `'b'` to an already balanced prefix preserves balance at zero additional cost, so only `bCount` increments. Appending `'a'` conflicts with every earlier `'b'`, leaving two exhaustive and mutually exclusive options to restore balance for the extended prefix:
 
 1. Delete the current `'a'`, paying `deletions + 1`.
 2. Retain the current `'a'` and delete every preceding `'b'`, paying `bCount`.
 
-Taking `minOf(deletions + 1, bCount)` maintains the exact prefix optimum in constant space. Tracing `s = "aababbab"`:
+Updating `deletions = minOf(deletions + 1, bCount)` chooses the cheaper option at each `'a'`, maintaining the exact prefix optimum in constant space without revisiting earlier characters. Tracing `s = "aababbab"`:
 
 | Step | `ch` | Prior `bCount` | Prior `deletions` | Transition | New `bCount` | New `deletions` |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -112,6 +114,7 @@ public class MinimumDeletionsToMakeStringBalanced {
             if (c == 'b') bCount++;
             else deletions = Math.min(deletions + 1, bCount);
         }
+
         return deletions;
     }
 }
@@ -134,6 +137,7 @@ public:
             if (c == 'b') bCount++;
             else deletions = std::min(deletions + 1, bCount);
         }
+
         return deletions;
     }
 };
@@ -171,6 +175,7 @@ impl Solution {
                 deletions = (deletions + 1).min(b_count);
             }
         }
+
         deletions
     }
 }
@@ -211,13 +216,13 @@ Output: 2 ✓
 
 ## Complexity
 
-**Time.** A single linear pass over the string:
+**Time.** For a string of length $n$, the single linear pass updates two integer counters once per character:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two scalar counters:
+**Space.** Two scalar counters (`deletions` and `bCount`):
 
 $$
 S(n) = O(1)

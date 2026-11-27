@@ -23,9 +23,11 @@ Input:  strs = ["", "a"]                    -> Output: ""   (empty string short-
 
 ## Intuition: Position-by-Position Comparison
 
-Sorting all $n$ strings lexicographically and computing the common prefix of only the first and last strings is correct, yet sorting performs $O(n \log n)$ string comparisons of length up to $L$, costing $O(n \cdot L \log n)$ time. A horizontal scan that iteratively trims `prefix = LCP(prefix, strs[j])` improves the worst case to $O(n \cdot L)$, but it can inspect up to $O(n \cdot L)$ characters across identical prefixes before encountering an empty or mismatching string at the end of the array.
+Picture stacking the input strings vertically like rows in a grid. For `strs = ["flower", "flow", "flight"]`, column `0` holds `f, f, f` (all match), column `1` holds `l, l, l` (all match), and column `2` holds `o, o, i`. Scanning top to bottom down each column stops immediately at column `2` upon seeing `'i' != 'o'`, returning `"fl"` without ever reading the remaining letters of `"flower"` or `"flight"`.
 
-The structural invariant that enables optimal early stopping is that the longest common prefix length $p$ is the smallest column index $i \ge 0$ for which at least one string `strs[j]` either terminates ($i \ge |\text{strs}[j]|$) or differs from the reference character ($\text{strs}[j][i] \neq \text{strs}[0][i]$). Examining characters vertically (column by column for $i = 0, 1, \dots$) verifies column $i$ across all $n$ strings before ever inspecting column $i + 1$, guaranteeing that the scan halts at the exact first disagreement and inspects at most $O(n \cdot (p + 1))$ characters.
+Let $n$ be the number of strings in `strs`, let $L$ be the maximum string length, and let $p$ be the length of the longest common prefix. Sorting all $n$ strings lexicographically and computing the common prefix of only the first and last strings is correct, yet sorting performs $O(n \log n)$ string comparisons of length up to $L$, costing $O(n \cdot L \log n)$ time. A horizontal scan that iteratively trims `prefix = LCP(prefix, strs[j])` improves the worst case to $O(n \cdot L)$, but it can inspect up to $O(n \cdot L)$ characters across identical prefixes before encountering an empty or mismatching string at the end of the array.
+
+The structural invariant that enables optimal early stopping is that the longest common prefix length $p$ is the smallest column index $i \ge 0$ for which at least one string `strs[j]` (with $1 \le j < n$) either terminates ($i \ge |\text{strs}[j]|$) or differs from the reference character ($\text{strs}[j][i] \neq \text{strs}[0][i]$). In the algorithm, the outer loop advances column index `i` across `strs[0]` while the inner loop checks `strs[j][i]` across all remaining strings, halting and returning `strs[0].substring(0, i)` at the exact first out-of-bounds length or character mismatch after at most $O(n \cdot (p + 1))$ comparisons.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -91,12 +93,14 @@ public class LongestCommonPrefix {
 
         for (int i = 0; i < strs[0].length(); i++) {
             char c = strs[0].charAt(i);
+
             for (int j = 1; j < strs.length; j++) {
                 if (i >= strs[j].length() || strs[j].charAt(i) != c) {
                     return strs[0].substring(0, i);
                 }
             }
         }
+
         return strs[0];
     }
 }
@@ -117,12 +121,14 @@ public:
 
         for (int i = 0; i < (int)strs[0].size(); i++) {
             char c = strs[0][i];
+
             for (int j = 1; j < (int)strs.size(); j++) {
                 if (i >= (int)strs[j].size() || strs[j][i] != c) {
                     return strs[0].substr(0, i);
                 }
             }
         }
+
         return strs[0];
     }
 };
@@ -141,6 +147,7 @@ def longest_common_prefix(strs: list[str]) -> str:
         for word in strs[1:]:
             if i >= len(word) or word[i] != c:
                 return strs[0][:i]           # first disagreement ends the prefix
+
     return strs[0]
 ```
 
@@ -158,6 +165,7 @@ impl Solution {
                 return first[..i].to_string();
             }
         }
+
         first.clone()
     }
 }
@@ -179,13 +187,17 @@ The second example terminates at the first column: comparing `"dog"` with `"race
 
 ## Complexity
 
-**Time.** Worst case when all strings are identical and every column is checked:
+Let $n$ be the number of strings in `strs` and $L$ be the maximum length among them.
+
+**Time.** Worst case when all strings are identical and every column across all $n$ strings is checked:
 
 $$
 T(n, L) = O(n \cdot L)
 $$
 
-**Space.** Constant auxiliary space beyond the output substring:
+In practice, early stopping halts at the first mismatching column $p$, performing $O(n \cdot (p + 1))$ character comparisons.
+
+**Space.** Constant auxiliary space for the loop indices beyond the returned output substring:
 
 $$
 S(n, L) = O(1)

@@ -25,9 +25,11 @@ replacements = [["X", "%Y%z"], ["Y", "w%X%"]], text = "%X%"   (cycle)
 
 ## Intuition: Dependency Graph Resolution in Topological Order
 
-A direct iterative strategy repeatedly scans `text` and substitutes `%X%` with `map[X]` until a full pass produces no changes. This baseline suffers from two fundamental defects. First, on a linear dependency chain of depth $d$ (`A -> B -> ... -> Z`), each pass resolves only one layer, requiring $O(d \cdot L)$ work where $L$ is the expanded text length. Second, if any cyclic dependency exists (such as `X` referencing `%Y%` and `Y` referencing `%X%`), the convergence loop never terminates.
+Consider Example 1 with `replacements = [["A", "abc%B%"], ["B", "xy"]]` and `text = "%A%"`. Key `A` cannot be finalized immediately because its value still contains `%B%`, whereas key `B` contains no placeholders and is already flat (`"xy"`). Resolving `B` first and substituting `"xy"` into `A` flattens `A` to `"abcxy"` in one step; once `A` is flat, substituting `%A%` into `text` takes a single lookup. By contrast, in Example 2 (`[["X", "%Y%z"], ["Y", "w%X%"]]`), `X` waits for `Y` and `Y` waits for `X`, so neither key is ever ready to flatten.
 
-Modeling the replacement rules as a directed dependency graph $G = (V, E)$ resolves both ordering and cycle detection simultaneously. Each replacement key is a vertex, and every placeholder `%D%` inside key `K`'s template adds a directed edge `D -> K` ("`D` must be fully expanded before `K`"). Processing vertices in **topological order** via Kahn's algorithm ([Course Schedule II](../ch06-graphs/course-schedule-ii.md)) guarantees that whenever key `K` is dequeued (`inDegree[K] == 0`), every dependency `%D%` inside `K`'s template already holds its final, placeholder-free expansion. Flattening `K` therefore takes one linear scan, and once all acyclic keys are flattened, resolving `text` requires a single non-recursive pass.
+A direct iterative strategy repeatedly scans `text` and substitutes `%X%` with `map[X]` until a full pass produces no changes. This baseline suffers from two defects. First, on a linear dependency chain of depth $d$ (`A -> B -> ... -> Z`), each pass resolves only one layer, requiring $O(d \cdot L)$ work where $L$ is the expanded text length. Second, if any cyclic dependency exists (such as `X` referencing `%Y%` and `Y` referencing `%X%`), the convergence loop never terminates.
+
+Modeling the replacement rules as a directed dependency graph $G = (V, E)$ resolves both ordering and cycle detection simultaneously. Here, the vertex set $V$ consists of all replacement keys, and the edge set $E$ contains a directed edge `D -> K` for every placeholder `%D%` appearing inside key `K`'s template (meaning "`D` must be fully expanded before `K`"). Processing vertices in **topological order** via Kahn's algorithm ([Course Schedule II](../ch06-graphs/course-schedule-ii.md)) tracks unresolved dependencies with `inDegree[K]`. Whenever key `K` is dequeued (`inDegree[K] == 0`), every dependency `%D%` inside `K`'s template already holds its final, placeholder-free expansion; the algorithm flattens `K` in one linear scan, updates `map[K]`, and decrements `inDegree` for every dependent key in `adjList[K]`. Once the queue empties, all acyclic keys are flat, and resolving `text` requires a single non-recursive pass.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -57,7 +59,7 @@ Any key participating in or reachable from a dependency cycle never drops to in-
 
 ## Approach 1: Repeated Substitution Until Convergence
 
-Scanning `text` and replacing `%X%` with `map[X]` until a full pass makes no changes works for shallow acyclic graphs, but it incurs $O(n \cdot d)$ time where $d$ is the maximum dependency depth and fails to terminate when cycles are present.
+Scanning `text` and replacing `%X%` with `map[X]` until a full pass makes no changes works for shallow acyclic graphs, but it incurs $O(L \cdot d)$ time where $L$ is the expanded text length and $d$ is the maximum dependency depth, and it fails to terminate when cycles are present.
 
 ## Approach 2: Dependency Graph and Kahn's Topological Sort (Reference Implementation, Optimal)
 
@@ -150,11 +152,13 @@ def apply_substitutions(replacements, text):
     def deps(s):
         out = []
         i = 0
+
         while i + 2 < len(s):
             if s[i] == '%' and s[i + 2] == '%':
                 out.append(s[i + 1]); i += 3
             else:
                 i += 1
+
         return out
 
     for k, v in replacements:
@@ -163,8 +167,10 @@ def apply_substitutions(replacements, text):
             indeg[k] += 1
 
     q = deque(k for k, v in replacements if indeg[k] == 0)
+
     while q:
         node = q.popleft()
+
         for d in deps(value[node]):
             value[node] = value[node].replace(f"%{d}%", value.get(d, f"%{d}%"))
         for dep in adj[node]:
@@ -173,11 +179,13 @@ def apply_substitutions(replacements, text):
                 q.append(dep)
 
     out, i = [], 0
+
     while i < len(text):
         if i + 2 < len(text) and text[i] == '%' and text[i + 2] == '%':
             out.append(value.get(text[i + 1], f"%{text[i + 1]}%")); i += 3
         else:
             out.append(text[i]); i += 1
+
     return "".join(out)
 ```
 
@@ -194,13 +202,16 @@ class ApplySubstitutions {
         Map<String, String> value = new HashMap<>();
         Map<String, List<String>> adj = new HashMap<>();
         Map<String, Integer> indeg = new HashMap<>();
+
         for (List<String> r : replacements) {
             value.put(r.get(0), r.get(1));
             indeg.putIfAbsent(r.get(0), 0);
             adj.computeIfAbsent(r.get(0), k -> new ArrayList<>());
         }
+
         for (List<String> r : replacements) {
             String v = r.get(1);
+
             for (int i = 0; i + 2 < v.length(); i++) {
                 if (v.charAt(i) == '%' && v.charAt(i + 2) == '%') {
                     String dep = String.valueOf(v.charAt(i + 1));
@@ -211,6 +222,7 @@ class ApplySubstitutions {
         }
 
         Queue<String> q = new LinkedList<>();
+
         for (Map.Entry<String, Integer> e : indeg.entrySet())
             if (e.getValue() == 0) q.add(e.getKey());
 
@@ -218,6 +230,7 @@ class ApplySubstitutions {
             String node = q.poll();
             String v = value.get(node);
             StringBuilder sb = new StringBuilder();
+
             for (int i = 0; i < v.length(); i++) {
                 if (i + 2 < v.length() && v.charAt(i) == '%' && v.charAt(i + 2) == '%') {
                     String dep = String.valueOf(v.charAt(i + 1));
@@ -228,6 +241,7 @@ class ApplySubstitutions {
                 }
             }
             value.put(node, sb.toString());
+
             for (String dep : adj.getOrDefault(node, List.of())) {
                 indeg.put(dep, indeg.get(dep) - 1);
                 if (indeg.get(dep) == 0) q.add(dep);
@@ -235,6 +249,7 @@ class ApplySubstitutions {
         }
 
         StringBuilder out = new StringBuilder();
+
         for (int i = 0; i < text.length(); i++) {
             if (i + 2 < text.length() && text.charAt(i) == '%' && text.charAt(i + 2) == '%') {
                 String key = String.valueOf(text.charAt(i + 1));
@@ -244,6 +259,7 @@ class ApplySubstitutions {
                 out.append(text.charAt(i));
             }
         }
+
         return out.toString();
     }
 }
@@ -282,13 +298,15 @@ For a cyclic input such as `[["X", "%Y%z"], ["Y", "w%X%"]]`, both `X` and `Y` re
 
 ## Complexity
 
-**Time.** Each placeholder and character in the unexpanded rules and target text is scanned a constant number of times (assuming total expanded size does not blow up exponentially):
+Let $|value_i|$ denote the length of the $i$-th replacement rule's value, let $|text|$ be the length of the target string, and let $n = \sum |value_i| + |text|$ be the total input size.
+
+**Time.** Graph construction scans each rule once, Kahn's pass flattens each acyclic key once, and the final pass scans `text` once (assuming total expanded size does not grow exponentially):
 
 $$
 T(n) = O\left(\sum |value_i| + |text|\right)
 $$
 
-**Space.** Storing the adjacency list, in-degree table, and resolved value map:
+**Space.** The adjacency list, in-degree table, and resolved value map store one entry per placeholder edge and per resolved rule value:
 
 $$
 S(n) = O\left(\sum |value_i|\right)

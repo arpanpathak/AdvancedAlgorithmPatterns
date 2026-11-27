@@ -22,9 +22,9 @@ Output: an isomorphic list composed entirely of newly allocated nodes
 
 ## Intuition: Two-Phase Clone and Wire
 
-A direct single-pass copy that walks `head` left to right and allocates each node's `next` and `random` targets on demand breaks down for two reasons: first, a `random` pointer may point **forward** to a node whose clone has not yet been allocated; second, multiple nodes may share the same `random` target (or self-loop), so allocating a fresh node upon each `random` reference would break graph isomorphism and duplicate nodes.
+Consider copying `7 -> 13 -> 11 -> 10 -> 1` where node `11` has a `random` pointer jumping forward to node `1`, and both `13` and `1` have `random` pointers pointing back to `7`. If an algorithm tries to allocate and wire pointers in a single left-to-right pass, arriving at `11` creates an immediate obstacle: node `1`'s clone has not been allocated yet, and allocating a fresh clone on demand whenever a `random` pointer is seen would duplicate shared targets like `7`.
 
-Separating **node allocation** from **edge wiring** resolves both obstacles. Pass 1 allocates one fresh clone per original node and records the exact bijection `original -> clone` in a hash map (`nodeMap`, [10.x](../ch10-hash-tables/pattern-primer.md)). Pass 2 traverses the original list a second time and translates both `curr.next` and `curr.random` through `nodeMap` in $O(1)$ expected time:
+Separating **node allocation** from **edge wiring** resolves both obstacles cleanly. Pass 1 walks the original list once to allocate one fresh clone per original node (`7'`, `13'`, `11'`, `10'`, `1'`) and records the exact one-to-one mapping `original -> clone` in a hash map (`nodeMap`, [10.x](../ch10-hash-tables/pattern-primer.md)). Pass 2 walks the original list a second time and translates both `curr.next` and `curr.random` through `nodeMap` in $O(1)$ expected time:
 
 ```kotlin
 val nodeMap = mutableMapOf<Node, Node>()
@@ -51,7 +51,13 @@ return nodeMap[head]
 <img src="../figures/ch04_copy_list_with_random_pointer_phases.svg" alt="Copy List With Random Pointer explicit map vs interleaved bijection diagram"/>
 </figure>
 
-**Bijection invariant:** After Pass 1 completes, every reachable node $u$ in the original list has a unique image $f(u) = \text{nodeMap}[u]$. Pass 2 then enforces $f(u).\text{next} = f(u.\text{next})$ and $f(u).\text{random} = f(u.\text{random})$ (with $f(\text{null}) = \text{null}$), guaranteeing structural isomorphism across forward pointers, backward pointers, and self-loops. This is the exact memoize-before-wire discipline used in Clone Graph ([6.2](../ch06-graphs/clone-graph.md)).
+**Bijection invariant:** Let $u$ denote any reachable node in the original list, and let $f(u) = \text{nodeMap}[u]$ denote its unique cloned node created in Pass 1 (with the convention $f(\text{null}) = \text{null}$). Pass 2 enforces:
+
+$$
+f(u).\text{next} = f(u.\text{next}), \qquad f(u).\text{random} = f(u.\text{random})
+$$
+
+Physically, every `next` and `random` pointer on clone $f(u)$ is wired by a single $O(1)$ hash lookup on the original target, preserving forward pointers, backward pointers, shared targets, and self-loops without duplicating any node. This is the exact memoize-before-wire discipline used in Clone Graph ([6.2](../ch06-graphs/clone-graph.md)).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -144,6 +150,7 @@ public class CopyListWithRandomPointer {
             map.get(cur).next = map.get(cur.next);
             map.get(cur).random = map.get(cur.random);
         }
+
         return map.get(head);
     }
 }
@@ -173,10 +180,12 @@ public:
         for (Node* cur = head; cur; cur = cur->next) {
             map[cur] = new Node(cur->val);
         }
+
         for (Node* cur = head; cur; cur = cur->next) {
             map[cur]->next = map[cur->next];
             map[cur]->random = map[cur->random];
         }
+
         return map[head];
     }
 };
@@ -193,11 +202,13 @@ def copy_random_list(head: "Optional[Node]") -> "Optional[Node]":
 
     node_map = {}
     cur = head
+
     while cur:
         node_map[cur] = Node(cur.val)
         cur = cur.next
 
     cur = head
+
     while cur:
         node_map[cur].next = node_map.get(cur.next)
         node_map[cur].random = node_map.get(cur.random)
@@ -235,6 +246,7 @@ impl RandomListArena {
 
         // Pass 1: allocate a clone for every reachable node
         let mut cur = Some(head_idx);
+
         while let Some(idx) = cur {
             let val = self.nodes[idx].val;
             let clone_idx = self.alloc(val);
@@ -244,6 +256,7 @@ impl RandomListArena {
 
         // Pass 2: wire next and random indices through the map
         cur = Some(head_idx);
+
         while let Some(idx) = cur {
             let clone_idx = map[&idx];
             let next_clone = self.nodes[idx].next.and_then(|n| map.get(&n).map(|&v| v));
@@ -272,6 +285,7 @@ impl Solution {
         let mut map: HashMap<usize, Rc<RefCell<Node>>> = HashMap::new();
 
         let mut cur = head.clone();
+
         while let Some(node) = cur {
             let key = Rc::as_ptr(&node) as usize;
             let val = node.borrow().val;
@@ -280,6 +294,7 @@ impl Solution {
         }
 
         cur = head.clone();
+
         while let Some(node) = cur {
             let key = Rc::as_ptr(&node) as usize;
             let clone = Rc::clone(&map[&key]);

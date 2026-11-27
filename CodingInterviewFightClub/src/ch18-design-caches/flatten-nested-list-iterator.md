@@ -22,7 +22,9 @@ Input:  [1,[4,[6]]]       -> next(): 1,4,6
 
 ## Intuition: On-Demand Expansion Using an Explicit Stack
 
-Eagerly flattening the entire nested structure inside the constructor requires $O(n)$ upfront time and $O(n)$ space even if the consumer reads only the first element. Conversely, unpacking a nested list lazily inside `next()` fails when trailing nested lists are empty (such as `[1, [], [[]]]`), because `hasNext()` would mistakenly report `true` before discovering that no integers remain.
+Trace the nested input `[1, [4, [6]], []]` on an explicit stack. Pushing the top-level items in reverse order yields `[[], [4, [6]], 1]` with `1` at the top, so the first `next()` returns `1` immediately without unpacking `[4, [6]]`. Only when `hasNext()` sees the sublist `[4, [6]]` exposed on top does it pop that sublist and push its children in reverse (`[6]` then `4`), exposing `4` next; at the very end, `hasNext()` pops the trailing empty list `[]`, leaves the stack empty, and returns `false`.
+
+For an input containing $n$ total nested integers and sublists, eagerly flattening the entire structure inside the constructor requires $O(n)$ upfront time and $O(n)$ space even if the consumer reads only the first element. Conversely, unpacking a nested list lazily inside `next()` fails when trailing nested lists are empty (such as `[1, [], [[]]]`), because `hasNext()` would mistakenly report `true` before discovering that no integers remain.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -122,8 +124,10 @@ public class NestedIterator implements Iterator<Integer> {
     public boolean hasNext() {
         while (!stack.isEmpty() && !stack.peek().isInteger()) {
             List<NestedInteger> list = stack.pop().getList();
+
             for (int i = list.size() - 1; i >= 0; i--) stack.push(list.get(i));
         }
+
         return !stack.isEmpty();
     }
 }
@@ -160,6 +164,7 @@ public:
             stack.pop_back();
             pushReverse(list);
         }
+
         return !stack.empty();
     }
 };
@@ -178,9 +183,11 @@ class NestedIterator:
 
     def has_next(self) -> bool:
         """@return: true iff another integer remains; expands nested lists on demand"""
+
         while self.stack and not self.stack[-1].is_integer():
             nested = self.stack.pop().get_list()
             self.stack.extend(reversed(nested))    # push in reverse to preserve order
+
         return bool(self.stack)
 ```
 

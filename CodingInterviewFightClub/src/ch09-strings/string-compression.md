@@ -22,9 +22,11 @@ Input:  chars = ["a"]                            -> Output: 1
 
 ## Intuition: Read Pointer, Write Pointer, and Run Counter
 
-A straightforward baseline allocates an auxiliary string builder or output buffer, appends each character and its run length, and copies the result back into `chars`. Although linear in time, materializing a separate buffer violates the $O(1)$ auxiliary-space requirement and incurs $O(n)$ heap allocation overhead.
+Consider `chars = ["a","a","b","b","c","c","c"]`. Imagine two cursors moving left to right over the same array: a fast read pointer `i` scans ahead to measure each maximal run (`"aa"` has length `2`, `"bb"` has length `2`, `"ccc"` has length `3`), while a trailing write pointer `writeIndex` overwrites the front of `chars` with `'a','2'`, then `'b','2'`, then `'c','3'`. Because `"ccc"` occupies `3` input slots but writes only `2` characters (`'c'` and `'3'`), `writeIndex` lags behind `i` and never collides with unread characters.
 
-In-place compression avoids auxiliary buffers by maintaining two monotonic cursors over `chars`: a read pointer `i` that scans each maximal run of identical characters and counts its length `count`, and a trailing write pointer `writeIndex` that emits the character followed by the decimal digits of `count` whenever `count > 1`:
+Let $n$ denote the length of `chars`. A straightforward baseline allocates an auxiliary string builder or output buffer, appends each character and its run length, and copies the result back into `chars`. Although linear in time, materializing a separate buffer violates the $O(1)$ auxiliary-space requirement and incurs $O(n)$ heap allocation overhead.
+
+In-place compression avoids auxiliary buffers by maintaining those two monotonic cursors directly over `chars`: the read pointer `i` counts each maximal run into `count`, and `writeIndex` emits the character followed by the decimal digits of `count` whenever `count > 1`:
 
 ```kotlin
 var writeIndex = 0
@@ -44,7 +46,7 @@ while (i < chars.size) {
 return writeIndex
 ```
 
-**Why is in-place overwriting safe?** Each encoded run occupies at most as many slots as the original run itself: a run of length $k = 1$ writes $1$ character, and a run of length $k \ge 2$ writes $1 + (\lfloor \log_{10} k \rfloor + 1)$ characters. Because $2 + \lfloor \log_{10} k \rfloor \le k$ holds for every integer $k \ge 2$ (with equality at $k = 2$ and strict inequality for all $k \ge 3$), the loop invariant `writeIndex <= i` holds before and after every run. Consequently, writing at `chars[writeIndex]` never overwrites unread characters at or beyond `i`, matching the write-pointer discipline of [Remove Duplicates From Sorted Array (3.18)](../ch03-arrays/remove-duplicates-from-sorted-array.md).
+**Why is in-place overwriting safe?** Let $k \ge 1$ denote the length of a single maximal run of identical characters. Each encoded run occupies at most as many slots as the original run itself: a singleton run ($k = 1$) writes $1$ character, and a multi-character run ($k \ge 2$) writes $1$ character plus $\lfloor \log_{10} k \rfloor + 1$ decimal digits for `count`, totaling $2 + \lfloor \log_{10} k \rfloor$ slots. Because $2 + \lfloor \log_{10} k \rfloor \le k$ holds for every integer $k \ge 2$ (with equality at $k = 2$ and strict inequality for all $k \ge 3$), `writeIndex` advances by at most as many slots as `i` just consumed on every run, preserving the loop invariant `writeIndex <= i`. Consequently, writing at `chars[writeIndex]` never overwrites unread characters at or beyond `i`, matching the write-pointer discipline of [Remove Duplicates From Sorted Array (3.18)](../ch03-arrays/remove-duplicates-from-sorted-array.md).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -125,6 +127,7 @@ public class StringCompression {
                 for (char d : Integer.toString(count).toCharArray()) chars[write++] = d;
             }
         }
+
         return write;
     }
 }
@@ -154,6 +157,7 @@ public:
                 for (char d : std::to_string(count)) chars[write++] = d;
             }
         }
+
         return write;
     }
 };
@@ -230,17 +234,23 @@ Output: 6, chars[0..5] = "a2b2c3" ✓
 
 ## Complexity
 
+Let $n$ be the length of the input array `chars`.
+
 **Time.** Both pointers traverse the array at most once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Compression occurs in place using constant auxiliary space (at most 4 digits for $n \le 2000$):
+The read pointer `i` visits each of the $n$ elements exactly once, and `writeIndex` writes at most $n$ characters in total.
+
+**Space.** Compression occurs in place using constant auxiliary space (at most $4$ decimal digits for `count` when $n \le 2000$):
 
 $$
 S(n) = O(1)
 $$
+
+Only the scalar indices `i`, `writeIndex`, `count`, and the short digit string for a single run count are held at any moment.
 
 ## Variants and Follow-Ups
 

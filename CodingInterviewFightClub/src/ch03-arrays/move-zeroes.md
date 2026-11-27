@@ -25,14 +25,16 @@ Output: [0]
 
 ## Intuition: Separating Read and Write Pointers
 
-A baseline implementation that allocates a second array, appends every non-zero value, and pads the remainder with zeros runs in $O(n)$ time but consumes $O(n)$ auxiliary memory, violating the in-place requirement. Conversely, an in-place approach that shifts all subsequent elements left by one slot whenever a `0` is encountered degrades to $O(n^2)$ time because each zero can trigger up to $O(n)$ element moves.
+Consider `nums = [0, 1, 0, 3, 12]`. Imagine scanning the array from left to right and packing every non-zero value tightly into the front slots: skip `0` at index `0`, place `1` at index `0`, skip `0` at index `2`, place `3` at index `1`, and place `12` at index `2`. After that single pass, the three non-zero values `[1, 3, 12]` occupy indices `0` through `2` in their original order, and filling the remaining two tail slots at indices `3` and `4` with `0` produces `[1, 3, 12, 0, 0]`.
+
+For an input array of length $n$, a baseline implementation that allocates a second array, appends every non-zero value, and pads the remainder with zeros runs in $O(n)$ time but consumes $O(n)$ auxiliary memory, violating the in-place requirement. Conversely, an in-place approach that shifts all subsequent elements left by one slot whenever a `0` is encountered degrades to $O(n^2)$ time because each zero can trigger up to $O(n)$ element moves.
 
 To achieve both $O(n)$ time and $O(1)$ auxiliary space, the algorithm decouples reading from writing using the in-place partition pattern introduced in [Section 3.0](pattern-primer.md), which shares the same structural invariant as Lomuto partitioning in quicksort:
 
 - A **read pointer** (`read`) visits every index from `0` to `n - 1` exactly once.
 - A **write pointer** (`write`) marks the next destination index for a retained non-zero element.
 
-During Phase 1 (compaction), whenever `nums[read] != 0`, the element is written to `nums[write]` and `write` increments by one; when `nums[read] == 0`, `write` remains stationary. Because `write` increments at most once per increment of `read`, the inequality `write <= read` holds at every iteration. Consequently, `nums[write]` always points either to `nums[read]` itself or to an index already inspected by `read`, guaranteeing that no unexamined non-zero element is ever overwritten and that the original relative order of all non-zero elements is preserved. Once Phase 1 completes, `write` equals the exact count $k$ of non-zero elements, which now occupy `nums[0..k-1]`. Phase 2 then overwrites the tail `nums[k..n-1]` with `0`.
+During Phase 1 (compaction), whenever `nums[read] != 0`, the element is written to `nums[write]` and `write` increments by one; when `nums[read] == 0`, `write` remains stationary. Because `write` increments at most once per increment of `read`, the inequality `write <= read` holds at every iteration. Physically, this invariant ensures that `nums[write]` always targets either `nums[read]` itself or a slot already inspected by `read`, so no unexamined non-zero element is ever overwritten and the original relative order is preserved. Once Phase 1 completes, `write` equals the exact count $k$ of non-zero elements, which now occupy `nums[0..k-1]`. Phase 2 then overwrites the tail `nums[k..n-1]` with `0`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -97,11 +99,13 @@ public class MoveZeroes {
      */
     public void moveZeroes(int[] nums) {
         int write = 0;
+
         for (int read = 0; read < nums.length; read++) {
             if (nums[read] != 0) {
                 nums[write++] = nums[read];       // compact kept elements
             }
         }
+
         while (write < nums.length) {
             nums[write++] = 0;                    // zero-fill the tail
         }
@@ -120,11 +124,13 @@ public:
      */
     void moveZeroes(std::vector<int>& nums) {
         int write = 0;
+
         for (int read = 0; read < (int)nums.size(); read++) {
             if (nums[read] != 0) {
                 nums[write++] = nums[read];
             }
         }
+
         while (write < (int)nums.size()) {
             nums[write++] = 0;
         }
@@ -139,6 +145,7 @@ def move_zeroes(nums: list[int]) -> None:
                  (mutated so all zeros are moved to the end)
     """
     write = 0
+
     for read, value in enumerate(nums):
         if value != 0:
             nums[write] = value          # compact kept elements
@@ -154,6 +161,7 @@ impl Solution {
     ///             (mutated so all zeros are moved to the end)
     pub fn move_zeroes(nums: &mut Vec<i32>) {
         let mut write = 0;
+
         for read in 0..nums.len() {
             if nums[read] != 0 {
                 nums[write] = nums[read];
@@ -185,13 +193,15 @@ Because `write <= read` holds at every step, overwrites occur only at positions 
 
 ## Complexity
 
-**Time.** Two linear passes over the array:
+**Time.** Letting $n$ denote the length of `nums`, the algorithm performs two linear sweeps over the array:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constant auxiliary space, $O(1)$, since all modifications are performed in place.
+Phase 1 advances `read` across all $n$ indices, and Phase 2 advances `write` across the remaining tail slots to fill them with zeros, performing exactly $n$ total writes across both phases.
+
+**Space.** Constant auxiliary space, $O(1)$, since all modifications are performed in place using only the `read` and `write` index variables.
 
 ## Variants and Follow-Ups
 

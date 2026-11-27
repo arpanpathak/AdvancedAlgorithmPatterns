@@ -21,17 +21,19 @@ Input:  nums = [1,3,8,48,10]   -> Output: 3   ([3,8,48])
 
 ## Intuition: Maintaining a Disjoint Bitmask Window
 
+Consider `nums = [1, 3, 8, 48, 10]` in 6-bit binary (`000001`, `000011`, `001000`, `110000`, `001010`), and picture a single 32-bit board (`bitMask`) recording which bit slots are currently occupied by the active window. Once the window holds `[3, 8, 48]`, no two elements share a set bit, so the board reads `000011 | 001000 | 110000 = 111011` (`59`). When `10` (`001010`) arrives, it collides on bit 1 (held by `3`) and bit 3 (held by `8`). Evicting `3` from the left via XOR clears bits 0 and 1 (`111000`), and evicting `8` clears bit 3 (`110000`), freeing both colliding slots so `10` enters cleanly to form `[48, 10]`.
+
 ### Why the Baseline Fails
 
 Checking every contiguous subarray `nums[l..r]` by verifying `(nums[i] & nums[j]) == 0` for all pairs $l \le i < j \le r$ requires $O(n^3)$ time (or $O(n^2)$ time by maintaining a fresh running OR mask from each starting index `l`). Because $n \le 10^5$, any quadratic scan performs up to $5 \times 10^9$ operations and times out.
 
 ### The Structural Invariant
 
-Pairwise bit-disjointness is **hereditary**: if a subarray `[left, right]` is nice, then every sub-window inside it is also nice. Conversely, if `nums[right]` shares a set bit with some element inside `[left, right - 1]`, no valid window ending at `right` can include that conflicting element.
+Let `left` and `right` be the inclusive boundaries of the active window, and let `bitMask` be the bitwise OR of all elements currently inside `[left, right - 1]`. Pairwise bit-disjointness is **hereditary**: if a subarray `[left, right]` is nice, then every sub-window inside it is also nice. Conversely, if `nums[right]` shares a set bit with some element inside `[left, right - 1]`, no valid window ending at `right` can include that conflicting element.
 
-Because all elements currently inside `[left, right - 1]` have mutually disjoint set bits, their bitwise OR (`bitMask`) records the exact set of occupied bit positions across the entire window in a single 32-bit integer:
-- **Collision test in $O(1)$:** `(bitMask & nums[right]) != 0` detects whether `nums[right]` collides with *any* element currently in the window.
-- **Exact eviction in $O(1)$:** Because no two elements in `[left, right - 1]` share a set bit, every `1` bit in `nums[left]` is owned exclusively by `nums[left]`. Executing `bitMask ^= nums[left]` clears those exact bits without disturbing any other element in the window.
+Because all elements currently inside `[left, right - 1]` have mutually disjoint set bits, `bitMask` records the exact set of occupied bit positions across the entire window in a single 32-bit integer:
+- **Collision test in $O(1)$:** `(bitMask & nums[right]) != 0` detects whether `nums[right]` collides with *any* element currently in the window, driving the `while` loop that shrinks from the left.
+- **Exact eviction in $O(1)$:** Because no two elements in `[left, right - 1]` share a set bit, every `1` bit in `nums[left]` is owned exclusively by `nums[left]`. Executing `bitMask ^= nums[left]` and advancing `left++` clears those exact bits without disturbing any other element in the window.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -127,6 +129,7 @@ public class LongestNiceSubarray {
             mask |= nums[right];
             best = Math.max(best, right - left + 1);
         }
+
         return best;
     }
 }
@@ -154,6 +157,7 @@ public:
             mask |= nums[right];
             best = std::max(best, right - left + 1);
         }
+
         return best;
     }
 };

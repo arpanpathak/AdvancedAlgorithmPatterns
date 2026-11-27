@@ -15,12 +15,14 @@ Extend the [LRU cache](lru-cache.md) to support **concurrent access** so that mu
 
 ## Intuition: Sharding Eliminates Global Lock Contention
 
-Wrapping a single LRU cache in one global mutex guarantees thread safety, but serializes every concurrent reader and writer behind one critical section. Even a `ReadWriteLock` fails to help LRU caches, because every `get(key)` mutates the doubly-linked list to refresh recency and therefore requires exclusive write-lock acquisition. Under $T$ concurrent cores, a single global lock collapses throughput to one thread at a time due to cache-line bouncing on the lock word.
+Consider a concurrent cache with total capacity $C = 8$ partitioned across $S = 4$ independent shards (each holding $2$ entries behind its own lock). When Thread 1 calls `get("a")` (routed to Shard 0) at the same instant Thread 2 calls `put("b", 2)` (routed to Shard 2), both threads acquire different locks and complete their LRU pointer updates in parallel without blocking each other.
+
+Wrapping a single LRU cache in one global mutex guarantees thread safety, but serializes every concurrent reader and writer behind one critical section. Even a `ReadWriteLock` fails to help LRU caches, because every `get(key)` mutates the doubly-linked list to refresh recency and therefore requires exclusive write-lock acquisition. Under $T$ concurrent hardware threads, a single global lock collapses throughput to one thread at a time due to cache-line bouncing on the lock word.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Lock striping (sharding) partitions the key space into $S = 2^k$ independent LRU shards, each owning a private `ReentrantLock` and local capacity slice $\lfloor C / S \rfloor$ (plus $1$ for the first $C \bmod S$ shards). Deterministic hash routing maps every key to exactly one shard, reducing lock contention probability by a factor of $S$ while keeping each shard's internal LRU invariants strictly isolated.
+Lock striping (sharding) partitions the key space into $S = 2^k$ independent LRU shards (for a non-negative integer exponent $k$), each owning a private `ReentrantLock`. Distributing total capacity $C$ evenly assigns each shard a base capacity of $\lfloor C / S \rfloor$, with the first $C \bmod S$ shards receiving one extra slot so the per-shard capacities sum to $C$. Deterministic hash routing maps every key to exactly one shard, reducing lock contention probability by a factor of $S$ while keeping each shard's internal LRU invariants strictly isolated.
 
 </div>
 
@@ -123,6 +125,7 @@ public class ShardedLruCache<K, V> {
 
         int base = totalCapacity / shardCount, rem = totalCapacity % shardCount;
         shards = new LruShard[shardCount];
+
         for (int i = 0; i < shardCount; i++) shards[i] = new LruShard<>(base + (rem-- > 0 ? 1 : 0));
     }
 
@@ -210,6 +213,7 @@ public:
         : shards([&] {
               std::vector<Shard> v;
               int base = totalCapacity / shardCount, rem = totalCapacity % shardCount;
+
               for (int i = 0; i < shardCount; i++) v.emplace_back(base + (rem-- > 0 ? 1 : 0));
               return v;
           }()) {}
@@ -259,6 +263,7 @@ class _Shard:
             if key in self.cache:
                 self.cache.move_to_end(key)  # refresh recency on update
             self.cache[key] = value
+
             while len(self.cache) > self.capacity:
                 self.cache.popitem(last=False)   # auto-evict the LRU (head)
 

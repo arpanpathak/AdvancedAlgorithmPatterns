@@ -22,9 +22,9 @@ Input:  head = [4,2,2,3]   -> Output: 7   (4+3, 2+2)
 
 ## Intuition: Folding the List with Middle, Reversal, and Paired Traversal
 
-A singly linked list provides no backward pointers, so pairing node $i$ with its twin at position $n - 1 - i$ directly is impossible without extra structure. A baseline that copies all $n$ node values into an array or pushes the first half onto a stack computes `max(arr[i] + arr[n - 1 - i])` in $O(n)$ time, but it allocates $O(n)$ auxiliary memory.
+Consider `head = [5, 4, 2, 1]` ($n = 4$), whose two twin pairs are `(5, 1)` (sum `6`) and `(4, 2)` (sum `6`). Because a singly linked list has no backward links, node `5` cannot jump directly to node `1`. Reversing the second half `[2, 1]` in place into `1 -> 2` folds the list so `5` aligns with `1` and `4` aligns with `2`, allowing two forward pointers (`first` and `second`) to evaluate every twin sum in one pass without an auxiliary array.
 
-To reach $O(1)$ auxiliary space, the algorithm folds the list in half in place by composing three primitives: locating the midpoint via slow-and-fast pointers ([4.8](middle-of-the-linked-list.md)), reversing the second half in place ([4.1](reverse-linked-list.md)), and walking both halves in lockstep to track the maximum sum, mirroring the structure of [4.9](palindrome-linked-list.md):
+A baseline that copies all $n$ node values into an array or pushes the first half onto a stack computes `max(arr[i] + arr[n - 1 - i])` in $O(n)$ time, but it allocates $O(n)$ auxiliary memory. To reach $O(1)$ auxiliary space, the algorithm composes three primitives: locating the midpoint via slow-and-fast pointers ([4.8](middle-of-the-linked-list.md)), reversing the second half in place ([4.1](reverse-linked-list.md)), and walking both halves in lockstep to track the maximum sum, mirroring the structure of [4.9](palindrome-linked-list.md):
 
 ```kotlin
 val middle = findMiddle(head)     // first middle
@@ -41,7 +41,7 @@ while (second != null) {
 return maxSum
 ```
 
-**Index-alignment invariant.** Because $n$ is guaranteed to be even ($n = 2m$), reversing the suffix starting at index $m$ (or starting at `middle` when `findMiddle` stops at the first middle node `m - 1`, which includes `m - 1` at the tail of the reversed chain) aligns node $i$ from `head` with node $n - 1 - i$ from `reversed` for every $0 \le i < m$. Advancing `first` and `second` together evaluates every twin sum in a single linear sweep using $O(1)$ auxiliary memory.
+**Index-alignment invariant.** Let $m = n / 2$ be the number of twin pairs in the even-length list ($n = 2m$), and let $i \in [0, m - 1]$ denote the 0-based offset from `head`. Reversing the suffix starting at index $m$ (or starting at `middle` when `findMiddle` stops at index $m - 1$, which places index $m - 1$ at the tail of the reversed chain) places original node $n - 1 - i$ at offset $i$ from `reversed`. Physically, advancing `first` and `second` together by one hop per iteration visits every twin pair $(i, n - 1 - i)$ in a single linear sweep using $O(1)$ auxiliary memory.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -128,18 +128,22 @@ public class MaximumTwinSumOfALinkedList {
      */
     public int pairSum(ListNode head) {
         ListNode slow = head, fast = head;
+
         while (fast.next != null && fast.next.next != null) { slow = slow.next; fast = fast.next.next; }
 
         ListNode prev = null, cur = slow.next;
+
         while (cur != null) { ListNode next = cur.next; cur.next = prev; prev = cur; cur = next; }
 
         int best = 0;
         ListNode first = head, second = prev;
+
         while (second != null) {
             best = Math.max(best, first.val + second.val);
             first = first.next;
             second = second.next;
         }
+
         return best;
     }
 }
@@ -154,19 +158,23 @@ public:
      */
     int pairSum(ListNode* head) {
         ListNode* slow = head, *fast = head;
+
         while (fast->next && fast->next->next) { slow = slow->next; fast = fast->next->next; }
 
         ListNode* prev = nullptr, *cur = slow->next;
+
         while (cur) { ListNode* next = cur->next; cur->next = prev; prev = cur; cur = next; }
 
         int best = 0;
         ListNode* first = head;
         ListNode* second = prev;
+
         while (second) {
             best = std::max(best, first->val + second->val);
             first = first->next;
             second = second->next;
         }
+
         return best;
     }
 };
@@ -179,11 +187,13 @@ def pair_sum(head: Optional["ListNode"]) -> int:
     @return:     max twin sum
     """
     slow = fast = head
+
     while fast.next and fast.next.next:
         slow = slow.next
         fast = fast.next.next
 
     prev, cur = None, slow.next
+
     while cur:
         nxt = cur.next
         cur.next = prev
@@ -191,10 +201,12 @@ def pair_sum(head: Optional["ListNode"]) -> int:
 
     best = 0
     first, second = head, prev
+
     while second:
         best = max(best, first.val + second.val)
         first = first.next
         second = second.next
+
     return best
 ```
 
@@ -224,18 +236,21 @@ impl ListArena {
 
     fn reverse(&mut self, mut head: Option<NodeIndex>) -> Option<NodeIndex> {
         let mut prev = None;
+
         while let Some(curr) = head {
             let next = self.nodes[curr].next;
             self.nodes[curr].next = prev;
             prev = Some(curr);
             head = next;
         }
+
         prev
     }
 
     fn pair_sum(&mut self, head: Option<NodeIndex>) -> i32 {
         let mut slow = head;
         let mut fast = head;
+
         while let Some(f) = fast {
             let Some(f1) = self.nodes[f].next else { break };
             let Some(f2) = self.nodes[f1].next else { break };
@@ -253,6 +268,7 @@ impl ListArena {
             first = self.nodes[a].next;
             second = self.nodes[b].next;
         }
+
         best
     }
 }
@@ -266,6 +282,7 @@ impl Solution {
     pub fn pair_sum(mut head: Option<Box<ListNode>>) -> i32 {
         let mut len = 0;
         let mut curr = head.as_ref();
+
         while let Some(node) = curr {
             len += 1;
             curr = node.next.as_ref();
@@ -273,6 +290,7 @@ impl Solution {
 
         // Split the list at the midpoint in place without cloning nodes
         let mut split = &mut head;
+
         for _ in 0..(len / 2) {
             split = &mut split.as_mut().unwrap().next;
         }
@@ -280,6 +298,7 @@ impl Solution {
 
         // Reverse the second half in place
         let mut prev = None;
+
         while let Some(mut node) = second {
             let next = node.next.take();
             node.next = prev;
@@ -290,11 +309,13 @@ impl Solution {
         let mut best = 0;
         let mut first = head.as_ref();
         let mut rev = prev.as_ref();
+
         while let (Some(a), Some(b)) = (first, rev) {
             best = best.max(a.val + b.val);
             first = a.next.as_ref();
             rev = b.next.as_ref();
         }
+
         best
     }
 }

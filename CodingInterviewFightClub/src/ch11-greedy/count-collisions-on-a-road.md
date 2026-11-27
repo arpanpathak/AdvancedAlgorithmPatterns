@@ -23,9 +23,17 @@ Input:  directions = "SSR"      -> Output: 0
 
 ## Intuition: exclude escaping boundaries, then count moving cars in the interior
 
-Simulating individual collisions over time or using a stack to track cascading right-moving chains performs unnecessary bookkeeping on collision order and intermediate timestamps. The final collision total depends *only* on which cars can escape to infinity without meeting another vehicle.
+Consider `directions = "RLRSLL"`. The leftmost `'R'` and its neighbor `'L'` collide head-on (adding `2` collisions and forming a stationary wreck), the next `'R'` hits the `'S'` at index `3` (adding `1`), and the final two `'L'` cars drive into that stationary pile (adding `1` each), yielding `5` collisions in total. Every moving car (`'R'` or `'L'`) contributed `1` while the stationary `'S'` contributed `0`. By contrast, in `"LLRR"`, the two leading `'L'` cars drive off to the left forever and the two trailing `'R'` cars drive off to the right forever, producing `0` collisions.
 
-Leading `'L'` cars face an unobstructed left half-line and drive away forever, and trailing `'R'` cars face an unobstructed right half-line and drive away forever. After trimming both escaping boundaries, the remaining interior `[left, right]` begins with `'R'` or `'S'` and ends with `'L'` or `'S'`. Every `'R'` car inside `[left, right]` must eventually encounter either an `'S'` car or an `'L'` car ahead of it; symmetrically, every `'L'` car inside `[left, right]` must encounter either an `'S'` car or an `'R'` car behind it. Whenever two moving cars collide head-on, both stop and add 2 (1 per moving car); whenever a moving car strikes a stationary car, it stops and adds 1. Consequently, every moving car inside `[left, right]` contributes *exact* weight 1 to the total, while stationary `'S'` cars contribute 0.
+Simulating individual collisions over time or using a stack to track cascading right-moving chains performs unnecessary bookkeeping on collision order and intermediate timestamps. The final collision total depends *only* on which of the $n$ cars can escape to infinity without meeting another vehicle.
+
+Let `left` denote the index of the first car other than a leading `'L'`, and let `right` denote the index of the last car other than a trailing `'R'`. Leading `'L'` cars before `left` face an unobstructed left half-line and drive away forever, and trailing `'R'` cars after `right` face an unobstructed right half-line and drive away forever. After trimming both escaping boundaries, the remaining interior `[left, right]` begins with `'R'` or `'S'` and ends with `'L'` or `'S'`. Every `'R'` car inside `[left, right]` must eventually encounter either an `'S'` car or an `'L'` car ahead of it; symmetrically, every `'L'` car inside `[left, right]` must encounter either an `'S'` car or an `'R'` car behind it. Whenever two moving cars collide head-on, both stop and add 2 (1 per moving car); whenever a moving car strikes a stationary car, it stops and adds 1. Consequently, every moving car at index $i$ inside `[left, right]` contributes exact weight 1 to the total, while stationary `'S'` cars contribute 0:
+
+$$
+\text{collisions} = \bigl|\{\, i \in [\text{left}, \text{right}] \mid \text{directions}[i] \ne \text{'S'} \,\}\bigr|
+$$
+
+In the algorithm, two inward pointer scans advance `left` past leading `'L'` cars and retreat `right` past trailing `'R'` cars, after which a single pass over `[left, right]` increments `collisions` for every character other than `'S'`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -107,17 +115,21 @@ public class CountCollisionsOnARoad {
         int n = directions.length();
 
         int left = 0;
+
         while (left < n && directions.charAt(left) == 'L') left++;
 
         int right = n - 1;
+
         while (right >= 0 && directions.charAt(right) == 'R') right--;
 
         if (left > right) return 0;
 
         int collisions = 0;
+
         for (int i = left; i <= right; i++) {
             if (directions.charAt(i) != 'S') collisions++;
         }
+
         return collisions;
     }
 }
@@ -136,17 +148,21 @@ public:
         int n = directions.size();
 
         int left = 0;
+
         while (left < n && directions[left] == 'L') left++;
 
         int right = n - 1;
+
         while (right >= 0 && directions[right] == 'R') right--;
 
         if (left > right) return 0;
 
         int collisions = 0;
+
         for (int i = left; i <= right; i++) {
             if (directions[i] != 'S') collisions++;
         }
+
         return collisions;
     }
 };
@@ -161,10 +177,12 @@ def count_collisions(directions: str) -> int:
     n = len(directions)
 
     left = 0
+
     while left < n and directions[left] == "L":
         left += 1
 
     right = n - 1
+
     while right >= 0 and directions[right] == "R":
         right -= 1
 
@@ -205,7 +223,7 @@ Input: "LLRR": left skips 2 'L's -> left = 2. right skips 2 'R's -> right = 1. l
 
 ## Complexity
 
-**Time.** Two boundary scans and one interior scan:
+**Time.** Two boundary scans and one interior scan over the $n$ characters of `directions`:
 
 $$
 T(n) = O(n)

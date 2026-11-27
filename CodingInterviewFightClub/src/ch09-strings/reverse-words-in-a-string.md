@@ -23,18 +23,20 @@ Input:  s = "a good   example"       -> Output: "example good a"
 
 ## Intuition: Reverse Word Order Rather Than Characters
 
-### Why Naive Character Reversal and Repeated Prepending Fail
+Consider `s = "a good   example"` from the examples. Treating each word as a separate card gives `["a", "good", "example"]` once the extra spaces are discarded. Swapping cards from the outside inward exchanges `"a"` with `"example"` while `"good"` stays in the center, leaving `["example", "good", "a"]`; joining those cards with a single space produces `"example good a"`.
+
+### Why Direct Character Reversal and Repeated Prepending Fail
 
 Two distinct reversal operations arise in string problems:
 
 1. Reversing all characters across the string (`"the sky"` -> `"yks eht"`), which alters spelling.
 2. Reversing the sequence of word tokens (`"the sky"` -> `"sky the"`), which preserves each word intact.
 
-Reversing the full character sequence alone fails because each word becomes spelled backward. Conversely, scanning words from left to right and prepending each word onto an immutable output string (`result = word + " " + result`) copies all previously accumulated characters on every word. On an input with $\Theta(n)$ single-character words, repeated string concatenation degrades time complexity to $O(n^2)$.
+Reversing the full character sequence alone fails because each word becomes spelled backward. Conversely, let $n$ denote the length of `s`. Scanning words from left to right and prepending each word onto an immutable output string (`result = word + " " + result`) copies all previously accumulated characters on every word. On an input with $\Theta(n)$ single-character words, repeated string concatenation degrades time complexity to $O(n^2)$ because each prepend allocates and copies a growing prefix.
 
 ### Token-Sequence Partition Invariant
 
-Every valid input string partitions uniquely into alternating runs of spaces and maximal non-space substrings (words) $w_0, w_1, \dots, w_{k-1}$. The required output is the exact reversed sequence $w_{k-1}, w_{k-2}, \dots, w_0$ joined by single spaces, with all leading, trailing, and repeated internal spaces eliminated. Tokenizing `s` into its $k$ non-empty words, reversing the list with two converging pointers (as in the in-place array reversal from [Chapter 3](../ch03-arrays/index.md)), and joining once with `" "` guarantees $O(n)$ total work.
+Every valid input string partitions uniquely into alternating runs of spaces and $k$ maximal non-space substrings (words) $w_0, w_1, \dots, w_{k-1}$ in their original left-to-right order. The required output is the exact reversed sequence $w_{k-1}, w_{k-2}, \dots, w_0$ joined by single spaces, with all leading, trailing, and repeated internal spaces eliminated. In the algorithm, `split` and empty-token filtering materialize `[w_0, ..., w_{k-1}]`, two converging pointers `start` (from `0`) and `end` (from `k - 1`) swap `words[start]` with `words[end]` in place (as in the array reversal from [Chapter 3](../ch03-arrays/index.md)), and a single join inserts one `" "` between consecutive words in $O(n)$ total time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -99,10 +101,12 @@ public class ReverseWordsInAString {
     public String reverseWords(String s) {
         String[] words = s.trim().split("\\s+");       // regex: one or more spaces
         StringBuilder sb = new StringBuilder();
+
         for (int i = words.length - 1; i >= 0; i--) {  // walk the word list backward
             sb.append(words[i]);
             if (i > 0) sb.append(' ');
         }
+
         return sb.toString();
     }
 }
@@ -124,15 +128,18 @@ public:
         std::istringstream in(s);                    // tokenizes on whitespace
         std::vector<std::string> words;
         std::string word;
+
         while (in >> word) words.push_back(word);
 
         std::reverse(words.begin(), words.end());    // reverse the word list
 
         std::string result;
+
         for (int i = 0; i < (int)words.size(); i++) {
             if (i > 0) result += ' ';
             result += words[i];
         }
+
         return result;
     }
 };
@@ -198,17 +205,23 @@ The three consecutive spaces produce two empty tokens, which `filter { it.isNotE
 
 ## Complexity
 
+Let $n$ be the length of the input string `s`.
+
 **Time.** Splitting, filtering, reversing, and joining each traverse the characters or tokens linearly:
 
 $$
 T(n) = O(n)
 $$
 
+Each character of `s` is inspected during tokenization and copied once into the final joined output, while the two-pointer loop performs at most $\lfloor k / 2 \rfloor \le n / 2$ reference swaps across the $k$ words.
+
 **Space.** Storing the list of word tokens and the output string requires linear space:
 
 $$
 S(n) = O(n)
 $$
+
+The combined lengths of all extracted words cannot exceed $n$, so the token list and output buffer together remain bounded by $O(n)$.
 
 ## Variants and Follow-Ups
 

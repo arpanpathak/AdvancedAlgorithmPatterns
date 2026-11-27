@@ -22,9 +22,11 @@ Output: [1,2,4,7,5,3,6,8,9]
 
 ## Intuition: Direction-Flipping Boundary Traversal
 
-Every cell `(r, c)` of an $m \times n$ matrix lies on an anti-diagonal uniquely identified by its constant coordinate sum $d = r + c$, where $0 \le d \le m + n - 2$. A straightforward baseline groups all matrix elements into $m + n - 1$ auxiliary lists indexed by $d$, reverses every even-indexed bucket, and concatenates them. Although this bucket strategy runs in $O(m \cdot n)$ time, it allocates $O(m \cdot n)$ extra storage beyond the output array.
+Consider walking the $3 \times 3$ example `mat = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]` one cell at a time. Starting at `1` in `(0, 0)` moving upward-right, the next diagonal step would leave the top edge, so the cursor slides one cell right to `2` at `(0, 1)` and flips downward-left to sweep `2 -> 4`. At `4` in `(1, 0)`, moving downward-left would leave the left edge, so the cursor drops one cell down to `7` at `(2, 0)` and flips upward-right to sweep `7 -> 5 -> 3`. Every wall contact shifts the cursor onto the first cell of the next anti-diagonal and reverses its travel direction.
 
-Simulating the cursor directly on the matrix eliminates the auxiliary buckets and reduces working memory to $O(1)$. The traversal starts at `(0, 0)` moving upward-right (`dr = -1, dc = +1`), keeping $r + c$ constant while stepping along the interior of a diagonal. Whenever the next diagonal step would exit the matrix perimeter, the cursor instead performs a single orthogonal step along the perimeter that increments $r + c$ by exactly $1$, placing it on the entry cell of the next anti-diagonal, and flips its direction state between `UP` and `DOWN`.
+More generally, in an $m \times n$ matrix with $m$ rows and $n$ columns, every cell at row $r$ and column $c$ lies on an anti-diagonal uniquely identified by its coordinate sum $d = r + c$, where the diagonal index $d$ ranges from $0$ at `(0, 0)` to $m + n - 2$ at `(m - 1, n - 1)`. Moving along the interior of a diagonal applies either the upward-right offset (`dr = -1, dc = +1`, one row up and one column right) or the downward-left offset (`dr = +1, dc = -1`, one row down and one column left), both of which hold $r + c = d$ constant. A straightforward baseline groups all matrix elements into $m + n - 1$ auxiliary lists indexed by $d$, reverses every even-indexed bucket, and concatenates them; although this bucket strategy runs in $O(m \cdot n)$ time, it allocates $O(m \cdot n)$ extra storage beyond the output array.
+
+Simulating the cursor directly on the matrix eliminates the auxiliary buckets and reduces working memory to $O(1)$. Whenever the next diagonal step would exit the matrix perimeter, the cursor instead takes a single orthogonal step along the boundary (incrementing either $r$ or $c$ by $1$), which increases $r + c$ from $d$ to $d + 1$ so the cursor lands on the entry cell of the next anti-diagonal, and flips its direction state between `UP` and `DOWN`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span> Interior moves preserve the anti-diagonal invariant $r + c = d$, whereas perimeter transitions increment $r + c$ by $1$ and invert the direction flag. Checking perimeter predicates before advancing keeps the cursor strictly within bounds on every iteration in $O(1)$ auxiliary space.
@@ -47,7 +49,7 @@ In this overshoot formulation, the `+2` row or column adjustments compensate for
 <span class="label">Boundary Condition</span> Branch ordering at the two off-diagonal corners is mandatory. At the top-right corner <code>(0, n - 1)</code> while moving <code>UP</code>, both <code>i == 0</code> and <code>j == n - 1</code> hold simultaneously; checking <code>j == n - 1</code> first moves downward to <code>(1, n - 1)</code>, whereas checking <code>i == 0</code> first would step out of bounds to <code>(0, n)</code>. Symmetrically, at the bottom-left corner <code>(m - 1, 0)</code> while moving <code>DOWN</code>, checking <code>i == m - 1</code> before <code>j == 0</code> moves rightward to <code>(m - 1, 1)</code> instead of stepping to <code>(m, 0)</code>. This ordering also handles degenerate $1 \times n$ and $m \times 1$ matrices without special cases.
 </div>
 
-Tracing `mat = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]` ($m = 3, n = 3$) illustrates how each step either preserves $r + c$ or increments it at a perimeter boundary:
+Tracing `mat = [[1, 2, 3], [4, 5, 6], [7, 8, 9]]` ($m = 3, n = 3$) using the reference implementation's row-column cursor `(i, j)` illustrates how each step either preserves `i + j` or increments it at a perimeter boundary:
 
 | Step | Cell `(i, j)` | Value | `i + j` | Direction | Triggered Condition | Next `(i, j)` & Direction |
 |---|---|---|---|---|---|---|
@@ -129,6 +131,7 @@ public class DiagonalTraverse {
                 else { r++; c--; }
             }
         }
+
         return result;
     }
 }
@@ -161,6 +164,7 @@ public:
                 else { r++; c--; }
             }
         }
+
         return result;
     }
 };
@@ -227,6 +231,7 @@ impl Solution {
                 else { r += 1; c -= 1; }
             }
         }
+
         result
     }
 }

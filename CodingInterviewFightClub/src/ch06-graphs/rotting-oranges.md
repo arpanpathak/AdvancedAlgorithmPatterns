@@ -22,13 +22,15 @@ Input:  grid = [[2,1,1],[0,1,1],[1,0,1]]   -> Output: -1   (the corner orange is
 
 ## Intuition: Seed Every Rotten Orange and Expand One Minute per BFS Level
 
+Consider `grid = [[2,1,1],[1,1,0],[0,1,1]]`, which starts with one rotten orange at `(0, 0)` and `6` fresh oranges. At minute `0`, `(0, 0)` is the sole cell in the queue; at minute `1`, it rots its two orthogonal neighbors `(0, 1)` and `(1, 0)`; at minute `2`, both of those spread simultaneously to `(0, 2)` and `(1, 1)`. The wavefront continues one ring per minute until the far corner `(2, 2)` rots at minute `4` and the count of fresh oranges hits `0`.
+
 ### Why Baseline Approaches Fail
 
-Simulating decay minute by minute via full-grid scans (copying the grid each round so newly rotted cells do not propagate within the same minute) requires $O(T \cdot m \cdot n)$ time, where the elapsed time $T$ can reach $\Theta(m \cdot n)$ along a winding corridor, degrading to $O(m^2 n^2)$. Running an independent breadth-first search from each initially rotten cell and taking the per-cell minimum distance similarly degrades to $O(R \cdot m \cdot n)$ when $R$ cells start rotten. Depth-first search cannot determine shortest simultaneous arrival times without repeatedly relaxing already-visited cells.
+Simulating decay minute by minute via full-grid scans on an $m \times n$ grid of $m$ rows and $n$ columns (copying the grid each round so newly rotted cells do not propagate within the same minute) requires $O(T \cdot m \cdot n)$ time, where the elapsed time $T$ can reach $\Theta(m \cdot n)$ along a winding corridor, degrading to $O(m^2 n^2)$. Running an independent breadth-first search from each of the $R$ initially rotten cells and taking the per-cell minimum distance similarly degrades to $O(R \cdot m \cdot n)$. Depth-first search cannot determine shortest simultaneous arrival times without repeatedly relaxing already-visited cells.
 
 ### Structural Invariant
 
-Seeding a single FIFO queue with every initially rotten orange at distance $0$ is equivalent to running a standard single-source BFS from a virtual supersource connected by zero-weight edges to every initial `2`. By the level-order invariant of BFS, every cell dequeued during level $t$ lies at shortest-path distance exactly $t$ from its nearest initially rotten source. Consequently, the minimum time until all reachable fresh oranges rot equals the maximum BFS level reached, and all fresh oranges rot if and only if the count of remaining fresh oranges drops to $0$.
+Seeding a single FIFO queue with every initially rotten orange at distance $0$ is equivalent to running a standard single-source BFS from a virtual supersource connected by zero-weight edges to every initial `2`. By the level-order invariant of BFS, every cell dequeued during level $t$ (corresponding to elapsed minute $t$) lies at shortest-path distance exactly $t$ from its nearest initially rotten source. In the algorithm, each `repeat(queue.size)` pass drains every rotten cell at minute `t`, flips each adjacent fresh cell from `1` to `2`, decrements `remainingFreshCount`, and enqueues it for minute `t + 1`. Consequently, the minimum time until all reachable fresh oranges rot equals the maximum BFS level reached, and all fresh oranges rot if and only if `remainingFreshCount` drops to $0$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -151,10 +153,13 @@ public class RottingOranges {
         if (fresh == 0) return 0;
 
         int minutes = 0;
+
         while (!queue.isEmpty()) {
             int size = queue.size();                 // one minute = one full level
+
             for (int k = 0; k < size; k++) {
                 int[] cell = queue.poll();
+
                 for (int[] d : dirs) {
                     int nr = cell[0] + d[0], nc = cell[1] + d[1];
                     if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr][nc] == 1) {
@@ -166,6 +171,7 @@ public class RottingOranges {
             }
             minutes++;
         }
+
         return fresh == 0 ? minutes - 1 : -1;
     }
 }
@@ -196,10 +202,13 @@ public:
         if (fresh == 0) return 0;
 
         int minutes = 0;
+
         while (!queue.empty()) {
             int size = queue.size();                 // one minute = one full level
+
             for (int k = 0; k < size; k++) {
                 auto [r, c] = queue.front(); queue.pop();
+
                 for (auto& [dr, dc] : dirs) {
                     int nr = r + dr, nc = c + dc;
                     if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && grid[nr][nc] == 1) {
@@ -211,6 +220,7 @@ public:
             }
             minutes++;
         }
+
         return fresh == 0 ? minutes - 1 : -1;
     }
 };
@@ -239,9 +249,11 @@ def oranges_rotting(grid: list[list[int]]) -> int:
         return 0
 
     minutes = 0
+
     while queue:
         for _ in range(len(queue)):             # one minute = one full level
             r, c = queue.popleft()
+
             for dr, dc in ((0, 1), (1, 0), (0, -1), (-1, 0)):
                 nr, nc = r + dr, c + dc
                 if 0 <= nr < rows and 0 <= nc < cols and grid[nr][nc] == 1:
@@ -278,10 +290,13 @@ impl Solution {
 
         let dirs = [(0i32, 1i32), (1, 0), (0, -1), (-1, 0)];
         let mut minutes = 0;
+
         while !queue.is_empty() {
             let size = queue.len();                 // one minute = one full level
+
             for _ in 0..size {
                 let (r, c) = queue.pop_front().unwrap();
+
                 for (dr, dc) in dirs {
                     let (nr, nc) = (r as i32 + dr, c as i32 + dc);
                     if nr >= 0 && nr < rows as i32 && nc >= 0 && nc < cols as i32
@@ -318,17 +333,21 @@ The final `minutes - 1` adjustment accounts for the trailing iteration: the last
 
 ## Complexity
 
-**Time.** Each cell is enqueued and processed at most once:
+**Time.** On a grid with $m$ rows and $n$ columns, each cell is enqueued and processed at most once:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** The BFS queue holds at most all cells of the grid:
+The initial scan inspects all $m \cdot n$ cells once to seed the queue, and each fresh cell flips from `1` to `2` at enqueue time so its four orthogonal neighbors are checked at most once.
+
+**Space.** The BFS queue holds at most all $m \cdot n$ cells of the grid:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
+
+Visited state is recorded in place by overwriting `grid[nr][nc]` from `1` to `2`, so the queue of pending coordinates is the only auxiliary structure.
 
 ## Variants and Follow-Ups
 

@@ -22,9 +22,11 @@ Output: [[1,2],[5,5],[8,10],[15,23],[24,24],[25,25]]
 
 ## Intuition: Overlap Test and Earlier-End Advancement
 
-Testing every interval in `firstList` against every interval in `secondList` enumerates all intersections in $O(nm)$ time, which becomes prohibitive when both lists contain up to $10^5$ intervals. Because each input list is sorted in ascending order and pairwise disjoint, two pointers `i` and `j` can sweep both lists in lockstep in $O(n + m)$ time.
+Start at the front of `firstList = [[0, 2], [5, 10], [13, 23], [24, 25]]` and `secondList = [[1, 5], [8, 12], [15, 24], [25, 26]]` with the pair `[0, 2]` and `[1, 5]`. Their overlap begins at the later start (`max(0, 1) = 1`) and ends at the earlier finish (`min(2, 5) = 2`), emitting `[1, 2]`. Next, compare the two right endpoints: `[0, 2]` finishes at `2`, whereas `[1, 5]` reaches `5`. Because `secondList` is sorted and disjoint, every interval after `[1, 5]` begins strictly after `5` and can never touch `[0, 2]`. Retiring `[0, 2]` and advancing to `[5, 10]` immediately finds the single-point intersection `[5, 5]` with the still-active `[1, 5]`.
 
-For any two closed intervals `[start1, end1]` and `[start2, end2]`, their geometric intersection is the closed range `[max(start1, start2), min(end1, end2)]`. This range is non-empty if and only if `startMax <= endMin`. Once the current pair has been evaluated, the algorithm must decide which pointer to advance. Suppose `end1 < end2`. Because `secondList` is sorted and pairwise disjoint, every subsequent interval `secondList[k]` for `k > j` begins strictly after `end2`, and therefore strictly after `end1`. Consequently, `firstList[i]` cannot intersect any remaining interval in `secondList` and can be permanently retired by incrementing `i`, while `secondList[j]` remains active to be tested against `firstList[i + 1]`. By symmetry, when `end2 <= end1`, `secondList[j]` is retired by incrementing `j`.
+Letting $n$ and $m$ denote the lengths of `firstList` and `secondList`, testing every interval in `firstList` against every interval in `secondList` enumerates all intersections in $O(nm)$ time, which becomes prohibitive when both lists contain up to $10^5$ intervals. Because each input list is sorted in ascending order and pairwise disjoint, two pointers `i` (indexing `firstList`) and `j` (indexing `secondList`) can sweep both lists in lockstep in $O(n + m)$ time.
+
+For the active closed intervals `firstList[i] = [start1, end1]` and `secondList[j] = [start2, end2]`, define the later start `startMax = max(start1, start2)` and the earlier end `endMin = min(end1, end2)`. Their geometric intersection is the closed range `[startMax, endMin]`, which is non-empty if and only if `startMax <= endMin`; whenever this inequality holds, `[startMax, endMin]` is appended to the output. Once the current pair has been evaluated, the algorithm decides which pointer to advance. Suppose `end1 < end2`. Because `secondList` is sorted and pairwise disjoint, every subsequent interval `secondList[k]` at any index `k > j` begins strictly after `end2`, and therefore strictly after `end1`. Consequently, `firstList[i]` cannot intersect any remaining interval in `secondList` and is permanently retired by incrementing `i`, while `secondList[j]` remains active to be tested against `firstList[i + 1]`. By symmetry, when `end2 <= end1`, `secondList[j]` is retired by incrementing `j`.
 
 ```kotlin
 while (i < firstList.size && j < secondList.size) {
@@ -124,6 +126,7 @@ public class IntervalListIntersections {
             if (firstList[i][1] < secondList[j][1]) i++;
             else j++;
         }
+
         return result.toArray(new int[0][]);
     }
 }
@@ -154,6 +157,7 @@ public:
             if (firstList[i][1] < secondList[j][1]) i++;
             else j++;
         }
+
         return result;
     }
 };
@@ -210,6 +214,7 @@ impl Solution {
                 j += 1;
             }
         }
+
         result
     }
 }
@@ -232,17 +237,21 @@ Output: [[1,2],[5,5],[8,10],[15,23],[24,24],[25,25]] ✓
 
 ## Complexity
 
-**Time.** Each iteration advances one of the two pointers by one position:
+**Time.** Letting $n$ and $m$ be the lengths of `firstList` and `secondList`, each iteration advances one of the two pointers by one position:
 
 $$
 T(n, m) = O(n + m)
 $$
+
+Every loop step permanently retires one interval by incrementing either `i` or `j`, bounding total iterations by $n + m$.
 
 **Space.** Output storage for at most $n + m$ intersections (with $O(1)$ auxiliary space):
 
 $$
 S(n, m) = O(n + m)
 $$
+
+Beyond the output list, the sweep stores only the two scalar pointers `i` and `j`.
 
 ## Variants and Follow-Ups
 

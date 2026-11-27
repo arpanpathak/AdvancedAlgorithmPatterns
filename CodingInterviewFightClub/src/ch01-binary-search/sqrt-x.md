@@ -22,9 +22,11 @@ Input:  x = 8   -> Output: 2   (2² = 4 ≤ 8 < 3² = 9)
 
 ## Intuition: Binary Search Over `[1, x]`
 
+Consider computing `mySqrt(8)` over the candidate root interval `[1, 8]`. Probing the midpoint `mid = 4` computes `4 * 4 = 16 > 8`, proving that `4` and every larger integer overshoot `8` and shrinking the interval to `[1, 3]` (`right = 3`). Probing the new midpoint `mid = 2` computes `2 * 2 = 4 < 8`, proving `1` and `2` are strictly below the root and narrowing to `[3, 3]` (`left = 3`). Probing `mid = 3` computes `3 * 3 = 9 > 8`, moving `right = 2` so `left > right` ends the loop and `right = 2` holds the exact integer square root.
+
 Testing consecutive candidates $r = 1, 2, 3, \dots$ until $(r + 1)^2 > x$ takes $O(\sqrt{x})$ time. For $x = 2^{31} - 1$, that linear scan executes up to $46{,}341$ multiplications, even though the squaring function $f(r) = r^2$ is strictly increasing on non-negative integers.
 
-Because $f(r) = r^2$ is strictly increasing for $r \ge 0$, the feasibility predicate $P(r) \equiv (r^2 \le x)$ is **anti-monotone**: it holds for every $r \in [0, \lfloor \sqrt{x} \rfloor]$ and fails for every $r > \lfloor \sqrt{x} \rfloor$. Rather than scanning sequentially, binary search over the closed interval $[1, x]$ (for $x \ge 2$) locates the exact transition boundary in $O(\log x)$ comparisons (at most 31 iterations for any 32-bit signed integer):
+For any candidate integer root $r \ge 0$, because $f(r) = r^2$ is strictly increasing, the feasibility predicate $P(r) \equiv (r^2 \le x)$ is **anti-monotone**: it holds for every $r \in [0, \lfloor \sqrt{x} \rfloor]$ and fails for every $r > \lfloor \sqrt{x} \rfloor$. In the loop, whenever `mid * mid < x`, every smaller integer is also too small so `left` advances to `mid + 1`; whenever `mid * mid > x`, `mid` and every larger integer are too large so `right` contracts to `mid - 1`. Rather than scanning sequentially, binary search over the closed interval $[1, x]$ (for $x \ge 2$) locates the exact transition boundary in $O(\log x)$ comparisons (at most 31 iterations for any 32-bit signed integer):
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -104,6 +106,7 @@ public class Sqrt {
         if (x < 2) return x;
 
         int left = 1, right = x;
+
         while (left <= right) {
             int mid = left + (right - left) / 2;
             long square = (long) mid * mid;      // Long: mid² can overflow
@@ -112,6 +115,7 @@ public class Sqrt {
             else if (square > x) right = mid - 1;
             else return mid;
         }
+
         return right;
     }
 }
@@ -128,6 +132,7 @@ public:
         if (x < 2) return x;
 
         int left = 1, right = x;
+
         while (left <= right) {
             int mid = left + (right - left) / 2;
             long long square = (long long) mid * mid;   // Long: mid² can overflow
@@ -136,6 +141,7 @@ public:
             else if (square > x) right = mid - 1;
             else return mid;
         }
+
         return right;
     }
 };
@@ -151,6 +157,7 @@ def my_sqrt(x: int) -> int:
         return x
 
     left, right = 1, x
+
     while left <= right:
         mid = left + (right - left) // 2
         square = mid * mid
@@ -161,6 +168,7 @@ def my_sqrt(x: int) -> int:
             right = mid - 1
         else:
             return mid
+
     return right
 ```
 
@@ -177,6 +185,7 @@ impl Solution {
 
         let target = x as i64;
         let (mut left, mut right) = (1i64, target);
+
         while left <= right {
             let mid = left + (right - left) / 2;
             match (mid * mid).cmp(&target) {

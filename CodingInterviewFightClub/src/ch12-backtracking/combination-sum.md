@@ -22,11 +22,13 @@ Output: [[2,2,3],[7]]
 
 ## Intuition: The Subsets Template with Unbounded Inclusion
 
-An unconstrained search that tries every element of `candidates` at every recursion depth produces all ordered *permutations* summing to `target`, generating `[2, 2, 3]`, `[2, 3, 2]`, and `[3, 2, 2]` as distinct branches and forcing expensive post-hoc sorting and hash-set deduplication. Without a remaining-sum guard, branches also continue recursing even after exceeding `target`.
+Walk through `candidates = [2, 3, 6, 7]` with `target = 7`. Starting at index `0` (value `2`), the algorithm may include `2` repeatedly: `[2]` (`remaining = 5`), `[2, 2]` (`remaining = 3`), and `[2, 2, 2]` (`remaining = 1`), where another `2` pushes `remaining` to `-1` and prunes the branch. Backtracking to `[2, 2]` (`remaining = 3`) and choosing to *exclude* `2` advances `start` permanently from `0` to `1` (value `3`), where including `3` hits `remaining = 0` and records `[2, 2, 3]`. Because `start` never moves backward to index `0`, reorderings such as `[3, 2, 2]` are never generated.
 
-Two invariants from [12.1](subsets.md) adapt cleanly to unbounded repetition:
-1. **Non-decreasing index monotonicity:** On the *include* branch, the recursion keeps the same index `start` so `candidates[start]` can be selected repeatedly; on the *exclude* branch, the recursion advances permanently to `start + 1`. Because `start` never decreases, every multiset is built in one canonical index order.
-2. **Positive-sum monotonicity:** Because every candidate is strictly positive, once `remaining < 0` no further additions can ever restore `remaining` to `0`, so the branch terminates immediately.
+By contrast, an unconstrained search that tries every element of `candidates` at every recursion depth produces all ordered *permutations* summing to `target`, generating `[2, 2, 3]`, `[2, 3, 2]`, and `[3, 2, 2]` as distinct branches and forcing expensive post-hoc sorting and hash-set deduplication. Without a remaining-sum guard, branches also continue recursing even after exceeding `target`.
+
+Two invariants from [12.1](subsets.md) adapt directly to unbounded repetition, where `start` is the current candidate index and `remaining` is the leftover sum needed to reach `target`:
+1. **Non-decreasing index monotonicity:** On the *include* branch, the recursion keeps `start` unchanged so `candidates[start]` can be selected repeatedly; on the *exclude* branch, the recursion advances permanently to `start + 1`. Because `start` never decreases, every multiset is built in one canonical index order.
+2. **Positive-sum monotonicity:** Because every candidate satisfies `candidates[start] > 0`, once `remaining < 0` holds, no further additions can restore `remaining` to `0`, so the guard `remaining > 0` prunes the branch immediately.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -237,17 +239,23 @@ The `remaining < 0` check prunes every branch that exceeds `target`. For instanc
 
 ## Complexity
 
-**Time.** Exponential in the target divided by the smallest candidate, heavily reduced by pruning:
+Let $n$ denote the number of elements in `candidates`, $t$ denote `target`, and $\min$ denote the smallest value in `candidates`.
+
+**Time.** The longest include chain picks the smallest candidate at most $t / \min$ times, giving an exponential worst-case bound heavily reduced by `remaining > 0` pruning:
 
 $$
 T(n, t) = O(t^{t/\min}) \text{ worst}, \text{ pruned heavily}
 $$
 
-**Space.** Recursion depth plus output storage:
+Each recursive branch either decreases `remaining` by at least $\min$ or advances `start` by `1`, so branches exceeding `target` terminate well before reaching the worst-case depth.
+
+**Space.** Recursion stack depth (at most $O(t / \min) \subseteq O(t)$) plus output storage:
 
 $$
 S = O(t) + O(\text{output})
 $$
+
+The shared `current` list and call stack grow only as deep as the longest combination summing to `target`.
 
 ## Variants and Follow-Ups
 

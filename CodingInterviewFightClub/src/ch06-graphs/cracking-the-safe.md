@@ -22,11 +22,13 @@ Input:  n = 2, k = 2   -> Output: "00110"  ("00","01","11","10")
 
 ## Intuition: de Bruijn Sequences as Eulerian Circuits
 
-A direct baseline that concatenates all $k^n$ passwords without overlap produces a string of length $n \cdot k^n$, far above the theoretical minimum $k^n + n - 1$. Conversely, backtracking over arbitrary digit extensions to search for an optimal overlapping string explores up to $k^{k^n}$ candidate sequences in the worst case because greedy choices can trap a walk at a suffix whose $k$ outgoing passwords are all visited while other passwords remain uncovered.
+Consider the example with password length `n = 2` and digit count `k = 2` (digits `0` and `1`). There are $2^2 = 4$ possible two-digit passwords: `"00"`, `"01"`, `"10"`, and `"11"`. Writing all four back-to-back (`"00011011"`) uses `8` characters, whereas overlapping each consecutive password by `n - 1 = 1` shared digit packs all four into the `5`-character string `"00110"` (`"00"`, `"01"`, `"11"`, and `"10"` slide across the string one digit at a time).
 
-A minimum-length string containing all $k^n$ passwords of length $n$ is a de Bruijn sequence of order $n$ over an alphabet of size $k$. This combinatorial object maps directly to an Eulerian circuit on the directed de Bruijn graph $B(k, n)$. Each vertex in $B(k, n)$ represents an $(n - 1)$-digit string, yielding $k^{n - 1}$ vertices in total. From any vertex $u = s_1 s_2 \dots s_{n - 1}$, there are $k$ outgoing directed edges, one for each digit $d \in \{0, \dots, k - 1\}$. Traversing the edge labeled $d$ forms the $n$-digit password $s_1 s_2 \dots s_{n - 1} d$ and transitions to the successor vertex $v = s_2 \dots s_{n - 1} d$.
+For general password length $n$ and alphabet size $k$ (using digits $\{0, 1, \dots, k - 1\}$), there are $k^n$ distinct passwords. A direct baseline that concatenates all $k^n$ passwords without overlap produces a string of length $n \cdot k^n$, far above the theoretical minimum $k^n + n - 1$ (where the first password contributes $n$ characters and each of the remaining $k^n - 1$ passwords adds one new trailing digit). Conversely, backtracking over arbitrary digit extensions to search for an optimal overlapping string explores up to $k^{k^n}$ candidate sequences in the worst case, because greedy choices can trap a walk at a suffix whose $k$ outgoing passwords are all visited while other passwords remain uncovered.
 
-Because every vertex has $\text{inDegree}(v) = \text{outDegree}(v) = k$ and any $(n - 1)$-digit vertex can reach any other in at most $n - 1$ digit shifts, $B(k, n)$ is balanced and strongly connected. By Euler's theorem for directed graphs, $B(k, n)$ admits an Eulerian circuit traversing all $k^n$ edges exactly once. Finding this circuit via Hierholzer's algorithm, as developed in [17.9](../ch17-advanced-graphs/reconstruct-itinerary.md), produces an optimal sequence in $O(k^n)$ edge visits without backtracking.
+A minimum-length string containing all $k^n$ passwords of length $n$ is a de Bruijn sequence of order $n$ over an alphabet of size $k$. This combinatorial object maps directly to an Eulerian circuit on the directed de Bruijn graph $B(k, n)$, whose vertices are $(n - 1)$-digit prefixes and whose directed edges are $n$-digit passwords. Each vertex in $B(k, n)$ represents an $(n - 1)$-digit string, yielding $k^{n - 1}$ vertices in total. From any current prefix vertex $u = s_1 s_2 \dots s_{n - 1}$, there are $k$ outgoing directed edges, one for each appended digit $d \in \{0, \dots, k - 1\}$. Traversing the edge labeled $d$ forms the $n$-digit password $s_1 s_2 \dots s_{n - 1} d$ and transitions to the shifted successor vertex $v = s_2 \dots s_{n - 1} d$ obtained by dropping the leading digit $s_1$. In the algorithm, this edge traversal corresponds directly to forming `nextPassword = currentPrefix + digit`, marking it in `visited`, and recursing on `nextPassword.drop(1)`.
+
+Every vertex $v$ can be entered by prepending any of the $k$ digits and exited by appending any of the $k$ digits, so $\text{inDegree}(v) = \text{outDegree}(v) = k$; moreover, any $(n - 1)$-digit vertex can reach any other in at most $n - 1$ digit shifts, making $B(k, n)$ balanced and strongly connected. By Euler's theorem for directed graphs, $B(k, n)$ admits an Eulerian circuit traversing all $k^n$ edges exactly once. Finding this circuit via Hierholzer's algorithm, as developed in [17.9](../ch17-advanced-graphs/reconstruct-itinerary.md), splices every closed side loop into one continuous tour in $O(k^n)$ edge visits without backtracking.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -268,19 +270,21 @@ Both `"00110"` and `"01100"` are optimal de Bruijn sequences of length $k^n + n 
 
 ## Complexity
 
-**Time.** The graph contains exactly $k^n$ edges, and each edge is traversed once during the depth-first search. Treating string key operations as bounded by the password length, the number of edge visits determines the asymptotic runtime:
+**Time.** For password length $n$ and digit count $k$, the de Bruijn graph $B(k, n)$ contains exactly $k^n$ directed edges, and each edge is traversed once during the depth-first search. Treating string key operations as bounded by the password length, the number of edge visits determines the asymptotic runtime:
 
 $$
 T(n, k) = O(k^n)
 $$
 
-(When accounting explicitly for constructing and hashing $n$-character strings per edge, the total work is $O(n \cdot k^n)$.)
+In the algorithm, the loop over digits `0` through `k - 1` inserts each of the $k^n$ passwords into `visited` once and appends its trailing digit to `result` once upon recursion unwind. (When accounting explicitly for constructing and hashing $n$-character strings per edge, the total work is $O(n \cdot k^n)$.)
 
 **Space.** The `visited` set stores all $k^n$ distinct passwords, and the recursion stack reaches depth $O(k^n)$ in the worst case:
 
 $$
 S(n, k) = O(k^n)
 $$
+
+In memory, `visited` holds all $k^n$ password strings, `result` accumulates $k^n$ digits, and the DFS call stack can hold up to $k^n$ active frames before unwinding.
 
 ## Variants and Follow-Ups
 

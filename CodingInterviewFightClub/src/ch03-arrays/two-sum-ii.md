@@ -29,15 +29,17 @@ Output: [1, 2]
 
 ## Intuition: Monotonicity of the Pair Sum
 
-Testing every pair `(i, j)` with $i < j$ costs $O(n^2)$ time. A hash table reduces runtime to $O(n)$ expected time, but it consumes $O(n)$ auxiliary memory and discards the sorted precondition. Binary searching for `target - numbers[i]` at each index `i` achieves $O(1)$ space at the cost of $O(n \log n)$ time.
+Consider `numbers = [2, 7, 11, 15]` with `target = 9`, starting with one pointer at the smallest element (`start = 0`, value `2`) and one at the largest (`end = 3`, value `15`). Their sum is `2 + 15 = 17`, which exceeds `9`. Because the array is sorted in non-decreasing order, `2` is the smallest partner available for `15`; pairing `15` with `7` or `11` can produce only larger sums. Thus `15` cannot belong to the solution and is ruled out in a single step by decrementing `end` to `2`. Next, `2 + 11 = 13 > 9` rules out `11` by moving `end` to `1`, and `2 + 7 = 9` locates the answer `[1, 2]` (1-based) in three probes.
 
-The sorted precondition admits an $O(n)$ time, $O(1)$ space solution through monotonicity of the pair sum. Initialize two pointers at the extremes of the array, `start = 0` and `end = n - 1`, and evaluate `sum = numbers[start] + numbers[end]`. Conceptually, the pair sums `numbers[i] + numbers[j]` form an $n \times n$ matrix that is non-decreasing along every row and down every column, and `(start, end)` probes the top-right corner of the active search rectangle:
+For an array of length $n$, testing every pair `(i, j)` with $i < j$ costs $O(n^2)$ time. A hash table reduces runtime to $O(n)$ expected time, but it consumes $O(n)$ auxiliary memory and discards the sorted precondition. Binary searching for `target - numbers[i]` at each index `i` achieves $O(1)$ space at the cost of $O(n \log n)$ time.
 
-- If `sum < target`, the current sum is too small. Because `numbers[end]` is the largest remaining candidate, every pair `(start, k)` with `start < k <= end` satisfies `numbers[start] + numbers[k] <= sum < target`. The entire row corresponding to `start` is provably infeasible and can be discarded by incrementing `start`.
-- If `sum > target`, the current sum is too large. Because `numbers[start]` is the smallest remaining candidate, every pair `(k, end)` with `start <= k < end` satisfies `numbers[k] + numbers[end] >= sum > target`. The entire column corresponding to `end` is provably infeasible and can be discarded by decrementing `end`.
-- If `sum == target`, the unique solution has been located.
+The sorted precondition admits an $O(n)$ time, $O(1)$ space solution through monotonicity of the pair sum. Initialize two 0-based pointers at the extremes of the array, `start = 0` and `end = n - 1`, and evaluate `sum = numbers[start] + numbers[end]`. Conceptually, the pair sums `numbers[i] + numbers[j]` form an $n \times n$ matrix that is non-decreasing along every row and down every column, and `(start, end)` probes the top-right corner of the active search rectangle. For any remaining index `k` strictly inside the active range:
 
-Because each iteration eliminates one full row or column of the candidate matrix while preserving the invariant that the unique solution `(i*, j*)` satisfies `start <= i* < j* <= end`, the distance `end - start` shrinks by `1` per step and the algorithm terminates in at most $n - 1$ iterations. This invariant represents Dance 1 from [3.0](pattern-primer.md) in its canonical form.
+- If `sum < target`, the current sum is too small. Because `numbers[end]` is the largest remaining candidate, every pair `(start, k)` with `start < k <= end` satisfies `numbers[start] + numbers[k] <= sum < target`. This inequality eliminates the entire row corresponding to `start`, so the algorithm increments `start` by `1`.
+- If `sum > target`, the current sum is too large. Because `numbers[start]` is the smallest remaining candidate, every pair `(k, end)` with `start <= k < end` satisfies `numbers[k] + numbers[end] >= sum > target`. This inequality eliminates the entire column corresponding to `end`, so the algorithm decrements `end` by `1`.
+- If `sum == target`, the unique solution has been located, and the algorithm returns `[start + 1, end + 1]`.
+
+Let `(i*, j*)` denote the 0-based indices of the unique valid pair. Because each iteration discards only provably infeasible candidates, the invariant `start <= i* < j* <= end` holds before every probe; meanwhile, the distance `end - start` shrinks by `1` per step, so the loop terminates in at most $n - 1$ iterations. This invariant represents Dance 1 from [3.0](pattern-primer.md) in its canonical form.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -67,7 +69,7 @@ In three comparisons, the algorithm discards both infeasible columns and returns
 
 ## Approach 1: Hash Map (Unsorted Generalization)
 
-Iterating through the array while storing previously seen values and querying `target - x` in a hash map solves the problem in $O(n)$ time and $O(n)$ space. Although valid for arbitrary inputs, this method ignores the sorted order and fails to achieve the $O(1)$ auxiliary space bound enabled by monotonicity.
+Iterating through the array while storing previously seen values and querying `target - x` for each element `x` in a hash map solves the problem in $O(n)$ time and $O(n)$ space. Although valid for arbitrary inputs, this method ignores the sorted order and fails to achieve the $O(1)$ auxiliary space bound enabled by monotonicity.
 
 ## Approach 2: Converging Two Pointers (Reference Implementation, Optimal)
 
@@ -102,12 +104,14 @@ public class TwoSumII {
      */
     public int[] twoSum(int[] numbers, int target) {
         int start = 0, end = numbers.length - 1;
+
         while (start < end) {
             int sum = numbers[start] + numbers[end];
             if (sum == target) return new int[]{start + 1, end + 1};
             if (sum < target) start++;
             else end--;
         }
+
         return new int[0];
     }
 }
@@ -125,12 +129,14 @@ public:
      */
     std::vector<int> twoSum(const std::vector<int>& numbers, int target) {
         int start = 0, end = (int)numbers.size() - 1;
+
         while (start < end) {
             int sum = numbers[start] + numbers[end];
             if (sum == target) return {start + 1, end + 1};
             if (sum < target) start++;
             else end--;
         }
+
         return {};
     }
 };
@@ -144,6 +150,7 @@ def two_sum(numbers: list[int], target: int) -> list[int]:
     @return:        the 1-based indices [i, j] of the two numbers, or empty if none
     """
     start, end = 0, len(numbers) - 1
+
     while start < end:
         s = numbers[start] + numbers[end]
         if s == target:
@@ -152,6 +159,7 @@ def two_sum(numbers: list[int], target: int) -> list[int]:
             start += 1          # need a bigger sum -> advance left
         else:
             end -= 1            # need a smaller sum -> retreat right
+
     return []
 ```
 
@@ -162,6 +170,7 @@ impl Solution {
     /// @return        the 1-based indices [i, j] of the two numbers, or empty if none
     pub fn two_sum(numbers: Vec<i32>, target: i32) -> Vec<i32> {
         let (mut start, mut end) = (0usize, numbers.len() - 1);
+
         while start < end {
             let sum = numbers[start] + numbers[end];
             if sum == target {

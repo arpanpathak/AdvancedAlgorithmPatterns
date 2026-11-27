@@ -33,9 +33,11 @@ Output: false
 
 ## Intuition: One Cell Sweep with Three Constraint Sets
 
+Consider the top-left entries of Example 1. Cell `(0, 0)` holds `'5'`, which constrains row `0`, column `0`, and top-left $3 \times 3$ box `(0, 0)`. Cell `(0, 4)` holds `'7'`, which constrains row `0`, column `4`, and top-middle box `(0, 1)`. If cell `(0, 0)` were replaced with `'8'`, visiting `(0, 0)` would insert `'8'` into `cols[0]`, and upon later reaching `(3, 0)` (which also holds `'8'`), `cols[0].add('8')` would return `false` and reject the board immediately in a single sweep.
+
 Running independent validation loops for rows, columns, and $3 \times 3$ sub-boxes traverses the board three separate times and duplicates boundary-indexing logic across three passes. Checking pairs of cells within each constraint domain without auxiliary state would require $O(N^3)$ comparisons on a generalized $N \times N$ Sudoku board.
 
-Every filled cell $(i, j)$ on a $9 \times 9$ board belongs to exactly three constraint domains: row $i$, column $j$, and sub-box $(\lfloor i / 3 \rfloor, \lfloor j / 3 \rfloor)$ (equivalently, flattened box index $3 \lfloor i / 3 \rfloor + \lfloor j / 3 \rfloor$). A board is valid if and only if each non-empty digit `c` at $(i, j)$ is absent from all three corresponding sets at the moment $(i, j)$ is visited during a single row-major sweep.
+Formalizing the cell-to-constraint projection unifies all $27$ rules. For any filled cell at row index $i \in \{0, \dots, 8\}$ and column index $j \in \{0, \dots, 8\}$ holding digit `c`, integer division maps $(i, j)$ to its exact three constraint domains: row $i$, column $j$, and sub-box $(\lfloor i / 3 \rfloor, \lfloor j / 3 \rfloor)$ (or flattened box index $3 \lfloor i / 3 \rfloor + \lfloor j / 3 \rfloor \in \{0, \dots, 8\}$). In the algorithm, this projection means a single row-major sweep over the $81$ cells checks and inserts each non-empty digit `c` into `rows[i]`, `cols[j]`, and `subgrids[i / 3][j / 3]`, returning `false` on the first duplicate.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -117,6 +119,7 @@ public class ValidSudoku {
         Set<Character>[] rows = new HashSet[9];
         Set<Character>[] cols = new HashSet[9];
         Set<Character>[] boxes = new HashSet[9];
+
         for (int i = 0; i < 9; i++) {
             rows[i] = new HashSet<>();
             cols[i] = new HashSet<>();
@@ -134,6 +137,7 @@ public class ValidSudoku {
                 }
             }
         }
+
         return true;
     }
 }
@@ -166,6 +170,7 @@ public:
                 boxes[box].insert(c);
             }
         }
+
         return true;
     }
 };
@@ -193,6 +198,7 @@ def is_valid_sudoku(board: list[list[str]]) -> bool:
             rows[i].add(c)
             cols[j].add(c)
             boxes[box].add(c)
+
     return True
 ```
 
@@ -220,6 +226,7 @@ impl Solution {
                 }
             }
         }
+
         true
     }
 }

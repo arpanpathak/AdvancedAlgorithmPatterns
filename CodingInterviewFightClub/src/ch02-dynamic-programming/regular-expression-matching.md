@@ -27,14 +27,16 @@ Input:  s = "aab", p = "c*a*b" -> Output: true
 
 ## Intuition: Two-Choice Branching on the Kleene Star
 
-A greedy single-pass matcher that consumes as many matching characters as possible for each quantified token `X*` fails because it cannot foresee later literal requirements in the pattern. On `s = "aaa"` and `p = "a*a"`, greedily consuming all three `'a'` characters with `a*` leaves no character for the trailing literal `'a'`, falsely returning `false` even though matching two `'a'` characters with `a*` and one with `'a'` succeeds. Conversely, exhaustive recursive backtracking explores every zero-versus-consume split, causing exponential blowup on repeated quantifiers: for $s = \text{"a"}^m$ and $p = \text{"a*"}^k\text{"b"}$, the number of ways to distribute $m$ characters across $k$ quantifiers grows as $\binom{m + k}{k}$, reaching $\Omega(2^{\min(m, n)})$ recursive calls.
+Consider matching `s = "aab"` against `p = "c*a*b"` from the fourth example. Scanning from the start, the leading pattern token is the quantified pair `c*`. Because `s[0] = 'a'` does not match `'c'`, `c*` must match zero characters, advancing the pattern index past both `'c'` and `'*'` to `a*b` while leaving the string index at `0`. Next, `a*` faces `'a'`, creating a two-way branch: either skip `a*` (matching zero `'a'` characters) or consume one `'a'` from `s` while keeping the pattern index parked on `a*` so it can consume further `'a'` characters. Consuming both `'a'` characters leaves `"b"` against `"b"`, which matches literally and reaches the end of both strings.
 
-Memoization collapses this exponential tree into a polynomial directed acyclic graph because the match predicate satisfies optimal substructure over suffix pairs `(i, j)`. Let `dfs(i, j)` denote whether the suffix `s[i..]` matches the pattern suffix `p[j..]`. At state `(i, j)`, define the boolean predicate `match = (i < s.length) && (s[i] == p[j] || p[j] == '.')`, which indicates whether the current characters align. The recurrence branches according to whether the pattern character immediately following `p[j]` is `*`:
+A greedy single-pass matcher that consumes as many matching characters as possible for each quantified token `X*` (where `X` is a literal character or `.`) fails because it cannot foresee later literal requirements in the pattern. On `s = "aaa"` and `p = "a*a"`, greedily consuming all three `'a'` characters with `a*` leaves no character for the trailing literal `'a'`, falsely returning `false` even though matching two `'a'` characters with `a*` and one with `'a'` succeeds. Conversely, exhaustive recursive backtracking explores every zero-versus-consume split, causing exponential blowup on repeated quantifiers: letting $m = |s|$ and $n = |p|$, for $s = \text{"a"}^m$ and $p = \text{"a*"}^k\text{"b"}$ (with $k$ repeated `a*` blocks), the number of ways to distribute $m$ characters across $k$ quantifiers grows as $\binom{m + k}{k}$, reaching $\Omega(2^{\min(m, n)})$ recursive calls.
+
+Memoization collapses this exponential tree into a polynomial directed acyclic graph because the match predicate satisfies optimal substructure over suffix pairs `(i, j)`, where `i` ($0 \le i \le |s|$) is the current index in `s` and `j` ($0 \le j \le |p|$) is the current index in `p`. Let `dfs(i, j)` denote whether the suffix `s[i..]` matches the pattern suffix `p[j..]`. At state `(i, j)`, define the boolean predicate `match = (i < s.length) && (s[i] == p[j] || p[j] == '.')`, which indicates whether the current characters align. The recurrence branches according to whether the pattern character immediately following `p[j]` is `*`:
 
 - If `j + 1 < p.length` and `p[j + 1] == '*'`, the quantified token `X*` offers two transitions: match zero occurrences by skipping both pattern characters via `dfs(i, j + 2)`, or (provided `match` holds) consume one character of `s` while remaining on the same quantified token via `dfs(i + 1, j)`.
 - Otherwise, `p[j]` must match `s[i]` directly, advancing both indices via `dfs(i + 1, j + 1)` when `match` is true, and returning `false` otherwise.
 
-Because the recursive call `dfs(i + 1, j)` retains the pattern index `j`, repeated invocations model matching one, two, or arbitrarily many copies of `X` without an explicit inner loop. The table below traces the reachable `(i, j)` states and memoized decisions on `s = "aab"`, `p = "c*a*b"`:
+In pointer terms, the zero-occurrence branch jumps `j` forward by `2` while holding `i` fixed, the literal branch advances both `i` and `j` by `1`, and the consume branch `dfs(i + 1, j)` advances `i` while keeping `j` stationary so repeated invocations model matching one, two, or arbitrarily many copies of `X` without an explicit inner loop. The table below traces the reachable `(i, j)` states and memoized decisions on `s = "aab"`, `p = "c*a*b"`:
 
 | State `(i, j)` | Remaining `s[i..]` | Active Token `p[j..]` | `match` | Branches Evaluated | Memoized Value |
 | :---: | :---: | :---: | :---: | :--- | :---: |
@@ -217,6 +219,7 @@ def is_match(s: str, p: str) -> bool:
             return dfs(i, j + 2) or (match and dfs(i + 1, j))
         if match:
             return dfs(i + 1, j + 1)
+
         return False
 
     return dfs(0, 0)
@@ -288,11 +291,15 @@ $$
 T(m, n) = O(m \cdot n)
 $$
 
+Each suffix pair `(i, j)` is resolved once via at most two constant-time transitions and then retrieved from the cache on every subsequent visit.
+
 **Space.** The memoization table and recursion stack require at most $O(m \cdot n)$ space (or $O(n)$ auxiliary space with a bottom-up rolling-row formulation):
 
 $$
 S(m, n) = O(m \cdot n)
 $$
+
+The memoization table stores at most $(m + 1)(n + 1)$ boolean outcomes, dominating the $O(m + n)$ recursion stack depth.
 
 ## Variants and Follow-Ups
 

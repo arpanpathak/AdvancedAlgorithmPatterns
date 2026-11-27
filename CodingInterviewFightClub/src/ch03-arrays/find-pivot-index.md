@@ -22,13 +22,15 @@ Input:  nums = [1,2,3]         -> Output: -1
 
 ## Intuition: Deriving the Right Sum from Total and Running Prefix
 
-A naive baseline tests every candidate index $i \in \{0, \dots, n - 1\}$ by summing `nums[0..i-1]` and `nums[i+1..n-1]` from scratch, requiring $O(n^2)$ time. Precomputing an explicit prefix-sum array and suffix-sum array lowers the time complexity to $O(n)$ at the cost of $O(n)$ auxiliary memory.
+Consider the example `nums = [1, 7, 3, 6, 5, 6]`, whose elements sum to `28`. Standing at index `3` (where `nums[3] = 6`), the elements strictly to the left add up to `1 + 7 + 3 = 11`. Rather than scanning rightward to sum `5 + 6`, subtracting the left sum `11` and the pivot candidate `6` from the known total `28` immediately gives the right sum `28 - 11 - 6 = 11`. Because both sides balance at `11`, index `3` is a pivot.
 
-Both auxiliary arrays are redundant because the total sum of the array is an algebraic invariant across all candidate indices. Let $T = \sum_{k=0}^{n-1} \text{nums}[k]$ denote the total sum, and let $L_i = \sum_{k=0}^{i-1} \text{nums}[k]$ denote the running prefix sum strictly to the left of index $i$ (with $L_0 = 0$). Because the array partitions cleanly into three disjoint parts around index $i$ (the strict left prefix, the element `nums[i]`, and the strict right suffix $R_i$), these three quantities satisfy the exact conservation identity:
+For an array of length $n$, a brute-force baseline tests every candidate index $i \in \{0, \dots, n - 1\}$ by summing `nums[0..i-1]` and `nums[i+1..n-1]` from scratch, requiring $O(n^2)$ time. Precomputing an explicit prefix-sum array and suffix-sum array lowers the time complexity to $O(n)$ at the cost of $O(n)$ auxiliary memory.
+
+Both auxiliary arrays are redundant because the total sum of the array is an algebraic invariant across all candidate indices. Using summation index $k$, let $T = \sum_{k=0}^{n-1} \text{nums}[k]$ denote the total sum, let $L_i = \sum_{k=0}^{i-1} \text{nums}[k]$ denote the strict left prefix sum before index $i$ (with $L_0 = 0$), and let $R_i = \sum_{k=i+1}^{n-1} \text{nums}[k]$ denote the strict right suffix sum after index $i$ (with $R_{n-1} = 0$). Because the array partitions into three disjoint parts around index $i$ (the strict left prefix, the element `nums[i]`, and the strict right suffix), these three quantities satisfy the exact conservation identity:
 
 $$L_i + \text{nums}[i] + R_i = T \quad \Longrightarrow \quad R_i = T - L_i - \text{nums}[i]$$
 
-An index $i$ is a pivot index if and only if $L_i = R_i$, which is equivalent to checking `prefix == total - prefix - nums[i]` in $O(1)$ time and $O(1)$ auxiliary space. Scanning $i$ in ascending order from `0` to $n - 1$ and returning immediately on the first match guarantees that the leftmost valid pivot index is returned.
+Physically, this identity lets the algorithm replace an entire suffix array with a single subtraction: it maintains one scalar accumulator `prefix` equal to $L_i$, checks the equilibrium condition $L_i = R_i$ via `prefix == total - prefix - nums[i]` in $O(1)$ time, and then adds `nums[i]` into `prefix` to obtain $L_{i+1}$ for the next index. Scanning $i$ in ascending order from `0` to $n - 1$ and returning immediately on the first match guarantees that the leftmost valid pivot index is returned (or `-1` if no index satisfies equality) in $O(n)$ time and $O(1)$ auxiliary space.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span> The strict right suffix sum at any index $i$ is determined algebraically by $R_i = T - L_i - \text{nums}[i]$. Maintaining a single running prefix accumulator $L_i$ against the precomputed total $T$ eliminates both prefix and suffix arrays, achieving $O(n)$ time and $O(1)$ space.
@@ -88,13 +90,16 @@ public class FindPivotIndex {
      */
     public int pivotIndex(int[] nums) {
         int total = 0;
+
         for (int v : nums) total += v;
 
         int prefix = 0;
+
         for (int i = 0; i < nums.length; i++) {
             if (prefix == total - prefix - nums[i]) return i;
             prefix += nums[i];
         }
+
         return -1;
     }
 }
@@ -114,10 +119,12 @@ public:
         int total = std::accumulate(nums.begin(), nums.end(), 0);
 
         int prefix = 0;
+
         for (int i = 0; i < (int)nums.size(); i++) {
             if (prefix == total - prefix - nums[i]) return i;
             prefix += nums[i];
         }
+
         return -1;
     }
 };
@@ -136,6 +143,7 @@ def pivot_index(nums: list[int]) -> int:
         if prefix == total - prefix - num:
             return i
         prefix += num
+
     return -1
 ```
 

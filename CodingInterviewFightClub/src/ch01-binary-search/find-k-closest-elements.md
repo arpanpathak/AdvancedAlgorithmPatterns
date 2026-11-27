@@ -35,6 +35,14 @@ Explanation: |1−9| = 8 vs |10−9| = 1 → the single 10 is closest.
 
 Plot the sorted array `[1, 2, 3, 4, 5]` on a number line and mark the target `x = 3`. The `k = 4` elements closest to `3` can never have a gap in the middle. If a subset picks `1` and `4` while skipping `2`, the skipped value `2` sits strictly closer to `3` than `1` does, so swapping `1` out for `2` always produces a closer group. Because the array is sorted, the answer is always a **contiguous window of `k` elements** starting at some index `left` between `0` and `n - k`.
 
+**Contiguity Proof.** Take any three elements from the sorted array with values $a \le b \le c$ and any target $x$. Since $b$ lies between $a$ and $c$ on the number line, $b$ cannot be farther from $x$ than both endpoints simultaneously:
+
+$$
+|b - x| \le \max(|a - x|, |c - x|)
+$$
+
+If a candidate $k$-element subset included both outer values $a$ and $c$ while omitting the interior value $b$, replacing the farther endpoint with $b$ would either strictly decrease the distance to $x$ or break a tie in favor of the smaller value (if $c$ was replaced by $b < c$). Therefore, an optimal $k$-element subset can never contain a gap and must be a contiguous subarray $\text{arr}[s \dots s + k - 1]$ for some starting index $s \in [0, n - k]$.
+
 Now compare two neighboring windows of size `k`:
 - Window A starts at `mid`: `arr[mid .. mid + k - 1]`
 - Window B shifts one step right: `arr[mid + 1 .. mid + k]`
@@ -96,6 +104,7 @@ public class FindKClosestElements {
      */
     public List<Integer> findClosestElements(int[] arr, int k, int x) {
         int left = 0, right = arr.length - k;
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             if (x - arr[mid] > arr[mid + k] - x) {
@@ -105,6 +114,7 @@ public class FindKClosestElements {
             }
         }
         List<Integer> result = new ArrayList<>();
+
         for (int i = left; i < left + k; i++) result.add(arr[i]);
         return result;
     }
@@ -124,6 +134,7 @@ public:
      */
     std::vector<int> findClosestElements(const std::vector<int>& arr, int k, int x) {
         int left = 0, right = (int)arr.size() - k;
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             if (x - arr[mid] > arr[mid + k] - x) {
@@ -132,6 +143,7 @@ public:
                 right = mid;
             }
         }
+
         return std::vector<int>(arr.begin() + left, arr.begin() + left + k);
     }
 };
@@ -146,6 +158,7 @@ def find_closest_elements(arr: list[int], k: int, x: int) -> list[int]:
     @return:    the k closest elements, in sorted order
     """
     left, right = 0, len(arr) - k
+
     while left < right:
         mid = left + (right - left) // 2
         # arr[mid + k] closer to x than arr[mid]? Then shift the window right.
@@ -153,6 +166,7 @@ def find_closest_elements(arr: list[int], k: int, x: int) -> list[int]:
             left = mid + 1
         else:
             right = mid
+
     return arr[left:left + k]
 ```
 
@@ -165,6 +179,7 @@ impl Solution {
     pub fn find_closest_elements(arr: Vec<i32>, k: i32, x: i32) -> Vec<i32> {
         let k = k as usize;
         let (mut left, mut right) = (0usize, arr.len() - k);
+
         while left < right {
             let mid = left + (right - left) / 2;
             if x - arr[mid] > arr[mid + k] - x {
@@ -219,6 +234,7 @@ public class FindKClosestElementsHeap {
             int da = Math.abs(a - x), db = Math.abs(b - x);
             return da == db ? b - a : db - da;   // max-heap on (distance, value)
         });
+
         for (int element : arr) {
             pq.offer(element);
             if (pq.size() > k) pq.poll();
@@ -249,11 +265,13 @@ public:
             return da == db ? a < b : da < db;   // max-heap: "less" means "worse" on top
         };
         std::priority_queue<int, std::vector<int>, decltype(worse)> pq(worse);
+
         for (int element : arr) {
             pq.push(element);
             if ((int)pq.size() > k) pq.pop();
         }
         std::vector<int> result;
+
         while (!pq.empty()) { result.push_back(pq.top()); pq.pop(); }
         std::sort(result.begin(), result.end());
         return result;
@@ -271,10 +289,12 @@ def find_closest_elements_heap(arr: list[int], k: int, x: int) -> list[int]:
     """
     import heapq
     heap: list[tuple[int, int]] = []            # max-heap keyed by (-distance, -value)
+
     for element in arr:
         heapq.heappush(heap, (-abs(element - x), -element))
         if len(heap) > k:
             heapq.heappop(heap)                 # evict the worst
+
     return sorted(-neg_value for _, neg_value in heap)
 ```
 
@@ -288,6 +308,7 @@ impl Solution {
     /// @return    the k closest elements, in sorted order
     pub fn find_closest_elements_heap(arr: Vec<i32>, k: i32, x: i32) -> Vec<i32> {
         let mut heap = BinaryHeap::new();
+
         for element in arr {
             heap.push(((element - x).abs(), element));
             if heap.len() > k as usize {

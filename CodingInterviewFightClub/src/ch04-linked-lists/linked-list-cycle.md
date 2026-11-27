@@ -26,12 +26,12 @@ Output: false
 
 ## Intuition: Relative Speed Guarantees Collision
 
-A hash-set baseline records every visited node reference and detects a cycle upon the first duplicate address, running in $O(n)$ time but allocating $O(n)$ auxiliary memory. When the memory budget is strictly $O(1)$ and node values or pointers may not be mutated with sentinel markers, the algorithm must detect repetition purely from pointer motion.
+Consider the cyclic list `3 -> 2 -> 0 -> -4 -> (back to 2)`, which has a 1-edge stem leading into a 3-node loop (`2 -> 0 -> -4 -> 2`). Picture two runners starting at `3`: `slow` advances $1$ edge per tick, while `fast` advances $2$ edges per tick. After tick 1, `slow` enters the loop at `2` while `fast` is already inside the loop at `0`, leaving a forward gap of $2$ edges from `fast` to `slow` (`0 -> -4 -> 2`). On tick 2, `fast` moves $2$ steps (`0 -> -4 -> 2`) while `slow` moves $1$ step (`2 -> 0`), shrinking that gap from $2$ to $1$. On tick 3, the gap shrinks from $1$ to $0$ and both runners collide at `-4`.
 
-Floyd's tortoise-and-hare algorithm achieves $O(1)$ space by advancing two pointers from `head` at distinct speeds: `slow` advances by $1$ edge per iteration, and `fast` advances by $2$ edges per iteration.
+A hash-set baseline records every visited node reference and detects a cycle upon the first duplicate address, running in $O(n)$ time (where $n$ is the number of nodes) but allocating $O(n)$ auxiliary memory. When the memory budget is strictly $O(1)$ and node values or pointers may not be mutated with sentinel markers, Floyd's tortoise-and-hare algorithm detects repetition purely from this 1-step vs. 2-step pointer motion:
 
-- **Acyclic list:** Because `fast` moves strictly faster than `slow` and never revisits a node, `fast` reaches `null` (or a node with `fast.next == null`) in at most $\lceil n / 2 \rceil$ steps, confirming no cycle exists.
-- **Cyclic list:** Once `slow` enters a cycle of length $L$, `fast` is already inside the same cycle at some forward distance $d \in [0, L - 1]$ behind `slow`. On every subsequent iteration, `fast` advances $2$ steps while `slow` advances $1$ step, so the forward gap $d$ along the cycle decreases by exactly $2 - 1 = 1 \pmod{L}$. Because the gap shrinks by $1$ without skipping over `slow`, `fast` is guaranteed to land on the exact same node as `slow` within at most $L$ iterations.
+- **Acyclic list:** Because `fast` moves strictly faster than `slow` and never revisits a node, `fast` reaches `null` (or a node with `fast.next == null`) in at most $\lceil n / 2 \rceil$ iterations, confirming no cycle exists.
+- **Cyclic list:** Let $L$ be the number of nodes in the cycle. Once `slow` enters the cycle, `fast` is already inside the same cycle at some forward distance $d \in [0, L - 1]$ behind `slow` (measured in edges along the cycle from `fast` to `slow`). On each subsequent iteration, `fast` advances $2$ edges while `slow` advances $1$ edge, so the forward distance updates by $d' = (d - (2 - 1)) \bmod L = (d - 1) \bmod L$. Physically, `fast` closes the gap by exactly $1$ node per iteration without ever leaping past `slow`, so both pointers are guaranteed to land on the exact same node within at most $L$ iterations.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -93,11 +93,13 @@ public class LinkedListCycle {
      */
     public boolean hasCycle(ListNode head) {
         ListNode slow = head, fast = head;
+
         while (fast != null && fast.next != null) {
             slow = slow.next;
             fast = fast.next.next;
             if (slow == fast) return true;
         }
+
         return false;
     }
 }
@@ -119,11 +121,13 @@ public:
     bool hasCycle(ListNode* head) {
         ListNode* slow = head;
         ListNode* fast = head;
+
         while (fast && fast->next) {
             slow = slow->next;
             fast = fast->next->next;
             if (slow == fast) return true;
         }
+
         return false;
     }
 };
@@ -136,11 +140,13 @@ def has_cycle(head: ListNode | None) -> bool:
     @return:     True iff the list contains a cycle
     """
     slow = fast = head
+
     while fast and fast.next:
         slow = slow.next          # tortoise: 1 step
         fast = fast.next.next     # hare: 2 steps
         if slow is fast:
             return True           # pointers met inside the cycle
+
     return False
 ```
 

@@ -22,9 +22,11 @@ Input:  n = 128 (10000000)      -> Output: 1
 
 ## Intuition: Clearing the Lowest Set Bit
 
+Consider `n = 11` (`1011_2`), which has three set bits separated by a zero at bit 2. Subtracting 1 from `1011_2` gives `1010_2`, and taking their bitwise AND yields `1010_2` (bit 0 disappears). Repeating on `1010_2` gives `1010_2 & 1001_2 = 1000_2` (bit 1 disappears). One final step gives `1000_2 & 0111_2 = 0000_2` (bit 3 disappears). In three iterations, every set bit is extinguished in turn while the zero at bit 2 is skipped altogether.
+
 ### Why the Baseline Fails
 
-A fixed 32-bit scan tests `(n ushr i) and 1` for every index $i \in [0, 31]$. Although 32 iterations represent constant work on a 32-bit word, this baseline inspects every zero position identically to every set bit. For sparse bitmasks (such as $n = 2^{30}$, which contains one set bit and thirty-one zero bits), 31 of the 32 iterations perform redundant work without advancing the count.
+A fixed 32-bit scan tests `(n ushr i) and 1` for every bit index $i \in [0, 31]$. Although 32 iterations represent constant work on a 32-bit word, this baseline inspects every zero position identically to every set bit. For sparse bitmasks (such as $n = 2^{30}$, which contains one set bit and thirty-one zero bits), 31 of the 32 iterations perform redundant work without advancing the count.
 
 ### The Structural Invariant
 
@@ -32,7 +34,7 @@ The central identity for counting set bits is:
 
 > `n & (n - 1)` clears the **lowest set bit** of `n`, leaving all higher bits intact.
 
-Subtracting 1 from a nonzero binary integer borrows across all trailing zeros until it reaches the rightmost 1-bit at position $k$. That borrow flips bit $k$ from 1 to 0 and flips every trailing zero at positions $0 \dots k - 1$ from 0 to 1, while all bits at positions above $k$ remain untouched. Taking the bitwise AND of `n` and `n - 1` preserves every bit above position $k$ and zeros out position $k$ together with all lower positions.
+For any nonzero binary integer $n$, let $k$ be the 0-based index of its rightmost `1`-bit (so bit $k$ is 1 and bits $0 \dots k - 1$ are all 0). Subtracting 1 borrows across all trailing zeros until it reaches bit $k$: that borrow flips bit $k$ from 1 to 0 and flips every trailing zero at positions $0 \dots k - 1$ from 0 to 1, while all bits above position $k$ remain untouched. Taking the bitwise AND of `n` and `n - 1` preserves every bit above position $k$ and zeros out position $k$ together with all lower positions. Physically, each execution of `n = n & (n - 1)` jumps the loop directly to the next higher set bit and increments `count` by 1 until `n` reaches 0.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -92,10 +94,12 @@ public class NumberOfOneBits {
      */
     public int hammingWeight(int n) {
         int count = 0;
+
         while (n != 0) {
             n &= (n - 1);                      // clear the lowest set bit
             count++;
         }
+
         return count;
     }
 }
@@ -110,10 +114,12 @@ public:
      */
     int hammingWeight(uint32_t n) {
         int count = 0;
+
         while (n) {
             n &= (n - 1);                      // clear the lowest set bit
             count++;
         }
+
         return count;
     }
 };
@@ -126,9 +132,11 @@ def hamming_weight(n: int) -> int:
     @return:  the number of set bits in n
     """
     count = 0
+
     while n:
         n &= n - 1                  # clear the lowest set bit
         count += 1
+
     return count
 ```
 
@@ -138,10 +146,12 @@ impl Solution {
     /// @return  the number of set bits in n
     pub fn hamming_weight(mut n: u32) -> i32 {
         let mut count = 0;
+
         while n != 0 {
             n &= n - 1;             // clear the lowest set bit
             count += 1;
         }
+
         count
     }
 }
@@ -182,11 +192,13 @@ The loop executes 3 iterations for 3 set bits and skips all zero bits, achieving
 
 ## Complexity
 
-**Time.** One iteration per set bit (at most 32 for a 32-bit word):
+**Time.** Let $\text{popcount}(n)$ denote the number of set bits in the 32-bit integer $n$ (at most 32). The loop executes once per set bit:
 
 $$
 T(n) = O(\text{popcount}(n)) \subseteq O(1)
 $$
+
+This bound means sparse masks terminate after only a few iterations instead of scanning all 32 bit positions.
 
 **Space.** Two scalar variables:
 

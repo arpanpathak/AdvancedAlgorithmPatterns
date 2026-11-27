@@ -1,6 +1,8 @@
 # 14.0 Pattern Primer: Sorting as Preprocessing
 
-Sorting is rarely the final objective; rather, it acts as a preprocessing step that exposes latent structure in the input. Once an array is ordered, three properties become immediately accessible:
+Sorting acts as a preprocessing step that exposes latent structure in an input of $n$ elements. Consider a researcher's unsorted citation counts `[3, 0, 6, 1, 5]`: finding the largest $h$ such that at least $h$ papers have at least $h$ citations requires recounting across the whole array for each candidate $h$, whereas sorting descending to `[6, 5, 3, 1, 0]` turns the task into a single scan that stops at the first index where the count drops below its rank (`1 < 4` -> `h = 3`). Similarly, finding the 2nd largest element of `[3, 2, 1, 5, 6, 4]` does not require sorting all $6$ numbers; partitioning once around a pivot fixes that pivot's exact rank and discards the side that cannot hold index `4`.
+
+Once an array of length $n$ is ordered, three properties become immediately accessible:
 
 1. **Adjacency:** The next element in sorted order resides at `arr[i + 1]`, enabling linear scans over intervals (as in [11.3](../ch11-greedy/meeting-rooms.md)) and citation thresholds (as in [14.5](h-index.md)).
 2. **Extremes:** Minimum, maximum, and order-statistic elements occupy known boundary indices, simplifying $k$-th largest and top-$k$ queries.
@@ -17,7 +19,7 @@ Sorting converts global relational queries into local scans. When a post-sort pa
 
 </div>
 
-After sorting, the subsequent pass typically executes in $O(n)$ time, so the sort itself dominates the asymptotic cost. General comparison-based sorting requires $\Omega(n \log n)$ comparisons in the worst case, establishing a lower bound for any algorithm that relies exclusively on pairwise ordering comparisons.
+After sorting $n$ elements, the subsequent pass typically executes in $O(n)$ time, so the sort itself dominates the asymptotic cost. General comparison-based sorting requires $\Omega(n \log n)$ comparisons in the worst case, establishing a lower bound for any algorithm that relies exclusively on pairwise ordering comparisons. Physically, this bound means that any algorithm restricted to pairwise `<` or `>` tests must distinguish among $n!$ possible input permutations, forcing a decision tree of height at least $\log_2(n!) = \Omega(n \log n)$.
 
 ## Pattern Selection Guide
 
@@ -45,7 +47,9 @@ In many problems, the required ordering differs from natural numeric or lexicogr
 
 ## Complexity Summary
 
-- **Comparison sorts:** $\Theta(n \log n)$ time, matching the information-theoretic lower bound for comparison-based models.
-- **Randomized quickselect:** $O(n)$ expected time and $O(n^2)$ worst-case time; random pivot selection prevents deterministic adversarial inputs from triggering quadratic partitions.
-- **Post-sort linear scans:** $O(n)$ time, asymptotically dominated by an $O(n \log n)$ sort.
-- **Counting and bucket sorts:** $O(n + \text{range})$ time. When keys lie within a bounded integer domain (such as the bounded citation variant of H-Index), non-comparison sorting bypasses the $\Omega(n \log n)$ comparison lower bound.
+Let $n$ denote the number of input elements, $k$ the requested rank or top-$k$ count, and $\text{range}$ the span of integer key values:
+
+- **Comparison sorts:** $\Theta(n \log n)$ time, matching the information-theoretic lower bound for comparison-based models; each level of balanced merging or partitioning performs $O(n)$ work across $O(\log n)$ levels.
+- **Randomized quickselect:** $O(n)$ expected time and $O(n^2)$ worst-case time; random pivot selection prevents deterministic adversarial inputs from triggering quadratic partitions, because each balanced partition discards roughly half of the remaining window.
+- **Post-sort linear scans:** $O(n)$ time, asymptotically dominated by an $O(n \log n)$ sort because a single index sweep visits each sorted element once.
+- **Counting and bucket sorts:** $O(n + \text{range})$ time. When keys lie within a bounded integer domain (such as the bounded citation variant of H-Index), direct array indexing by key value bypasses pairwise comparisons and breaks the $\Omega(n \log n)$ comparison lower bound.

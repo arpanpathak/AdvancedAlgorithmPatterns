@@ -28,9 +28,11 @@ Input:  word1 = "uau", word2 = "ssx"   -> Output: false (different char sets)
 
 ## Intuition: Two Operations Preserving Two Invariants
 
-A direct state-space search over the permitted transformations fails asymptotically. Starting from `word1` and applying breadth-first or depth-first search over all single swaps and character relabelings explores up to $n!$ positional permutations and $|\Sigma|!$ symbol relabelings, which is intractable for $n \le 10^5$. Greedy simulation of individual swaps and relabelings also breaks down because relabeling cycles among multiple characters cannot be resolved locally without knowing the global frequency distribution.
+Compare `word1 = "cabbba"` (counts `{c: 1, a: 2, b: 3}`) and `word2 = "abbccc"` (counts `{a: 1, b: 2, c: 3}`). Both strings use the exact same set of letters `{a, b, c}` and the exact same sorted list of counts `[1, 2, 3]`, so relabeling existing letters and swapping positions can transform `"cabbba"` into `"abbccc"`. By contrast, `"uau"` (`{a: 1, u: 2}`) and `"ssx"` (`{x: 1, s: 2}`) share the sorted counts `[1, 2]` but use disjoint letter sets `{a, u}` and `{s, x}`, so no sequence of operations can bridge them.
 
-Analyzing the algebraic effect of the two permitted operations yields an exact characterization of closeness. Because every arbitrary permutation of positions can be factored into a sequence of two-element swaps, the first operation allows characters to be arranged in any order without altering the set of distinct characters or their individual multiplicities. The second operation exchanges the identities of two characters that already appear in the string; while this reassigns which character carries which count, it neither introduces a character absent from the string nor changes the collection of frequency values.
+Let $n$ denote the length of each string and $|\Sigma|$ denote the alphabet size ($26$ for lowercase English letters). A direct state-space search over the permitted transformations fails asymptotically: starting from `word1` and applying breadth-first or depth-first search over all single swaps and character relabelings explores up to $n!$ positional permutations and $|\Sigma|!$ symbol relabelings, which is intractable for $n \le 10^5$. Greedy simulation of individual swaps and relabelings also breaks down because relabeling cycles among multiple characters cannot be resolved locally without knowing the global frequency distribution.
+
+Analyzing the algebraic effect of the two permitted operations yields an exact characterization of closeness. Let $f_1$ and $f_2$ denote the character-frequency maps of `word1` and `word2`, where $\text{dom}(f)$ is the set of distinct characters occurring in a string and $\text{val}(f)$ is its multiset of occurrence counts. Because every permutation of positions factors into two-element swaps, Operation 1 allows characters to be arranged in any order without changing $\text{dom}(f)$ or $\text{val}(f)$. Operation 2 exchanges the labels of two characters that already occur in the string; this reassigns which letter carries which count, leaving both $\text{dom}(f)$ and $\text{val}(f)$ unchanged. In the algorithm, testing `freq1.keys == freq2.keys` and `freq1.values.sorted() == freq2.values.sorted()` checks both invariants directly in $O(n)$ time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -108,6 +110,7 @@ public class DetermineIfTwoStringsAreClose {
      */
     public boolean closeStrings(String word1, String word2) {
         int[] a = new int[26], b = new int[26];
+
         for (char c : word1.toCharArray()) a[c - 'a']++;
         for (char c : word2.toCharArray()) b[c - 'a']++;
 
@@ -136,6 +139,7 @@ public:
      */
     bool closeStrings(std::string word1, std::string word2) {
         std::array<int, 26> a{}, b{};
+
         for (char c : word1) a[c - 'a']++;
         for (char c : word2) b[c - 'a']++;
 
@@ -176,6 +180,7 @@ impl Solution {
     pub fn close_strings(word1: String, word2: String) -> bool {
         let mut f1: HashMap<char, i32> = HashMap::new();
         let mut f2: HashMap<char, i32> = HashMap::new();
+
         for c in word1.chars() { *f1.entry(c).or_insert(0) += 1; }
         for c in word2.chars() { *f2.entry(c).or_insert(0) += 1; }
 

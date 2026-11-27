@@ -22,9 +22,9 @@ Input:  s1 = "aabcc", s2 = "dbbca", s3 = "aadbbbaccc"  -> Output: false
 
 ## Intuition: Two-Source Merge State
 
-An exhaustive recursive search that branches whenever both `s1[i]` and `s2[j]` match `s3[i + j]` explores up to $O(2^{m + n})$ paths in the worst case (for instance, when `s1`, `s2`, and `s3` consist of repeated identical characters). A greedy single-pass strategy that resolves ties by always consuming from `s1` first also fails. Consider `s1 = "ab"`, `s2 = "ac"`, and `s3 = "acab"`: at `k = 0`, both `s1[0]` and `s2[0]` match `'a'`. Consuming `s1[0]` leaves remaining strings `"b"` and `"ac"` to form `"cab"`, which immediately fails at `'c'`, whereas consuming `s2[0]` followed by `s2[1]` (`'c'`) and then `s1` (`"ab"`) succeeds.
+Consider the first example `s1 = "aabcc"`, `s2 = "dbbca"`, and `s3 = "aadbbcbcac"`. Building `s3` left to right acts like merging two queues without reordering either one: the prefix `"aa"` is drawn from `s1`, followed by `"dbbc"` from `s2`, and the remaining `"bcac"` alternates between `s1` and `s2`. When both queues offer the same next character, however, a greedy tie-breaking rule that always consumes from `s1` first can fail. On `s1 = "ab"`, `s2 = "ac"`, and `s3 = "acab"`, both `s1[0]` and `s2[0]` match `'a'` at target index `k = 0`. Consuming `s1[0]` leaves `"b"` and `"ac"` to form `"cab"`, which immediately fails at `'c'`, whereas consuming `s2[0]` followed by `s2[1]` (`'c'`) and then `s1` (`"ab"`) succeeds. Conversely, an exhaustive recursive search that branches on every tie without caching explores up to $O(2^{m + n})$ paths in the worst case, where $m = |s_1|$ and $n = |s_2|$ denote the lengths of `s1` and `s2` (for instance, when all three strings consist of repeated identical characters).
 
-At any point where `i` characters of `s1` and `j` characters of `s2` have been consumed, the next target character `s3[i + j]` must match either `s1[i]` or `s2[j]`:
+Let $i \in [0, m]$ denote the number of characters already consumed from `s1` (equivalently, the next unread index in `s1`), let $j \in [0, n]$ denote the number of characters already consumed from `s2` (the next unread index in `s2`), and let $k = i + j$ denote the index of the next character to match in `s3`. At state `(i, j)`, the target character `s3[i + j]` must match either `s1[i]` or `s2[j]`:
 
 ```
 dfs(i, j):   i+j == len(s3) -> true (all consumed)
@@ -264,17 +264,23 @@ The merge decisions trace out `a a` from `s1`, then `d b b c` from `s2`, and fin
 
 ## Complexity
 
+Let $m = |s_1|$ and $n = |s_2|$ denote the lengths of the two source strings.
+
 **Time.** Each state `(i, j)` is evaluated at most once with $O(1)$ work per state:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
+At most $(m + 1)(n + 1)$ prefix pairs `(i, j)` are visited, and each pair checks at most two character transitions before caching its boolean outcome in `memo`.
+
 **Space.** The memoization table and recursion stack require at most:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
+
+The memoization table stores up to $(m + 1)(n + 1)$ cached booleans while the recursion stack reaches depth at most $m + n$.
 
 ## Variants and Follow-Ups
 

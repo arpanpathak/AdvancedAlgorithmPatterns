@@ -28,12 +28,12 @@ Output: [-1, -1]
 
 ## Intuition
 
-A linear scan locates both endpoints in $O(n)$ time, while finding one occurrence via binary search and expanding outward with two linear scans still degrades to $O(n)$ whenever all elements equal `target`. Exploiting the sorted order for *both* boundaries keeps the worst-case time strictly $O(\log n)$.
+Consider `nums = [5, 7, 7, 8, 8, 10]` with `target = 8`. A standard binary search probes `mid = 2` (`7 < 8`, moves right) and then hits `mid = 4` (`nums[4] = 8`). Stopping at index `4` misses the earlier `8` at index `3`, while expanding outward linearly from index `4` degrades to $O(n)$ when every element in the array equals `target`. Instead, upon finding `8` at index `4`, the algorithm saves `result = 4` and keeps bisecting: narrowing leftward (`right = mid - 1`) uncovers index `3` as the first occurrence, and narrowing rightward (`left = mid + 1`) confirms index `4` as the last occurrence.
 
-The central observation is that **monotone boundary search applies symmetrically to both ends of the matching interval**:
+A linear scan locates both endpoints in $O(n)$ time, whereas exploiting the sorted order for *both* boundaries keeps the worst-case time strictly $O(\log n)$. The central observation is that **monotone boundary search applies symmetrically to both ends of the matching interval**. For any candidate array index $x \in [0, n - 1]$:
 
-- **First occurrence (lower bound):** The leftmost index of `target` is the first index satisfying the monotone predicate $P_1(x) = (nums[x] \ge target)$, provided that the element at that index equals `target`. Every index preceding the first `8` satisfies $nums[x] < 8$ (false), whereas every index from the first `8` onward satisfies $nums[x] \ge 8$ (true).
-- **Last occurrence (upper bound):** The rightmost index of `target` is the last index satisfying $P_2(x) = (nums[x] \le target)$, equivalently one position before the first index where $nums[x] > target$ becomes true.
+- **First occurrence (lower bound):** The leftmost index of `target` is the first index satisfying the monotone predicate $P_1(x) = (\text{nums}[x] \ge \text{target})$, provided that the element at that index equals `target`. Every index preceding the first `8` satisfies $\text{nums}[x] < 8$ (false), whereas every index from the first `8` onward satisfies $\text{nums}[x] \ge 8$ (true). In code, finding `nums[mid] == target` records `mid` and sets `right = mid - 1` so the search discards `[mid, right]` and checks whether an earlier copy exists.
+- **Last occurrence (upper bound):** The rightmost index of `target` is the last index satisfying the anti-monotone predicate $P_2(x) = (\text{nums}[x] \le \text{target})$, equivalently one position before the first index where $\text{nums}[x] > \text{target}$ becomes true. In code, finding `nums[mid] == target` records `mid` and sets `left = mid + 1` so the search discards `[left, mid]` and checks whether a later copy exists.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -136,6 +136,7 @@ public class FindFirstAndLastPosition {
      */
     private int binarySearch(int[] nums, int target, boolean findFirst) {
         int left = 0, right = nums.length - 1, result = -1;
+
         while (left <= right) {
             int mid = left + (right - left) / 2;
             if (nums[mid] == target) {
@@ -148,6 +149,7 @@ public class FindFirstAndLastPosition {
                 right = mid - 1;
             }
         }
+
         return result;
     }
 }
@@ -180,6 +182,7 @@ private:
      */
     int binarySearch(const std::vector<int>& nums, int target, bool findFirst) {
         int left = 0, right = (int)nums.size() - 1, result = -1;
+
         while (left <= right) {
             int mid = left + (right - left) / 2;
             if (nums[mid] == target) {
@@ -192,6 +195,7 @@ private:
                 right = mid - 1;
             }
         }
+
         return result;
     }
 };
@@ -210,7 +214,6 @@ def search_range(nums: list[int], target: int) -> list[int]:
     last = binary_search(nums, target, find_first=False)
     return [first, last]
 
-
 def binary_search(nums: list[int], target: int, find_first: bool) -> int:
     """
     @param nums:       the sorted array
@@ -219,6 +222,7 @@ def binary_search(nums: list[int], target: int, find_first: bool) -> int:
     @return:           the requested boundary index, or -1 if absent
     """
     left, right, result = 0, len(nums) - 1, -1
+
     while left <= right:
         mid = left + (right - left) // 2
         if nums[mid] == target:
@@ -231,6 +235,7 @@ def binary_search(nums: list[int], target: int, find_first: bool) -> int:
             left = mid + 1
         else:
             right = mid - 1
+
     return result
 ```
 
@@ -257,6 +262,7 @@ impl Solution {
             return -1;
         }
         let (mut left, mut right, mut result) = (0usize, nums.len() - 1, -1i32);
+
         while left <= right {
             let mid = left + (right - left) / 2;
             if nums[mid] == target {
@@ -274,6 +280,7 @@ impl Solution {
                 right = mid - 1;
             }
         }
+
         result
     }
 }
@@ -312,6 +319,8 @@ Each pass inspects $\lceil \log_2 6 \rceil = 3$ elements, totaling six probes on
 $$
 T(n) = 2 \cdot \lceil \log_2(n+1) \rceil = O(\log n)
 $$
+
+The factor of `2` corresponds to the two independent binary-search passes (one for the leftmost boundary and one for the rightmost boundary), each shrinking the interval by half on every probe.
 
 **Space.** $O(1)$ auxiliary space for a fixed set of index variables.
 

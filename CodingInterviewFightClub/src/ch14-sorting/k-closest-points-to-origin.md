@@ -25,11 +25,13 @@ Output: [[3,3],[-2,4]]   (distances sqrt(18), sqrt(26), sqrt(20); two smallest)
 
 ## Intuition: Quickselect Keyed by Squared Distance
 
-Sorting all $n$ points by distance and returning the first $k$ requires $O(n \log n)$ time, performing unnecessary ordering work inside both the top-$k$ set and the discarded $n - k$ tail. Because the problem permits returning the $k$ closest points in **any order**, only the partition boundary at 0-based index `k - 1` must be established.
+Consider `points = [[3, 3], [5, -1], [-2, 4]]` with `k = 2`. Their squared distances from the origin `(0, 0)` are $3^2 + 3^2 = 18$, $5^2 + (-1)^2 = 26$, and $(-2)^2 + 4^2 = 20$. Because the problem accepts the two closest points in any order, partitioning around `[5, -1]` (squared distance `26`) pushes `[3, 3]` (`18`) and `[-2, 4]` (`20`) into the first two slots `[0..1]`, identifying the answer without ever sorting `[3, 3]` relative to `[-2, 4]`.
+
+Formally, let $n$ be the number of points, $k$ be the count of closest points requested, and $d = \sqrt{x^2 + y^2} \ge 0$ be the Euclidean distance of point $(x, y)$ from the origin. Sorting all $n$ points by distance and returning the first $k$ requires $O(n \log n)$ time, performing unnecessary ordering work inside both the top-$k$ set and the discarded $n - k$ tail. Establishing only the 0-based boundary index `k - 1` suffices.
 
 Two invariants unlock an $O(n)$ expected-time, $O(1)$ auxiliary-space solution:
-1. **Monotonicity of squaring:** Because $f(d) = d^2$ is strictly increasing on $[0, \infty)$, $\sqrt{x_1^2 + y_1^2} < \sqrt{x_2^2 + y_2^2} \iff x_1^2 + y_1^2 < x_2^2 + y_2^2$. Partitioning by the exact integer key $d^2 = x^2 + y^2$ eliminates floating-point square roots and rounding error.
-2. **Prefix partition invariant:** Applying the randomized Lomuto partition from [14.2](kth-largest-element.md) with target index `k - 1` terminates once every point in `[0..k - 1]` has squared distance $\le$ the boundary pivot and every point in `[k..n - 1]` has squared distance $\ge$ it.
+1. **Monotonicity of squaring:** Because $f(d) = d^2$ is strictly increasing for non-negative distances $d \in [0, \infty)$, comparing two points $(x_1, y_1)$ and $(x_2, y_2)$ satisfies $\sqrt{x_1^2 + y_1^2} < \sqrt{x_2^2 + y_2^2} \iff x_1^2 + y_1^2 < x_2^2 + y_2^2$. In the partition loop, evaluating exact integers $x^2 + y^2$ produces the exact same swap decisions as Euclidean distance while eliminating floating-point square roots and rounding error.
+2. **Prefix partition invariant:** Applying the randomized Lomuto partition from [14.2](kth-largest-element.md) over `[start..end]` with target index `k - 1` terminates once every point in `[0..k - 1]` has squared distance $\le$ the boundary pivot and every point in `[k..n - 1]` has squared distance $\ge$ it. Each step updates either `start = pivotIndex + 1` or `end = pivotIndex - 1`, discarding the half that cannot contain index `k - 1`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -129,6 +131,7 @@ public class KClosestPointsToOrigin {
             else if (pivotIndex > k - 1) end = pivotIndex - 1;
             else break;
         }
+
         return Arrays.copyOf(points, k);                         // the k closest
     }
 
@@ -138,6 +141,7 @@ public class KClosestPointsToOrigin {
         int pivotDist = dist(points[end]);
 
         int i = start;
+
         for (int j = start; j < end; j++) {
             if (dist(points[j]) <= pivotDist) swap(points, i++, j);
         }
@@ -166,6 +170,7 @@ class KClosestPointsToOrigin {
         int pivotDist = dist(pts[end]);
 
         int i = start;
+
         for (int j = start; j < end; j++) {
             if (dist(pts[j]) <= pivotDist) std::swap(pts[i++], pts[j]);
         }
@@ -188,6 +193,7 @@ public:
             else if (pivotIndex > k - 1) end = pivotIndex - 1;
             else break;
         }
+
         return std::vector<std::vector<int>>(points.begin(), points.begin() + k);
     }
 };
@@ -211,6 +217,7 @@ def k_closest(points: list[list[int]], k: int) -> list[list[int]]:
         pivot_dist = dist(points[end])
 
         i = start
+
         for j in range(start, end):
             if dist(points[j]) <= pivot_dist:
                 points[i], points[j] = points[j], points[i]
@@ -219,6 +226,7 @@ def k_closest(points: list[list[int]], k: int) -> list[list[int]]:
         return i
 
     start, end = 0, len(points) - 1
+
     while start < end:
         pivot_index = partition(start, end)
         if pivot_index < k - 1:
@@ -227,6 +235,7 @@ def k_closest(points: list[list[int]], k: int) -> list[list[int]]:
             end = pivot_index - 1
         else:
             break
+
     return points[:k]
 ```
 
@@ -247,6 +256,7 @@ impl Solution {
             let pivot_dist = dist(&pts[end]);
 
             let mut i = start;
+
             for j in start..end {
                 if dist(&pts[j]) <= pivot_dist {
                     pts.swap(i, j);

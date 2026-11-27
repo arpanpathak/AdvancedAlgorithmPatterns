@@ -23,9 +23,11 @@ Implement a hash map supporting `put(key, value)`, `get(key)`, and `remove(key)`
 
 ## Intuition: Fixed Array Indexed by Key
 
-Storing key-value pairs in an unsorted list forces `put`, `get`, and `remove` to execute a linear scan of $\Theta(n)$ time per call, while a balanced binary search tree incurs $O(\log n)$ time per operation and pointer-chasing overhead. Neither matches the $O(1)$ target when the key domain is small and contiguous.
+Consider the example sequence `put(1, 1)`, `put(2, 2)`, `get(1)`, `get(3)`, `remove(2)`. Because every key is a small non-negative integer, using the key itself as an array index lets `put(2, 2)` write directly to `table[2]`, `get(1)` read directly from `table[1]`, and `remove(2)` clear `table[2]` in a single memory operation with no search loop and no bucket collisions.
 
-When every key is guaranteed to be a non-negative integer in $[0, U]$ with $U = 10^6$, the identity function $h(k) = k$ is a **perfect hash function** with zero collisions. Direct-address indexing into a fixed array of length $U + 1$ maps each key to a dedicated slot, delivering strict $O(1)$ worst-case latency for `put`, `get`, and `remove`. When the array size $M$ is smaller than $U + 1$ (or when using modular indexing `key % map.size`), distinct keys can alias to the same slot; storing `(key, value)` pairs and checking `slot.first == key` enforces key identity on lookup and deletion.
+Let $n$ denote the number of stored entries and $U$ denote the maximum possible key value. Storing key-value pairs in an unsorted list forces `put`, `get`, and `remove` to execute a linear scan of $\Theta(n)$ time per call, while a balanced binary search tree incurs $O(\log n)$ time per operation and pointer-chasing overhead. Neither matches the $O(1)$ target when the key domain is small and contiguous.
+
+When every integer key $k$ lies in $[0, U]$ with $U = 10^6$, the identity function $h(k) = k$ acts as a **perfect hash function** with zero collisions. In the algorithm, indexing directly into a fixed array of length $U + 1$ maps each key $k$ to its dedicated slot `table[k]`, delivering strict $O(1)$ worst-case latency for `put`, `get`, and `remove`. When the backing array size $M$ is smaller than $U + 1$ (or when using modular indexing `key % map.size`), distinct keys can alias to the same slot; storing `(key, value)` pairs and checking `slot.first == key` enforces key identity on lookup and deletion.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

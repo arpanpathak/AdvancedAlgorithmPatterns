@@ -21,15 +21,17 @@ Input:  s = "MCMXCIV"   -> Output: 1994  (1000 + 900 + 90 + 4)
 
 ## Intuition: Local Sign Determination via Right-to-Left Traversal
 
+Consider scanning `s = "MCMXCIV"` from right to left while remembering the value of the previous symbol in `prevVal` (starting at `0`). At `'V'` (`5 >= 0`), add `5` (`sum = 5`). Moving left to `'I'` (`1 < 5`), the smaller symbol sits immediately before a larger one, so subtract `1` (`sum = 4`, resolving `IV`). Continuing left: `'C'` (`100 >= 1`) adds `100` (`104`), `'X'` (`10 < 100`) subtracts `10` (`94`, resolving `XC`), `'M'` (`1000 >= 10`) adds `1000` (`1094`), `'C'` (`100 < 1000`) subtracts `100` (`994`, resolving `CM`), and `'M'` (`1000 >= 100`) adds `1000` (`1994`).
+
 Summing symbol values independently fails on subtractive pairs such as `IV` ($4$ rather than $6$) and `CM` ($900$ rather than $1100$). A left-to-right parser backed by an explicit table of all six subtractive two-character pairs (`IV`, `IX`, `XL`, `XC`, `CD`, `CM`) works in linear time, but hardcodes grammar special cases, allocates two-character substrings, and requires variable cursor strides (`i += 2` versus `i += 1`) with end-of-string boundary checks.
 
-The structural invariant underlying valid Roman numerals is a local sign rule. For any valid numeral $s = c_0 c_1 \dots c_{n-1}$ with symbol weights $v(c_i)$, its integer value is the signed sum
+The structural invariant underlying valid Roman numerals is a local sign rule. Let $s = c_0 c_1 \dots c_{n-1}$ be a valid numeral of length $n$, let $v(c_i)$ denote the integer weight of symbol $c_i$ at index $i$, and let $\sigma_i \in \{-1, +1\}$ denote its sign. The numeral's decimal value is the signed sum:
 
 $$
 \sum_{i=0}^{n-1} \sigma_i \cdot v(c_i), \quad \sigma_i = \begin{cases} -1 & \text{if } i < n - 1 \text{ and } v(c_i) < v(c_{i+1}), \\ +1 & \text{otherwise.} \end{cases}
 $$
 
-Because $\sigma_i$ depends exclusively on the immediately following symbol $v(c_{i+1})$, scanning from right to left caches $v(c_{i+1})$ in a single scalar `prevVal` (initialized to `0`). At each index `i`, if `cur >= prevVal`, the symbol is in an additive position and is added to the running total; if `cur < prevVal`, it precedes a strictly larger symbol and is subtracted.
+In the algorithm, because $\sigma_i$ depends exclusively on the immediately following symbol $v(c_{i+1})$, scanning from right to left caches $v(c_{i+1})$ in a single scalar `prevVal` (initialized to `0`): at each index `i`, `cur >= prevVal` adds `cur` to `sum`, while `cur < prevVal` subtracts `cur`, then `prevVal` updates to `cur`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -113,6 +115,7 @@ public class RomanToInteger {
             else sum -= cur;                           // subtractive: subtract
             prev = cur;
         }
+
         return sum;
     }
 }
@@ -143,6 +146,7 @@ public:
             else sum -= cur;                           // subtractive: subtract
             prev = cur;
         }
+
         return sum;
     }
 };
@@ -158,6 +162,7 @@ def roman_to_int(s: str) -> int:
 
     total = 0
     prev = 0
+
     for c in reversed(s):            # right to left
         cur = values[c]
         if cur >= prev:
@@ -165,6 +170,7 @@ def roman_to_int(s: str) -> int:
         else:
             total -= cur             # subtractive: subtract
         prev = cur
+
     return total
 ```
 
@@ -182,12 +188,14 @@ impl Solution {
 
         let mut total = 0;
         let mut prev = 0;
+
         for c in s.chars().rev() {       // right to left
             let cur = values[&c];
             if cur >= prev { total += cur; }   // normal: add
             else { total -= cur; }             // subtractive: subtract
             prev = cur;
         }
+
         total
     }
 }

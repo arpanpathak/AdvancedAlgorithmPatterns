@@ -23,7 +23,7 @@ Input:  s = ")", locked = "0"             -> Output: false
 
 ## Intuition: Prefix Balance as a Feasible Interval
 
-Testing all $2^f$ assignments for $f$ unlocked positions is exponential and infeasible when $n = 10^5$. Dynamic programming over `(index, balance)` states also takes $O(n^2)$ time and space, exceeding limits at $n = 10^5$.
+Consider `s = "))()))"` with `locked = "010100"`. At index `0` (`locked[0] == '0'`), assigning `'('` gives a prefix balance of `+1` (assigning `')'` would drop to `-1`, which is invalid). At index `1` (`locked[1] == '1'`, `')'`), the locked closer forces the balance down by `1` to `0`. Continuing this way, the unlocked positions keep the balance from ever dipping below `0` from the left and from ever leaving unclosed `'('` characters from the right, allowing a valid assignment such as `"()(())"`. Testing all $2^f$ assignments across $f$ unlocked positions is exponential and infeasible when $n = 10^5$, and dynamic programming over `(index, balance)` states still takes $O(n^2)$ time and space.
 
 In a fixed parentheses string, each prefix has a single scalar open-parenthesis balance. When flexible positions are introduced, the set of achievable balances at any prefix forms a contiguous interval `[minOpen, maxOpen]` whose reachable values share the same parity as the prefix length. A locked `'('` increments both endpoints by one, a locked `')'` decrements both endpoints by one, and a flexible character widens the interval by decrementing `minOpen` (when assigned `')'`) and incrementing `maxOpen` (when assigned `'('`). Consequently, an odd-length string can immediately be rejected because a balanced string must contain an equal number of opening and closing parentheses.
 
@@ -136,6 +136,7 @@ public class CheckIfAParenthesesStringCanBeValid {
         if (s.length() % 2 != 0) return false;
 
         int open = 0;
+
         for (int i = 0; i < s.length(); i++) {
             if (s.charAt(i) == '(' || (s.charAt(i) == ')' && locked.charAt(i) == '0')) open++;
             else open--;
@@ -144,12 +145,14 @@ public class CheckIfAParenthesesStringCanBeValid {
         }
 
         int close = 0;
+
         for (int i = s.length() - 1; i >= 0; i--) {
             if (s.charAt(i) == ')' || (s.charAt(i) == '(' && locked.charAt(i) == '0')) close++;
             else close--;
 
             if (close < 0) return false;
         }
+
         return true;
     }
 }
@@ -169,6 +172,7 @@ public:
         if (s.size() % 2 != 0) return false;
 
         int open = 0;
+
         for (int i = 0; i < (int)s.size(); i++) {
             if (s[i] == '(' || (s[i] == ')' && locked[i] == '0')) open++;
             else open--;
@@ -177,12 +181,14 @@ public:
         }
 
         int close = 0;
+
         for (int i = s.size() - 1; i >= 0; i--) {
             if (s[i] == ')' || (s[i] == '(' && locked[i] == '0')) close++;
             else close--;
 
             if (close < 0) return false;
         }
+
         return true;
     }
 };
@@ -199,6 +205,7 @@ def can_be_valid(s: str, locked: str) -> bool:
         return False
 
     open_count = 0
+
     for i, ch in enumerate(s):
         if ch == "(" or (ch == ")" and locked[i] == "0"):
             open_count += 1
@@ -209,6 +216,7 @@ def can_be_valid(s: str, locked: str) -> bool:
             return False
 
     close_count = 0
+
     for i in range(len(s) - 1, -1, -1):
         if s[i] == ")" or (s[i] == "(" and locked[i] == "0"):
             close_count += 1
@@ -231,6 +239,7 @@ impl Solution {
         if sb.len() % 2 != 0 { return false; }
 
         let mut open = 0;
+
         for i in 0..sb.len() {
             if sb[i] == b'(' || (sb[i] == b')' && lb[i] == b'0') { open += 1; }
             else { open -= 1; }
@@ -239,12 +248,14 @@ impl Solution {
         }
 
         let mut close = 0;
+
         for i in (0..sb.len()).rev() {
             if sb[i] == b')' || (sb[i] == b'(' && lb[i] == b'0') { close += 1; }
             else { close -= 1; }
 
             if close < 0 { return false; }
         }
+
         true
     }
 }

@@ -21,9 +21,17 @@ Input:  head = [1,2,3,4,5], n = 2   -> Output: [1,2,3,5]
 
 ## Intuition: Maintaining a Fixed $n$-Node Gap
 
-A singly linked list stores no length metadata and provides no backward pointers, so a baseline algorithm must traverse the entire list once to measure its length $L$, then traverse $L - n$ edges from a sentinel node in a second pass to reach the predecessor of the victim node. To eliminate the first pass and complete the removal in a single sweep, the algorithm replaces explicit length counting with a fixed-offset sliding window of two pointers.
+Consider removing the $n = 2$nd node from the end of `head = [1, 2, 3, 4, 5]` (node `4`). Picture placing a rigid ruler of length $2$ at a sentinel `dummy` node before `1`: advance the front tip `fast` by $2$ hops to node `2` while the back tip `slow` stays at `dummy`. Now slide the entire ruler rightward one hop at a time until `fast` touches the tail `5`. Because the distance between the two tips stays locked at $2$, `slow` stops automatically at node `3`, right before the victim `4`, so `3.next = 5` unlinks `4` in a single pass.
 
-Prepending a sentinel `dummy` node before `head` guarantees that every node in the original list, including `head` itself, has a valid predecessor. Initializing both `slow` and `fast` at `dummy` and advancing `fast` by exactly $n$ steps establishes the distance invariant $\text{pos}(\text{fast}) - \text{pos}(\text{slow}) = n$. Advancing both pointers in lockstep preserves this gap until `fast.next == null`: at that instant, `fast` rests at the tail (position $L$), so `slow` rests at position $L - n$, which is the exact predecessor of the $n$-th node from the end:
+Because a singly linked list stores no length metadata and provides no backward pointers, a two-pass baseline must first traverse all $L$ nodes to measure the list length $L$, then traverse $L - n$ edges from a sentinel node to reach the predecessor of the victim. The sliding-ruler technique eliminates the first pass by encoding the offset directly in two pointers.
+
+Prepending a sentinel `dummy` node at position $0$ (before `head` at position $1$) guarantees that every node in the original list, including `head`, has a valid predecessor. Let $\text{pos}(p)$ denote the 0-based number of edges from `dummy` to pointer $p$. Initializing both `slow` and `fast` at `dummy` and advancing `fast` by $n$ hops establishes the fixed-gap invariant:
+
+$$
+\text{pos}(\text{fast}) - \text{pos}(\text{slow}) = n
+$$
+
+Advancing both pointers in lockstep preserves this difference on every iteration until `fast.next == null`. At termination, `fast` sits at the tail ($\text{pos}(\text{fast}) = L$), which forces `slow` to sit at $\text{pos}(\text{slow}) = L - n$, the exact predecessor of the $n$-th node from the end:
 
 ```kotlin
 val dummy = ListNode(0).apply { next = head }
@@ -113,6 +121,7 @@ public class RemoveNthNodeFromEnd {
         dummy.next = head;
 
         ListNode fast = dummy, slow = dummy;
+
         for (int i = 0; i < n; i++) fast = fast.next;
 
         while (fast.next != null) {
@@ -165,6 +174,7 @@ def remove_nth_from_end(head: Optional["ListNode"], n: int) -> Optional["ListNod
     dummy.next = head
 
     fast = slow = dummy
+
     for _ in range(n):
         fast = fast.next
 
@@ -232,12 +242,14 @@ impl Solution {
         let mut dummy = Box::new(ListNode { val: 0, next: head });
         let mut len = 0;
         let mut cur = dummy.next.as_ref();
+
         while let Some(node) = cur {
             len += 1;
             cur = node.next.as_ref();
         }
 
         let mut slow = &mut dummy;
+
         for _ in 0..(len - n) {
             slow = slow.next.as_mut().unwrap();
         }

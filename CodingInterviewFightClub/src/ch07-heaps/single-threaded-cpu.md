@@ -28,7 +28,9 @@ Output: [4, 3, 2, 0, 1]
 
 ## Intuition: event-driven simulation with an arrival gate and a ready heap
 
-Simulating the CPU clock one time unit at a time (`time++`) is infeasible because `enqueueTime` and `processingTime` reach $10^9$: an idle gap between two tasks can span hundreds of millions of empty ticks. Conversely, sorting tasks once by `processingTime` fails because a short task that arrives later cannot preempt or precede a longer task that arrived while the CPU was idle.
+Consider `tasks = [[1, 2], [2, 4], [3, 2], [4, 1]]`, where each pair is `[enqueueTime, processingTime]`. At `time = 0`, no task has arrived, so the CPU skips the empty idle tick and jumps directly to `time = 1` to execute task `0` (duration `2`), finishing at `time = 3`. While task `0` runs, task `1` (arrived at `2`, duration `4`) and task `2` (arrived at `3`, duration `2`) enter the waiting room. At `time = 3`, the CPU picks the shorter waiting job, task `2`, advancing the clock to `time = 5`. That lets task `3` (arrived at `4`, duration `1`) enter the waiting room and run ahead of task `1`, producing the execution order `[0, 2, 3, 1]`.
+
+Let $n$ be the number of tasks. Simulating the CPU clock one time unit at a time (`time++`) is infeasible because `enqueueTime` and `processingTime` reach $10^9$: an idle gap between two tasks can span hundreds of millions of empty ticks. Conversely, sorting tasks once by `processingTime` fails because a short task that arrives later cannot preempt or precede a longer task that arrived while the CPU was idle.
 
 Non-preemptive shortest-job-first scheduling decouples *arrival eligibility* from *execution priority* using the same gate-and-heap architecture as [7.5](ipo.md):
 
@@ -38,7 +40,7 @@ Non-preemptive shortest-job-first scheduling decouples *arrival eligibility* fro
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Event-driven clock advancement invariant:** At the start of each scheduling cycle, admit every task with `enqueueTime <= time` into the ready min-heap. If the ready heap is non-empty, execute its root and advance `time += processingTime`; if the ready heap is empty, advance `time` directly to `allTasks[i].enqueueTime`. Jumping over idle gaps bounds the simulation loop to at most $2n$ iterations and $O(n \log n)$ total time regardless of timestamp magnitude.
+**Event-driven clock advancement invariant:** At the start of each scheduling cycle, pointer `i` sweeps forward to push every task with `enqueueTime <= time` into the ready min-heap `pq`. Physically, when `pq` is non-empty, `pq.poll()` executes the shortest ready task and advances `time += processingTime`; when `pq` is empty, `time` jumps directly to `allTasks[i].enqueueTime`, skipping idle gaps in $O(1)$ time and bounding the entire loop to at most $2n$ iterations and $O(n \log n)$ total time regardless of timestamp magnitude.
 
 </div>
 
@@ -119,6 +121,7 @@ public class SingleThreadedCPU {
     public int[] getOrder(int[][] tasks) {
         int n = tasks.length;
         Task[] all = new Task[n];
+
         for (int i = 0; i < n; i++) all[i] = new Task(tasks[i][0], tasks[i][1], i);
         Arrays.sort(all, Comparator.comparingInt(Task::enqueueTime));   // gate: by arrival
 
@@ -143,6 +146,7 @@ public class SingleThreadedCPU {
                 time = all[i].enqueueTime();                   // idle: jump to next arrival
             }
         }
+
         return result;
     }
 }
@@ -165,6 +169,7 @@ public:
     std::vector<int> getOrder(std::vector<std::vector<int>>& tasks) {
         int n = tasks.size();
         std::vector<Task> all;
+
         for (int i = 0; i < n; i++) all.push_back({tasks[i][0], tasks[i][1], i});
         std::sort(all.begin(), all.end(),
                   [](const Task& a, const Task& b) { return a.enqueueTime < b.enqueueTime; });
@@ -192,6 +197,7 @@ public:
                 time = all[i].enqueueTime;                   // idle: jump to next arrival
             }
         }
+
         return result;
     }
 };
@@ -222,6 +228,7 @@ def get_order(tasks: list[list[int]]) -> list[int]:
             result.append(idx)
         else:
             time = all_tasks[i][0]                     # idle: jump to next arrival
+
     return result
 ```
 
@@ -257,6 +264,7 @@ impl Solution {
                 time = all[i].0;
             }
         }
+
         result
     }
 }
@@ -284,17 +292,23 @@ At iteration 3 (`time = 3`), both tasks 1 and 2 are waiting; the heap selects ta
 
 ## Complexity
 
+Let $n$ be the number of tasks in `tasks`.
+
 **Time.** Sorting takes $O(n \log n)$ time, and each task is pushed to and popped from the ready heap once:
 
 $$
 T(n) = O(n \log n)
 $$
 
+In the algorithm, the initial sort by `enqueueTime` costs $O(n \log n)$, pointer `i` visits each of the $n$ sorted tasks once, and each task undergoes one $O(\log n)$ push and one $O(\log n)$ pop on `pq`.
+
 **Space.** The sorted task list and ready heap each hold up to $n$ entries:
 
 $$
 S(n) = O(n)
 $$
+
+Auxiliary memory is linear in $n$ because `allTasks`, `pq`, and `result` each store at most one entry per task.
 
 ## Variants and follow-ups
 

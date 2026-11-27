@@ -26,7 +26,9 @@ Output: -1    (0 -> 1 -> 3 would be one stop; only a direct 0 -> 3 flight is all
 
 ## Intuition: Shortest Path with a Hop Budget
 
-Two natural baselines fail for opposite reasons. Exhaustive depth-first search over all routes of at most $k + 1$ flight legs explores $O(V^k)$ paths in dense flight networks, degrading to exponential time. Conversely, standard Dijkstra's algorithm settles each city permanently upon its first minimum-cost extraction; when a hop limit applies, the cheapest path to an intermediate city may consume too many legs to reach `dst`, causing standard cost-only settling to discard a slightly costlier path with fewer legs that is the sole feasible continuation.
+Consider the first example with `n = 4` cities, departure `src = 0`, destination `dst = 3`, and stop limit `k = 1`. The cheapest route overall is `0 -> 1 -> 2 -> 3` at cost `100 + 100 + 200 = 400`, yet it passes through `2` intermediate cities (`1` and `2`), violating the `k = 1` limit. The optimal feasible route is `0 -> 1 -> 3` at cost `100 + 600 = 700` using `1` intermediate stop (`2` flight legs). A route's accumulated cost and its remaining stop budget therefore interact and must be tracked together.
+
+Let $V = n$ denote the number of cities, $E$ the number of directed flights, and $k$ the maximum number of intermediate stops (at most $k + 1$ flight legs). Two natural baselines fail for opposite reasons. Exhaustive depth-first search over all routes of at most $k + 1$ flight legs explores $O(V^k)$ paths in dense flight networks, because each of the $k + 1$ steps can branch to up to $V$ outgoing cities, degrading to exponential time. Conversely, standard Dijkstra's algorithm settles each city permanently upon its first minimum-cost extraction; when a hop limit applies, the cheapest path to an intermediate city may consume too many legs to reach `dst`, causing standard cost-only settling to discard a slightly costlier path with fewer legs that is the sole feasible continuation.
 
 Formulating the search over augmented states `(city, cost, stops)` restores the greedy optimality invariant at the destination. Because all flight prices are non-negative and the min-heap orders states by accumulated `cost`, the **first time `dst` is popped** with `stops <= k + 1` is guaranteed to represent the minimum-cost valid itinerary.
 
@@ -64,7 +66,7 @@ Tracing the first example (`n = 4`, `src = 0`, `dst = 3`, `k = 1`, leg budget `k
 
 ## Approach 1: Layered Bellman-Ford Relaxation
 
-Relaxing all edges `k + 1` times while copying the distance array between iterations computes the exact shortest path using at most `k + 1` edges in $O(k \cdot E)$ time without a priority queue.
+With $E$ directed flights and a limit of $k$ intermediate stops, relaxing all $E$ edges $k + 1$ times while copying the distance array between iterations computes the exact shortest path using at most $k + 1$ legs in $O(k \cdot E)$ time without a priority queue; each pass reads costs from the previous layer's array and writes improved costs into the next layer's array.
 
 ## Approach 2: Budget-Aware Dijkstra (Optimal)
 
@@ -134,6 +136,7 @@ public class CheapestFlightsWithKStops {
      */
     public int findCheapestPrice(int n, int[][] flights, int src, int dst, int k) {
         Map<Integer, List<int[]>> graph = new HashMap<>();
+
         for (int[] f : flights) {
             graph.computeIfAbsent(f[0], x -> new ArrayList<>()).add(new int[]{f[1], f[2]});
         }
@@ -155,6 +158,7 @@ public class CheapestFlightsWithKStops {
                 pq.offer(new State(edge[0], s.cost() + edge[1], s.stops() + 1));
             }
         }
+
         return -1;
     }
 }
@@ -177,6 +181,7 @@ public:
      */
     int findCheapestPrice(int n, std::vector<std::vector<int>>& flights, int src, int dst, int k) {
         std::unordered_map<int, std::vector<std::pair<int, int>>> graph;
+
         for (auto& f : flights) graph[f[0]].push_back({f[1], f[2]});
 
         std::vector<int> minCost(n, INT_MAX);
@@ -199,6 +204,7 @@ public:
                 pq.push({cost + price, next, stops + 1});
             }
         }
+
         return -1;
     }
 };
@@ -217,6 +223,7 @@ def find_cheapest_price(n: int, flights: list[list[int]], src: int, dst: int, k:
     @return:        cheapest price with at most k stops, or -1
     """
     graph: dict[int, list[tuple[int, int]]] = {}
+
     for frm, to, price in flights:
         graph.setdefault(frm, []).append((to, price))
 
@@ -253,6 +260,7 @@ impl Solution {
     /// @return        cheapest price with at most k stops, or -1
     pub fn find_cheapest_price(n: i32, flights: Vec<Vec<i32>>, src: i32, dst: i32, k: i32) -> i32 {
         let mut graph: HashMap<i32, Vec<(i32, i32)>> = HashMap::new();
+
         for f in &flights {
             graph.entry(f[0]).or_default().push((f[1], f[2]));
         }
@@ -303,17 +311,21 @@ The trace illustrates the core trade-off: `(400, 3, 3)` has lower cost but excee
 
 ## Complexity
 
-**Time.** Each heap operation takes logarithmic time; because a city may be pushed with multiple stop counts, the worst-case time complexity is:
+**Time.** Let $V = n$ be the number of cities, $E$ be the number of directed flights, and $k$ be the maximum number of intermediate stops. Each heap operation takes logarithmic time, and because a city may be pushed with multiple stop counts up to $k + 1$, the worst-case time complexity is:
 
 $$
 T(V, E, k) = O(E \cdot k \cdot \log(E \cdot k))
 $$
 
-**Space.** Storing the adjacency list and the priority queue requires:
+In the algorithm, each flight edge can enqueue a new `(city, cost, stops)` tuple for up to $k + 1$ leg counts, and each push or pop performs a logarithmic heap sift.
+
+**Space.** Storing the adjacency list, cost array, and priority queue requires:
 
 $$
 S(V, E) = O(V + E)
 $$
+
+The adjacency list stores $V$ city buckets and $E$ directed flight entries, `minCost` holds $V$ entries, and the priority queue holds active frontier states.
 
 For small values of `k`, runtime behaves close to $O(E \log E)$.
 

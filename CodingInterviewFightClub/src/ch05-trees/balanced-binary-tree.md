@@ -22,9 +22,11 @@ Input:  root = [1,2,2,3,3,null,null,4,4] -> Output: false
 
 ## Intuition: Post-Order Height Computation with an Imbalance Sentinel
 
-A naive top-down balance check invokes a separate `height(node.left)` and `height(node.right)` traversal at every vertex before recursing on both children. On a skewed tree of $n$ nodes, `height` inspects $n - 1, n - 2, \dots, 1$ descendants across successive levels, producing $\Theta(n^2)$ total work because every subtree height is recomputed once per ancestor. Even on a balanced tree, top-down height recomputation incurs $\Theta(n \log n)$ time via the recurrence $T(n) = 2T(n/2) + \Theta(n)$.
+Consider the unbalanced example `root = [1,2,2,3,3,null,null,4,4]`: the two leaf `4` nodes each report height `1` upward to their parent `3` (giving height `2`), the left `2` combines child heights `2` and `1` into height `3`, and the right `2` reports height `1`. When those two heights arrive at root `1`, their difference $|3 - 1| = 2$ exceeds `1`, immediately flagging the tree as unbalanced without scanning any subtree twice.
 
-Computing heights in post-order evaluates each subtree once and validates the balance condition as recursion unwinds. Define the augmented height function $f(u)$ over every node $u$:
+Let $n$ denote the number of nodes in the tree. A brute-force top-down balance check invokes a separate `height(node.left)` and `height(node.right)` traversal at every node before recursing on both children. On a skewed tree of $n$ nodes, `height` inspects $n - 1, n - 2, \dots, 1$ descendants across successive levels, producing $\Theta(n^2)$ total work because every subtree height is recomputed once per ancestor. Even on a balanced tree, top-down height recomputation incurs $\Theta(n \log n)$ time via the recurrence $T(n) = 2T(n/2) + \Theta(n)$, where $T(n)$ is the total work on an $n$-node tree that splits into two half-sized recursive calls plus a linear height scan.
+
+Computing heights in post-order evaluates each subtree once and validates the balance condition as recursion unwinds. For any node $u$, define the augmented height function $f(u)$:
 
 $$
 f(u) = \begin{cases}
@@ -34,7 +36,7 @@ f(u) = \begin{cases}
 \end{cases}
 $$
 
-Because every valid subtree height satisfies $h(u) \ge 0$, the value `-1` is disjoint from the codomain of valid heights and acts as an unambiguous failure sentinel propagated directly to the root.
+In the algorithm, each recursive call `checkHeight(u)` returns `0` at a null child, immediately returns `-1` to its parent whenever either subtree already returned `-1` or their heights differ by more than `1`, and otherwise returns `1 + max(leftHeight, rightHeight)` upward. Because every valid subtree height $h(u)$ of a node $u$ satisfies $h(u) \ge 0$, the value `-1` is disjoint from the codomain of valid heights and acts as an unambiguous failure sentinel propagated directly to the root.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -269,17 +271,23 @@ right 2: height 1.  root 1: left 3 vs right 1 -> |2| > 1 -> -1 -> false
 
 ## Complexity
 
+Let $n$ denote the number of nodes in the tree and $h$ denote its height.
+
 **Time.** Each node is visited at most once:
 
 $$
 T(n) = O(n)
 $$
 
+In the algorithm, each call `checkHeight` performs constant work per node and returns immediately upon encountering `-1`, pruning any remaining sibling subtrees.
+
 **Space.** Driven by the recursion stack depth $h$:
 
 $$
 S(n) = O(h)
 $$
+
+At any point during post-order traversal, the active call stack holds at most one root-to-leaf path of length $h$ (from $O(\log n)$ on a balanced tree to $O(n)$ on a skewed tree).
 
 ## Variants and Follow-Ups
 

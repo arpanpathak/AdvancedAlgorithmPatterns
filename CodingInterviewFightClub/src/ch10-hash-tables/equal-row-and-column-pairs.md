@@ -22,15 +22,17 @@ Input:  grid = [[3,1,2,2],[1,4,4,5],[2,4,2,2],[2,4,2,2]] -> Output: 3
 
 ## Intuition: Row Sequences as Hash Map Keys
 
+Consider `grid = [[3,1,2,2], [1,4,4,5], [2,4,2,2], [2,4,2,2]]`. Notice that rows `2` and `3` are both `[2, 4, 2, 2]`. Recording each row's multiplicity once in a hash map stores `[2, 4, 2, 2] -> 2`. When a second pass reads column `2` vertically as `[2, 4, 2, 2]`, a single map lookup returns `2` and counts both matching pairs `(2, 2)` and `(3, 2)` at once without comparing column `2` against every row individually.
+
 Comparing every row directly against every column element by element incurs $\Theta(n^3)$ time: there are $n^2$ candidate index pairs $(r, c)$, and verifying equality for each pair scans up to $n$ coordinates. This cubic baseline wastes work because each row vector and each column vector is re-read $n$ times across independent pair checks, discarding the fact that identical rows contribute identically to any matching column.
 
-Each row of the matrix is an ordered sequence of $n$ integers, which can serve directly as a composite key in a frequency map, following the key-design principles introduced in [10.12](rank-transform-of-an-array.md) and [10.17](group-shifted-strings.md). Let $R_r \in \mathbb{Z}^n$ denote row $r$ and $C_c \in \mathbb{Z}^n$ denote column $c$. Defining the row multiplicity function $\text{freq}(v) = |\{r \in [0, n) : R_r = v\}|$ establishes the counting identity
+Each row of the matrix is an ordered sequence of $n$ integers that can serve directly as a composite key in a frequency map, following the key-design principles introduced in [10.12](rank-transform-of-an-array.md) and [10.17](group-shifted-strings.md). Let $R_r \in \mathbb{Z}^n$ denote row $r$, let $C_c \in \mathbb{Z}^n$ denote column $c$, and for any length-$n$ integer sequence $v \in \mathbb{Z}^n$, define the row multiplicity function $\text{freq}(v) = |\{r \in [0, n) : R_r = v\}|$ counting how many rows equal $v$. Summing over all $n$ columns establishes the counting identity:
 
 $$
 |\{(r, c) : R_r = C_c\}| = \sum_{c=0}^{n-1} \text{freq}(C_c).
 $$
 
-Rather than comparing every row against every column element by element, the algorithm indexes all $n$ rows into a hash table mapping each distinct row sequence to its multiplicity. In a second pass, each of the $n$ columns is materialized as an ordered sequence and queried against the map; its lookup value contributes directly to the total pair count:
+In the algorithm, this identity splits the work into two $O(n^2)$ passes: Pass 1 inserts all $n$ row sequences into `rowCount`, and Pass 2 extracts each column sequence $C_c$ and adds `rowCount[C_c]` to the running total.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -118,16 +120,20 @@ public class EqualRowAndColumnPairs {
 
         for (int[] row : grid) {
             List<Integer> key = new ArrayList<>();
+
             for (int v : row) key.add(v);
             rows.put(key, rows.getOrDefault(key, 0) + 1);
         }
 
         int count = 0;
+
         for (int c = 0; c < n; c++) {
             List<Integer> col = new ArrayList<>();
+
             for (int r = 0; r < n; r++) col.add(grid[r][c]);
             count += rows.getOrDefault(col, 0);
         }
+
         return count;
     }
 }
@@ -150,11 +156,14 @@ public:
         for (auto& row : grid) rows[row]++;
 
         int count = 0;
+
         for (int c = 0; c < n; c++) {
             std::vector<int> col;
+
             for (int r = 0; r < n; r++) col.push_back(grid[r][c]);
             count += rows[col];
         }
+
         return count;
     }
 };
@@ -167,10 +176,12 @@ def equal_pairs(grid: list[list[int]]) -> int:
     @return:     count of equal row/column pairs
     """
     rows = {}
+
     for row in grid:
         rows[tuple(row)] = rows.get(tuple(row), 0) + 1
 
     count = 0
+
     for c in range(len(grid)):
         col = tuple(grid[r][c] for r in range(len(grid)))
         count += rows.get(col, 0)
@@ -193,10 +204,12 @@ impl Solution {
         }
 
         let mut count = 0;
+
         for c in 0..n {
             let col: Vec<i32> = (0..n).map(|r| grid[r][c]).collect();
             count += rows.get(&col).map_or(0, |&v| v);
         }
+
         count
     }
 }

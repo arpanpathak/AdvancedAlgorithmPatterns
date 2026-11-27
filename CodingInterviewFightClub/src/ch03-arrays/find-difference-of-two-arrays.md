@@ -21,9 +21,11 @@ Input:  nums1 = [1,2,3], nums2 = [2,4,6]   -> Output: [[1,3],[4,6]]
 
 ## Intuition: Bidirectional Set Difference
 
-A brute-force baseline iterates over each element of `nums1`, linearly scans `nums2` to test membership, and checks whether the value was already added to the output list, repeating the same nested scan in reverse for `nums2`. That strategy requires $O(n \cdot m)$ time and mixes membership queries with manual deduplication.
+On the example `nums1 = [1, 2, 3]` and `nums2 = [2, 4, 6]`, the shared value `2` belongs to both arrays and is omitted from both output lists, leaving `[1, 3]` exclusively in `nums1` and `[4, 6]` exclusively in `nums2`, so the result is `[[1, 3], [4, 6]]`. Even if an input array repeats an exclusive value (such as `3` appearing twice in `[1, 2, 3, 3]`), the output must list each qualifying integer once.
 
-Let $S_1 = \{x \mid x \in \text{nums1}\}$ and $S_2 = \{y \mid y \in \text{nums2}\}$ denote the sets of distinct integers in each input array. The specification asks for the ordered pair of asymmetric set differences $(S_1 \setminus S_2,\; S_2 \setminus S_1)$. Materializing `set1` and `set2` as hash sets resolves both subproblems simultaneously: hash-set construction eliminates all duplicate elements in $O(n + m)$ expected time, and each subsequent membership query runs in $O(1)$ expected time. Iterating over the distinct keys of $S_1$ and filtering out keys present in $S_2$ produces $S_1 \setminus S_2$ in $O(|S_1|)$ expected time without duplicates; performing the symmetric pass over $S_2$ against $S_1$ produces $S_2 \setminus S_1$ in $O(|S_2|)$ expected time.
+Let $n = |\text{nums1}|$ and $m = |\text{nums2}|$ denote the lengths of the two input arrays. A brute-force baseline iterates over each element of `nums1`, linearly scans `nums2` to test membership, and checks whether the value was already added to the output list, repeating the same nested scan in reverse for `nums2`. That strategy requires $O(n \cdot m)$ time and entangles membership queries with manual deduplication.
+
+Formally, let $S_1 = \{x \mid x \in \text{nums1}\}$ and $S_2 = \{y \mid y \in \text{nums2}\}$ denote the sets of distinct integers in `nums1` and `nums2` (with sizes $|S_1| \le n$ and $|S_2| \le m$). The specification asks for the ordered pair of asymmetric set differences $(S_1 \setminus S_2,\; S_2 \setminus S_1)$. In the algorithm, inserting all elements of `nums1` and `nums2` into hash sets `set1` and `set2` collapses all duplicates upfront in $O(n + m)$ expected time and supports $O(1)$ expected-time membership checks. Scanning the distinct keys of `set1` and retaining those absent from `set2` produces $S_1 \setminus S_2$ in $O(|S_1|)$ expected time without duplicates, and the symmetric scan of `set2` against `set1` produces $S_2 \setminus S_1$ in $O(|S_2|)$ expected time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span> Converting both arrays into hash sets $S_1$ and $S_2$ enforces deduplication upfront and reduces membership testing to $O(1)$ expected time, allowing both asymmetric differences $S_1 \setminus S_2$ and $S_2 \setminus S_1$ to be computed in $O(n + m)$ expected time.
@@ -83,6 +85,7 @@ public class FindDifferenceOfTwoArrays {
     public List<List<Integer>> findDifference(int[] nums1, int[] nums2) {
         Set<Integer> s1 = new HashSet<>();
         Set<Integer> s2 = new HashSet<>();
+
         for (int n : nums1) s1.add(n);
         for (int n : nums2) s2.add(n);
 
@@ -112,6 +115,7 @@ public:
         std::unordered_set<int> s2(nums2.begin(), nums2.end());
 
         std::vector<std::vector<int>> result(2);
+
         for (int n : s1) if (!s2.count(n)) result[0].push_back(n);
         for (int n : s2) if (!s1.count(n)) result[1].push_back(n);
         return result;

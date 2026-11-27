@@ -23,12 +23,14 @@ Input:  nums = [7,8,9,11,12] -> Output: 1
 
 ## Intuition: Bounding the Answer and Encoding Presence in Place
 
+Consider `nums = [3, 4, -1, 1]` of length `n = 4`. With only `4` entries, the smallest missing positive integer must lie in `{1, 2, 3, 4, 5}`: either all of `1..4` are present (making the answer `5`), or at least one of `1..4` is missing. To mark which values in `1..4` appear without allocating an extra array, first replace non-positive entries like `-1` with `5` (`[3, 4, 5, 1]`), then negate the entry at index `v - 1` for each seen value `v` in `1..4` (`[-3, 4, -5, -1]`). Index `1` stays positive (`4 > 0`), immediately revealing that `1 + 1 = 2` is the smallest missing positive integer.
+
 Standard baselines each violate one of the two strict resource bounds. Comparison-based sorting groups duplicates and exposes the first gap in a subsequent linear pass, but requires $\Omega(n \log n)$ time and violates the $O(n)$ time budget. Inserting all elements into an auxiliary hash set resolves membership queries for $1, 2, \dots, n + 1$ in $O(n)$ expected time, but allocates $\Theta(n)$ auxiliary memory and violates the $O(1)$ space constraint. Achieving $O(n)$ time and $O(1)$ auxiliary space simultaneously requires repurposing the input array `nums` itself as a direct-address hash table.
 
-Because `nums` contains exactly $n$ elements, the pigeonhole principle guarantees that the smallest missing positive integer lies in the closed interval $[1, n + 1]$. If every integer in $1 \dots n$ is present, then the answer is $n + 1$; otherwise, at least one integer in $1 \dots n$ is absent. Any value $x \le 0$ or $x > n$ cannot be the smallest missing positive integer and does not need to be represented. This upper bound permits the array itself to serve as an in-place Boolean presence table for the domain $1 \dots n$, using the sign bit of `nums[v - 1]` to record whether value `v` has been observed. The algorithm proceeds in three linear passes:
+Because `nums` contains exactly $n$ elements, the pigeonhole principle guarantees that the smallest missing positive integer lies in the closed interval $[1, n + 1]$. Any element $x$ outside this range ($x \le 0$ or $x > n$) cannot be the smallest missing positive integer and does not need to be marked. In the algorithm, this bound lets indices $0 \dots n - 1$ serve as an in-place presence table for values $1 \dots n$ across three linear passes, using the sign bit of `nums[v - 1]` to record whether value $v$ appeared:
 
 1. **Sanitization:** replace every non-positive element (`nums[i] <= 0`) with the sentinel value $n + 1$, which lies strictly outside the markable range $1 \dots n$.
-2. **Sign marking:** for each element `nums[i]`, recover its original magnitude `v = |nums[i]|`; if $1 \le v \le n$, ensure `nums[v - 1]` is negative so that index `v - 1` records the presence of value `v`.
+2. **Sign marking:** for each element `nums[i]`, recover its original magnitude $v = |\text{nums}[i]|$; if $1 \le v \le n$, ensure `nums[v - 1]` is negative so that index `v - 1` records the presence of value $v$.
 3. **First-positive scan:** locate the smallest index `i` for which `nums[i] > 0`, which indicates that `i + 1` was never marked and is therefore the smallest missing positive integer; if all $n$ entries are negative, return $n + 1$.
 
 <div class="callout keyidea">
@@ -181,6 +183,7 @@ def first_missing_positive(nums: list[int]) -> int:
     for i in range(n):                       # first unmarked cell
         if nums[i] > 0:
             return i + 1
+
     return n + 1
 ```
 

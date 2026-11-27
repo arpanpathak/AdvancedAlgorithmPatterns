@@ -30,12 +30,14 @@ Block 3 is optimal: gym at distance 1, school at 0, store at 1 -> score = max(1,
 
 ## Intuition: Reformulating Nearest Distance as Binary Search
 
-A direct all-pairs evaluation inspects every block and every required amenity by scanning the entire street to locate the closest block offering that amenity. This exhaustive strategy runs in $O(B^2 R)$ time, which suffices for small inputs but performs redundant linear scans across repeated queries. A more structured formulation separates indexing from querying in two stages:
+Walk through the 5-block street in the example above and list the block indices where each amenity appears: `gym -> [1, 2]`, `school -> [0, 2, 3, 4]`, and `store -> [4]`. To score candidate block `3`, there is no need to scan the entire street. For `gym`, block `3` falls just past the end of `[1, 2]`, so the closest gym is at index `2` (distance `3 - 2 = 1`). For `school`, index `3` is present in `[0, 2, 3, 4]` (distance `0`). For `store`, index `3` falls just before `[4]`, so the closest store is at index `4` (distance `4 - 3 = 1`). The block's score is the worst of those three distances: `max(1, 0, 1) = 1`.
 
-1. **Inverted amenity indexing:** In a single linear pass over the street, construct for each amenity a sorted list of block indices where that amenity is present. Because blocks are visited in increasing index order, each list is naturally sorted without additional sorting overhead, requiring $O(B \cdot A)$ time where `A` denotes the number of amenities per block.
-2. **Binary-search nearest-neighbor lookup:** For any candidate block `b` and required amenity, the closest block offering that amenity must be one of the immediate neighbors of `b` in that amenity's sorted index list. A binary search locates the insertion point of `b` in $O(\log K)$ time (where $K$ is the number of blocks providing that amenity), after which examining at most the two elements adjacent to the insertion point yields the exact minimum distance.
+Formally, let $B$ be the number of blocks on the street, $A$ the number of amenities recorded per block, $R$ the number of required amenities, and $K$ the maximum number of blocks providing any single amenity. A direct all-pairs evaluation inspects every block and every required amenity by scanning the entire street, running in $O(B^2 R)$ time. Separating indexing from querying eliminates those repeated linear scans in two stages:
 
-The score of block `b` is then the maximum of these nearest-neighbor distances over all $R$ required amenities, costing $O(R \log K)$ per block and $O(B R \log K)$ overall. The binary search acts as a standard lower-bound subroutine, reusing the same insertion-point principle introduced in [1.18](search-insert-position.md).
+1. **Inverted amenity indexing:** In a single linear pass over the street, construct for each amenity a sorted list of block indices where that amenity is present. Because blocks are visited in increasing index order, each list is naturally sorted without additional sorting overhead, requiring $O(B \cdot A)$ time.
+2. **Binary-search nearest-neighbor lookup:** For any candidate block `b` and required amenity, the closest block offering that amenity must be one of the immediate neighbors of `b` in that amenity's sorted index list. A binary search locates the insertion point of `b` in $O(\log K)$ time, after which examining at most the two elements adjacent to the insertion point yields the exact minimum distance.
+
+The score of block `b` is then the maximum of these nearest-neighbor distances over all $R$ required amenities, costing $O(R \log K)$ per block and $O(B R \log K)$ overall. In the algorithm, this means the outer loop evaluates each block, the inner loop runs one binary search per required amenity, and each search inspects only the two list entries bracketing the insertion point. The binary search acts as a standard lower-bound subroutine, reusing the same insertion-point principle introduced in [1.18](search-insert-position.md).
 
 The accompanying reference implementation also demonstrates the standard insertion-point encoding `-(low + 1)` on an unsuccessful lookup, which makes the left and right candidate distance checks explicit and self-contained.
 
@@ -115,6 +117,7 @@ public class ApartmentHunting {
      */
     public int findBestBlock(List<Map<String, Boolean>> blocks, List<String> requirements) {
         Map<String, List<Integer>> amenityMap = new HashMap<>();
+
         for (int i = 0; i < blocks.size(); i++) {
             for (Map.Entry<String, Boolean> e : blocks.get(i).entrySet()) {
                 if (e.getValue()) {
@@ -122,18 +125,22 @@ public class ApartmentHunting {
                 }
             }
         }
+
         for (String req : requirements) {
             if (!amenityMap.containsKey(req)) return -1;
         }
 
         int bestBlock = -1, bestScore = Integer.MAX_VALUE;
+
         for (int i = 0; i < blocks.size(); i++) {
             int score = 0;
+
             for (String req : requirements) {
                 score = Math.max(score, closestDistance(i, amenityMap.get(req)));
             }
             if (score < bestScore) { bestScore = score; bestBlock = i; }
         }
+
         return bestBlock;
     }
 
@@ -170,23 +177,28 @@ public:
     int findBestBlock(const std::vector<std::map<std::string, bool>>& blocks,
                       const std::vector<std::string>& requirements) {
         std::map<std::string, std::vector<int>> amenityMap;
+
         for (int i = 0; i < (int)blocks.size(); i++) {
             for (const auto& [amenity, present] : blocks[i]) {
                 if (present) amenityMap[amenity].push_back(i);
             }
         }
+
         for (const auto& req : requirements) {
             if (!amenityMap.count(req)) return -1;
         }
 
         int bestBlock = -1, bestScore = INT_MAX;
+
         for (int i = 0; i < (int)blocks.size(); i++) {
             int score = 0;
+
             for (const auto& req : requirements) {
                 score = std::max(score, closestDistance(i, amenityMap[req]));
             }
             if (score < bestScore) { bestScore = score; bestBlock = i; }
         }
+
         return bestBlock;
     }
 
@@ -217,6 +229,7 @@ def find_best_block(blocks: list[dict[str, bool]], requirements: list[str]) -> i
     @return:             index of the optimal block, or -1 if a requirement is missing citywide
     """
     amenity_map: dict[str, list[int]] = {}
+
     for index, block in enumerate(blocks):
         for amenity, present in block.items():
             if present:
@@ -240,10 +253,12 @@ def find_best_block(blocks: list[dict[str, bool]], requirements: list[str]) -> i
         return min(left, right)
 
     best_block, best_score = -1, float("inf")
+
     for index in range(len(blocks)):
         score = max(closest_distance(index, amenity_map[req]) for req in requirements)
         if score < best_score:
             best_score, best_block = score, index
+
     return best_block
 ```
 
@@ -259,6 +274,7 @@ impl Solution {
         requirements: Vec<String>,
     ) -> i32 {
         let mut amenity_map: HashMap<String, Vec<i32>> = HashMap::new();
+
         for (i, block) in blocks.iter().enumerate() {
             for (amenity, present) in block {
                 if *present {
@@ -266,6 +282,7 @@ impl Solution {
                 }
             }
         }
+
         for req in &requirements {
             if !amenity_map.contains_key(req) {
                 return -1;
@@ -274,8 +291,10 @@ impl Solution {
 
         let mut best_block = -1;
         let mut best_score = i32::MAX;
+
         for i in 0..blocks.len() as i32 {
             let mut score = 0;
+
             for req in &requirements {
                 let positions = &amenity_map[req];
                 score = score.max(Self::closest_distance(i, positions));
@@ -285,6 +304,7 @@ impl Solution {
                 best_block = i;
             }
         }
+
         best_block
     }
 
@@ -340,7 +360,7 @@ $$
 T(B, R) = O(B \cdot R \cdot \log K), \qquad S = O(B \cdot A)
 $$
 
-For $B = 100$ and $R = 3$, the scoring phase performs roughly $100 \times 3 \times 7 \approx 2{,}100$ operations compared to $30{,}000$ for the all-pairs scan, and the relative speedup increases as the street length grows.
+Each factor maps directly to the code structure: the outer loop iterates over $B$ blocks, the inner loop checks $R$ required amenities, each lookup halves a sorted list of at most $K$ indices, and the inverted index stores at most $B \cdot A$ entries. For $B = 100$ and $R = 3$, the scoring phase performs roughly $100 \times 3 \times 7 \approx 2{,}100$ operations compared to $30{,}000$ for the all-pairs scan, and the relative speedup increases as the street length grows.
 
 ## Variants and Follow-Ups
 

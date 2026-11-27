@@ -23,7 +23,7 @@ Input:  s = "))(("           -> Output: ""
 
 ## Intuition: One Pass Marks Invalid Indices; a Second Pass Filters
 
-Enumerating subsets of parentheses to remove via backtracking or breadth-first search explores up to $2^n$ states, which is intractable when $n = 10^5$. Deleting characters in-place from a mutable string during a single pass also degrades to $O(n^2)$ time because each deletion shifts the trailing suffix.
+Consider `s = "a)b(c)d"`. Scanning left to right, the `')'` at index `1` arrives with no preceding unmatched `'('`, so index `1` cannot belong to any valid pair and is marked for removal; `'('` at index `3` then pairs with `')'` at index `5`. Filtering out only index `1` yields `"ab(c)d"`. By contrast, enumerating subsets of parentheses to remove via backtracking or breadth-first search explores up to $2^n$ states for an $n$-character string (intractable at $n = 10^5$), and deleting characters in-place during a single pass degrades to $O(n^2)$ time because each deletion shifts the trailing suffix.
 
 As established in [8.17](minimum-add-to-make-parentheses-valid.md), the exact set of parentheses that cannot participate in any valid matching consists of (1) every `')'` encountered when no unmatched `'('` is currently open, and (2) every `'('` that remains unclosed at the end of the string. Separating identification from reconstruction across two linear passes eliminates shifting overhead:
 
@@ -124,9 +124,11 @@ public class MinimumRemoveToMakeValidParentheses {
         remove.addAll(stack);     // unmatched opens
 
         StringBuilder sb = new StringBuilder();
+
         for (int i = 0; i < s.length(); i++) {
             if (!remove.contains(i)) sb.append(s.charAt(i));
         }
+
         return sb.toString();
     }
 }
@@ -154,12 +156,15 @@ public:
                 else stack.pop();
             }
         }
+
         while (!stack.empty()) { remove.insert(stack.top()); stack.pop(); }
 
         std::string result;
+
         for (int i = 0; i < (int)s.size(); i++) {
             if (!remove.count(i)) result += s[i];
         }
+
         return result;
     }
 };

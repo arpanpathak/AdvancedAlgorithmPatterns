@@ -30,7 +30,9 @@ Output: 1
 
 ## Intuition: two heaps separating idle rooms from occupied rooms
 
-Scanning all `n` rooms linearly for each of the $m$ meetings to find either the lowest-numbered free room or the earliest-finishing occupied room requires $O(m \cdot n)$ time. Even worse, maintaining a single heap ordered solely by end time fails when multiple rooms finish before `start`: among all already-free rooms, the specification demands the **lowest room index**, not the one that became free earliest.
+Consider `n = 2` rooms and `meetings = [[0, 10], [1, 5], [2, 7], [3, 4]]`. Meeting `[0, 10)` takes room `0` (lowest free index) and `[1, 5)` takes room `1`. When `[2, 7)` (duration `5`) arrives at `t = 2`, no room is free, so it waits for room `1` (earliest end time `5`) and runs `[5, 10)`. When `[3, 4)` (duration `1`) arrives at `t = 3`, both rooms are busy until `t = 10`; breaking the tie by lowest index assigns it to room `0`, running `[10, 11)`. Notice the two distinct questions the scheduler asks at every arrival: if any room is idle, which idle room has the *lowest index*; if all rooms are occupied, which occupied room finishes *earliest*?
+
+More formally, let $n$ be the number of rooms and $m$ be the number of meetings. Scanning all `n` rooms linearly for each of the $m$ meetings to find either the lowest-numbered free room or the earliest-finishing occupied room requires $O(m \cdot n)$ time. Even worse, maintaining a single heap ordered solely by end time fails when multiple rooms finish before `start`: among all already-free rooms, the specification demands the **lowest room index**, not the one that became free earliest.
 
 Every room is in one of two disjoint states at any moment, and each state requires its own priority ordering:
 
@@ -40,7 +42,7 @@ Every room is in one of two disjoint states at any moment, and each state requir
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Two-state room partition invariant:** After sorting meetings by ascending `start` time, every room resides in either `availableRooms` or `busyRooms`. Before assigning `[start, end)`, flushing all `busyRooms` entries with `endTime <= start` into `availableRooms` ensures that `availableRooms` holds the exact set of idle rooms at time `start`. If `availableRooms` is non-empty, its root is the lowest-numbered free room; otherwise, `busyRooms.peek()` is the exact room that unlocks earliest (with ties broken by smallest index), and the delayed meeting finishes at `earliestEnd + (end - start)`.
+**Two-state room partition invariant:** After sorting all $m$ meetings by ascending `start` time, every room resides in either `availableRooms` or `busyRooms`. Physically, before assigning `[start, end)`, the `while` loop pops every `busyRooms` entry with `endTime <= start` and pushes its index into `availableRooms`, guaranteeing that `availableRooms` holds the exact set of idle rooms at time `start`. If `availableRooms` is non-empty, its root is the lowest-numbered free room; otherwise, `busyRooms.poll()` returns the exact earliest-finishing room (with ties broken by smallest index), and the delayed meeting re-enters `busyRooms` with end time `earliestEnd + (end - start)`.
 
 </div>
 
@@ -144,6 +146,7 @@ public class MeetingRoomsIII {
         PriorityQueue<Busy> busy = new PriorityQueue<>(
             Comparator.comparingLong(Busy::endTime).thenComparingInt(Busy::index));
         PriorityQueue<Integer> free = new PriorityQueue<>();
+
         for (int i = 0; i < n; i++) free.offer(i);
 
         for (int[] m : meetings) {
@@ -165,9 +168,11 @@ public class MeetingRoomsIII {
         }
 
         int max = -1, result = -1;
+
         for (int i = 0; i < n; i++) {
             if (usage[i] > max) { max = usage[i]; result = i; }
         }
+
         return result;
     }
 }
@@ -197,6 +202,7 @@ public:
         std::vector<int> usage(n, 0);
         std::priority_queue<Busy, std::vector<Busy>, BusyCmp> busy;
         std::priority_queue<int, std::vector<int>, std::greater<int>> free;
+
         for (int i = 0; i < n; i++) free.push(i);
 
         for (auto& m : meetings) {
@@ -219,9 +225,11 @@ public:
         }
 
         int max = -1, result = -1;
+
         for (int i = 0; i < n; i++) {
             if (usage[i] > max) { max = usage[i]; result = i; }
         }
+
         return result;
     }
 };
@@ -325,17 +333,23 @@ Two details govern the outcome: `[2, 7]` shifts to `[5, 10]` while preserving it
 
 ## Complexity
 
+Let $m$ be the number of meetings and $n$ be the number of rooms.
+
 **Time.** Sorting $m$ meetings requires $O(m \log m)$ time, and each meeting performs a constant number of amortized heap operations over heaps of size at most $n$:
 
 $$
 T(m, n) = O(m \log m + m \log n)
 $$
 
+In the algorithm, the $O(m \log m)$ term is the upfront sort by meeting start time, and the $O(m \log n)$ term accounts for every room moving between `busyRooms` and `availableRooms` at most once per meeting assignment.
+
 **Space.** Both heaps and the usage counter array store at most $n$ entries:
 
 $$
 S(m, n) = O(n)
 $$
+
+Because every room sits in either `availableRooms` or `busyRooms` (never both), the combined size of both heaps is always exactly $n$.
 
 ## Variants and follow-ups
 

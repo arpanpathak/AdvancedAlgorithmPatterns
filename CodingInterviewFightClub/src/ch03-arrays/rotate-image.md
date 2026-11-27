@@ -35,18 +35,22 @@ Output: [[15, 13, 2, 5],
 
 ## Intuition: Decomposing a 90-Degree Rotation into Two Reflections
 
-Rotating an $n \times n$ matrix directly by allocating a second $n \times n$ grid and copying `rotated[j][n - 1 - i] = matrix[i][j]` is straightforward and executes in $O(n^2)$ time, but consumes $O(n^2)$ auxiliary memory and violates the in-place requirement. Performing the rotation in place via direct four-way cyclic ring swaps avoids extra memory, yet couples four coordinate expressions (`(r, c)`, `(c, n - 1 - r)`, `(n - 1 - r, n - 1 - c)`, `(n - 1 - c, r)`) inside nested ring-boundary loops that are sensitive to off-by-one errors.
+Consider turning the $3 \times 3$ grid `[[1, 2, 3], [4, 5, 6], [7, 8, 9]]` clockwise by 90 degrees: the top row `[1, 2, 3]` must stand upright as the rightmost column, sending `3` from the top-right corner `(0, 2)` to the bottom-right corner `(2, 2)`. Performing that turn in two simple folds makes every coordinate move predictable. First, folding the grid across its main diagonal (transposing) swaps rows into columns, turning `[1, 2, 3]` into the leftmost column `[1, 4, 7]` and moving `3` to `(2, 0)`. Second, flipping each row left to right swings that leftmost column to the right edge, placing `3` at `(2, 2)` and producing `[[7, 4, 1], [8, 5, 2], [9, 6, 3]]`.
 
-A cleaner in-place decomposition comes from elementary Euclidean geometry: every rigid rotation in the plane equals the composition of two reflections. For a 90-degree clockwise rotation of an $n \times n$ matrix, those two reflections are:
+By contrast, rotating an $n \times n$ matrix directly by allocating a second $n \times n$ grid and copying `rotated[j][n - 1 - i] = matrix[i][j]` executes in $O(n^2)$ time, but consumes $O(n^2)$ auxiliary memory and violates the in-place requirement. Performing the rotation in place via direct four-way cyclic ring swaps avoids extra memory, yet couples four coordinate expressions (`(r, c)`, `(c, n - 1 - r)`, `(n - 1 - r, n - 1 - c)`, `(n - 1 - c, r)`) inside nested ring-boundary loops that are sensitive to off-by-one errors.
+
+The two-fold decomposition rests on elementary Euclidean geometry: every rigid rotation in the plane equals the composition of two reflections. For an $n \times n$ matrix whose cells are indexed by row $i$ and column $j$ ($0 \le i, j < n$), those two reflections are:
 
 1. **Transpose** (reflection across the main diagonal): exchange `matrix[i][j]` with `matrix[j][i]`.
 2. **Horizontal row reversal** (reflection across the vertical center axis): reverse the elements within every row independently.
 
-Tracking the coordinates of an arbitrary cell $(i, j)$ demonstrates the exact equivalence of this two-stage transformation:
+Tracking the coordinates of any cell at row $i$ and column $j$ confirms the exact equivalence of this two-stage transformation:
 
 $$
 (i, j) \xrightarrow{\text{transpose}} (j, i) \xrightarrow{\text{reverse row}} (j, n-1-i)
 $$
+
+In the algorithm, the first nested loop swaps each upper-triangle cell `(i, j)` across the diagonal into `(j, i)`, and the second pass applies converging left and right pointers within row `j` to move the entry from column `i` to column `n - 1 - i`.
 
 <figure>
 <img src="../figures/ch03_rotate_image_steps.svg" alt="Rotate Image transpose and row-reversal stages diagram"/>
@@ -139,8 +143,10 @@ public class RotateImage {
                 matrix[j][i] = tmp;
             }
         }
+
         for (int i = 0; i < n; i++) {                 // reverse each row
             int left = 0, right = n - 1;
+
             while (left < right) {
                 int tmp = matrix[i][left];
                 matrix[i][left] = matrix[i][right];
@@ -170,6 +176,7 @@ public:
                 std::swap(matrix[i][j], matrix[j][i]);
             }
         }
+
         for (int i = 0; i < n; i++) {                 // reverse each row
             std::reverse(matrix[i].begin(), matrix[i].end());
         }
@@ -183,6 +190,7 @@ def rotate(matrix: list[list[int]]) -> None:
     @param matrix: the n x n matrix to rotate 90° clockwise in place
     """
     n = len(matrix)
+
     for i in range(n):                        # transpose
         for j in range(i, n):
             matrix[i][j], matrix[j][i] = matrix[j][i], matrix[i][j]
@@ -195,6 +203,7 @@ impl Solution {
     /// @param matrix the n x n matrix to rotate 90° clockwise in place
     pub fn rotate(matrix: &mut Vec<Vec<i32>>) {
         let n = matrix.len();
+
         for i in 0..n {                       // transpose
             for j in i..n {
                 let tmp = matrix[i][j];
@@ -202,6 +211,7 @@ impl Solution {
                 matrix[j][i] = tmp;
             }
         }
+
         for row in matrix.iter_mut() {        // reverse each row
             row.reverse();
         }

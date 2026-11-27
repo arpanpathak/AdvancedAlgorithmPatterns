@@ -31,14 +31,16 @@ Output: 10   (the bowl: every interior cell holds 3 - height)
 
 ## Intuition: Boundary Contraction Through the Weakest Wall
 
-In one dimension, water above a bar is bounded solely by the tallest walls to its left and right, permitting a single linear pass. In two dimensions, water at an interior cell $(r, c)$ can escape along *any* four-directional path to the outer grid perimeter. Computing the independent minimax bottleneck path for every interior cell via repeated flood fills costs $O(mn)$ per cell and $O((mn)^2)$ overall, which times out on $200 \times 200$ grids ($4 \times 10^4$ cells).
+Picture the $3 \times 6$ elevation grid `[[1,4,3,1,3,2], [3,2,1,3,2,4], [2,3,3,2,3,1]]` as a terrain surrounded by a watertight ring along its outer border. Water poured over the terrain always escapes over the **lowest** fence post on that enclosing ring first. After the lowest border posts of height `1` and `2` are checked, the lowest fence post adjacent to the unvisited interior is `(1, 0)` at height `3`. Because no remaining border post is lower than `3`, its unvisited interior neighbor `(1, 1)` (ground height `2`) cannot drain below `3`; it therefore traps `3 - 2 = 1` unit of water and joins the enclosing fence at effective height `3`. That raised fence post `(1, 1)` then reaches `(1, 2)` (ground height `1`), which traps `3 - 1 = 2` units of water and joins the fence at effective height `3` as well.
+
+In one dimension, water above a bar is bounded solely by the tallest walls to its left and right, permitting a single linear pass. In two dimensions, on an $m \times n$ grid, water at an interior cell $(r, c)$ can escape along *any* four-directional path to the outer perimeter. Computing the independent minimax bottleneck path for every interior cell via repeated flood fills costs $O(mn)$ per cell and $O((mn)^2)$ overall, which times out on $200 \times 200$ grids ($4 \times 10^4$ cells).
 
 Inverting the direction of search eliminates all redundant path exploration. Rather than tracing outward from each interior cell, the algorithm models the entire outer perimeter as a contracting boundary wall stored in a **min-heap** ordered by effective wall height. Every perimeter cell is inserted into the min-heap and marked visited. Repeatedly popping the minimum-height boundary cell $(h, r, c)$ contracts the frontier inward through the weakest wall currently exposed.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Minimax weakest-wall invariant:** Let $h$ be the minimum effective elevation across all cells on the current boundary. Because no path to the outer perimeter can pass through a boundary cell strictly lower than $h$, any unvisited neighbor $(nr, nc)$ of the popped cell has exact equilibrium water surface $\max(h, \text{heightMap}[nr][nc])$. Consequently, $(nr, nc)$ traps $\max(0, h - \text{heightMap}[nr][nc])$ units of water and joins the contracting boundary with effective wall height $\max(h, \text{heightMap}[nr][nc])$.
+**Minimax weakest-wall invariant:** Let $h$ be the minimum effective elevation across all cells currently on the boundary heap, and let $(nr, nc)$ be an unvisited four-directional neighbor of the popped boundary cell with ground elevation $\text{heightMap}[nr][nc]$. Because no escape path to the outer perimeter can pass through a boundary cell strictly lower than $h$, the exact equilibrium water surface at $(nr, nc)$ is $\max(h, \text{heightMap}[nr][nc])$. Physically, this means the loop adds $\max(0, h - \text{heightMap}[nr][nc])$ to `water` and pushes $(nr, nc)$ onto the min-heap with effective wall height $\max(h, \text{heightMap}[nr][nc])$ so that trapped water acts as part of the retaining wall for deeper interior cells.
 
 </div>
 
@@ -142,6 +144,7 @@ public class TrappingRainWaterII {
             pq.offer(new Cell(heightMap[r][cols - 1], r, cols - 1));
             visited[r][0] = visited[r][cols - 1] = true;
         }
+
         for (int c = 1; c < cols - 1; c++) {
             pq.offer(new Cell(heightMap[0][c], 0, c));
             pq.offer(new Cell(heightMap[rows - 1][c], rows - 1, c));
@@ -150,8 +153,10 @@ public class TrappingRainWaterII {
 
         int water = 0;
         int[] d = {0, 1, 0, -1, 0};
+
         while (!pq.isEmpty()) {
             Cell cell = pq.poll();                       // the weakest wall now
+
             for (int i = 0; i < 4; i++) {
                 int nr = cell.r() + d[i], nc = cell.c() + d[i + 1];
                 if (nr >= 0 && nr < rows && nc >= 0 && nc < cols && !visited[nr][nc]) {
@@ -161,6 +166,7 @@ public class TrappingRainWaterII {
                 }
             }
         }
+
         return water;
     }
 }
@@ -192,6 +198,7 @@ public:
             pq.push({heightMap[r][cols - 1], r, cols - 1});
             visited[r][0] = visited[r][cols - 1] = true;
         }
+
         for (int c = 1; c < cols - 1; c++) {
             pq.push({heightMap[0][c], 0, c});
             pq.push({heightMap[rows - 1][c], rows - 1, c});
@@ -200,6 +207,7 @@ public:
 
         int water = 0;
         int dr[4] = {0, 1, 0, -1}, dc[4] = {1, 0, -1, 0};
+
         while (!pq.empty()) {
             auto [h, r, c] = pq.top();                   // the weakest wall now
             pq.pop();
@@ -213,6 +221,7 @@ public:
                 }
             }
         }
+
         return water;
     }
 };
@@ -243,13 +252,16 @@ def trap_rain_water(height_map: list[list[int]]) -> int:
             visited[r][c] = True
 
     water = 0
+
     while pq:
         h, r, c = heapq.heappop(pq)                # the weakest wall now
+
         for nr, nc in ((r + 1, c), (r - 1, c), (r, c + 1), (r, c - 1)):
             if 0 <= nr < rows and 0 <= nc < cols and not visited[nr][nc]:
                 visited[nr][nc] = True
                 water += max(0, h - height_map[nr][nc])
                 heapq.heappush(pq, (max(h, height_map[nr][nc]), nr, nc))
+
     return water
 ```
 
@@ -272,6 +284,7 @@ impl Solution {
                 visited[r][c] = true;
             }
         }
+
         for c in 1..cols - 1 {
             for &r in &[0, rows - 1] {
                 pq.push(Reverse((height_map[r][c], r, c)));
@@ -280,6 +293,7 @@ impl Solution {
         }
 
         let mut water = 0;
+
         while let Some(Reverse((h, r, c))) = pq.pop() {   // the weakest wall now
             for (nr, nc) in [(r + 1, c), (r.wrapping_sub(1), c), (r, c + 1), (r, c.wrapping_sub(1))] {
                 if nr < rows && nc < cols && !visited[nr][nc] {
@@ -289,6 +303,7 @@ impl Solution {
                 }
             }
         }
+
         water
     }
 }
@@ -327,17 +342,23 @@ The center cell `(2, 2)` is reached last because it is separated from the outer 
 
 ## Complexity
 
+Let $m$ be the number of rows and $n$ be the number of columns in `heightMap`.
+
 **Time.** Every cell in the $m \times n$ grid is inserted into and extracted from the priority queue at most once, with each heap operation costing $O(\log(mn))$:
 
 $$
 T(m, n) = O(mn \log(mn))
 $$
 
+In the algorithm, marking `visited[nr][nc] = true` upon enqueue guarantees that each of the $mn$ cells triggers one `pq.offer`, one `pq.poll`, and four constant-time neighbor checks.
+
 **Space.** The visited matrix and the priority queue frontier each require space proportional to the grid area:
 
 $$
 S(m, n) = O(mn)
 $$
+
+Both `visited` and `pq` hold at most one entry per grid cell, keeping memory linear in total cell count $mn$.
 
 ## Variants and Follow-Ups
 

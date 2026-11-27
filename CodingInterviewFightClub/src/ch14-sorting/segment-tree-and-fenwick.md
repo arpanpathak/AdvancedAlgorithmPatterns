@@ -13,12 +13,14 @@ Support **point updates** and **range-sum queries** on a mutable array in $O(\lo
 
 ## Intuition: Hierarchical Interval Decomposition
 
-A plain array supports $O(1)$ point updates but requires $O(n)$ range-sum queries. Conversely, a static prefix-sum array supports $O(1)$ range queries but requires $O(n)$ time to rebuild suffixes after any single point update. Under mixed workloads of $q$ updates and queries, both baselines degrade to $O(q \cdot n)$.
+Consider an 8-element array indexed `1..8`. Summing the prefix `1..7` in a plain array visits 7 entries, whereas caching power-of-two blocks `[1..4]`, `[5..6]`, and `[7..7]` answers the same prefix query by adding only three numbers (`tree[7] + tree[6] + tree[4]`). Likewise, updating index `3` touches only the three cached blocks that cover position `3` (`tree[3]`, `tree[4]`, and `tree[8]`), leaving all other entries untouched.
+
+Formally, for an array of length $n$ under a mixed workload of $q$ updates and queries, a plain array supports $O(1)$ point updates but requires $O(n)$ range-sum queries, while a static prefix-sum array supports $O(1)$ range queries but requires $O(n)$ time to rebuild suffixes after any point update. Both baselines therefore degrade to $O(q \cdot n)$.
 
 Hierarchical range structures resolve this tension by caching partial aggregates over **dyadic (power-of-two) or recursively halved intervals** so that every element belongs to only $O(\log n)$ cached intervals and every query decomposes into at most $O(\log n)$ disjoint intervals:
 
-- **Fenwick Tree (Binary Indexed Tree):** Stores a 1-based array where `tree[i]` aggregates the half-open suffix `(i - lsb(i), i]` of length `lsb(i) = i & -i` (the lowest set bit of `i` in two's-complement arithmetic). Updating index `i` climbs to covering ancestors via `i += i & -i`, while querying prefix `[1..i]` strips disjoint blocks via `i -= i & -i`.
-- **Segment Tree:** Explicitly partitions `[0..n - 1]` into a binary tree of intervals `[left, mid]` and `[mid + 1, right]`. Any query `[ql, qr]` resolves through three cases: disjoint (return identity `0`), fully covered (return `tree[node]`), or partial overlap (recurse on both children).
+- **Fenwick Tree (Binary Indexed Tree):** Stores a 1-based array where each index `i` covers the half-open suffix `(i - lsb(i), i]`. Here `lsb(i) = i & -i` is the value of the lowest set bit of `i` in two's-complement binary (for instance, `6` is `0110₂`, so `lsb(6) = 2` and `tree[6]` sums `[5..6]`). Updating index `i` climbs to covering ancestors via `i += i & -i` (jumping to the next wider block that also contains `i`), while querying prefix `[1..i]` strips disjoint blocks via `i -= i & -i` (peeling off the current block to land on the immediately preceding prefix block).
+- **Segment Tree:** Explicitly partitions `[0..n - 1]` into a binary tree where each `node` caches the aggregate of `[left, right]` and splits into `[left, mid]` and `[mid + 1, right]`. Any query `[ql, qr]` resolves through three cases: disjoint (return identity `0` and prune the subtree), fully covered (return `tree[node]` without descending), or partial overlap (recurse on both children).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -127,7 +129,7 @@ class SegmentTree(private val arr: IntArray) {
 }
 ```
 
-**Array sizing (`4n` nodes).** For an arbitrary input length $n$ (including non-powers of two), a complete binary tree indexed by `2 * node + 1` and `2 * node + 2` requires strictly fewer than $4n$ slots in the worst case. Sizing the backing array to $4n$ provides a safe, uniform upper bound equivalent to allocating $2 \cdot 2^{\lceil \log_2 n \rceil} - 1$ entries.
+**Array sizing (`4n` nodes).** For an arbitrary input length $n$ (including non-powers of two), rounding the leaf layer up to the next power of two $2^{\lceil \log_2 n \rceil}$ produces a complete binary tree with $2 \cdot 2^{\lceil \log_2 n \rceil} - 1 < 4n$ slots in the worst case. Sizing the backing array to `4 * n` ensures child index calculations `2 * node + 1` and `2 * node + 2` never write out of bounds even at the deepest split of a non-power-of-two array.
 
 **Lazy propagation and 2-D extensions.** The full `SegmentTree.kt` implementation uses the `lazy` array to support **range updates** in $O(\log n)$: a pending delta is recorded at an internal node and pushed down to its children only when a subsequent traversal visits that subtree. The two-dimensional variant (`RangeSumQuery2dMutable.kt`) nests Fenwick or segment trees across rows and columns to answer mutable submatrix queries.
 
@@ -150,6 +152,7 @@ class FenwickTree:
 
     def update(self, index: int, delta: int) -> None:
         i = index
+
         while i < len(self.tree):
             self.tree[i] += delta
             i += i & -i                    # next ancestor
@@ -157,11 +160,12 @@ class FenwickTree:
     def query(self, index: int) -> int:
         total = 0
         i = index
+
         while i > 0:
             total += self.tree[i]
             i -= i & -i                    # parent
-        return total
 
+        return total
 
 class SegmentTree:
     def __init__(self, arr: list[int]):
@@ -207,10 +211,12 @@ impl FenwickTree {
 
     fn query(&self, mut index: usize) -> i64 {
         let mut total = 0;
+
         while index > 0 {
             total += self.tree[index];
             index -= index & index.wrapping_neg();      // parent
         }
+
         total
     }
 }

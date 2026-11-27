@@ -22,9 +22,17 @@ Output: 16
 
 ## Intuition: Counting Exposed Edges
 
-**Why full graph traversal is unnecessary.** Locating the first land cell and running DFS or BFS across the island computes the correct perimeter, but it requires $O(m \cdot n)$ auxiliary memory for a visited matrix and recursion stack (or queue). Because the grid contains a single island and perimeter is a purely local edge property, graph connectivity bookkeeping adds space overhead without reducing time complexity.
+Consider the example $4 \times 4$ grid `[[0,1,0,0],[1,1,1,0],[0,1,0,0],[1,1,0,0]]`, which contains 7 land cells (`1`s). Look at two contrasting land cells: `(0, 1)` sits against the top border with water (`0`) on its left and right and land below, so 3 of its 4 unit sides face outward; by contrast, `(1, 1)` is surrounded by land on all four sides, so it contributes `0` to the perimeter. Summing the exposed sides across all 7 land cells in row-major order (`3 + 3 + 0 + 3 + 2 + 3 + 2`) produces `16` directly without ever tracing connected paths.
 
-**Structural invariant.** Every land cell $(r, c)$ has four unit-length sides. A side lies on the island's perimeter if and only if the orthogonal neighbor across that side either lies outside the grid boundaries or contains water (`0`). Every internal edge shared by two adjacent land cells has neither side exposed, so summing exposed sides over all land cells evaluates the exact global identity $\text{perimeter} = 4 \cdot |\text{land}| - 2 \cdot |\text{shared edges}|$ in a single row-major scan.
+**Why full graph traversal is unnecessary.** On a grid with $m$ rows and $n$ columns, locating the first land cell and running DFS or BFS across the island computes the correct perimeter, but it requires $O(m \cdot n)$ auxiliary memory for a visited matrix and recursion stack (or queue). Because the grid contains a single island and perimeter is a purely local edge property, graph connectivity bookkeeping adds space overhead without reducing time complexity.
+
+**Structural invariant.** Every land cell `(r, c)` has four unit-length sides. A side lies on the island's perimeter if and only if the orthogonal neighbor across that side either lies outside the grid boundaries or contains water (`0`). Letting $|\text{land}|$ denote the total number of land cells and $|\text{shared edges}|$ denote the number of internal edges between orthogonally adjacent land cells, every internal edge hides two unit sides (one from each neighboring land cell), yielding the global identity:
+
+$$
+\text{perimeter} = 4 \cdot |\text{land}| - 2 \cdot |\text{shared edges}|
+$$
+
+In the algorithm, checking the four orthogonal neighbors of each `1` cell and incrementing `perimeter` whenever a direction faces water or the grid border evaluates this exact sum in a single row-major scan without counting shared edges separately.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -118,6 +126,7 @@ public class IslandPerimeter {
                 }
             }
         }
+
         return perimeter;
     }
 }
@@ -146,6 +155,7 @@ public:
                 }
             }
         }
+
         return perimeter;
     }
 };
@@ -191,6 +201,7 @@ impl Solution {
                 }
             }
         }
+
         perimeter
     }
 }
@@ -213,17 +224,21 @@ Total perimeter: 3 + 3 + 0 + 3 + 2 + 3 + 2 = 16
 
 ## Complexity
 
-**Time.** The algorithm performs a single pass over all grid cells, executing four constant-time neighbor checks per land cell:
+**Time.** On a grid with $m$ rows and $n$ columns, the algorithm performs a single pass over all grid cells, executing four constant-time neighbor checks per land cell:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
+
+In the nested loops, each cell `(r, c)` is inspected once, and every land cell evaluates four short-circuit boundary/water predicates to update `perimeter`.
 
 **Space.** Only a scalar accumulator and loop indices are maintained:
 
 $$
 S(m, n) = O(1)
 $$
+
+No visited matrix, queue, or recursion stack is allocated; memory usage stays constant regardless of grid dimensions.
 
 ## Variants and Follow-Ups
 

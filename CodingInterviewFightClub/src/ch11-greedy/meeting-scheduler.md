@@ -22,23 +22,25 @@ Output: [60,68]
 
 ## Intuition: Two-Pointer Overlap with a Duration Filter
 
-Evaluating every pair `(slots1[i], slots2[j])` requires $\Theta(s_1 s_2)$ comparisons, because it tests intervals from opposite ends of the timeline that cannot possibly intersect. Since each participant's availability intervals are pairwise disjoint, sorting both schedules by start time places both lists in strictly increasing order of both start and end coordinates.
+Consider `slots1 = [[10, 50], [60, 120], [140, 210]]`, `slots2 = [[0, 15], [60, 70]]`, and `duration = 8`. Comparing the first slots `[10, 50]` and `[0, 15]` yields a 5-unit overlap `[10, 15]`, which is shorter than 8. Because `[0, 15]` ends at time 15 while `[10, 50]` remains open until 50, `[0, 15]` cannot overlap any later slot in `slots1` (all of which start after 50). Advancing past `[0, 15]` to `[60, 70]` compares `[10, 50]` against `[60, 70]`; now `[10, 50]` ends first and is discarded, exposing the 10-unit overlap `[60, 70]` and the earliest valid window `[60, 68]`.
 
-With both schedules sorted, a two-pointer scan (as in [Section 3.24](../ch03-arrays/interval-list-intersections.md)) visits every non-empty intersection in chronological order. For the current pair `(slots1[i], slots2[j])`, their intersection is `[maxStart, minEnd]`, where:
+Let $s_1$ and $s_2$ denote the number of intervals in `slots1` and `slots2`, respectively. Evaluating every pair `(slots1[i], slots2[j])` requires $\Theta(s_1 s_2)$ comparisons, because it tests intervals from opposite ends of the timeline that cannot possibly intersect. Since each participant's availability intervals are pairwise disjoint, sorting both schedules by start time places both lists in strictly increasing order of both start and end coordinates.
+
+With both schedules sorted, a two-pointer scan (as in [Section 3.24](../ch03-arrays/interval-list-intersections.md)) maintains indices `i` into `slots1` and `j` into `slots2` and visits every non-empty intersection in chronological order. For the current pair `(slots1[i], slots2[j])`, their candidate intersection is `[maxStart, minEnd]`, where:
 
 $$
 \text{maxStart} = \max(\text{slots1}[i][0],\; \text{slots2}[j][0]), \qquad \text{minEnd} = \min(\text{slots1}[i][1],\; \text{slots2}[j][1]).
 $$
 
-If `minEnd - maxStart >= duration`, the prefix `[maxStart, maxStart + duration]` is a valid common slot and can be returned immediately. Otherwise, the pointer on the interval with the smaller end time advances.
+In the algorithm, `maxStart` is the earliest time both participants are simultaneously free and `minEnd` is the earliest time either participant becomes busy, so `minEnd - maxStart` gives the exact overlap length. If `minEnd - maxStart >= duration`, the prefix `[maxStart, maxStart + duration]` is a valid common slot and can be returned immediately. Otherwise, the pointer on the interval with the smaller end time advances.
 
-**Pointer-advancement invariant.** Suppose `slots1[i][1] < slots2[j][1]`. Because `slots2` is sorted and pairwise disjoint, every subsequent interval `slots2[k]` ($k > j$) satisfies:
+**Pointer-advancement invariant.** Suppose `slots1[i][1] < slots2[j][1]`. Because `slots2` is sorted and pairwise disjoint, every subsequent index $k > j$ in `slots2` satisfies:
 
 $$
 \text{slots2}[k][0] \ge \text{slots2}[j][1] > \text{slots1}[i][1].
 $$
 
-Hence `slots1[i]` is strictly disjoint from every later interval in `slots2`. Advancing `i` discards an interval that can produce no further intersections, so no feasible overlap is ever skipped. By symmetry, advancing `j` when `slots2[j][1] <= slots1[i][1]` preserves all remaining intersections. Because intersections are enumerated in non-decreasing order of `maxStart`, the first intersection of length at least `duration` is guaranteed to yield the earliest feasible meeting window.
+This strict inequality means `slots1[i]` finishes before any later interval `slots2[k]` even begins, so incrementing pointer `i` discards an interval that can produce no further intersections without skipping any feasible overlap. By symmetry, incrementing pointer `j` when `slots2[j][1] <= slots1[i][1]` preserves all remaining intersections. Because intersections are enumerated in non-decreasing order of `maxStart`, the first intersection of length at least `duration` is guaranteed to yield the earliest feasible meeting window.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -135,6 +137,7 @@ public class MeetingScheduler {
         Arrays.sort(slots2, (a, b) -> a[0] - b[0]);
 
         int i = 0, j = 0;
+
         while (i < slots1.length && j < slots2.length) {
             int start = Math.max(slots1[i][0], slots2[j][0]);
             int end = Math.min(slots1[i][1], slots2[j][1]);
@@ -144,6 +147,7 @@ public class MeetingScheduler {
             if (slots1[i][1] < slots2[j][1]) i++;
             else j++;
         }
+
         return Collections.emptyList();
     }
 }
@@ -167,6 +171,7 @@ public:
         std::sort(slots2.begin(), slots2.end());
 
         int i = 0, j = 0;
+
         while (i < (int)slots1.size() && j < (int)slots2.size()) {
             int start = std::max(slots1[i][0], slots2[j][0]);
             int end = std::min(slots1[i][1], slots2[j][1]);
@@ -176,6 +181,7 @@ public:
             if (slots1[i][1] < slots2[j][1]) i++;
             else j++;
         }
+
         return {};
     }
 };
@@ -193,6 +199,7 @@ def min_available_duration(slots1: list[list[int]], slots2: list[list[int]], dur
     slots2.sort()
 
     i = j = 0
+
     while i < len(slots1) and j < len(slots2):
         start = max(slots1[i][0], slots2[j][0])
         end = min(slots1[i][1], slots2[j][1])
@@ -223,6 +230,7 @@ impl Solution {
         slots2.sort_unstable();
 
         let (mut i, mut j) = (0, 0);
+
         while i < slots1.len() && j < slots2.len() {
             let start = slots1[i][0].max(slots2[j][0]);
             let end = slots1[i][1].min(slots2[j][1]);
@@ -254,7 +262,7 @@ slots sorted.  [10,50] vs [0,15]: overlap [10,15] len 5 < 8.  50 > 15 -> j++.
 
 ## Complexity
 
-**Time.** Sorting both interval lists dominates the linear two-pointer scan:
+**Time.** Let $s_1$ and $s_2$ denote the sizes of `slots1` and `slots2`. Sorting both interval lists dominates the $O(s_1 + s_2)$ two-pointer scan:
 
 $$
 T = O(s_1 \log s_1 + s_2 \log s_2)

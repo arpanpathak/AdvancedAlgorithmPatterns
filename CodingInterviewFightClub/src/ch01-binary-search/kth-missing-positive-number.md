@@ -27,17 +27,19 @@ Explanation: The missing positives are 5, 6, 7, ...; the 2nd is 6.
 
 ## Intuition: Counting Missing Integers Before Each Index
 
+Look at `arr = [2, 3, 4, 7, 11]` with `k = 5`. If no positive integers were missing, index `0` would hold `1`, index `3` would hold `4`, and index `4` would hold `5`. Instead, `arr[3] = 7`, which exceeds its ideal value `4` by `7 - 4 = 3`, immediately revealing that exactly `3` positive integers (`1, 5, 6`) are missing before index `3`. At index `4`, `arr[4] = 11` exceeds `5` by `11 - 5 = 6`, meaning `6` integers are missing before index `4`. Because `3 < 5 <= 6`, the 5th missing integer must lie between `arr[3] = 7` and `arr[4] = 11`, with exactly `4` array elements preceding it, so the answer is `4 + 5 = 9`.
+
 Scanning integers upward from `1` while skipping elements of `arr` takes $O(n + k)$ time, scaling linearly with both the array length and the ordinal $k$. A tighter $O(\log n)$ solution follows from computing the exact count of missing positive integers before any index `i` in $O(1)$ time.
 
-Define the **missing count before index `i`**:
+For any array index $i \in [0, n - 1]$, define the **missing count before index `i`**:
 
 $$
 \text{missing}(i) = arr[i] - (i + 1)
 $$
 
-In the closed integer range $1 \ldots arr[i]$, there are `arr[i]` positive integers in total, of which `i + 1` are present in the array (at indices $0 \ldots i$). The remaining `arr[i] - (i + 1)` integers are missing.
+In the closed integer range $1 \ldots arr[i]$, there are `arr[i]` positive integers in total, of which `i + 1` are present in the array (at indices $0 \ldots i$). The remaining `arr[i] - (i + 1)` integers are missing, so evaluating this single subtraction at `mid` tells the search whether the $k$-th missing integer lies before or after `mid`.
 
-Because `arr` is strictly increasing, $\text{missing}(i)$ is **non-decreasing** in `i`: advancing from $i$ to $i + 1$ increases the missing count by $arr[i + 1] - arr[i] - 1 \ge 0$. Consequently, the predicate $P(i) = (\text{missing}(i) \ge k)$ is **monotone** (`false`, ..., `false`, `true`, ..., `true`), matching Template A from [1.0](pattern-primer.md).
+Because `arr` is strictly increasing, $\text{missing}(i)$ is **non-decreasing** in `i`: advancing from $i$ to $i + 1$ increases the missing count by $arr[i + 1] - arr[i] - 1 \ge 0$. Consequently, the predicate $P(i) = (\text{missing}(i) \ge k)$ is **monotone** (`false`, ..., `false`, `true`, ..., `true`), matching Template A from [1.0](pattern-primer.md): when `missing(mid) < k`, too few integers are missing so `left` advances to `mid + 1`; otherwise `right` contracts to `mid`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -46,11 +48,13 @@ Let <code>i*</code> be the first index satisfying <code>missing(i*) &gt;= k</cod
 
 </div>
 
-Algebraically, the $k$-th missing integer sits $\text{missing}(i^*) - k + 1$ units below `arr[i^*]`. Substituting $arr[i^*] = \text{missing}(i^*) + i^* + 1$ cancels $\text{missing}(i^*)$ identically:
+Algebraically, letting $i^*$ be the converged boundary index (`left` after the loop ends), the $k$-th missing integer sits $\text{missing}(i^*) - k + 1$ units below `arr[i^*]`. Substituting $arr[i^*] = \text{missing}(i^*) + i^* + 1$ cancels $\text{missing}(i^*)$ identically:
 
 $$
 arr[i^*] - (\text{missing}(i^*) - k + 1) = (i^* + 1 + \text{missing}(i^*)) - \text{missing}(i^*) + k - 1 = i^* + k
 $$
+
+In code, this cancellation means the function never needs to index back into `arr` after the loop terminates; it returns `left + k` directly, even when `left == arr.size`.
 
 The table below shows the derived $\text{missing}(i)$ array and Template A convergence for `arr = [2, 3, 4, 7, 11]`, `k = 5`:
 
@@ -106,12 +110,14 @@ public class KthMissingPositiveNumber {
      */
     public int findKthPositive(int[] arr, int k) {
         int left = 0, right = arr.length;
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             int missingCount = arr[mid] - (mid + 1);
             if (missingCount < k) left = mid + 1;
             else right = mid;
         }
+
         return left + k;
     }
 }
@@ -129,12 +135,14 @@ public:
      */
     int findKthPositive(const std::vector<int>& arr, int k) {
         int left = 0, right = (int)arr.size();
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             int missingCount = arr[mid] - (mid + 1);
             if (missingCount < k) left = mid + 1;
             else right = mid;
         }
+
         return left + k;
     }
 };
@@ -148,6 +156,7 @@ def find_kth_positive(arr: list[int], k: int) -> int:
     @return:    the k-th missing positive integer
     """
     left, right = 0, len(arr)
+
     while left < right:
         mid = left + (right - left) // 2
         missing = arr[mid] - (mid + 1)     # missing positives before index mid
@@ -155,6 +164,7 @@ def find_kth_positive(arr: list[int], k: int) -> int:
             left = mid + 1
         else:
             right = mid
+
     return left + k
 ```
 
@@ -165,6 +175,7 @@ impl Solution {
     /// @return    the k-th missing positive integer
     pub fn find_kth_positive(arr: Vec<i32>, k: i32) -> i32 {
         let (mut left, mut right) = (0usize, arr.len());
+
         while left < right {
             let mid = left + (right - left) / 2;
             let missing = arr[mid] - (mid as i32 + 1);

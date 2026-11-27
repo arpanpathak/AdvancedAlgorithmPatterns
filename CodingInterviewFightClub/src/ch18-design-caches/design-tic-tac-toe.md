@@ -23,6 +23,8 @@ Design a Tic-Tac-Toe game engine on an $n \times n$ board where `move(row, col, 
 
 ## Intuition: Signed Line Counters with $+1$ and $-1$ Marks
 
+Trace a $3 \times 3$ board ($n = 3$) where player `1` adds $+1$ and player `2` adds $-1$ to the running sum of each affected row, column, and diagonal. When player `1` marks `(2, 2)`, `(2, 0)`, and `(2, 1)`, the counter `rows[2]` climbs from `0` to `1`, then `2`, and finally `3 == n`, declaring player `1` the winner immediately without inspecting any cells on row `2`. Any line touched by both players has cancellations and can never reach $+3$ or $-3$.
+
 Storing the full $n \times n$ grid and scanning the affected row, column, and diagonals after every move requires $O(n^2)$ space and $O(n)$ time per turn. Because a winning condition depends solely on whether all $n$ cells of a line belong to the same player, the individual cell coordinates do not need to be retained.
 
 <div class="callout keyidea">
@@ -142,6 +144,7 @@ public class TicTacToe {
             rows[row] == -n || cols[col] == -n || diagonal == -n || antiDiagonal == -n) {
             return player;
         }
+
         return 0;
     }
 }
@@ -176,6 +179,7 @@ public:
             rows[row] == -n || cols[col] == -n || diagonal == -n || antiDiagonal == -n) {
             return player;
         }
+
         return 0;
     }
 };
@@ -205,6 +209,7 @@ class TicTacToe:
                 self.rows[row] == -self.n or self.cols[col] == -self.n or
                 self.diag == -self.n or self.anti == -self.n):
             return player
+
         return 0
 ```
 

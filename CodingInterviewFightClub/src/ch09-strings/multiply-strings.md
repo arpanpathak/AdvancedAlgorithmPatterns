@@ -21,25 +21,27 @@ Input:  num1 = "123", num2 = "456"   -> Output: "56088"
 
 ## Intuition: Grade-School Multiplication into an Integer Array
 
+Consider multiplying `num1 = "123"` by `num2 = "456"` in a 6-slot integer array initialized to `[0, 0, 0, 0, 0, 0]`. Multiplying the rightmost digits `3 * 6 = 18` places the ones digit `8` at index `5` and carries `1` into index `4`. Because every pair of digits `(num1[i], num2[j])` contributes to a fixed pair of adjacent columns, all partial products can accumulate directly inside one array instead of building and adding intermediate strings.
+
 ### Why Direct Integer Conversion and Partial-String Addition Fail
 
-Converting `num1` and `num2` into fixed-width 32-bit or 64-bit integers fails immediately under the problem constraints. Inputs of up to $200$ digits represent values as large as $10^{200} - 1$, far exceeding the 64-bit signed maximum $2^{63} - 1 \approx 9.22 \times 10^{18}$. A second straightforward baseline simulates grade-school multiplication by generating $m$ shifted partial-product strings (one per digit of `num2`) and repeatedly adding them via string addition. Allocating and copying intermediate strings across $m$ additions incurs heavy memory churn and duplicates carry-propagation logic.
+Let $n = |\text{num1}|$ and $m = |\text{num2}|$ be the digit counts of the two input strings. Converting `num1` and `num2` into fixed-width 32-bit or 64-bit integers fails immediately under the problem constraints. Inputs of up to $200$ digits represent values as large as $10^{200} - 1$, exceeding the 64-bit signed maximum $2^{63} - 1 \approx 9.22 \times 10^{18}$. A second straightforward baseline simulates grade-school multiplication by generating $m$ shifted partial-product strings (one per digit of `num2`) and repeatedly adding them via string addition. Allocating and copying intermediate strings across $m$ additions incurs heavy memory churn and duplicates carry-propagation logic.
 
 ### Positional Weight Invariant
 
-Write the two operands in base-10 positional notation:
+Let $A$ and $B$ denote the non-negative integers represented by `num1` (of length $n$) and `num2` (of length $m$). Writing $d_i = \text{num1}[i] - \text{'0'}$ for the $i$-th digit of `num1` from the left and $e_j = \text{num2}[j] - \text{'0'}$ for the $j$-th digit of `num2` from the left gives their base-10 expansions:
 
 $$
 A = \sum_{i=0}^{n-1} d_i \cdot 10^{n-1-i}, \qquad B = \sum_{j=0}^{m-1} e_j \cdot 10^{m-1-j}.
 $$
 
-Because $A < 10^n$ and $B < 10^m$, their product satisfies $A \cdot B < 10^{n+m}$, so a zero-initialized integer array `result` of length $n + m$ holds every digit of the product. Multiplying `num1[i]` by `num2[j]` produces a term with positional weight:
+In these sums, index $0$ holds the most-significant digit and the rightmost index holds the ones place. Because $A < 10^n$ and $B < 10^m$, their product satisfies $A \cdot B < 10^{n+m}$, so a zero-initialized integer array `result` of length $n + m$ (where slot `k` represents weight $10^{n+m-1-k}$) holds every digit of the product. Multiplying `num1[i]` by `num2[j]` produces a term with positional weight:
 
 $$
 10^{(n-1-i) + (m-1-j)} = 10^{(n+m-1) - (i+j+1)}.
 $$
 
-Therefore, the units digit of `(num1[i] - '0') * (num2[j] - '0') + result[i + j + 1]` belongs at index `i + j + 1`, and its tens carry accumulates into index `i + j`. Iterating `i` and `j` from right to left ensures that `result[i + j + 1]` is reduced to a single digit in $[0, 9]$ before the sweep moves past it, while any intermediate value stored in `result[i + j]` stays bounded by $9 \cdot 9 + 9 + 9 = 99$, preventing 32-bit integer overflow.
+Physically, this exponent match maps the product of `num1[i]` and `num2[j]` straight to two adjacent array slots: the units digit of `(num1[i] - '0') * (num2[j] - '0') + result[i + j + 1]` is written to `result[i + j + 1]`, and its tens carry is added into `result[i + j]`. Iterating `i` and `j` from right to left ensures that `result[i + j + 1]` is reduced to a single digit in $[0, 9]$ before the sweep moves past it, while any intermediate value stored in `result[i + j]` stays bounded by $9 \cdot 9 + 9 + 9 = 99$, preventing 32-bit integer overflow.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -136,9 +138,11 @@ public class MultiplyStrings {
         }
 
         StringBuilder sb = new StringBuilder();
+
         for (int d : result) {
             if (!(sb.length() == 0 && d == 0)) sb.append(d);
         }
+
         return sb.length() == 0 ? "0" : sb.toString();
     }
 }
@@ -172,10 +176,12 @@ public:
 
         std::string out;
         bool started = false;
+
         for (int d : result) {
             if (d != 0) started = true;
             if (started) out += char('0' + d);
         }
+
         return out.empty() ? "0" : out;
     }
 };
@@ -252,13 +258,15 @@ result: [0,5,6,0,8,8] -> "56088" ✓
 
 ## Complexity
 
-**Time.** Every pair of digits is multiplied once:
+Let $n = |\text{num1}|$ and $m = |\text{num2}|$ be the lengths of the two input strings.
+
+**Time.** Every pair of digits `(i, j)` is multiplied and accumulated into `result` once:
 
 $$
 T(n, m) = O(n \cdot m)
 $$
 
-**Space.** The accumulator array of length $n + m$:
+**Space.** The integer accumulator array of length $n + m$ (plus the output string of at most $n + m$ characters):
 
 $$
 S(n, m) = O(n + m)

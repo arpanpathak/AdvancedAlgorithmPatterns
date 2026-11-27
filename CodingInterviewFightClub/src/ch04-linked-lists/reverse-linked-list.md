@@ -25,11 +25,11 @@ Output: null
 
 ## Intuition: Iterative and Recursive Pointer Rewiring
 
-A baseline approach that copies all node values into an auxiliary stack or array and writes them back in reverse order requires $O(n)$ extra memory and fails whenever callers require true pointer identity reversal rather than value swapping. Reversing a singly linked list in place redirects every `next` pointer to reference its predecessor instead of its successor while never severing reachability of the unprocessed suffix.
+Consider reversing `1 -> 2 -> 3 -> 4 -> 5 -> null` in place. Imagine standing at node `2` after node `1` has already been flipped to `1 -> null`: redirecting `2.next` backward to `1` immediately severs the sole forward link to `3 -> 4 -> 5`. Saving `next = 3` in a temporary pointer before flipping `2.next = 1` preserves access to the remaining chain while moving the boundary one node rightward.
 
-Two equivalent formulations accomplish this transformation: an iterative three-pointer sweep and a recursive post-order rewiring.
+A baseline approach that copies all node values into an auxiliary stack or array and writes them back in reverse order requires $O(n)$ extra memory and fails whenever callers require true pointer identity reversal rather than value swapping. Reversing a singly linked list in place instead redirects every `next` pointer directly using either an iterative three-pointer sweep or a recursive post-order rewiring.
 
-**Iterative formulation and partition invariant.** Traversing the list from left to right, the algorithm partitions the list into two disjoint sublists at every iteration: `prev` points to the head of the already-reversed prefix (initialized to `null`), and `cur` points to the head of the remaining unreversed suffix (initialized to `head`). Because overwriting `cur.next = prev` destroys the only forward link to the rest of the list, the algorithm first captures `next = cur.next` before flipping the pointer:
+**Iterative formulation and partition invariant.** Let $n$ be the number of nodes in the list. After $k$ iterations ($0 \le k \le n$), the algorithm partitions the nodes into two disjoint sublists: `prev` points to the head of the already-reversed prefix of length $k$ (initialized to `null`), and `cur` points to the head of the remaining unreversed suffix of length $n - k$ (initialized to `head`). Capturing `next = cur.next` before assigning `cur.next = prev` transfers `cur` from the front of the suffix to the front of the reversed prefix in $O(1)$ time:
 
 ```
 prev <- cur -> next
@@ -37,13 +37,13 @@ prev <- cur -> next
       prev = cur, cur = next   (step)
 ```
 
-When `cur` reaches `null`, the unreversed suffix is empty, every link has been reversed, and `prev` references the original tail, which is the new head.
+When `cur` reaches `null` ($k = n$), the unreversed suffix is empty and `prev` references the original tail, which is the new head.
 
 <figure>
 <img src="../figures/ch04_reverse_linked_list_trace.svg" alt="Reverse Linked List three-pointer state progression diagram"/>
 </figure>
 
-**Recursive formulation.** By induction on list length, `reverseList(head.next)` returns the new head of the reversed suffix spanning from `head.next` to the tail. After that recursive call completes, `head.next` has become the tail of the reversed suffix. Assigning `head.next.next = head` appends `head` to the end of that reversed suffix, and setting `head.next = null` terminates the list and prevents a two-node cycle. Both formulations execute the exact same pointer assignments; the recursive version stores pending nodes on the call stack ($O(n)$ space) instead of using an explicit `prev` variable ($O(1)$ space).
+**Recursive formulation.** By induction on list length, `reverseList(head.next)` returns `reversedHead`, the new head of the reversed suffix spanning from `head.next` to the original tail. For example, on `1 -> 2 -> 3 -> null`, once `reverseList(2)` returns `3 -> 2 -> null`, node `2` (`1.next`) has become the tail of that reversed suffix. Assigning `head.next.next = head` (`2.next = 1`) appends `head` to the end of the reversed suffix, and setting `head.next = null` (`1.next = null`) terminates the list so `1` and `2` do not form a two-node cycle. Both formulations execute the exact same pointer assignments; the recursive version stores pending nodes on the call stack ($O(n)$ space) instead of using an explicit `prev` variable ($O(1)$ space).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -120,12 +120,14 @@ public class ReverseLinkedList {
      */
     public ListNode reverseList(ListNode head) {
         ListNode prev = null, cur = head;
+
         while (cur != null) {
             ListNode next = cur.next;   // save the rest
             cur.next = prev;            // flip backward
             prev = cur;
             cur = next;
         }
+
         return prev;
     }
 }
@@ -147,12 +149,14 @@ public:
     ListNode* reverseList(ListNode* head) {
         ListNode* prev = nullptr;
         ListNode* cur = head;
+
         while (cur) {
             ListNode* next = cur->next;   // save the rest
             cur->next = prev;             // flip backward
             prev = cur;
             cur = next;
         }
+
         return prev;
     }
 };
@@ -165,10 +169,12 @@ def reverse_list(head: ListNode | None) -> ListNode | None:
     @return:     the head of the reversed list
     """
     prev, cur = None, head
+
     while cur:
         nxt = cur.next        # save the rest before breaking the link
         cur.next = prev       # flip backward
         prev, cur = cur, nxt
+
     return prev
 ```
 
@@ -196,6 +202,7 @@ impl ListArena {
             prev = Some(i);
             cur = next;
         }
+
         prev
     }
 }
@@ -209,12 +216,14 @@ impl Solution {
     pub fn reverse_list(head: Option<Box<ListNode>>) -> Option<Box<ListNode>> {
         let mut prev = None;
         let mut cur = head;
+
         while let Some(mut node) = cur {
             let next = node.next.take();
             node.next = prev;
             prev = Some(node);
             cur = next;
         }
+
         prev
     }
 }

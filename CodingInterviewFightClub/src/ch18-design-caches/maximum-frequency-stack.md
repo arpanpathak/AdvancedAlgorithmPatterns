@@ -23,12 +23,14 @@ Design a stack-like data structure supporting `push(val)` and `pop()`, where `po
 
 ## Intuition: Partitioning Elements into Per-Frequency Stacks
 
-A priority queue storing `(frequency, timestamp, value)` tuples satisfies both frequency priority and recency tie-breaking, but every `push` and `pop` pays $O(\log n)$ heap-rebalancing overhead. Moving a single node between doubly-linked frequency buckets (as in LFU) is also unnecessary here because elements are never deleted from arbitrary positions; removals occur exclusively at the maximum frequency tier.
+Trace `push` on `5, 7, 5, 7, 4, 5` by stacking each arrival onto the tier matching its updated count: tier 1 records `[5, 7, 4]` (first arrivals), tier 2 records `[5, 7]` (second arrivals), and tier 3 records `[5]` (third arrival), with `maxFreq = 3`. Popping from tier 3 immediately yields `5` and drops `maxFreq` to `2`; the next pop takes `7` from the top of tier 2 because `7`'s second arrival occurred after `5`'s second arrival.
+
+A priority queue storing `(frequency, timestamp, value)` tuples satisfies both frequency priority and recency tie-breaking, but every `push` and `pop` pays $O(\log n)$ heap-rebalancing overhead across $n$ stored occurrences. Moving a single node between doubly-linked frequency buckets (as in LFU) is also unnecessary here because elements are never deleted from arbitrary positions; removals occur exclusively at the maximum frequency tier.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Stratify occurrences into per-frequency stacks `groups[f]` without removing earlier occurrences from lower tiers. When `push(val)` raises `freq[val]` to $f$, appending `val` to `groups[f]` records both its frequency tier and its exact chronological arrival order within tier $f$. Popping the top of `groups[maxFreq]` returns the most frequent and most recent value in $O(1)$ time, while automatically exposing its $(f - 1)$-th occurrence in `groups[f - 1]` at the exact historical position.
+Stratify occurrences into per-frequency stacks `groups[f]` (for each positive integer frequency $f$) without removing earlier occurrences from lower tiers. When `push(val)` raises `freq[val]` to $f$, appending `val` to `groups[f]` records both its frequency tier and its exact chronological arrival order within tier $f$. Popping the top of `groups[maxFreq]` returns the most frequent and most recent value in $O(1)$ time, while automatically exposing its $(f - 1)$-th occurrence in `groups[f - 1]` at the exact historical position.
 
 </div>
 
@@ -200,6 +202,7 @@ class FreqStack:
 
         if not self.groups[self.max_freq]:
             self.max_freq -= 1
+
         return value
 ```
 
@@ -235,6 +238,7 @@ impl FreqStack {
         if self.groups.get(&self.max_freq).unwrap().is_empty() {
             self.max_freq -= 1;
         }
+
         value
     }
 }

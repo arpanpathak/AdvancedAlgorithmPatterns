@@ -25,11 +25,13 @@ Output: 1    (equal dimensions can't nest)
 
 ## Intuition: Reducing 2-D Nesting to 1-D Longest Increasing Subsequence
 
-Envelope nesting defines a strict partial order on ordered pairs: $(w_1, h_1) \prec (w_2, h_2)$ if and only if $w_1 < w_2$ and $h_1 < h_2$. Evaluating all pairwise transitions via two-dimensional dynamic programming (`dp[i] = 1 + max dp[j]` over all $j < i$ with $w_j < w_i$ and $h_j < h_i$) requires $O(n^2)$ time, which times out at $n = 10^5$.
+Consider `envelopes = [[5, 4], [6, 4], [6, 7], [2, 3]]`. Lining them up from narrowest to widest gives `[2, 3]`, `[5, 4]`, and the two width-`6` envelopes `[6, 4]` and `[6, 7]`. If `[6, 4]` appeared before `[6, 7]`, scanning heights alone (`3, 4, 4, 7`) would allow a height-only algorithm to pick `[6, 4]` and `[6, 7]` together even though equal widths (`6 == 6`) cannot nest. Placing `[6, 7]` *before* `[6, 4]` flips their heights to `7, 4` (decreasing), making it impossible for any strictly increasing sequence of heights to pick more than one width-`6` envelope.
+
+Formally, let $n$ be the number of envelopes, with each envelope $i$ represented as $(w_i, h_i)$. Envelope nesting defines a strict partial order $\prec$ on ordered pairs: $(w_1, h_1) \prec (w_2, h_2)$ if and only if $w_1 < w_2$ and $h_1 < h_2$. Evaluating all pairwise transitions via two-dimensional dynamic programming (`dp[i] = 1 + max dp[j]` over all $j < i$ with $w_j < w_i$ and $h_j < h_i$) requires $O(n^2)$ time, which times out at $n = 10^5$.
 
 Two structural invariants reduce the problem from $O(n^2)$ in two dimensions to $O(n \log n)$ in one dimension:
 1. **Primary sort + inverted tie-breaker:** Sort envelopes by **width ascending**, and break equal-width ties by **height descending**. Ascending width guarantees that any valid nesting chain moves strictly left to right. Descending height on equal widths ensures that two envelopes with identical width appear in non-increasing height order, making it impossible for both to be selected by a *strictly increasing* height subsequence.
-2. **Patience-sorting tails invariant:** Maintain an ordered array (or balanced tree) `tails`, where `tails[k]` stores the **minimum possible ending height** of any strictly increasing subsequence of length $k + 1$. For each incoming height `h`, replacing the smallest existing tail $\ge h$ (via binary search or `TreeSet.ceiling`) strictly improves future extensibility without changing the length of the longest sequence found so far; appending `h` when no tail is $\ge h$ extends the maximum nesting depth by $1$.
+2. **Patience-sorting tails invariant:** Maintain an ordered array (or balanced tree) `tails`, where `tails[k]` stores the **minimum possible ending height** of any strictly increasing subsequence of length $k + 1$. For each incoming height `h`, binary search (or `TreeSet.ceiling`) locates the smallest existing tail $\ge h$: replacing that tail with `h` lowers the ending height of that chain length so more future envelopes can fit over it, whereas appending `h` when no tail is $\ge h$ extends the maximum nesting depth by $1$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -111,11 +113,13 @@ public class RussianDollEnvelopes {
                 : b[1] - a[1]);               // height descending (prevents equal-width nesting)
 
         TreeSet<Integer> tails = new TreeSet<>();
+
         for (int[] e : envelopes) {
             Integer ceil = tails.ceiling(e[1]);      // patience sorting: replace smallest tail >= h
             if (ceil != null) tails.remove(ceil);
             tails.add(e[1]);
         }
+
         return tails.size();
     }
 }
@@ -140,11 +144,13 @@ public:
                   });
 
         std::vector<int> tails;                              // patience-sorting tails
+
         for (auto& e : envelopes) {
             auto it = std::lower_bound(tails.begin(), tails.end(), e[1]);
             if (it == tails.end()) tails.push_back(e[1]);    // extends the longest sequence
             else *it = e[1];                                 // replaces a tail
         }
+
         return tails.size();
     }
 };
@@ -161,12 +167,14 @@ def max_envelopes(envelopes: list[list[int]]) -> int:
     envelopes.sort(key=lambda e: (e[0], -e[1]))    # width asc, height desc on ties
 
     tails = []
+
     for _, h in envelopes:
         i = bisect.bisect_left(tails, h)           # patience sorting
         if i == len(tails):
             tails.append(h)                        # extends the longest sequence
         else:
             tails[i] = h                           # replaces a tail
+
     return len(tails)
 ```
 
@@ -178,6 +186,7 @@ impl Solution {
         envelopes.sort_by(|a, b| a[0].cmp(&b[0]).then(b[1].cmp(&a[1])));  // width asc, height desc
 
         let mut tails: Vec<i32> = Vec::new();
+
         for e in &envelopes {
             match tails.binary_search(&e[1]) {     // patience sorting
                 Ok(i) => tails[i] = e[1],

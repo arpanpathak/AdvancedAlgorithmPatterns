@@ -22,19 +22,21 @@ queries: a/c = 6.0, b/a = 0.5, a/e = -1.0, a/a = 1.0
 
 ## Intuition: Ratios as Multiplicative Edge Weights
 
+Take the example equations `a / b = 2.0` and `b / c = 3.0`. Knowing `a / b = 2.0` also gives the reverse conversion `b / a = 1 / 2.0 = 0.5`. To answer `a / c`, chain the two conversions `a -> b -> c` and multiply their factors: `(a / b) * (b / c) = 2.0 * 3.0 = 6.0`, because `b` cancels out in the middle. Finding any ratio `x / y` is therefore the same as walking from variable `x` to variable `y` in a conversion graph and multiplying the edge weights collected along the way.
+
 ### Why the Baseline Fails
 
-Attempting to solve the system via symbolic substitution or matrix inversion fails when the equations form disconnected components (where some queries have no algebraic derivation) and incurs $O(V^3)$ preprocessing via Floyd-Warshall even when only a handful of queries are requested.
+Attempting to solve the system over $V$ variables via symbolic substitution or matrix inversion fails when the equations form disconnected components (where some queries have no algebraic derivation) and incurs $O(V^3)$ preprocessing via Floyd-Warshall even when only a handful of queries are requested.
 
 ### The Structural Invariant
 
-Each equation $a / b = v$ defines a directed edge $a \to b$ with weight $v$ and its reciprocal edge $b \to a$ with weight $1 / v$. Evaluating a query $x / y$ reduces to finding any path $x = u_0 \to u_1 \to \dots \to u_k = y$ and taking the product of its edge weights, because intermediate variables cancel telescopically:
+Each equation $a / b = v$ defines a directed edge $a \to b$ with weight $v$ and its reciprocal edge $b \to a$ with weight $1 / v$. Let $x = u_0 \to u_1 \to \dots \to u_k = y$ denote any $k$-edge path of variables from start variable $x$ to target variable $y$. Evaluating the query $x / y$ reduces to multiplying the edge weights along that path, because every intermediate variable $u_1, \dots, u_{k-1}$ cancels telescopically:
 
 $$
 \frac{u_0}{u_1} \cdot \frac{u_1}{u_2} \cdots \frac{u_{k-1}}{u_k} = \frac{u_0}{u_k} = \frac{x}{y}
 $$
 
-Breadth-first search stores `(node, product)` in the queue (matching the augmented-state traversal in [Section 17.6](reorder-routes-to-make-all-paths-lead-to-city-zero.md) and [Section 17.0](pattern-primer.md)). Because the input system is consistent, every valid path between two variables yields the same ratio.
+In the BFS loop, each popped queue state `(curr, ratio)` holds the partial product $x / \text{curr}$, multiplies `ratio` by each unvisited outgoing edge weight `weight`, and enqueues `(next, ratio * weight)` until `curr == target` returns the accumulated quotient. Breadth-first search stores `(node, product)` in the queue (matching the augmented-state traversal in [Section 17.6](reorder-routes-to-make-all-paths-lead-to-city-zero.md) and [Section 17.0](pattern-primer.md)). Because the input system is consistent, every valid path between two variables yields the same ratio.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -122,6 +124,7 @@ public class EvaluateDivision {
     public double[] calcEquation(List<List<String>> equations, double[] values,
                                  List<List<String>> queries) {
         Map<String, Map<String, Double>> graph = new HashMap<>();
+
         for (int i = 0; i < equations.size(); i++) {
             String u = equations.get(i).get(0), v = equations.get(i).get(1);
             graph.computeIfAbsent(u, k -> new HashMap<>()).put(v, values[i]);
@@ -129,9 +132,11 @@ public class EvaluateDivision {
         }
 
         double[] result = new double[queries.size()];
+
         for (int i = 0; i < queries.size(); i++) {
             result[i] = bfs(graph, queries.get(i).get(0), queries.get(i).get(1));
         }
+
         return result;
     }
 
@@ -156,6 +161,7 @@ public class EvaluateDivision {
                 }
             }
         }
+
         return -1.0;
     }
 }
@@ -180,6 +186,7 @@ public:
                                      std::vector<double>& values,
                                      std::vector<std::vector<std::string>>& queries) {
         std::unordered_map<std::string, std::unordered_map<std::string, double>> graph;
+
         for (int i = 0; i < (int)equations.size(); i++) {
             auto& u = equations[i][0], & v = equations[i][1];
             graph[u][v] = values[i];
@@ -187,6 +194,7 @@ public:
         }
 
         std::vector<double> result;
+
         for (auto& q : queries) result.push_back(bfs(graph, q[0], q[1]));
         return result;
     }
@@ -211,6 +219,7 @@ private:
                 }
             }
         }
+
         return -1.0;
     }
 };
@@ -228,6 +237,7 @@ def calc_equation(equations: list[list[str]], values: list[float],
     @return:          answers, -1.0 if undeterminable
     """
     graph = {}
+
     for (u, v), val in zip(equations, values):
         graph.setdefault(u, {})[v] = val
         graph.setdefault(v, {})[u] = 1.0 / val
@@ -249,6 +259,7 @@ def calc_equation(equations: list[list[str]], values: list[float],
                 if nxt not in visited:
                     visited.add(nxt)
                     q.append((nxt, product * weight))
+
         return -1.0
 
     return [bfs(u, v) for u, v in queries]
@@ -265,6 +276,7 @@ impl Solution {
     pub fn calc_equation(equations: Vec<Vec<String>>, values: Vec<f64>,
                          queries: Vec<Vec<String>>) -> Vec<f64> {
         let mut graph: HashMap<&str, HashMap<&str, f64>> = HashMap::new();
+
         for (i, e) in equations.iter().enumerate() {
             graph.entry(&e[0]).or_default().insert(&e[1], values[i]);
             graph.entry(&e[1]).or_default().insert(&e[0], 1.0 / values[i]);
@@ -317,6 +329,8 @@ query a/a:  start == target -> 1.0 ✓
 The telescoping cancellation appears directly in `a/c`: `a/b · b/c = 2.0 · 3.0 = 6.0`, canceling the intermediate variable `b`. The reciprocal edge (`b -> a: 0.5`) resolves reversed queries, and the three boundary checks handle unknown variables, self-ratios, and disconnected components.
 
 ## Complexity
+
+Let $Q$ be the number of queries, $V$ the number of distinct variables, and $E$ the number of equations.
 
 **Time.** One BFS over the ratio graph per query:
 

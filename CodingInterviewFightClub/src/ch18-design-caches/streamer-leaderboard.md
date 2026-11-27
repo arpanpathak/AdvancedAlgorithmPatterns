@@ -29,7 +29,9 @@ getStreamerAtRank(1) -> "bob"
 
 ## Intuition: Dual Indexing via Score Lookup and Descending Score Buckets
 
-A single hash map `Map<id, score>` answers score lookups in $O(1)$ time, but answering `getRank(id)` or `getStreamerAtRank(k)` requires scanning or sorting all $n$ entries in $O(n \log n)$ time per query, which collapses under high update rates. Conversely, storing entries only in a score-ordered `TreeMap` prevents $O(1)$ removal of a streamer's previous score during `updateScore(id, newScore)` because the old score is unknown without a reverse index.
+Trace `alice (500)`, `bob (300)`, and `carol (500)`. Grouping streamers by score in a descending map yields bucket `500 -> {alice, carol}` followed by bucket `300 -> {bob}`, so `getStreamerAtRank(3)` skips the `2` streamers in bucket `500` and returns `"bob"` from bucket `300`. When `bob` jumps to `900`, a reverse hash map `scores["bob"] = 300` locates `bob`'s old bucket in $O(1)$ time, removes `"bob"`, deletes the now-empty `300` bucket, and inserts `"bob"` into bucket `900` at rank `1`.
+
+Across $n$ total streamers with $S$ distinct scores, a single hash map `Map<id, score>` answers score lookups in $O(1)$ time, but answering `getRank(id)` or `getStreamerAtRank(k)` requires scanning or sorting all $n$ entries in $O(n \log n)$ time per query, which collapses under high update rates. Conversely, storing entries only in a score-ordered `TreeMap` prevents $O(1)$ removal of a streamer's previous score during `updateScore(id, newScore)` because the old score is unknown without a reverse index.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -126,11 +128,13 @@ class Leaderboard:
 
     def get_streamer_at_rank(self, k):
         seen = 0
+
         for score in reversed(self.tree):       # high -> low
             bucket = self.tree[score]
             if seen + len(bucket) >= k:
                 return sorted(bucket)[k - seen - 1]
             seen += len(bucket)
+
         return None
 ```
 
@@ -163,6 +167,7 @@ class Leaderboard {
      */
     public String getStreamerAtRank(int k) {
         int seen = 0;
+
         for (Map.Entry<Integer, Set<String>> e : tree.entrySet()) {
             Set<String> bucket = e.getValue();
             if (seen + bucket.size() >= k) {
@@ -173,6 +178,7 @@ class Leaderboard {
             }
             seen += bucket.size();
         }
+
         return null;
     }
 }

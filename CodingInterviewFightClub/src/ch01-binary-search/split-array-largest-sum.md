@@ -22,9 +22,11 @@ Input:  nums = [1,2,3,4,5], k = 2    -> Output: 9    ([1,2,3] and [4,5])
 
 ## Intuition: Binary Search on the Feasibility Boundary
 
+Consider `nums = [7, 2, 5, 10, 8]` with `k = 2` subarrays. Instead of enumerating split points, test a concrete ceiling `C = 18` by packing elements greedily from left to right: `[7, 2, 5]` sums to `14`, adding `10` would hit `24 > 18`, so start a second subarray `[10, 8]` summing to `18`. That uses `2 <= k` subarrays, so `C = 18` succeeds. Lowering the ceiling to `C = 17` splits `[10, 8]` into `[10]` and `[8]`, requiring `3 > 2` subarrays and failing. Every ceiling above `18` also succeeds, while every ceiling below `18` fails.
+
 A dynamic programming formulation over `(index, remainingParts)` minimizes the largest subarray sum by testing every split boundary, requiring $O(n^2 k)$ time (up to $10^9$ transitions when $n = 1000$). Because every element in `nums` is non-negative, inverting the optimization into a feasibility test over a candidate cap $C$ replaces quadratic state transitions with a single linear scan.
 
-If an upper bound `C` permits partitioning `nums` into at most `k` contiguous subarrays whose sums each do not exceed `C`, then any larger bound `C' > C` also permits a valid partition. This feasibility predicate is **monotone**, allowing Template A binary search ([1.0](../ch01-binary-search/pattern-primer.md)) for the smallest feasible cap in the interval `[max(nums), sum(nums)]`:
+Define the feasibility predicate $P(C)$ to hold if and only if `nums` can be partitioned into at most `k` contiguous subarrays whose sums each do not exceed $C$. If $P(C)$ holds, then any larger cap $C' > C$ also satisfies $P(C')$. This predicate is **monotone**, allowing Template A binary search ([1.0](../ch01-binary-search/pattern-primer.md)) for the smallest feasible cap in the interval `[max(nums), sum(nums)]`: when `canSplit(mid)` returns `true`, the search contracts `hi = mid` to try a tighter ceiling; when it returns `false`, the search advances `lo = mid + 1`.
 
 ```
 canSplit(C): greedy-pack: walk nums, start a new part whenever the running sum would exceed C.
@@ -108,6 +110,7 @@ public class SplitArrayLargestSum {
      */
     public int splitArray(int[] nums, int k) {
         long lo = 0, hi = 0;
+
         for (int num : nums) { lo = Math.max(lo, num); hi += num; }
 
         while (lo < hi) {
@@ -115,6 +118,7 @@ public class SplitArrayLargestSum {
 
             int parts = 1;
             long running = 0;
+
             for (int num : nums) {
                 if (running + num > mid) { parts++; running = 0; }
                 running += num;
@@ -123,6 +127,7 @@ public class SplitArrayLargestSum {
             if (parts <= k) hi = mid;
             else lo = mid + 1;
         }
+
         return (int) lo;
     }
 }
@@ -141,6 +146,7 @@ public:
      */
     int splitArray(std::vector<int>& nums, int k) {
         long lo = 0, hi = 0;
+
         for (int num : nums) { lo = std::max(lo, (long)num); hi += num; }
 
         while (lo < hi) {
@@ -148,6 +154,7 @@ public:
 
             int parts = 1;
             long running = 0;
+
             for (int num : nums) {
                 if (running + num > mid) { parts++; running = 0; }
                 running += num;
@@ -156,6 +163,7 @@ public:
             if (parts <= k) hi = mid;
             else lo = mid + 1;
         }
+
         return (int)lo;
     }
 };
@@ -171,20 +179,24 @@ def split_array(nums: list[int], k: int) -> int:
     def can_split(cap: int) -> bool:
         parts = 1
         running = 0
+
         for num in nums:
             if running + num > cap:
                 parts += 1
                 running = 0
             running += num
+
         return parts <= k
 
     lo, hi = max(nums), sum(nums)
+
     while lo < hi:
         mid = (lo + hi) // 2
         if can_split(mid):
             hi = mid
         else:
             lo = mid + 1
+
     return lo
 ```
 
@@ -197,6 +209,7 @@ impl Solution {
         let can_split = |cap: i64| -> bool {
             let mut parts = 1i64;
             let mut running = 0i64;
+
             for &num in &nums {
                 let value = num as i64;
                 if running + value > cap {
@@ -250,6 +263,8 @@ The monotone boundary separates feasible caps from infeasible ones: a cap of 18 
 $$
 T(n) = O(n \log \Sigma)
 $$
+
+This product represents one $O(n)$ greedy partition scan executed during each of the $O(\log \Sigma)$ binary-search iterations.
 
 **Space.** Constant scalar state:
 

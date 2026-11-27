@@ -21,7 +21,9 @@ LFUCache(2);  put(1,1); put(2,2); get(1) -> 1 (1 now freq 2);  put(3,3) evicts 2
 
 ## Intuition: Three Maps for Single-Step Bucket Promotion
 
-Maintaining a single doubly-linked list ordered by `(frequency, recency)` fails because promoting a key's frequency by $+1$ can skip over an unbounded number of entries in the same frequency tier, degrading `get` to $O(C)$. A binary min-heap keyed by `(frequency, timestamp)` reduces promotion and eviction to $O(\log C)$ but still violates the strict $O(1)$ contract.
+Consider an `LFUCache` of capacity $C = 2$ after `put(1, 1)` and `put(2, 2)`. Both keys start in frequency bucket `1`, ordered `[1, 2]` from oldest to newest. Calling `get(1)` bumps key `1` from frequency `1` to frequency `2`, leaving bucket `1` with `[2]` and bucket `2` with `[1]`. When `put(3, 3)` arrives at full capacity, the lowest non-empty frequency is `min = 1`, so key `2` is evicted immediately from the front of bucket `1`, and key `3` enters bucket `1`.
+
+Generalizing to arbitrary capacity $C$, maintaining a single doubly-linked list ordered by `(frequency, recency)` fails because promoting a key's frequency by $+1$ can skip over an unbounded number of entries in the same frequency tier, degrading `get` to $O(C)$. A binary min-heap keyed by `(frequency, timestamp)` reduces promotion and eviction to $O(\log C)$ but still violates the strict $O(1)$ contract.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

@@ -22,15 +22,29 @@ Input:  s = "abbababa", k = 1  -> Output: true
 
 ## Intuition: Deleting at Most `k` Characters Is Equivalent to $\text{LPS}(s) \ge n - k$
 
-Testing every subset of at most $k$ character deletions requires evaluating $\sum_{d=0}^{k} \binom{n}{d}$ candidate strings, which scales exponentially up to $O(n \cdot 2^n)$ when $k = \Theta(n)$. Extending the two-pointer approach of Valid Palindrome II ([9.24](../ch09-strings/valid-palindrome-ii.md)) directly also degrades without memoization: at each mismatch `s[l] != s[r]`, branching on deleting either `s[l]` or `s[r]` generates a binary recursion tree of depth $k$ with $O(2^k)$ paths. Furthermore, greedily deleting whichever mismatched character appears fewer times or farther from a match fails, as seen on `s = "abacdefgfed"` with `k = 4`, where preserving the early `'a'` pair blocks the 7-character palindrome `"defgfed"`.
+Consider `s = "abcdeca"` (length $n = 7$) with a deletion budget of `k = 2`. Instead of searching over which two letters to erase, invert the question and ask how many letters can be *kept* as a palindrome: deleting `'b'` and `'e'` leaves `"acdca"`, a 5-character palindromic subsequence. Because the original string has `7` characters, retaining a palindrome of length at least `7 - 2 = 5` is identical to deleting at most `2` characters. Computing the longest palindromic subsequence directly determines the minimum deletions needed without tracking a remaining deletion budget in the state.
 
-A direct dual reformulation eliminates the deletion budget $k$ from the dynamic programming state altogether. The characters *retained* after performing $d \le k$ deletions must form a palindromic subsequence of length $n - d$. Because maximizing the number of retained characters simultaneously minimizes the number of deleted characters, the minimum deletions required to transform `s` into a palindrome equals $n - \text{LPS}(s)$, where $\text{LPS}(s)$ is the length of the **longest palindromic subsequence** ([2.35](longest-palindromic-subsequence.md)). Consequently, at most `k` deletions suffice if and only if:
+Testing every subset of at most $k$ character deletions from a string of length $n$ requires evaluating $\sum_{d=0}^{k} \binom{n}{d}$ candidate strings (where $d$ is the number of deleted characters), which scales exponentially up to $O(n \cdot 2^n)$ when $k = \Theta(n)$. Extending the two-pointer approach of Valid Palindrome II ([9.24](../ch09-strings/valid-palindrome-ii.md)) directly also degrades without memoization: at each mismatch `s[l] != s[r]`, branching on deleting either `s[l]` or `s[r]` generates a binary recursion tree of depth $k$ with $O(2^k)$ paths. Furthermore, greedily deleting whichever mismatched character appears fewer times or farther from a match fails, as seen on `s = "abacdefgfed"` with `k = 4`, where preserving the early `'a'` pair blocks the 7-character palindrome `"defgfed"`.
+
+A direct dual reformulation eliminates the deletion budget $k$ from the dynamic programming state altogether. For a string `s` of length $n$, the characters *retained* after performing $d \le k$ deletions must form a palindromic subsequence of length $n - d$. Because maximizing the number of retained characters simultaneously minimizes the number of deleted characters, the minimum deletions required to transform `s` into a palindrome equals $n - \text{LPS}(s)$, where $\text{LPS}(s)$ denotes the length of the **longest palindromic subsequence** ([2.35](longest-palindromic-subsequence.md)). Consequently, at most `k` deletions suffice if and only if:
 
 $$
 \text{LPS}(s) \ge n - k
 $$
 
-Define `dp[i][j]` as the LPS length of the interval `s[i..j]`. Matching endpoints (`s[i] == s[j]`) contribute `2 + dp[i + 1][j - 1]`, while mismatched endpoints take `max(dp[i + 1][j], dp[i][j - 1])`. Tabulating by increasing interval length `len = 1 .. n` fills the upper triangle cleanly from the main diagonal (`dp[i][i] = 1`) toward the top-right corner `dp[0][n - 1]`. On `s = "abcdeca"` ($n = 7$, $k = 2$), the table progresses as follows:
+In the algorithm, this equivalence collapses the entire decision problem into computing one scalar, `dp[0][n - 1] = LPS(s)`, followed by a single comparison against `n - k`.
+
+Let $i$ and $j$ denote the inclusive left and right endpoint indices of the substring `s[i..j]` ($0 \le i \le j < n$), and define `dp[i][j]` as the length of the longest palindromic subsequence contained within `s[i..j]`. Matching endpoints (`s[i] == s[j]`) contribute `2 + dp[i + 1][j - 1]`, while mismatched endpoints take `max(dp[i + 1][j], dp[i][j - 1])`:
+
+$$
+\text{dp}[i][j] = \begin{cases}
+1 & \text{if } i = j, \\
+2 + \text{dp}[i + 1][j - 1] & \text{if } i < j \text{ and } s[i] = s[j], \\
+\max(\text{dp}[i + 1][j],\, \text{dp}[i][j - 1]) & \text{if } i < j \text{ and } s[i] \neq s[j].
+\end{cases}
+$$
+
+Each table cell `dp[i][j]` reuses either the shrunk interior interval `(i + 1, j - 1)` when the outer characters match, or the longer of the two length-minus-one subintervals `(i + 1, j)` and `(i, j - 1)` when they differ. Tabulating by increasing interval length `len = j - i + 1` from `1` to `n` fills the upper triangle cleanly from the main diagonal (`dp[i][i] = 1`) toward the top-right corner `dp[0][n - 1]`. On `s = "abcdeca"` ($n = 7$, $k = 2$), the table progresses as follows:
 
 | Interval Length `len` | Key Evaluated Intervals `(i, j)` | Endpoint Comparison | Resulting `dp[i][j]` |
 | :---: | :--- | :--- | :---: |
@@ -114,6 +128,7 @@ public class ValidPalindromeIII {
         if (s.charAt(i) == s.charAt(j)) {
             return memo[i][j] = 2 + lps(s, i + 1, j - 1);
         }
+
         return memo[i][j] = Math.max(lps(s, i + 1, j), lps(s, i, j - 1));
     }
 
@@ -153,6 +168,7 @@ public:
                 else dp[i][j] = std::max(dp[i + 1][j], dp[i][j - 1]);
             }
         }
+
         return dp[0][n - 1] >= n - k;
     }
 };
@@ -219,17 +235,21 @@ n = 7.  7 - 5 = 2 <= k=2 -> true ✓  (delete b and e)
 
 ## Complexity
 
-**Time.** Filling the upper-triangular $n \times n$ interval table requires quadratic time:
+**Time.** Let $n$ be the length of `s` and $T(n)$ be the total runtime. Filling the upper-triangular $n \times n$ interval table requires quadratic time:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** The 2-D DP table occupies quadratic space (reducible to $O(n)$ with rolling rows):
+There are $\frac{n(n + 1)}{2}$ intervals `(i, j)` with $0 \le i \le j < n$, and each cell updates in $O(1)$ time from previously computed subintervals.
+
+**Space.** Letting $S(n)$ denote auxiliary memory, the 2-D DP table occupies quadratic space (reducible to $O(n)$ with rolling rows):
 
 $$
 S(n) = O(n^2)
 $$
+
+The table stores one integer LPS length per `(i, j)` pair across the $n \times n$ grid.
 
 ## Variants and follow-ups
 

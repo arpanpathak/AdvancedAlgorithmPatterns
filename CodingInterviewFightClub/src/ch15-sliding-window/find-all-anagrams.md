@@ -22,13 +22,15 @@ Input:  s = "abab", p = "ab"          -> Output: [0,1,2]
 
 ## Intuition: Matching Character Frequency Vectors
 
+Trace `s = "cbaebabacd"` with pattern `p = "abc"` (length `3`, target counts `{a: 1, b: 1, c: 1}`). The initial 3-character frame `"cba"` at index `0` has counts `{a: 1, b: 1, c: 1}`, so index `0` is recorded immediately. Shifting the frame one slot right to `"bae"` requires only incrementing `'e'` and decrementing `'c'` instead of recounting `'b'` and `'a'`. Continuing this single-add, single-drop slide across `s` reaches `"bac"` at index `6`, where the counts match `{a: 1, b: 1, c: 1}` again, producing `[0, 6]`.
+
 ### Why the Baseline Fails
 
-Extracting every length-$|p|$ substring of `s` and rebuilding its frequency vector (or sorting its characters) from scratch repeats $|p| - 1$ character inspections on every shift, resulting in $O(n \cdot |p|)$ time. When $|s| = 3 \times 10^4$ and $|p| = 1.5 \times 10^4$, the baseline executes over $2 \times 10^8$ redundant increments.
+Let $n = |s|$ be the haystack length and $m = |p|$ be the pattern length. Extracting every length-$m$ substring of `s` and rebuilding its frequency vector (or sorting its characters) from scratch repeats $m - 1$ character inspections on every shift, resulting in $O(n \cdot m)$ time. When $n = 3 \times 10^4$ and $m = 1.5 \times 10^4$, the baseline executes over $2 \times 10^8$ redundant increments.
 
 ### The Structural Invariant
 
-A substring of `s` is an anagram of `p` if and only if both strings share the **same character frequency vector**. Because every candidate anagram has fixed length $m = |p|$, the algorithm initializes two 26-element count arrays (`pCount` and `sCount`) over the first $m$ characters and then slides the half-open window `[i - m, i)` rightward by one character per step:
+A substring of `s` is an anagram of `p` if and only if both strings share the **same character frequency vector**. Because every candidate anagram has fixed length $m = |p|$, the algorithm initializes two 26-element count arrays (`pCount` and `sCount`) over the first $m$ characters and then slides the half-open window `[i - m, i)` rightward by one character per step. Physically, each iteration tests `pCount == sCount` for the current window starting at `i - m`, then increments `sCount[s[i]]` and decrements `sCount[s[i - m]]` whenever `i < n`:
 
 ```kotlin
 val pCount = IntArray(26)
@@ -146,6 +148,7 @@ public class FindAllAnagrams {
                 sCount[s.charAt(i - p.length()) - 'a']--;
             }
         }
+
         return result;
     }
 }
@@ -181,6 +184,7 @@ public:
                 sCount[s[i - p.size()] - 'a']--;
             }
         }
+
         return result;
     }
 };
@@ -244,6 +248,7 @@ impl Solution {
                 w_count[(sb[i - pb.len()] - b'a') as usize] -= 1;
             }
         }
+
         result
     }
 }
@@ -269,17 +274,23 @@ The fixed window never recounts from scratch: each slide performs one increment 
 
 ## Complexity
 
-**Time.** Constant $O(26)$ work per window across $n$ positions:
+Let $n = |s|$ be the haystack length and $m = |p|$ be the pattern length (with $m \le n$ after the early-return guard).
+
+**Time.** Constant $O(26)$ work per window across $n - m + 1$ positions plus $O(m)$ initialization:
 
 $$
 T(n) = O(26n) = O(n)
 $$
 
-**Space.** Two fixed-size frequency arrays of length 26:
+Each slide executes one increment, one decrement, and at most 26 slot comparisons in `contentEquals`.
+
+**Space.** Two fixed-size frequency arrays of length 26 (excluding the output list):
 
 $$
 S(n) = O(1)
 $$
+
+The `pCount` and `sCount` arrays remain 26 integers regardless of $n$ or $m$.
 
 ## Variants and Follow-Ups
 

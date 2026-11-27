@@ -24,9 +24,11 @@ Output: ["This    is    an",
 
 ## Intuition: Greedy Packing With Two Spacing Rules
 
+Walk through `words = ["This","is","an","example","of","text","justification."]` with `maxWidth = 16`. Packing `"This"` (`4`), `"is"` (`2`), and `"an"` (`2`) uses `8` letters plus `2` mandatory separating spaces (`10 <= 16`). Attempting to add `"example"` (`7` letters) would require `8 + 7 + 3 = 18 > 16`, so the first line closes with `3` words, `16 - 8 = 8` total spaces, and `2` gaps, assigning `8 / 2 = 4` spaces to each gap (`"This    is    an"`). On the second line (`"example"`, `"of"`, `"text"`, totaling `13` letters), `16 - 13 = 3` spaces must fill `2` gaps: `3 / 2 = 1` base space goes into every gap and the `3 % 2 = 1` leftover space goes to the leftmost gap (`"example  of text"`).
+
 Unlike Knuth-Plass dynamic-programming typesetting (which minimizes global raggedness across an entire paragraph), full text justification specifies a deterministic **greedy packing** rule: each line must contain as many consecutive words as fit within `maxWidth`. Attempting to construct the justified string incrementally while adding words fails because the total number of spaces per gap depends on the final word count of the line, which is unknown until the next word overflows `maxWidth`.
 
-Separating line construction into two decoupled phases resolves this dependency cleanly. First, a **greedy packing loop** accumulates words into `currentLine` while tracking `currentLength` (the sum of word lengths excluding spaces). When `k` words are already buffered, adding a `(k + 1)`-th word requires `k` separating spaces (`currentLine.size` gaps), so the exact overflow test is `currentLength + word.length + currentLine.size > maxWidth`. Second, once a line closes, a **space-distribution helper** partitions `spaces = maxWidth - currentLength` across `gaps = words.size - 1` inter-word slots via Euclidean division: every gap receives `base = spaces / gaps` spaces, and the leftmost `extra = spaces % gaps` gaps each receive one additional space.
+Separating line construction into two decoupled phases resolves this dependency cleanly. First, a **greedy packing loop** accumulates words into `currentLine` while tracking `currentLength` (the sum of word lengths excluding spaces). When $k = \text{currentLine.size}$ words are already buffered, adding a $(k + 1)$-th word requires $k$ separating spaces (one gap before each word after the first), so the exact overflow test is `currentLength + word.length + currentLine.size > maxWidth`. Whenever this inequality holds, the loop flushes `currentLine` through `justifyLine`, resets the buffer, and places `word` at the start of the new line. Second, once a line closes, a **space-distribution helper** partitions `spaces = maxWidth - currentLength` across `gaps = words.size - 1` inter-word slots via Euclidean division: every gap receives `base = spaces / gaps` spaces, and the leftmost `extra = spaces % gaps` gaps each receive one additional space. In the output builder, gap index `i` (for `0 <= i < gaps`) emits `base + 1` spaces when `i < extra` and `base` spaces otherwise, guaranteeing an exact line length of `maxWidth`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -160,18 +162,21 @@ public class TextJustification {
 
         if (last || gaps == 0) {
             String joined = String.join(" ", words);
+
             while (joined.length() < max) joined += " ";
             return joined;
         }
 
         int base = spaces / gaps, extra = spaces % gaps;
         StringBuilder sb = new StringBuilder();
+
         for (int i = 0; i < words.size(); i++) {
             sb.append(words.get(i));
             if (i < gaps) {
                 for (int s = 0; s < base + (i < extra ? 1 : 0); s++) sb.append(' ');
             }
         }
+
         return sb.toString();
     }
 }
@@ -188,6 +193,7 @@ class TextJustification {
 
         if (last || gaps == 0) {
             std::string joined;
+
             for (int i = 0; i < (int)words.size(); i++) {
                 if (i) joined += ' ';
                 joined += words[i];
@@ -198,10 +204,12 @@ class TextJustification {
 
         int base = spaces / gaps, extra = spaces % gaps;
         std::string result;
+
         for (int i = 0; i < (int)words.size(); i++) {
             result += words[i];
             if (i < gaps) result.append(base + (i < extra ? 1 : 0), ' ');
         }
+
         return result;
     }
 
@@ -248,10 +256,12 @@ def full_justify(words: list[str], max_width: int) -> list[str]:
 
         base, extra = divmod(spaces, gaps)
         result = []
+
         for i, word in enumerate(words):
             result.append(word)
             if i < gaps:
                 result.append(" " * (base + (1 if i < extra else 0)))
+
         return "".join(result)
 
     result = []
@@ -301,6 +311,7 @@ impl Solution {
         let spaces = max_w - len;
         let (base, extra) = (spaces / gaps, spaces % gaps);
         let mut out = String::with_capacity(max_w);
+
         for (i, w) in words.iter().enumerate() {
             out.push_str(w);
             if i < gaps {
@@ -308,6 +319,7 @@ impl Solution {
                 out.extend(std::iter::repeat(' ').take(pad));
             }
         }
+
         out
     }
 }
@@ -333,17 +345,23 @@ The `+ currentLine.size` term in the packing condition accounts for inter-word s
 
 ## Complexity
 
-**Time.** Each word is inspected once during packing and copied once during line formatting:
+Let $n$ be the number of input words and $w = \text{maxWidth}$ be the target line width.
+
+**Time.** Each word is inspected once during packing and copied once during line formatting, emitting at most $n$ lines of $w$ characters each:
 
 $$
 T(n, w) = O(n \cdot w)
 $$
 
-**Space.** The output buffer stores all formatted lines:
+In the worst case where every word occupies its own line, the formatter pads each of the $n$ lines out to width $w$, writing $O(n \cdot w)$ characters in total.
+
+**Space.** The output buffer stores all formatted lines of exact width $w$:
 
 $$
 S(n, w) = O(n \cdot w)
 $$
+
+The temporary `currentLine` list holds at most $O(w)$ characters at any moment, so the output list dominates memory usage.
 
 ## Variants and Follow-Ups
 

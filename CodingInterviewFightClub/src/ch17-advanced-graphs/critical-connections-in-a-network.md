@@ -22,19 +22,21 @@ Output: [[1,3]]   (the only edge whose removal splits the network)
 
 ## Intuition: Bridge Condition via Back Edges
 
+Examine the 4-server network `[[0, 1], [1, 2], [2, 0], [1, 3]]`. Servers `0`, `1`, and `2` form a triangle, so cutting any single cable among them still leaves a backup path around the other two sides of the triangle. By contrast, server `3` hangs off server `1` with no extra cable reaching back to `{0, 1, 2}`; cutting `[1, 3]` strands server `3` completely. During a DFS walk `0 -> 1 -> 2` (discovery times `0, 1, 2`), the shortcut cable `2 -> 0` lets `2` reach timestamp `0`, proving the triangle edges are safe; when DFS visits `3` (timestamp `3`), `3` has no shortcut back to any timestamp `<= 1`, flagging `[1, 3]` as a bridge.
+
 ### Why the Baseline Fails
 
-Testing whether each edge is a bridge by deleting it and running a full BFS or DFS connectivity check requires $O(E \cdot (V + E))$ time. With $n \le 10^5$ servers and a comparable number of edges, this reaches $10^{10}$ operations and exceeds linear-time budgets.
+Testing whether each edge is a bridge in a graph with $V = n$ vertices and $E$ edges by deleting it and running a full BFS or DFS connectivity check requires $O(E \cdot (V + E))$ time. With $n \le 10^5$ servers and a comparable number of edges, this reaches $10^{10}$ operations and exceeds linear-time budgets.
 
 ### The Structural Invariant
 
-Under **Tarjan's bridge-finding algorithm**, a single depth-first search assigns each vertex a discovery timestamp `label[u]` and computes `low[u]`: the smallest discovery timestamp reachable from the DFS subtree rooted at `u` by traversing any number of tree edges followed by at most one back edge. Because an undirected DFS produces only tree edges and back edges (never cross edges), a tree edge `(u, v)` with parent `u` is a bridge if and only if:
+Under **Tarjan's bridge-finding algorithm**, a single depth-first search assigns each vertex $u$ a discovery timestamp `label[u]` and computes `low[u]`: the smallest discovery timestamp reachable from the DFS subtree rooted at $u$ by traversing any number of tree edges followed by at most one back edge. For any DFS tree edge `(u, v)` connecting parent $u$ to child $v$, because an undirected DFS produces only tree edges and back edges (never cross edges), `(u, v)` is a bridge if and only if:
 
 $$
 \text{low}[v] > \text{label}[u]
 $$
 
-If `low[v] <= label[u]`, some vertex inside `v`'s subtree has a back edge reaching `u` or an ancestor of `u`, forming a cycle that bypasses `(u, v)`. Only when `low[v] > label[u]` does no alternate path exit `v`'s subtree, proving `(u, v)` is a critical connection. This adapts the low-link mechanism of Tarjan's strongly connected components algorithm ([6.7](../ch06-graphs/strongly-connected-components.md)) to undirected graphs.
+In the recursion, as soon as `dfs(v, u)` returns, the parent checks `label[u] < low[v]` to record `[u, v]` in `result` and then pulls `low[u]` down to `min(low[u], low[v])` to propagate any cycle reach upward. If `low[v] <= label[u]`, some vertex inside `v`'s subtree has a back edge reaching `u` or an ancestor of `u`, forming a cycle that bypasses `(u, v)`. Only when `low[v] > label[u]` does no alternate path exit `v`'s subtree, proving `(u, v)` is a critical connection. This adapts the low-link mechanism of Tarjan's strongly connected components algorithm ([6.7](../ch06-graphs/strongly-connected-components.md)) to undirected graphs.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -144,6 +146,7 @@ public class CriticalConnectionsInANetwork {
      */
     public List<List<Integer>> criticalConnections(int n, List<List<Integer>> connections) {
         graph = new ArrayList<>();
+
         for (int i = 0; i < n; i++) graph.add(new ArrayList<>());
         for (List<Integer> e : connections) {
             graph.get(e.get(0)).add(e.get(1));
@@ -221,6 +224,7 @@ public:
     std::vector<std::vector<int>> criticalConnections(int n,
                                                       std::vector<std::vector<int>>& connections) {
         graph.assign(n, {});
+
         for (auto& e : connections) {
             graph[e[0]].push_back(e[1]);
             graph[e[1]].push_back(e[0]);
@@ -242,6 +246,7 @@ def critical_connections(n: int, connections: list[list[int]]) -> list[list[int]
     @return:            all bridges (critical connections)
     """
     graph = [[] for _ in range(n)]
+
     for u, v in connections:
         graph[u].append(v)
         graph[v].append(u)
@@ -283,6 +288,7 @@ impl Solution {
     pub fn critical_connections(n: i32, connections: Vec<Vec<i32>>) -> Vec<Vec<i32>> {
         let n = n as usize;
         let mut graph = vec![Vec::new(); n];
+
         for c in &connections {
             graph[c[0] as usize].push(c[1] as usize);
             graph[c[1] as usize].push(c[0] as usize);

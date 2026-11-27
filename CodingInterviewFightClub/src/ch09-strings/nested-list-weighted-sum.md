@@ -21,13 +21,15 @@ Input:  [[1,1],2,[1,1]]   -> Output: 10   (1×1×2 + 2×1 + 1×1×2)
 
 ## Intuition: Depth-First Search Carrying the Current Depth
 
+Picture opening nested boxes for `nestedList = [[1, 1], 2, [1, 1]]`. The outer list sits at depth `1`, so the standalone integer `2` contributes `2 * 1 = 2`. Stepping inside either inner list `[1, 1]` increases the depth to `2`, so each `1` contributes `1 * 2 = 2`; summing all five leaves yields `2 + 2 + 2 + 2 + 2 = 10`.
+
 ### Why Flattening First Is Inefficient
 
-A naive baseline that first flattens `nestedList` into a one-dimensional array of integers discards the nesting depth of every element, making it impossible to apply the required weights afterward. Preserving depths by materializing an intermediate list of `(value, depth)` pairs before summing works in $O(n)$ time, but incurs unnecessary $O(n)$ heap allocation even though each integer contributes independently to a single scalar sum.
+Let $n$ be the total number of integers and nested lists inside `nestedList`. A flattening baseline that first expands `nestedList` into a one-dimensional array of integers discards the nesting depth of every element, making it impossible to apply the required weights afterward. Preserving depths by materializing an intermediate list of `(value, depth)` pairs before summing works in $O(n)$ time, but incurs unnecessary $O(n)$ heap allocation even though each integer contributes independently to a single scalar sum.
 
 ### Recursive Forest Invariant
 
-A `NestedInteger` collection represents a rooted forest in which every integer is a leaf at depth $d \ge 1$ and every nested list is an internal node whose children lie at depth $d + 1$. Because weighted summation distributes linearly across disjoint subtrees, the total depth-weighted sum obeys the structural recurrence:
+A `NestedInteger` collection represents a rooted forest in which every integer is a leaf at depth $d \ge 1$ and every nested list is an internal node whose children lie at depth $d + 1$. Let $L$ be the current list of `NestedInteger` elements, let $e \in L$ denote an individual element, and let $W(L, d)$ be the depth-weighted sum of all integers inside $L$. Because weighted summation distributes linearly across disjoint subtrees, $W(L, d)$ obeys the structural recurrence:
 
 $$
 W(L, d) = \sum_{e \in L}
@@ -37,7 +39,7 @@ W(e, d + 1) & \text{if } e \text{ is a nested list}.
 \end{cases}
 $$
 
-Passing `depth` downward as a function parameter maintains the exact level invariant for every active stack frame without mutating the input or allocating intermediate containers.
+In the recursive implementation `dfs(nested, depth)`, each integer leaf adds `element.getInteger() * depth` directly to the local `sum`, while each nested list triggers a child call `dfs(element.getList(), depth + 1)` and adds the returned subtotal. Passing `depth` downward as a function parameter maintains the exact level invariant for every active stack frame without mutating the input or allocating intermediate containers.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -120,6 +122,7 @@ public class NestedListWeightedSum {
                 ? element.getInteger() * depth
                 : dfs(element.getList(), depth + 1);
         }
+
         return sum;
     }
 
@@ -145,6 +148,7 @@ class NestedListWeightedSum {
                 ? element.getInteger() * depth
                 : dfs(element.getList(), depth + 1);
         }
+
         return sum;
     }
 
@@ -213,13 +217,15 @@ Output: 10 ✓
 
 ## Complexity
 
-**Time.** Each integer and nested list is visited once:
+Let $n$ be the total number of integers and nested lists in `nestedList`, and let $d$ be the maximum nesting depth.
+
+**Time.** Each integer leaf and nested list node is visited once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Call stack proportional to maximum nesting depth $d$:
+**Space.** Call-stack frames active simultaneously along the deepest root-to-leaf path:
 
 $$
 S(n) = O(d)

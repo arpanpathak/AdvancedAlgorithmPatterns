@@ -21,9 +21,17 @@ Input:  n = 4   -> Output: 2
 
 ## Intuition: Count Solutions Without Materializing Boards
 
-Reusing the full board-enumerating solver from [12.4](n-queens.md) and returning `solutions.size` allocates $O(n^2)$ character buffers and string lists at every valid leaf, even though the caller requests only a single integer count. For $n = 9$, that baseline constructs 352 full $9 \times 9$ string boards that are immediately discarded.
+Trace `n = 4` using only a 4-element integer array `placed = [-1, -1, -1, -1]`, where `placed[row]` stores the column chosen in `row`. Placing queens at `(0, 1)`, `(1, 3)`, `(2, 0)`, and `(3, 2)` fills `placed = [1, 3, 0, 2]`, hits `row == 4`, and increments `solutionCount` from `0` to `1` without allocating a single string or 2D character grid. Backtracking and discovering `[2, 0, 3, 1]` increments `solutionCount` to `2`, while all extensions of `(0, 0)` and `(0, 3)` prune at row 2.
 
-The structural invariant that keeps auxiliary memory strictly $O(n)$ is **implicit board compression**: because every valid $n$-queens configuration places exactly one queen per row, the entire board state is encoded by a single 1D array `placed[row] = col`. At depth `row`, testing column `col` against all earlier rows `r in 0 until row` verifies both column uniqueness (`placed[r] != col`) and diagonal safety (`abs(placed[r] - col) != row - r`). Reaching `row == n` increments `solutionCount` in $O(1)$ time with zero heap allocations.
+By contrast, reusing the full board-enumerating solver from [12.4](n-queens.md) and returning `solutions.size` allocates $O(n^2)$ character buffers and string lists at every valid leaf, even though the caller requests only a single integer count. For $n = 9$, that baseline constructs 352 full $9 \times 9$ string boards that are immediately discarded.
+
+The structural invariant that keeps auxiliary memory strictly $O(n)$ is **implicit board compression**: because every valid $n$-queens configuration places exactly one queen per row, the entire board state is encoded by `placed[row] = col`. At depth `row`, testing a candidate column `col` against every earlier row `r` ($0 \le r < \text{row}$) verifies both column uniqueness (`placed[r] != col`) and diagonal safety:
+
+$$
+|\text{placed}[r] - \text{col}| \ne \text{row} - r
+$$
+
+In the algorithm, `isSafe(row, col)` scans `r in 0 until row` using this check to prune conflicting columns before recursing to `backtrack(row + 1)`, and reaching `row == n` increments `solutionCount` in $O(1)$ time with zero heap allocations.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -120,6 +128,7 @@ public class NQueensII {
         for (int r = 0; r < row; r++) {
             if (placed[r] == col || Math.abs(placed[r] - col) == row - r) return false;
         }
+
         return true;
     }
 
@@ -157,6 +166,7 @@ class NQueensII {
         for (int r = 0; r < row; r++) {
             if (placed[r] == col || std::abs(placed[r] - col) == row - r) return false;
         }
+
         return true;
     }
 
@@ -198,6 +208,7 @@ def total_n_queens(n: int) -> int:
         for r in range(row):
             if placed[r] == col or abs(placed[r] - col) == row - r:
                 return False
+
         return True
 
     def backtrack(row: int) -> None:
@@ -263,17 +274,23 @@ row 0: cols 0..3.  try 1 (safe).  row 1: col 3 safe (1,3) -> row 2: col 0? attac
 
 ## Complexity
 
+Let $n$ denote the board dimension (and number of queens).
+
 **Time.** Worst-case factorial upper bound, substantially reduced by early pruning:
 
 $$
 T(n) = O(n!)
 $$
 
+Each row `0..n - 1` restricts candidate columns to those unoccupied by earlier rows, and diagonal pruning discards most partial placements before reaching depth $n$.
+
 **Space.** The column placement array and recursion stack:
 
 $$
 S(n) = O(n)
 $$
+
+Because no 2D board is ever materialized, total memory consists solely of the length-$n$ `placed` array and up to $n$ active call frames.
 
 ## Variants and Follow-Ups
 

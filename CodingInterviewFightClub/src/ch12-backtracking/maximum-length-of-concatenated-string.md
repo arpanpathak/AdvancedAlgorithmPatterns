@@ -21,11 +21,15 @@ Input:  arr = ["un","iq","ue"]   -> Output: 4   ("un" + "iq" = "uniq")
 
 ## Intuition: Filter Self-Colliding Strings and Backtrack Over Bitmasks
 
-Concatenating candidate strings into a mutable `StringBuilder` and testing uniqueness with a `HashSet<Char>` at every recursion node incurs repeated character hashing, string allocation, and set-rollback work across up to $2^{16} = 65{,}536$ branches. Furthermore, retaining input strings that already contain internal duplicate letters (such as `"aa"` or `"aba"`) wastes branches on strings that can never participate in *any* valid concatenation.
+Walk through `arr = ["un", "iq", "ue"]` by encoding each word as a 26-bit integer mask over `'a'..'z'`: `"un"` sets bits `{u, n}`, `"iq"` sets `{i, q}`, and `"ue"` sets `{u, e}`. Starting at `index = 0` with `currentMask = 0` and `currentLength = 0`, including `"un"` yields `{u, n}` (`len = 2`), and including `"iq"` passes `(currentMask and mask) == 0` to reach `{u, n, i, q}` (`len = 4`). At `"ue"`, `(currentMask and mask)` is non-zero because bit `'u'` collides, pruning that branch in a single bitwise instruction; backtracking to skip `"un"` combines `"iq"` and `"ue"` into `{i, q, u, e}` (also `len = 4`).
 
-The structural invariant that reduces collision testing and state updates to single CPU instructions is **26-bit alphabet bitmasking**:
+By contrast, for $n$ input strings, concatenating candidate strings into a mutable `StringBuilder` and testing uniqueness with a `HashSet<Char>` at every recursion node incurs repeated character hashing, string allocation, and set-rollback work across up to $2^{16} = 65{,}536$ branches. Furthermore, retaining input strings that already contain internal duplicate letters (such as `"aa"` or `"aba"`) wastes branches on strings that can never participate in *any* valid concatenation.
+
+The structural invariant that reduces collision testing and state updates to single CPU instructions is **26-bit alphabet bitmasking**, where `currentMask` holds the letters selected so far, `mask` holds the letters of `uniqueStrings[index]`, and `currentLength` tracks the total character count:
 1. **Self-collision filtering:** Discard any string with repeated internal characters upfront, because no valid subsequence can include it.
 2. **Disjoint-set bit arithmetic:** Map each remaining string to a 26-bit integer `mask` where bit `c - 'a'` is `1` iff character `c` appears in the string. Two character sets are disjoint if and only if `(currentMask and mask) == 0`, and their union is `currentMask or mask`.
+
+In the algorithm, the branch guard `if ((currentMask and mask) == 0)` prunes every character collision in $O(1)$ time, and passing `currentMask or mask` by value into `backtrack(index + 1, ...)` leaves the caller's mask untouched upon return.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -120,6 +124,7 @@ public class MaximumLengthOfConcatenatedString {
 
         int m = 0;
         boolean ok = true;
+
         for (char c : arr[index].toCharArray()) {
             int bit = 1 << (c - 'a');
             if ((m & bit) != 0) { ok = false; break; }
@@ -161,6 +166,7 @@ class MaximumLengthOfConcatenatedString {
 
         int m = 0;
         bool ok = true;
+
         for (char c : arr[index]) {
             int bit = 1 << (c - 'a');
             if (m & bit) { ok = false; break; }
@@ -203,6 +209,7 @@ def max_length(arr: list[str]) -> int:
 
         m = 0
         ok = True
+
         for ch in arr[index]:
             bit = 1 << (ord(ch) - ord("a"))
             if m & bit:
@@ -231,6 +238,7 @@ impl Solution {
             backtrack(arr, index + 1, mask, length, best);
 
             let mut m = 0u32;
+
             for b in arr[index].bytes() {
                 let bit = 1u32 << (b - b'a');
                 if m & bit != 0 {
@@ -263,17 +271,23 @@ best = 4 ✓
 
 ## Complexity
 
+Let $n$ denote the number of strings in `arr`.
+
 **Time.** At most $2^n$ include/exclude branches:
 
 $$
 T(n) = O(2^n)
 $$
 
+Each of the at most $n$ valid words branches into skip and (when disjoint) take calls, with each collision check and union executing in constant-time bitwise arithmetic (each valid word has length at most 26).
+
 **Space.** Recursion stack depth:
 
 $$
 S(n) = O(n)
 $$
+
+Because `currentMask` and `currentLength` are passed by value, auxiliary memory consists of the filtered word list and at most $n$ active call frames.
 
 ## Variants and Follow-Ups
 

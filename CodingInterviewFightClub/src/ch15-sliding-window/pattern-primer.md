@@ -1,6 +1,6 @@
 # 15.0 Pattern Primer: The Moving Window
 
-A sliding window consists of **two indices delimiting a contiguous range** paired with a **running state** that updates in $O(1)$ amortized time per step rather than being recomputed from scratch for each range. The central design decision is determining *when the left boundary advances*.
+A sliding window consists of **two indices delimiting a contiguous range** paired with a **running state** that updates in $O(1)$ amortized time per step rather than being recomputed from scratch for each range. Concretely, consider finding the maximum sum of any 3 consecutive elements in `[1, 12, -5, -6, 50]`. The first window `[1, 12, -5]` sums to `8`; shifting one step right to `[12, -5, -6]` keeps `12` and `-5` untouched, so the new sum is `8 + (-6) - 1 = 1` in two operations rather than re-adding all three entries. The central design decision across every sliding-window problem is determining *when the left boundary advances*.
 
 <figure>
 <img src="../figures/ch15_pattern_primer.svg" alt="Pattern Primer diagram"/>
@@ -9,7 +9,7 @@ A sliding window consists of **two indices delimiting a contiguous range** paire
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Every sliding window algorithm achieves linear time by exploiting monotonicity: as the right endpoint advances, each element enters the window once and leaves at most once, so the total number of boundary updates across the entire traversal is bounded by $2n$.
+For an input of length $n$, every sliding window algorithm achieves linear time by exploiting monotonicity: as the right endpoint advances, each element enters the window once and leaves at most once, so the total number of boundary updates across the entire traversal is bounded by $2n$. Physically, `right` takes $n$ steps forward and `left` takes at most $n$ steps forward, never moving backward.
 
 </div>
 
@@ -59,4 +59,4 @@ for right in 0..n-1:
 
 ## Complexity Analysis
 
-Each element enters the window once and leaves at most once, yielding **$O(n)$ total time** even when an inner `while` loop is present. Each state update executes in $O(1)$ time (an arithmetic update, a counter increment, or an amortized deque operation). Problems asking for a *contiguous subarray or substring* that maximizes or minimizes length under a monotone predicate admit a linear-time sliding window instead of an $O(n^2)$ nested enumeration because no element is processed more than twice.
+Let $n$ denote the length of the input array or string. Because `right` advances from $0$ to $n - 1$ once and `left` advances monotonically from $0$ to at most $n - 1$, each element enters the window once and leaves at most once, yielding at most $2n$ pointer moves and **$O(n)$ total time** even when an inner `while` loop is present. In algorithmic terms, every iteration of the inner `while` loop permanently evicts one element from the left boundary, so the total work of all inner iterations across the entire run cannot exceed $n$. Each state update executes in $O(1)$ time (an arithmetic update, a counter increment, or an amortized deque operation). Problems asking for a *contiguous subarray or substring* that maximizes or minimizes length under a monotone predicate therefore admit a linear-time sliding window instead of an $O(n^2)$ nested enumeration.

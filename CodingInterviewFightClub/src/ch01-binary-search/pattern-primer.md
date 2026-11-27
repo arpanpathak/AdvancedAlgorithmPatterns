@@ -20,6 +20,8 @@ Binary search does not require a sorted array in memory. It requires only an ord
 
 ## The theorem
 
+Consider a 10-element candidate range `0..9` where values `0` through `5` fail a test (`false`) and values `6` through `9` pass (`true`). Testing the midpoint `5` returns `false`, which immediately proves that `0` through `5` all fail and discards the entire left half in one probe. Formally, let $D$ be a finite, totally ordered set of candidates (with size $|D|$, such as array indices or an integer interval $[L, R]$ from lower bound $L$ to upper bound $R$), and let $P(x)$ be a Boolean test on candidate $x \in D$.
+
 > **Binary Search Theorem.** Let $P(x)$ be a predicate defined on a finite, totally ordered domain $D$ (such as an array index range or an integer interval $[L, R]$). If $P$ is *monotone* (that is, $P(x) \Rightarrow P(x')$ for all $x' \ge x$), then either $P$ is identically false on $D$, or there exists a unique **boundary** $b^* = \min\{x \in D : P(x)\}$ that can be found by interval halving in $O(\log |D|)$ predicate evaluations.
 
 Equivalently, a monotone predicate partitions the domain into a false prefix followed by a true suffix:
@@ -30,9 +32,9 @@ P(x):   F F F F F T T T T T T
               b* = first true
 ```
 
-The symmetric form (an anti-monotone predicate, where $P(x) \Rightarrow P(x')$ for all $x' \le x$) behaves identically: the search locates the **last true** element rather than the first true element. Both orientations occur in this chapter.
+In algorithmic terms, this single flip point $b^*$ means that every probe at `mid` eliminates either `[left, mid]` or `(mid, right)` without ever discarding the answer. The symmetric form (an anti-monotone predicate, where $P(x) \Rightarrow P(x')$ for all $x' \le x$) behaves identically: the search locates the **last true** element rather than the first true element. Both orientations occur in this chapter.
 
-**Proof of termination and correctness.** Binary search maintains the loop invariant that all indices strictly less than `left` satisfy $\neg P(x)$ while `right` satisfies $P(\text{right})$ (or lies just past the domain if no element satisfies $P$). Each iteration evaluates $P(\text{mid})$. If $P(\text{mid})$ is false, the boundary must lie strictly to the right of `mid`, so `left` advances to `mid + 1`. If $P(\text{mid})$ is true, the boundary lies at or to the left of `mid`, so `right` contracts to `mid`. In either case the interval $[left, right)$ strictly halves. By the identity $2^k \ge n \iff k \ge \log_2 n$, after at most $\lceil \log_2 n \rceil$ iterations the interval collapses to the single point $b^*$. See [Reference §2](../reference/complexity.md) for the recurrence derivation.
+**Proof of termination and correctness.** Let $n = |D|$ denote the number of initial candidates. Binary search maintains the loop invariant that all indices strictly less than `left` satisfy $\neg P(x)$ while `right` satisfies $P(\text{right})$ (or lies just past the domain if no element satisfies $P$). Each iteration evaluates $P(\text{mid})$. If $P(\text{mid})$ is false, the boundary must lie strictly to the right of `mid`, so `left` advances to `mid + 1`. If $P(\text{mid})$ is true, the boundary lies at or to the left of `mid`, so `right` contracts to `mid`. In either case the interval $[left, right)$ strictly halves. Let $k$ be the number of halving iterations; by the identity $2^k \ge n \iff k \ge \log_2 n$, after at most $\lceil \log_2 n \rceil$ iterations the interval length drops to `1` and collapses to the single point $b^*$. See [Reference §2](../reference/complexity.md) for the recurrence derivation.
 
 The table below traces how the half-open interval `[left, right)` contracts on a 10-element domain where the predicate flips from `false` to `true` at index `6`:
 
@@ -118,7 +120,7 @@ Standard binary search operates on an explicit array in memory. By contrast, Sec
 2. Feasibility is *monotone* in the candidate answer: if value $x$ is feasible, every value $x' > x$ is also feasible.
 3. A decision procedure $P(x)$ can test feasibility in polynomial (typically linear) time.
 
-Under these conditions, the minimum feasible answer is $\min\{x \in [L, R] : P(x)\}$, which matches Template A directly. If a single feasibility check costs $O(f)$, the total running time is $O(f \cdot \log(R - L))$ (see [Reference §6](../reference/complexity.md)).
+Under these conditions, the minimum feasible answer is $\min\{x \in [L, R] : P(x)\}$, which matches Template A directly: `left` starts at the lowest candidate $L$, `right` starts at the highest candidate $R$, and each midpoint check discards half the remaining integer answers. If a single feasibility check costs $O(f)$ operations, then performing $\lceil \log_2(R - L + 1) \rceil$ halving steps yields a total running time of $O(f \cdot \log(R - L))$ (see [Reference §6](../reference/complexity.md)).
 
 ## Taxonomy of binary search techniques in this chapter
 

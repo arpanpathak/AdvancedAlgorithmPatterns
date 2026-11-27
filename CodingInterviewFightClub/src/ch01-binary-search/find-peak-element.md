@@ -31,9 +31,11 @@ Output: 0                  (3 > -∞ and 3 > 2)
 
 ## Intuition: Binary Search on the Slope
 
+Consider `nums = [1, 2, 1, 3, 5, 6, 4]` and probe the midpoint `mid = 3`, where `nums[3] = 3` and its right neighbor is `nums[4] = 5`. Because `3 < 5`, the array is climbing uphill to the right. Walking right from `5` must reach a peak: either the values keep climbing to the end of the array (making the last element a peak above its $-\infty$ right sentinel), or they turn downward (as happens at `6 > 4`, making `6` a peak). That single comparison rules out indices `0..3` without ever inspecting them.
+
 A linear scan checks each element against both neighbors in $O(n)$ time. Because the input array is unsorted and may contain multiple local maxima, global value comparisons against a target do not apply. Nevertheless, the array satisfies a **local slope invariant** that permits halving the search space on every iteration.
 
-At any midpoint `mid`, comparing `nums[mid]` with its right neighbor `nums[mid + 1]` reveals the local direction of ascent:
+At any midpoint `mid`, comparing `nums[mid]` with its right neighbor `nums[mid + 1]` reveals the local direction of ascent and determines which pointer moves:
 
 - **`nums[mid] < nums[mid + 1]` (ascending slope at `mid`):** A peak must exist strictly to the right of `mid`. Starting from `mid + 1`, the sequence either continues increasing to the end of the array (making index $n - 1$ a peak because `nums[n] = -∞`) or eventually drops (making the first element before the drop a peak). Discarding `[left, mid]` (`left = mid + 1`) preserves the existence of a peak in the retained interval.
 - **`nums[mid] > nums[mid + 1]` (descending slope at `mid`):** Symmetrically, a peak must exist at `mid` or to its left. Walking leftward from `mid`, the sequence either rises monotonically to index `0` (making `nums[0]` a peak because `nums[-1] = -∞`) or turns downward (making the turning point a peak). Retaining `[left, mid]` (`right = mid`) preserves the invariant.
@@ -95,6 +97,7 @@ public class FindPeakElement {
      */
     public int findPeakElement(int[] nums) {
         int left = 0, right = nums.length - 1;
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             if (nums[mid] > nums[mid + 1]) {
@@ -103,6 +106,7 @@ public class FindPeakElement {
                 left = mid + 1;   // rising here -> peak strictly right of mid
             }
         }
+
         return left;
     }
 }
@@ -119,11 +123,13 @@ public:
      */
     int findPeakElement(const std::vector<int>& nums) {
         int left = 0, right = (int)nums.size() - 1;
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             if (nums[mid] > nums[mid + 1]) right = mid;
             else left = mid + 1;
         }
+
         return left;
     }
 };
@@ -136,12 +142,14 @@ def find_peak_element(nums: list[int]) -> int:
     @return:     the index of any peak element
     """
     left, right = 0, len(nums) - 1
+
     while left < right:
         mid = left + (right - left) // 2
         if nums[mid] > nums[mid + 1]:
             right = mid          # falling here -> peak at or left of mid
         else:
             left = mid + 1       # rising here -> peak strictly right of mid
+
     return left
 ```
 
@@ -151,6 +159,7 @@ impl Solution {
     /// @return     the index of any peak element
     pub fn find_peak_element(nums: Vec<i32>) -> i32 {
         let (mut left, mut right) = (0usize, nums.len().saturating_sub(1));
+
         while left < right {
             let mid = left + (right - left) / 2;
             if nums[mid] > nums[mid + 1] {

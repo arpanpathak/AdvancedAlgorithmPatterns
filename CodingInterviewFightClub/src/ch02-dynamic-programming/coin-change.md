@@ -22,23 +22,25 @@ Input:  coins = [2], amount = 3        -> Output: -1  (impossible)
 
 ## Intuition: Unbounded-Knapsack Minimization and Equivalent Formulations
 
+Consider forming `amount = 11` from `coins = [1, 2, 5]`. Focus on the final coin placed into an optimal pile summing to `11`. That final coin must be `1`, `2`, or `5`, which means the coins placed before it must form `10`, `9`, or `6` using as few coins as possible. Because the optimal counts for `6`, `9`, and `10` are `2`, `3`, and `2` coins respectively, the minimum count for `11` is `1 + min(2, 3, 2) = 3` coins (such as `5 + 5 + 1`). Solving every smaller target amount from `0` up to `11` in ascending order allows each amount to look up at most three already-solved subproblems instead of re-exploring every possible coin sequence.
+
 ### Why Exhaustive Search and Greedy Selection Fail
 
-Exploring every sequence of coin additions recursively forms a branching tree of depth up to $A = \text{amount}$ and branching factor $C = |\text{coins}|$, yielding $O(C^A)$ calls in the worst case because identical intermediate amounts are recomputed exponentially many times.
+Exploring every sequence of coin additions recursively forms a branching tree of depth up to $A = \text{amount}$ (the target sum) and branching factor $C = |\text{coins}|$ (the number of distinct denominations), yielding $O(C^A)$ calls in the worst case because identical intermediate amounts are recomputed exponentially many times.
 
 A greedy heuristic that repeatedly subtracts the largest denomination not exceeding the remaining amount succeeds on canonical currency systems (such as `{1, 5, 10, 25}`) but fails on arbitrary denominations. For `coins = [1, 3, 4]` and `amount = 6`, greedy selection chooses `4 + 1 + 1` (three coins), whereas `3 + 3` reaches the target in two coins. Even more severely, for `coins = [2, 5]` and `amount = 6`, greedy selection takes `5` and becomes stranded at remainder `1`, incorrectly reporting impossibility when `2 + 2 + 2` is valid.
 
 ### Optimal Substructure and Minimal Sufficient State
 
-Coin Change is the canonical minimization instance of the unbounded knapsack problem. Suppose an optimal multiset of coins sums to `a` and contains denomination $c$. Removing one copy of $c$ leaves a multiset summing to `a - c` that must itself be optimal for `a - c`; otherwise, replacing it with a smaller multiset for `a - c` would strictly improve the solution for `a`. Therefore, the current remaining amount `a` is the minimal sufficient state.
+Coin Change is the canonical minimization instance of the unbounded knapsack problem. Suppose an optimal multiset of coins sums to an intermediate amount $a$ ($1 \le a \le A$) and contains a coin denomination $c \in \text{coins}$. Removing one copy of $c$ leaves a multiset summing to $a - c$ that must itself be optimal for $a - c$; otherwise, replacing it with a smaller multiset for $a - c$ would strictly improve the solution for $a$. Therefore, the current remaining amount $a$ is the minimal sufficient state.
 
-Define `dp[a]` as the fewest coins required to sum exactly to `a`, with base case `dp[0] = 0` (zero coins are needed to form amount zero). Because the final coin added to reach `a` must be some denomination $c \in \text{coins}$ with $c \le a$, optimal substructure yields the recurrence:
+For each intermediate target amount $a \in \{0, 1, \dots, A\}$, define `dp[a]` as the fewest coins required to sum exactly to $a$, with base case `dp[0] = 0` (zero coins are needed to form amount zero). Because the final coin added to reach $a$ must be some denomination $c \in \text{coins}$ satisfying $c \le a$, optimal substructure yields the recurrence:
 
 $$
 dp[a] = 1 + \min_{c \in \text{coins},\; c \le a} dp[a - c]
 $$
 
-Both top-down memoization (`CoinChange.kt`) and bottom-up tabulation (`CoinChangeBottomUp.kt` / `coinChangeCleanAf`) evaluate this exact relation. In the bottom-up formulation, computing `dp[1..amount]` in ascending order guarantees that every prerequisite subproblem `dp[a - c]` has already been finalized because $a - c < a$. Structurally, this mirrors the unbounded knapsack template of [2.5](unbounded-knapsack.md), substituting minimum coin count for maximum value.
+In the algorithm, evaluating `dp[a]` looks up the already-finalized table cell `dp[a - c]` for each coin denomination $c$ that does not exceed $a$, adds `1` for that final coin, and writes the smallest resulting candidate into `dp[a]`. Both top-down memoization (`CoinChange.kt`) and bottom-up tabulation (`CoinChangeBottomUp.kt` / `coinChangeCleanAf`) evaluate this exact relation. In the bottom-up formulation, computing `dp[1..amount]` in ascending order guarantees that every prerequisite subproblem `dp[a - c]` has already been finalized because $a - c < a$. Structurally, this mirrors the unbounded knapsack template of [2.5](unbounded-knapsack.md), substituting minimum coin count for maximum value.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -118,6 +120,7 @@ public class CoinChange {
                 if (c <= i) dp[i] = Math.min(dp[i], dp[i - c] + 1);
             }
         }
+
         return dp[amount] <= amount ? dp[amount] : -1;
     }
 }
@@ -143,6 +146,7 @@ public:
                 if (c <= i) dp[i] = std::min(dp[i], dp[i - c] + 1);
             }
         }
+
         return dp[amount] <= amount ? dp[amount] : -1;
     }
 };
@@ -321,17 +325,21 @@ Each entry `dp[i]` queries already-computed states `dp[i - c]`, and the sentinel
 
 ## Complexity
 
-**Time.** Let $A = \text{amount}$ and $C = |\text{coins}|$. Each of the $A$ target subproblems examines all $C$ denominations:
+**Time.** Let $A = \text{amount}$ (the target sum) and $C = |\text{coins}|$ (the number of distinct denominations). Each of the $A$ target subproblems examines all $C$ denominations:
 
 $$
 T(A, C) = O(A \cdot C)
 $$
+
+The outer loop advances `i` across every intermediate amount from `1` to $A$, while the inner loop tests each of the $C$ denominations in constant time to relax `dp[i]`.
 
 **Space.** The one-dimensional table (or the BFS queue and visited set) stores at most $A + 1$ entries:
 
 $$
 S(A) = O(A)
 $$
+
+A single array `dp[0..A]` retains the minimum coin count for every subproblem amount without storing coin compositions.
 
 ## Variants and Follow-Ups
 

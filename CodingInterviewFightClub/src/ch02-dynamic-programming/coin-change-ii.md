@@ -21,24 +21,28 @@ Input:  amount = 5, coins = [1,2,5]   -> Output: 4   (5, 2+2+1, 2+1+1+1, 1+1+1+1
 
 ## Intuition: Counting Unbounded Combinations
 
+Consider forming `amount = 5` with `coins = [1, 2, 5]` by introducing one denomination at a time, like filling a coin tray in sorted denomination order. Starting with only the `1`-cent coin yields one way to make every sum from `1` to `5` (`{1,1,1,1,1}` for `5`). Introducing the `2`-cent coin next extends those existing sums by adding one or more `2`s, creating two new combinations for `5` (`{2,1,1,1}` and `{2,2,1}`). Finally, introducing the `5`-cent coin adds `{5}`, bringing the total to `4`. Because each denomination is processed completely before moving to the next, `2 + 1 + 1 + 1` and `1 + 2 + 1 + 1` are never counted as separate ways.
+
 ### Why Exhaustive Recursion and Amount-Outer Loops Fail
 
-Exhaustive recursion that branches on every coin choice without memoization explores up to $O(C^A)$ paths (where $C = |\text{coins}|$ and $A = \text{amount}$), which grows exponentially even for small targets.
+Exhaustive recursion that branches on every coin choice without memoization explores up to $O(C^A)$ paths (where $C = |\text{coins}|$ is the number of denominations and $A = \text{amount}$ is the target sum), which grows exponentially even for small targets.
 
 Even after applying dynamic programming, a subtle counting error arises if the 1-D recurrence iterates over `amount` in the outer loop and `coins` in the inner loop (`for j in 1..amount: for coin in coins: dp[j] += dp[j - coin]`). That loop order counts *ordered permutations* rather than *unordered combinations*. For `coins = [1, 2]` and `amount = 3`, placing `amount` outside counts `1 + 2` (appending `2` to `dp[1]`) and `2 + 1` (appending `1` to `dp[2]`) as two separate ways, producing `3` (`1+1+1`, `1+2`, `2+1`) instead of the true combination count `2` (`{1, 1, 1}` and `{1, 2}`).
 
 ### Canonical Ordering Invariant and Minimal Sufficient State
 
-This problem adapts the unbounded-knapsack recurrence of [2.16](coin-change.md) from minimization to counting while enforcing a canonical order over coin denominations. Define a state `(amount, i)` representing the number of ways to form `amount` using only coins from index `i` onward. At each state, the recurrence partitions all valid combinations into two disjoint sets:
+This problem adapts the unbounded-knapsack recurrence of [2.16](coin-change.md) from minimization to counting while enforcing a canonical order over coin denominations. Let `i` be the index of the first denomination still available in `coins` (so only `coins[i], coins[i + 1], ...` may be used), let `a` be the remaining target amount to form, and define `dp[i][a]` as the number of distinct combinations summing to `a` using only denominations from index `i` onward. At each state `(i, a)`, the recurrence partitions all valid combinations into two disjoint sets:
 
-1. **Take `coins[i]`:** combinations that include at least one copy of `coins[i]`, reducing the remaining amount to `amount - coins[i]` while keeping the coin index at `i` (because supply is unlimited).
-2. **Skip `coins[i]`:** combinations that exclude `coins[i]` entirely, advancing the index to `i + 1` with `amount` unchanged.
+1. **Take `coins[i]`:** combinations that include at least one copy of `coins[i]`, reducing the remaining amount to `a - coins[i]` while keeping the coin index at `i` (because supply is unlimited).
+2. **Skip `coins[i]`:** combinations that exclude `coins[i]` entirely, advancing the index to `i + 1` with `a` unchanged.
 
 $$
 dp[i][a] = \underbrace{dp[i][a - \text{coins}[i]]}_{\text{take (reusable)}} + \underbrace{dp[i + 1][a]}_{\text{skip (never revisit } i\text{)}}
 $$
 
-Compressing this recurrence to a 1-D rolling array places the **coin loop on the outside** and sweeps `j` in **ascending** order from `coin` to `amount` on the inside: `dp[j] += dp[j - coin]`. Each pass finishes all copies of the current denomination before moving to the next denomination, so every multiset is constructed in exactly one canonical order.
+In table terms, computing cell `(i, a)` adds two already-defined subproblems: the entry on the same row shifted left by `coins[i]` columns (reusing the current denomination) and the entry directly below in row `i + 1` at the same column `a` (permanently moving past `coins[i]`).
+
+Compressing this recurrence to a 1-D rolling array lets `dp[j]` store the number of combinations summing to intermediate target `j` using the denominations processed so far. Placing the **coin loop on the outside** and sweeping `j` in **ascending** order from `coin` to `amount` on the inside updates each cell via `dp[j] += dp[j - coin]`. Each pass finishes all copies of the current denomination before moving to the next denomination, so every multiset is constructed in exactly one canonical order.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -143,6 +147,7 @@ public class CoinChangeII {
      */
     public int change(int amount, int[] coins) {
         memo = new int[amount + 1][coins.length];
+
         for (int[] row : memo) Arrays.fill(row, -1);
         return solve(coins, amount, 0);
     }
@@ -169,6 +174,7 @@ public:
                 dp[j] += dp[j - coin];
             }
         }
+
         return (int)dp[amount];
     }
 };
@@ -226,17 +232,21 @@ Placing the coin loop on the outside enforces combination semantics: during the 
 
 ## Complexity
 
-**Time.** Let $c = |\text{coins}|$ and $a = \text{amount}$. Every `(coin, amount)` pair is processed once:
+**Time.** Let $c = |\text{coins}|$ be the number of denominations and $a = \text{amount}$ be the target sum. Every `(coin, amount)` pair is processed once:
 
 $$
 T(c, a) = O(c \cdot a)
 $$
 
-**Space.** The bottom-up rolling array requires linear space in the target amount, whereas the top-down memoization table uses $O(c \cdot a)$ space:
+Each of the $c$ outer coin passes performs at most $a$ constant-time additions across the table.
+
+**Space.** The bottom-up rolling array requires linear space in the target amount $a$, whereas the top-down memoization table uses $O(c \cdot a)$ space:
 
 $$
 S(a) = O(a)
 $$
+
+The 1-D array maintains a single row of $a + 1$ accumulators updated in place, reusing prior coin layers without allocating a separate row per denomination.
 
 ## Variants and Follow-Ups
 

@@ -21,14 +21,16 @@ Input:  root = [1,3,2,5,3,null,9]   -> Output: [1,3,9]
 
 ## Intuition: Level-Order Traversal with a Per-Level Maximum
 
-A naive level-order strategy first materializes every row of the tree as an explicit list of node values (as in [5.2](binary-tree-level-order-traversal.md)) and then performs a second pass to compute the maximum of each sublist. Although asymptotically linear in time, buffering all $n$ node values into nested row containers consumes auxiliary memory proportional to the entire tree rather than a single frontier and duplicates per-node memory traffic.
+Trace `root = [1,3,2,5,3,null,9]` row by row: depth `0` holds `[1]` (maximum `1`), depth `1` holds `[3, 2]` (maximum `3`), and depth `2` holds `[5, 3, 9]` (maximum `9`), producing `[1, 3, 9]`. Starting with a queue containing `[1]`, recording `size = 1` instructs the inner loop to pop `1`, record row maximum `1`, and enqueue children `3` and `2`. On the next outer iteration, `size = 2` isolates `[3, 2]`, records maximum `3`, and enqueues `[5, 3, 9]` for the final row.
 
-In a breadth-first traversal backed by a FIFO queue, nodes are dequeued in non-decreasing order of depth $d$. If the queue contains exactly the nodes at depth $d$ at the start of an outer iteration, snapshotting `size = queue.size` establishes a **level fence**: the next `size` dequeue operations drain layer $L_d$ completely, while every non-null child enqueued during those `size` steps belongs exclusively to layer $L_{d+1}$. Folding `max = maxOf(max, current.val)` across those `size` nodes computes $\max_{u \in L_d} u.\text{val}$ in $O(1)$ accumulator state per level.
+A two-pass level-order strategy first materializes every row of an $n$-node tree as an explicit list of node values (as in [5.2](binary-tree-level-order-traversal.md)) and then performs a second pass to compute the maximum of each sublist. Although asymptotically linear in time, buffering all $n$ node values into nested row containers consumes auxiliary memory proportional to the entire tree rather than a single frontier and duplicates per-node memory traffic.
+
+Let $d \ge 0$ denote node depth (with the root at depth $0$), and let $L_d$ be the set of all nodes at depth $d$. In a breadth-first traversal backed by a FIFO queue, nodes are dequeued in non-decreasing order of $d$. If the queue contains exactly the nodes of $L_d$ at the start of an outer iteration, snapshotting `size = queue.size` establishes a **level fence**: the next `size` dequeue operations drain $L_d$ completely, while every non-null child enqueued during those `size` steps belongs exclusively to the next layer $L_{d+1}$. Folding `max = maxOf(max, current.val)` across those `size` nodes computes $\max_{u \in L_d} u.\text{val}$ (where $u$ ranges over all nodes in layer $L_d$) in $O(1)$ accumulator state per level.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Capturing `size = queue.size` before the inner loop partitions a single FIFO queue into consecutive depth layers $L_0, L_1, \dots, L_h$ without tagging nodes with depth integers or allocating per-row sublists. Streaming the maximum directly over the `size` nodes of $L_d$ emits one scalar per level and bounds auxiliary queue storage to the maximum tree width $w$.
+Capturing `size = queue.size` before the inner loop partitions a single FIFO queue into consecutive depth layers $L_0, L_1, \dots, L_h$ (where $h$ is the tree height) without tagging nodes with depth integers or allocating per-row sublists. Streaming the maximum directly over the `size` nodes of $L_d$ emits one scalar per level and bounds auxiliary queue storage to the maximum tree width $w = \max_d |L_d|$.
 
 </div>
 
@@ -70,7 +72,7 @@ while (queue.isNotEmpty()) {
 
 ## Approach 1: Depth-First Search with Depth-Indexed Maxima
 
-A recursive traversal `dfs(node, depth)` can update `result[depth]` directly. This also runs in $O(n)$ time with $O(h)$ recursion stack space.
+A recursive traversal `dfs(node, depth)` can update `result[depth]` directly. For a tree with $n$ nodes and height $h$, this also runs in $O(n)$ time with $O(h)$ recursion stack space.
 
 ## Approach 2: Breadth-First Search with Level Fence (Optimal)
 
@@ -133,6 +135,7 @@ public class FindLargestValueInEachTreeRow {
             }
             result.add(max);
         }
+
         return result;
     }
 }
@@ -169,6 +172,7 @@ public:
             }
             result.push_back(max);
         }
+
         return result;
     }
 };
@@ -187,8 +191,10 @@ def largest_values(root: Optional["TreeNode"]) -> list[int]:
         return result
 
     queue = deque([root])
+
     while queue:
         level_max = float("-inf")
+
         for _ in range(len(queue)):
             node = queue.popleft()
             level_max = max(level_max, node.val)
@@ -199,6 +205,7 @@ def largest_values(root: Optional["TreeNode"]) -> list[int]:
                 queue.append(node.right)
 
         result.append(level_max)
+
     return result
 ```
 
@@ -241,6 +248,7 @@ pub fn largest_values(nodes: &[Node], root: Option<NodeIndex>) -> Vec<i32> {
         }
         result.push(level_max);
     }
+
     result
 }
 ```
@@ -281,6 +289,7 @@ impl Solution {
             }
             result.push(level_max);
         }
+
         result
     }
 }
@@ -300,17 +309,21 @@ Output: [1,3,9] ✓
 
 ## Complexity
 
-**Time.** Each node is enqueued and dequeued once:
+**Time.** Let $n$ be the number of nodes in the tree. Each node is enqueued and dequeued once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The queue holds at most one full level of the tree (up to $O(n)$ nodes in the bottom level of a complete binary tree):
+Every node participates in one queue push, one queue pop, and one maximum comparison, so total work scales linearly with $n$.
+
+**Space.** Let $w$ be the maximum number of nodes in any single level. The queue holds at most one full level at a time, which reaches up to $O(n)$ nodes in the bottom level of a complete binary tree:
 
 $$
 S(n) = O(n)
 $$
+
+More tightly, auxiliary queue storage is $O(w)$, while the output list stores one integer per level.
 
 ## Variants and Follow-Ups
 

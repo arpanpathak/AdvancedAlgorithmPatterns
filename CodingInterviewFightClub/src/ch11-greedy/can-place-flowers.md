@@ -22,9 +22,11 @@ Input:  flowerbed = [1,0,0,0,1], n = 2   -> Output: false
 
 ## Intuition: plant at every legal spot, count, and exit early
 
-A dynamic programming formulation such as the weighted non-adjacent selection in House Robber ([2.17](../ch02-dynamic-programming/house-robber.md)) solves this problem in $O(n)$ time, while backtracking over every valid subset requires exponential $O(2^n)$ time. Because every newly planted flower contributes an identical unit value of `1` rather than distinct plot weights, dynamic programming is unnecessary: a single left-to-right greedy pass is exact.
+In `flowerbed = [1, 0, 0, 0, 1]`, plots `1` and `3` are blocked by the existing flowers at indices `0` and `4`, leaving only plot `2` open for a single new flower (`n = 1` returns `true`, while `n = 2` returns `false`). On an open stretch such as `[0, 0, 0]` at the left edge, planting as far left as possible at index `0` blocks only index `1` and still leaves index `2` open (2 flowers), whereas waiting to plant at index `1` blocks both `0` and `2` (1 flower). Because every flower contributes the same unit value of `1`, delaying a legal placement can never create extra room later.
 
-A plot `i` is plantable if and only if `flowerbed[i] == 0` and both adjacent plots are empty (treating out-of-bounds positions beyond either edge as virtual zeros). **Exchange argument:** Let $i^*$ be the smallest legal plantable index, and let $S$ be any optimal valid placement set. If $i^* \notin S$, then either $i^* + 1 \in S$ or neither $i^*$ nor $i^* + 1$ belongs to $S$. In the first case, replacing $i^* + 1$ with $i^*$ preserves $|S|$ and maintains non-adjacency because $i^* - 1$ is empty and $i^*$ is strictly farther from $i^* + 2$. In the second case, inserting $i^*$ strictly increases $|S|$, contradicting optimality. Therefore, planting at the earliest legal index always belongs to an optimal solution.
+Let $m = |\text{flowerbed}|$ denote the number of plots. A dynamic programming formulation such as the weighted non-adjacent selection in House Robber ([2.17](../ch02-dynamic-programming/house-robber.md)) solves this problem in $O(m)$ time, while backtracking over every valid subset requires exponential $O(2^m)$ time. Because every newly planted flower contributes an identical unit value of `1` rather than distinct plot weights, dynamic programming is unnecessary: a single left-to-right greedy pass is exact.
+
+A plot at index $i$ ($0 \le i < m$) is plantable if and only if `flowerbed[i] == 0` and both adjacent plots are empty (treating out-of-bounds positions beyond either edge as virtual zeros). **Exchange argument:** Let $i^*$ be the smallest legal plantable index, and let $S$ be any optimal valid set of newly planted indices, with size $|S|$. If $i^* \notin S$, then either $i^* + 1 \in S$ or neither $i^*$ nor $i^* + 1$ belongs to $S$. In the first case, replacing $i^* + 1$ with $i^*$ preserves $|S|$ and maintains non-adjacency because $i^* - 1$ is empty and $i^*$ is strictly farther from $i^* + 2$. In the second case, inserting $i^*$ strictly increases $|S|$, contradicting optimality. Therefore, planting at the earliest legal index always belongs to an optimal solution. In the algorithm, the loop evaluates `isLeftEmpty` and `isRightEmpty` at each index `i`, immediately writes `flowerbed[i] = 1` to block `i + 1`, increments `flowers`, and exits early once `flowers >= n`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -68,7 +70,7 @@ return false
 
 ## Approach 1: Scan-only without mutation
 
-Counting maximal runs of consecutive zeros and computing $\lfloor (z - 1) / 2 \rfloor$ (with boundary adjustments at the two ends) avoids mutating the input array. The logic is equally $O(n)$ time and $O(1)$ space, though care is required to handle edge runs correctly.
+Counting each maximal run of $z$ consecutive zeros between two planted flowers and adding $\lfloor (z - 1) / 2 \rfloor$ (with boundary adjustments at the two ends, where each open edge acts as one extra zero) avoids mutating the input array. The logic is equally $O(m)$ time and $O(1)$ space, though care is required to handle edge runs correctly.
 
 ## Approach 2: Greedy plant-and-mark (repository version, optimal)
 
@@ -117,6 +119,7 @@ public class CanPlaceFlowers {
             }
             if (planted >= n) return true;   // early exit
         }
+
         return false;
     }
 }
@@ -145,6 +148,7 @@ public:
             }
             if (planted >= n) return true;   // early exit
         }
+
         return false;
     }
 };
@@ -169,6 +173,7 @@ def can_place_flowers(flowerbed: list[int], n: int) -> bool:
 
         if planted >= n:
             return True                     # early exit
+
     return False
 ```
 
@@ -197,6 +202,7 @@ impl Solution {
                 }
             }
         }
+
         false
     }
 }
@@ -220,16 +226,16 @@ After planting at `i = 2`, the neighbor check at `i = 3` observes the updated `1
 
 ## Complexity
 
-**Time.** One linear pass over `flowerbed`:
+**Time.** Let $m = |\text{flowerbed}|$ denote the number of plots. One linear pass over `flowerbed` inspects each plot once:
 
 $$
-T(n) = O(n)
+T(m) = O(m)
 $$
 
 **Space.** In-place updates using constant auxiliary memory:
 
 $$
-S(n) = O(1)
+S(m) = O(1)
 $$
 
 ## Variants & follow-ups

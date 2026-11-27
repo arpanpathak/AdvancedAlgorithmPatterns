@@ -25,9 +25,11 @@ Output: 6   (no idles needed; ordering avoids equal neighbors)
 
 ## Intuition: The Most Frequent Task Dictates the Frame
 
-Simulating the schedule tick by tick with a max-heap and cooldown queue (Approach 1) is general and produces an explicit schedule, but its runtime scales with the output length $O(\text{time} \cdot \log |\Sigma|)$, which includes every idle tick. Because only the *minimum total time* is required, two elementary lower bounds determine the exact answer in $O(m)$ time (where $m = |\text{tasks}|$) without simulating individual ticks.
+Compare the two examples to see the two regimes of this problem. For `tasks = ["A","A","A","B","B","B"]` with cooldown `n = 2`, the most frequent tasks `'A'` and `'B'` each appear `3` times. Separating the three copies of `'A'` by at least `2` ticks creates `2` full cooling frames of length `2 + 1 = 3` (`A _ _ | A _ _`) followed by a final frame (`A`); placing `'B'` into each frame gives `A B _ | A B _ | A B`, for `(3 - 1) * (2 + 1) + 2 = 8` ticks. By contrast, for `tasks = ["A","C","A","B","D","B"]` with `n = 1`, the frame geometry spans only `(2 - 1) * (1 + 1) + 2 = 4` slots, yet `6` tasks must run. The extra distinct tasks (`'C'` and `'D'`) fill every cooldown slot and widen the frames so zero idle ticks occur, giving `6` ticks.
 
-Let `maxFreq` be the highest frequency among all task types and let `maxCount` be the number of distinct task types that occur `maxFreq` times. Two independent lower bounds govern any valid schedule:
+Let $m = |\text{tasks}|$ be the total number of tasks and let $|\Sigma|$ be the alphabet size (at most 26 uppercase English letters). Simulating the schedule tick by tick with a max-heap and cooldown queue (Approach 1) is general and produces an explicit schedule, but its runtime scales with the output schedule length $\text{time}$ as $O(\text{time} \cdot \log |\Sigma|)$, which includes every idle tick. Because only the *minimum total time* is required, two elementary lower bounds determine the exact answer in $O(m)$ time without simulating individual ticks.
+
+Let $T$ denote the total length of any valid schedule, let `maxFreq` be the highest frequency among all task types, and let `maxCount` be the number of distinct task types that occur `maxFreq` times. Two independent lower bounds govern $T$:
 
 1. **Workload lower bound:** every task consumes one unit of time, so $T \ge m$.
 2. **Cooling-frame lower bound:** the `maxFreq` copies of any bottleneck task must be separated by at least `n` units. Each of the first `maxFreq - 1` copies opens a frame of length `n + 1` (the task itself followed by `n` cooldown slots). Every one of the `maxCount` tasks tied for `maxFreq` must also appear once in the final frame, which requires no trailing cooldown. Thus:
@@ -36,11 +38,15 @@ $$
 T \ge (\text{maxFreq} - 1)(n + 1) + \text{maxCount}.
 $$
 
+Physically, the first `maxFreq - 1` frames lock in `(maxFreq - 1) * (n + 1)` ticks of cooling structure, and the final frame appends one tick for each of the `maxCount` tied bottleneck tasks.
+
 **Constructive tightness (round-robin column fill).** Combining both lower bounds gives:
 
 $$
 \text{answer} = \max\bigl(m,\; (\text{maxFreq} - 1)(n + 1) + \text{maxCount}\bigr).
 $$
+
+In the optimal algorithm, this closed form eliminates simulation entirely: one linear pass counts task frequencies to compute `maxFreq` and `maxCount`, and a single `max` expression returns the exact minimum time.
 
 This bound is always achievable. Place the `maxCount` bottleneck tasks into the first `maxCount` columns of all `maxFreq` rows (frames). Every remaining task type has frequency $f \le \text{maxFreq} - 1$, so filling the remaining cells of the first `maxFreq - 1` rows column by column assigns at most one copy of any task type per row, preserving distance at least `n` between identical tasks. If non-bottleneck tasks overflow the `(maxFreq - 1) * (n + 1 - maxCount)` interior slots, appending extra columns to the first `maxFreq - 1` rows widens every frame beyond `n + 1`; this strictly increases inter-copy separation while eliminating all idle slots, achieving total length exactly $m$.
 
@@ -75,7 +81,7 @@ Comparing two workloads with `n = 2` shows both regimes of the `max` formula:
 
 ## Approach 1: Simulation with a Max-Heap and Cooldown Queue
 
-A direct simulation schedules the highest-frequency available task at each tick, places it into a cooldown queue for `n` ticks, and increments the clock on every tick (including idle ticks). This approach is general and runs in $O(\text{time} \cdot \log k)$, while the closed-form expression in Approach 2 computes the exact same result in linear time.
+A direct simulation schedules the highest-frequency available task at each tick, places it into a cooldown queue for `n` ticks, and increments the clock on every tick (including idle ticks). Letting $k \le 26$ denote the number of distinct task types, this approach is general and runs in $O(\text{time} \cdot \log k)$, while the closed-form expression in Approach 2 computes the exact same result in linear time.
 
 ```kotlin
 import java.util.*
@@ -147,9 +153,11 @@ public class TaskScheduler {
      */
     public int leastInterval(char[] tasks, int n) {
         int[] freq = new int[26];
+
         for (char c : tasks) freq[c - 'A']++;
 
         int maxFreq = 0, maxCount = 0;
+
         for (int f : freq) maxFreq = Math.max(maxFreq, f);
         for (int f : freq) if (f == maxFreq) maxCount++;
 
@@ -172,10 +180,12 @@ public:
      */
     int leastInterval(std::vector<char>& tasks, int n) {
         int freq[26] = {0};
+
         for (char c : tasks) freq[c - 'A']++;
 
         int maxFreq = *std::max_element(freq, freq + 26);
         int maxCount = 0;
+
         for (int f : freq) if (f == maxFreq) maxCount++;
 
         return std::max((int)tasks.size(), (maxFreq - 1) * (n + 1) + maxCount);
@@ -206,6 +216,7 @@ impl Solution {
     /// @return      minimum total time (tasks + idle)
     pub fn least_interval(tasks: Vec<char>, n: i32) -> i32 {
         let mut freq = [0i32; 26];
+
         for c in &tasks {
             freq[(*c as u8 - b'A') as usize] += 1;
         }
@@ -242,7 +253,9 @@ Both branches of the `max` appear in these traces: the first case forces idle sl
 
 ## Complexity
 
-**Time.** One counting pass plus fixed-size alphabet scans:
+Here $n$ denotes the total number of input tasks (`tasks.size`, written as $m$ in the cooldown derivation above) and $|\Sigma| \le 26$ is the uppercase alphabet size.
+
+**Time.** One counting pass over the tasks plus fixed-size alphabet scans to compute `maxFreq` and `maxCount`:
 
 $$
 T(n) = O(n)

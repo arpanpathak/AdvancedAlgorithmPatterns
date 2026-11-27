@@ -24,11 +24,15 @@ Output: 6   (the big island at the top-right)
 
 ## Intuition: In-Place Sinking and Recursive Area Accumulation
 
-**Why uncached component recounting fails.** Launching a traversal from every land cell without permanently marking explored cells re-traverses an island of area $k$ from all $k$ of its cells, inflating total work to $\Theta((m \cdot n)^2)$ when the grid is predominantly land. Worse, omitting a visited marker during the traversal itself allows orthogonally adjacent land cells to recurse back and forth indefinitely.
+In the example grid, the largest connected cluster of `1` cells at the top-right has area `6`. To see how the search measures an island in one sweep, picture the smaller four-cell T-shaped island `[[0,0,1,0,0],[0,1,1,0,0],[0,0,1,0,0]]`: entering the first land cell `(0, 2)`, immediately overwriting it from `1` to `0` so it can never be entered again, and asking its four orthogonal neighbors how many remaining land cells they can reach collects `1` for `(0, 2)` plus `3` from the connected cells `(1, 2)`, `(2, 2)`, and `(1, 1)` for a total area of `4`.
 
-**Structural invariant.** The binary grid defines an implicit undirected graph whose connected components are pairwise disjoint islands. Because the problem requires only the maximum component cardinality and never queries component membership afterward, overwriting `grid[r][c] = 0` (*sinking* the cell) upon first entry partitions the land cells into disjoint DFS spanning trees. Every land cell is counted once, and the area rooted at `(r, c)` satisfies the exact additive decomposition:
+**Why uncached component recounting fails.** On an $m \times n$ grid with $m$ rows and $n$ columns, launching a traversal from every land cell without permanently marking explored cells re-traverses an island of area $k$ (containing $k$ land cells) from all $k$ of its cells, inflating total work to $\Theta((m \cdot n)^2)$ when the grid is predominantly land. Worse, omitting a visited marker during the traversal itself allows orthogonally adjacent land cells to recurse back and forth indefinitely.
+
+**Structural invariant.** The binary grid defines an implicit undirected graph whose connected components are pairwise disjoint islands. Because the problem requires only the maximum component cardinality and never queries component membership afterward, overwriting `grid[r][c] = 0` (*sinking* the cell) upon first entry partitions the land cells into disjoint DFS spanning trees. Letting `(r, c)` be the current land cell and $N(r, c)$ be the set of its four orthogonal neighbor coordinates `(nr, nc)`, every land cell is counted once and the area rooted at `(r, c)` satisfies the exact additive decomposition:
 
 $$\text{area}(r, c) = 1 + \sum_{(nr, nc) \in N(r, c)} \text{area}(nr, nc)$$
+
+In the algorithm, setting `grid[r][c] = 0` claims the leading `1` for the current cell, and each recursive call `dfs(nr, nc)` either returns `0` immediately at water or grid boundaries or sinks and accumulates an unexplored branch of the island.
 
 This technique mirrors the sentinel marking in [6.16](surrounded-regions.md), applied here as permanent removal because the grid is not queried again after component areas are measured.
 
@@ -229,6 +233,7 @@ impl Solution {
                 }
             }
         }
+
         best
     }
 }
@@ -256,17 +261,23 @@ Sinking each cell immediately upon entry guarantees that every cell in the four-
 
 ## Complexity
 
+Let $m$ denote the number of rows and $n$ denote the number of columns in the grid.
+
 **Time.** Every cell in the $m \times n$ grid is scanned once by the outer loops and visited at most once by `dfs`, with four constant-time neighbor checks per land cell:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
+Once a land cell is overwritten from `1` to `0`, no later outer-loop iteration or recursive call expands its neighbors again.
+
 **Space.** No auxiliary visited array is allocated, so memory consumption is governed by the worst-case recursion stack depth when the entire grid forms a single connected island:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
+
+Every active frame on the recursion stack corresponds to a distinct land cell waiting for its four neighbor calls to return.
 
 ## Variants and Follow-Ups
 

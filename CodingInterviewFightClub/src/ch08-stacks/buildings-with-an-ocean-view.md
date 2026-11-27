@@ -21,7 +21,7 @@ Input:  heights = [4,2,3,1]   -> Output: [0,2,3]
 
 ## Intuition: Scan Right-to-Left for Strict Suffix Maxima
 
-Checking every building `i` by scanning all indices `j > i` to verify `heights[i] > heights[j]` requires $O(n^2)$ time on strictly decreasing skylines when $n = 10^5$.
+Consider `heights = [4, 2, 3, 1]` with the ocean to the right, scanning from right to left. Building `3` (height `1`) stands directly on the coast and sees the ocean (running maximum becomes `1`). Building `2` (height `3 > 1`) towers over building `3` and also has a view (running maximum becomes `3`). Building `1` (height `2 <= 3`) is blocked by building `2`, while building `0` (height `4 > 3`) sees over all three, giving `[0, 2, 3]`. By contrast, checking every building `i` in an $n$-building skyline by scanning all indices `j > i` to verify `heights[i] > heights[j]` requires $O(n^2)$ time on strictly decreasing skylines when $n = 10^5$.
 
 A building at index `i` has an unobstructed ocean view if and only if its height is **strictly greater** than the maximum height among all buildings to its right: `heights[i] > max(heights[i+1..n-1])`. Scanning right to left reduces that entire suffix check to a single $O(1)$ comparison against the running suffix maximum (equivalently, the height of the most recently recorded building in `result`):
 

@@ -22,9 +22,9 @@ Input:  head = [1,2,3,4]         -> Output: [1,2,4]        (delete 3 at index 2)
 
 ## Intuition: Fast/Slow Traversal with Predecessor Tracking
 
-A two-pass baseline first traverses the entire list to count its length $n$, then walks $\lfloor n / 2 \rfloor - 1$ steps from `head` to reach the predecessor of the middle node and unlink it. While asymptotically $O(n)$ in time and $O(1)$ in space, it traverses the first half twice.
+Consider deleting the middle node of `head = [1, 2, 3, 4]` ($n = 4$, 0-based middle index $\lfloor 4 / 2 \rfloor = 2$, value `3`). Advancing `fast` by $2$ hops per tick and `slow` by $1$ hop per tick lands `slow` directly on `3` when `fast` reaches `null` (`1 -> 3 -> null`), as in [4.8](middle-of-the-linked-list.md). Because removing `3` from a singly linked list requires mutating its predecessor's `next` link (`2.next = 4`), shadowing `slow` with a trailing pointer `prev` kept one node behind leaves `prev` on `2` at the exact instant `slow` stops on `3`, enabling `prev.next = slow.next` in $O(1)$ time.
 
-The fast-and-slow traversal from [4.8](middle-of-the-linked-list.md) locates the node at index $\lfloor n / 2 \rfloor$ in a single pass. Because deleting a node from a singly linked list requires mutating its predecessor's `next` link, maintaining a trailing `prev` pointer exactly one step behind `slow` enables $O(1)$ unlinking immediately upon loop termination:
+A two-pass baseline first traverses the entire list to count its length $n$, then walks $\lfloor n / 2 \rfloor - 1$ steps from `head` to reach the predecessor of the middle node and unlink it. While asymptotically $O(n)$ in time and $O(1)$ in space, it traverses the first half twice. Shadowing `slow` with `prev` removes the second pass:
 
 ```kotlin
 var slow = head
@@ -41,7 +41,7 @@ prev?.next = slow?.next      // unlink the middle
 return head
 ```
 
-**Loop invariant:** After $k \ge 1$ iterations, `fast` is at index $2k$, `slow` is at index $k$, and `prev` is at index $k - 1$ with `prev.next == slow`. When `fast == null || fast.next == null` terminates the loop, `slow` sits at index $\lfloor n / 2 \rfloor$ (the second middle for even $n$) and `prev` sits at $\lfloor n / 2 \rfloor - 1$, ready for `prev.next = slow.next`.
+**Loop invariant:** Let $k \ge 1$ denote the number of completed loop iterations. After $k$ iterations, `fast` sits at 0-based index $2k$, `slow` sits at index $k$, and `prev` sits at index $k - 1$ with `prev.next == slow`. Physically, when `fast == null || fast.next == null` terminates the loop, `slow` has landed on index $\lfloor n / 2 \rfloor$ (the second middle for even $n$) and `prev` rests immediately behind it at index $\lfloor n / 2 \rfloor - 1$, ready for `prev.next = slow.next` to bypass the middle node.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -219,12 +219,14 @@ impl Solution {
 
         let mut len = 0;
         let mut cur = head.as_deref();
+
         while let Some(node) = cur {
             len += 1;
             cur = node.next.as_deref();
         }
 
         let mut prev = head.as_deref_mut()?;
+
         for _ in 0..(len / 2 - 1) {
             prev = prev.next.as_deref_mut()?;
         }

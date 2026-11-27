@@ -22,13 +22,17 @@ Input:  nums = [-1,1,0,-3,3] -> Output: [0,0,9,0,0]
 
 ## Intuition: Decomposing into Prefix and Suffix Products
 
-A brute-force solution computes each `answer[i]` by multiplying all $n - 1$ other elements in a nested loop, taking $O(n^2)$ time and exceeding time limits for $n = 10^5$. An alternative $O(n)$ baseline computes the total product $P = \prod_{j=0}^{n-1} \text{nums}[j]$ and outputs $P / \text{nums}[i]$, but that approach is barred by the no-division constraint and fails whenever any element is `0` unless separate zero-counting branches are introduced.
+Take `nums = [1, 2, 3, 4]` from the first example and focus on index `i = 2` (whose value is `3`). Every other element lies either strictly to the left (`[1, 2]`, product `2`) or strictly to the right (`[4]`, product `4`), so `answer[2] = 2 * 4 = 8`. Sweeping once from left to right writes the running product of elements strictly to the left of each index into `answer`, yielding `[1, 1, 2, 6]`. Sweeping once from right to left then multiplies each slot by the running product of elements strictly to its right, transforming `[1, 1, 2, 6]` into `[24, 12, 8, 6]` without any division.
 
-To eliminate both quadratic recomputation and division, observe that the product of every element except `nums[i]` factors cleanly into two disjoint contiguous products: the **prefix product** of all elements strictly to the left of `i`, and the **suffix product** of all elements strictly to the right of `i`:
+For an array `nums` of length $n$, a brute-force solution computes each `answer[i]` by multiplying all $n - 1$ other elements in a nested loop, taking $O(n^2)$ time and exceeding time limits for $n = 10^5$. An alternative $O(n)$ baseline computes the total product $P = \prod_{j=0}^{n-1} \text{nums}[j]$ across all indices $j$ from `0` to `n - 1` and outputs $P / \text{nums}[i]$, but that approach is barred by the no-division constraint and fails whenever any element is `0` unless separate zero-counting branches are introduced.
+
+To eliminate both quadratic recomputation and division, observe that for every index `i` in `0..n - 1`, the product of every element except `nums[i]` factors cleanly into two disjoint contiguous products: the **prefix product** over all indices $j < i$ strictly to the left of `i`, and the **suffix product** over all indices $j > i$ strictly to the right of `i`:
 
 $$
 \text{answer}[i] = \left(\prod_{j < i} \text{nums}[j]\right) \times \left(\prod_{j > i} \text{nums}[j]\right)
 $$
+
+In the algorithm, a forward scan writes the first factor directly into `answer[i]` using a running scalar `prefix`, and a backward scan multiplies `answer[i]` in place by the second factor using a running scalar `suffix`.
 
 By convention, the empty product (at `i = 0` for the prefix and `i = n - 1` for the suffix) equals the multiplicative identity `1`. A straightforward implementation stores two auxiliary arrays `prefix[0..n-1]` and `suffix[0..n-1]`, requiring $O(n)$ extra memory. However, `prefix[i]` depends only on `prefix[i - 1]` and `nums[i - 1]`, and `suffix[i]` depends only on `suffix[i + 1]` and `nums[i + 1]`. Because the output array `answer` is already allocated, the algorithm can collapse both auxiliary arrays into a single output buffer plus one scalar accumulator per pass:
 
@@ -115,16 +119,19 @@ public class ProductOfArrayExceptSelf {
         int[] answer = new int[n];
 
         int prefix = 1;                              // left pass
+
         for (int i = 0; i < n; i++) {
             answer[i] = prefix;
             prefix *= nums[i];
         }
 
         int suffix = 1;                              // right pass
+
         for (int i = n - 1; i >= 0; i--) {
             answer[i] *= suffix;
             suffix *= nums[i];
         }
+
         return answer;
     }
 }
@@ -144,16 +151,19 @@ public:
         std::vector<int> answer(n);
 
         int prefix = 1;                              // left pass
+
         for (int i = 0; i < n; i++) {
             answer[i] = prefix;
             prefix *= nums[i];
         }
 
         int suffix = 1;                              // right pass
+
         for (int i = n - 1; i >= 0; i--) {
             answer[i] *= suffix;
             suffix *= nums[i];
         }
+
         return answer;
     }
 };
@@ -169,14 +179,17 @@ def product_except_self(nums: list[int]) -> list[int]:
     answer = [1] * n
 
     prefix = 1                                 # left pass
+
     for i in range(n):
         answer[i] = prefix
         prefix *= nums[i]
 
     suffix = 1                                 # right pass
+
     for i in range(n - 1, -1, -1):
         answer[i] *= suffix
         suffix *= nums[i]
+
     return answer
 ```
 
@@ -189,16 +202,19 @@ impl Solution {
         let mut answer = vec![1; n];
 
         let mut prefix = 1;
+
         for i in 0..n {
             answer[i] = prefix;
             prefix *= nums[i];
         }
 
         let mut suffix = 1;
+
         for i in (0..n).rev() {
             answer[i] *= suffix;
             suffix *= nums[i];
         }
+
         answer
     }
 }

@@ -23,9 +23,9 @@ Input:  nums = [-1,3,2,0]   -> Output: true
 
 ## Intuition: Scan Right to Left With Candidate `j` Values and Best `k`
 
-Checking all triples $i < j < k$ takes $O(n^3)$ time, and tracking the running prefix minimum `minLeft[j]` while scanning $k > j$ still takes $O(n^2)$ time, both exceeding limits when $n = 2 \times 10^5$. Scanning left to right with a single stack also fails to retain the optimal upper-middle pair `(nums[j], nums[k])` because `nums[k]` arrives last.
+Consider `nums = [3, 1, 4, 2]`, scanning from right to left. Index `3` (`2`) enters the stack. At index `2` (`4`), because `4 > 2`, popping `2` records `thirdElement = 2`: this proves a valid `"32"` pair (`4` followed by `2`) already exists to the right. At index `1` (`1`), checking `1 < thirdElement` (`1 < 2`) succeeds immediately, confirming the `132` triple `(1, 4, 2)` at indices `(1, 2, 3)`. By contrast, checking all triples $i < j < k$ across $n$ elements takes $O(n^3)$ time, and tracking the running prefix minimum `minLeft[j]` while scanning $k > j$ still takes $O(n^2)$ time, both exceeding limits when $n = 2 \times 10^5$. Scanning left to right with a single stack also fails to retain the optimal upper-middle pair `(nums[j], nums[k])` because `nums[k]` arrives last.
 
-Reversing the scan direction unlocks a single-pass monotonic invariant. Scanning from right to left lets the algorithm maximize `thirdElement` (the candidate `"2"`, `nums[k]`) among all values that already have a strictly larger value (`nums[j]`, the `"3"`) to their left. The stack maintains a **monotonic decreasing** sequence of candidate `"3"` values; whenever the current `nums[i]` exceeds the stack top, every popped value is strictly smaller than `nums[i]` and lies to its right, so the last popped value updates `thirdElement`. As soon as any later (further left) `nums[i]` satisfies `nums[i] < thirdElement`, the triple `(nums[i], matching_j, thirdElement)` forms a valid `132` pattern:
+Reversing the scan direction locks in a single-pass monotonic invariant. Let `nums[i]` play the role of `"1"`, `nums[j]` play the role of `"3"`, and `nums[k]` play the role of `"2"` with $i < j < k$ and $\text{nums}[i] < \text{nums}[k] < \text{nums}[j]$. Scanning right to left maximizes `thirdElement` (the best `"2"` candidate `nums[k]` that already has a strictly larger `"3"` candidate `nums[j]` to its left). The stack maintains a **monotonic decreasing** sequence of candidate `"3"` values; whenever the current `nums[i]` exceeds the stack top, every popped value is strictly smaller than `nums[i]` and lies to its right, so updating `thirdElement = stack.removeLast()` lifts `"2"` to the largest valid value seen so far. As soon as any later (further left) `nums[i]` satisfies `nums[i] < thirdElement`, the triple `(nums[i], matching_j, thirdElement)` completes a valid `132` pattern:
 
 ```kotlin
 val stack = ArrayDeque<Int>()
@@ -116,6 +116,7 @@ public class OneThreeTwoPattern {
             }
             stack.push(nums[i]);
         }
+
         return false;
     }
 }
@@ -144,6 +145,7 @@ public:
             }
             stack.push(nums[i]);
         }
+
         return false;
     }
 };
@@ -182,6 +184,7 @@ impl Solution {
             if num < third {
                 return true;
             }
+
             while let Some(&top) = stack.last() {
                 if num <= top {
                     break;
@@ -191,6 +194,7 @@ impl Solution {
             }
             stack.push(num);
         }
+
         false
     }
 }

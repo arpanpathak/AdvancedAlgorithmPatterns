@@ -23,23 +23,27 @@ Max flow = 5   (0-1-3 pushes 2, 0-2-3 pushes 2, 0-1-2-3 pushes 1)
 
 ## Intuition: Residual Graphs and Shortest Augmenting Paths
 
+In the example network from `source = 0` to `sink = 3`, two pipes leave vertex `0`: `0 -> 1` holds capacity `3` and `0 -> 2` holds capacity `2`, so total flow can never exceed `3 + 2 = 5`. Pushing `2` units along `0 -> 1 -> 3` saturates `1 -> 3` while leaving `1` spare unit on `0 -> 1`; pushing `2` units along `0 -> 2 -> 3` leaves `1` spare unit on `2 -> 3`; finally, routing that remaining `1` unit across `0 -> 1 -> 2 -> 3` hits the ceiling of `5`. Whenever an earlier greedy path sends flow through a pipe that another path needs, keeping a "refund" pipe in the reverse direction lets a later search cancel that earlier unit and divert it onto an open branch.
+
 ### Why the Baseline Fails
 
-Greedy path augmentation without flow cancellation fails on elementary networks. If an early path pushes flow through an intermediate edge $(1, 2)$ that is needed by two disjoint paths $(0 \to 1 \to 3)$ and $(0 \to 2 \to 3)$, saturating $(1, 2)$ blocks the globally optimal routing unless the algorithm can undo that decision. Even when reverse edges are added, searching for augmenting paths with depth-first search (generic Ford-Fulkerson) can alternate across a tiny bottleneck edge $O(\text{maxflow})$ times on adversarial integer capacities, yielding pseudo-polynomial $O(E \cdot \text{maxflow})$ runtime.
+Greedy path augmentation without flow cancellation fails on elementary networks. If an early path pushes flow through an intermediate edge $(1, 2)$ that is needed by two disjoint paths $(0 \to 1 \to 3)$ and $(0 \to 2 \to 3)$, saturating $(1, 2)$ blocks the globally optimal routing unless the algorithm can undo that decision. Even when reverse edges are added, searching for augmenting paths with depth-first search (generic Ford-Fulkerson) can alternate across a tiny bottleneck edge $O(\text{maxflow})$ times on adversarial integer capacities, where $E$ is the number of edges and $\text{maxflow}$ is the maximum flow value, yielding pseudo-polynomial $O(E \cdot \text{maxflow})$ runtime.
 
 ### The Structural Invariant
 
-The **residual graph** encodes remaining routing potential at every stage. For each directed edge $(u, v)$, `residual[u][v]` stores unused forward capacity, while `residual[v][u]` records flow previously pushed from $u$ to $v$ that may be canceled by routing flow backward along $(v, u)$. **Edmonds-Karp** enforces a shortest-path invariant by selecting augmenting paths with breadth-first search (BFS):
+The **residual graph** encodes remaining routing potential at every stage. For each directed edge $(u, v)$ from vertex $u$ to vertex $v$, `residual[u][v]` stores unused forward capacity, while `residual[v][u]` records flow previously pushed from $u$ to $v$ that may be canceled by routing flow backward along $(v, u)$. **Edmonds-Karp** enforces a shortest-path invariant by selecting augmenting paths with breadth-first search (BFS):
 
 1. **Find a shortest augmenting path:** Run BFS from `source` to `sink` using only edges with `residual[u][v] > 0`, selecting a path with the minimum hop count.
 2. **Compute the bottleneck:** Walk `parent[]` from `sink` back to `source` to obtain the minimum residual capacity `minCap` along the path.
 3. **Augment and record reversal:** For every edge $(u, v)$ on the path, decrement `residual[u][v]` by `minCap` and increment `residual[v][u]` by `minCap`.
-4. **Terminate at a saturated cut:** When BFS can no longer reach `sink`, the vertices reachable from `source` form the $S$-side of a minimum $s$-$t$ cut whose total capacity equals the accumulated flow.
+4. **Terminate at a saturated cut:** When BFS can no longer reach `sink`, the vertices reachable from `source` form the $S$-side of a minimum $s$-$t$ cut (where $s$ is `source` and $t$ is `sink`) whose total capacity equals the accumulated flow.
+
+In the algorithm, each BFS pass fills `parent[]` with a shortest hop path, saturates at least one bottleneck edge so `residual[u][v]` drops to `0`, and opens its reverse entry `residual[v][u]` for future rerouting.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Selecting shortest augmenting paths via BFS guarantees that the residual hop distance from `source` to every vertex is monotonically non-decreasing across iterations. Every edge becomes a bottleneck (critical edge) at most $O(V)$ times, bounding total augmentations by $O(VE)$ and total runtime by $O(VE^2)$ regardless of edge capacity magnitudes.
+On a network with $V$ vertices and $E$ edges, selecting shortest augmenting paths via BFS guarantees that the residual hop distance from `source` to every vertex is monotonically non-decreasing across iterations. Every edge becomes a bottleneck (critical edge) at most $O(V)$ times, bounding total augmentations by $O(VE)$ and total runtime by $O(VE^2)$ regardless of edge capacity magnitudes.
 
 </div>
 
@@ -142,6 +146,7 @@ public class MaxFlowEdmondsKarp {
     public int maxFlow(int[][] graph, int source, int sink) {
         int n = graph.length;
         int[][] residual = new int[n][];
+
         for (int i = 0; i < n; i++) residual[i] = graph[i].clone();
         int[] parent = new int[n];
         int flow = 0;
@@ -154,6 +159,7 @@ public class MaxFlowEdmondsKarp {
 
             while (!queue.isEmpty() && parent[sink] == -1) {
                 int u = queue.poll();
+
                 for (int v = 0; v < n; v++) {
                     if (parent[v] == -1 && residual[u][v] > 0) {
                         parent[v] = u;
@@ -164,6 +170,7 @@ public class MaxFlowEdmondsKarp {
             if (parent[sink] == -1) break;               // no augmenting path
 
             int bottleneck = Integer.MAX_VALUE;          // min capacity along the path
+
             for (int v = sink; v != source; v = parent[v])
                 bottleneck = Math.min(bottleneck, residual[parent[v]][v]);
 
@@ -173,6 +180,7 @@ public class MaxFlowEdmondsKarp {
             }
             flow += bottleneck;
         }
+
         return flow;
     }
 }
@@ -205,6 +213,7 @@ public:
 
             while (!q.empty() && parent[sink] == -1) {
                 int u = q.front(); q.pop();
+
                 for (int v = 0; v < n; v++) {
                     if (parent[v] == -1 && residual[u][v] > 0) {
                         parent[v] = u;
@@ -215,6 +224,7 @@ public:
             if (parent[sink] == -1) break;               // no augmenting path
 
             int bottleneck = INT_MAX;                    // min capacity along the path
+
             for (int v = sink; v != source; v = parent[v])
                 bottleneck = std::min(bottleneck, residual[parent[v]][v]);
 
@@ -224,6 +234,7 @@ public:
             }
             flow += bottleneck;
         }
+
         return flow;
     }
 };
@@ -250,6 +261,7 @@ def max_flow(graph: list[list[int]], source: int, sink: int) -> int:
 
         while q and parent[sink] == -1:
             u = q.popleft()
+
             for v in range(n):
                 if parent[v] == -1 and residual[u][v] > 0:
                     parent[v] = u
@@ -260,17 +272,20 @@ def max_flow(graph: list[list[int]], source: int, sink: int) -> int:
 
         bottleneck = float("inf")            # min capacity along the path
         v = sink
+
         while v != source:
             bottleneck = min(bottleneck, residual[parent[v]][v])
             v = parent[v]
 
         v = sink
+
         while v != source:
             u = parent[v]
             residual[u][v] -= bottleneck    # forward: consume
             residual[v][u] += bottleneck    # reverse: undo capacity
             v = u
         flow += bottleneck
+
     return flow
 ```
 
@@ -304,12 +319,14 @@ impl Solution {
 
             let mut bottleneck = i32::MAX;             // min capacity along the path
             let mut v = sink;
+
             while v != source {
                 bottleneck = bottleneck.min(residual[parent[v]][v]);
                 v = parent[v];
             }
 
             let mut v = sink;
+
             while v != source {
                 let u = parent[v];
                 residual[u][v] -= bottleneck;          // forward: consume
@@ -318,6 +335,7 @@ impl Solution {
             }
             flow += bottleneck;
         }
+
         flow
     }
 }

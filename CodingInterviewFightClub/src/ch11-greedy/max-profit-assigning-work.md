@@ -22,13 +22,15 @@ Output: 100   (worker 4 → task 2 (20); 5 → 2 (20); 6 → 3 (30); 7 → 3 (30
 
 ## Intuition: Sorting Tasks and Workers for a Monotone Sweep
 
-Scanning all $T$ tasks for each of the $W$ workers requires $O(W \cdot T)$ time, repeatedly re-examining the same prefix of doable tasks. Because multiple workers may execute the same task, each worker's optimal assignment is completely independent: a worker with ability $a$ should select a task achieving
+Walk through `difficulty = [2, 4, 6, 8, 10]`, `profit = [10, 20, 30, 40, 50]`, and `worker = [4, 5, 6, 7]` in ascending order of worker ability. Worker `4` can complete tasks of difficulty `2` (profit `10`) and `4` (profit `20`), so the best choice earns `20`. Worker `5` can still perform every task worker `4` unlocked and unlocks no new task (since `6 > 5`), so worker `5` also earns `20`. Worker `6` unlocks difficulty `6` (profit `30`), raising the best available profit to `30` for both worker `6` and worker `7`, for a total of `20 + 20 + 30 + 30 = 100`.
+
+Scanning all $T$ tasks for each of the $W$ workers requires $O(W \cdot T)$ time, repeatedly re-examining the same prefix of doable tasks. Because multiple workers may execute the same task, each worker's optimal assignment is completely independent: a worker with ability $a$ should select a task index $i$ achieving
 
 $$
 \max \{ \text{profit}[i] \mid \text{difficulty}[i] \le a \}
 $$
 
-(or `0` if no task satisfies the threshold). Sorting tasks by `difficulty` ascending and workers by `ability` ascending makes the set of eligible tasks expand monotonically from one worker to the next. A single pointer `taskIndex` advances across `tasks` at most $T$ times in total, while `currentMaxProfit` records the running prefix maximum profit over all unlocked tasks.
+(or `0` if no task satisfies the threshold). In the algorithm, sorting tasks by `difficulty` ascending and workers by `ability` ascending makes the set of eligible tasks expand monotonically from one worker to the next: a single pointer `taskIndex` advances across `tasks` at most $T$ times in total, while `currentMaxProfit` maintains that running maximum over all unlocked tasks so each worker adds `currentMaxProfit` in amortized $O(1)$ time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -122,6 +124,7 @@ public class MaxProfitAssigningWork {
     public int maxProfitAssignment(int[] difficulty, int[] profit, int[] worker) {
         int n = difficulty.length;
         int[][] tasks = new int[n][2];
+
         for (int i = 0; i < n; i++) { tasks[i][0] = difficulty[i]; tasks[i][1] = profit[i]; }
         Arrays.sort(tasks, (a, b) -> a[0] - b[0]);
         Arrays.sort(worker);
@@ -135,6 +138,7 @@ public class MaxProfitAssigningWork {
             }
             total += best;
         }
+
         return total;
     }
 }
@@ -156,11 +160,13 @@ public:
                             std::vector<int>& worker) {
         int n = difficulty.size();
         std::vector<std::pair<int, int>> tasks;
+
         for (int i = 0; i < n; i++) tasks.push_back({difficulty[i], profit[i]});
         std::sort(tasks.begin(), tasks.end());
         std::sort(worker.begin(), worker.end());
 
         int idx = 0, best = 0, total = 0;
+
         for (int ability : worker) {
             while (idx < n && tasks[idx].first <= ability) {
                 best = std::max(best, tasks[idx].second);
@@ -168,6 +174,7 @@ public:
             }
             total += best;
         }
+
         return total;
     }
 };
@@ -185,6 +192,7 @@ def max_profit_assignment(difficulty: list[int], profit: list[int], worker: list
     worker.sort()
 
     idx = best = total = 0
+
     for ability in worker:
         while idx < len(tasks) and tasks[idx][0] <= ability:
             best = max(best, tasks[idx][1])
@@ -210,6 +218,7 @@ impl Solution {
         worker.sort_unstable();
 
         let (mut idx, mut best, mut total) = (0, 0, 0);
+
         for ability in worker {
             while idx < tasks.len() && tasks[idx].0 <= ability {
                 best = best.max(tasks[idx].1);
@@ -217,6 +226,7 @@ impl Solution {
             }
             total += best;
         }
+
         total
     }
 }
@@ -240,13 +250,15 @@ The monotonicity of the inner `while` loop guarantees linear sweep time: task in
 
 ## Complexity
 
-**Time.** Sorting both sequences dominates the linear sweep:
+Let $T$ be the number of tasks and $W$ be the number of workers.
+
+**Time.** Sorting both sequences ($O(T \log T + W \log W)$) dominates the $O(T + W)$ linear sweep:
 
 $$
-T = O((T + W) \log (T + W))
+T_{\text{time}} = O((T + W) \log (T + W))
 $$
 
-**Space.** Storing the paired task list requires linear space:
+**Space.** Storing the paired task list requires linear space in the number of tasks:
 
 $$
 S = O(T)

@@ -30,13 +30,17 @@ word1 = "intention", word2 = "execution" -> 5
 
 ## Intuition: Prefix Alignment and Edit Subproblems
 
+Consider transforming `word1 = "horse"` into `word2 = "ros"` from the first example. Inspecting the trailing characters `'e'` and `'s'` reveals a mismatch, so any valid edit script must resolve that final position in one of three ways: delete `'e'` from `"horse"` (reducing the task to converting `"hors"` into `"ros"`), insert `'s'` into `"horse"` (reducing the task to converting `"horse"` into `"ro"`), or replace `'e'` with `'s'` (reducing the task to converting `"hors"` into `"ro"`). Every choice produces a strictly smaller prefix pair of the exact same problem; deleting `'e'` aligns the trailing `'s'` of `"hors"` with the trailing `'s'` of `"ros"` at zero cost, leaving `"hor"` versus `"ro"`.
+
 An exhaustive recursive search that branches on all three edit operations at every mismatch explores up to $O(3^{\min(m, n)})$ states, which becomes intractable even for moderate strings of length 30. A greedy left-to-right alignment also fails because local character mismatches cannot predict whether a deletion or insertion will bring subsequent characters into alignment. For example, transforming `word1 = "abc"` into `word2 = "bc"` via greedy left-to-right replacement turns `'a'` into `'b'`, `'b'` into `'c'`, and deletes `'c'` (3 operations), whereas deleting `'a'` first aligns `"bc"` with `"bc"` in a single operation.
 
-To capture all prefix alignments without redundant recomputation, define the two-dimensional prefix state:
+To capture all prefix alignments without redundant recomputation, let `i` ($0 \le i \le m$) denote the length of the prefix `word1[0..i)` (the first `i` characters of `word1`) and let `j` ($0 \le j \le n$) denote the length of the prefix `word2[0..j)` (the first `j` characters of `word2`), and define the two-dimensional prefix state:
 
 $$
 dp[i][j] = \text{min cost to convert } word1[0..i) \text{ into } word2[0..j)
 $$
+
+Each table cell `(i, j)` stores the optimal edit count for one prefix pair so that larger prefixes reuse it in $O(1)$ time, with the final answer located at `dp[m][n]`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -62,6 +66,8 @@ dp[i-1][j-1] & \text{match} \\[1mm]
 1 + \min(dp[i-1][j-1],\; dp[i-1][j],\; dp[i][j-1]) & \text{mismatch}
 \end{cases}
 $$
+
+In table mechanics, a matching pair copies the upper-left diagonal cell `(i - 1, j - 1)` unchanged, whereas a mismatch writes `1` plus the smallest of the upper-left (replace), upper (delete), and left (insert) neighbor cells.
 
 The boundary conditions are $dp[0][j] = j$ (inserting $j$ characters into an empty prefix) and $dp[i][0] = i$ (deleting $i$ characters to reach an empty prefix).
 
@@ -172,6 +178,7 @@ public class EditDistance {
     public int minDistance(String word1, String word2) {
         int m = word1.length(), n = word2.length();
         int[][] dp = new int[m + 1][n + 1];
+
         for (int i = 0; i <= m; i++) dp[i][0] = i;
         for (int j = 0; j <= n; j++) dp[0][j] = j;
 
@@ -185,6 +192,7 @@ public class EditDistance {
                 }
             }
         }
+
         return dp[m][n];
     }
 }
@@ -205,6 +213,7 @@ public:
     int minDistance(const std::string& word1, const std::string& word2) {
         int m = (int)word1.size(), n = (int)word2.size();
         std::vector<std::vector<int>> dp(m + 1, std::vector<int>(n + 1, 0));
+
         for (int i = 0; i <= m; i++) dp[i][0] = i;
         for (int j = 0; j <= n; j++) dp[0][j] = j;
 
@@ -217,6 +226,7 @@ public:
                 }
             }
         }
+
         return dp[m][n];
     }
 };
@@ -231,6 +241,7 @@ def min_distance(word1: str, word2: str) -> int:
     """
     m, n = len(word1), len(word2)
     dp = [[0] * (n + 1) for _ in range(m + 1)]
+
     for i in range(m + 1):
         dp[i][0] = i
     for j in range(n + 1):
@@ -246,6 +257,7 @@ def min_distance(word1: str, word2: str) -> int:
                     dp[i - 1][j],       # delete from word1
                     dp[i][j - 1]        # insert into word1
                 )
+
     return dp[m][n]
 ```
 
@@ -258,6 +270,7 @@ impl Solution {
         let (b1, b2) = (word1.as_bytes(), word2.as_bytes());
         let (m, n) = (b1.len(), b2.len());
         let mut dp = vec![vec![0i32; n + 1]; m + 1];
+
         for i in 0..=m { dp[i][0] = i as i32; }
         for j in 0..=n { dp[0][j] = j as i32; }
 
@@ -335,12 +348,12 @@ i=5 (e): j=3: 'e' vs 's' mismatch -> 1 + min(dp[4][2]=3, dp[4][3]=2, dp[5][2]=4)
 The final answer is `dp[5][3] = 3`. Backtracking from `(5, 3)` to `(0, 0)` reconstructs an optimal edit script:
 
 ```
-(5,3) 'e' vs 's' -> delete 'e' (from dp[4][3])
-(4,3) 's' == 's' -> match, move diagonal (from dp[3][2])
-(3,2) 'r' vs 'o' -> replace 'r' with 'o' (from dp[2][1])
-(2,1) 'o' == 'o' -> match, move diagonal (from dp[1][0])
-(1,0) -> delete 'h' (base case dp[1][0] = 1)
-Script: delete 'h', match 'o', replace 'r'->'o', match 's', delete 'e' (3 operations)
+(5,3) 'e' vs 's' -> delete 'e' (from dp[4][3] = 2)
+(4,3) 's' == 's' -> match, move diagonal (from dp[3][2] = 2)
+(3,2) 'r' vs 'o' -> delete 'r' (from dp[2][2] = 1)
+(2,2) 'o' == 'o' -> match, move diagonal (from dp[1][1] = 1)
+(1,1) 'h' vs 'r' -> replace 'h' with 'r' (from dp[0][0] = 0)
+Script: replace 'h'->'r', match 'o', delete 'r', match 's', delete 'e' (3 operations)
 ```
 
 ## Complexity
@@ -351,7 +364,7 @@ Script: delete 'h', match 'o', replace 'r'->'o', match 's', delete 'e' (3 operat
 
 ## Variants and Follow-Ups
 
-- **Longest Common Subsequence ([2.3](longest-common-subsequence.md)):** Restricting the operation set to insertions and deletions only (forbidding unit-cost replacements) yields the identity $\text{distance}(s_1, s_2) = m + n - 2 \cdot \text{LCS}(s_1, s_2)$, which is also the basis for *Delete Operation for Two Strings*.
+- **Longest Common Subsequence ([2.3](longest-common-subsequence.md)):** For two strings $s_1$ and $s_2$ of lengths $m$ and $n$, restricting the operation set to insertions and deletions only (forbidding unit-cost replacements) yields the identity $\text{distance}(s_1, s_2) = m + n - 2 \cdot \text{LCS}(s_1, s_2)$, which is also the basis for *Delete Operation for Two Strings*.
 - **Text differencing and spell checking:** Production diff engines (such as Myers' $O((m + n)D)$ difference algorithm used in `git diff`) and fuzzy spell-checking indices generalize this recurrence by exploiting small edit distances $D$ or automaton-based pruning.
 - **Weighted edit operations:** Assigning distinct positive costs $c_{\text{ins}}, c_{\text{del}}, c_{\text{rep}}$ to the three operations preserves the exact table structure; only the additive constants in the mismatch branch change to $\min(dp[i - 1][j - 1] + c_{\text{rep}},\; dp[i - 1][j] + c_{\text{del}},\; dp[i][j - 1] + c_{\text{ins}})$.
 - **Edit script reconstruction:** Retaining the full $\Theta(mn)$ table allows reconstructing an optimal sequence of operations in $O(m + n)$ time by walking backward from `(m, n)` to `(0, 0)` along the predecessor that achieved each cell's minimum value. When linear space is required alongside full script reconstruction, Hirschberg's divide-and-conquer algorithm recovers the alignment in $O(mn)$ time and $O(\min(m, n))$ space.

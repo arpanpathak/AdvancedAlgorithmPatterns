@@ -21,13 +21,15 @@ Input:  n = 1   -> true.  n = 16 -> true.  n = 3  -> false.
 
 ## Intuition: Testing for a Single Set Bit
 
+Compare `n = 16` (`10000_2`) with `n = 12` (`1100_2`). Subtracting 1 from `16` borrows across all four trailing zeros to turn `10000_2` into `01111_2` (`15`), which shares no `1`-bits with `16`, so `16 & 15 = 0`. Subtracting 1 from `12` (`1100_2`) stops borrowing at bit 2 to produce `1011_2` (`11`), leaving bit 3 untouched, so `12 & 11 = 1000_2` (`8`, nonzero). Only a number with a single set bit collapses to zero after clearing its lowest `1`.
+
 ### Why the Baseline Fails
 
 Repeatedly dividing `n` by 2 while `n > 1` and `n % 2 == 0` requires up to $\lfloor \log_2 n \rfloor$ loop iterations and modulo divisions. Because fixed-width binary integers already encode powers of two directly in their bit layout, an $O(\log n)$ loop is unnecessary when a single constant-time bitwise identity answers the predicate in one CPU cycle.
 
 ### The Mathematical Invariant
 
-A positive integer $n$ equals $2^k$ for some integer $k \ge 0$ if and only if its binary representation contains **exactly one set bit** (at position $k$). By Brian Kernighan's identity ([16.1](number-of-1-bits.md)), `n & (n - 1)` clears the lowest set bit of `n` while leaving all higher bits untouched. Consequently, `(n & (n - 1)) == 0` holds if and only if `n` has at most one set bit:
+A positive integer $n$ equals $2^k$ for some non-negative integer bit index $k \ge 0$ if and only if its binary representation contains **exactly one set bit** (at position $k$). By Brian Kernighan's identity ([16.1](number-of-1-bits.md)), `n & (n - 1)` clears the lowest set bit of `n` while leaving all higher bits untouched. Consequently, `(n & (n - 1)) == 0` holds if and only if `n` has at most one set bit. In the one-line implementation, `n > 0` rules out zero and negative integers, and `(n & (n - 1)) == 0` verifies in one bitwise AND that no higher set bit survives.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

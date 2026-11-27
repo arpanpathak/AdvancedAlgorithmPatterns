@@ -20,9 +20,11 @@ Input:  arr = [100,100,100]        -> Output: [1,1,1]
 
 ## Intuition: Ranks as Positions in the Deduplicated Sorted Order
 
-Computing the dense rank of each element `arr[i]` directly by scanning the array and counting how many distinct elements are strictly smaller than `arr[i]` requires $O(n^2)$ time. Conversely, sorting `arr` in place discards the original element positions needed for the output, and assigning 1-based sorted positions directly (`i + 1`) violates dense ranking whenever duplicate values are present by skipping rank integers after ties.
+Consider `arr = [40, 10, 20, 20, 30]`. Sorting a copy gives `[10, 20, 20, 30, 40]`. Scanning this sorted copy binds `10 -> 1` and `20 -> 2`, skips the repeated `20` without incrementing the rank counter, then binds `30 -> 3` and `40 -> 4`. Replacing every element of the untouched original array through this map yields `[4, 1, 2, 2, 3]`, preserving original indices while keeping ranks consecutive across ties.
 
-Let $u_1 < u_2 < \dots < u_k$ be the strictly increasing sequence of distinct values occurring in `arr`. The dense rank assignment is the unique order-preserving bijection $\text{rank}: \{u_1, \dots, u_k\} \to \{1, \dots, k\}$ defined by $\text{rank}(u_r) = r$. Sorting a copy of `arr` groups equal values contiguously in ascending order, so a single linear scan that binds `num -> rank++` exclusively on the first occurrence of `num` constructs this bijection in $O(n)$ expected time after the $O(n \log n)$ sort. A final linear pass replaces each original `arr[i]` via $O(1)$ expected-time lookup in `rankMap`.
+Computing the dense rank of each element `arr[i]` directly by scanning an array of length $n$ and counting how many distinct elements are strictly smaller than `arr[i]` requires $O(n^2)$ time. Conversely, sorting `arr` in place discards the original element positions needed for the output, and assigning 1-based sorted positions directly (`i + 1`) violates dense ranking whenever duplicate values are present by skipping rank integers after ties.
+
+Let $k$ denote the number of distinct values in `arr`, and let $u_1 < u_2 < \dots < u_k$ be those distinct values in strictly ascending order. The dense rank assignment is the unique order-preserving bijection $\text{rank}: \{u_1, \dots, u_k\} \to \{1, \dots, k\}$ defined by $\text{rank}(u_r) = r$ for each rank position $r \in \{1, \dots, k\}$. In the algorithm, this bijection means that sorting a copy of `arr` in $O(n \log n)$ time groups equal values contiguously, a single linear scan that binds `num -> rank++` exclusively on the first occurrence of `num` builds `rankMap` in $O(n)$ expected time, and a final linear pass replaces each original `arr[i]` via $O(1)$ expected-time lookup.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -98,11 +100,13 @@ public class RankTransformOfAnArray {
 
         Map<Integer, Integer> rank = new HashMap<>();
         int r = 1;
+
         for (int num : sorted) {
             if (!rank.containsKey(num)) rank.put(num, r++);   // first occurrence only
         }
 
         int[] result = new int[arr.length];
+
         for (int i = 0; i < arr.length; i++) result[i] = rank.get(arr[i]);
         return result;
     }
@@ -126,11 +130,13 @@ public:
 
         std::unordered_map<int, int> rank;
         int r = 1;
+
         for (int num : sorted) {
             if (!rank.count(num)) rank[num] = r++;   // first occurrence only
         }
 
         std::vector<int> result(arr.size());
+
         for (int i = 0; i < (int)arr.size(); i++) result[i] = rank[arr[i]];
         return result;
     }
@@ -145,10 +151,12 @@ def array_rank_transform(arr: list[int]) -> list[int]:
     """
     rank = {}
     r = 1
+
     for num in sorted(arr):
         if num not in rank:
             rank[num] = r          # first occurrence only
             r += 1
+
     return [rank[num] for num in arr]
 ```
 
@@ -164,9 +172,11 @@ impl Solution {
 
         let mut rank: HashMap<i32, i32> = HashMap::new();
         let mut r = 1;
+
         for num in sorted {
             rank.entry(num).or_insert_with(|| { let v = r; r += 1; v });   // first occurrence only
         }
+
         arr.iter().map(|n| rank[n]).collect()
     }
 }

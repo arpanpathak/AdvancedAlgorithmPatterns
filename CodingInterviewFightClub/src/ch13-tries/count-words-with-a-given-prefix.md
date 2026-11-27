@@ -25,9 +25,11 @@ Output: 0
 
 ## Intuition: Count Words Passing Through Each Node
 
-Scanning every entry in `words` with `startsWith(prefix)` takes $O(n \cdot L)$ time per query. For a single query on a small list, a linear scan is acceptable, yet under repeated queries or dynamic insertions it rescans unrelated words on every lookup. Even a standard trie without augmentation would still require traversing the entire subtree below the prefix node to count terminal `isWord` flags, which degrades to $O(n \cdot L)$ when many words share the queried prefix.
+Trace the first example with `words = ["pay", "attention", "practice", "attend"]` and `prefix = "at"`. Imagine attaching a small turnstile counter (`prefixCount`) to every node in the trie. Inserting `"attention"` walks `a -> t -> t -> e -> n -> t -> i -> o -> n` and clicks each node's counter from `0` to `1`. Later, inserting `"attend"` walks the exact same first five edges (`a -> t -> t -> e -> n`) and clicks each of their counters from `1` to `2` before branching to `'d'`. When the query `"at"` arrives, the algorithm walks just two edges (`root -> a -> t`) and reads `2` directly off the `'t'` node without inspecting any deeper nodes.
 
-Augmenting each trie node with an integer **`prefixCount`** eliminates subtree traversal completely. By definition, a word $w$ has prefix $P$ if and only if the root-to-leaf path of $w$ passes through the unique node representing $P$. Therefore, **incrementing `prefixCount` on every node visited during insertion** (from the first character through the terminal character) maintains an exact running total at every prefix node.
+To compare this against direct approaches, let $n = |\text{words}|$ be the number of stored words and $L$ be the length of the query prefix (or word). Scanning every entry in `words` with `startsWith(prefix)` takes $O(n \cdot L)$ time per query. For a single query on a small list, a linear scan is acceptable, yet under repeated queries or dynamic insertions it rescans unrelated words on every lookup. Even a standard trie without augmentation would still require traversing the entire subtree below the prefix node to count terminal `isWord` flags, which degrades to $O(n \cdot L)$ when many words share the queried prefix.
+
+Augmenting each trie node with an integer **`prefixCount`** eliminates subtree traversal completely. By definition, a stored word $w$ has query prefix $P$ if and only if the root-to-terminal path of $w$ passes through the unique node representing $P$. Therefore, **incrementing `prefixCount` on every node visited during insertion** (from the first character through the terminal character) maintains an exact running total at every prefix node. In the code, `current.prefixCount++` executes once per edge traversed in `buildTrie`, so `findPrefixNode(prefix)` answers any count query by reading one integer without visiting any descendant node.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -121,6 +123,7 @@ public class CountWordsWithAGivenPrefix {
 
         for (String word : words) {
             TrieNode node = root;
+
             for (char c : word.toCharArray()) {
                 node = node.children.computeIfAbsent(c, k -> new TrieNode());
                 node.prefixCount++;                     // this word passes through here
@@ -128,10 +131,12 @@ public class CountWordsWithAGivenPrefix {
         }
 
         TrieNode node = root;
+
         for (char c : prefix.toCharArray()) {
             node = node.children.get(c);
             if (node == null) return 0;                 // prefix absent
         }
+
         return node.prefixCount;
     }
 }
@@ -159,6 +164,7 @@ public:
 
         for (auto& word : words) {
             Node* node = root;
+
             for (char c : word) {
                 if (!node->children.count(c)) node->children[c] = new Node();
                 node = node->children[c];
@@ -167,10 +173,12 @@ public:
         }
 
         Node* node = root;
+
         for (char c : prefix) {
             if (!node->children.count(c)) return 0;     // prefix absent
             node = node->children[c];
         }
+
         return node->prefixCount;
     }
 };
@@ -184,8 +192,10 @@ def prefix_count(words: list[str], prefix: str) -> int:
     @return:       number of words with the given prefix
     """
     trie = {}
+
     for word in words:                       # build the trie with per-node counts
         node = trie
+
         for c in word:
             if c not in node:
                 node[c] = {}
@@ -193,10 +203,12 @@ def prefix_count(words: list[str], prefix: str) -> int:
             node["count"] = node.get("count", 0) + 1   # this word passes through here
 
     node = trie
+
     for c in prefix:
         if c not in node:
             return 0                         # prefix absent
         node = node[c]
+
     return node.get("count", 0)
 ```
 
@@ -221,6 +233,7 @@ impl PrefixTrie {
 
     fn insert(&mut self, word: &str) {
         let mut current: NodeIndex = 0;
+
         for b in word.bytes() {
             let slot = (b - b'a') as usize;
             current = match self.nodes[current].children[slot] {
@@ -238,6 +251,7 @@ impl PrefixTrie {
 
     fn count_prefix(&self, prefix: &str) -> i32 {
         let mut current: NodeIndex = 0;
+
         for b in prefix.bytes() {
             let slot = (b - b'a') as usize;
             let Some(next) = self.nodes[current].children[slot] else {
@@ -251,9 +265,11 @@ impl PrefixTrie {
 
 pub fn prefix_count(words: &[&str], prefix: &str) -> i32 {
     let mut trie = PrefixTrie::new();
+
     for word in words {
         trie.insert(word);
     }
+
     trie.count_prefix(prefix)
 }
 ```
@@ -263,8 +279,10 @@ pub fn prefix_count(words: &[&str], prefix: &str) -> i32 {
 impl Solution {
     pub fn prefix_count(words: Vec<String>, prefix: String) -> i32 {
         let mut nodes = vec![([None::<usize>; 26], 0i32)];
+
         for word in &words {
             let mut curr = 0;
+
             for b in word.bytes() {
                 let slot = (b - b'a') as usize;
                 if let Some(next) = nodes[curr].0[slot] {
@@ -280,6 +298,7 @@ impl Solution {
         }
 
         let mut curr = 0;
+
         for b in prefix.bytes() {
             let Some(next) = nodes[curr].0[(b - b'a') as usize] else {
                 return 0;
@@ -326,17 +345,21 @@ Because `"attention"` and `"attend"` share the `a -> t -> t` prefix path, the no
 
 ## Complexity
 
-**Time.** Construction processes every character of every word; each query traverses only the prefix:
+**Time.** Let $L = |\text{prefix}|$ be the length of the queried prefix. Construction processes every character of every word once, while each query traverses at most $L$ edges from the root:
 
 $$
 T_{\text{build}} = O(\text{total chars}), \qquad T_{\text{query}}(L) = O(L)
 $$
 
-**Space.** Memory proportional to the total number of distinct prefix characters stored in the trie:
+In the algorithm, `buildTrie` increments `prefixCount` along each inserted character in one pass, and `findPrefixNode` steps through at most $L$ child pointers before returning either `0` (on a missing edge) or `current.prefixCount`.
+
+**Space.** Memory is proportional to the total number of distinct prefix characters stored across all trie nodes:
 
 $$
 S = O(\text{total chars})
 $$
+
+Each node adds only a single integer counter to the base trie footprint, while shared prefixes such as `"atten"` reuse the same nodes.
 
 ## Variants and Follow-Ups
 

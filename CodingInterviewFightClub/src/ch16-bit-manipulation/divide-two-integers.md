@@ -23,19 +23,21 @@ Input:  dividend = -2147483648, divisor = -1 -> Output: 2147483647 (clamped)
 
 ## Intuition: Subtracting Doubling Multiples
 
+Consider `dividend = 43` and `divisor = 3`. Rather than subtracting `3` fourteen separate times, double `3` repeatedly (`3 -> 6 -> 12 -> 24`, stopping before `48 > 43`) to subtract `24` (8 copies of `3`) in one step, leaving `19`. From `19`, the largest doubled multiple is `12` (4 copies), leaving `7`; from `7`, the largest doubled multiple is `6` (2 copies), leaving remainder `1 < 3`. Summing the subtracted chunk sizes gives `8 + 4 + 2 = 14` in three outer rounds instead of fourteen.
+
 ### Why the Baseline Fails
 
 Repeatedly subtracting `|divisor|` from `|dividend|` while incrementing a counter performs $\lfloor |\text{dividend}| / |\text{divisor}| \rfloor$ iterations. When `dividend = -2147483648` and `divisor = 1`, this linear baseline executes $2^{31}$ subtractions, exceeding time limits by orders of magnitude.
 
 ### The Mathematical Invariant
 
-Any non-negative integer quotient $q = \lfloor D / d \rfloor$ admits a unique binary expansion $q = \sum_{k} b_k 2^k$, which implies:
+Let $D = |\text{dividend}|$ be the non-negative dividend, let $d = |\text{divisor}| > 0$ be the positive divisor, let $q = \lfloor D / d \rfloor$ be the integer quotient, and let $r = D - d \cdot q$ be the remainder ($0 \le r < d$). Writing $q$ in binary as $q = \sum_{k} b_k 2^k$ (where $b_k \in \{0, 1\}$ is bit $k$ of $q$) decomposes $D$ into a sum of power-of-two multiples of $d$:
 
 $$
 D \;=\; d \cdot q + r \;=\; \sum_{k : b_k = 1} (d \cdot 2^k) + r, \qquad 0 \le r < d
 $$
 
-Instead of subtracting $d$ one copy at a time, each outer iteration identifies the largest shifted multiple $d \cdot 2^k \le \text{rem}$ by left-shifting `tempDivisor` and `multiple` in lockstep until the next doubling would exceed `rem`. Subtracting $d \cdot 2^k$ removes at least half of the remaining dividend on every outer iteration, so at most $\lfloor \log_2 q \rfloor + 1 \le 31$ outer iterations execute. This binary long division is the exact additive inverse of binary exponentiation ([16.8](pow-x-n.md)).
+In the algorithm, each outer iteration discovers the highest remaining active term $d \cdot 2^k$ by left-shifting `tempDivisor` and `multiple` in lockstep until the next doubling would exceed the remaining dividend (`dividendL`), then subtracts `tempDivisor` from `dividendL` and adds `multiple` ($2^k$) into `quotient`. Because subtracting $d \cdot 2^k$ removes more than half of the remaining dividend on every outer iteration, at most $\lfloor \log_2 q \rfloor + 1 \le 31$ outer iterations execute. This binary long division is the exact additive inverse of binary exponentiation ([16.8](pow-x-n.md)).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -162,6 +164,7 @@ public class DivideTwoIntegers {
             dvd -= temp;
             quotient += multiple;
         }
+
         return (int) (sign * quotient);
     }
 }
@@ -197,6 +200,7 @@ public:
             dvd -= temp;
             quotient += multiple;
         }
+
         return (int)(sign * quotient);
     }
 };
@@ -219,6 +223,7 @@ def divide(dividend: int, divisor: int) -> int:
 
     while dvd >= dvs:
         temp, multiple = dvs, 1
+
         while (temp << 1) <= dvd:
             temp <<= 1
             multiple <<= 1
@@ -246,6 +251,7 @@ impl Solution {
         while dvd >= dvs {
             let mut temp = dvs;
             let mut multiple: i64 = 1;
+
             while (temp << 1) <= dvd {
                 temp <<= 1;
                 multiple <<= 1;

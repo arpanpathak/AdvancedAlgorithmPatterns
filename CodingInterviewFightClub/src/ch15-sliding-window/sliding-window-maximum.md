@@ -22,19 +22,21 @@ Output: [3,3,5,5,6,7]
 
 ## Intuition: Monotonic Deque of Candidate Indices
 
+Trace `nums = [1, 3, -1, -3, 5, 3, 6, 7]` with window size `k = 3`. When `1` (index `0`) enters, it is the only candidate. When `3` (index `1`) arrives, it is both larger *and* stays in future windows longer than `1`, so `1` can never be the maximum of any window again and is discarded immediately. Next, `-1` (index `2`) and `-3` (index `3`) are smaller than `3`, so they stay behind `3` as backups in case `3` expires (`[1(3), 2(-1), 3(-3)]`). At index `4`, `5` arrives: index `1` (`3`) has fallen outside the window `[2, 4]` and exits from the front, while `-3` and `-1` are smaller than `5` and are popped from the back, leaving `[4(5)]` as the sole surviving candidate.
+
 ### Why the Baseline Fails
 
-Scanning all $k$ elements of every window to find its maximum costs $\Theta(nk)$ time. Unlike a running sum ([15.4](maximum-average-subarray.md)), the `max` operator has no algebraic inverse: when the outgoing element `nums[i - k]` equals the current maximum, subtracting it does not reveal the next-largest element in the window. A balanced binary search tree or lazy-deletion max-heap restores support for arbitrary removals at $O(\log k)$ per step ($O(n \log k)$ total), still leaving a logarithmic factor on the table.
+Let $n = |\text{nums}|$ be the array length and $k$ be the window size. Scanning all $k$ elements of every window to find its maximum costs $\Theta(nk)$ time. Unlike a running sum ([15.4](maximum-average-subarray.md)), the `max` operator has no algebraic inverse: when the outgoing element `nums[i - k]` equals the current maximum, subtracting it does not reveal the next-largest element in the window. A balanced binary search tree or lazy-deletion max-heap restores support for arbitrary removals at $O(\log k)$ per step ($O(n \log k)$ total), still leaving a logarithmic factor on the table.
 
 ### The Structural Invariant
 
-A **monotonic deque** reduces the amortized cost to $O(1)$ per step by retaining *only those indices that can still become the maximum of the current or a future window*. It enforces two complementary eviction rules on every incoming index `i`:
+A **monotonic deque** reduces the amortized cost to $O(1)$ per step by retaining *only those indices that can still become the maximum of the current or a future window*. For each incoming index `i` (representing the right endpoint of `[i - k + 1, i]`), the deque enforces two complementary eviction rules:
 
 - **Decreasing invariant:** The deque stores array indices whose corresponding values in `nums` are strictly decreasing from front to back, so `nums[deque.first()]` is always the current window maximum.
 - **Expiration (front eviction):** Before inserting `i`, remove the front index if it has fallen outside the active window (`deque.first() <= i - k`).
-- **Dominance (back eviction):** Before inserting `i`, remove indices from the back while `nums[deque.last()] <= nums[i]`. Any older element `j < i` with `nums[j] <= nums[i]` expires strictly earlier than `i` and has a value no larger than `nums[i]`, so it can never be the unique maximum of any window containing `i`.
+- **Dominance (back eviction):** Before inserting `i`, remove indices from the back while `nums[deque.last()] <= nums[i]`. For any older index $j < i$ with $\text{nums}[j] \le \text{nums}[i]$, index $j$ expires strictly earlier than `i` and has a value no larger than `nums[i]`, so $j$ can never be the unique maximum of any window containing `i`.
 
-Once the window is full (`i >= k - 1`), `nums[deque.first()]` is appended to the output.
+In the algorithm, the front `if` check trims expired winners while the back `while` loop prunes dominated candidates before appending `i`. Once the window is full (`i >= k - 1`), `nums[deque.first()]` is appended to the output.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -127,6 +129,7 @@ public class SlidingWindowMaximum {
 
             if (i >= k - 1) result[idx++] = nums[deque.peekFirst()];   // window's max
         }
+
         return result;
     }
 }
@@ -154,6 +157,7 @@ public:
 
             if (i >= k - 1) result.push_back(nums[dq.front()]);        // window's max
         }
+
         return result;
     }
 };
@@ -180,6 +184,7 @@ def max_sliding_window(nums: list[int], k: int) -> list[int]:
 
         if i >= k - 1:
             result.append(nums[dq[0]])  # window's max
+
     return result
 ```
 
@@ -199,6 +204,7 @@ impl Solution {
             if dq.front().is_some_and(|&f| i >= k && f <= i - k) {
                 dq.pop_front();
             }
+
             while dq.back().is_some_and(|&b| nums[b] <= num) {
                 dq.pop_back();
             }
@@ -208,6 +214,7 @@ impl Solution {
                 result.push(nums[dq[0]]);
             }
         }
+
         result
     }
 }
@@ -234,17 +241,23 @@ At `i = 4`, the incoming value `5` evicts indices `3` (`-3`), `2` (`-1`), and `1
 
 ## Complexity
 
+Let $n = |\text{nums}|$ be the array length and $k$ be the window size.
+
 **Time.** Each index enters and leaves the deque at most once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The deque stores at most $k$ active indices:
+Every index is pushed onto the back once and popped at most once (either from the front by expiration or from the back by dominance), bounding total deque operations by $2n$.
+
+**Space.** The deque stores at most $k$ active indices (excluding the $n - k + 1$ output array):
 
 $$
 S(n) = O(k)
 $$
+
+Front expiration guarantees that every index remaining in the deque belongs to the current length-$k$ window.
 
 ## Variants and Follow-Ups
 

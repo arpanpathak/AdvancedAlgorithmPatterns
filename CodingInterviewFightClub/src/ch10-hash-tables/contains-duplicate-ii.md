@@ -23,9 +23,11 @@ Input:  nums = [1,2,3,1,2,3], k = 2 -> Output: false  (nearest equal pair is 3 a
 
 ## Intuition: Store Only the Most Recent Occurrence
 
+Consider `nums = [1, 0, 1, 1]` with maximum allowed gap `k = 1`. Value `1` first appears at index `0`, then again at index `2` (distance `2 - 0 = 2 > 1`, too far), and finally at index `3` (distance `3 - 2 = 1 <= 1`, a match). Once index `2` has been checked and found too far from index `0`, index `0` can never help any future index `i > 2` because index `2` is always strictly closer to `i`. Storing only the latest index seen for each value is therefore enough.
+
 Comparing every pair of indices $(i, j)$ with $0 \le i < j < n$ checks up to $\binom{n}{2} = \Theta(n^2)$ pairs, which exceeds time limits when $n = 10^5$. Even restricting the inner scan to the trailing window $[i - k, i - 1]$ costs $\Theta(nk)$ time in the worst case, degrading to $\Theta(n^2)$ whenever $k = \Theta(n)$. The asymptotic bottleneck stems from repeatedly scanning prior positions to test membership for the current value `nums[i]`.
 
-A hash map eliminates the inner scan by compressing the history of each distinct value $v$ to a single integer: the largest index $p < i$ at which $v$ appeared. Because indices are processed in strictly increasing order, any earlier occurrence $p' < p < i$ satisfies $i - p' > i - p$. Consequently, if the most recent occurrence $p$ violates $i - p \le k$, no earlier occurrence $p'$ can satisfy the distance constraint either. Maintaining a single map entry `last[v] = p` per distinct value therefore preserves exactness while reducing every distance query to $O(1)$ expected time.
+A hash map eliminates the inner scan by compressing the history of each distinct value $v$ to a single integer: the most recent index $p < i$ at which $v$ appeared. Because the scan visits indices $i$ in strictly increasing order, any older occurrence $p' < p < i$ satisfies $i - p' > i - p$. In the algorithm, this inequality means that if the stored latest index $p$ fails the check $i - p \le k$, no earlier index $p'$ can succeed either, so overwriting `map[v] = i` discards strictly dominated history while keeping every distance query $O(1)$ expected time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -98,6 +100,7 @@ public class ContainsDuplicateII {
             if (prev != null && i - prev <= k) return true;
             map.put(nums[i], i);
         }
+
         return false;
     }
 }
@@ -121,6 +124,7 @@ public:
             if (map.count(nums[i]) && i - map[nums[i]] <= k) return true;
             map[nums[i]] = i;
         }
+
         return false;
     }
 };
@@ -134,10 +138,12 @@ def contains_nearby_duplicate(nums: list[int], k: int) -> bool:
     @return:     true iff some value repeats within distance k
     """
     last = {}                                    # value -> most recent index
+
     for i, num in enumerate(nums):
         if num in last and i - last[num] <= k:
             return True
         last[num] = i
+
     return False
 ```
 
@@ -157,6 +163,7 @@ impl Solution {
             }
             last.insert(num, i);
         }
+
         false
     }
 }

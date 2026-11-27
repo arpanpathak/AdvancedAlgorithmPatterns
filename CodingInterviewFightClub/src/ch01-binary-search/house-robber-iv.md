@@ -31,6 +31,8 @@ Explanation: Selecting house 0 (2) and house 4 (1) yields max = 2, the smallest
 
 ## Intuition: Inverting a Minimax Optimization
 
+Consider `nums = [2, 3, 5, 9]` with `k = 2`. Instead of asking for the best subset directly, test a fixed ceiling `cap = 5`: any house holding at most `5` is eligible, so scanning left to right picks house `0` (`2`), skips adjacent house `1` (`3`), and picks house `2` (`5`), reaching `2` houses and succeeding. Lowering the ceiling to `cap = 3` makes only houses `0` (`2`) and `1` (`3`) eligible; picking house `0` forces skipping house `1`, leaving only `1` house, so `cap = 3` fails. Notice that raising `cap` can only unlock more eligible houses and never reduce how many non-adjacent houses can be picked.
+
 An objective of the form "minimize the maximum" is a direct signal for **binary search on the answer**. Enumerating all non-adjacent subsets of size $k$ inspects up to $\binom{n}{k}$ combinations, which grows exponentially and becomes intractable well before $n = 10^5$. Dynamic programming over `(index, count)` still requires $O(n \cdot k)$ time, which reaches $O(n^2)$ when $k \approx n / 2$.
 
 Inverting the optimization into a threshold decision problem collapses the work per test to $O(n)$:
@@ -39,10 +41,12 @@ Inverting the optimization into a threshold decision problem collapses the work 
 
 A single left-to-right greedy scan answers this decision problem exactly: whenever `nums[i] <= cap`, select house `i` and advance the index by two (`i += 2`) to respect non-adjacency; otherwise advance by one (`i += 1`). An exchange argument proves greedy optimality: if `nums[i] <= cap`, choosing `i` and recursing on `[i + 2..n - 1]` leaves at least as many selectable houses as skipping `i` and choosing any house from `[i + 1..n - 1]`, because any valid selection on `[i + 1..n - 1]` can take at most one of `{i + 1, i + 2}` and therefore cannot outperform taking `i` plus the suffix from `i + 2`.
 
+Let $V = \max(\text{nums}) - \min(\text{nums})$ denote the span of candidate capabilities, and define $P(\text{cap})$ to be true if and only if the greedy scan selects at least $k$ houses under ceiling `cap`. In the binary search, a `true` result at `mid` prunes all larger capabilities (`right = mid`), while a `false` result prunes `mid` and every smaller capability (`left = mid + 1`).
+
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Let <code>P(cap)</code> be true if and only if <code>greedyCount(cap) &gt;= k</code>. Increasing <code>cap</code> can only expand the set of eligible houses and never lowers the maximum selectable count, so <code>P(cap)</code> is strictly monotone over <code>[min(nums), max(nums)]</code>. The optimal capability is the first true boundary <code>min{cap : P(cap)}</code>, found by Template A in <code>O(n log V)</code> time.
+Let <code>P(cap)</code> be true if and only if <code>greedyCount(cap) &gt;= k</code>. Increasing <code>cap</code> can only expand the set of eligible houses and never lowers the maximum selectable count, so <code>P(cap)</code> is strictly monotone over <code>[min(nums), max(nums)]</code>. The optimal capability is the first true boundary <code>min{cap : P(cap)}</code>, found by Template A in <code>O(n log V)</code> time, where <code>V = max(nums) - min(nums)</code>.
 
 </div>
 
@@ -117,6 +121,7 @@ public class HouseRobberIV {
      */
     public int minCapability(int[] nums, int k) {
         int left = Integer.MAX_VALUE, right = Integer.MIN_VALUE;
+
         for (int v : nums) { left = Math.min(left, v); right = Math.max(right, v); }
 
         while (left < right) {
@@ -124,6 +129,7 @@ public class HouseRobberIV {
             if (canRob(nums, mid, k)) right = mid;
             else left = mid + 1;
         }
+
         return left;
     }
 
@@ -135,9 +141,11 @@ public class HouseRobberIV {
      */
     private boolean canRob(int[] nums, int cap, int k) {
         int robbed = 0;
+
         for (int i = 0; i < nums.length; i++) {
             if (nums[i] <= cap) { robbed++; i++; }   // skip the adjacent house
         }
+
         return robbed >= k;
     }
 }
@@ -163,6 +171,7 @@ public:
             if (canRob(nums, mid, k)) right = mid;
             else left = mid + 1;
         }
+
         return left;
     }
 
@@ -175,9 +184,11 @@ private:
      */
     bool canRob(const std::vector<int>& nums, int cap, int k) {
         int robbed = 0;
+
         for (int i = 0; i < (int)nums.size(); i++) {
             if (nums[i] <= cap) { robbed++; i++; }
         }
+
         return robbed >= k;
     }
 };
@@ -198,12 +209,14 @@ def min_capability(nums: list[int], k: int) -> int:
         @return:    True iff greedy can pick >= k non-adjacent houses with value <= cap
         """
         robbed, i = 0, 0
+
         while i < len(nums):
             if nums[i] <= cap:
                 robbed += 1
                 i += 2             # skip the adjacent house
             else:
                 i += 1
+
         return robbed >= k
 
     while left < right:
@@ -212,6 +225,7 @@ def min_capability(nums: list[int], k: int) -> int:
             right = mid            # feasible -> try a smaller capability
         else:
             left = mid + 1         # infeasible -> need a bigger capability
+
     return left
 ```
 
@@ -234,6 +248,7 @@ impl Solution {
                 left = mid + 1;
             }
         }
+
         left
     }
 
@@ -243,6 +258,7 @@ impl Solution {
     /// @return     true iff greedy can pick >= k non-adjacent houses with value <= cap
     fn can_rob(nums: &[i32], cap: i32, k: i32) -> bool {
         let (mut robbed, mut i) = (0, 0);
+
         while i < nums.len() {
             if nums[i] <= cap {
                 robbed += 1;
@@ -285,7 +301,7 @@ $$
 T(n) = O(n \log V), \qquad V = \max(nums) - \min(nums) \le 10^9
 $$
 
-For $n = 10^5$, this requires approximately $10^5 \times 30 = 3 \times 10^6$ operations. Using `left + (right - left) / 2` avoids signed 32-bit overflow when house values approach $10^9$.
+This product reflects one $O(n)$ greedy scan inside each of the $\lceil \log_2(V + 1) \rceil$ binary-search iterations. For $n = 10^5$, this requires approximately $10^5 \times 30 = 3 \times 10^6$ operations. Using `left + (right - left) / 2` avoids signed 32-bit overflow when house values approach $10^9$.
 
 **Space.** $O(1)$.
 

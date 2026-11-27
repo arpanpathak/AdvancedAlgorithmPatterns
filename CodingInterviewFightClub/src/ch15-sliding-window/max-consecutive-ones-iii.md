@@ -22,13 +22,15 @@ Input:  nums = [0,0,1,1,0,0,1,1,1,0,1,1,0,0,0,1,1,1,1], k = 3 -> Output: 10
 
 ## Intuition: Tracking the Remaining Flip Budget
 
+Trace `nums = [1, 1, 1, 0, 0, 0, 1, 1, 1, 1, 0]` with flip budget `k = 2`. Reading from index `0`, the first five elements `[1, 1, 1, 0, 0]` spend both flip tokens (`K = 0`, width `5`). When a third `0` enters at index `5`, the budget drops to `K = -1`. Rather than shrinking the window below width `5`, the algorithm slides `left` forward by one position on each over-budget step, keeping width `5` intact until `nums[3] = 0` exits at `right = 8` and refunds a token (`K = 0`). With the budget restored, index `9` (`1`) expands the window to `[0, 1, 1, 1, 1]` plus one zero, reaching width `6`.
+
 ### Why the Baseline Fails
 
-Testing every starting index `left` and scanning `right` forward until `k + 1` zeros are encountered takes $O(n^2)$ time in the worst case (for instance, an all-ones array). Each new `left` restarts the zero counter from scratch instead of reusing the zero count already accumulated inside `[left + 1, right]`.
+Let $n = |\text{nums}|$ be the array length. Testing every starting index `left` and scanning `right` forward until `k + 1` zeros are encountered takes $O(n^2)$ time in the worst case (for instance, an all-ones array). Each new `left` restarts the zero counter from scratch instead of reusing the zero count already accumulated inside `[left + 1, right]`.
 
 ### The Structural Invariant
 
-A subarray can be converted to all `1`s with at most $k$ flips if and only if it contains **at most $k$ zeros**. Because every subarray of a valid subarray also contains at most $k$ zeros, the predicate is monotone under contraction. The compact formulation maintains a remaining budget `K`, initialized to `k` and decremented whenever a `0` enters the window:
+A subarray can be converted to all `1`s with at most $k$ flips if and only if it contains **at most $k$ zeros**. Because every subarray of a valid subarray also contains at most $k$ zeros, the predicate is monotone under contraction. The compact formulation maintains two pointers `left` and `right` alongside a remaining flip budget `K`, initialized to `k` and decremented whenever a `0` enters the window. When `K < 0`, advancing `left` by one keeps the window width `right - left` constant while checking whether the evicted element refunds a flip token:
 
 ```kotlin
 var K = k
@@ -136,6 +138,7 @@ public class MaxConsecutiveOnesIII {
                 budget += 1 - nums[left++];        // +1 if it was a zero (refund), +0 if a one
             }
         }
+
         return right - left;                       // the window never shrank below the max
     }
 }
@@ -161,6 +164,7 @@ public:
                 budget += 1 - nums[left++];        // +1 if it was a zero (refund), +0 if a one
             }
         }
+
         return right - left;                       // the window never shrank below the max
     }
 };
@@ -186,6 +190,7 @@ def longest_ones(nums: list[int], k: int) -> int:
             if nums[left] == 0:
                 budget += 1                  # refund the spent zero
             left += 1
+
     return right - left                      # the window never shrank below the max
 ```
 
@@ -236,17 +241,23 @@ Whenever `budget < 0`, advancing `left` by one element shifts the window rightwa
 
 ## Complexity
 
+Let $n = |\text{nums}|$ denote the array length.
+
 **Time.** One pass in which each pointer advances at most $n$ times:
 
 $$
 T(n) = O(n)
 $$
 
+Each iteration increments `right` once and executes at most one conditional `left` increment with constant arithmetic.
+
 **Space.** Constant auxiliary state:
 
 $$
 S(n) = O(1)
 $$
+
+Only the scalar indices `left`, `right`, and remaining budget `K` are stored.
 
 ## Variants and Follow-Ups
 

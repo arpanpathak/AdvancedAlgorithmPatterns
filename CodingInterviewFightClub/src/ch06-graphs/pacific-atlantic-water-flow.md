@@ -26,14 +26,16 @@ Output: [[0,4],[1,3],[1,4],[2,2],[3,0],[3,1],[4,0]]
 
 ## Intuition: Reverse-Flow Multi-Source Breadth-First Search
 
-Testing downhill drainage independently from every cell $(r, c)$ runs up to $m \cdot n$ separate traversals, each potentially scanning $O(m \cdot n)$ cells, for an $O((m \cdot n)^2)$ worst-case cost. Attempting to accelerate forward downhill DFS with per-cell memoization introduces a subtle correctness hazard: adjacent cells of equal elevation form bidirectional cycles (flat plateaus), so a cell's reachability can depend on neighbors whose recursive calls are still active on the call stack.
+Consider the $5 \times 5$ elevation grid from the example, where `m = 5` rows and `n = 5` columns define the terrain. Look at the central ridge cell `(2, 2)` of height `5`: rainwater can flow downhill left along `(2, 2)=5 -> (2, 1)=4 -> (2, 0)=2` into the Pacific Ocean, and downhill right along `(2, 2)=5 -> (2, 3)=3 -> (2, 4)=1` into the Atlantic Ocean. By contrast, corner cell `(0, 0)=1` borders the Pacific directly, yet cannot drain to the Atlantic because every inward neighbor has elevation `2` or `3`.
+
+Let $m$ and $n$ denote the number of grid rows and columns. Testing downhill drainage independently from every cell $(r, c)$ runs up to $m \cdot n$ separate traversals, each potentially scanning $O(m \cdot n)$ cells, for an $O((m \cdot n)^2)$ worst-case cost. Attempting to accelerate forward downhill DFS with per-cell memoization introduces a subtle correctness hazard: adjacent cells of equal elevation (such as `(0, 1)=2` and `(0, 2)=2`) form bidirectional cycles (flat plateaus), so a cell's reachability can depend on neighbors whose recursive calls are still active on the call stack.
 
 Reversing the direction of traversal eliminates both redundant work and plateau-cycle memoization issues: **seed a multi-source BFS at each ocean's shoreline and traverse *uphill* (to neighbors with greater or equal height)**. Every cell reached from the Pacific shoreline can drain downhill to the Pacific Ocean, and symmetrically for the Atlantic Ocean.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Flow-reversal duality:** A downhill path $c_0 \to c_1 \to \dots \to c_k$ satisfying $h(c_0) \ge h(c_1) \ge \dots \ge h(c_k)$ to an ocean shoreline cell $c_k$ exists if and only if the reversed sequence $c_k \to \dots \to c_1 \to c_0$ is a valid uphill path satisfying $h(c_{i-1}) \ge h(c_i)$ from that shoreline to $c_0$. Executing one linear-time $O(m \cdot n)$ multi-source BFS from each ocean and taking the intersection `pacific[r][c] && atlantic[r][c]` visits every cell at most twice.
+**Flow-reversal duality:** Let $h(c)$ denote the terrain elevation `heights[r][c]` of a cell $c = (r, c)$. A downhill path $c_0 \to c_1 \to \dots \to c_k$ satisfying $h(c_0) \ge h(c_1) \ge \dots \ge h(c_k)$ to an ocean shoreline cell $c_k$ exists if and only if the reversed sequence $c_k \to \dots \to c_1 \to c_0$ is a valid uphill path satisfying $h(c_{i-1}) \ge h(c_i)$ from that shoreline to $c_0$. In the algorithm, one $O(m \cdot n)$ multi-source BFS seeded with the top and left borders marks all Pacific-draining cells in `pacific[r][c]`, a second BFS seeded with the bottom and right borders populates `atlantic[r][c]`, and taking the intersection `pacific[r][c] && atlantic[r][c]` visits every cell at most twice.
 
 </div>
 
@@ -152,6 +154,7 @@ public class PacificAtlanticWaterFlow {
                 }
             }
         }
+
         return reach;
     }
 
@@ -164,10 +167,12 @@ public class PacificAtlanticWaterFlow {
 
         Queue<int[]> pacificStarts = new LinkedList<>();
         Queue<int[]> atlanticStarts = new LinkedList<>();
+
         for (int i = 0; i < m; i++) {
             pacificStarts.offer(new int[]{i, 0});
             atlanticStarts.offer(new int[]{i, n - 1});
         }
+
         for (int j = 0; j < n; j++) {
             pacificStarts.offer(new int[]{0, j});
             atlanticStarts.offer(new int[]{m - 1, j});
@@ -177,6 +182,7 @@ public class PacificAtlanticWaterFlow {
         boolean[][] atlantic = bfs(heights, atlanticStarts);
 
         List<List<Integer>> result = new ArrayList<>();
+
         for (int i = 0; i < m; i++)
             for (int j = 0; j < n; j++)
                 if (pacific[i][j] && atlantic[i][j]) result.add(Arrays.asList(i, j));
@@ -209,6 +215,7 @@ class PacificAtlanticWaterFlow {
                 }
             }
         }
+
         return reach;
     }
 
@@ -221,6 +228,7 @@ public:
         int m = heights.size(), n = heights[0].size();
 
         std::queue<std::pair<int, int>> ps, as;
+
         for (int i = 0; i < m; i++) { ps.push({i, 0}); as.push({i, n - 1}); }
         for (int j = 0; j < n; j++) { ps.push({0, j}); as.push({m - 1, j}); }
 
@@ -228,6 +236,7 @@ public:
         auto atlantic = bfs(heights, as);
 
         std::vector<std::vector<int>> result;
+
         for (int i = 0; i < m; i++)
             for (int j = 0; j < n; j++)
                 if (pacific[i][j] && atlantic[i][j]) result.push_back({i, j});
@@ -250,17 +259,20 @@ def pacific_atlantic(heights: list[list[int]]) -> list[list[int]]:
     def bfs(starts):
         reach = [[False] * cols for _ in range(rows)]
         queue = deque(starts)
+
         for r, c in starts:
             reach[r][c] = True
 
         while queue:
             r, c = queue.popleft()
+
             for dr, dc in dirs:
                 nr, nc = r + dr, c + dc
                 if (0 <= nr < rows and 0 <= nc < cols and
                         not reach[nr][nc] and heights[nr][nc] >= heights[r][c]):
                     reach[nr][nc] = True
                     queue.append((nr, nc))
+
         return reach
 
     pacific = bfs([(r, 0) for r in range(rows)] + [(0, c) for c in range(cols)])
@@ -284,6 +296,7 @@ impl Solution {
             const DIRS: [(i32, i32); 4] = [(1, 0), (-1, 0), (0, 1), (0, -1)];
             let mut reach = vec![vec![false; n]; m];
             let mut queue = VecDeque::new();
+
             for &(r, c) in &starts { reach[r][c] = true; queue.push_back((r, c)); }
 
             while let Some((r, c)) = queue.pop_front() {
@@ -298,6 +311,7 @@ impl Solution {
                     }
                 }
             }
+
             reach
         }
 
@@ -307,11 +321,13 @@ impl Solution {
                            &heights, m, n);
 
         let mut result = Vec::new();
+
         for r in 0..m {
             for c in 0..n {
                 if pacific[r][c] && atlantic[r][c] { result.push(vec![r as i32, c as i32]); }
             }
         }
+
         result
     }
 }
@@ -338,17 +354,21 @@ Cell `(0, 1)` (height `2`) drains to both oceans because it lies on both the Pac
 
 ## Complexity
 
-**Time.** Two breadth-first traversals visit each cell and its four incident edges at most once:
+**Time.** Over an $m \times n$ grid, two breadth-first traversals visit each cell and its four incident edges at most once:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
+
+Setting `reachable[nr][nc] = true` at enqueue time ensures that each cell enters each ocean's BFS queue at most once and checks at most four orthogonal neighbors before a final $O(m \cdot n)$ scan collects the intersection.
 
 **Space.** Storing the two reachability matrices and the BFS queues requires:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
+
+Both `pacific` and `atlantic` allocate $m \cdot n$ boolean flags, and the BFS queue stores at most $m \cdot n$ frontier coordinates at any point.
 
 ## Variants & Follow-Ups
 

@@ -21,7 +21,21 @@ Input:  nums = [3, 9, 7, 3]   -> Output: 2   ([3, 9] vs [7, 3]: 12 vs 10)
 
 ## Intuition: Enumerate Half-Sums by Size and Binary Search the Complement
 
-Applying the meet-in-the-middle strategy from [12.x](../ch12-backtracking/pattern-primer.md), split `nums` into two halves of length $n$ and enumerate all subset sums for each half, bucketed by subset size $k \in \{0, \dots, n\}$. For any subset of size $k$ from the left half with sum `leftSum`, a valid partition of size $n$ requires pairing it with a subset of size $n - k$ from the right half. To minimize $|\text{totalSum} - 2(\text{leftSum} + \text{rightSum})|$, the ideal right sum is $(\text{totalSum} / 2) - \text{leftSum}$, which can be located via binary search over the sorted right-half sums of size $n - k$:
+Consider `nums = [3, 9, 7, 3]`, which has $2n = 4$ elements, total sum $S = 22$, and ideal half-sum $S / 2 = 11$. Split the array into a left half `[3, 9]` and a right half `[7, 3]`, each of length $n = 2$. Because a valid partition must contain exactly `2` elements in total, choosing `k = 1` element from the left half (for instance `3`) requires pairing it with `2 - 1 = 1` element from the right half (`3` or `7`). To bring the combined sum `3 + rightSum` as close as possible to `11`, the ideal partner from the right half is `11 - 3 = 8`. Binary searching the sorted size-1 right sums `[3, 7]` finds `7` as the closest match, giving the subset `{3, 7}` (sum `10`) against `{9, 3}` (sum `12`) for a minimum difference of `|22 - 2 * 10| = 2`.
+
+Applying the meet-in-the-middle strategy from [12.x](../ch12-backtracking/pattern-primer.md), split `nums` into two halves of length $n$ and enumerate all subset sums for each half, bucketed by subset cardinality $k \in \{0, \dots, n\}$. Let $S = \sum \text{nums}$ be the sum of all $2n$ elements, let $L$ (`leftSum`) be the sum of a chosen $k$-element subset from the left half, and let $R$ (`rightSum`) be the sum of a complementary $(n - k)$-element subset from the right half. The two partitions then have sums $L + R$ and $S - (L + R)$, so their absolute difference is:
+
+$$
+|(L + R) - (S - (L + R))| = |S - 2(L + R)|
+$$
+
+Minimizing this difference means choosing $R$ from the right-half bucket of size $n - k$ as close as possible to the ideal complement target:
+
+$$
+R^* = \frac{S}{2} - L
+$$
+
+For each left-half sum $L$ in bucket $k$, the algorithm computes `target = (totalSum / 2) - leftSum` and binary searches the sorted right-half sums of size $n - k$, evaluating the insertion index and its immediate neighbors (`idx - 1`, `idx`, `idx + 1`) to find the closest partner $R$ in logarithmic time:
 
 ```kotlin
 val n = nums.size
@@ -104,16 +118,19 @@ public class PartitionArrayIntoTwoArrays {
 
     private List<Integer>[] sumsBySize(int start, int end) {
         List<Integer>[] result = new List[half + 1];
+
         for (int i = 0; i <= half; i++) result[i] = new ArrayList<>();
         int count = end - start;
 
         for (int mask = 0; mask < (1 << count); mask++) {
             int sum = 0, size = 0;
+
             for (int i = 0; i < count; i++) {
                 if ((mask & (1 << i)) != 0) { sum += nums[start + i]; size++; }
             }
             result[size].add(sum);
         }
+
         return result;
     }
 
@@ -126,13 +143,16 @@ public class PartitionArrayIntoTwoArrays {
         int n = nums.length;
         half = n / 2;
         int total = 0;
+
         for (int num : nums) total += num;
 
         List<Integer>[] left = sumsBySize(0, half);
         List<Integer>[] right = sumsBySize(half, n);
+
         for (List<Integer> list : right) Collections.sort(list);
 
         int best = Integer.MAX_VALUE;
+
         for (int k = 0; k <= half; k++) {
             List<Integer> leftSums = left[k];
             List<Integer> rightSums = right[half - k];
@@ -149,6 +169,7 @@ public class PartitionArrayIntoTwoArrays {
                 }
             }
         }
+
         return best;
     }
 }
@@ -167,11 +188,13 @@ class PartitionArrayIntoTwoArrays {
 
         for (int mask = 0; mask < (1 << count); mask++) {
             int sum = 0, size = 0;
+
             for (int i = 0; i < count; i++) {
                 if (mask & (1 << i)) { sum += nums[start + i]; size++; }
             }
             result[size].push_back(sum);
         }
+
         return result;
     }
 
@@ -182,13 +205,16 @@ public:
      */
     int minimumDifference(std::vector<int>& nums) {
         int n = nums.size(), half = n / 2, total = 0;
+
         for (int num : nums) total += num;
 
         auto left = sumsBySize(nums, 0, half, half);
         auto right = sumsBySize(nums, half, n, half);
+
         for (auto& list : right) std::sort(list.begin(), list.end());
 
         int best = INT_MAX;
+
         for (int k = 0; k <= half; k++) {
             for (int ls : left[k]) {
                 int target = total / 2 - ls;
@@ -202,6 +228,7 @@ public:
                 }
             }
         }
+
         return best;
     }
 };
@@ -225,19 +252,23 @@ def minimum_difference(nums: list[int]) -> int:
 
         for mask in range(1 << count):
             s = size = 0
+
             for i in range(count):
                 if mask & (1 << i):
                     s += nums[start + i]
                     size += 1
             subsets[size].append(s)
+
         return subsets
 
     left = sums_by_size(0, half)
     right = sums_by_size(half, n)
+
     for lst in right:
         lst.sort()
 
     best = float("inf")
+
     for k in range(half + 1):
         for ls in left[k]:
             target = total // 2 - ls
@@ -261,8 +292,10 @@ impl Solution {
 
         let sums_by_size = |slice: &[i32]| -> Vec<Vec<i32>> {
             let mut buckets = vec![Vec::new(); half + 1];
+
             for mask in 0usize..(1 << half) {
                 let mut sum = 0;
+
                 for (i, &val) in slice.iter().enumerate() {
                     if (mask & (1 << i)) != 0 {
                         sum += val;
@@ -270,21 +303,26 @@ impl Solution {
                 }
                 buckets[mask.count_ones() as usize].push(sum);
             }
+
             buckets
         };
 
         let left = sums_by_size(&nums[..half]);
         let mut right = sums_by_size(&nums[half..]);
+
         for bucket in &mut right {
             bucket.sort_unstable();
         }
 
         let mut best = i32::MAX;
+
         for k in 0..=half {
             let rs = &right[half - k];
+
             for &ls in &left[k] {
                 let target = total / 2 - ls;
                 let idx = rs.partition_point(|&x| x < target);
+
                 for c in [idx.saturating_sub(1), idx, idx + 1] {
                     if let Some(&r_val) = rs.get(c) {
                         best = best.min((total - 2 * (ls + r_val)).abs());
@@ -292,6 +330,7 @@ impl Solution {
                 }
             }
         }
+
         best
     }
 }
@@ -313,17 +352,21 @@ best = 2
 
 ## Complexity
 
-**Time.** Enumerating $2^{n/2}$ subsets per half, sorting, and binary searching yields:
+**Time.** Let $n = |\text{nums}|$ denote the total array length (so each half contains $n / 2$ elements, matching the implementations above). Enumerating $2^{n/2}$ subsets per half, sorting the right-half buckets, and binary searching the complement for each left-half sum yields:
 
 $$
 T(n) = O(2^{n/2} \cdot \log 2^{n/2})
 $$
 
-**Space.** Storing the bucketed subset sums requires:
+Each of the $2^{n/2}$ left-half sums performs one $O(\log 2^{n/2})$ binary search in its complementary sorted right-half bucket, matching the cost of sorting the right-half buckets.
+
+**Space.** Storing the bucketed subset sums across both halves requires:
 
 $$
 S(n) = O(2^{n/2})
 $$
+
+All $2^{n/2}$ left-half sums and $2^{n/2}$ right-half sums are distributed across $n / 2 + 1$ cardinality buckets.
 
 ## Variants and Follow-Ups
 

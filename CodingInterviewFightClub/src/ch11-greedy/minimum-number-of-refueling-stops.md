@@ -25,9 +25,11 @@ Output: -1   (can't even reach the first station)
 
 ## Intuition: Deferred Selection with a Max-Heap
 
-Deciding eagerly whether to refuel as each station is passed fails because a nearby station with small fuel capacity may be unnecessary if a larger station lies within current reach. Conversely, dynamic programming over the number of stops (`dp[k]` = maximum distance reachable with $k$ stops) is correct but updates up to $O(n)$ states per station, running in $O(n^2)$ time.
+Consider `target = 100`, `startFuel = 10`, and `stations = [[10, 60], [20, 30], [30, 30], [60, 40]]`. Starting with 10 liters, the vehicle can reach position 10 and must take those 60 liters to continue, extending its total reach to `10 + 60 = 70`. With a reach of 70, the vehicle drives past three stations: 30 liters at position 20, 30 liters at position 30, and 40 liters at position 60. Rather than committing to refuel at position 20 upon arrival, the vehicle records all three fuel amounts in a max-heap and waits until more fuel is required to reach 100. It then retroactively selects the largest passed tank, 40 liters from position 60, extending its reach to `70 + 40 = 110 >= 100` in 2 stops.
 
-A monotone reachability invariant unlocks an $O(n \log n)$ greedy algorithm. Because every unit of fuel adds one unit of distance regardless of when it is added, any station with `stations[i][0] <= currentFuel` remains reachable under every future fuel addition. Following the deferred-decision principle from the [pattern primer](pattern-primer.md), the algorithm records every passed station in a max-heap and postpones every refueling decision until `currentFuel` falls short of `target`.
+With $n$ gas stations along the route, deciding eagerly whether to refuel as each station is passed fails because a nearby station with small fuel capacity may be unnecessary if a larger station lies within current reach. Conversely, dynamic programming over the number of stops (`dp[k]` = maximum distance reachable with $k$ stops) is correct but updates up to $O(n)$ states per station, running in $O(n^2)$ time.
+
+A monotone reachability invariant unlocks an $O(n \log n)$ greedy algorithm. Because every unit of fuel adds one unit of distance regardless of when it is added, any station with `stations[i][0] <= currentFuel` remains reachable under every future fuel addition. Following the deferred-decision principle from the [pattern primer](pattern-primer.md), the algorithm pushes every passed station into a max-heap and postpones each refueling decision until `currentFuel` falls short of `target`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -53,7 +55,7 @@ Tracing `target = 100`, `startFuel = 10`, `stations = [[10, 60], [20, 30], [30, 
 
 **Why selecting the largest available fuel is optimal.** Whenever `currentFuel < target`, the vehicle must have made at least one additional stop among the stations already passed. Because every station in the heap was reachable before the stall, choosing the station with the largest fuel capacity maximizes the cumulative distance achievable after $k$ stops. By a staying-ahead induction, after any number $k$ of stops the greedy reach is at least as large as the reach of any other $k$-stop strategy, so the greedy algorithm reaches `target` in the minimum number of stops.
 
-**Why retroactive refueling is feasible.** Deferring the decision preserves feasibility because reachability is monotone: any station passed with cumulative fuel $F$ remains reachable under any larger cumulative fuel $F' \ge F$. The heap therefore holds the exact set of stations eligible for the next stop, and extracting the maximum corresponds to choosing the optimal station in hindsight without altering the physical order of travel.
+**Why retroactive refueling is feasible.** Deferring the decision preserves feasibility because reachability is monotone: any station passed with cumulative fuel $F$ remains reachable under any larger cumulative fuel $F' \ge F$. In the implementation, the inner loop pushes every newly unlocked station with `stations[i][0] <= currentFuel` into `maxHeap`, so the heap always holds the exact set of stations eligible for the next stop, and `currentFuel += maxHeap.poll()` selects the optimal station in hindsight without altering the physical order of travel.
 
 ## Approach 1: Dynamic Programming over Stops ($O(n^2)$)
 
@@ -123,6 +125,7 @@ public class MinimumNumberOfRefuelingStops {
             fuel += maxHeap.poll();                     // retroactively take the best station
             stops++;
         }
+
         return stops;
     }
 }
@@ -156,6 +159,7 @@ public:
             fuel += maxHeap.top(); maxHeap.pop();       // retroactively take the best station
             stops++;
         }
+
         return stops;
     }
 };
@@ -185,6 +189,7 @@ def min_refuel_stops(target: int, start_fuel: int, stations: list[list[int]]) ->
 
         fuel += -heapq.heappop(max_heap)    # retroactively take the best station
         stops += 1
+
     return stops
 ```
 
@@ -211,6 +216,7 @@ impl Solution {
             fuel += best_fuel;
             stops += 1;
         }
+
         stops
     }
 }
@@ -240,7 +246,7 @@ At the second stall, the vehicle has passed stations at positions 20, 30, and 60
 
 ## Complexity
 
-**Time.** Each station is pushed onto and popped from the max-heap at most once:
+**Time.** With $n$ stations, each station is pushed onto and popped from the max-heap at most once at $O(\log n)$ cost:
 
 $$
 T(n) = O(n \log n)

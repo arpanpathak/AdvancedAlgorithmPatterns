@@ -25,14 +25,16 @@ Output: 7
 
 ## Intuition: a min-heap of `(value, index)` with lazy skipping
 
-A direct simulation scans the entire `nums` array in every round to locate the smallest unmarked element and its smallest index. Because each round marks at most three elements, up to $\lceil n / 2 \rceil$ rounds occur in the worst case, degrading to $\Theta(n^2)$ time ($10^{10}$ operations for $n = 10^5$).
+Consider `nums = [2, 1, 3, 4, 5, 2]`. The smallest value in the entire array is `1` at index `1`; selecting it adds `1` to `score` and crosses out indices `{0, 1, 2}`. The next smallest value overall is `2` at index `0`, which is already crossed out and skipped. Next comes `2` at index `5`, which adds `2` and crosses out `{4, 5}`. Skipping the crossed-out `3` at index `2` leads to `4` at index `3`, adding `4` for a total of `7`. Notice that array values never change: if all `(value, index)` pairs are lined up in ascending order upfront, each step reads the next entry and skips past any index already crossed out in `marked`.
+
+Let $n$ be the length of `nums`. A direct simulation scans the entire `nums` array in every round to locate the smallest unmarked element and its smallest index. Because each round marks at most three elements, up to $\lceil n / 2 \rceil$ rounds occur in the worst case, degrading to $\Theta(n^2)$ time ($10^{10}$ operations for $n = 10^5$).
 
 Because array values never change after initialization, the global priority order over all $n$ elements is fixed upfront as `(nums[i], i)`. Placing all `(value, index)` pairs into a **min-heap** exposes the globally smallest remaining candidate in $O(\log n)$ time. Marking neighbors `index - 1` and `index + 1` invalidates other queued entries sitting inside the heap; instead of removing them eagerly in $O(n)$ time, the algorithm marks a boolean array `marked[index]` in $O(1)$ time and skips invalidated entries lazily when they reach the heap root.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Static-priority lazy-skip invariant:** Ordering the min-heap by `(value, index)` guarantees that the first unmarked entry popped at every step is the exact global minimum among all remaining unmarked elements. Every index is inserted once and popped once, while `marked[index]` filters out neighbor-consumed entries in $O(1)$ time upon extraction, reducing total time from $\Theta(n^2)$ to $O(n \log n)$.
+**Static-priority lazy-skip invariant:** Ordering the min-heap by `(value, index)` guarantees that the first unmarked entry popped at every step is the exact global minimum among all remaining unmarked elements. Physically, every index enters `minHeap` once and is popped once, while the guard `if (marked[index]) continue` discards neighbor-consumed entries in $O(1)$ time upon extraction, reducing total time from $\Theta(n^2)$ to $O(n \log n)$.
 
 </div>
 
@@ -133,6 +135,7 @@ public class FindScoreOfAnArrayAfterMarkingAllElements {
         for (int i = 0; i < n; i++) heap.offer(new int[]{nums[i], i});
 
         long score = 0;
+
         while (!heap.isEmpty()) {
             int[] top = heap.poll();
             int idx = top[1];
@@ -143,6 +146,7 @@ public class FindScoreOfAnArrayAfterMarkingAllElements {
             if (idx > 0) marked[idx - 1] = true;
             if (idx < n - 1) marked[idx + 1] = true;
         }
+
         return score;
     }
 }
@@ -170,6 +174,7 @@ public:
         for (int i = 0; i < n; i++) heap.push({nums[i], i});
 
         long long score = 0;
+
         while (!heap.empty()) {
             auto [value, idx] = heap.top(); heap.pop();
             if (marked[idx]) continue;
@@ -179,6 +184,7 @@ public:
             if (idx > 0) marked[idx - 1] = true;
             if (idx < n - 1) marked[idx + 1] = true;
         }
+
         return score;
     }
 };
@@ -198,6 +204,7 @@ def find_score(nums: list[int]) -> int:
     heapq.heapify(heap)
 
     score = 0
+
     while heap:
         value, idx = heapq.heappop(heap)
         if marked[idx]:
@@ -230,6 +237,7 @@ impl Solution {
             .collect();
 
         let mut score = 0i64;
+
         while let Some(Reverse((value, idx))) = heap.pop() {
             if marked[idx] {
                 continue;
@@ -243,6 +251,7 @@ impl Solution {
                 marked[idx + 1] = true;
             }
         }
+
         score
     }
 }
@@ -268,17 +277,23 @@ Both `(2, 0)` and `(3, 2)` remain in the heap after `(1, 1)` is processed, and t
 
 ## Complexity
 
+Let $n$ be the length of `nums`.
+
 **Time.** Each of the $n$ elements is inserted once and extracted once:
 
 $$
 T(n) = O(n \log n)
 $$
 
+In the algorithm, pushing all $n$ `(value, index)` pairs and popping them in the `while` loop each perform $n$ heap sift operations of cost $O(\log n)$, while marking neighbors and checking `marked[index]` take $O(1)$ time per step.
+
 **Space.** The heap and the `marked` boolean array each require linear space:
 
 $$
 S(n) = O(n)
 $$
+
+Both `minHeap` and `marked` hold exactly one slot per index of `nums`.
 
 ## Variants and follow-ups
 

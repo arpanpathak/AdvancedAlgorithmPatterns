@@ -22,14 +22,16 @@ Output: 75
 
 ## Intuition: Time-Budgeted Depth-First Search with Backtracking
 
-Standard graph traversals (depth-first or breadth-first search with a global `visited` set) forbid re-entering any previously visited vertex. Because a valid walk in this problem may traverse a corridor outward to collect a high-value vertex and then return along the same edges to vertex `0`, a global visited set prunes valid optimal walks. Conversely, dynamic programming over the state `(node, visitedMask, time)` is intractable because $n \le 1000$ implies $2^{1000}$ possible subsets of visited vertices.
+Consider the example `values = [0, 32, 10, 43]`, `edges = [[0,1,10], [1,2,15], [0,3,10]]`, and `maxTime = 49`. Starting at vertex `0` (value `0`), walking to vertex `1` spends `10` units of time and collects `32`. Continuing to vertex `2` reaches elapsed time `25` and quality `42`, yet returning to `0` along `2 -> 1 -> 0` would require `50` units of time and exceed the `49`-unit budget. Turning back earlier via `0 -> 1 -> 0` uses `20` units of time, leaving `29` units to visit vertex `3` (value `43`) and return via `0 -> 3 -> 0` at elapsed time `40 <= 49`, collecting `0 + 32 + 43 = 75` while crediting vertex `0` once.
 
-The optimal solution exploits the structural time-budget bound of the problem. Under the problem constraints where every edge requires at least $10$ units of time and $\text{maxTime} \le 100$, any feasible walk contains at most $\lfloor \text{maxTime} / 10 \rfloor \le 10$ edges, and each vertex has bounded degree (at most $4$). Depth-first search with backtracking can therefore explore all walks whose cumulative elapsed time stays within `maxTime`, updating `best` whenever the current vertex is `0`.
+Standard graph traversals (depth-first or breadth-first search with a global `visited` set) forbid re-entering any previously visited vertex. Because a valid walk in this problem may traverse a corridor outward to collect a high-value vertex and then return along the same edges to vertex `0`, a global visited set prunes valid optimal walks. Conversely, dynamic programming over the state `(node, visitedMask, time)` is intractable because with $n \le 1000$ vertices there are $2^{1000}$ possible subsets of visited vertices.
+
+The optimal solution exploits the structural time-budget bound of the problem. Let $t_{\min}$ denote the minimum traversal time of any edge in the graph. Under the problem constraints where $t_{\min} \ge 10$ and $\text{maxTime} \le 100$, any feasible walk contains at most $\lfloor \text{maxTime} / t_{\min} \rfloor \le \lfloor 100 / 10 \rfloor = 10$ edges, and each vertex has bounded degree (at most $4$). Depth-first search with backtracking can therefore explore all walks whose cumulative elapsed time stays within `maxTime`, updating `best` whenever the current vertex is `0`; in code, the guard `if (nextTime > maxTime) continue` prunes every branch once elapsed time exhausts the budget.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Maintain an *active-walk membership invariant*: `visited[v]` is `true` if and only if vertex `v` appears at least once on the current recursion stack, and `quality` equals the sum of `values[u]` over all distinct vertices `u` currently marked `visited`. Because every edge consumes positive time, the recursion depth is bounded by $\lfloor \text{maxTime} / t_{\min} \rfloor$, making exhaustive exploration of feasible walks practical without a bitmask DP table.
+Maintain an *active-walk membership invariant*: `visited[v]` is `true` if and only if vertex `v` appears at least once on the current recursion stack, and `quality` equals the sum of `values[u]` over all distinct vertices `u` currently marked `visited`. Because every edge consumes at least $t_{\min} > 0$ time, the recursion depth is bounded by $\lfloor \text{maxTime} / t_{\min} \rfloor$, so the DFS explores all feasible walks without needing a bitmask DP table.
 
 </div>
 
@@ -220,6 +222,7 @@ def maximal_path_quality(values: list[int], edges: list[list[int]], max_time: in
     @return:         max collected quality
     """
     graph = [[] for _ in range(len(values))]
+
     for u, v, t in edges:
         graph[u].append((v, t))
         graph[v].append((u, t))
@@ -261,6 +264,7 @@ impl Solution {
     pub fn maximal_path_quality(values: Vec<i32>, edges: Vec<Vec<i32>>, max_time: i32) -> i32 {
         let n = values.len();
         let mut graph = vec![Vec::new(); n];
+
         for e in &edges {
             graph[e[0] as usize].push((e[1] as usize, e[2]));
             graph[e[1] as usize].push((e[0] as usize, e[2]));
@@ -324,17 +328,23 @@ The walk `0 -> 1 -> 2 -> 1 -> 0` requires $10 + 15 + 15 + 10 = 50$ units of time
 
 ## Complexity
 
+Let $n$ denote the number of vertices, $e$ denote the number of undirected edges, and `maxTime` denote the total traversal time budget.
+
 **Time.** The number of explored walks grows exponentially with the maximum path depth allowed by `maxTime`. Under standard problem constraints where every edge weight is at least $10$ and each vertex has degree at most $4$, the maximum recursion depth is at most $\lfloor \text{maxTime} / 10 \rfloor \le 10$, keeping the exponential branching factor bounded:
 
 $$
 T = O(2^{\text{maxTime}})
 $$
 
+At each recursive frame, the loop over `graph[node]` branches only along edges whose cumulative `nextTime` stays within `maxTime`, capping the total number of explored walk prefixes.
+
 **Space.** Storing the adjacency list, the `visited` array, and the recursion stack requires space linear in the graph size plus recursion depth:
 
 $$
 S = O(n + e)
 $$
+
+The adjacency list `graph` stores `2e` directed edge records, `visited` holds `n` booleans, and the DFS call stack never exceeds the maximum walk length.
 
 ## Variants and Follow-Ups
 

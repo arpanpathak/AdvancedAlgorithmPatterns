@@ -22,9 +22,11 @@ Output: [[1,0,1],[0,0,0],[1,0,1]]
 
 ## Intuition: Reusing the First Row and Column as In-Place Markers
 
-Zeroing rows and columns eagerly during a single scan fails because newly written zeroes are indistinguishable from original zeroes, triggering a chain reaction that clears unrelated rows and columns. Recording the coordinates of original zeroes in two external boolean arrays or hash sets resolves that hazard in $O(m \cdot n)$ time, but consumes $O(m + n)$ auxiliary memory and violates the $O(1)$ space constraint. Substituting a sentinel value (such as `-1`) is also invalid because `matrix[i][j]` may span the entire 32-bit signed integer range.
+Consider the $3 \times 3$ grid `matrix = [[1, 1, 1], [1, 0, 1], [1, 1, 1]]`, where a single `0` sits at interior cell `(1, 1)`. Instead of allocating external checklists to remember that row `1` and column `1` must be cleared, the algorithm stamps `0` onto the border of the grid itself: `matrix[1][0]` (the left margin of row `1`) and `matrix[0][1]` (the top margin of column `1`). On a second sweep across the interior, each cell inspects its own left and top border markers to decide whether to become `0`, clearing row `1` and column `1` to yield `[[1, 0, 1], [0, 0, 0], [1, 0, 1]]` without disturbing unrelated entries. Because row `0` and column `0` themselves might originally contain zeroes before interior markers overwrite them, two scalar boolean flags (`firstRowHasZero` and `firstColHasZero`) snapshot their original status beforehand.
 
-To achieve $O(1)$ auxiliary space without sentinel collisions, the algorithm repurposes the matrix's own boundary as the two indicator vectors: row `0` (`matrix[0][1..n-1]`) stores whether each column $j$ must be zeroed, and column `0` (`matrix[1..m-1][0]`) stores whether each row $i$ must be zeroed. Because row `0` and column `0` intersect at the corner cell `matrix[0][0]` and also hold original input values that must not be lost when markers are written, their original zero status is captured beforehand in two boolean flags (`firstRowHasZero` and `firstColHasZero`).
+This border-marker design avoids the pitfalls of three standard baselines on an $m \times n$ matrix (with $m$ rows and $n$ columns). Zeroing rows and columns eagerly during a single scan fails because newly written zeroes are indistinguishable from original zeroes, triggering a chain reaction that clears unrelated rows and columns. Recording the coordinates of original zeroes in two external boolean arrays or hash sets resolves that hazard in $O(m \cdot n)$ time, but consumes $O(m + n)$ auxiliary memory and violates the $O(1)$ space constraint. Substituting a sentinel value (such as `-1`) is also invalid because `matrix[i][j]` may span the entire 32-bit signed integer range.
+
+By repurposing row `0` (`matrix[0][1..n-1]`) as the column-marker vector for each column index $j$ ($1 \le j < n$) and column `0` (`matrix[1..m-1][0]`) as the row-marker vector for each row index $i$ ($1 \le i < m$), the matrix stores all indicator bits in place while `firstRowHasZero` and `firstColHasZero` resolve the shared corner `matrix[0][0]` and preserve the original boundary state.
 
 <figure>
 <img src="../figures/ch03_set_matrix_zeroes_lanes.svg" alt="Set Matrix Zeroes first-row and first-column marker lanes diagram"/>
@@ -112,6 +114,7 @@ public class SetMatrixZeroes {
      */
     public void setZeroes(int[][] matrix) {
         boolean firstRow = false, firstCol = false;
+
         for (int j = 0; j < matrix[0].length; j++) if (matrix[0][j] == 0) firstRow = true;
         for (int[] row : matrix) if (row[0] == 0) firstCol = true;
 
@@ -143,6 +146,7 @@ public:
      */
     void setZeroes(std::vector<std::vector<int>>& matrix) {
         bool firstRow = false, firstCol = false;
+
         for (int j = 0; j < (int)matrix[0].size(); j++) if (matrix[0][j] == 0) firstRow = true;
         for (auto& row : matrix) if (row[0] == 0) firstCol = true;
 

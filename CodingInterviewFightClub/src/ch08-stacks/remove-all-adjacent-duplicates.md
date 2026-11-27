@@ -21,7 +21,7 @@ Input:  s = "abbaca"   -> Output: "ca"   ("bb" removed -> "aaca" -> "aa" removed
 
 ## Intuition: The Stack Top Represents the Previous Surviving Character
 
-Repeatedly scanning the string and deleting adjacent equal pairs via string slicing requires up to $n/2$ passes on nested palindromes such as `"abccba"`, degrading to $O(n^2)$ time because each removal shifts the suffix and forces a fresh scan to detect newly exposed duplicates.
+Consider `s = "abbaca"`. Reading left to right, `'a'` and `'b'` enter the surviving prefix `['a', 'b']`. When the second `'b'` arrives, it matches the top `'b'` and pops it, immediately exposing `'a'` at the top of the stack; the very next input character `'a'` then matches that exposed `'a'` and pops it as well, leaving `[]`, after which `'c'` and `'a'` remain as `"ca"`. By contrast, repeatedly scanning an $n$-character string and deleting adjacent equal pairs via string slicing requires up to $n/2$ passes on nested palindromes such as `"abccba"`, degrading to $O(n^2)$ time because each removal shifts the suffix and forces a fresh scan.
 
 Because pair cancellation is confluent (the final reduced string is independent of the order in which adjacent pairs are deleted), maintaining the reduced prefix on a stack resolves cascading cancellations in a single pass. Scanning left to right, if the incoming character equals the stack top, the pair cancels and the top is popped; otherwise, the character is pushed:
 
@@ -105,6 +105,7 @@ public class RemoveAllAdjacentDuplicatesInString {
         }
 
         StringBuilder sb = new StringBuilder();
+
         for (char c : stack) sb.append(c);
         return sb.reverse().toString();
     }
@@ -127,6 +128,7 @@ public:
             if (!stack.empty() && stack.back() == c) stack.pop_back();
             else stack.push_back(c);
         }
+
         return stack;
     }
 };
@@ -163,6 +165,7 @@ impl Solution {
                 stack.push(ch);
             }
         }
+
         stack.into_iter().collect()
     }
 }

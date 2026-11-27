@@ -23,9 +23,11 @@ Output: "lul"  (left, up, left)
 
 ## Intuition: Dijkstra's Algorithm with Variable-Length Roll Edges
 
-Standard unweighted breadth-first search fails on this problem because each transition is a maximal roll whose length varies from $1$ to $\max(m, n) - 1$ grid steps: a trajectory using two short rolls can cover fewer total cells than a trajectory using one long roll, yet unweighted BFS expands by roll count rather than distance. Exhaustive DFS backtracking also fails to scale because cyclic corridors permit exponentially many roll sequences, requiring full search to identify both the minimum distance and the lexicographically smallest direction string.
+In the $5 \times 5$ example with `ball = [4, 3]` and `hole = [0, 1]`, rolling up to `(0, 3)` and then left into `(0, 1)` takes two rolls (`"ul"`) covering $4 + 2 = 6$ grid cells, whereas rolling left to `(4, 2)`, up to `(0, 2)`, and left into `(0, 1)` takes three rolls (`"lul"`) covering the exact same $1 + 4 + 1 = 6$ grid cells. Because `"lul"` precedes `"ul"` alphabetically, the winning trajectory has more rolls than `"ul"` yet ties on total distance and wins the lexicographic tie-breaker. Ranking frontier states by `(dist, path)` inside a min-heap ensures that trajectories are expanded in order of true cell distance first and alphabetical path string second, popping `"lul"` at `(0, 1)` before `"ul"`.
 
-Modeling each resting cell $(x, y)$ (along with `hole`) as a vertex and each maximal roll in direction $d \in \{\text{d}, \text{l}, \text{r}, \text{u}\}$ as a directed edge of non-negative weight $w$ (the number of grid cells traversed) reduces the puzzle to single-source shortest paths solved by Dijkstra's algorithm ([6.5](../ch06-graphs/cheapest-flights-with-k-stops.md)). Define the composite total order $\prec$ on `(dist, path)` by comparing `dist` numerically and breaking ties lexicographically on `path`. Because $(dist_1, path_1) \prec (dist_2, path_2)$ implies $(dist_1 + w, path_1 + d) \prec (dist_2 + w, path_2 + d)$ for every non-negative weight $w$ and direction character $d$, optimal substructure holds under $\prec$: the first time the min-heap extracts `(hole[0], hole[1])`, its accumulated direction string is globally optimal.
+Standard unweighted breadth-first search fails on an $m \times n$ maze (with $m$ rows and $n$ columns) because each transition is a maximal roll whose length varies from $1$ to $\max(m, n) - 1$ grid steps: a trajectory using two short rolls can cover fewer total cells than a trajectory using one long roll, yet unweighted BFS expands by roll count rather than distance. Exhaustive DFS backtracking also fails to scale because cyclic corridors permit exponentially many roll sequences, requiring full search to identify both the minimum distance and the lexicographically smallest direction string.
+
+Modeling each resting cell $(x, y)$ (along with `hole`) as a vertex and each maximal roll in cardinal direction $d \in \{\text{d}, \text{l}, \text{r}, \text{u}\}$ as a directed edge of non-negative weight $w$ (the number of grid cells traversed during that roll) reduces the puzzle to single-source shortest paths solved by Dijkstra's algorithm ([6.5](../ch06-graphs/cheapest-flights-with-k-stops.md)). Define the composite total order $\prec$ on state pairs `(dist, path)` by comparing total rolled distance `dist` numerically and breaking ties lexicographically on the direction string `path`. Because $(dist_1, path_1) \prec (dist_2, path_2)$ implies $(dist_1 + w, path_1 + d) \prec (dist_2 + w, path_2 + d)$ for every non-negative weight $w$ and direction character $d$, optimal substructure holds under $\prec$: appending the same roll cannot let a worse prefix overtake a better one. Physically, this monotonicity means `best[nx][ny]` can discard any dominated `(nd, path + dir)` candidate immediately, and the first time the min-heap `pq` extracts `(hole[0], hole[1])`, its accumulated direction string is globally optimal.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -162,6 +164,7 @@ public class TheMazeIII {
             a.dist != b.dist ? a.dist - b.dist : a.path.compareTo(b.path));
 
         String[][] best = new String[m][n];
+
         for (String[] row : best) Arrays.fill(row, "");
 
         pq.offer(new State(0, ball[0], ball[1], ""));
@@ -192,6 +195,7 @@ public class TheMazeIII {
                 pq.offer(new State(nd, nx, ny, state.path + d[2]));
             }
         }
+
         return "impossible";
     }
 }
@@ -253,6 +257,7 @@ public:
                 pq.push({nd, nx, ny, state.path + (char)d[2]});
             }
         }
+
         return "impossible";
     }
 };
@@ -383,17 +388,23 @@ Each relaxation compares the candidate tuple `(nd, path + dir)` against the best
 
 ## Complexity
 
+Let $m$ denote the number of rows and $n$ denote the number of columns in `maze`.
+
 **Time Complexity.** Each of the $O(mn)$ grid cells is relaxed at most once per cardinal direction in Dijkstra's traversal, and each roll simulation traverses at most $\max(m, n)$ cells while priority-queue operations incur $O(\log(mn))$ comparisons (accounting for path-string comparisons on ties):
 
 $$
 T(m, n) = O(mn \log(mn))
 $$
 
+Each resting cell settles at most once when popped from `pq`, scans four corridor rolls, and pushes a new state only when `(nd, path + dir)` strictly improves `best[nx][ny]`.
+
 **Space Complexity.** Storing the `best` table and the priority queue requires space proportional to the number of cells in the maze:
 
 $$
 S(m, n) = O(mn)
 $$
+
+The `best` grid holds one `(dist, path)` entry per cell, and `pq` tracks frontier candidates bounded by the reachable resting cells.
 
 ## Variants and Follow-Ups
 

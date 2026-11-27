@@ -22,9 +22,11 @@ Input:  rec1 = [0,0,1,1], rec2 = [1,0,2,1]   -> Output: false (touching = no ove
 
 ## Intuition: Non-Separation Along Both Axes
 
+Compare the two worked examples directly. For `rec1 = [0, 0, 2, 2]` and `rec2 = [1, 1, 3, 3]`, no vertical or horizontal line can slip between them: their horizontal intervals `[0, 2]` and `[1, 3]` overlap over `(1, 2)`, and their vertical intervals `[0, 2]` and `[1, 3]` also overlap over `(1, 2)`, yielding positive overlap area (`true`). By contrast, for `rec1 = [0, 0, 1, 1]` and `rec2 = [1, 0, 2, 1]`, the vertical line `x = 1` separates them completely because `rec1` ends at `x = 1` where `rec2` begins, leaving only a zero-width shared edge (`false`).
+
 A baseline approach that tests whether any corner of `rec1` lies strictly inside `rec2` (or vice versa) fails on cross-shaped intersections: if `rec1 = [1, 0, 2, 3]` and `rec2 = [0, 1, 3, 2]`, neither rectangle contains any corner of the other, yet their intersection is the unit square `[1, 1, 2, 2]` of area `1`. Testing corners directly is therefore incomplete unless supplemented by edge-intersection checks.
 
-A complete and branch-free characterization follows from the separating axis theorem for axis-aligned boxes. Two rectangles $A = [aX_1, aY_1, aX_2, aY_2]$ and $B = [bX_1, bY_1, bX_2, bY_2]$ fail to intersect with positive area if and only if they can be separated by either a vertical line or a horizontal line. Exactly four mutually exhaustive separation conditions exist:
+A complete and branch-free characterization follows from the separating axis theorem for axis-aligned boxes. Let rectangle $A = [aX_1, aY_1, aX_2, aY_2]$ have bottom-left corner $(aX_1, aY_1)$ and top-right corner $(aX_2, aY_2)$, and let rectangle $B = [bX_1, bY_1, bX_2, bY_2]$ have bottom-left corner $(bX_1, bY_1)$ and top-right corner $(bX_2, bY_2)$. Then $A$ and $B$ fail to intersect with positive area if and only if they can be separated by either a vertical line or a horizontal line. Exactly four mutually exhaustive separation conditions exist:
 
 1. $A$ lies entirely to the left of $B$: $aX_2 \le bX_1$.
 2. $B$ lies entirely to the left of $A$: $bX_2 \le aX_1$.
@@ -37,7 +39,7 @@ $$
 (aX_1 < bX_2) \land (bX_1 < aX_2) \land (aY_1 < bY_2) \land (bY_1 < aY_2).
 $$
 
-Equivalently, two axis-aligned rectangles overlap with positive area if and only if their one-dimensional projections onto the $x$-axis and $y$-axis both intersect with strictly positive length. Because the condition uses pure scalar comparisons without subtraction, it also avoids any risk of signed integer overflow even when coordinates span the full 32-bit range.
+In the algorithm, this conjunction executes directly as four strict scalar comparisons, returning `true` if and only if the one-dimensional projections onto both the $x$-axis and $y$-axis intersect with strictly positive length. Because the condition performs pure comparisons without subtraction, it also avoids any risk of signed integer overflow even when coordinates span the full 32-bit range.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

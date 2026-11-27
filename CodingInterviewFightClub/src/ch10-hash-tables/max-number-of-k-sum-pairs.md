@@ -20,13 +20,17 @@ Input:  nums = [3,1,3,4,3], k = 6 -> Output: 1
 
 ## Intuition: Complement Frequency Tracking with Immediate Consumption
 
-Searching the remaining subarray linearly for an unmatched complement `k - nums[i]` for each index `i` takes $O(n^2)$ time and requires an auxiliary marker array to prevent reusing elements. Sorting `nums` and converging two pointers from both ends lowers the runtime to $O(n \log n)$, but still pays comparison-sorting overhead even though the output depends only on element multiplicities rather than sorted order.
+Consider `nums = [3, 1, 3, 4, 3]` with target `k = 6`, keeping a frequency map of unmatched elements seen so far. The first `3` looks for its complement `6 - 3 = 3`, finds none waiting, and buffers `{3: 1}`; `1` looks for `5` and buffers `{3: 1, 1: 1}`; the second `3` finds one buffered `3`, immediately forms a pair (`count = 1`), and decrements `map[3]` to `0`; `4` looks for `2` and buffers; the third `3` sees `map[3] == 0` and remains buffered, ending with `1` pair in a single linear pass.
 
-Because each value $x$ pairs exclusively with its unique additive complement $k - x$, the input multiset partitions into disjoint complementary classes $\{x, k - x\}$. Within any class where $x \neq k - x$, the maximum number of disjoint pairs is $\min(c(x), c(k - x))$; for the self-complementary class $2x = k$, the maximum is $\lfloor c(x) / 2 \rfloor$. All copies of a value are interchangeable and every valid pair contributes $+1$ to the total, so greedily consuming an available complement upon arrival achieves the global optimum:
+Searching the remaining subarray linearly for an unmatched complement `k - nums[i]` for each index `i` takes $O(n^2)$ time on an array of length $n$ and requires an auxiliary marker array to prevent reusing elements. Sorting `nums` and converging two pointers from both ends lowers the runtime to $O(n \log n)$, but still pays comparison-sorting overhead even though the output depends only on element multiplicities rather than sorted order.
+
+Formalizing the multiset structure explains why immediate pairing is optimal. Let $c(x)$ denote the total multiplicity of value $x$ in `nums`, and let $\mathbb{I}[k \text{ even}]$ be the indicator equal to $1$ when $k$ is even and $0$ otherwise. Because each value $x$ pairs exclusively with its unique additive complement $k - x$, the input multiset partitions into disjoint complementary classes $\{x, k - x\}$. Within any class where $x < k - x$, at most $\min(c(x), c(k - x))$ disjoint pairs can be formed; for the self-complementary class $x = k / 2$ (when $k$ is even), at most $\lfloor c(k / 2) / 2 \rfloor$ pairs can be formed:
 
 $$
 \text{maxOperations} = \sum_{x < k - x} \min(c(x), c(k - x)) + \mathbb{I}[k \text{ even}] \cdot \left\lfloor \frac{c(k / 2)}{2} \right\rfloor.
 $$
+
+In the algorithm, because all copies of a value are interchangeable and every valid pair contributes $+1$, this closed-form maximum means that testing `map[k - num] > 0` on each arriving element and immediately decrementing `map[k - num]` (or incrementing `map[num]` when no partner is waiting) achieves the exact multiset optimum in one pass.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -127,6 +131,7 @@ public class MaxNumberOfKSumPairs {
                 map.put(num, map.getOrDefault(num, 0) + 1);      // stash
             }
         }
+
         return count;
     }
 }
@@ -156,6 +161,7 @@ public:
                 map[num]++;                 // stash
             }
         }
+
         return count;
     }
 };
@@ -202,6 +208,7 @@ impl Solution {
                 *counts.entry(num).or_insert(0) += 1;          // stash
             }
         }
+
         pairs
     }
 }

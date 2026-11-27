@@ -29,9 +29,11 @@ Input:  root = []          -> serialize -> "null," -> deserialize -> []
 
 ## Intuition: Pre-Order Traversal with Explicit Null Sentinels
 
-A bare pre-order, in-order, or level-order sequence of values does *not* uniquely determine a binary tree, because distinct tree shapes yield identical traversal sequences (for example, a left-leaning chain and a right-leaning chain with the same values produce the same pre-order list). A dual-traversal baseline such as pre-order paired with in-order resolves tree structure only when all node values are strictly unique, breaking on duplicate values and doubling the serialized payload.
+Trace how the example tree (`1` with left child `2` and right child `3`, where `3` has leaves `4` and `5`) encodes into `"1,2,null,null,3,4,null,null,5,null,null,"`. Because every missing child writes an explicit `"null"` marker, each subtree announces its own end with no parentheses or length headers: after reading `"1"`, the left call reads `"2"` followed by `"null"` and `"null"`, immediately closing leaf `2` so the very next token `"3"` is guaranteed to be `1.right`. Likewise, `"4,null,null"` closes `3.left` and `"5,null,null"` closes `3.right`, while an empty tree `[]` encodes unambiguously as `"null,"`.
 
-Recording an explicit sentinel (`null`) for every absent child resolves this ambiguity without requiring unique keys. Every binary tree with $n$ internal (non-null) nodes contains exactly $n + 1$ empty child pointers. In a pre-order encoding with sentinels, every non-null token is followed immediately by the complete encodings of its left and right subtrees, and each `null` token terminates a recursive branch. Because every subtree of $k$ nodes emits $k$ value tokens and $k + 1$ `null` tokens (with no proper prefix satisfying that balance), the resulting stream of length $2n + 1$ is prefix-free and self-terminating.
+By contrast, a bare pre-order, in-order, or level-order sequence of values does *not* uniquely determine a binary tree, because distinct tree shapes yield identical traversal sequences (for example, a left-leaning chain and a right-leaning chain with the same values produce the same pre-order list). A dual-traversal baseline such as pre-order paired with in-order resolves tree structure only when all node values are strictly unique, breaking on duplicate values and doubling the serialized payload.
+
+Recording an explicit sentinel (`null`) for every absent child resolves this ambiguity without requiring unique keys. In any binary tree with $n$ non-null nodes, there are $2n$ child pointers in total; $n - 1$ of them point to non-root nodes, leaving exactly $2n - (n - 1) = n + 1$ empty child pointers. In a pre-order encoding with sentinels, every non-null token is followed immediately by the complete encodings of its left and right subtrees, and each `null` token terminates a recursive branch. Because any subtree of $k$ nodes emits $k$ value tokens and $k + 1$ `null` tokens (with no proper prefix satisfying that balance), the resulting stream of length $2n + 1$ is prefix-free and self-terminating. Consequently, each recursive `deserialize` call consumes an exact subtree slice from the shared token stream without lookahead.
 
 Post-order with sentinels also round-trips uniquely, but pre-order places each subtree root before its descendants. Consequently, deserialization reads tokens strictly left to right and constructs nodes top-down in the exact order they were emitted.
 
@@ -203,6 +205,7 @@ public:
         std::queue<std::string> tokens;
         std::istringstream in(data);
         std::string token;
+
         while (std::getline(in, token, ',')) tokens.push(token);
         return build(tokens);
     }
@@ -407,17 +410,21 @@ Any binary tree with $n$ nodes has $n + 1$ null child pointers, so the 5-node ex
 
 ## Complexity
 
-**Time.** Each node and each null sentinel is processed once in both directions, plus $O(n)$ tokenization:
+**Time.** For a binary tree of $n$ nodes, each of the $n$ nodes and $n + 1$ null sentinels is processed once in both directions, plus $O(n)$ tokenization:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The serialized string occupies $O(n)$ space, and the recursion stack uses $O(h)$ auxiliary space:
+Both `serialize` and `deserialize` emit or consume each of the $2n + 1$ tokens in $O(1)$ amortized work per token when deserialization advances an index or pops from a queue.
+
+**Space.** For a tree of $n$ nodes and height $h$, the serialized string occupies $O(n)$ space and the recursion stack uses $O(h)$ auxiliary space:
 
 $$
 S(n) = O(n) \text{ output} + O(h) \text{ stack}, \quad h \in [\log n, n]
 $$
+
+Storing all $2n + 1$ tokens requires $O(n)$ string memory, while the call stack holds at most $h$ active parent frames at once, ranging from $O(\log n)$ on a balanced tree to $O(n)$ on a skewed chain.
 
 ## Variants and Follow-Ups
 

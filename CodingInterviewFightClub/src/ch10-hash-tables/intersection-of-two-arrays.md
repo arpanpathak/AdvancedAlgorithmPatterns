@@ -22,9 +22,11 @@ Input:  nums1 = [4,9,5], nums2 = [9,4,9,8,4] -> Output: [9,4]
 
 ## Intuition: Index the First Array, Filter the Second, and Deduplicate
 
-Testing every element of `nums2` by scanning `nums1` linearly requires $O(n \cdot m)$ time and still requires an explicit deduplication pass to eliminate repeated matches. Sorting both arrays and advancing two merge pointers lowers the time complexity to $O(n \log n + m \log m)$, but pays comparison-sorting overhead even though the output specification imposes no ordering constraint.
+Consider `nums1 = [4, 9, 5]` and `nums2 = [9, 4, 9, 8, 4]`. Storing the distinct elements of `nums1` in a hash set yields `first = {4, 9, 5}`. Scanning `nums2` left to right then tests each element in $O(1)$ time: `9` and `4` match `first` and enter the result set `{9, 4}`, the repeated `9` leaves `{9, 4}` unchanged, `8` misses `first`, and the repeated `4` leaves `{9, 4}` unchanged, producing `[9, 4]` without sorting or nested scans.
 
-The set-theoretic definition of intersection, $A \cap B = \{x \in B \mid x \in A\}$, depends strictly on membership and is invariant to element multiplicity and input order. Indexing the distinct values of `nums1` into a hash set $S_1$ collapses internal duplicates in `nums1` and reduces every membership test $x \in S_1$ to $O(1)$ expected time. Collecting matches into a second hash set $S_{\cap}$ exploits set idempotence ($S_{\cap} \cup \{x\} = S_{\cap}$ whenever $x \in S_{\cap}$) so that repeated common values in `nums2` are emitted once.
+For input arrays of lengths $n$ (`nums1`) and $m$ (`nums2`), testing every element of `nums2` by scanning `nums1` linearly requires $O(n \cdot m)$ time and still requires an explicit deduplication pass to eliminate repeated matches. Sorting both arrays and advancing two merge pointers lowers the time complexity to $O(n \log n + m \log m)$, but pays comparison-sorting overhead even though the output specification imposes no ordering constraint.
+
+Let $A$ and $B$ denote the sets of distinct values in `nums1` and `nums2`, respectively. The set-theoretic intersection $A \cap B = \{x \in B \mid x \in A\}$ (every value $x$ appearing in both $B$ and $A$) depends strictly on membership and is invariant to element multiplicity and input order. In the algorithm, materializing $A$ as a hash set $S_1$ (`first`) collapses internal duplicates in `nums1` and reduces every membership test $x \in S_1$ to $O(1)$ expected time; accumulating matches into a second hash set $S_{\cap}$ (`intersectionSet`) exploits set idempotence ($S_{\cap} \cup \{x\} = S_{\cap}$ whenever $x \in S_{\cap}$) so that repeated common values in `nums2` are emitted once.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -103,15 +105,18 @@ public class IntersectionOfTwoArrays {
      */
     public int[] intersection(int[] nums1, int[] nums2) {
         Set<Integer> first = new HashSet<>();
+
         for (int num : nums1) first.add(num);
 
         Set<Integer> result = new HashSet<>();
+
         for (int num : nums2) {
             if (first.contains(num)) result.add(num);
         }
 
         int[] out = new int[result.size()];
         int i = 0;
+
         for (int num : result) out[i++] = num;
         return out;
     }
@@ -136,6 +141,7 @@ public:
         for (int num : nums2) {
             if (first.count(num)) result.insert(num);
         }
+
         return std::vector<int>(result.begin(), result.end());
     }
 };

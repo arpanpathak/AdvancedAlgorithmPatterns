@@ -23,9 +23,11 @@ Design a data structure that supports an array-like interface with versioning: `
 
 ## Intuition: Per-Index Change Logs with Floor Lookup
 
+Consider `SnapshotArray(3)` followed by `set(0, 5)`, `snap()`, `set(0, 6)`, and `get(0, 0)`. Rather than cloning all three cells on `snap()`, record mutations only on the index that changed: index `0` stores the timestamped history `{0: 5, 1: 6}`, while untouched indices `1` and `2` keep only their initial `{0: 0}`. Calling `get(0, 0)` asks index `0`'s log for the latest write at or before timestamp `0`, returning `5`; calling `get(0, 1)` finds timestamp `1` and returns `6`.
+
 Deep-copying an array of length $n$ on every call to `snap()` requires $\Theta(n)$ time and memory per snapshot. Across $S$ snapshots, total work and storage grow as $\Theta(n \cdot S)$. At the upper constraint bounds ($n = 5 \times 10^4$, $S = 5 \times 10^4$), full copies allocate up to $2.5 \times 10^9$ cells even when most indices never change between snapshots.
 
-Because `snapId` increases monotonically ($0, 1, 2, \dots$), the value of index $i$ at snapshot $s$ equals the value written by the most recent update to index $i$ whose recorded snapshot identifier $t$ satisfies $t \le s$. Maintaining an ordered per-index history log of `(snapId, val)` entries seeded with `(0, 0)` records only actual mutations in $O(1)$ space per write and resolves any historical read `get(index, snapId)` through a predecessor (floor) query in $O(\log C_i)$ time, where $C_i$ is the number of distinct snapshots that modified index $i$.
+Formalizing versioning by timestamp explains the lookup rule. Because `snapId` increases monotonically ($0, 1, 2, \dots$), for any index $i$ and queried snapshot identifier $s$, the value of index $i$ at snapshot $s$ equals the value written by the most recent update to index $i$ whose recorded snapshot identifier $t$ satisfies $t \le s$. Letting $C_i$ denote the number of distinct snapshots that modified index $i$, maintaining an ordered per-index history log of `(snapId, val)` entries seeded with `(0, 0)` records only actual mutations in $O(1)$ space per write. In the algorithm, this monotonic ordering means `snap()` increments a single integer counter in $O(1)$ time, `set(index, val)` inserts `(snapId, val)` into `historyRecords[index]`, and `get(index, snapId)` executes a predecessor (floor) query (`floorEntry(snapId)`) for the greatest recorded key $t \le s$ in $O(\log C_i)$ time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -120,6 +122,7 @@ public class SnapshotArray {
     @SuppressWarnings("unchecked")
     public SnapshotArray(int length) {
         history = new TreeMap[length];
+
         for (int i = 0; i < length; i++) {
             history[i] = new TreeMap<>();
             history[i].put(0, 0);

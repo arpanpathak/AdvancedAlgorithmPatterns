@@ -20,9 +20,11 @@ Input:  [5,5,5,5]   -> Output: ""
 
 ## Intuition: Exhaustive Permutation Search with Validity Filtering
 
-A greedy left-to-right strategy that selects the largest valid digit for each clock position fails because the 24-hour validity constraints couple adjacent slots. Committing to `2` in the hour tens place restricts the hour units place to $[0, 3]$ and can consume a small digit required to keep the minute tens place within $[0, 5]$. On the input `[2, 0, 6, 6]`, greedy selection forms `20:` for the hours and leaves `[6, 6]`, from which no valid minute value exists, missing the valid arrangement `06:26`.
+Consider `arr = [2, 0, 6, 6]`. A greedy left-to-right choice picks the largest valid hour digits first, forming `20:` and leaving `[6, 6]`, from which no valid minute exists (`66 > 59`), even though the valid time `06:26` exists. Because the input always holds four digits, checking all $4! = 24$ index orderings avoids fragile look-ahead rules completely and guarantees discovering `06:26` on `[2, 0, 6, 6]` and `23:41` on `[1, 2, 3, 4]`.
 
-Because the input always contains exactly four digits, the complete search space consists of at most $4! = 24 = O(1)$ ordered arrangements. Exhaustive backtracking over all index permutations evaluates the exact validity predicate $(0 \le \text{HH} \le 23) \land (0 \le \text{MM} \le 59)$ at every leaf without brittle greedy look-ahead. Moreover, for fixed-width four-character decimal strings `"HHMM"`, lexicographic order is order-isomorphic to chronological order $60 \cdot \text{HH} + \text{MM}$, and every valid four-digit string is strictly greater than the empty sentinel `""`.
+A greedy left-to-right strategy fails in general because the 24-hour validity constraints couple adjacent slots: committing to `2` in the hour tens place restricts the hour units place to $[0, 3]$ and can consume a small digit required to keep the minute tens place within $[0, 5]$.
+
+Because the complete search space consists of at most $4! = 24 = O(1)$ ordered index arrangements, exhaustive backtracking can test every leaf directly. Letting $\text{HH}$ denote the two-digit hour value formed by the first two positions and $\text{MM}$ denote the two-digit minute value formed by the last two positions, a four-digit candidate is valid if and only if $(0 \le \text{HH} \le 23) \land (0 \le \text{MM} \le 59)$. Moreover, for fixed-width four-character decimal strings `"HHMM"`, lexicographic order is order-isomorphic to chronological time $60 \cdot \text{HH} + \text{MM}$, and every valid four-digit string is strictly greater than the empty sentinel `""`. In the algorithm, this order isomorphism means that at each leaf of depth $4$, parsing `hours` and `minutes` validates the clock bounds and a single string comparison `current > best` retains the latest valid time without converting back to integers.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -207,6 +209,7 @@ def largest_time_from_digits(arr: list[int]) -> str:
             h, m = int(cur[:2]), int(cur[2:])
             if h <= 23 and m <= 59 and cur > best:
                 best = cur
+
             return
 
         for i in range(4):
@@ -235,6 +238,7 @@ impl Solution {
                 if h <= 23 && m <= 59 && cur > best {
                     *best = cur.clone();
                 }
+
                 return;
             }
 

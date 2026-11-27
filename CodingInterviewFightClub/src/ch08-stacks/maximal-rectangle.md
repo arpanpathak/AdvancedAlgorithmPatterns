@@ -22,9 +22,9 @@ Output: 6
 
 ## Intuition: Build a Row Histogram and Invoke Largest Rectangle In Histogram
 
-Enumerating every submatrix `(top, bottom, left, right)` requires $O(m^2 n^2)$ candidate rectangles, and verifying each takes up to $O(mn)$ time ($O(m^3 n^3)$ naively, or $O(m^2 n^2)$ with 2-D prefix sums), which exceeds limits at $m = n = 200$.
+Consider rows `0` through `2` of the $4 \times 5$ example matrix. Standing on row `2` (`1 1 1 1 1`) and counting consecutive `'1'` cells upward in each column yields the 1-D bar heights `[3, 1, 3, 2, 2]`. Any all-`'1'` rectangle whose bottom edge rests on row `2` must fit inside those five bars, so the largest rectangle resting on row `2` is the height-`2` rectangle across columns `2..4` of area $2 \times 3 = 6$. By contrast, enumerating every submatrix `(top, bottom, left, right)` in an $m \times n$ grid inspects $O(m^2 n^2)$ candidate rectangles, and verifying each takes up to $O(mn)$ time ($O(m^3 n^3)$ by brute force, or $O(m^2 n^2)$ with 2-D prefix sums), which exceeds limits at $m = n = 200$.
 
-Every valid all-`'1'` rectangle in the binary matrix has a unique bottom row $r$. If we collapse rows `0..r` into a 1-D array `heights[0..cols-1]`, where `heights[c]` counts the consecutive `'1'` cells extending upward from `(r, c)`, then every all-`'1'` rectangle whose base lies on row $r$ corresponds one-to-one with a rectangle contained inside that 1-D histogram. Updating `heights` incrementally from row $r - 1$ to row $r$ takes $O(n)$ time, and invoking the monotonic-stack histogram solver from [8.5](largest-rectangle-in-histogram.md) finds the optimal area anchored at row $r$ in $O(n)$ time:
+Every valid all-`'1'` rectangle in the binary matrix has a unique bottom row $r$. Collapsing rows `0..r` into a 1-D array `heights[0..cols-1]`, where `heights[c]` counts the consecutive `'1'` cells extending upward from `(r, c)`, establishes a one-to-one correspondence between all-`'1'` rectangles resting on row $r$ and rectangles inside that 1-D histogram. Updating `heights` incrementally from row $r - 1$ to row $r$ takes $O(n)$ time, and invoking the monotonic-stack histogram solver from [8.5](largest-rectangle-in-histogram.md) finds the optimal area anchored at row $r$ in $O(n)$ time:
 
 ```kotlin
 val heights = IntArray(cols)
@@ -128,6 +128,7 @@ public class MaximalRectangle {
             }
             stack.push(i);
         }
+
         return best;
     }
 
@@ -148,6 +149,7 @@ public class MaximalRectangle {
             }
             best = Math.max(best, largestRectangleArea(heights));
         }
+
         return best;
     }
 }
@@ -172,6 +174,7 @@ class MaximalRectangle {
             }
             stack.push(i);
         }
+
         return best;
     }
 
@@ -193,6 +196,7 @@ public:
             }
             best = std::max(best, largestRectangleArea(heights));
         }
+
         return best;
     }
 };
@@ -242,6 +246,7 @@ impl Solution {
 
             for i in 0..=heights.len() {
                 let curr = heights.get(i).map_or(0, |&v| v);
+
                 while stack.last().is_some_and(|&top| heights[top] > curr) {
                     let Some(top) = stack.pop() else { break };
                     let width = stack.last().map_or(i, |&prev| i - prev - 1);
@@ -249,6 +254,7 @@ impl Solution {
                 }
                 stack.push(i);
             }
+
             best
         }
 
@@ -264,6 +270,7 @@ impl Solution {
             }
             best = best.max(largest_rectangle_area(&heights));
         }
+
         best
     }
 }

@@ -22,15 +22,19 @@ Input:  root = [3,3,null,4,2]       -> Output: 3
 
 ## Intuition: Propagating the Path Maximum Top-Down
 
-**Why the baseline fails.** Recording the explicit root-to-node ancestor list and rescanning every ancestor to verify goodness takes $O(d)$ work for a node at depth $d$. On a skewed tree of height $n$, total work sums to $\sum_{d=1}^{n} d = \Theta(n^2)$ time because shared root-to-parent prefixes are re-evaluated at every descendant.
+Walk down the example tree `[3, 1, 4, 3, null, 1, 5]` while carrying a single integer recording the largest value seen so far along the current root-to-node path. Starting at root `3`, no ancestor precedes it, so `3` is good and passes `3` downward. Moving left to `1`, `1 < 3` holds, so `1` is not good and still passes `3` downward; its child `3` satisfies `3 >= 3`, making that `3` good. On the right side, `4 >= 3` makes `4` good and raises the running maximum to `4`; its left child `1` fails (`1 < 4`), while its right child `5` passes (`5 >= 4`), yielding `4` good nodes (`3`, `3`, `4`, `5`).
 
-**Mathematical invariant.** Let $P(x)$ denote the set of nodes on the path from the root to node $x$. Node $x$ is good if and only if no ancestor exceeds $x.\text{val}$:
+**Why the baseline fails.** Recording the explicit root-to-node ancestor list and rescanning every ancestor to verify goodness takes $O(d)$ work for a node at depth $d$ (counting ancestors from the root). On a skewed tree of $n$ nodes and height $n$, total work sums to $\sum_{d=1}^{n} d = \Theta(n^2)$ time because shared root-to-parent prefixes are re-evaluated at every descendant.
+
+**Mathematical invariant.** For any node $x$ in the tree, let $P(x)$ denote the set of nodes on the path from the root to $x$, and let $u$ represent an arbitrary node in $P(x)$. Node $x$ is good if and only if no ancestor along $P(x)$ exceeds $x.\text{val}$:
 
 $$
 \forall u \in P(x),\; u.\text{val} \le x.\text{val} \iff \max_{u \in P(x)} u.\text{val} \le x.\text{val}
 $$
 
-Because the maximum operator is associative and incremental ($\max(S \cup \{x\}) = \max(\max(S), x)$), a single integer `maxSoFar` summarizes the entire ancestor path without loss of information. A node is good if and only if its value is at least `maxSoFar`:
+In the algorithm, this equivalence replaces an $O(d)$ ancestor scan with a single integer comparison `node.val >= maxSoFar` at each recursive call.
+
+Because the maximum operator is associative and incremental ($\max(S \cup \{x\}) = \max(\max(S), x)$ for any prefix set $S$ and new value $x$), a single integer `maxSoFar` summarizes the entire ancestor path without loss of information. A node is good if and only if its value is at least `maxSoFar`:
 
 ```kotlin
 fun dfs(node: TreeNode?, maxSoFar: Int): Int {
@@ -260,17 +264,21 @@ The running maximum captures the exact path condition in $O(1)$ space per call: 
 
 ## Complexity
 
-**Time.** Each node is visited once:
+**Time.** Let $n$ denote the number of nodes in the tree. Each node is visited once:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The recursion stack depth equals the tree height $h$:
+Each recursive call performs one maximum update and one threshold comparison in $O(1)$ time before descending into its two children.
+
+**Space.** Let $h$ denote the height of the tree (ranging from $\log n$ for a balanced tree to $n$ for a skewed chain). The recursion stack depth equals $h$:
 
 $$
 S(n) = O(h)
 $$
+
+Each active frame on the recursion stack stores only the node reference and the running integer `maxSoFar`.
 
 ## Variants and Follow-Ups
 

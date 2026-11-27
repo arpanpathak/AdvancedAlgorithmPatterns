@@ -22,14 +22,16 @@ Output: [1,1,2,3]
 
 ## Intuition: Dynamic Connectivity via Union-Find
 
-Re-running a full grid breadth-first or depth-first search after each of the $k$ land placements requires $O(m \cdot n)$ work per placement, totaling $O(k \cdot m \cdot n)$ time. Under the constraints $k \le 10^4$ and $m, n \le 10^3$, repeated traversal reaches $10^{10}$ operations and exceeds time limits. Static connected-component labeling also breaks down under online updates because a single newly placed land cell can simultaneously merge up to four previously disjoint islands.
+Consider the $3 \times 3$ water grid from the example with placements `[[0,0], [0,1], [1,2], [2,1]]`. Placing land at `(0, 0)` creates the first island (`count = 1`). Placing land at `(0, 1)` lands right next to `(0, 0)`, so the new cell merges with the existing island and the total stays `1`. Next, `(1, 2)` has no orthogonal land neighbors and becomes a second island (`count = 2`). Finally, `(2, 1)` sits diagonally from `(1, 2)` rather than four-directionally adjacent, so it forms a third island (`count = 3`), producing `[1, 1, 2, 3]`.
 
-Instead, a Disjoint Set Union (Union-Find) structure over flattened cell indices `id = r * n + c` maintains connected components incrementally. Each newly placed land cell initially forms a singleton island (incrementing `count` by $1$), and merging it with each four-directionally adjacent land cell belonging to a different component reduces `count` by $1$.
+Let $m$ and $n$ denote the grid row and column counts, and let $k = |\text{positions}|$ denote the number of land placements. Re-running a full grid breadth-first or depth-first search after each of the $k$ placements requires $O(m \cdot n)$ work per placement, totaling $O(k \cdot m \cdot n)$ time. Under the constraints $k \le 10^4$ and $m, n \le 10^3$, repeated traversal reaches $10^{10}$ operations and exceeds time limits. Static connected-component labeling also breaks down under online updates because a single newly placed land cell can simultaneously merge up to four previously disjoint islands.
+
+Instead, a Disjoint Set Union (Union-Find) structure maps each grid coordinate $(r, c)$ to a unique flattened index `id = r * n + c` in $[0, m \cdot n - 1]$ and maintains connected components incrementally. Each newly placed land cell starts as a singleton island (incrementing `count` by $1$), and merging it with each four-directionally adjacent land cell belonging to a different component decrements `count` by $1$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Incremental component-count invariant:** Encode water cells with the sentinel `parent[id] = -1` and land cells with `parent[id] >= 0`. When a water cell becomes land, `count` increases by $1$ for the new singleton tree. Each subsequent union between two distinct component roots (`rootA != rootB`) merges two islands into one and decrements `count` by $1$. Because land is never removed, `count` equals the exact number of islands after every placement in amortized $O(\alpha(m \cdot n))$ time per step.
+**Incremental component-count invariant:** Encode water cells with the sentinel `parent[id] = -1` and land cells with `parent[id] >= 0`. When a water cell becomes land, `count` increases by $1$ for the new singleton tree. Each subsequent union between two distinct component roots (`rootA != rootB`) merges two islands into one and decrements `count` by $1$. Because land is never removed, `count` equals the exact number of islands after every placement in amortized $O(\alpha(m \cdot n))$ time per step, where $\alpha(m \cdot n)$ is the inverse Ackermann function over the $m \cdot n$ cells (at most $4$ for all practical grid sizes).
 
 </div>
 
@@ -171,6 +173,7 @@ public class NumberOfIslandsII {
             }
             result.add(count);
         }
+
         return result;
     }
 }
@@ -215,6 +218,7 @@ public:
             }
             result.push_back(count);
         }
+
         return result;
     }
 };
@@ -236,6 +240,7 @@ def num_islands2(m: int, n: int, positions: list[list[int]]) -> list[int]:
     def find(i):
         if parent[i] != i:
             parent[i] = find(parent[i])
+
         return parent[i]
 
     for r, c in positions:
@@ -278,6 +283,7 @@ impl Solution {
                 parent[i] = parent[parent[i] as usize];
                 i = parent[i] as usize;
             }
+
             i
         }
 
@@ -301,6 +307,7 @@ impl Solution {
             }
             result.push(count);
         }
+
         result
     }
 }
@@ -323,17 +330,21 @@ Each placement updates the component count locally: `+1` for the newly created l
 
 ## Complexity
 
-**Time.** Each of the $k$ placements performs at most $4$ union operations:
+**Time.** Let $k = |\text{positions}|$ be the number of land placements and $\alpha = \alpha(m \cdot n)$ be the inverse Ackermann function over the $m \cdot n$ grid cells. Each placement performs at most $4$ union operations:
 
 $$
 T(k) = O(k \cdot \alpha)
 $$
+
+In the algorithm, each placement checks four orthogonal neighbors and runs at most four path-compressed `find` and `union` updates on `parent`, after a one-time $O(m \cdot n)$ initialization of the `parent` array to `-1`.
 
 **Space.** Storing the `parent` array over the $m \times n$ grid requires:
 
 $$
 S = O(m \cdot n)
 $$
+
+A single flat `parent` array of length $m \cdot n$ tracks both land occupancy (via the `-1` water sentinel) and disjoint-set parent pointers without allocating a separate boolean grid.
 
 ## Variants & Follow-Ups
 

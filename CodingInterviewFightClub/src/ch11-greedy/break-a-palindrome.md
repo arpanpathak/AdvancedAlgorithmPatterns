@@ -22,9 +22,11 @@ Input:  palindrome = "a"        -> Output: ""
 
 ## Intuition: flip the first non-'a' in the first half to 'a'; otherwise change the last character to 'b'
 
-An exhaustive search generates all $25n$ single-character substitutions, checks whether each candidate remains a palindrome, and retains the lexicographically smallest valid string. That baseline performs $O(n^2)$ work because it evaluates and compares $O(n)$ full strings, even though lexicographic order between two equal-length strings is decided solely at the leftmost differing index.
+Consider `palindrome = "abccba"`. Changing index `1` from `'b'` to `'a'` yields `"aaccba"`, which breaks the palindrome immediately and is lexicographically smaller than changing any later position (such as index `2` to `"abacba"`). Now consider `"aabaa"`: both characters in the first half are already `'a'`, and lowering the middle `'b'` at index `2` produces `"aaaaa"`, which remains a palindrome. Because no non-center character can be lowered, the smallest valid change raises the last character from `'a'` to `'b'`, producing `"aabab"`.
 
-Because `palindrome` satisfies `s[i] == s[n - 1 - i]` for every index `i`, modifying any single non-center index immediately breaks symmetry. In lexicographic order, decreasing a character at the earliest possible index strictly dominates every later decrease and every increase. Scanning the first half ($0 \le i < \lfloor n / 2 \rfloor$) for the leftmost character strictly greater than `'a'` and replacing it with `'a'` therefore yields the globally smallest non-palindrome. If every character in the first half is already `'a'`, symmetry guarantees that every character in the second half is also `'a'`. No valid decrease exists, so the smallest possible lexicographic increase replaces the final character `s[n - 1]` with `'b'`.
+Let $n$ denote the length of the input string $s = \text{palindrome}$. An exhaustive search generates all $25n$ single-character substitutions, checks whether each candidate remains a palindrome, and retains the lexicographically smallest valid string. That baseline performs $O(n^2)$ work because it evaluates and compares $O(n)$ full strings, even though lexicographic order between two equal-length strings is decided solely at the leftmost differing index.
+
+Because $s$ is a palindrome, it satisfies $s[i] = s[n - 1 - i]$ for every index $i$ ($0 \le i < n$), so modifying any single non-center index immediately breaks symmetry. In lexicographic order, decreasing a character at the earliest possible index strictly dominates every later decrease and every increase. Scanning the first half ($0 \le i < \lfloor n / 2 \rfloor$) for the leftmost character strictly greater than `'a'` and replacing it with `'a'` therefore yields the globally smallest non-palindrome. If every character in the first half is already `'a'`, symmetry guarantees that every character in the second half is also `'a'`. No valid decrease exists, so the smallest possible lexicographic increase replaces the final character $s[n - 1]$ with `'b'`. In the algorithm, a single loop scans indices `0` through `n / 2 - 1` to flip the first non-`'a'` to `'a'` and return early; if the loop completes without finding one, it overwrites `arr[arr.lastIndex]` with `'b'`.
 
 Tracing `palindrome = "aabaa"` (length $n = 5$, half length $\lfloor 5 / 2 \rfloor = 2$) illustrates both the first-half scan and the fallback rule:
 
@@ -150,6 +152,7 @@ def break_palindrome(palindrome: str) -> str:
         return ""
 
     arr = list(palindrome)
+
     for i in range(len(arr) // 2):
         if arr[i] != "a":
             arr[i] = "a"
@@ -192,13 +195,13 @@ Input: "aaa": all 'a' in the first half -> fallback: last -> "aab" (smallest: "a
 
 ## Complexity
 
-**Time.** Single scan of at most half the string, plus output construction:
+**Time.** Single scan of at most half the $n$-character string, plus output construction:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Character buffer for the output string:
+**Space.** Character buffer of length $n$ for the output string:
 
 $$
 S(n) = O(n)

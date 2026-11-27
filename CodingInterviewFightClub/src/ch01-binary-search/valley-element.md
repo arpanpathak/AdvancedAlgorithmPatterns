@@ -26,6 +26,8 @@ Input:  nums = [1, 2, 3, 4, 5]      -> Output: 1   (monotone increasing; first e
 
 ## Intuition: Mirror of Peak Finding
 
+Consider the decreasing array `nums = [5, 4, 3, 2, 1]` and probe the midpoint `mid = 2`, where `nums[2] = 3` and its right neighbor is `nums[3] = 2`. Because `3 > 2`, the values are sloping downhill to the right. Following that descent must reach a valley: either the values eventually turn upward, or they keep falling to the last element `1`, which sits strictly below the $+\infty$ right boundary sentinel. That single comparison eliminates indices `0..2` (`left = 3`), and the next probe at `mid = 4` certifies `1` directly.
+
 A linear scan examines every index $i \in [0, n - 1]$ against its two neighbors in $O(n)$ time, ignoring the discrete topology enforced by the $+\infty$ boundary sentinels.
 
 Whereas [1.6](find-peak-element.md) ascends toward a local maximum, valley finding descends toward a local minimum by inverting the slope comparison. At any candidate index `mid`, comparing `nums[mid]` with its right neighbor `nums[mid + 1]` resolves the direction of descent:
@@ -119,6 +121,7 @@ public class ValleyElement {
     public int findValleyElementBinary(int[] nums) {
         if (nums.length == 0) return -1;
         int left = 0, right = nums.length;
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             int leftNeighbor  = mid > 0 ? nums[mid - 1] : Integer.MAX_VALUE;
@@ -127,6 +130,7 @@ public class ValleyElement {
             if (nums[mid] > rightNeighbor) left = mid + 1;
             else right = mid;
         }
+
         return -1;
     }
 }
@@ -145,6 +149,7 @@ public:
     int findValleyElementBinary(const std::vector<int>& nums) {
         if (nums.empty()) return -1;
         int left = 0, right = (int)nums.size();
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             int leftNeighbor  = mid > 0 ? nums[mid - 1] : INT_MAX;
@@ -153,6 +158,7 @@ public:
             if (nums[mid] > rightNeighbor) left = mid + 1;
             else right = mid;
         }
+
         return -1;
     }
 };
@@ -167,6 +173,7 @@ def find_valley(nums: list[int]) -> int:
     if not nums:
         return -1
     left, right = 0, len(nums)
+
     while left < right:
         mid = left + (right - left) // 2
         left_neighbor  = nums[mid - 1] if mid > 0 else float("inf")
@@ -177,6 +184,7 @@ def find_valley(nums: list[int]) -> int:
             left = mid + 1
         else:
             right = mid
+
     return -1
 ```
 
@@ -189,6 +197,7 @@ impl Solution {
             return -1;
         }
         let (mut left, mut right) = (0usize, nums.len());
+
         while left < right {
             let mid = left + (right - left) / 2;
             let left_neighbor = nums.get(mid.wrapping_sub(1)).map_or(i32::MAX, |&v| v);

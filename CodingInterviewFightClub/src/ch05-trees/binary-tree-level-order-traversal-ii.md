@@ -21,9 +21,11 @@ Input:  root = [3,9,20,null,null,15,7]   -> Output: [[15,7],[9,20],[3]]
 
 ## Intuition: Level-Fenced BFS with Head Insertion or Reversal
 
-Because a rooted binary tree provides no parent pointers and leaves may appear at different depths, traversal cannot start at the deepest level directly. A naive baseline computes the tree height $H$ first and executes $H$ separate depth-limited DFS passes (from depth $H - 1$ down to $0$), revisiting upper ancestors on each pass and degrading to $O(n \cdot H) = O(n^2)$ time on skewed trees. Another suboptimal baseline prepends each finished level to a contiguous array-backed list (`ArrayList.add(0, level)`), shifting all prior level references at every depth and incurring $O(H^2)$ extra work when $H = n$.
+On the example tree `root = [3,9,20,null,null,15,7]`, scanning level by level from the root produces `[3]`, then `[9, 20]`, then `[15, 7]`. Each level already preserves left-to-right order within that depth, so inserting each finished level at the front of the output list (or reversing the outer list of three levels once at the end) yields `[[15,7],[9,20],[3]]` in a single top-down pass.
 
-The level-fenced breadth-first search (BFS) from [5.2](binary-tree-level-order-traversal.md) maintains the depth-purity invariant: at the start of iteration $d$, the FIFO queue contains every node at depth $d$ in left-to-right order and no node from any other depth. Capturing `size = queue.size` isolates level $L_d$ while enqueuing level $L_{d+1}$ behind the fence, emitting levels in top-down sequence $L_0, L_1, \dots, L_{H-1}$. Because bottom-up level order preserves left-to-right order within each $L_d$ and inverts the outer sequence to $L_{H-1}, \dots, L_1, L_0$, prepending each completed level to a doubly linked list in $O(1)$ time (or appending to a dynamic array and reversing once in $O(H)$ time) yields the bottom-up ordering in $O(n)$ total time.
+Let $n$ denote the number of nodes in the tree and $H$ denote its height (number of levels). Because a rooted binary tree provides no parent pointers and leaves may appear at different depths, traversal cannot start at the deepest level directly. A brute-force baseline computes the tree height $H$ first and executes $H$ separate depth-limited DFS passes (from depth $H - 1$ down to $0$), revisiting upper ancestors on each pass and degrading to $O(n \cdot H) = O(n^2)$ time on skewed trees. Another suboptimal baseline prepends each finished level to a contiguous array-backed list (`ArrayList.add(0, level)`), shifting all prior level references at every depth and incurring $O(H^2)$ extra work when $H = n$.
+
+For each depth $d \in \{0, 1, \dots, H - 1\}$, let $L_d$ denote the ordered list of node values at depth $d$. The level-fenced breadth-first search (BFS) from [5.2](binary-tree-level-order-traversal.md) maintains the depth-purity invariant: at the start of iteration $d$, the FIFO queue contains every node in level $L_d$ in left-to-right order and no node from any other depth. Capturing `size = queue.size` isolates level $L_d$ while enqueuing the next level $L_{d+1}$ behind the fence, emitting levels in top-down sequence $L_0, L_1, \dots, L_{H-1}$. Because bottom-up level order preserves left-to-right order within each $L_d$ and inverts the outer sequence to $L_{H-1}, \dots, L_1, L_0$, prepending each completed level to a doubly linked list in $O(1)$ time (or appending to a dynamic array and reversing once in $O(H)$ time) yields the bottom-up ordering in $O(n)$ total time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -128,6 +130,7 @@ public class BinaryTreeLevelOrderTraversalII {
             }
             result.addFirst(level);
         }
+
         return result;
     }
 }
@@ -184,8 +187,10 @@ def level_order_bottom(root: Optional["TreeNode"]) -> list[list[int]]:
         return result
 
     queue = deque([root])
+
     while queue:
         level = []
+
         for _ in range(len(queue)):
             node = queue.popleft()
             level.append(node.val)
@@ -299,17 +304,23 @@ top-down: [[3],[9,20],[15,7]] -> addFirst / reverse -> [[15,7],[9,20],[3]]
 
 ## Complexity
 
+Let $n$ denote the number of nodes in the tree.
+
 **Time.** Each node is enqueued and dequeued once, and reversing at most $n$ levels adds $O(n)$ work:
 
 $$
 T(n) = O(n)
 $$
 
+In the algorithm, each node enters and exits the BFS queue once, and either `addFirst` on a linked list runs in $O(1)$ time per level or a single final reversal swaps outer level references in linear time.
+
 **Space.** Driven by the BFS queue and the output collection:
 
 $$
 S(n) = O(n)
 $$
+
+The output stores all $n$ node values grouped by level, and the BFS queue holds at most the widest level of the tree (up to $\lceil n/2 \rceil$ nodes in a complete binary tree).
 
 ## Variants and Follow-Ups
 

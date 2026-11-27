@@ -22,7 +22,9 @@ Output: [[2,2,2],[2,2,0],[2,0,1]]
 
 ## Intuition: Canonical Grid Traversal
 
-**Why repeated grid scans fail.** Expanding a painted region by repeatedly scanning the entire $m \times n$ matrix for cells of `startColor` adjacent to newly painted cells performs $O(m \cdot n)$ work per wave. On a serpentine path of length $m \cdot n$, propagating the color cell by cell requires $O(m \cdot n)$ full scans, degrading total runtime to $O((m \cdot n)^2)$. Conversely, initiating a graph traversal without marking visited cells causes adjacent cells of identical color to revisit one another indefinitely.
+Consider the example $3 \times 3$ pixel grid `image = [[1,1,1],[1,1,0],[1,0,1]]` with starting cell `(sr, sc) = (1, 1)`, original color `startColor = 1`, and target `color = 2`. Painting `(1, 1)` from `1` to `2` spreads orthogonally to `(0, 1)`, `(0, 2)`, `(0, 0)`, `(1, 0)`, and `(2, 0)`, stopping wherever a neighbor holds `0` and never reaching the diagonally isolated `1` at `(2, 2)`. Once a cell is overwritten with `2`, any adjacent cell that later inspects it sees `2 != 1` and returns immediately, so painting the grid in place doubles as marking each cell visited.
+
+**Why repeated grid scans fail.** On a grid with $m$ rows and $n$ columns, expanding a painted region by repeatedly scanning the entire $m \times n$ matrix for cells of `startColor` adjacent to newly painted cells performs $O(m \cdot n)$ work per wave. On a serpentine path of length $m \cdot n$, propagating the color cell by cell requires $O(m \cdot n)$ full scans, degrading total runtime to $O((m \cdot n)^2)$ because every single cell triggers another full-matrix sweep. Conversely, initiating a graph traversal without marking visited cells causes adjacent cells of identical color to revisit one another indefinitely.
 
 **Structural invariant.** The matrix defines an implicit undirected graph whose vertices are cells `(r, c)` with `image[r][c] == startColor` and whose edges connect 4-directionally adjacent pairs. Whenever `color != startColor`, overwriting `image[r][c] = color` upon entering `(r, c)` strictly decreases the count of cells satisfying `image[r][c] == startColor`. Consequently, in-place recoloring enforces a permanent visited invariant: every cell in the connected component of `(sr, sc)` is painted and expanded once.
 
@@ -238,17 +240,21 @@ Recolored cells (value `2`) serve as the visited markers: once a cell is updated
 
 ## Complexity
 
-**Time.** Each cell is visited at most once and inspected a constant number of times:
+**Time.** For a grid with $m$ rows and $n$ columns, each cell is visited at most once and inspected a constant number of times:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
-**Space.** The recursion call stack reaches at most the total number of cells in the grid in the worst case:
+In the algorithm, each cell matching `startColor` is overwritten to `color` once and spawns four constant-time directional checks (`down`, `up`, `right`, `left`), while already-painted or different-color cells return immediately.
+
+**Space.** The recursion call stack reaches at most the total number of cells in the $m \times n$ grid in the worst case:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
+
+This worst-case stack depth occurs when a single connected region snakes through every cell of the matrix, keeping up to $m \cdot n$ active `dfs` frames simultaneously on the call stack (while auxiliary visited storage remains $O(1)$ because recoloring happens in place).
 
 ## Variants and Follow-Ups
 

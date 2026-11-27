@@ -23,7 +23,9 @@ Output: the same 4-cycle, constructed from distinct node instances
 
 ## Intuition: Clone with a Memo Before Recursing
 
-A recursive tree-copying procedure fails immediately on an undirected graph because every undirected edge `u <-> v` forms a 2-cycle. Without cycle tracking, traversing `u -> v -> u -> ...` causes unbounded recursion and stack overflow, or allocates infinitely many duplicate instances of the same vertex. Replacing the map with a plain boolean `visited` set also falls short: when DFS encounters a back-edge to an already-visited vertex, the algorithm still needs a reference to that vertex's previously allocated mirror node in order to wire the cloned adjacency list.
+Consider the 4-cycle `1-2-3-4-1` from the example, where node `1` connects to `2` and `4`, and node `2` connects back to `1` and `3`. Starting a deep copy at node `1` creates `clone1` and follows the edge to `2`; when cloning `2`, its neighbor list points straight back to `1`. Without a record that `1` already has a mirror node `clone1`, the traversal bounces `1 -> 2 -> 1 -> 2` indefinitely or allocates endless duplicate copies of node `1`.
+
+More generally, a recursive tree-copying procedure fails immediately on an undirected graph because every undirected edge between two adjacent vertices `u` and `v` (`u <-> v`) forms a 2-cycle. Without cycle tracking, traversing `u -> v -> u -> ...` causes unbounded recursion and stack overflow, or allocates infinitely many duplicate instances of the same vertex. Replacing the map with a plain boolean `visited` set also falls short: when DFS encounters a back-edge to an already-visited vertex, the algorithm still needs a reference to that vertex's previously allocated mirror node in order to wire the cloned adjacency list.
 
 A hash map `original -> clone` establishes a structural bijection between the original graph and its deep copy while serving two roles simultaneously:
 
@@ -35,7 +37,7 @@ The central invariant is registration order: **insert `(original, clone)` into t
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-The `original -> clone` hash map acts simultaneously as a visited set and an allocation cache. Registering each mirror node before descending into its neighbors ensures that every back-edge and cross-edge resolves to the unique clone in $O(1)$ time, preserving graph isomorphism in a single $O(V + E)$ traversal.
+The `original -> clone` hash map acts simultaneously as a visited set and an allocation cache. For a graph with $V$ vertices and $E$ undirected edges, registering each mirror node before descending into its neighbors ensures that every back-edge and cross-edge resolves to the unique clone in $O(1)$ time, preserving graph isomorphism in a single $O(V + E)$ traversal.
 
 </div>
 
@@ -105,6 +107,7 @@ public class CloneGraph {
         for (Node neighbor : node.neighbors) {
             clone.neighbors.add(cloneGraph(neighbor));
         }
+
         return clone;
     }
 
@@ -137,6 +140,7 @@ class CloneGraph {
         for (Node* neighbor : node->neighbors) {
             clone->neighbors.push_back(cloneGraph(neighbor));
         }
+
         return clone;
     }
 };
@@ -255,6 +259,7 @@ impl Solution {
             clones.insert(raw, clone.clone());    // register before recursing (breaks cycles)
 
             let neighbors = original.borrow().neighbors.clone();
+
             for neighbor in neighbors {
                 if let Some(cloned_neighbor) = dfs(neighbor, clones) {
                     clone.borrow_mut().neighbors.push(cloned_neighbor);
@@ -298,17 +303,21 @@ Every back-edge resolves through the map in $O(1)$ time, and the maximum recursi
 
 ## Complexity
 
-**Time.** Each vertex is cloned once, and each undirected edge is traversed twice (once from each endpoint):
+**Time.** Let $V$ be the number of vertices and $E$ be the number of undirected edges in the connected graph. Each vertex is cloned once, and each undirected edge is traversed twice (once from each endpoint):
 
 $$
 T(V, E) = O(V + E)
 $$
+
+In the algorithm, each vertex triggers one `Node` allocation and one `map` insertion, while each undirected edge triggers two $O(1)$ `map` lookups to wire neighbor references from both endpoints.
 
 **Space.** The hash map stores $V$ entries, and the recursion stack holds at most $V$ active frames:
 
 $$
 S(V, E) = O(V)
 $$
+
+In memory, `map` holds one `(original, clone)` pair per vertex, and the call stack reaches depth at most $V$ when the graph forms a single chain.
 
 ## Variants and Follow-Ups
 

@@ -22,19 +22,25 @@ Input:  root = [3,4,5,1,3,null,1]      -> Output: 9   (4 + 5)
 
 ## Intuition: Post-Order Two-State Dynamic Programming
 
-A direct top-down recursion `rob(u)` compares taking `u` plus its four grandchildren against skipping `u` and taking its two children. Because `rob(u)` invokes both `rob(u.left)` and `rob(u.left.left)` (as well as `rob(u.left.right)`), the same grandchild subtrees are evaluated repeatedly across overlapping call paths, resulting in exponential time complexity $\Omega(2^h)$ on a tree of height $h$. Adding a memoization hash map over node pointers restores linear time at the cost of per-node hashing overhead and $O(n)$ extra heap memory.
+Trace the decision bottom-up on `root = [3,2,3,null,3,null,1]`, where root `3` has left child `2` (with right leaf `3`) and right child `3` (with right leaf `1`). At left child `2`, robbing `2` yields `2` (forcing leaf `3` to be skipped), whereas skipping `2` allows robbing leaf `3` for a total of `3`; node `2` therefore reports the pair `(rob = 2, skip = 3)` to its parent. Symmetrically, right child `3` reports `(rob = 3, skip = 1)`. At root `3`, robbing the root adds both children's `skip` values (`3 + 3 + 1 = 7`), whereas skipping the root takes the better option from each child (`max(2, 3) + max(3, 1) = 6`), giving `7`.
 
-The problem computes the maximum-weight independent set of a rooted binary tree. For any subtree rooted at $u$, every constraint imposed on $u$'s parent depends solely on whether $u$ is included or excluded. Defining the two-component post-order state $\text{dp}(u) = (\text{rob}(u),\, \text{skip}(u))$ yields the exact recurrence:
+A direct top-down recursion `rob(u)` on a node $u$ compares taking $u$ plus its four grandchildren against skipping $u$ and taking its two children. Because `rob(u)` invokes both `rob(u.left)` and `rob(u.left.left)` (as well as `rob(u.left.right)`), the same grandchild subtrees are evaluated repeatedly across overlapping call paths, resulting in exponential time complexity $\Omega(2^h)$ on a tree of height $h$. Adding a memoization hash map over node pointers restores linear time at the cost of per-node hashing overhead and $O(n)$ extra heap memory for an $n$-node tree.
+
+The problem computes the maximum-weight independent set of a rooted binary tree. For any subtree rooted at node $u$, every constraint imposed on $u$'s parent depends solely on whether $u$ is included or excluded. Define the two-component post-order state $\text{dp}(u) = (\text{rob}(u),\, \text{skip}(u))$, where $\text{rob}(u)$ is the maximum loot in $u$'s subtree when $u$ is robbed, $\text{skip}(u)$ is the maximum loot when $u$ is skipped, and $\text{left}(u)$ and $\text{right}(u)$ denote the left and right children of $u$:
 
 $$
 \text{rob}(u) = u.\text{val} + \text{skip}(\text{left}(u)) + \text{skip}(\text{right}(u))
 $$
 
+In the algorithm, robbing `node` adds `node.val` to the `skip` components (`left[1]` and `right[1]`) returned by both children so no parent-child edge has both endpoints selected.
+
 $$
 \text{skip}(u) = \max\bigl(\text{rob}(\text{left}(u)),\, \text{skip}(\text{left}(u))\bigr) + \max\bigl(\text{rob}(\text{right}(u)),\, \text{skip}(\text{right}(u))\bigr)
 $$
 
-with base case $\text{dp}(\text{null}) = (0, 0)$. Because each parent consumes both components from each child once during a post-order traversal, no subproblem is recomputed and no memoization map is required.
+In the algorithm, skipping `node` decouples both child subtrees so each child independently contributes the larger of its `rob` and `skip` totals.
+
+With base case $\text{dp}(\text{null}) = (0, 0)$, each parent consumes both components from each child once during a post-order traversal, so no subproblem is recomputed and no memoization map is required.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -255,17 +261,21 @@ Output: max(7, 6) = 7 ✓
 
 ## Complexity
 
-**Time.** Each node is visited once in post-order:
+**Time.** Let $n$ be the number of nodes in the tree. Each node is visited once in post-order:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The recursion stack depth equals the tree height $h$:
+Each node combines the two-element pairs returned by its children in constant time, eliminating all overlapping grandchild subproblems.
+
+**Space.** Let $h$ be the height of the tree. The recursion stack depth equals $h$:
 
 $$
 S(n) = O(h)
 $$
+
+Each active call frame holds a fixed pair of integers, so memory scales with tree height ($O(\log n)$ for balanced trees and $O(n)$ for skewed trees).
 
 ## Variants and Follow-Ups
 

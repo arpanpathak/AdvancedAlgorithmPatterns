@@ -25,13 +25,17 @@ Output: 1
 
 ## Intuition: arrival times determine which cars merge
 
-Simulating physical catch-up events iteratively requires computing pairwise intersection times and repeatedly updating speeds whenever two cars merge, which degrades to $O(n^2)$ time and fails to scale to $n = 10^5$.
+Consider the example `target = 12`, `position = [10, 8, 0, 5, 3]`, and `speed = [2, 4, 1, 1, 3]`. The car closest to the destination starts at position `10` with speed `2` and needs `(12 - 10) / 2 = 1` hour to arrive. Behind it at position `8`, a faster car with speed `4` needs `(12 - 8) / 4 = 1` hour, so it catches the front car right at `target = 12` and joins the same fleet. Further back, the car at position `5` with speed `1` needs `7` hours, so it never catches the `1`-hour fleet ahead and leads a new fleet; the car behind it at position `3` with speed `3` would finish in `3` hours on an open road, so it catches the `5`-mile car before `target` and slows down to arrive at hour `7`.
 
-A kinematic invariant eliminates all simulation. Traveling unimpeded, car `i` would reach `target` at estimated time of arrival:
+Simulating physical catch-up events iteratively requires computing pairwise intersection times and repeatedly updating speeds whenever two cars merge, which degrades to $O(n^2)$ time for $n$ cars and fails to scale to $n = 10^5$.
+
+A kinematic invariant eliminates all simulation. For any car `i` starting at `position[i]` with velocity `speed[i]` heading toward `target`, its unimpeded estimated time of arrival is:
 
 $$
 \text{ETA}(i) = \frac{\text{target} - \text{position}[i]}{\text{speed}[i]}
 $$
+
+In the algorithm, this ratio replaces physical collision simulation with a single floating-point comparison: after sorting cars from closest to `target` to farthest, comparing each car's $\text{ETA}(i)$ against the running maximum `currentSlowestEta` determines whether `fleets` increments and `currentSlowestEta` updates to $\text{ETA}(i)$ (a new fleet leader) or remains unchanged (the car merges into the fleet ahead).
 
 Because cars travel on a single lane and cannot overtake, a car can interact only with fleets starting physically *ahead* of it. A trailing car catches the fleet immediately ahead at or before `target` **if and only if its unimpeded ETA is less than or equal to the ahead fleet leader's ETA**. Once merged, the trailing car adopts the leader's slower speed and never affects any car behind it differently than the leader already does.
 
@@ -115,6 +119,7 @@ public class CarFleet {
     public int carFleet(int target, int[] position, int[] speed) {
         int n = position.length;
         double[][] cars = new double[n][2];       // {position, time to reach target}
+
         for (int i = 0; i < n; i++) {
             cars[i][0] = position[i];
             cars[i][1] = (double) (target - position[i]) / speed[i];
@@ -123,12 +128,14 @@ public class CarFleet {
 
         int fleets = 0;
         double slowest = 0;
+
         for (double[] car : cars) {
             if (car[1] > slowest) {               // later than the fleet ahead: new fleet
                 fleets++;
                 slowest = car[1];
             }
         }
+
         return fleets;
     }
 }
@@ -149,6 +156,7 @@ public:
     int carFleet(int target, std::vector<int>& position, std::vector<int>& speed) {
         int n = position.size();
         std::vector<std::pair<int, double>> cars;        // {position, time}
+
         for (int i = 0; i < n; i++) {
             cars.push_back({position[i], (double)(target - position[i]) / speed[i]});
         }
@@ -157,12 +165,14 @@ public:
 
         int fleets = 0;
         double slowest = 0;
+
         for (auto& [_, eta] : cars) {
             if (eta > slowest) {                         // later than the fleet ahead: new fleet
                 fleets++;
                 slowest = eta;
             }
         }
+
         return fleets;
     }
 };
@@ -185,6 +195,7 @@ def car_fleet(target: int, position: list[int], speed: list[int]) -> int:
         if eta > slowest:                                # later than the fleet ahead: new fleet
             fleets += 1
             slowest = eta
+
     return fleets
 ```
 
@@ -211,6 +222,7 @@ impl Solution {
                 slowest = eta;
             }
         }
+
         fleets
     }
 }

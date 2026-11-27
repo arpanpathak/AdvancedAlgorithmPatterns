@@ -23,9 +23,11 @@ Input:  instructions = "GL"       -> Output: true   (square after 4 cycles)
 
 ## Intuition: Single-Cycle Displacement and Heading Analysis
 
+Trace a single pass of the three examples starting from $(0, 0)$ facing north. On `"GGLLGG"`, the robot advances two units north to $(0, 2)$, turns $180^\circ$ to face south, and walks two units back to $(0, 0)$; because it finishes at the origin, repeating the string forever keeps it inside the same closed loop. On `"GL"`, one pass moves the robot to $(0, 1)$ facing west ($90^\circ$ counterclockwise from north); the second pass rotates that same one-unit step westward to $(-1, 1)$ facing south, the third walks south to $(-1, 0)$ facing east, and the fourth walks east back to $(0, 0)$ facing north, closing a $1 \times 1$ square. On `"GG"`, one pass finishes at $(0, 2)$ still facing north, so every subsequent pass adds another $(0, 2)$ in the same direction and the robot drifts to infinity.
+
 Simulating the robot over an arbitrary number of repetitions cannot prove unboundedness because no fixed iteration cutoff distinguishes a wide closed orbit from an infinite drift unless a mathematical bound on the cycle period is established. A brute-force simulation that halts after an arbitrary number of steps risks misclassifying paths, while even a four-cycle simulation performs four times as much work as necessary.
 
-The key geometric observation is that executing one full pass of `instructions` applies a deterministic rigid motion to the plane: a net displacement vector $\vec{v} = (\Delta x, \Delta y)$ followed by a net heading rotation $\theta \in \{0^\circ, 90^\circ, 180^\circ, 270^\circ\}$. Because the instruction sequence repeats identically, every subsequent cycle applies the same displacement rotated by the accumulated heading. Rather than simulating multiple repetitions, the algorithm executes a single cycle and tests whether the final state satisfies `(x == 0 && y == 0) || (dir != 0)`:
+The underlying geometric structure is that executing one full pass of `instructions` applies a deterministic rigid motion to the plane: a net displacement vector $\vec{v} = (\Delta x, \Delta y)$ (where $\Delta x$ and $\Delta y$ are the final horizontal and vertical offsets from the origin) followed by a net heading rotation $\theta \in \{0^\circ, 90^\circ, 180^\circ, 270^\circ\}$ relative to north. Because the instruction sequence repeats identically, every subsequent cycle applies the same displacement $\vec{v}$ rotated by the accumulated heading. Rather than simulating multiple repetitions, the algorithm executes a single cycle and tests whether the final state satisfies `(x == 0 && y == 0) || (dir != 0)`:
 
 ```kotlin
 var (x, y) = 0 to 0
@@ -48,7 +50,7 @@ An infinitely repeated trajectory is bounded if and only if, after one cycle, ei
 
 </div>
 
-**Necessity and sufficiency of the single-cycle condition.** Three exhaustive cases govern repeated execution. First, if the robot returns to $(0, 0)$ after one cycle, every subsequent cycle begins at the origin (possibly rotated), so the trajectory stays bounded within the maximum distance reached during one cycle. Second, if the robot ends facing any direction other than north (`dir != 0`), its net rotation per cycle is $90^\circ$, $180^\circ$, or $270^\circ$. Let $R$ denote the corresponding $2 \times 2$ rotation matrix. Under a $180^\circ$ rotation, $R\vec{v} = -\vec{v}$, so the cumulative displacement after two cycles is $\vec{v} + (-\vec{v}) = \vec{0}$. Under a $90^\circ$ or $270^\circ$ rotation, the four consecutive cycle displacements $\vec{v}, R\vec{v}, R^2\vec{v}, R^3\vec{v}$ form two opposing pairs ($\vec{v} + R^2\vec{v} = \vec{0}$ and $R\vec{v} + R^3\vec{v} = \vec{0}$), returning the robot to $(0, 0)$ facing north after exactly four cycles. Third, if the robot ends facing north (`dir == 0`) at a nonzero position $(\Delta x, \Delta y) \neq (0, 0)$, then after $k$ cycles its position is $(k\Delta x, k\Delta y)$, whose Euclidean distance $k\sqrt{\Delta x^2 + \Delta y^2}$ diverges as $k \to \infty$.
+**Necessity and sufficiency of the single-cycle condition.** Three exhaustive cases govern repeated execution. First, if the robot returns to $(0, 0)$ after one cycle, every subsequent cycle begins at the origin (possibly rotated), so the trajectory stays bounded within the maximum distance reached during one cycle. Second, if the robot ends facing any direction other than north (`dir != 0`), its net rotation per cycle is $\theta \in \{90^\circ, 180^\circ, 270^\circ\}$. Let $R$ denote the corresponding $2 \times 2$ rotation matrix for $\theta$. Under a $180^\circ$ rotation, $R\vec{v} = -\vec{v}$, so the cumulative displacement after two cycles is $\vec{v} + (-\vec{v}) = \vec{0}$. Under a $90^\circ$ or $270^\circ$ rotation, the four consecutive cycle displacements $\vec{v}, R\vec{v}, R^2\vec{v}, R^3\vec{v}$ form two opposing pairs ($\vec{v} + R^2\vec{v} = \vec{0}$ and $R\vec{v} + R^3\vec{v} = \vec{0}$), returning the robot to $(0, 0)$ facing north after four cycles. In both rotated cases, checking `dir != 0` after one cycle suffices to confirm a closed orbit without simulating further cycles. Third, if the robot ends facing north (`dir == 0`) at a nonzero position $(\Delta x, \Delta y) \neq (0, 0)$, then after $k$ completed cycles its position is $(k\Delta x, k\Delta y)$, whose Euclidean distance $k\sqrt{\Delta x^2 + \Delta y^2}$ diverges as $k \to \infty$, so both clauses of `(x == 0 && y == 0) || (dir != 0)` evaluate to `false`.
 
 **Encoding directions as an indexed table.** Representing north, east, south, and west as unit vectors in clockwise order reduces right turns to `(dir + 1) % 4`, left turns to `(dir + 3) % 4`, and forward steps to a single vector addition, following the directions-as-data idiom in [6.x](../ch06-graphs/pattern-primer.md).
 
@@ -207,17 +209,21 @@ The heading check captures boundedness even when one cycle does not close the lo
 
 ## Complexity
 
-**Time.** One pass over the instruction string:
+**Time.** Let $n = |\text{instructions}|$ denote the length of the instruction string. The loop executes one pass over the string with $O(1)$ arithmetic per character:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constant scalar state for coordinates and heading:
+Each command updates either the `(x, y)` coordinates or the heading index `dir` in constant time.
+
+**Space.** Only constant scalar state (`x`, `y`, `dir`, and the four-entry direction table) is stored:
 
 $$
 S(n) = O(1)
 $$
+
+No history of visited coordinates is retained.
 
 ## Variants and Follow-Ups
 

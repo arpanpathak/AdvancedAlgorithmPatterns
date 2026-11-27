@@ -22,13 +22,15 @@ Output: 2   ("AACCGGTT" -> "AACCGGTA" -> "AAACGGTA")
 
 ## Intuition: Unweighted Shortest Path Over a Four-Letter State Space
 
+Trace the example from `start = "AACCGGTT"` to `end = "AAACGGTA"` with `bank = ["AACCGGTA", "AACCGCTA", "AAACGGTA"]`. Changing one letter of `"AACCGGTT"` at a time produces `24` one-letter variants, and only one of them (`"AACCGGTA"`, flipping the last `'T'` to `'A'`) exists in `bank` at distance `1`. From `"AACCGGTA"`, another `24` single-letter probes hit `"AACCGCTA"` and `"AAACGGTA"` at distance `2`; because `"AAACGGTA"` equals `endGene`, BFS stops immediately and returns `2` without ever exploring deeper mutations.
+
 ### Why the Baseline Fails
 
 Running depth-first search over valid single-character mutations does not guarantee discovering the shortest transformation first; it must explore all simple paths and track the global minimum, degrading to exponential time on dense mutation graphs.
 
 ### The Structural Invariant
 
-This problem is structurally identical to Word Ladder ([6.1](../ch06-graphs/word-ladder.md)) restricted to the four-letter alphabet `{'A', 'C', 'G', 'T'}`. Each gene string is a vertex in an unweighted graph where an edge connects two strings differing at one position. Level-order **breadth-first search (BFS)** from `startGene` visits genes in non-decreasing order of mutation count, so the first level that encounters `endGene` is guaranteed to be optimal. At each vertex, generating all $3 \times 8 = 24$ single-character substitutions and checking membership in `geneBank` discovers all valid neighbors:
+This problem is structurally identical to Word Ladder ([6.1](../ch06-graphs/word-ladder.md)) restricted to the four-letter alphabet `{'A', 'C', 'G', 'T'}`. Each gene string is a vertex in an unweighted graph where an edge connects two strings differing at one position. Level-order **breadth-first search (BFS)** from `startGene` visits genes in non-decreasing order of mutation count, so the first level that encounters `endGene` is guaranteed to be optimal. At each vertex of length `8`, mutating each of the `8` positions to any of the `3` other bases generates all $3 \times 8 = 24$ single-character substitutions; in the BFS loop, checking `next in geneBank` filters to valid neighbors and `geneBank.remove(next)` prunes each discovered gene permanently so it is never enqueued again:
 
 ```kotlin
 val bases = listOf('A','C','G','T')
@@ -180,6 +182,7 @@ public class MinimumGeneticMutations {
                 }
             }
         }
+
         return -1;
     }
 }
@@ -232,6 +235,7 @@ public:
                 }
             }
         }
+
         return -1;
     }
 };
@@ -257,6 +261,7 @@ def min_mutation(start_gene: str, end_gene: str, bank: list[str]) -> int:
 
     while queue:
         mutations += 1
+
         for _ in range(len(queue)):          # one level = one mutation
             gene = queue.popleft()
 
@@ -295,6 +300,7 @@ impl Solution {
             let size = queue.len();          // (level-fenced in the Kotlin version; same idea)
 
             let mut arr: Vec<char> = gene.chars().collect();
+
             for i in 0..8 {
                 for &base in &bases {
                     if base != arr[i] {

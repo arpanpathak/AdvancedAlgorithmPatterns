@@ -13,7 +13,9 @@ Section [18.1](lru-cache.md) presents the canonical `LinkedHashMap` and doubly-l
 
 ## Intuition: One Representation Invariant Across Seven Implementations
 
-A common misconception when reviewing multiple LRU implementations is treating library-backed maps, sentinel doubly-linked lists, and sentinel-free lists as distinct algorithms. In reality, any single-structure baseline (a plain hash map or a plain linked list) fails either $O(1)$ eviction or $O(1)$ lookup, so every optimal implementation must maintain the exact same coupling invariant between an index table and a recency chain.
+Trace `capacity = 2` on `put(1, 1)`, `put(2, 2)`, `get(1)`, `put(3, 3)`: after `get(1)` promotes key `1` ahead of key `2`, `put(3, 3)` must evict key `2` in $O(1)$ time. Whether the cache delegates recency tracking to `LinkedHashMap`, threads nodes between sentinel `head` and `tail` dummies, or manages nullable head/tail pointers manually, every implementation performs that exact same state transition.
+
+A common misconception when reviewing multiple LRU implementations is treating library-backed maps, sentinel doubly-linked lists, and sentinel-free lists as distinct algorithms. In reality, any single-structure baseline (a plain hash map or a plain linked list) fails either $O(1)$ eviction or $O(1)$ lookup, so every optimal implementation must maintain the exact same coupling invariant between an index table and a recency chain, using $O(C)$ space for capacity $C$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

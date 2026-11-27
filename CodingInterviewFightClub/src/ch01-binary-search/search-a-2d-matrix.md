@@ -30,13 +30,17 @@ target = 60  -> true
 
 ## Intuition: Virtual Row-Major Indexing
 
-An exhaustive scan visits every cell in $O(mn)$ time, while running an independent binary search on each row reduces the cost to $O(m \log n)$. Both baselines underuse the cross-row ordering invariant: because the first element of row $r + 1$ exceeds the last element of row $r$, concatenating the rows end to end produces a single strictly ordered sequence of length $mn$.
+Read the $3 \times 4$ example matrix (`m = 3` rows, `n = 4` columns) row by row: `[1, 3, 5, 7, 10, 11, 16, 20, 23, 30, 34, 60]`. It forms a single sorted 12-element sequence indexed `0..11`. When searching for `target = 3`, probing the midpoint `mid = 5` translates directly to row `5 / 4 = 1` and column `5 % 4 = 1`, which reads `matrix[1][1] = 11`. Because `11 > 3`, flat indices `5..11` are discarded in one step (`right = 4`), without ever allocating a 1D copy of the matrix.
 
-Materializing that flattened array in memory would cost $O(mn)$ time and $O(mn)$ auxiliary space, forfeiting any asymptotic gain. Instead, the algorithm treats the matrix as a **virtual one-dimensional array with stride $n$**. Numbering cells from $0$ to $mn - 1$ in row-major order establishes a constant-time bijection between a flat index `idx` and its two-dimensional coordinates:
+An exhaustive scan visits every cell in $O(mn)$ time, while running an independent binary search on each of the $m$ rows reduces the cost to $O(m \log n)$. Both baselines underuse the cross-row ordering invariant: because the first element of row $r + 1$ exceeds the last element of row $r$ for every row index $r$, concatenating the rows end to end produces a single strictly ordered sequence of length $mn$.
+
+Materializing that flattened array in memory would cost $O(mn)$ time and $O(mn)$ auxiliary space, forfeiting any asymptotic gain. Instead, the algorithm treats the $m \times n$ matrix as a **virtual one-dimensional array with row width $n$**. Numbering cells from $0$ to $mn - 1$ in row-major order establishes a constant-time bijection between any flat index `idx` and its two-dimensional coordinates `(row, col)`:
 
 $$
 \text{row} = \lfloor idx / n \rfloor, \qquad \text{col} = idx \bmod n
 $$
+
+In each loop iteration, evaluating `matrix[mid / n][mid % n]` converts the scalar midpoint `mid` into the exact matrix cell in $O(1)$ time, allowing standard binary search updates (`left = mid + 1` or `right = mid - 1`) to operate directly on `[0, mn - 1]`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -112,6 +116,7 @@ public class SearchA2dMatrix {
             if (value < target) left = mid + 1;
             else right = mid - 1;
         }
+
         return false;
     }
 }
@@ -139,6 +144,7 @@ public:
             if (value < target) left = mid + 1;
             else right = mid - 1;
         }
+
         return false;
     }
 };
@@ -165,6 +171,7 @@ def search_matrix(matrix: list[list[int]], target: int) -> bool:
             left = mid + 1
         else:
             right = mid - 1
+
     return False
 ```
 
@@ -195,6 +202,7 @@ impl Solution {
                 }
             }
         }
+
         false
     }
 }

@@ -26,11 +26,19 @@ Output: [["Q"]]
 
 ## Intuition: Row-by-Row Placement with Diagonal Checks
 
-Placing $n$ queens arbitrarily on an $n \times n$ board yields $\binom{n^2}{n}$ candidate boards (at $n = 8$, $\binom{64}{8} \approx 4.4 \times 10^9$ configurations). Even restricting candidates to the $n!$ column permutations still constructs thousands of diagonal-conflicting boards before filtering them out at depth $n$.
+Walk through a $4 \times 4$ board ($n = 4$) one row at a time. Placing a queen at `(0, 0)` immediately blocks column `0` and the main diagonal `(1, 1), (2, 2), (3, 3)`, leaving `(1, 2)` as the first legal square in row `1`. After placing `(1, 2)`, every column `0..3` in row `2` lies on the same column or diagonal as either `(0, 0)` or `(1, 2)`, so the search hits a dead end at depth 2 and backtracks without ever inspecting row `3`. Trying `(0, 1)` instead leads cleanly through `(1, 3)`, `(2, 0)`, and `(3, 2)` to a complete solution.
 
-Two structural invariants collapse this search space dramatically:
+By contrast, placing $n$ queens arbitrarily on an $n \times n$ board yields $\binom{n^2}{n}$ candidate boards (at $n = 8$, $\binom{64}{8} \approx 4.4 \times 10^9$ configurations). Even restricting candidates to the $n!$ column permutations still constructs thousands of diagonal-conflicting boards before filtering them out at depth $n$.
+
+Two structural invariants collapse this search space dramatically, where `(row, col)` denotes the candidate square in the current row and `(prevRow, prevCol)` denotes an already-placed queen in an earlier row (`0 <= prevRow < row`):
 1. **Row-uniqueness parameterization:** Because no two queens may share a row, every valid configuration places exactly one queen in each row `0..n - 1`. Assigning one column per row compresses the working board state from $O(n^2)$ to a 1D array `placed[row] = col`.
-2. **Algebraic diagonal invariants:** Two squares `(prevRow, prevCol)` and `(row, col)` lie on the same `\` main diagonal if and only if `prevRow - prevCol == row - col`, and on the same `/` anti-diagonal if and only if `prevRow + prevCol == row + col`. Equivalently, both diagonals are tested together by `|prevRow - row| == |prevCol - col|`.
+2. **Algebraic diagonal invariants:** Two squares `(prevRow, prevCol)` and `(row, col)` lie on the same `\` main diagonal if and only if $\text{prevRow} - \text{prevCol} = \text{row} - \text{col}$, and on the same `/` anti-diagonal if and only if $\text{prevRow} + \text{prevCol} = \text{row} + \text{col}$. Equivalently, both diagonals are tested together by:
+
+$$
+|\text{prevRow} - \text{row}| = |\text{prevCol} - \text{col}|
+$$
+
+In the algorithm, `isSafe(row, col)` checks `prevCol == col` and this absolute-difference equality against each earlier row `prevRow`, pruning attacking placements before descending to `dfs(row + 1)`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -137,10 +145,12 @@ public class NQueens {
     private void dfs(int row, int n, List<List<String>> results) {
         if (row == n) {                              // all rows placed: a complete solution
             char[][] board = new char[n][n];
+
             for (char[] r : board) Arrays.fill(r, '.');
             for (int r = 0; r < n; r++) board[r][placed[r]] = 'Q';
 
             List<String> config = new ArrayList<>();
+
             for (char[] r : board) config.add(new String(r));
             results.add(config);
             return;
@@ -162,6 +172,7 @@ public class NQueens {
                 return false;
             }
         }
+
         return true;
     }
 }
@@ -182,12 +193,14 @@ class NQueens {
                 return false;
             }
         }
+
         return true;
     }
 
     void dfs(int row, int n, std::vector<std::vector<std::string>>& results) {
         if (row == n) {                              // all rows placed: a complete solution
             std::vector<std::string> board(n, std::string(n, '.'));
+
             for (int r = 0; r < n; r++) board[r][placed[r]] = 'Q';
             results.push_back(board);
             return;
@@ -229,6 +242,7 @@ def solve_n_queens(n: int) -> list[list[str]]:
         for prev in range(row):
             if placed[prev] == col or abs(prev - row) == abs(placed[prev] - col):
                 return False
+
         return True
 
     def dfs(row: int) -> None:
@@ -447,17 +461,23 @@ The trace illustrates how conflicts prune infeasible branches early: partial pla
 
 ## Complexity
 
+Let $n$ denote the board dimension (and number of queens).
+
 **Time.** Worst-case upper bound of $O(n!)$ placements, substantially reduced by early diagonal and column pruning:
 
 $$
 T(n) = O(n!) \quad \text{effectively far less}
 $$
 
+Physically, row `0` has at most $n$ column choices, row `1` has at most $n - 1$ non-colliding columns, and diagonal pruning eliminates most subtrees long before reaching depth $n$.
+
 **Space.** The `placed` array ($O(n)$) plus output board storage:
 
 $$
 S(n) = O(n \cdot n!)
 $$
+
+Excluding the returned output list of $n \times n$ string boards, auxiliary memory for `placed` (or the occupied sets) and the recursion stack is $O(n)$.
 
 ## Variants and Follow-Ups
 

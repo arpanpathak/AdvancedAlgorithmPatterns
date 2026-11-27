@@ -22,9 +22,17 @@ Output: the lowest common ancestor of p and q
 
 ## Intuition: Synchronizing Two Upward Pointers by Switching Starting Nodes
 
-The baseline approach climbs from `p` to the root while inserting every ancestor into a hash set, then climbs from `q` until hitting the first recorded ancestor. Although this resolves the depth asymmetry in $O(h)$ time, it allocates $O(h)$ auxiliary hash-table memory (up to $O(n)$ on a skewed tree). Computing both depths explicitly in a first pass and advancing the deeper pointer by $|\text{depth}(p) - \text{depth}(q)|$ achieves $O(1)$ space, but requires separate depth-measurement loops before the synchronized climb.
+Consider a concrete tree where `p` sits at depth `3` along `p -> p1 -> lca -> root` and `q` sits at depth `2` along `q -> lca -> root`. If two pointers start at `p` and `q` and climb one `parent` link per step, they miss each other on the first pass because `q` reaches `lca` in `1` step while `p` needs `2`. However, if each pointer jumps to the opposite starting node upon climbing past `root`, the pointer from `p` climbs `3` edges to `root`, takes `1` jump to `q`, and climbs `1` edge to `lca` (`5` steps total). Meanwhile, the pointer from `q` climbs `2` edges to `root`, takes `1` jump to `p`, and climbs `2` edges to `lca` (also `5` steps total). Both pointers land on `lca` on the exact same iteration.
 
-The parent pointers define two singly linked paths terminating at the root that merge at the LCA. Let $a$ be the number of upward edges from `p` to the LCA, $b$ be the number of upward edges from `q` to the LCA, and $c$ be the number of upward edges from the LCA to the root. Then $\text{depth}(p) = a + c$ and $\text{depth}(q) = b + c$. If pointer `parent1` climbs from `p` to the root ($a + c$ steps), switches to `q` when `parent` is `null` ($+1$ step), and climbs $b$ steps to the LCA, its total transition count is $a + c + 1 + b$. Symmetrically, `parent2` climbs from `q` to the root ($b + c$ steps), switches to `p` ($+1$ step), and climbs $a$ steps to the LCA, covering $b + c + 1 + a$ transitions.
+The hash-set baseline climbs from `p` to the root while inserting every ancestor into a hash set, then climbs from `q` until hitting the first recorded ancestor. On a tree of $n$ nodes and height $h$, this resolves the depth asymmetry in $O(h)$ time, but allocates $O(h)$ auxiliary hash-table memory (up to $O(n)$ on a skewed tree). Computing both depths explicitly in a first pass and advancing the deeper pointer by $|\text{depth}(p) - \text{depth}(q)|$ achieves $O(1)$ space, yet requires separate depth-measurement loops before the synchronized climb.
+
+The parent pointers define two singly linked paths terminating at the root that merge at the LCA. Let $a$ be the number of upward edges from `p` to the LCA, $b$ be the number of upward edges from `q` to the LCA, and $c$ be the number of upward edges from the LCA to the root. Then $\text{depth}(p) = a + c$ and $\text{depth}(q) = b + c$. If pointer `parent1` climbs from `p` to the root ($a + c$ steps), switches to `q` when `parent` is `null` ($+1$ step), and climbs $b$ steps to the LCA, its total transition count matches that of `parent2`, which climbs from `q` to the root ($b + c$ steps), switches to `p` ($+1$ step), and climbs $a$ steps to the LCA:
+
+$$
+a + c + 1 + b = b + c + 1 + a
+$$
+
+Physically, jumping to the opposite starting node when `parent == null` appends the other node's pre-LCA segment to each pointer's climb, so both pointers synchronize and collide at the LCA on step $a + b + c + 1$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -116,6 +124,7 @@ public class LowestCommonAncestorIII {
             a = a.parent == null ? q : a.parent;
             b = b.parent == null ? p : b.parent;
         }
+
         return a;
     }
 }
@@ -142,6 +151,7 @@ public:
             a = a->parent ? a->parent : q;
             b = b->parent ? b->parent : p;
         }
+
         return a;
     }
 };
@@ -187,6 +197,7 @@ impl TreeArena {
             a = self.nodes[a].parent.unwrap_or(q);
             b = self.nodes[b].parent.unwrap_or(p);
         }
+
         a
     }
 }
@@ -211,6 +222,7 @@ impl Solution {
             a = a.and_then(|n| n.borrow().parent.clone()).or_else(|| q.clone());
             b = b.and_then(|n| n.borrow().parent.clone()).or_else(|| p.clone());
         }
+
         a
     }
 }
@@ -230,17 +242,21 @@ Each pointer traverses a total of $\text{depth}(p) + \text{depth}(q) - \text{dep
 
 ## Complexity
 
-**Time.** Each pointer climbs at most two root-to-node paths:
+**Time.** Let $\text{depth}(p)$ and $\text{depth}(q)$ denote the distances of `p` and `q` from the root. Each pointer climbs at most two root-to-node paths:
 
 $$
 T = O(\text{depth}(p) + \text{depth}(q))
 $$
+
+Each loop iteration advances `parent1` and `parent2` by one `parent` pointer (or one restart jump), terminating as soon as both pointers meet at the LCA.
 
 **Space.** Constant auxiliary state:
 
 $$
 S = O(1)
 $$
+
+The algorithm stores only the two moving node references `parent1` and `parent2` without allocating an ancestor set or recursion stack.
 
 ## Variants and Follow-Ups
 

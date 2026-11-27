@@ -38,10 +38,12 @@ Explanation: day 1: 3+2 = 5, day 2: 2+4 = 6, day 3: 1+4 = 5 → 3 days with capa
 
 ## Intuition: Binary Search on a Monotone Feasibility Predicate
 
-Testing every candidate capacity $C$ sequentially from $\max(\text{weights})$ to $\sum \text{weights}$ requires up to $2.5 \times 10^7$ linear scans over $5 \times 10^4$ packages, reaching $10^{12}$ operations in the worst case. This problem shares the exact structural skeleton of Koko Eating Bananas ([1.1](koko-eating-bananas.md)), substituting contiguous daily load packing for hourly pile consumption:
+Consider `weights = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]` with a deadline of `days = 5`. Test a concrete vessel capacity `C = 15`: day 1 loads `1 + 2 + 3 + 4 + 5 = 15`, day 2 loads `6 + 7 = 13`, day 3 takes `8`, day 4 takes `9`, and day 5 takes `10`, finishing in exactly `5` days. Dropping the capacity to `C = 14` forces package `5` onto day 2 and pushes the schedule to `6` days, which misses the deadline. Meanwhile, any capacity below `10` cannot even load the heaviest package, and a capacity of `55` (the sum of all weights) ships everything in a single day.
 
-- **Bounded answer space:** The minimum feasible capacity must lie in the closed interval $[\max(weights), \sum(weights)]$. Any capacity strictly less than the heaviest individual package cannot transport that package on any day, whereas a capacity equal to the total weight ships the entire sequence in a single day.
-- **Monotonicity of feasibility:** Define the predicate $P(C)$ to hold if and only if all packages can be shipped within `days` days under capacity $C$. Increasing the capacity can only reduce or preserve the number of days required, because every valid daily batch at capacity $C$ remains valid at any capacity $C' > C$. Consequently, $P(C)$ transitions once from false to true across the search interval:
+Let $S = \sum \text{weights}$ denote the total weight of all $n$ packages. Testing every candidate capacity $C$ sequentially from $\max(\text{weights})$ to $S$ requires up to $2.5 \times 10^7$ linear scans over $5 \times 10^4$ packages, reaching $10^{12}$ operations in the worst case. This problem shares the exact structural skeleton of Koko Eating Bananas ([1.1](koko-eating-bananas.md)), substituting contiguous daily load packing for hourly pile consumption:
+
+- **Bounded answer space:** The minimum feasible capacity must lie in the closed interval $[\max(\text{weights}), S]$. Any capacity strictly less than the heaviest individual package cannot transport that package on any day, whereas capacity $S$ ships the entire sequence in one day.
+- **Monotonicity of feasibility:** Define the predicate $P(C)$ to hold if and only if all packages can be shipped within `days` days under capacity $C$. Increasing the capacity can only reduce or preserve the number of days required, because every valid daily batch at capacity $C$ remains valid at any larger capacity $C' > C$. Consequently, $P(C)$ transitions once from false to true across the search interval:
 
 ```
 P(C):   F F F F F T T T T T
@@ -49,10 +51,12 @@ P(C):   F F F F F T T T T T
         answer = first true
 ```
 
+In the algorithm, whenever `feasible(mid)` returns `true`, every larger capacity is also feasible, so the search contracts the upper bound (`right = mid`) to hunt for a smaller valid capacity; whenever `feasible(mid)` returns `false`, every smaller capacity also fails, so the lower bound advances (`left = mid + 1`).
+
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Because packages must be loaded in conveyor-belt order and cannot be split, greedy left-to-right packing minimizes the number of days required for any fixed capacity <code>C</code>. Coupling this <code>O(n)</code> greedy decision check with Template A binary search over <code>[max(weights), sum(weights)]</code> reduces the total runtime to <code>O(n log S)</code> (at most 25 linear passes).
+Because packages must be loaded in conveyor-belt order and cannot be split, greedy left-to-right packing minimizes the number of days required for any fixed capacity <code>C</code>. Coupling this <code>O(n)</code> greedy decision check with Template A binary search over <code>[max(weights), S]</code> (where <code>S = sum(weights)</code>) reduces the total runtime to <code>O(n log S)</code> (at most 25 linear passes).
 
 </div>
 
@@ -135,17 +139,20 @@ public class CapacityToShipPackageWithinDDays {
      */
     public int shipWithinDays(int[] weights, int days) {
         int sum = 0, max = 0;
+
         for (int w : weights) {
             sum += w;
             max = Math.max(max, w);
         }
 
         int left = max, right = sum;
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             if (feasible(weights, mid, days)) right = mid;   // feasible -> smaller capacity
             else left = mid + 1;                              // infeasible -> more capacity
         }
+
         return left;
     }
 
@@ -157,6 +164,7 @@ public class CapacityToShipPackageWithinDDays {
      */
     private boolean feasible(int[] weights, int capacity, int days) {
         int daysNeeded = 1, currentLoad = 0;
+
         for (int w : weights) {
             currentLoad += w;
             if (currentLoad > capacity) {
@@ -164,6 +172,7 @@ public class CapacityToShipPackageWithinDDays {
                 currentLoad = w;
             }
         }
+
         return daysNeeded <= days;
     }
 }
@@ -181,17 +190,20 @@ public:
      */
     int shipWithinDays(const std::vector<int>& weights, int days) {
         int sum = 0, max = 0;
+
         for (int w : weights) {
             sum += w;
             max = std::max(max, w);
         }
 
         int left = max, right = sum;
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             if (feasible(weights, mid, days)) right = mid;
             else left = mid + 1;
         }
+
         return left;
     }
 
@@ -204,6 +216,7 @@ private:
      */
     bool feasible(const std::vector<int>& weights, int capacity, int days) {
         int daysNeeded = 1, currentLoad = 0;
+
         for (int w : weights) {
             currentLoad += w;
             if (currentLoad > capacity) {
@@ -211,6 +224,7 @@ private:
                 currentLoad = w;
             }
         }
+
         return daysNeeded <= days;
     }
 };
@@ -224,14 +238,15 @@ def ship_within_days(weights: list[int], days: int) -> int:
     @return:        the minimum capacity C such that all packages ship within `days` days
     """
     left, right = max(weights), sum(weights)
+
     while left < right:
         mid = left + (right - left) // 2
         if feasible(weights, mid, days):
             right = mid        # feasible -> try smaller capacity
         else:
             left = mid + 1     # infeasible -> need more capacity
-    return left
 
+    return left
 
 def feasible(weights: list[int], capacity: int, days: int) -> bool:
     """
@@ -241,11 +256,13 @@ def feasible(weights: list[int], capacity: int, days: int) -> bool:
     @return:         True iff a greedy day-packer fits all packages into <= `days` days
     """
     days_needed, current_load = 1, 0
+
     for w in weights:
         current_load += w
         if current_load > capacity:
             days_needed += 1
             current_load = w
+
     return days_needed <= days
 ```
 
@@ -256,6 +273,7 @@ impl Solution {
     /// @return        the minimum capacity C such that all packages ship within `days` days
     pub fn ship_within_days(weights: Vec<i32>, days: i32) -> i32 {
         let (mut left, mut right) = (*weights.iter().max().unwrap(), weights.iter().sum::<i32>());
+
         while left < right {
             let mid = left + (right - left) / 2;
             if Self::feasible(&weights, mid, days) {
@@ -264,6 +282,7 @@ impl Solution {
                 left = mid + 1;       // infeasible -> need more capacity
             }
         }
+
         left
     }
 
@@ -274,6 +293,7 @@ impl Solution {
     fn feasible(weights: &[i32], capacity: i32, days: i32) -> bool {
         let mut days_needed = 1;
         let mut current_load = 0;
+
         for &w in weights {
             current_load += w;
             if current_load > capacity {
@@ -314,19 +334,19 @@ For $C = 14$, day 1 loads `1, 2, 3, 4` for a subtotal of `10`; adding `5` reache
 
 ## Complexity
 
-**Time.** The binary search performs $O(\log(S - \max))$ halving steps, each invoking an $O(n)$ greedy feasibility pass:
+**Time.** Let $S = \sum \text{weights}$ be the sum of all package weights and $\max = \max(\text{weights})$ be the heaviest package. The binary search performs $O(\log(S - \max))$ halving steps, each invoking an $O(n)$ greedy feasibility pass:
 
 $$
 T(n) = n \cdot \log_2(S - \max) = O(n \log S)
 $$
 
-With $S \le 2.5 \times 10^7$ and $n \le 5 \times 10^4$, this evaluates to approximately $5 \times 10^4 \times 25 = 1.25 \times 10^6$ operations.
+This product reflects one linear scan over all $n$ packages inside every binary-search iteration. With $S \le 2.5 \times 10^7$ and $n \le 5 \times 10^4$, this evaluates to approximately $5 \times 10^4 \times 25 = 1.25 \times 10^6$ operations.
 
 **Space.** $O(1)$ auxiliary space, since only a fixed number of scalar variables are maintained and the input array is read in place.
 
 ## Correctness of the Greedy Feasibility Check
 
-Loading packages sequentially and closing a day only when the next package would exceed capacity `C` is forced by the problem structure rather than heuristic. Because packages must remain in input order and cannot be split across days, any valid schedule is completely determined by the indices where day boundaries fall. By an exchange argument, suppose an optimal schedule places day boundaries at indices $b_1 < b_2 < \dots < b_k$, while the greedy packer places boundaries at $g_1 < g_2 < \dots < g_m$ (where each $g_i$ is the last package index shipped on day $i$). By induction on the day index $i$, the greedy rule always extends each day as far right as capacity `C` permits, so $g_1 \ge b_1$, and if $g_{i-1} \ge b_{i-1}$, then starting day $i$ at $g_{i-1} + 1 \ge b_{i-1} + 1$ allows the greedy schedule to reach at least $b_i$, giving $g_i \ge b_i$. Consequently, the greedy schedule covers all $n$ packages in at most $k$ days ($m \le k$). Therefore, the condition that the greedy day count does not exceed `days` is both necessary and sufficient for feasibility.
+Loading packages sequentially and closing a day only when the next package would exceed capacity `C` is forced by the problem structure rather than heuristic. Because packages must remain in input order and cannot be split across days, any valid schedule is completely determined by the indices where day boundaries fall. By an exchange argument, suppose an optimal schedule places day boundaries at indices $b_1 < b_2 < \dots < b_k$, while the greedy packer places boundaries at $g_1 < g_2 < \dots < g_m$ (where each $g_i$ is the last package index shipped on day $i$). By induction on the day index $i$, the greedy rule always extends each day as far right as capacity `C` permits, so $g_1 \ge b_1$, and if $g_{i-1} \ge b_{i-1}$, then starting day $i$ at $g_{i-1} + 1 \ge b_{i-1} + 1$ allows the greedy schedule to reach at least $b_i$, giving $g_i \ge b_i$. Physically, after any number of days $i$, the greedy packer has always cleared at least as much of the conveyor belt as any other valid schedule. Consequently, the greedy schedule covers all $n$ packages in at most $k$ days ($m \le k$). Therefore, the condition that the greedy day count does not exceed `days` is both necessary and sufficient for feasibility.
 
 ## Variants and Follow-Ups
 

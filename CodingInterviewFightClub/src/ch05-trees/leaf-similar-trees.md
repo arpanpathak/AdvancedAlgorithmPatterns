@@ -22,9 +22,11 @@ Output: true   (both leaf sequences are [6,7,4,9,8])
 
 ## Intuition: Collect and Compare Leaf Sequences
 
-A breadth-first (level-order) traversal visits nodes in non-decreasing order of depth rather than horizontal position. Whenever a right subtree contains a shallower leaf than a left subtree, level-order traversal records the right-side leaf first and produces an incorrect leaf sequence. Conversely, testing structural isomorphism between `root1` and `root2` is overly restrictive: two trees with completely different internal topologies and depths can still share an identical left-to-right leaf sequence.
+Consider the example trees `root1 = [3,5,1,6,2,9,8,null,null,7,4]` and `root2 = [3,5,1,6,7,4,2,null,null,null,null,null,null,9,8]`. In `root1`, leaf `6` sits at depth `2`, leaves `7` and `4` sit deeper at depth `3` beneath node `2`, and leaves `9` and `8` sit at depth `2` beneath node `1`. Walking `root1` left-to-right via depth-first search collects `6`, descends to `7` and `4`, and finishes with `9` and `8`, producing `[6, 7, 4, 9, 8]`. Although `root2` places `7` and `4` at depth `2` and pushes `9` and `8` down to depth `3`, the same left-to-right depth-first walk yields `[6, 7, 4, 9, 8]`, confirming both trees are leaf-similar.
 
-In any rooted binary tree, the left-to-right order of leaves is uniquely determined by lowest common ancestors: for any two leaves $u$ and $v$ with lowest common ancestor $w$, $u$ precedes $v$ if and only if $u$ lies in `w.left` and $v$ lies in `w.right`. Every depth-first traversal that explores `node.left` before `node.right` (preorder, inorder, or post-order) visits every node in `w.left` before entering `w.right`. Filtering the visit stream by the leaf predicate `node.left == null && node.right == null` therefore yields the exact left-to-right leaf sequence in $O(n)$ time per tree.
+A breadth-first (level-order) traversal visits nodes in non-decreasing order of depth rather than horizontal position. On `root1`, level-order traversal visits depth-`2` leaves `6, 9, 8` before depth-`3` leaves `7, 4`, producing an incorrect leaf sequence. Conversely, testing structural isomorphism between `root1` and `root2` is overly restrictive: two trees with different internal topologies and depths can still share an identical left-to-right leaf sequence.
+
+In any rooted binary tree of $n$ nodes, the left-to-right order of leaves is uniquely determined by lowest common ancestors: for any two leaves $u$ and $v$ with lowest common ancestor $w$, leaf $u$ precedes leaf $v$ if and only if $u$ lies in `w.left` and $v$ lies in `w.right`. Every depth-first traversal that explores `node.left` before `node.right` (preorder, inorder, or post-order) visits every node in `w.left` before entering `w.right`. Filtering the visit stream by the leaf predicate `node.left == null && node.right == null` therefore yields the exact left-to-right leaf sequence in $O(n)$ time per tree.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -68,7 +70,7 @@ return leaves1 == leaves2
 
 ## Approach 1: Streaming Comparison ($O(h)$ Space)
 
-Using two explicit stacks or lazy generators to yield one leaf at a time from each tree avoids storing full leaf lists and terminates early upon the first mismatch, reducing auxiliary space to $O(h_1 + h_2)$.
+Using two explicit stacks or lazy generators to yield one leaf at a time from each tree avoids storing full leaf lists and terminates early upon the first mismatch, reducing auxiliary space to $O(h_1 + h_2)$, where $h_1$ and $h_2$ are the heights of `root1` and `root2`.
 
 ## Approach 2: Collect and Compare (Optimal)
 
@@ -162,6 +164,7 @@ def leaf_similar(root1: Optional["TreeNode"], root2: Optional["TreeNode"]) -> bo
             return []
         if not node.left and not node.right:
             return [node.val]
+
         return leaves(node.left) + leaves(node.right)
 
     return leaves(root1) == leaves(root2)
@@ -254,17 +257,21 @@ root2 leaves: 6, 7, 4, 9, 8 -> [6,7,4,9,8]
 
 ## Complexity
 
-**Time.** Both trees are traversed once:
+**Time.** Let $n_1$ and $n_2$ be the number of nodes in `root1` and `root2`. Both trees are traversed once, and the collected leaf sequences are compared element by element:
 
 $$
 T(n) = O(n_1 + n_2)
 $$
 
-**Space.** Storing both leaf sequences and the recursion stacks requires linear space in the total number of nodes:
+Every node is visited once during depth-first collection, and sequence equality checks at most $\min(n_1, n_2)$ leaf values.
+
+**Space.** Storing both leaf sequences along with the recursion stacks of heights $h_1 \le n_1$ and $h_2 \le n_2$ requires linear space in the total number of nodes:
 
 $$
 S = O(n_1 + n_2)
 $$
+
+In balanced trees, roughly half of all nodes are leaves, so the two extracted leaf lists dominate auxiliary memory.
 
 ## Variants and Follow-Ups
 

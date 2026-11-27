@@ -133,6 +133,7 @@ public class BasicCalculatorII {
                 current = 0;
             }
         }
+
         return result + last;
     }
 }
@@ -165,6 +166,7 @@ public:
                 current = 0;
             }
         }
+
         return result + last;
     }
 };

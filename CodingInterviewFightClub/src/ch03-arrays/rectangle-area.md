@@ -22,6 +22,8 @@ Output: 45
 
 ## Intuition: Inclusion-Exclusion with Clamped Intersection
 
+Take the two rectangles from the example: rectangle $A$ spans $x \in [-3, 3]$ and $y \in [0, 4]$ (width `6`, height `4`, area `24`), while rectangle $B$ spans $x \in [0, 9]$ and $y \in [-1, 2]$ (width `9`, height `3`, area `27`). Adding their areas gives `24 + 27 = 51`, which counts their shared overlap twice. Projecting both rectangles onto each coordinate axis isolates that overlap directly: horizontally, $[-3, 3]$ and $[0, 9]$ overlap on $[0, 3]$ (length `3`); vertically, $[0, 4]$ and $[-1, 2]$ overlap on $[0, 2]$ (length `2`). Subtracting the shared `3 * 2 = 6` region once yields the exact union area `24 + 27 - 6 = 45`.
+
 A baseline attempt that enumerates all relative geometric placements of two rectangles (disjoint, partial corner overlap, cross-shaped overlap, edge-contained, or fully nested) produces a fragile cascade of conditional branches that is error-prone to verify. A grid-counting baseline also fails when coordinates span $[-10^4, 10^4]$, where the bounding region contains up to $4 \times 10^8$ unit cells.
 
 By the principle of inclusion-exclusion for two planar regions $A$ and $B$, the area of their union satisfies a single universal identity regardless of relative position:
@@ -30,12 +32,14 @@ $$
 \text{Area}(A \cup B) = \text{Area}(A) + \text{Area}(B) - \text{Area}(A \cap B).
 $$
 
+In the algorithm, this identity computes the two rectangle areas independently and subtracts the intersection area once, eliminating all geometric case analysis.
+
 Because both rectangles are axis-aligned, their intersection $A \cap B$ is the Cartesian product of their one-dimensional projections onto the $x$-axis and $y$-axis:
 
-- Along the $x$-axis, the interval $[ax_1, ax_2]$ intersects $[bx_1, bx_2]$ over $[\max(ax_1, bx_1), \min(ax_2, bx_2)]$, with signed overlap length $ox = \min(ax_2, bx_2) - \max(ax_1, bx_1)$.
-- Along the $y$-axis, the interval $[ay_1, ay_2]$ intersects $[by_1, by_2]$ over $[\max(ay_1, by_1), \min(ay_2, by_2)]$, with signed overlap length $oy = \min(ay_2, by_2) - \max(ay_1, by_1)$.
+- Along the $x$-axis, rectangle $A$'s horizontal interval $[ax_1, ax_2]$ and rectangle $B$'s horizontal interval $[bx_1, bx_2]$ intersect over $[\max(ax_1, bx_1), \min(ax_2, bx_2)]$, giving the signed horizontal overlap length $ox = \min(ax_2, bx_2) - \max(ax_1, bx_1)$.
+- Along the $y$-axis, rectangle $A$'s vertical interval $[ay_1, ay_2]$ and rectangle $B$'s vertical interval $[by_1, by_2]$ intersect over $[\max(ay_1, by_1), \min(ay_2, by_2)]$, giving the signed vertical overlap length $oy = \min(ay_2, by_2) - \max(ay_1, by_1)$.
 
-When the two projections overlap on an axis, the signed length is strictly positive; when they touch at an edge or are separated, the signed length is zero or negative. Clamping each axis independently via $\max(0, ox)$ and $\max(0, oy)$ yields the exact intersection area $\max(0, ox) \times \max(0, oy)$ in $O(1)$ time with zero positional case analysis.
+When the two projections overlap on an axis, the signed length is strictly positive; when they touch at an edge or are separated, the signed length is zero or negative. Clamping each axis independently via $\max(0, ox)$ and $\max(0, oy)$ computes the exact intersection area $\max(0, ox) \times \max(0, oy)$ in $O(1)$ time with zero positional case analysis.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

@@ -21,15 +21,17 @@ Input:  prices = [1,3,2,8,4,9], fee = 2   -> Output: 8   (buy 1, sell 8: 8-1-2 =
 
 ## Intuition: two states, holding a stock or holding cash
 
-With a positive per-transaction `fee`, the greedy positive-difference sum from [11.8](best-time-to-buy-and-sell-stock-ii.md) fails because splitting one long climb across a minor dip pays the fee twice. On `prices = [1, 3, 2, 8]` with `fee = 2`, trading the two separate rises nets $(3 - 1 - 2) + (8 - 2 - 2) = 4$, whereas holding across the temporary drop from `3` to `2` nets $8 - 1 - 2 = 5$. Exhaustively searching all buy-sell subsets requires $O(2^n)$ time.
+On `prices = [1, 3, 2, 8, 4, 9]` with `fee = 2`, the greedy positive-difference sum from [11.8](best-time-to-buy-and-sell-stock-ii.md) fails because splitting a climb across a shallow dip pays the fee twice. Across the prefix `[1, 3, 2, 8]`, trading the two separate rises nets $(3 - 1 - 2) + (8 - 2 - 2) = 4$, whereas holding through the small drop from `3` to `2` nets $8 - 1 - 2 = 5$. By contrast, the deeper drop from `8` to `4` exceeds `fee = 2`, so selling at `8` and rebuying at `4` to sell at `9` earns `5 + (9 - 4 - 2) = 8`.
 
-Finite-state dynamic programming resolves this trade-off in linear time. At the close of day `i`, the entire prior trading history collapses into a single binary state: whether the portfolio holds cash (`cash`) or holds one share (`hold`). By the principle of optimality, recording the maximum net profit in each state yields the recurrence:
+Let $n$ denote the number of days in `prices`. Exhaustively searching all buy-sell subsets requires $O(2^n)$ time.
+
+Finite-state dynamic programming resolves this trade-off in linear time. At the close of day $i$ ($0 \le i < n$), the entire prior trading history collapses into two optimal-profit states: let $\text{cash}_i$ denote the maximum net profit after day $i$ while holding no share, and let $\text{hold}_i$ denote the maximum net profit after day $i$ while holding one share. Recording the best transition into each state from day $i - 1$ yields the recurrence:
 
 $$
 \text{cash}_i = \max\bigl(\text{cash}_{i - 1},\; \text{hold}_{i - 1} + \text{prices}[i] - \text{fee}\bigr), \qquad \text{hold}_i = \max\bigl(\text{hold}_{i - 1},\; \text{cash}_{i - 1} - \text{prices}[i]\bigr)
 $$
 
-Because day `i` depends solely on day `i - 1`, the $O(n)$ DP table compresses to two scalar registers updated in a single pass.
+In the algorithm, the first assignment decides whether to stay in cash or sell the held share at `prices[i]` (paying `fee`), while the second decides whether to keep holding or buy a share from cash at `prices[i]`. Because day $i$ depends solely on day $i - 1$, the $O(n)$ DP table compresses to two scalar registers (`cash` and `hold`) updated in a single pass.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -113,6 +115,7 @@ public class BestTimeToBuyAndSellStockWithTransactionFee {
             cash = Math.max(cash, hold + prices[i] - fee);   // sell
             hold = Math.max(hold, cash - prices[i]);         // buy
         }
+
         return cash;
     }
 }
@@ -136,6 +139,7 @@ public:
             cash = std::max(cash, hold + prices[i] - fee);   // sell
             hold = std::max(hold, cash - prices[i]);         // buy
         }
+
         return cash;
     }
 };
@@ -168,10 +172,12 @@ impl Solution {
         };
 
         let (mut hold, mut cash) = (-first, 0);
+
         for &price in &prices[1..] {
             cash = cash.max(hold + price - fee);   // sell
             hold = hold.max(cash - price);         // buy
         }
+
         cash
     }
 }
@@ -196,13 +202,13 @@ At price 4, `hold` updates to `1` by purchasing with the realized profit of `5` 
 
 ## Complexity
 
-**Time.** One linear pass over `prices`:
+**Time.** One linear pass over the $n$ daily prices performs constant work per day:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two scalar state variables:
+**Space.** Two scalar state variables (`cash` and `hold`):
 
 $$
 S(n) = O(1)

@@ -22,13 +22,15 @@ Input:  grid = [[1,1,1,1,1],[1,0,0,0,1],[1,0,1,0,1],[1,0,0,0,1],[1,1,1,1,1]]  ->
 
 ## Intuition: Label Island 1 via DFS, Then Expand via BFS to Island 2
 
+Consider `grid = [[0,1],[1,0]]`, where the two islands are single land cells at `(0, 1)` and `(1, 0)`. Scanning from the top-left encounters `(0, 1)` first, relabels that entire first island to `2`, and pushes `(0, 1)` into the BFS queue at `distance = 0`. Expanding one concentric ring of water flips its adjacent `0` neighbors `(0, 0)` and `(1, 1)` to `2` and enqueues them for `distance = 1`; on the next step, popping `(1, 1)` sees the untouched `1` at `(1, 0)` and immediately returns a bridge length of `1`.
+
 ### Why Baseline Approaches Fail
 
-Identifying both islands and computing the Manhattan distance $|r_1 - r_2| + |c_1 - c_2| - 1$ across every pair of land cells $(u, v) \in I_1 \times I_2$ requires $O(|I_1| \cdot |I_2|)$ time. Because each island can contain $\Theta(n^2)$ cells, this all-pairs scan degrades to $O(n^4)$ worst-case time. Conversely, launching a single-source BFS from an arbitrary cell of the first island fails because the shortest bridge may originate from a different boundary cell of that island.
+Let $I_1$ and $I_2$ denote the sets of land cells in the two islands on an $n \times n$ grid. Identifying both islands and computing the Manhattan bridge length $|r_1 - r_2| + |c_1 - c_2| - 1$ (the minimum number of intermediate water cells between cell $(r_1, c_1) \in I_1$ and cell $(r_2, c_2) \in I_2$) across every pair $(u, v) \in I_1 \times I_2$ requires $O(|I_1| \cdot |I_2|)$ time. Because each island can contain $\Theta(n^2)$ cells, this all-pairs scan degrades to $O(n^4)$ worst-case time. Conversely, launching a single-source BFS from an arbitrary cell of $I_1$ fails because the shortest bridge may originate from a different boundary cell of that island.
 
 ### Structural Invariant
 
-The shortest bridge length equals the minimum unweighted graph distance between the two connected components $I_1$ and $I_2$ across water cells (`0`). Isolating $I_1$ first via DFS (relabeling every cell of $I_1$ as `2` and enqueuing all of its coordinates at level `distance = 0`) turns the entire first island into a simultaneous multi-source BFS frontier. By the FIFO level-order invariant, every cell dequeued at level $d$ is reachable from $I_1$ by flipping exactly $d$ water cells. Therefore, the first level $d$ whose expansion touches any cell with value `1` (belonging to $I_2$) yields the exact minimum bridge length.
+The shortest bridge length equals the minimum unweighted graph distance between the two connected components $I_1$ and $I_2$ across water cells (`0`). Isolating $I_1$ first via DFS (relabeling every cell of $I_1$ as `2` and enqueuing all of its coordinates at level `distance = 0`) turns the entire first island into a simultaneous multi-source BFS frontier. By the FIFO level-order invariant, every cell dequeued at level $d$ (after $d$ completed rings of water expansion) is reachable from $I_1$ by flipping exactly $d$ water cells. In the algorithm, each `repeat(queue.size)` pass drains ring `d`, returns `d` as soon as any neighbor equals `1` (meaning $I_2$ has been reached), and otherwise marks `0` neighbors as `2` and appends them to the queue for ring `d + 1`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -157,6 +159,7 @@ public class ShortestBridge {
 
         grid[x][y] = 2;
         queue.offer(new int[]{x, y});
+
         for (int[] d : dirs) dfs(grid, x + d[0], y + d[1]);
     }
 
@@ -173,8 +176,10 @@ public class ShortestBridge {
                 if (grid[i][j] == 1) { dfs(grid, i, j); break outer; }
 
         int distance = 0;
+
         while (!queue.isEmpty()) {
             int size = queue.size();
+
             for (int s = 0; s < size; s++) {
                 int[] cell = queue.poll();
 
@@ -191,6 +196,7 @@ public class ShortestBridge {
             }
             distance++;
         }
+
         return -1;
     }
 }
@@ -210,6 +216,7 @@ class ShortestBridge {
 
         grid[x][y] = 2;
         queue.push({x, y});
+
         for (auto& d : dirs) dfs(grid, x + d[0], y + d[1]);
     }
 
@@ -222,13 +229,16 @@ public:
         int n = grid.size();
 
         bool found = false;
+
         for (int i = 0; i < n && !found; i++)
             for (int j = 0; j < n && !found; j++)
                 if (grid[i][j] == 1) { dfs(grid, i, j); found = true; }
 
         int distance = 0;
+
         while (!queue.empty()) {
             int size = queue.size();
+
             for (int s = 0; s < size; s++) {
                 auto [x, y] = queue.front(); queue.pop();
 
@@ -245,6 +255,7 @@ public:
             }
             distance++;
         }
+
         return -1;
     }
 };
@@ -267,6 +278,7 @@ def shortest_bridge(grid: list[list[int]]) -> int:
             return
         grid[x][y] = 2
         queue.append((x, y))
+
         for dx, dy in dirs:
             dfs(x + dx, y + dy)
 
@@ -280,6 +292,7 @@ def shortest_bridge(grid: list[list[int]]) -> int:
         break
 
     distance = 0
+
     while queue:
         for _ in range(len(queue)):
             x, y = queue.popleft()
@@ -317,6 +330,7 @@ impl Solution {
             if x < 0 || y < 0 || x >= n || y >= n || g[x as usize][y as usize] != 1 { return; }
             g[x as usize][y as usize] = 2;
             queue.push_back((x as usize, y as usize));
+
             for (dx, dy) in [(0, 1), (1, 0), (0, -1), (-1, 0)] {
                 dfs(g, x + dx, y + dy, queue);
             }
@@ -329,6 +343,7 @@ impl Solution {
         }
 
         let mut distance = 0;
+
         while !queue.is_empty() {
             for _ in 0..queue.len() {
                 let (x, y) = queue.pop_front().unwrap();
@@ -366,17 +381,21 @@ The level fence counts concentric rings of water around the first island: `dista
 
 ## Complexity
 
-**Time.** Both DFS and BFS visit each grid cell at most once:
+**Time.** On an $n \times n$ grid of side length $n$, both DFS and BFS visit each grid cell at most once:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** The recursion stack and BFS queue each hold at most $O(n^2)$ cells:
+DFS relabels every cell of the first island from `1` to `2` once, and BFS marks every expanded water cell from `0` to `2` at enqueue time so no coordinate is processed twice.
+
+**Space.** The recursion stack and BFS queue each hold at most $O(n^2)$ coordinates:
 
 $$
 S(n) = O(n^2)
 $$
+
+Because visited marks overwrite `grid` in place with `2`, the DFS call stack (bounded by the size of the first island) and the BFS queue (bounded by the total number of cells) dominate memory usage.
 
 ## Variants and Follow-Ups
 

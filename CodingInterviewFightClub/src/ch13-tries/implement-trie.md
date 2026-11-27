@@ -27,7 +27,9 @@ trie.search("app");      -> true
 
 ## Intuition: A Tree Whose Edges Are Characters
 
-A hash set evaluates exact membership in $O(L)$ expected time by hashing the full string, yet it cannot answer prefix queries (`startsWith`) without scanning all $n$ stored words in $O(n \cdot L)$ time. Materializing a second hash set containing every prefix of every inserted word restores $O(L)$ prefix lookup, but inflates insertion cost to $O(L^2)$ time and $O(n \cdot L^2)$ space because each word of length $L$ generates $L$ distinct prefix strings.
+Consider the example sequence starting with `insert("apple")`. Imagine laying down a chain of five labeled edges from a shared root: `root -> a -> p -> p -> l -> e`, and flipping a boolean terminator flag (`isWord = true`) on the final `'e'` node. When `search("app")` runs next, the pointer walks three edges (`root -> a -> p -> p`) and arrives at the second `'p'` node. That node exists because `"app"` is a prefix of `"apple"` (so `startsWith("app")` returns `true`), yet its `isWord` flag is still `false` (so `search("app")` returns `false`). Calling `insert("app")` reuses those exact three edges without allocating a single new node and flips `isWord = true` on that `'p'` node in place.
+
+To see why this structure beats hash-based indexing, let $n$ be the number of stored words and $L$ be the length of a queried or inserted string. A hash set evaluates exact membership in $O(L)$ expected time by hashing the full string, yet it cannot answer prefix queries (`startsWith`) without scanning all $n$ stored words in $O(n \cdot L)$ time. Materializing a second hash set containing every prefix of every inserted word restores $O(L)$ prefix lookup, but inflates insertion cost to $O(L^2)$ time and $O(n \cdot L^2)$ space because each word of length $L$ must copy and hash $L$ distinct prefix strings.
 
 A **trie** (prefix tree) eliminates both bottlenecks by factoring common prefixes into a single rooted tree. Each directed edge carries one character from the alphabet, and each node represents the exact prefix spelled along the unique path from the root to that node. Every node stores two fields: a `children` transition table and a boolean `isWord` terminator flag.
 
@@ -129,6 +131,7 @@ public class Trie {
     /** @param word word to insert */
     public void insert(String word) {
         TrieNode node = root;
+
         for (char c : word.toCharArray()) {
             if (node.children[c - 'a'] == null) node.children[c - 'a'] = new TrieNode();
             node = node.children[c - 'a'];
@@ -155,10 +158,12 @@ public class Trie {
 
     private TrieNode walk(String s) {
         TrieNode node = root;
+
         for (char c : s.toCharArray()) {
             if (node.children[c - 'a'] == null) return null;
             node = node.children[c - 'a'];
         }
+
         return node;
     }
 }
@@ -179,10 +184,12 @@ class Trie {
 
     Node* walk(const std::string& s) {
         Node* node = root;
+
         for (char c : s) {
             if (!node->children.count(c)) return nullptr;
             node = node->children[c];
         }
+
         return node;
     }
 
@@ -190,6 +197,7 @@ public:
     /** @param word word to insert */
     void insert(std::string word) {
         Node* node = root;
+
         for (char c : word) {
             if (!node->children.count(c)) node->children[c] = new Node();
             node = node->children[c];
@@ -230,6 +238,7 @@ class Trie:
 
     def insert(self, word: str) -> None:
         node = self.root
+
         for c in word:
             if c not in node.children:
                 node.children[c] = self._Node()
@@ -245,10 +254,12 @@ class Trie:
 
     def _walk(self, s: str):
         node = self.root
+
         for c in s:
             if c not in node.children:
                 return None
             node = node.children[c]
+
         return node
 ```
 
@@ -273,6 +284,7 @@ impl Trie {
 
     pub fn insert(&mut self, word: &str) {
         let mut current: NodeIndex = 0;
+
         for b in word.bytes() {
             let slot = (b - b'a') as usize;
             current = match self.nodes[current].children[slot] {
@@ -298,6 +310,7 @@ impl Trie {
 
     fn walk(&self, s: &str) -> Option<NodeIndex> {
         let mut current: NodeIndex = 0;
+
         for b in s.bytes() {
             let slot = (b - b'a') as usize;
             current = self.nodes[current].children[slot]?;
@@ -320,6 +333,7 @@ impl Trie {
 
     fn insert(&mut self, word: String) {
         let mut curr = 0;
+
         for b in word.bytes() {
             let i = (b - b'a') as usize;
             if let Some(next) = self.nodes[curr].0[i] {
@@ -344,6 +358,7 @@ impl Trie {
 
     fn walk(&self, s: &str) -> Option<usize> {
         let mut curr = 0;
+
         for b in s.bytes() {
             curr = self.nodes[curr].0[(b - b'a') as usize]?;
         }
@@ -371,17 +386,21 @@ The `search("app")` trace illustrates the core invariant: before `insert("app")`
 
 ## Complexity
 
-**Time.** Each operation traverses at most $L$ edges along the word or prefix:
+**Time.** Let $L$ be the length of the input word or prefix. Each operation traverses at most $L$ edges from the root:
 
 $$
 T_{\text{insert/search/startsWith}}(L) = O(L)
 $$
 
-**Space.** One node per distinct prefix character across all stored words (shared prefixes are stored once):
+In the algorithm, each character in the loop advances `currentNode` across a single child edge, so lookup work depends only on query length and ignores every unrelated branch in the trie.
+
+**Space.** Each distinct prefix character across all stored words allocates one node, while shared prefixes are stored once:
 
 $$
 S = O(\text{total characters})
 $$
+
+Physically, inserting `"app"` after `"apple"` allocates zero additional nodes because the path `a -> p -> p` already exists; only previously unseen suffixes grow the tree.
 
 ## Variants and Follow-Ups
 

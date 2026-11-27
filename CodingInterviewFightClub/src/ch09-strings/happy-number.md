@@ -22,11 +22,13 @@ Input:  n = 2    -> Output: false
 
 ## Intuition: Bounded Digit-Square Orbits and Cycle Detection
 
+Trace the two examples to see why every trajectory either hits `1` or falls into a finite loop. Starting from `n = 19`, squaring and summing digits yields $1^2 + 9^2 = 82 \to 68 \to 100 \to 1$, terminating at `1`. Starting from `n = 2`, the sequence produces $2 \to 4 \to 16 \to 37 \to 58 \to 89 \to 145 \to 42 \to 20 \to 4$, looping back to `4` forever. A large number can never grow indefinitely under this rule: even a 10-digit 32-bit integer (at most `2,147,483,647`) drops to at most $10 \times 9^2 = 810$ on its first step, and any 3-digit number drops to at most $3 \times 9^2 = 243$ on the next step.
+
 A straightforward simulation that repeatedly replaces `n` with the sum of its squared digits until `n == 1` fails to terminate on unhappy inputs such as `n = 2`. Without state tracking, the sequence enters an infinite periodic loop rather than diverging to infinity, so no arbitrary step cap or overflow check provides a sound stopping rule.
 
-The mathematical invariant that guarantees termination is a strict contraction bound on the digit-square transition $f(n) = \sum_{i} d_i^2$. For any integer $n$ with $k \ge 4$ decimal digits, the smallest $k$-digit integer is $10^{k-1}$, whereas its image satisfies $f(n) \le 81k < 10^{k-1} \le n$. Consequently, $f$ strictly decreases every integer with four or more digits until it falls below $1000$. For any 32-bit signed integer ($k \le 10$), the first transition already satisfies $f(n) \le 10 \times 9^2 = 810$, and every subsequent value stays within $[1, 243]$ (since $f(999) = 243$).
+The mathematical invariant that guarantees termination is a strict contraction bound on the digit-square transition $f(n) = \sum_{i} d_i^2$, where $d_i \in \{0, \dots, 9\}$ are the base-10 digits of $n$. For any integer $n$ with $k \ge 4$ decimal digits, the smallest $k$-digit integer is $10^{k-1}$, whereas its image satisfies $f(n) \le 81k < 10^{k-1} \le n$. In the algorithm, this inequality means every call `num = next(num)` strictly pulls any integer with four or more digits downward until it falls below $1000$. For any 32-bit signed integer ($k \le 10$), the first transition already satisfies $f(n) \le 10 \times 9^2 = 810$, and every subsequent value stays within $[1, 243]$ (since $f(999) = 243$).
 
-Because the transition $f$ defines a deterministic functional graph of out-degree $1$ on a finite attracting set of at most $243$ states, the pigeonhole principle guarantees that every orbit either reaches the fixed point `1` or revisits a prior state within at most $244$ steps, entering a cycle. Recording visited values in a hash set detects any cycle immediately.
+Because the transition $f$ defines a deterministic functional graph of out-degree $1$ on a finite attracting set of at most $243$ states, the pigeonhole principle guarantees that every orbit either reaches the fixed point `1` or revisits a prior state within at most $244$ steps, entering a cycle. Recording each visited value in the `seen` hash set before advancing `num = next(num)` detects any repeated state in $O(1)$ average time and exits the loop immediately.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -109,11 +111,13 @@ import java.util.*;
 public class HappyNumber {
     private int next(int n) {
         int sum = 0;
+
         while (n > 0) {
             int d = n % 10;
             n /= 10;
             sum += d * d;
         }
+
         return sum;
     }
 
@@ -127,6 +131,7 @@ public class HappyNumber {
         while (n != 1 && seen.add(n)) {
             n = next(n);
         }
+
         return n == 1;
     }
 }
@@ -138,11 +143,13 @@ public class HappyNumber {
 class HappyNumber {
     int next(int n) {
         int sum = 0;
+
         while (n > 0) {
             int d = n % 10;
             n /= 10;
             sum += d * d;
         }
+
         return sum;
     }
 
@@ -158,6 +165,7 @@ public:
             seen.insert(n);
             n = next(n);
         }
+
         return n == 1;
     }
 };
@@ -173,6 +181,7 @@ def is_happy(n: int) -> bool:
         return sum(int(d) ** 2 for d in str(num))
 
     seen = set()
+
     while n != 1 and n not in seen:
         seen.add(n)
         n = next_num(n)
@@ -189,11 +198,13 @@ impl Solution {
     pub fn is_happy(n: i32) -> bool {
         fn next(mut num: i32) -> i32 {
             let mut sum = 0;
+
             while num > 0 {
                 let d = num % 10;
                 num /= 10;
                 sum += d * d;
             }
+
             sum
         }
 
@@ -219,13 +230,13 @@ Input: 2: 2 -> 4 -> 16 -> 37 -> 58 -> 89 -> 145 -> 42 -> 20 -> 4 (cycle) -> fals
 
 ## Complexity
 
-**Time.** Extracting digits of $n$ takes $O(\log n)$ time; after the first step, all intermediate values are bounded by a small constant:
+**Time.** Extracting the $\lfloor \log_{10} n \rfloor + 1$ base-10 digits of the input integer $n$ takes $O(\log n)$ time on the first call to `next(n)`. Every subsequent step stays within a bounded range (at most $243$ for 32-bit inputs), so the total number of digit extractions across the entire trajectory is dominated by the initial reduction:
 
 $$
 T = O(\log n)
 $$
 
-**Space.** The hash set stores the distinct values visited before reaching `1` or repeating:
+**Space.** The hash set `seen` stores each distinct value visited before reaching `1` or repeating a state, bounded by the number of steps along the contracting trajectory:
 
 $$
 S = O(\log n)

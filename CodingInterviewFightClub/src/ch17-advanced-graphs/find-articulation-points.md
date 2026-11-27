@@ -22,16 +22,20 @@ Output: {2, 3}   (removing 2 splits {0,1} from {3,4}; removing 3 splits 2's side
 
 ## Intuition: Cut-Vertex Characterization via Low-Link Values
 
+Inspect the 5-vertex example `[[0, 1], [0, 2], [1, 2], [2, 3], [3, 4]]`: vertices `{0, 1, 2}` form a triangle with a tail `2 - 3 - 4` attached to vertex `2`. Deleting vertex `0` or `1` leaves the rest of the graph connected because the remaining two triangle vertices still link together; deleting vertex `2` splits `{0, 1}` from `{3, 4}`, and deleting vertex `3` isolates leaf `4`. Notice the subtle difference from bridges: even if vertex `3`'s subtree had an extra edge looping back to `2` itself, deleting `2` would still delete that edge and strand `{3, 4}`, so a child subtree escapes disconnection only if it reaches *strictly above* `2` (for example, to `0` or `1`).
+
 ### Why the Baseline Fails
 
-Testing every vertex by deleting it and running BFS or DFS to count connected components takes $O(V \cdot (V + E))$ time. At $n = 10^5$, this quadratic scan becomes intractable.
+Testing every vertex in a graph with $V = n$ vertices and $E$ edges by deleting it and running BFS or DFS to count connected components takes $O(V \cdot (V + E))$ time. At $n = 10^5$, this quadratic scan becomes intractable.
 
 ### The Structural Invariant
 
-Like Tarjan's bridge-finding traversal ([17.10](critical-connections-in-a-network.md)), a single depth-first search records a discovery timestamp `label[u]` and a low-link value `low[u]` (the smallest discovery timestamp reachable from the DFS subtree of `u` via tree edges and at most one back edge). A vertex `u` is an articulation point if and only if one of two structural conditions holds:
+Like Tarjan's bridge-finding traversal ([17.10](critical-connections-in-a-network.md)), a single depth-first search records a discovery timestamp `label[u]` for each vertex $u$ and a low-link value `low[u]` (the smallest discovery timestamp reachable from the DFS subtree of $u$ via tree edges and at most one back edge). A vertex $u$ is an articulation point if and only if one of two structural conditions holds:
 
-- **Root rule (`parent == -1`):** `u` has at least two independent DFS-tree children, so removing `u` separates their subtrees (which cannot have cross edges in an undirected DFS).
-- **Non-root rule (`parent != -1`):** `u` has at least one DFS child `v` with `low[v] >= label[u]`, meaning the subtree of `v` cannot bypass `u` to reach any strict ancestor of `u`.
+- **Root rule (`parent == -1`):** $u$ has at least two independent DFS-tree children (`children >= 2`), so removing $u$ separates their subtrees (which cannot have cross edges in an undirected DFS).
+- **Non-root rule (`parent != -1`):** $u$ has at least one DFS child $v$ with `low[v] >= label[u]`, meaning the subtree of $v$ cannot bypass $u$ to reach any strict ancestor of $u$.
+
+Physically in `dfs(u, parent)`, after returning from each unvisited tree child `v`, the algorithm updates `low[u] = min(low[u], low[v])` and immediately inserts `u` into `cutVertices` whenever either the root rule (`children >= 2`) or the non-root rule (`low[v] >= label[u]`) triggers:
 
 ```kotlin
 fun dfs(u: Int, parent: Int) {
@@ -174,6 +178,7 @@ public class FindArticulationPoints {
     @SuppressWarnings("unchecked")
     public List<Integer> findCutVertices(int n, List<List<Integer>> connections) {
         g = new ArrayList[n];
+
         for (int i = 0; i < n; i++) g[i] = new ArrayList<>();
         label = new int[n];
         low = new int[n];
@@ -185,6 +190,7 @@ public class FindArticulationPoints {
         }
 
         Set<Integer> cuts = new HashSet<>();
+
         for (int i = 0; i < n; i++) if (label[i] == -1) dfs(i, -1, cuts);
         return new ArrayList<>(cuts);
     }
@@ -237,6 +243,7 @@ public:
         }
 
         std::set<int> cuts;
+
         for (int i = 0; i < n; i++) if (label[i] == -1) dfs(i, -1, cuts);
         return cuts;
     }
@@ -251,6 +258,7 @@ def find_cut_vertices(n: int, connections: list[list[int]]) -> set[int]:
     @return:            articulation points
     """
     graph = [[] for _ in range(n)]
+
     for u, v in connections:
         graph[u].append(v)
         graph[v].append(u)
@@ -285,6 +293,7 @@ def find_cut_vertices(n: int, connections: list[list[int]]) -> set[int]:
     for i in range(n):
         if label[i] == -1:
             dfs(i, -1)
+
     return cuts
 ```
 
@@ -298,6 +307,7 @@ impl Solution {
     pub fn find_cut_vertices(n: i32, connections: Vec<Vec<i32>>) -> HashSet<i32> {
         let n = n as usize;
         let mut g = vec![Vec::new(); n];
+
         for e in &connections {
             g[e[0] as usize].push(e[1] as usize);
             g[e[1] as usize].push(e[0] as usize);
@@ -334,6 +344,7 @@ impl Solution {
         for i in 0..n {
             if label[i] == -1 { dfs(i, -1, &g, &mut label, &mut low, &mut time, &mut cuts); }
         }
+
         cuts
     }
 }

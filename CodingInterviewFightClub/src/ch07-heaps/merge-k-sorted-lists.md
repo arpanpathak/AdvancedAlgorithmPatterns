@@ -22,14 +22,16 @@ Output: [1,1,2,3,4,4,5,6]
 
 ## Intuition: Maintaining a Min-Heap Over k Active Frontiers
 
-Merging $k$ sorted linked lists generalizes the two-list merge of [Chapter 4](../ch04-linked-lists/pattern-primer.md) from two active fronts to $k$ active fronts. Two direct baselines fail to scale as $k$ grows: scanning all $k$ active heads linearly at each output position requires $O(N \cdot k)$ comparisons across $N$ total nodes, and merging lists sequentially one by one (`(((L0 + L1) + L2) + ...)`) re-traverses earlier nodes up to $k - 1$ times, also degrading to $O(N \cdot k)$.
+Consider `lists = [[1,4,5], [1,3,4], [2,6]]` ($k = 3$ sorted lists). Because each list is already sorted in non-decreasing order, the smallest unmerged node anywhere in the input must be one of the three current head nodes: `1` (from `L0`), `1` (from `L1`), or `2` (from `L2`). Placing only those `3` active fronts into a min-heap immediately surfaces `1` from `L0`; appending `1` to the output and pushing `L0`'s next node `4` into the heap keeps the frontier at size `3` (`[1(L1), 2(L2), 4(L0)]`) until every list drains.
 
-Because each input list is already sorted in non-decreasing order, the globally smallest unmerged node must be the current head of one of the $k$ lists. Storing only those $k$ active heads in a **min-heap** exposes the global minimum in $O(1)$ time and replaces it with its successor in $O(\log k)$ time.
+More generally, let $k$ be the number of input lists and $N$ be the total number of nodes across all lists. Merging $k$ sorted linked lists generalizes the two-list merge of [Chapter 4](../ch04-linked-lists/pattern-primer.md) from two active fronts to $k$ active fronts. Two direct baselines fail to scale as $k$ grows: scanning all $k$ active heads linearly at each output position requires $O(N \cdot k)$ comparisons across $N$ total nodes, and merging lists sequentially one by one (`(((L0 + L1) + L2) + ...)`) re-traverses earlier nodes up to $k - 1$ times, also degrading to $O(N \cdot k)$.
+
+Storing only the $k$ active heads in a **min-heap** exposes the global minimum in $O(1)$ time and replaces it with its successor in $O(\log k)$ time.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Bounded k-way frontier invariant:** At every iteration, the min-heap contains exactly one node from each non-exhausted input list, so its size never exceeds $k$. Extracting the minimum node `smallest` produces the next element of the globally sorted output, and pushing `smallest.next` (when non-null) restores the frontier in $O(\log k)$ time. Across $N$ total nodes, total work is strictly $O(N \log k)$ with $O(k)$ auxiliary space.
+**Bounded k-way frontier invariant:** At every iteration, the min-heap contains exactly one node from each non-exhausted input list, so its size never exceeds $k$. Physically, `pq.poll()` extracts the globally smallest node `smallest`, appends it to `current.next`, and pushes `smallest.next` (when non-null) back into `pq` in $O(\log k)$ time. Across $N$ total nodes, total work is strictly $O(N \log k)$ with $O(k)$ auxiliary space.
 
 </div>
 
@@ -142,6 +144,7 @@ public class MergeKSortedLists {
 
             if (smallest.next != null) pq.offer(smallest.next);
         }
+
         return dummy.next;
     }
 }
@@ -176,6 +179,7 @@ public:
 
             if (smallest->next) pq.push(smallest->next);
         }
+
         return dummy.next;
     }
 };
@@ -226,6 +230,7 @@ impl ListArena {
     /// Merges k sorted lists represented by head indices inside a contiguous arena.
     pub fn merge_k_lists(&mut self, heads: &[Option<NodeIndex>]) -> Option<NodeIndex> {
         let mut heap: BinaryHeap<Reverse<(i32, NodeIndex)>> = BinaryHeap::new();
+
         for &head in heads {
             if let Some(idx) = head {
                 heap.push(Reverse((self.nodes[idx].val, idx)));
@@ -247,6 +252,7 @@ impl ListArena {
             }
             tail = Some(idx);
         }
+
         merged_head
     }
 }
@@ -282,6 +288,7 @@ impl Solution {
     /// @return      merged sorted list
     pub fn merge_k_lists(lists: Vec<Option<Box<ListNode>>>) -> Option<Box<ListNode>> {
         let mut heap: BinaryHeap<Box<ListNode>> = BinaryHeap::new();
+
         for list in lists.into_iter().flatten() {
             heap.push(list);
         }
@@ -363,6 +370,7 @@ class MergeKSortedList {
 def merge_two_lists(l1, l2):
     dummy = ListNode(0)
     cur = dummy
+
     while l1 and l2:
         if l1.val < l2.val:
             cur.next, l1 = l1, l1.next
@@ -378,6 +386,7 @@ def merge_k_lists(lists):
             return lists[lo]
         mid = (lo + hi) // 2
         return merge_two_lists(merge(lo, mid), merge(mid + 1, hi))
+
     return merge(0, len(lists) - 1) if lists else None
 ```
 
@@ -400,6 +409,7 @@ public class MergeKSortedLists {
 
     private ListNode mergeTwoLists(ListNode a, ListNode b) {
         ListNode dummy = new ListNode(0), cur = dummy;
+
         while (a != null && b != null) {
             if (a.val < b.val) { cur.next = a; a = a.next; }
             else               { cur.next = b; b = b.next; }
@@ -433,6 +443,7 @@ private:
     ListNode* mergeTwoLists(ListNode* a, ListNode* b) {
         ListNode dummy(0);
         ListNode* cur = &dummy;
+
         while (a && b) {
             if (a->val < b->val) { cur->next = a; a = a->next; }
             else                 { cur->next = b; b = b->next; }
@@ -487,6 +498,7 @@ impl ListArena {
             Some(t) => self.nodes[t].next = remaining,
             None => head = remaining,
         }
+
         head
     }
 
@@ -527,6 +539,7 @@ impl Solution {
         ) -> Option<Box<ListNode>> {
             let mut dummy = Box::new(ListNode::new(0));
             let mut cur = &mut dummy;
+
             while let (Some(na), Some(nb)) = (a.as_ref(), b.as_ref()) {
                 let mut chosen = if na.val < nb.val {
                     let mut node = a.take()?;
@@ -603,8 +616,8 @@ The merge tree has height $\lceil \log_2 3 \rceil = 2$: every node participates 
 
 **Theorem (Top-Down Correctness).** For every valid index range `lo <= hi`, `merge(lo, hi)` returns the sorted merge of `lists[lo..hi]`.
 
-*Proof by strong induction on segment length* $m = \text{hi} - \text{lo} + 1$.
-For the base case $m = 1$, `merge(lo, lo)` returns `lists[lo]`, which is sorted by the problem specification. For the inductive step $m > 1$, both subsegments `lists[lo..mid]` and `lists[mid + 1..hi]` have strictly smaller length than $m$; by the induction hypothesis, `merge(lo, mid)` and `merge(mid + 1, hi)` return their respective sorted merges. Applying the Two-List Merge Lemma establishes that `mergeTwoLists` produces the sorted merge of `lists[lo..hi]`. Evaluating at `lo = 0, hi = k - 1` yields the sorted merge of all $k$ lists. $\blacksquare$
+*Proof by strong induction on segment length* $m = \text{hi} - \text{lo} + 1$ (the number of lists in `lists[lo..hi]`).
+For the base case $m = 1$, `merge(lo, lo)` returns `lists[lo]`, which is sorted by the problem specification. For the inductive step $m > 1$, both subsegments `lists[lo..mid]` and `lists[mid + 1..hi]` have strictly smaller length than $m$; by the induction hypothesis, `merge(lo, mid)` and `merge(mid + 1, hi)` return their respective sorted merges. Applying the Two-List Merge Lemma establishes that `mergeTwoLists` produces the sorted merge of `lists[lo..hi]`. Evaluating at `lo = 0, hi = k - 1` yields the sorted merge of all $k$ lists. Physically, halving $m$ at each call ensures that every node passes through at most $\lceil \log_2 k \rceil$ calls to `mergeTwoLists`. $\blacksquare$
 
 ## Approach 4: Divide and Conquer, Bottom-Up (Iterative; `MergeKSortedListIterative.kt`)
 
@@ -664,10 +677,12 @@ def merge_k_lists(lists):
         return None
     interval = 1
     n = len(lists)
+
     while interval < n:
         for i in range(0, n - interval, interval * 2):
             lists[i] = merge_two_lists(lists[i], lists[i + interval])
         interval *= 2
+
     return lists[0]
 ```
 
@@ -681,17 +696,20 @@ public class MergeKSortedListsIterative {
         if (lists.length == 0) return null;
 
         int interval = 1;
+
         while (interval < lists.length) {
             for (int i = 0; i < lists.length - interval; i += interval * 2) {
                 lists[i] = mergeTwoLists(lists[i], lists[i + interval]);
             }
             interval *= 2;
         }
+
         return lists[0];
     }
 
     private ListNode mergeTwoLists(ListNode a, ListNode b) {
         ListNode dummy = new ListNode(0), cur = dummy;
+
         while (a != null && b != null) {
             if (a.val < b.val) { cur.next = a; a = a.next; }
             else               { cur.next = b; b = b.next; }
@@ -714,12 +732,14 @@ public:
         if (lists.empty()) return nullptr;
 
         int interval = 1;
+
         while (interval < (int)lists.size()) {
             for (int i = 0; i < (int)lists.size() - interval; i += interval * 2) {
                 lists[i] = mergeTwoLists(lists[i], lists[i + interval]);
             }
             interval *= 2;
         }
+
         return lists[0];
     }
 
@@ -727,6 +747,7 @@ private:
     ListNode* mergeTwoLists(ListNode* a, ListNode* b) {
         ListNode dummy(0);
         ListNode* cur = &dummy;
+
         while (a && b) {
             if (a->val < b->val) { cur->next = a; a = a->next; }
             else                 { cur->next = b; b = b->next; }
@@ -781,6 +802,7 @@ impl ListArena {
             Some(t) => self.nodes[t].next = remaining,
             None => head = remaining,
         }
+
         head
     }
 
@@ -791,8 +813,10 @@ impl ListArena {
         }
         let n = heads.len();
         let mut interval = 1;
+
         while interval < n {
             let mut i = 0;
+
             while i + interval < n {
                 heads[i] = self.merge_two(heads[i], heads[i + interval]);
                 i += interval * 2;
@@ -820,6 +844,7 @@ impl Solution {
         ) -> Option<Box<ListNode>> {
             let mut dummy = Box::new(ListNode::new(0));
             let mut cur = &mut dummy;
+
             while let (Some(na), Some(nb)) = (a.as_ref(), b.as_ref()) {
                 let mut chosen = if na.val < nb.val {
                     let mut node = a.take()?;
@@ -842,8 +867,10 @@ impl Solution {
 
         let mut interval = 1;
         let n = lists.len();
+
         while interval < n {
             let mut i = 0;
+
             while i + interval < n {
                 let right = lists[i + interval].take();
                 let left = lists[i].take();
@@ -919,9 +946,9 @@ Even when $k = 3$ differs from a power of two, the bound `n - interval` naturall
 
 ### Correctness Proof (Bottom-Up)
 
-**Loop Invariant.** At the start of the round with `interval = d`, for every index `i` that is a multiple of `d` (and in particular every multiple of `2d`), `lists[i]` holds the sorted merge of the original lists in the range `i .. min(n - 1, i + d - 1)`.
+**Loop Invariant.** Let $n$ be the number of input lists and let $d = \text{interval}$ denote the current block span (measured in original lists) at the start of a round. For every index `i` that is a multiple of `d` (and in particular every multiple of `2d`), `lists[i]` holds the sorted merge of the original lists in the range `i .. min(n - 1, i + d - 1)`.
 
-For the base case $d = 1$, every index `i` holds the original `lists[i]`, which is the sorted merge of the singleton range `i .. i`. For the inductive step, during the round with `interval = d`, each write position `i` (a multiple of `2d`) merges `lists[i]` (the sorted merge of `i .. i + d - 1` by the invariant) with `lists[i + d]` (the sorted merge of `i + d .. min(n - 1, i + 2d - 1)` by the invariant, since `i + d` is a multiple of `d`). By the Two-List Merge Lemma, the result stored in `lists[i]` is the sorted merge of `i .. min(n - 1, i + 2d - 1)`. Any trailing multiple `i` of `2d` with `i + d >= n` already satisfies `min(n - 1, i + d - 1) = n - 1 = min(n - 1, i + 2d - 1)`, so leaving it unmodified preserves the invariant for `interval = 2d`. $\blacksquare$
+For the base case $d = 1$, every index `i` holds the original `lists[i]`, which is the sorted merge of the singleton range `i .. i`. For the inductive step, during the round with `interval = d`, each write position `i` (a multiple of `2d`) merges `lists[i]` (the sorted merge of `i .. i + d - 1` by the invariant) with `lists[i + d]` (the sorted merge of `i + d .. min(n - 1, i + 2d - 1)` by the invariant, since `i + d` is a multiple of `d`). By the Two-List Merge Lemma, the assignment `lists[i] = mergeTwoLists(lists[i], lists[i + interval])` stores the sorted merge of `i .. min(n - 1, i + 2d - 1)` back into slot `i`. Any trailing multiple `i` of `2d` with `i + d >= n` already satisfies `min(n - 1, i + d - 1) = n - 1 = min(n - 1, i + 2d - 1)`, so leaving it unmodified preserves the invariant for `interval = 2d`. $\blacksquare$
 
 **Termination and Conclusion.** Because `interval` doubles in each round, after $\lceil \log_2 n \rceil$ rounds `interval >= n` and the outer loop terminates. Applying the loop invariant at `i = 0` guarantees that `lists[0]` holds the sorted merge of `0 .. n - 1`, which is the complete answer. $\blacksquare$
 
@@ -929,17 +956,21 @@ For the base case $d = 1$, every index `i` holds the original `lists[i]`, which 
 
 All three optimal algorithms (min-heap, top-down divide and conquer, and bottom-up divide and conquer) run in $O(n \log k)$ time, whereas sequential pairwise merging requires $O(n \cdot k)$ time. Counting the number of merge operations experienced by a single node exposes the exact source of this separation.
 
-Assume $k$ lists of equal length $s$, so that $n = k \cdot s$, and track the first node of list $1$. Under **sequential pairwise merging**, step 1 merges list 1 with list 2, step 2 merges the accumulated result with list 3, and so on across $k - 1$ steps. Every node in list 1 is examined $k - 1$ times, and summing the work across all $k - 1$ merges gives:
+Assume $k$ lists of equal length $s$, so that the total node count is $n = k \cdot s$, and track the first node of list $1$. Under **sequential pairwise merging**, step 1 merges list 1 with list 2, step 2 merges the accumulated result with list 3, and so on across $k - 1$ steps. Every node in list 1 is examined $k - 1$ times, and summing the work across all $k - 1$ merges gives:
 
 $$
 \text{seq} \;=\; \underbrace{2s}_{\text{step 1}} + \underbrace{3s}_{\text{step 2}} + \cdots + \underbrace{ks}_{\text{step k−1}} \;\approx\; \frac{s\,k^2}{2} \;=\; O(nk)
 $$
+
+Physically, this quadratic sum reflects the pointer loop re-walking the entire growing prefix list from start to finish on every newly added list.
 
 Under **divide and conquer** (either top-down or bottom-up), every node participates in one merge at level 1, one merge at level 2, and so forth up a balanced tree of height $\lceil \log_2 k \rceil$. Every node is therefore examined at most $\lceil \log_2 k \rceil$ times regardless of which list it originated from:
 
 $$
 \text{dc} \;=\; n \cdot \lceil \log_2 k \rceil \;=\; O(n \log k)
 $$
+
+Physically, each doubling round (or recursion level) touches every node once across disjoint pairs of lists, capping the total pointer visits per node at $\lceil \log_2 k \rceil$.
 
 For $k = 1000$ single-node lists, sequential merging performs roughly $499{,}500$ comparisons whereas divide and conquer performs roughly $10{,}000$ comparisons. Halving reduces the dependence on $k$ from linear to logarithmic, delivering an asymptotic speedup that widens linearly as $k$ grows.
 

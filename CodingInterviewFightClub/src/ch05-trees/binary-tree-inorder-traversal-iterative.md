@@ -29,7 +29,9 @@ Input:  root = [1]   -> Output: [1]
 
 ## Intuition: Replacing the Call Stack with an Explicit Stack
 
-Recursive in-order traversal follows the definition `inorder(node) = inorder(node.left); visit(node); inorder(node.right)`, delegating ancestor retention to the runtime call stack. Each active recursive frame occupies fixed stack space, so on a degenerate skewed tree of height $h = n \approx 10^5$, the bounded thread call stack exhausts its limit and terminates with a stack overflow (`StackOverflowError` or segmentation fault). In addition, recursion cannot pause and resume lazily between visits without coroutine support.
+Walking the example tree `1 -> right 2 -> left 3` without recursion shows how an explicit stack replaces active function calls: starting at `1`, push `1` onto the stack and step left into `null`; pop `1`, append `1` to `result`, and step right to `2`; push `2`, step left and push `3`, and step left into `null`; finally pop and append `3`, then pop and append `2`, yielding `[1, 3, 2]`.
+
+Let $n$ denote the number of nodes in the tree and $h$ denote its height. Recursive in-order traversal follows the definition `inorder(node) = inorder(node.left); visit(node); inorder(node.right)`, delegating ancestor retention to the runtime call stack. Each active recursive frame occupies fixed stack space, so on a degenerate skewed tree of height $h = n \approx 10^5$, the bounded thread call stack exhausts its limit and terminates with a stack overflow (`StackOverflowError` or segmentation fault). In addition, recursion cannot pause and resume lazily between visits without coroutine support.
 
 An iterative implementation relocates that exact activation state onto a heap-allocated stack. The governing invariant is that `stack` stores the active left spine of ancestors whose left subtrees are currently being explored and whose own values and right subtrees remain unvisited. At the start of every outer loop iteration (`while (current != null || stack.isNotEmpty())`), every node strictly to the left of `current` (when `current != null`) or strictly to the left of the top of `stack` (when `current == null`) has already been appended to `result`. Pushing each node while descending along `left` pointers defers visitation until a null left child is reached; popping the top node then guarantees its entire left subtree has been processed, permitting immediate recording of its value and transition to `current.right`. As summarized in the [traversal reference](pattern-primer.md), in-order traversal processes the left spine before the node and then the right spine.
 
@@ -124,6 +126,7 @@ public class BinaryTreeInorderTraversalIterative {
             result.add(current.val);             // visit
             current = current.right;             // now its right subtree
         }
+
         return result;
     }
 }
@@ -154,6 +157,7 @@ public:
             result.push_back(current->val);      // visit
             current = current->right;            // now its right subtree
         }
+
         return result;
     }
 };
@@ -176,6 +180,7 @@ def inorder_traversal(root: TreeNode | None) -> list[int]:
         current = stack.pop()            # leftmost unvisited node
         result.append(current.val)       # visit
         current = current.right          # now its right subtree
+
     return result
 ```
 
@@ -268,11 +273,15 @@ On a binary search tree, in-order traversal produces the keys in non-decreasing 
 
 ## Complexity
 
+Let $n$ denote the number of nodes in the tree and $h$ denote its height.
+
 **Time.** Each node is pushed once and popped once:
 
 $$
 T(n) = O(n)
 $$
+
+Because the inner descent loop pushes each node onto `stack` at most once and the visit step pops each node at most once, the total work across both nested loops is strictly linear in $n$.
 
 **Space.** The explicit stack holds at most one left spine at any instant; the worst case occurs on a skewed tree:
 
@@ -280,7 +289,7 @@ $$
 S(n) = O(h) \text{ on the heap (no call-stack risk)}, \quad h \in [\log n, n]
 $$
 
-Although the asymptotic bounds match recursion, storing the stack on the heap allows a $10^5$-node skewed tree to be traversed safely where a recursive implementation would trigger a `StackOverflowError`.
+At any step, `stack` stores only the unvisited ancestors along the current root-to-node path, ranging from $\log n$ entries on a balanced tree to $n$ entries on a left-skewed chain. Although the asymptotic bounds match recursion, storing the stack on the heap allows a $10^5$-node skewed tree to be traversed safely where a recursive implementation would trigger a `StackOverflowError`.
 
 ## Variants and Follow-Ups
 

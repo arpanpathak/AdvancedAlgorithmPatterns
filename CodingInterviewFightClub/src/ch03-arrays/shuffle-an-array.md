@@ -23,9 +23,11 @@ Design a data structure initialized with an integer array `nums` supporting two 
 
 ## Intuition: Fisher–Yates In-Place Sampling
 
-Two common baselines fail either the runtime target or the uniformity requirement. Assigning each element a random key and sorting by key produces a uniform permutation (barring key collisions), but requires $O(n \log n)$ time and extra memory for key-element pairs. Conversely, looping `i` from `0` to `n - 1` and swapping `nums[i]` with a random index `j` drawn from the entire array `[0, n - 1]` runs in $O(n)$ time, yet is mathematically biased: it generates $n^n$ equally likely random choice sequences mapped onto $n!$ permutations. For every $n \ge 3$, $n!$ does not divide $n^n$ (for example, $3^3 = 27$ is not divisible by $3! = 6$), so by the pigeonhole principle some permutations must receive strictly higher probability than others.
+Picture dealing `nums = [1, 2, 3]` from right to left to fill three output slots. For the last slot (index `2`), all 3 elements `[1, 2, 3]` remain in the unfixed pool, so one candidate is chosen uniformly at random (probability $1/3$) and swapped into index `2`. Suppose `1` is drawn and swapped with `3`, leaving `[3, 2]` unfixed and `[1]` locked at the end. For index `1`, only the 2 remaining candidates `[3, 2]` are eligible (probability $1/2$ each); once index `1` is filled, the lone remaining element stays at index `0` with probability $1$. Every one of the $3! = 6$ permutations arises from one unique sequence of draws with probability $(1/3) \cdot (1/2) \cdot 1 = 1/6$.
 
-The Fisher–Yates (Knuth) shuffle achieves exact $1 / n!$ uniformity in $O(n)$ time by shrinking the sampling pool as each position is finalized. Iterating index `i` downward from `n - 1` to `1`, the algorithm partitions the array into an unfixed prefix `nums[0..i]` of $i + 1$ remaining candidates and a finalized suffix `nums[i+1..n-1]`. It draws `j` uniformly at random from the closed interval `[0, i]` and swaps `nums[i]` with `nums[j]`, locking the chosen element into position `i`:
+For a general array of length $n$, two common baselines fail either the runtime target or the uniformity requirement. Assigning each element a random key and sorting by key produces a uniform permutation (barring key collisions), but requires $O(n \log n)$ time and extra memory for key-element pairs. Conversely, looping index `i` from `0` to `n - 1` and swapping `nums[i]` with a random index `j` drawn from the entire array `[0, n - 1]` runs in $O(n)$ time, yet is mathematically biased: it generates $n^n$ equally likely random choice sequences mapped onto $n!$ permutations. For every $n \ge 3$, $n!$ does not divide $n^n$ (for example, $3^3 = 27$ is not divisible by $3! = 6$), so by the pigeonhole principle some permutations must receive strictly higher probability than others.
+
+The Fisher–Yates (Knuth) shuffle achieves exact $1 / n!$ uniformity in $O(n)$ time by shrinking the sampling pool as each position is finalized. Iterating the boundary index `i` downward from `n - 1` to `1`, the algorithm partitions the array into an unfixed prefix `nums[0..i]` of $i + 1$ remaining candidates and a finalized suffix `nums[i+1..n-1]`. It draws candidate index `j` uniformly at random from the closed interval `[0, i]` and swaps `nums[i]` with `nums[j]`, locking the chosen element into position `i`:
 
 ```kotlin
 val rand = Random()
@@ -42,7 +44,7 @@ Drawing <code>j</code> uniformly from the shrinking prefix <code>[0, i]</code> p
 
 </div>
 
-**Inductive uniformity invariant.** Before step `i`, each of the $i + 1$ elements residing in `nums[0..i]` has been selected for none of the finalized suffix positions `i + 1..n - 1`. Choosing `j` uniformly from `[0, i]` places each remaining element into slot `i` with conditional probability $1 / (i + 1)$. Multiplying across all steps from $i = n - 1$ down to $i = 1$ assigns every complete permutation probability $\prod_{k=1}^{n} \frac{1}{k} = \frac{1}{n!}$.
+**Inductive uniformity invariant.** Before step `i`, each of the $k = i + 1$ elements residing in `nums[0..i]` has been selected for none of the finalized suffix positions `i + 1..n - 1`. Choosing `j` uniformly from `[0, i]` places each remaining element into slot `i` with conditional probability $1 / k = 1 / (i + 1)$. Multiplying these conditional probabilities across all remaining pool sizes $k$ from $n$ down to $1$ assigns every complete permutation probability $\prod_{k=1}^{n} \frac{1}{k} = \frac{1}{n!}$. Mechanically, each decrement of `i` shrinks the random draw range `[0, i]` by one slot and freezes `nums[i]` in the finalized suffix so that no later swap can disturb it.
 
 **Extension to constrained playlist shuffling.** In the repository, `ShuffleWithRandomness.kt` extends this engine to the constrained playlist problem ("shuffle songs so that no artist repeats within a cooldown window"). Individual per-artist queues are shuffled via Fisher–Yates, and a higher-level scheduler samples uniformly from the pool of currently eligible artists whose cooldown has elapsed. Fisher–Yates supplies the uniform randomization primitive, while the eligible-artist pool enforces the domain constraint.
 
@@ -119,6 +121,7 @@ public class Solution {
             int j = rand.nextInt(i + 1);       // uniform in [0, i]
             int t = a[i]; a[i] = a[j]; a[j] = t;
         }
+
         return a;
     }
 }
@@ -151,6 +154,7 @@ public:
             int j = dist(rng);                 // uniform in [0, i]
             std::swap(a[i], a[j]);
         }
+
         return a;
     }
 };
@@ -170,9 +174,11 @@ class Solution:
 
     def shuffle(self) -> list[int]:
         a = self.original[:]
+
         for i in range(len(a) - 1, 0, -1):
             j = random.randint(0, i)        # uniform in [0, i]
             a[i], a[j] = a[j], a[i]
+
         return a
 ```
 
@@ -198,6 +204,7 @@ impl Solution {
             let j = rng.gen_range(0..=i);   // uniform in [0, i]
             a.swap(i, j);
         }
+
         a
     }
 }

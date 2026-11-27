@@ -29,18 +29,20 @@ Explanation: Scheduling Job 1 ([1, 3), 20), Job 4 ([4, 6), 70), and Job 5 ([6, 9
 
 ## Intuition: Binary-Search Predecessor Selection
 
-This problem is the classical *weighted interval scheduling* formulation that underpins resource allocation and task scheduling engines. Exhaustively testing all $2^n$ job subsets for pairwise non-overlap requires $O(n \cdot 2^n)$ time, which is infeasible for $n = 5 \times 10^4$. Local greedy rules also fail once arbitrary profits are introduced:
+Consider the four jobs in the first example, arranged in ascending order of end time: `[1, 3)` (profit `50`), `[2, 4)` (profit `10`), `[3, 5)` (profit `40`), and `[3, 6)` (profit `70`). When deciding whether to schedule the last job `[3, 6)` for profit `70`, the scheduler compares two options: skip `[3, 6)` and keep the best profit `90` already achievable from the first three jobs, or take `[3, 6)` and jump back to the latest earlier job that finishes by time `3` (`[1, 3)`, profit `50`) for a total of `70 + 50 = 120`. Because the jobs are ordered by finish time, every job compatible with `[3, 6)` sits in a single contiguous prefix at the front of the array.
+
+This problem is the classical *weighted interval scheduling* formulation that underpins resource allocation and task scheduling engines. Exhaustively testing all $2^n$ job subsets over $n$ jobs for pairwise non-overlap requires $O(n \cdot 2^n)$ time, which is infeasible for $n = 5 \times 10^4$. Local greedy rules also fail once arbitrary profits are introduced:
 
 - **Earliest-finish-time greedy fails:** Given `[1, 3)` (profit 10), `[2, 5)` (profit 100), and `[4, 6)` (profit 10), selecting earliest-finishing compatible jobs picks `[1, 3)` and `[4, 6)` for total profit 20, whereas `[2, 5)` alone yields 100.
 - **Highest-profit-first greedy fails:** Given `[1, 10)` (profit 100), `[1, 5)` (profit 70), and `[5, 10)` (profit 70), selecting the highest-profit job `[1, 10)` yields 100, whereas scheduling `[1, 5)` followed by `[5, 10)` yields 140.
 
-Dynamic programming restores optimality through two coordinated mechanisms. First, all jobs are sorted in ascending order of end time. Under this ordering, any prefix of the first $i + 1$ jobs forms a well-defined subproblem, and the set of all jobs that finish on or before $\text{start}_i$ occupies a contiguous prefix of the sorted array. Second, a one-dimensional table $dp[i]$ records the maximum profit achievable using any non-overlapping subset of the first $i + 1$ jobs:
+Dynamic programming restores optimality through two coordinated mechanisms. First, all $n$ jobs are sorted in ascending order of end time, so job $i$ ($0 \le i < n$) has interval $[\text{start}_i, \text{end}_i)$ and weight $\text{profit}_i$. Under this ordering, any prefix of the first $i + 1$ jobs forms a well-defined subproblem, and the set of all jobs that finish on or before $\text{start}_i$ occupies a contiguous prefix of the sorted array. Let $p(i)$ denote the largest index $j < i$ such that $\text{end}_j \le \text{start}_i$ (with $p(i) = -1$ and $dp[-1] = 0$ when no earlier job finishes in time). Second, define $dp[i]$ as the maximum profit achievable using any non-overlapping subset of the first $i + 1$ jobs:
 
 $$
 dp[i] = \max\!\big(\underbrace{dp[i-1]}_{\text{skip job } i}, \underbrace{profit_i + dp[p(i)]}_{\text{take job } i}\big)
 $$
 
-Here $p(i)$ denotes the largest index $j < i$ such that $\text{end}_j \le \text{start}_i$ (with $dp[-1] = 0$ by convention). Because end times are monotonically non-decreasing, $p(i)$ is located in $O(\log n)$ time via binary search over the sorted prefix `0..i-1`, applying the boundary-search framework from [1.0](../ch01-binary-search/pattern-primer.md).
+At each index $i$, the algorithm binary-searches the sorted prefix `0..i-1` to find the predecessor index $p(i)$, adds $\text{profit}_i$ to the cached prefix optimum `dp[p(i)]`, and writes the larger of the skip and take values into `dp[i]`. Because end times are monotonically non-decreasing, $p(i)$ is located in $O(\log n)$ time via binary search over `0..i-1`, applying the boundary-search framework from [1.0](../ch01-binary-search/pattern-primer.md).
 
 The correctness of indexing directly into $dp[p(i)]$ follows from induction on the end-time ordering. Every valid schedule that terminates at or before $\text{start}_i$ consists exclusively of jobs within indices $0 \dots p(i)$, and by the inductive hypothesis $dp[p(i)]$ already captures the highest-profit non-overlapping subset among those jobs. Consequently, committing to job $i$ reduces to one binary search and one constant-time table lookup. Sorting by start time instead of end time destroys this prefix invariant, because a job with a late start time may still finish earlier than a previously indexed job, scattering compatible predecessors across non-contiguous positions.
 
@@ -137,16 +139,19 @@ public class MaximumProfitInJobScheduling {
     public int jobScheduling(int[] startTime, int[] endTime, int[] profit) {
         int n = startTime.length;
         int[][] jobs = new int[n][3];
+
         for (int i = 0; i < n; i++) jobs[i] = new int[]{startTime[i], endTime[i], profit[i]};
         Arrays.sort(jobs, (a, b) -> a[1] - b[1]);        // sort by end time
 
         int[] dp = new int[n];
         dp[0] = jobs[0][2];
+
         for (int i = 1; i < n; i++) {
             dp[i] = dp[i - 1];                            // skip job i
             int prev = findLastNonOverlapping(jobs, i);   // binary search
             dp[i] = Math.max(dp[i], jobs[i][2] + (prev == -1 ? 0 : dp[prev]));
         }
+
         return dp[n - 1];
     }
 
@@ -157,11 +162,13 @@ public class MaximumProfitInJobScheduling {
      */
     private int findLastNonOverlapping(int[][] jobs, int i) {
         int lo = 0, hi = i - 1, best = -1;
+
         while (lo <= hi) {
             int mid = (lo + hi) / 2;
             if (jobs[mid][1] <= jobs[i][0]) { best = mid; lo = mid + 1; }
             else hi = mid - 1;
         }
+
         return best;
     }
 }
@@ -184,16 +191,19 @@ public:
                       const std::vector<int>& profit) {
         int n = (int)startTime.size();
         std::vector<std::array<int, 3>> jobs(n);
+
         for (int i = 0; i < n; i++) jobs[i] = {startTime[i], endTime[i], profit[i]};
         std::sort(jobs.begin(), jobs.end(), [](const auto& a, const auto& b) { return a[1] < b[1]; });
 
         std::vector<int> dp(n);
         dp[0] = jobs[0][2];
+
         for (int i = 1; i < n; i++) {
             dp[i] = dp[i - 1];                              // skip job i
             int prev = findLastNonOverlapping(jobs, i);     // binary search
             dp[i] = std::max(dp[i], jobs[i][2] + (prev == -1 ? 0 : dp[prev]));
         }
+
         return dp[n - 1];
     }
 
@@ -205,11 +215,13 @@ private:
      */
     int findLastNonOverlapping(const std::vector<std::array<int, 3>>& jobs, int i) {
         int lo = 0, hi = i - 1, best = -1;
+
         while (lo <= hi) {
             int mid = (lo + hi) / 2;
             if (jobs[mid][1] <= jobs[i][0]) { best = mid; lo = mid + 1; }
             else hi = mid - 1;
         }
+
         return best;
     }
 };
@@ -234,6 +246,7 @@ def job_scheduling(start_time: list[int], end_time: list[int], profit: list[int]
         @return:  the last index with jobs[idx][1] <= jobs[i][0], or -1
         """
         lo, hi, best = 0, i - 1, -1
+
         while lo <= hi:
             mid = (lo + hi) // 2
             if jobs[mid][1] <= jobs[i][0]:
@@ -241,12 +254,14 @@ def job_scheduling(start_time: list[int], end_time: list[int], profit: list[int]
                 lo = mid + 1
             else:
                 hi = mid - 1
+
         return best
 
     for i in range(1, n):
         dp[i] = dp[i - 1]                                   # skip job i
         prev = last_non_overlapping(i)
         dp[i] = max(dp[i], jobs[i][2] + (dp[prev] if prev != -1 else 0))
+
     return dp[-1]
 ```
 
@@ -265,6 +280,7 @@ impl Solution {
 
         let mut dp = vec![0i32; n];
         dp[0] = jobs[0].2;
+
         for i in 1..n {
             let idx = jobs[..i].partition_point(|j| j.1 <= jobs[i].0);
             let prev = if idx > 0 { dp[idx - 1] } else { 0 };
@@ -299,11 +315,13 @@ At $i = 3$, binary search identifies `jobs[0]` (whose end time $3$ satisfies $3 
 
 ## Complexity
 
-**Time.** Sorting the jobs requires $O(n \log n)$ time, and the subsequent dynamic programming loop executes one $O(\log n)$ binary search per job:
+**Time.** Let $n$ be the number of jobs and $T(n)$ be the worst-case running time. Sorting the jobs requires $O(n \log n)$ time, and the subsequent dynamic programming loop executes one $O(\log n)$ binary search per job:
 
 $$
 T(n) = O(n \log n)
 $$
+
+Sorting establishes the end-time order once, and each of the $n - 1$ iterations locates `p(i)` in logarithmic time and updates `dp[i]` in constant time.
 
 **Space.** Storing the sorted job descriptors and the one-dimensional dynamic programming table requires $O(n)$ auxiliary space.
 

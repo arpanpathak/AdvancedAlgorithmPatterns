@@ -28,7 +28,9 @@ Output: [
 
 ## Intuition: Walk to the Prefix Node and Collect Its Subtree
 
-Filtering the entire `products` array on every typed character of `searchWord` and sorting the matches costs $O(L \cdot n \cdot \log n \cdot M)$ time, where $L = |\text{searchWord}|$ and $M$ is the maximum product length. Repeatedly scanning non-matching products discards the fact that successive prefixes (`"m"`, `"mo"`, `"mou"`, ...) form a strictly nested chain of subsets.
+Trace the example with `products = ["mobile", "mouse", "moneypot", "monitor", "mousepad"]` and `searchWord = "mouse"`. After inserting all five products into a trie whose children are ordered alphabetically, typing `'m'` then `'o'` steps two edges to the `"mo"` node; every one of the five products lives beneath that node, and walking its subtree in `'a'..'z'` child order visits `"mobile"`, `"moneypot"`, and `"monitor"` first. Typing the third letter `'u'` steps one edge deeper to `"mou"`, immediately discarding `"mobile"`, `"moneypot"`, and `"monitor"` and isolating a tiny subtree containing only `"mouse"` and `"mousepad"`.
+
+To see what this avoids, let $n = |\text{products}|$ be the catalog size, $L = |\text{searchWord}|$ be the number of typed characters, and $M$ be the maximum product length. Filtering the entire `products` array on every typed character of `searchWord` and sorting the matches costs $O(L \cdot n \cdot \log n \cdot M)$ time. Repeatedly scanning non-matching products discards the fact that successive prefixes (`"m"`, `"mo"`, `"mou"`, ...) form a strictly nested chain of subsets.
 
 A trie indexed by sorted child edges (`TreeMap<Char, TrieNode>` or a fixed 26-slot array traversed from `'a'` to `'z'`) solves both prefix localization and lexicographic ordering simultaneously. For any prefix `P`, walking to the unique node representing `P` isolates the exact subtree of matching products; a depth-first preorder traversal of that subtree visits terminal nodes (`isWord == true`) in **exact lexicographic order** with zero post-sorting.
 
@@ -143,6 +145,7 @@ public class SearchSuggestionSystem {
 
     private void insert(String word) {
         TrieNode node = root;
+
         for (char c : word.toCharArray()) node = node.children.computeIfAbsent(c, k -> new TrieNode());
         node.isWord = true;
     }
@@ -150,6 +153,7 @@ public class SearchSuggestionSystem {
     private List<String> search(String prefix) {
         List<String> results = new ArrayList<>();
         TrieNode node = root;
+
         for (char c : prefix.toCharArray()) {
             node = node.children.get(c);
             if (node == null) return results;
@@ -175,10 +179,12 @@ public class SearchSuggestionSystem {
 
         List<List<String>> result = new ArrayList<>();
         StringBuilder prefix = new StringBuilder();
+
         for (char c : searchWord.toCharArray()) {
             prefix.append(c);
             result.add(search(prefix.toString()).stream().limit(3).toList());
         }
+
         return result;
     }
 }
@@ -199,6 +205,7 @@ class SearchSuggestionSystem {
 
     void insert(const std::string& word) {
         Node* node = root;
+
         for (char c : word) {
             if (!node->children.count(c)) node->children[c] = new Node();
             node = node->children[c];
@@ -215,6 +222,7 @@ class SearchSuggestionSystem {
 
     std::vector<std::string> search(const std::string& prefix) {
         Node* node = root;
+
         for (char c : prefix) {
             if (!node->children.count(c)) return {};
             node = node->children[c];
@@ -236,12 +244,14 @@ public:
 
         std::vector<std::vector<std::string>> result;
         std::string prefix;
+
         for (char c : searchWord) {
             prefix += c;
             auto all = search(prefix);
             if (all.size() > 3) all.resize(3);              // top 3
             result.push_back(all);
         }
+
         return result;
     }
 };
@@ -255,8 +265,10 @@ def suggested_products(products: list[str], search_word: str) -> list[list[str]]
     @return:           top-3 lexicographic matches for each prefix of search_word
     """
     trie = {}
+
     for word in products:                    # build the trie
         node = trie
+
         for c in word:
             node = node.setdefault(c, {})
         node["#"] = True                     # word-end marker
@@ -267,15 +279,18 @@ def suggested_products(products: list[str], search_word: str) -> list[list[str]]
             words.append(prefix)             # this path is a word
         for c in sorted(k for k in node if k != "#"):
             words.extend(collect(node[c], prefix + c))
+
         return words
 
     result = []
     prefix = ""
     node = trie
+
     for c in search_word:
         prefix += c
         node = node.get(c, {})               # if missing, node becomes empty -> no matches
         result.append(collect(node, prefix)[:3])    # top 3
+
     return result
 ```
 
@@ -300,6 +315,7 @@ impl SuggestionTrie {
 
     fn insert(&mut self, word: &str) {
         let mut current: NodeIndex = 0;
+
         for b in word.bytes() {
             let slot = (b - b'a') as usize;
             current = match self.nodes[current].children[slot] {
@@ -326,6 +342,7 @@ impl SuggestionTrie {
         if self.nodes[node].is_word {
             out.push(buf.clone());
         }
+
         for (slot, &child) in self.nodes[node].children.iter().enumerate() {
             let Some(next) = child else { continue };
             buf.push((b'a' + slot as u8) as char);
@@ -340,6 +357,7 @@ impl SuggestionTrie {
 
 pub fn suggested_products(products: &[&str], search_word: &str) -> Vec<Vec<String>> {
     let mut trie = SuggestionTrie::new();
+
     for product in products {
         trie.insert(product);
     }
@@ -361,6 +379,7 @@ pub fn suggested_products(products: &[&str], search_word: &str) -> Vec<Vec<Strin
         trie.collect_top(node, &mut prefix, 3, &mut matches);
         result.push(matches);
     }
+
     result
 }
 ```
@@ -370,8 +389,10 @@ pub fn suggested_products(products: &[&str], search_word: &str) -> Vec<Vec<Strin
 impl Solution {
     pub fn suggested_products(products: Vec<String>, search_word: String) -> Vec<Vec<String>> {
         let mut nodes = vec![([None::<usize>; 26], false)];
+
         for product in &products {
             let mut curr = 0;
+
             for b in product.bytes() {
                 let slot = (b - b'a') as usize;
                 if let Some(next) = nodes[curr].0[slot] {
@@ -398,6 +419,7 @@ impl Solution {
             if nodes[node].1 {
                 out.push(buf.clone());
             }
+
             for (slot, &child) in nodes[node].0.iter().enumerate() {
                 let Some(next) = child else { continue };
                 buf.push((b'a' + slot as u8) as char);
@@ -422,6 +444,7 @@ impl Solution {
             }
             result.push(matches);
         }
+
         result
     }
 }
@@ -446,17 +469,21 @@ Because `TreeMap` iterates keys in sorted order, traversing the subtree under `"
 
 ## Complexity
 
-**Time.** For each prefix, walking from the root takes $O(L)$ and collecting matching completions takes $O(k)$ (where $k$ is the size of the traversed subtree):
+**Time.** Let $L = |\text{searchWord}|$ be the number of queried prefixes and $k$ be the number of nodes visited in the matching subtree per query. For each prefix of length $1, 2, \dots, L$, walking from the root takes up to $O(L)$ time and collecting completions from that subtree takes $O(k)$ time:
 
 $$
 T(L, k) = O(L^2 + L \cdot k) \text{ over all prefixes}
 $$
 
-**Space.** Memory proportional to the total number of stored characters across all products:
+In the algorithm, the $O(L^2)$ term comes from restarting `trie.search` at `root` for each growing prefix (which drops to $O(L)$ when advancing a persistent cursor node as in the Rust variants), while the $O(L \cdot k)$ term reflects the preorder subtree traversal at each prefix step.
+
+**Space.** Memory is proportional to the total number of distinct prefix characters stored across all products:
 
 $$
 S = O(\text{total characters})
 $$
+
+Each product character allocates at most one trie node, and shared prefixes such as `"mous"` in `"mouse"` and `"mousepad"` reuse the same path.
 
 ## Variants and Follow-Ups
 

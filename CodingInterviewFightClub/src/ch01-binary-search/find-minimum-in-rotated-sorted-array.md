@@ -31,7 +31,9 @@ Output: 1
 
 ## Intuition: Partitioning Into Two Sorted Runs
 
-A linear scan locates the global minimum in $O(n)$ time, ignoring the cyclic order preserved by rotation. A rotated sorted array consists of *two contiguous sorted runs concatenated end to end*:
+Inspect the rotated array `[4, 5, 6, 7, 0, 1, 2]`. Probing the midpoint `mid = 3` reads `nums[3] = 7` and compares it against the rightmost element `nums[6] = 2`. Because `7 > 2`, index `3` must sit in the elevated left run (`4, 5, 6, 7`), so the wrap-around drop to the minimum (`0`) cannot lie at or to the left of `3`; the entire left half `[0..3]` is discarded in one step. On the remaining subarray `[0, 1, 2]`, probing `mid = 5` reads `1 <= 2`, which proves `1` already sits in the lower right run (`0, 1, 2`), so the minimum lies at index `5` or to its left.
+
+A linear scan locates the global minimum in $O(n)$ time, ignoring the cyclic order preserved by rotation. Formally, a rotated sorted array consists of *two contiguous sorted runs concatenated end to end*:
 
 ```
 [4, 5, 6, 7, | 0, 1, 2]
@@ -40,10 +42,10 @@ A linear scan locates the global minimum in $O(n)$ time, ignoring the cyclic ord
             minimum = start of run 2
 ```
 
-Because the original array was strictly increasing, every element in run 1 is **strictly greater than every element** in run 2, and in particular greater than the rightmost element `nums[right]` whenever the active subarray spans both runs. Comparing `nums[mid]` against the right anchor `nums[right]` therefore identifies which run contains `mid`:
+Because the original array was strictly increasing, every element in run 1 is **strictly greater than every element** in run 2, and in particular greater than the rightmost element `nums[right]` whenever the active subarray spans both runs. For any index $i \in [\text{left}, \text{right}]$, define the monotone predicate $P(i) = (\text{nums}[i] \le \text{nums}[\text{right}])$, which is `false` throughout run 1 and `true` throughout run 2. Comparing `nums[mid]` against the right anchor `nums[right]` directly evaluates $P(\text{mid})$ and moves the search bounds:
 
-- If `nums[mid] > nums[right]`, then `mid` lies in run 1, so the minimum must lie strictly to the **right** of `mid`; set `left = mid + 1`.
-- Otherwise (`nums[mid] < nums[right]`, since `mid < right` while `left < right` and all values are distinct), `mid` lies in run 2, so the minimum is either at `mid` itself or to its **left**; set `right = mid`.
+- If `nums[mid] > nums[right]` ($P(\text{mid})$ is `false`), then `mid` lies in run 1, so the minimum must lie strictly to the **right** of `mid`; set `left = mid + 1`.
+- Otherwise (`nums[mid] < nums[right]`, since `mid < right` while `left < right` and all values are distinct, so $P(\text{mid})$ is `true`), `mid` lies in run 2, so the minimum is either at `mid` itself or to its **left**; set `right = mid`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -102,6 +104,7 @@ public class FindMinimumInRotatedSortedArray {
      */
     public int findMin(int[] nums) {
         int left = 0, right = nums.length - 1;
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             if (nums[mid] > nums[right]) {
@@ -110,6 +113,7 @@ public class FindMinimumInRotatedSortedArray {
                 right = mid;             // mid is in the small right run
             }
         }
+
         return nums[left];
     }
 }
@@ -126,6 +130,7 @@ public:
      */
     int findMin(const std::vector<int>& nums) {
         int left = 0, right = (int)nums.size() - 1;
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             if (nums[mid] > nums[right]) {
@@ -134,6 +139,7 @@ public:
                 right = mid;
             }
         }
+
         return nums[left];
     }
 };
@@ -146,12 +152,14 @@ def find_min(nums: list[int]) -> int:
     @return:     the minimum element
     """
     left, right = 0, len(nums) - 1
+
     while left < right:
         mid = left + (right - left) // 2
         if nums[mid] > nums[right]:
             left = mid + 1          # mid is in the big left run
         else:
             right = mid             # mid is in the small right run
+
     return nums[left]
 ```
 
@@ -161,6 +169,7 @@ impl Solution {
     /// @return     the minimum element
     pub fn find_min(nums: Vec<i32>) -> i32 {
         let (mut left, mut right) = (0usize, nums.len() - 1);
+
         while left < right {
             let mid = left + (right - left) / 2;
             if nums[mid] > nums[right] {

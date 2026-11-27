@@ -22,9 +22,11 @@ Input:  board = [[4,1,2],[5,0,3]]   -> Output: 5
 
 ## Intuition: Serialize Board Configurations as Strings for State-Space BFS
 
+Reading `board = [[1,2,3],[4,0,5]]` row by row flattens the $2 \times 3$ grid into the 6-character string `"123405"`, placing the empty slot `'0'` at index `4` (row `1`, column `1`). Swapping `'0'` one step right with `'5'` at index `5` yields `"123450"` in `1` move. On a harder board such as `[[4,1,2],[5,0,3]]` (`"412503"`), breadth-first search explores every 1-move board, then every 2-move board, and so on level by level until `"123450"` first appears at depth `5`.
+
 A recursive depth-first search (DFS) or naive backtracking traversal over legal tile swaps fails for two structural reasons. First, the state space of board configurations is undirected and cyclic: swapping `'0'` with an adjacent tile and reversing the move returns to the prior state, producing infinite recursion unless visited configurations are tracked. Second, even with a visited set, DFS discovers an arbitrary path to `"123450"` rather than a shortest path; finding the minimum move count via DFS requires enumerating all simple paths across the state space, incurring exponential redundancy.
 
-Serializing the $2 \times 3$ board in row-major order establishes a bijection between board configurations and permutations of `"012345"`. Each legal move swaps `'0'` at linear index $z \in \{0, \dots, 5\}$ with an orthogonally adjacent index in the $2 \times 3$ grid, defining an unweighted, undirected implicit state graph $G = (V, E)$ analogous to [6.1](word-ladder.md). Because every transition has unit weight, breadth-first search (BFS) from `start` maintains the level-order invariant: every state dequeued at depth $d$ is reached in exactly $d$ swaps, and no shorter move sequence to that configuration exists.
+Serializing the $2 \times 3$ board in row-major order establishes a bijection between board configurations and permutations of `"012345"`. Each legal move swaps `'0'` at 0-based linear index $z \in \{0, \dots, 5\}$ with an orthogonally adjacent index in the $2 \times 3$ grid, defining an unweighted, undirected implicit state graph $G = (V, E)$ whose vertex set $V$ contains board strings and whose edge set $E$ connects boards differing by one legal swap, analogous to [6.1](word-ladder.md). Because every transition has unit weight, breadth-first search (BFS) from `start` maintains the level-order invariant: every state dequeued at depth $d$ (after $d$ swaps) is reached in exactly $d$ swaps, and no shorter move sequence to that configuration exists. In the algorithm, each popped `(current, moves)` pair locates `'0'`, generates up to `3` adjacent swap strings, inserts each unseen string into `visited`, and enqueues it with `moves + 1`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -136,6 +138,7 @@ public class SlidingPuzzle {
     public int slidingPuzzle(int[][] board) {
         String target = "123450";
         StringBuilder sb = new StringBuilder();
+
         for (int[] row : board) for (int v : row) sb.append(v);
         String start = sb.toString();
 
@@ -149,6 +152,7 @@ public class SlidingPuzzle {
 
         while (!queue.isEmpty()) {
             int size = queue.size();
+
             for (int i = 0; i < size; i++) {
                 String cur = queue.poll();
                 if (cur.equals(target)) return moves;
@@ -170,6 +174,7 @@ public class SlidingPuzzle {
             }
             moves++;
         }
+
         return -1;
     }
 }
@@ -190,6 +195,7 @@ public:
      */
     int slidingPuzzle(std::vector<std::vector<int>>& board) {
         std::string start;
+
         for (auto& row : board) for (int v : row) start += std::to_string(v);
 
         if (start == "123450") return 0;
@@ -202,6 +208,7 @@ public:
 
         while (!queue.empty()) {
             int size = queue.size();
+
             for (int i = 0; i < size; i++) {
                 std::string cur = queue.front(); queue.pop();
                 if (cur == "123450") return moves;
@@ -220,6 +227,7 @@ public:
             }
             moves++;
         }
+
         return -1;
     }
 };
@@ -319,17 +327,21 @@ Breadth-first search guarantees optimality on this unweighted state graph: when 
 
 ## Complexity
 
-**Time.** At most $6!$ reachable permutations with up to $4$ candidate directions each:
+**Time.** There are at most $6! = 720$ permutations of the six tiles, and each popped state checks at most $4$ orthogonal directions:
 
 $$
 T = O(6! \cdot 4) = O(1)
 $$
 
-**Space.** The visited set and BFS queue hold at most $6!$ states:
+Because `visited` admits each 6-character board string into the queue at most once, the BFS explores at most $720$ vertices (in fact at most $360$ in the reachable parity component) and performs constant-size string swaps per vertex.
+
+**Space.** The visited set and BFS queue hold at most all $6! = 720$ board permutations:
 
 $$
 S = O(6!) = O(1)
 $$
+
+Each entry in the `visited` hash set and FIFO queue is a fixed-length 6-character string, so total auxiliary memory is bounded by a small constant.
 
 ## Variants and Follow-Ups
 

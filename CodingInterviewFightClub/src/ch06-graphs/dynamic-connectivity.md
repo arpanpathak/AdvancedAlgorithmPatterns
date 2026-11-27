@@ -31,7 +31,9 @@ Timeline:
 
 ## Intuition: Reversing Time to Convert Deletions into Unions
 
-Simulating edge deletions online in chronological order and running a full breadth-first or depth-first search after each removal requires $O(q \cdot (n + m))$ time for $q$ removals, which exceeds practical time limits when $n$, $m$, and $q$ approach $10^5$. Replacing repeated traversals with a standard Disjoint Set Union (DSU) structure fails in the forward direction: DSU supports merging equivalence classes in $O(\alpha(n))$ amortized time, but path compression collapses ancestor pointers toward the root and discards the original spanning-tree edges needed to determine whether an alternate path still connects two vertices after a specific edge is deleted.
+Consider the example chain of $n = 4$ users connected by $m = 3$ friendships `allEdges = [(0, 1), (1, 2), (2, 3)]`, with $q = 2$ chronological removals `[(1, 2), (0, 1)]`. Moving forward in time, deleting `(1, 2)` splits the chain into `{0, 1}` and `{2, 3}` (2 components), and deleting `(0, 1)` splits it further into `{0}`, `{1}`, and `{2, 3}` (3 components). Running this timeline in reverse makes the mechanism immediate: start from the final surviving graph containing only `(2, 3)` (3 components: `{0}`, `{1}`, `{2, 3}`), record `3`, restore `(0, 1)` to merge `{0}` and `{1}` into 2 components, record `2`, and finally restore `(1, 2)` to reunite all 4 users into 1 component.
+
+Simulating $q$ edge deletions online in chronological order on a graph with $n$ vertices and $m$ edges by running a full breadth-first or depth-first search after each removal requires $O(q \cdot (n + m))$ time, because every deletion triggers a fresh scan over the remaining graph; this exceeds practical time limits when $n$, $m$, and $q$ approach $10^5$. Replacing repeated traversals with a standard Disjoint Set Union (DSU) structure fails in the forward direction: DSU supports merging equivalence classes in $O(\alpha(n))$ amortized time, where $\alpha(n)$ is the inverse Ackermann function (a slowly growing factor that stays at most 5 for all practical inputs), but path compression collapses ancestor pointers toward the root and discards the original spanning-tree edges needed to determine whether an alternate path still connects two vertices after a specific edge is deleted.
 
 Because the entire sequence of removals is known in advance (an offline problem), reversing the direction of time transforms the non-monotonic sequence of unsupported edge deletions into a strictly monotonic sequence of standard edge insertions. Starting from the final surviving graph (every edge in `allEdges` not listed in `removals`), replaying `removals` in reverse chronological order preserves a clear invariant: **immediately before restoring `removals[i]`, `dsu.components` equals the exact number of connected components in the graph immediately after the `i`-th removal occurred**.
 
@@ -138,6 +140,7 @@ class DSU:
         while self.parent[i] != i:
             self.parent[i] = self.parent[self.parent[i]]   # path halving
             i = self.parent[i]
+
         return i
 
     def union(self, i, j):
@@ -154,14 +157,17 @@ class DSU:
 def solve(n, all_edges, removals):
     dsu = DSU(n)
     removed = {(u, v) for u, v, _ in removals}
+
     for u, v, _ in all_edges:
         if (u, v) not in removed and (v, u) not in removed:
             dsu.union(u, v)
     result = [0] * len(removals)
+
     for i in range(len(removals) - 1, -1, -1):
         u, v, _ = removals[i]
         result[i] = dsu.components
         dsu.union(u, v)
+
     return result
 ```
 
@@ -192,6 +198,7 @@ class DynamicConnectivity {
     public int[] solve(int n, int[][] allEdges, int[][] removals) {
         DSU dsu = new DSU(n);
         java.util.Set<String> removed = new java.util.HashSet<>();
+
         for (int[] e : removals) removed.add(e[0] + "," + e[1]);
 
         for (int[] e : allEdges) {
@@ -200,10 +207,12 @@ class DynamicConnectivity {
         }
 
         int[] result = new int[removals.length];
+
         for (int i = removals.length - 1; i >= 0; i--) {
             result[i] = dsu.components;
             dsu.union(removals[i][0], removals[i][1]);
         }
+
         return result;
     }
 }
@@ -238,17 +247,21 @@ This trace highlights the boundary convention between recording before versus af
 
 ## Complexity
 
-**Time.** Each edge is processed at most twice, once during the end-state construction and at most once during the reverse-time restoration pass. With path compression and union by size, the total running time is nearly linear:
+**Time.** For $n$ vertices and $m$ total edges in `allEdges`, each edge is processed at most twice, once during the end-state construction and at most once during the reverse-time restoration pass. With path compression and union by size, where $\alpha(n)$ denotes the inverse Ackermann function, the total running time is nearly linear:
 
 $$
 T(n, m) = O((n + m)\, \alpha(n))
 $$
 
-**Space.** The DSU parent and size arrays require $O(n)$ space, and the `removedPairs` hash set plus the output array require $O(m)$ space:
+In the algorithm, each vertex is initialized once and each edge triggers at most two DSU `union` calls (each compressing parent pointers and decrementing `components` upon a successful merge), while each hash-set membership lookup runs in $O(1)$ expected time.
+
+**Space.** The DSU `parent` and `size` arrays require $O(n)$ space, and the `removedPairs` hash set plus the output array `result` require $O(m)$ space:
 
 $$
 S(n, m) = O(n + m)
 $$
+
+This bound reflects storing one parent pointer and one subtree size per vertex alongside one hash-set entry and one recorded snapshot per removed edge.
 
 ## Variants and Follow-Ups
 

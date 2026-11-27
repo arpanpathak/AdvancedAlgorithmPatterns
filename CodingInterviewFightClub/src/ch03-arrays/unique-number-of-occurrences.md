@@ -22,15 +22,17 @@ Input:  arr = [1,2]           -> Output: false (both once)
 
 ## Intuition: Distinctness of the Frequency Multiset
 
-A sorting-based baseline sorts `arr` in $O(n \log n)$ time so that equal elements form contiguous runs, collects the run lengths into a list, and sorts that list to detect adjacent equal frequencies. Although sorting avoids hash tables, it pays an unnecessary $O(n \log n)$ factor because the predicate depends only on frequency equality, not on numerical ordering.
+Consider `arr = [1, 2, 2, 1, 1, 3]`: tallying each distinct value yields three counts (`1` occurs `3` times, `2` occurs `2` times, and `3` occurs `1` time). Inserting those three counts `[3, 2, 1]` into a set preserves all `3` entries (`{3, 2, 1}`), matching the `3` distinct keys and confirming that every frequency is unique. By contrast, on `arr = [1, 2]`, both `1` and `2` occur `1` time; inserting the two counts `[1, 1]` into a set collapses them into `{1}` of size `1`, which is strictly smaller than the `2` distinct keys and immediately exposes a repeated frequency.
 
-Formally, let $V$ be the set of distinct values occurring in `arr`, with cardinality $k = |V|$, and let $f: V \to \mathbb{Z}^+$ map each distinct value $v \in V$ to its occurrence count. The problem asks whether $f$ is **injective** (one-to-one). For a finite domain $V$, a mapping $f$ is injective if and only if the cardinality of its image equals the cardinality of its domain:
+For an array of length $n$, a sorting-based baseline sorts `arr` in $O(n \log n)$ time so that equal elements form contiguous runs, collects the run lengths into a list, and sorts that list to detect adjacent equal frequencies. Although sorting avoids hash tables, it pays an unnecessary $O(n \log n)$ factor because the predicate depends only on frequency equality, not on numerical ordering.
+
+Formally, let $V$ be the set of distinct values occurring in `arr`, with cardinality $k = |V|$, and let $f: V \to \mathbb{Z}^+$ map each distinct value $v \in V$ to its occurrence count. Let $\text{Im}(f) = \{f(v) : v \in V\}$ denote the image of $f$, namely the set of distinct occurrence counts. The problem asks whether $f$ is **injective** (one-to-one). For a finite domain $V$, a mapping $f$ is injective if and only if the cardinality of its image equals the cardinality of its domain:
 
 $$
 |\{f(v) : v \in V\}| = |V|
 $$
 
-This algebraic equivalence decomposes the problem into two linear-time hash operations. First, a single pass builds a frequency map representing $f$ in $O(n)$ expected time. Second, inserting all $k$ map values into a hash set computes $|\text{Im}(f)|$ in $O(k) \le O(n)$ expected time. Comparing `set.size == map.size` decides injectivity directly: any duplicate frequency causes at least two map values to collide in the set, making the set strictly smaller than $k$.
+In the algorithm, this equality reduces the problem to two linear-time hash passes: first, a single scan over `arr` populates a frequency map `map` representing $f$ with domain size $|V| = k$ in $O(n)$ expected time; second, inserting all $k$ map values into a hash set computes $|\text{Im}(f)|$ in $O(k) \le O(n)$ expected time. Comparing `set.size == map.size` then decides injectivity directly, because any duplicate frequency causes at least two map values to collide in the set and makes `set.size` strictly smaller than $k$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -98,6 +100,7 @@ public class UniqueNumberOfOccurrences {
      */
     public boolean uniqueOccurrences(int[] arr) {
         Map<Integer, Integer> count = new HashMap<>();
+
         for (int num : arr) count.put(num, count.getOrDefault(num, 0) + 1);
 
         return new HashSet<>(count.values()).size() == count.size();
@@ -118,9 +121,11 @@ public:
      */
     bool uniqueOccurrences(std::vector<int>& arr) {
         std::unordered_map<int, int> count;
+
         for (int num : arr) count[num]++;
 
         std::unordered_set<int> freqs;
+
         for (auto& [_, f] : count) freqs.insert(f);
         return freqs.size() == count.size();
     }
@@ -146,6 +151,7 @@ impl Solution {
     /// @return    true iff all frequencies are distinct
     pub fn unique_occurrences(arr: Vec<i32>) -> bool {
         let mut count: HashMap<i32, i32> = HashMap::new();
+
         for num in arr { *count.entry(num).or_insert(0) += 1; }
 
         let freqs: HashSet<i32> = count.values().map(|&v| v).collect();

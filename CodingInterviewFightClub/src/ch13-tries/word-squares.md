@@ -28,7 +28,9 @@ Output: [["ball","area","lead","lady"],
 
 ## Intuition: Row-by-Row Backtracking Constrained by Columns
 
-Enumerating all $n$-tuples of dictionary words and verifying symmetry afterward explores $|\text{words}|^n$ grids (up to $1000^5 = 10^{15}$ combinations at maximum constraints), making post-filtering infeasible. Even scanning `words` linearly at each backtracking depth to find candidates matching the required column prefix incurs an $O(|\text{words}| \cdot k)$ scan at every recursive node.
+Trace the $4 \times 4$ example with `words = ["area", "lead", "wall", "lady", "ball"]`. Placing `"ball"` as row `0` immediately locks column `0` to `b, a, l, l`, which means row `1` must start with `'a'`. Only `"area"` starts with `'a'`, so row `1` is forced to be `"area"`. Now column `2` of the first two rows reads `'l'` (from `"ball"`) followed by `'e'` (from `"area"`), forcing row `2` to start with `"le"` (`"lead"`). Finally, column `3` of the first three rows reads `'l'`, `'a'`, `'d'`, forcing row `3` to start with `"lad"` (`"lady"`) and completing the square. By contrast, placing `"area"` as row `0` forces row `1` to start with `'r'`; because no word starts with `'r'`, that entire branch dies at depth `1`.
+
+To see why column constraints are essential, let $n$ be the shared word length (so the grid is $n \times n$) and let $k$ ($1 \le k < n$) be the index of the next row to place. Enumerating all $n$-tuples of dictionary words and verifying symmetry afterward explores $|\text{words}|^n$ grids (up to $1000^5 = 10^{15}$ combinations at maximum constraints), making post-filtering infeasible. Even scanning `words` linearly at depth $k$ to find candidates matching the required column prefix incurs an $O(|\text{words}| \cdot k)$ scan at every recursive node.
 
 A word square is symmetric across its main diagonal (`square[i][j] == square[j][i]`). Once rows $0 \ldots k - 1$ have been chosen, the symmetry invariant completely determines the first $k$ characters of row $k$: its prefix of length $k$ must equal column $k$ of the already-chosen rows:
 
@@ -36,7 +38,7 @@ $$
 \text{prefix}(k) = \text{square}[0][k] \cdot \text{square}[1][k] \cdots \text{square}[k-1][k]
 $$
 
-At each backtracking step, the algorithm extracts $\text{prefix}(k)$ from column $k$ and restricts candidates for row $k$ strictly to words starting with $\text{prefix}(k)$. Augmenting each trie node with **`wordIndices`** (the list of indices of all input words passing through that node) converts candidate retrieval into an $O(k)$ trie walk followed by direct slice iteration, with zero subtree traversal.
+In the algorithm, the loop collects `currentSquare[i][k]` for `i = 0..k - 1`, walks $k$ edges down the trie, and returns immediately to prune the branch if any character edge is missing. Augmenting each trie node with **`wordIndices`** (the list of indices of all input words passing through that node) converts candidate retrieval into that $O(k)$ trie walk followed by direct slice iteration, with zero subtree traversal.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -161,8 +163,10 @@ public class WordSquares {
     public List<List<String>> wordSquares(String[] words) {
         this.words = words;
         TrieNode root = new TrieNode();
+
         for (int i = 0; i < words.length; i++) {          // build the index trie
             TrieNode node = root;
+
             for (char c : words[i].toCharArray()) {
                 node = node.children.computeIfAbsent(c, k -> new TrieNode());
                 node.wordIndices.add(i);                 // every prefix-node remembers this word
@@ -170,9 +174,11 @@ public class WordSquares {
         }
 
         List<List<String>> result = new ArrayList<>();
+
         for (String word : words) {
             backtrack(new ArrayList<>(List.of(word)), root, result);
         }
+
         return result;
     }
 
@@ -184,9 +190,11 @@ public class WordSquares {
         }
 
         StringBuilder prefix = new StringBuilder();      // the column of chosen rows
+
         for (int i = 0; i < size; i++) prefix.append(square.get(i).charAt(size));
 
         TrieNode node = root;
+
         for (char c : prefix.toString().toCharArray()) {
             node = node.children.get(c);
             if (node == null) return;                    // no word fits: prune
@@ -223,9 +231,11 @@ class WordSquares {
         }
 
         std::string prefix;                              // the column of chosen rows
+
         for (int i = 0; i < size; i++) prefix += square[i][size];
 
         Node* node = root;
+
         for (char c : prefix) {
             if (!node->children.count(c)) return;        // no word fits: prune
             node = node->children[c];
@@ -246,8 +256,10 @@ public:
     std::vector<std::vector<std::string>> wordSquares(std::vector<std::string>& words) {
         this->words = words;
         Node* root = new Node();
+
         for (int i = 0; i < (int)words.size(); i++) {    // build the index trie
             Node* node = root;
+
             for (char c : words[i]) {
                 if (!node->children.count(c)) node->children[c] = new Node();
                 node = node->children[c];
@@ -256,10 +268,12 @@ public:
         }
 
         std::vector<std::vector<std::string>> result;
+
         for (auto& word : words) {
             std::vector<std::string> square{word};
             backtrack(square, root, result);
         }
+
         return result;
     }
 };
@@ -272,8 +286,10 @@ def word_squares(words: list[str]) -> list[list[str]]:
     @return:      all word squares
     """
     trie = {}
+
     for idx, word in enumerate(words):
         node = trie
+
         for c in word:
             node = node.setdefault(c, {})
             node.setdefault("indices", []).append(idx)   # every prefix-node remembers this word
@@ -289,6 +305,7 @@ def word_squares(words: list[str]) -> list[list[str]]:
         prefix = "".join(row[len(square)] for row in square)   # the column of chosen rows
 
         node = trie
+
         for c in prefix:
             if c not in node:
                 return                       # no word fits: prune
@@ -301,6 +318,7 @@ def word_squares(words: list[str]) -> list[list[str]]:
 
     for word in words:
         backtrack([word])
+
     return result
 ```
 
@@ -325,6 +343,7 @@ impl WordSquareTrie {
 
     fn insert(&mut self, word: &str, word_idx: usize) {
         let mut current: NodeIndex = 0;
+
         for b in word.bytes() {
             let slot = (b - b'a') as usize;
             current = match self.nodes[current].children[slot] {
@@ -343,6 +362,7 @@ impl WordSquareTrie {
     fn candidates(&self, square: &[usize], words: &[&str]) -> Option<&[usize]> {
         let col = square.len();
         let mut current: NodeIndex = 0;
+
         for &row_idx in square {
             let slot = (words[row_idx].as_bytes()[col] - b'a') as usize;
             current = self.nodes[current].children[slot]?;
@@ -358,6 +378,7 @@ pub fn word_squares(words: &[&str]) -> Vec<Vec<String>> {
 
     let n = words[0].len();
     let mut trie = WordSquareTrie::new();
+
     for (idx, word) in words.iter().enumerate() {
         trie.insert(word, idx);
     }
@@ -377,6 +398,7 @@ pub fn word_squares(words: &[&str]) -> Vec<Vec<String>> {
         let Some(candidates) = trie.candidates(square, words) else {
             return;
         };
+
         for &idx in candidates {
             square.push(idx);
             backtrack(square, words, n, trie, result);
@@ -386,11 +408,13 @@ pub fn word_squares(words: &[&str]) -> Vec<Vec<String>> {
 
     let mut result = Vec::new();
     let mut square = Vec::with_capacity(n);
+
     for idx in 0..words.len() {
         square.push(idx);
         backtrack(&mut square, words, n, &trie, &mut result);
         square.pop();
     }
+
     result
 }
 ```
@@ -404,6 +428,7 @@ impl Solution {
 
         for (idx, word) in words.iter().enumerate() {
             let mut curr = 0;
+
             for b in word.bytes() {
                 let slot = (b - b'a') as usize;
                 if let Some(next) = nodes[curr].0[slot] {
@@ -431,12 +456,14 @@ impl Solution {
             }
             let col = square.len();
             let mut curr = 0;
+
             for &row_idx in square.iter() {
                 let Some(next) = nodes[curr].0[(words[row_idx].as_bytes()[col] - b'a') as usize] else {
                     return;
                 };
                 curr = next;
             }
+
             for &idx in &nodes[curr].1 {
                 square.push(idx);
                 backtrack(square, words, n, nodes, result);
@@ -446,11 +473,13 @@ impl Solution {
 
         let mut result = Vec::new();
         let mut square = Vec::with_capacity(n);
+
         for i in 0..words.len() {
             square.push(i);
             backtrack(&mut square, &words, n, &nodes, &mut result);
             square.pop();
         }
+
         result
     }
 }
@@ -497,17 +526,21 @@ Once `"ball"` is fixed as row 0, column 1 forces row 1 to begin with `"a"`, leav
 
 ## Complexity
 
-**Time.** Constructing the trie takes $O(n \cdot L)$ time; backtracking is exponential in the word length $L$ in the worst case, pruned to valid prefix extensions:
+**Time.** Let $n = |\text{words}|$ be the number of dictionary words and $L$ be the shared length of each word (the grid dimension). Constructing the trie inserts all $n$ words of length $L$ in $O(n \cdot L)$ time; backtracking is exponential in $L$ in the worst case, pruned to valid column-prefix extensions:
 
 $$
 T = O(n \cdot L + \text{backtracking tree size})
 $$
 
-**Space.** The trie (including stored word indices) and the recursion stack:
+Physically, every recursive frame performs an $O(L)$ column-prefix walk and immediately abandons the subtree whenever the trie lacks a matching edge.
+
+**Space.** Memory holds the trie nodes, the `wordIndices` lists (each word index appears in $L$ prefix nodes), and the recursion stack of depth $L$:
 
 $$
 S = O(n \cdot L)
 $$
+
+Because each of the $n$ words appends its integer index to exactly $L$ trie nodes during construction, total index storage across the entire trie is exactly $n \cdot L$ integers.
 
 ## Variants and Follow-Ups
 

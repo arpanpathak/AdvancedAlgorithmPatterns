@@ -23,19 +23,21 @@ Input:  x = 2.0, n = -2   -> Output: 0.25
 
 ## Intuition: Binary Exponentiation
 
+Consider `x = 2.0` and `n = 10`. Writing the exponent `10` in binary as `1010_2 = 8 + 2` splits the product into two powers of two: $2^{10} = 2^8 \cdot 2^2 = 256 \cdot 4 = 1024$. Rather than multiplying by `2` ten times, repeatedly squaring `base` produces `2^1 = 2`, `2^2 = 4`, `2^4 = 16`, and `2^8 = 256` in four steps, and multiplying into `result` only at the set bit positions of `10` (`4` and `256`) reaches `1024` in logarithmic work.
+
 ### Why the Baseline Fails
 
 Multiplying `result` by `x` in a linear loop $|n|$ times requires $\Theta(|n|)$ floating-point multiplications. When $n = 2^{31} - 1$ (over two billion), the linear baseline performs billions of sequential multiplications and times out.
 
 ### The Mathematical Invariant
 
-Writing a non-negative exponent $n$ in binary as $n = \sum_{k=0}^{m} b_k 2^k$ (with $b_k \in \{0, 1\}$) decomposes $x^n$ into a product of at most $\lfloor \log_2 n \rfloor + 1$ repeated squares of $x$:
+For a non-negative integer exponent $n$, let $m = \lfloor \log_2 n \rfloor$ be the index of its highest set bit and let $b_k \in \{0, 1\}$ denote bit $k$ of $n$ so that $n = \sum_{k=0}^{m} b_k 2^k$. This binary expansion decomposes $x^n$ into a product of at most $m + 1$ repeated squares of $x$:
 
 $$
 x^n \;=\; \prod_{k : b_k = 1} x^{2^k}, \qquad x^n = \begin{cases} (x^{n/2})^2 & n \text{ even} \\ x \cdot (x^{n/2})^2 & n \text{ odd} \end{cases}
 $$
 
-Iterative **binary exponentiation** (exponentiation by squaring) maintains the loop invariant $\text{result} \cdot \text{base}^{\text{exp}} = x^{|n|}$. In each step, if `exp` is odd (meaning bit $k$ of the original exponent is 1), `result` is multiplied by `base` ($x^{2^k}$); afterward, `base` is squared to $x^{2^{k+1}}$ and `exp` is halved. When `exp` reaches 0, $\text{base}^0 = 1$, so `result` equals the exact power $x^{|n|}$.
+In the iterative loop, this decomposition means each iteration inspects the lowest remaining bit of `exp` (multiplying `result` by `base` when `exp` is odd), then squares `base` to $x^{2^{k+1}}$ and halves `exp` to expose bit $k + 1$, preserving the loop invariant $\text{result} \cdot \text{base}^{\text{exp}} = x^{|n|}$ until `exp` reaches 0 and `result` equals $x^{|n|}$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -136,11 +138,13 @@ public class Pow {
         if (exp < 0) { x = 1 / x; exp = -exp; }
 
         double result = 1.0;
+
         while (exp > 0) {
             if (exp % 2 == 1) result *= x;         // this bit is set
             x *= x;                                // square for the next bit
             exp /= 2;
         }
+
         return result;
     }
 }
@@ -159,11 +163,13 @@ public:
         if (exp < 0) { x = 1 / x; exp = -exp; }
 
         double result = 1.0;
+
         while (exp > 0) {
             if (exp % 2 == 1) result *= x;         // this bit is set
             x *= x;                                // square for the next bit
             exp /= 2;
         }
+
         return result;
     }
 };
@@ -181,11 +187,13 @@ def my_pow(x: float, n: int) -> float:
         n = -n
 
     result = 1.0
+
     while n > 0:
         if n % 2 == 1:
             result *= x          # this bit is set
         x *= x                   # square for the next bit
         n //= 2
+
     return result
 ```
 
@@ -203,6 +211,7 @@ impl Solution {
         }
 
         let mut result = 1.0;
+
         while exp > 0 {
             if exp % 2 == 1 {
                 result *= base;                // this bit is set
@@ -210,6 +219,7 @@ impl Solution {
             base *= base;                      // square for the next bit
             exp /= 2;
         }
+
         result
     }
 }

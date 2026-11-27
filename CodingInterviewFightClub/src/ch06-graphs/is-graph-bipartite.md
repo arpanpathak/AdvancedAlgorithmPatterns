@@ -25,9 +25,11 @@ Output: false   (the triangle forms an odd cycle, so the graph is not bipartite)
 
 ## Intuition: Two-Coloring via Breadth-First Search
 
-**Why exhaustive partitioning fails.** Testing bipartiteness by enumerating every subset $U \subseteq V$ and verifying that all edges in $E$ cross between $U$ and $V \setminus U$ evaluates $2^V$ candidate partitions at $O(E)$ work each. Even at the constraint ceiling $V = 100$, $2^{100} \approx 1.27 \times 10^{30}$ partitions are computationally intractable.
+Consider the two example graphs side by side. On the 4-cycle `0-1-2-3-0`, assigning vertex `0` to color `A` immediately forces its neighbors `1` and `3` to take color `B`, which in turn forces vertex `2` to take color `A`; every edge now connects an `A` vertex (`{0, 2}`) to a `B` vertex (`{1, 3}`), proving the graph is bipartite. On the second example, which contains the triangle `0-1-2`, assigning `0` to `A` forces both `1` and `2` to take `B`; when BFS dequeues `1` and inspects edge `(1, 2)`, both endpoints already hold `B`, immediately exposing a conflict and proving no valid two-way partition exists.
 
-**Structural invariant.** By König's theorem, an undirected graph $G = (V, E)$ is bipartite if and only if it is 2-colorable, which holds if and only if $G$ contains no odd-length cycle. Once a single seed vertex in a connected component receives a color, the color of every other vertex in that component is uniquely forced by the parity of its path length from the seed: every edge must connect opposite colors. If BFS encounters any edge `(cur, n)` whose endpoints share the same color, that edge closes an odd cycle and proves no valid bipartition exists.
+**Why exhaustive partitioning fails.** For an undirected graph $G = (V, E)$ with $V$ vertices and $E$ edges, testing bipartiteness by enumerating every candidate vertex subset $U \subseteq V$ and verifying that all edges in $E$ cross between $U$ and its complement $V \setminus U$ evaluates $2^V$ candidate partitions at $O(E)$ work each. That brute-force search checks every edge once per subset assignment, and even at the constraint ceiling $V = 100$, evaluating $2^{100} \approx 1.27 \times 10^{30}$ partitions is computationally intractable.
+
+**Structural invariant.** By König's theorem, an undirected graph $G = (V, E)$ is bipartite if and only if it is 2-colorable, which holds if and only if $G$ contains no odd-length cycle. Once a single seed vertex in a connected component receives a color, the color of every other vertex in that component is uniquely forced by the parity of its path length from the seed: every edge must connect opposite colors. If BFS encounters any edge `(cur, n)` connecting the dequeued vertex `cur` to a neighbor `n` that already shares `cur`'s color, that edge closes an odd cycle and proves no valid bipartition exists.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -128,8 +130,10 @@ public class IsGraphBipartite {
 
             Queue<Integer> q = new LinkedList<>();
             q.offer(i);
+
             while (!q.isEmpty()) {
                 int cur = q.poll();
+
                 for (int n : graph[cur]) {
                     if (color[n] == color[cur]) return false;   // CONFLICT
                     if (color[n] == NONE) {
@@ -139,6 +143,7 @@ public class IsGraphBipartite {
                 }
             }
         }
+
         return true;
     }
 }
@@ -163,9 +168,11 @@ public:
 
             std::queue<int> q;
             q.push(i);
+
             while (!q.empty()) {
                 int cur = q.front();
                 q.pop();
+
                 for (int n : graph[cur]) {
                     if (color[n] == color[cur]) return false;   // CONFLICT
                     if (color[n] == 0) {
@@ -175,6 +182,7 @@ public:
                 }
             }
         }
+
         return true;
     }
 };
@@ -196,14 +204,17 @@ def is_bipartite(graph: list[list[int]]) -> bool:
         color[start] = 1
 
         queue = deque([start])
+
         while queue:
             cur = queue.popleft()
+
             for n in graph[cur]:
                 if color[n] == color[cur]:
                     return False    # CONFLICT
                 if color[n] == 0:
                     color[n] = -color[cur]   # paint the other side
                     queue.append(n)
+
     return True
 ```
 
@@ -224,6 +235,7 @@ impl Solution {
 
             let mut queue = VecDeque::new();
             queue.push_back(start);
+
             while let Some(cur) = queue.pop_front() {
                 for &next in &graph[cur] {
                     let n = next as usize;
@@ -237,6 +249,7 @@ impl Solution {
                 }
             }
         }
+
         true
     }
 }
@@ -288,17 +301,21 @@ The conflict witnesses the odd cycle `0-1-2-0`, whose three vertices cannot be v
 
 ## Complexity
 
-**Time.** Each vertex is enqueued once across all component traversals, and each undirected edge is examined from both endpoints:
+**Time.** For a graph with $V$ vertices and $E$ undirected edges, each vertex is enqueued once across all component traversals, and each edge is examined from both endpoints:
 
 $$
 T(V, E) = O(V + E)
 $$
 
-**Space.** The color array and the BFS queue each store at most $V$ entries:
+In the algorithm, each vertex receives a color once at enqueue time and is popped from the BFS queue once, while each adjacency-list entry performs a single constant-time color comparison to detect conflicts or assign the opposite color.
+
+**Space.** The `color` array and the BFS queue each store at most $V$ entries:
 
 $$
 S(V, E) = O(V)
 $$
+
+This memory holds one partition state per vertex and at most one frontier of unexpanded vertices in the queue at any time.
 
 ## Variants and Follow-Ups
 

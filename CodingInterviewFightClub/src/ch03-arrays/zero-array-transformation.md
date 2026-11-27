@@ -22,11 +22,19 @@ Input:  nums = [4,3,2,1], queries = [[1,3],[0,2]]  -> Output: false
 
 ## Intuition: Difference Array Coverage and Feasibility Sweep
 
-Each query `[l, r]` permits decrementing every index $i \in [l, r]$ by either $0$ or $1$, independently of every other index. Because choices across indices do not interfere with one another, the maximum total decrement available at index $i$ equals the number of queries covering $i$, denoted `coverage[i]`. Consequently, `nums` can be transformed into all zeros if and only if `coverage[i] >= nums[i]` holds for every $0 \le i < n$.
+Consider `nums = [1, 0, 1]` with `queries = [[0, 2]]`: the single query covers indices `0`, `1`, and `2`, giving each index a decrement budget of `1`. Choosing to decrement index `0` by `1`, leave index `1` unchanged (`0`), and decrement index `2` by `1` turns `nums` into `[0, 0, 0]`. By contrast, on `nums = [4, 3, 2, 1]` with `queries = [[1, 3], [0, 2]]`, index `0` is covered by only `[0, 2]` (budget `1`), indices `1` and `2` are covered by both queries (budget `2`), and index `3` is covered by only `[1, 3]` (budget `1`). Because index `0` requires `4` decrements but receives a budget of only `1`, no choice of decrements can zero the array.
+
+In general, let $n$ be the length of `nums` and $q$ be the number of queries. Each query `[l, r]` (with inclusive endpoints $l$ and $r$) permits decrementing every index $i \in [l, r]$ by either $0$ or $1$, independently of every other index. Because choices across indices do not interfere with one another, the maximum total decrement available at index $i$ equals the number of queries covering $i$, denoted `coverage[i]`. Consequently, `nums` can be transformed into all zeros if and only if `coverage[i] >= nums[i]` holds for every $0 \le i < n$.
 
 Computing `coverage` by iterating over every index $i \in [l, r]$ for each query takes $O(q \cdot n)$ worst-case time. Under the constraints $n, q \le 10^5$, full-range queries would execute up to $10^{10}$ updates, exceeding time limits.
 
-A **difference array** eliminates per-element range updates by storing the discrete derivative of `coverage`: `diff[i] = coverage[i] - coverage[i - 1]` (with `coverage[-1] = 0`). Incrementing every index in `[l, r]` by $+1$ alters this discrete derivative at only two boundary positions: `diff[l] += 1` starts the $+1$ contribution at `l`, and `diff[r + 1] -= 1` cancels it immediately after `r`. After recording all $q$ queries in $O(q)$ time, a single left-to-right prefix-sum sweep accumulates `total += diff[i]` to reconstruct `coverage[i]` exactly in $O(n)$ time and checks `total < nums[i]` on the fly.
+A **difference array** `diff` eliminates per-element range updates by storing the discrete derivative of `coverage`:
+
+$$
+\text{diff}[i] = \text{coverage}[i] - \text{coverage}[i - 1] \quad (\text{with } \text{coverage}[-1] = 0)
+$$
+
+In the algorithm, incrementing every index in `[l, r]` by $+1$ alters this discrete derivative at only two boundary positions: `diff[l] += 1` starts the $+1$ contribution at `l`, and `diff[r + 1] -= 1` (when `r + 1 < n`) cancels it immediately after `r`. After recording all $q$ queries in $O(q)$ time, a single left-to-right prefix-sum sweep accumulates `total += diff[i]` to reconstruct `coverage[i]` exactly in $O(n)$ time and returns `false` immediately if `total < nums[i]`.
 
 <figure>
 <img src="../figures/ch03_zero_array_diff_prefix.svg" alt="Zero Array Transformation difference array and prefix reconstruction diagram"/>
@@ -137,10 +145,12 @@ public class ZeroArrayTransformation {
         }
 
         int total = 0;
+
         for (int i = 0; i < n; i++) {
             total += diff[i];
             if (total < nums[i]) return false;
         }
+
         return true;
     }
 }
@@ -166,10 +176,12 @@ public:
         }
 
         int total = 0;
+
         for (int i = 0; i < n; i++) {
             total += diff[i];
             if (total < nums[i]) return false;
         }
+
         return true;
     }
 };
@@ -191,10 +203,12 @@ def is_zero_array(nums: list[int], queries: list[list[int]]) -> bool:
             diff[r + 1] -= 1
 
     total = 0
+
     for i in range(n):
         total += diff[i]
         if total < nums[i]:
             return False
+
     return True
 ```
 
@@ -213,10 +227,12 @@ impl Solution {
         }
 
         let mut total = 0;
+
         for i in 0..n {
             total += diff[i];
             if total < nums[i] { return false; }
         }
+
         true
     }
 }

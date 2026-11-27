@@ -1,10 +1,10 @@
 # 6.0 Pattern Primer: The Seven Engines
 
-A **graph** is a pair $G = (V, E)$ consisting of a set of *vertices* $V$ and a set of *edges* $E$ connecting pairs of vertices. A tree is a connected acyclic graph, so the structures examined in [Chapter 5](../ch05-trees/index.md) form a special case. General graphs introduce three structural properties that trees exclude:
+Picture a small city road map with four intersections $\{A, B, C, D\}$ connected by five roads. Formally, a **graph** is a pair $G = (V, E)$ consisting of a set of *vertices* $V$ (the intersections) and a set of *edges* $E$ (the roads connecting pairs of vertices). In complexity bounds throughout this chapter, $V$ and $E$ stand for the vertex count $|V|$ and edge count $|E|$. A tree is a connected acyclic graph, so the structures examined in [Chapter 5](../ch05-trees/index.md) form a special case. General graphs introduce three structural properties that trees exclude:
 
 1. **Cycles:** A vertex can be reached along multiple distinct paths, making explicit *visited* tracking mandatory to guarantee termination.
 2. **Multiple connected components:** Traversal must iterate over every unvisited starting vertex rather than assuming a single root reaches the entire graph.
-3. **Weighted and directed edges:** Path cost can differ from hop count, and reachability from $u$ to $v$ does not imply reachability from $v$ to $u$.
+3. **Weighted and directed edges:** Path cost can differ from hop count, and a one-way edge from vertex $u$ to vertex $v$ allows travel from $u$ to $v$ without guaranteeing a return path from $v$ to $u$.
 
 <figure>
 <img src="../figures/ch06_pattern_primer.svg" alt="Pattern Primer diagram"/>
@@ -31,8 +31,8 @@ This chapter is organized around **seven core engines**:
 
 ## Representation: Adjacency List vs. Adjacency Matrix
 
-- **Adjacency list** (`Map<V, List<V>>` or `Array<MutableList<Int>>`): Requires $O(V+E)$ memory and iterates over a vertex's neighbors in $O(\deg(v))$ time. It is the standard default for sparse and moderately dense graphs and is used throughout this chapter.
-- **Adjacency matrix** ($V \times V$ boolean or weight table): Requires $O(V^2)$ memory and supports $O(1)$ edge-existence queries. It is preferable for dense graphs where algorithms repeatedly test whether a specific edge $(u, v)$ exists, such as Floyd-Warshall.
+- **Adjacency list** (`Map<V, List<V>>` or `Array<MutableList<Int>>`): Stores a list of neighbors for each vertex. Let $\deg(v)$ denote the **degree** of vertex $v$, meaning its number of incident edges (for example, an intersection with $3$ outgoing roads has $\deg(v) = 3$). An adjacency list requires $O(V + E)$ memory and scans the neighbors of $v$ in $O(\deg(v))$ time, touching only its actual outgoing edges rather than all $V$ vertices. It is the standard default for sparse and moderately dense graphs and is used throughout this chapter.
+- **Adjacency matrix** ($V \times V$ boolean or weight table): Allocates one cell for every ordered pair of vertices $(u, v)$, requiring $O(V^2)$ memory (for example, $10^6$ cells when $V = 1000$, regardless of how few edges exist). Checking whether an edge connects vertex $u$ to vertex $v$ takes $O(1)$ time via a single `matrix[u][v]` lookup, making it preferable for dense graphs where algorithms repeatedly test edge existence, such as Floyd-Warshall.
 
 ## BFS vs. DFS: The Primary Traversal Fork
 
@@ -52,8 +52,8 @@ The auxiliary field typically captures the quantity being optimized or constrain
 
 ## Implicit Graphs
 
-In many problems, the graph is never materialized in memory. Vertices are domain objects (such as strings in Section 6.1 or board configurations in Section 6.25), and edges are generated lazily from a transition rule (such as changing a single character). Materializing all edges explicitly can cost $O(n^2)$ time and space, whereas generating neighbors on demand keeps space at $O(n)$ and evaluates transitions only for reachable states. Whenever connectivity is defined by a local transformation rule, an implicit graph representation is appropriate.
+In many problems, the graph is never materialized in memory. Vertices are domain objects (such as $n$ dictionary words in Section 6.1 or board configurations in Section 6.25), and edges are generated lazily from a local transition rule (such as changing a single character). Materializing all pairwise edges among $n$ states explicitly can cost $O(n^2)$ time and space, whereas generating neighbors on demand keeps space at $O(n)$ and evaluates transitions only for reachable states. Whenever connectivity is defined by a local transformation rule, an implicit graph representation is appropriate.
 
 ## Complexity Intuition
 
-Every linear traversal engine (BFS, DFS, topological sort, 2-coloring, and Kosaraju SCC) runs in $O(V+E)$ time: each vertex is processed a constant number of times, and iterating over its incident edges sums to $O(E)$ across the graph. Weighted shortest-path engines introduce a logarithmic priority-queue factor, yielding $O(E \log V)$, while sorting-based minimum spanning tree algorithms (Kruskal) incur a one-time $O(E \log E)$ sort. Disjoint Set Union (Union-Find) with path compression and union by rank achieves $O(\alpha(V))$ amortized time per operation, where $\alpha(V)$ is the inverse Ackermann function, which satisfies $\alpha(V) \le 4$ for all practical input sizes. Identifying the exact definitions of $V$ and $E$ in terms of the input parameters is essential to stating accurate bounds.
+Every linear traversal engine (BFS, DFS, topological sort, 2-coloring, and Kosaraju SCC) runs in $O(V + E)$ time: each vertex $v \in V$ is visited a constant number of times, and summing its neighbor-loop cost $\deg(v)$ over all vertices touches each undirected edge twice (or each directed edge once), totaling $O(E)$ edge inspections rather than $O(V \cdot E)$. Weighted shortest-path engines (Dijkstra) push relaxed edges into a binary heap, paying $O(\log V)$ per heap sift for $O(E \log V)$ total time, while sorting-based minimum spanning tree algorithms (Kruskal) incur a one-time $O(E \log E)$ sort over all edges before scanning them linearly. Disjoint Set Union (Union-Find) with path compression and union by rank achieves $O(\alpha(V))$ amortized time per operation, where $\alpha(V)$ is the **inverse Ackermann function**. Because $\alpha(V)$ grows extraordinarily slowly, $\alpha(V) \le 4$ even when $V$ exceeds the number of atoms in the observable universe ($10^{80}$); physically, path compression flattens parent pointers on every `find` call so each query traverses at most a handful of links. Identifying the exact definitions of $V$ and $E$ in terms of the input parameters is essential to stating accurate bounds.

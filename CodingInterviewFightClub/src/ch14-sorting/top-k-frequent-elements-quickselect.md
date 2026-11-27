@@ -21,11 +21,13 @@ Input:  nums = [1,1,1,2,2,3], k = 2   -> Output: [1,2]
 
 ## Intuition: Randomized Quickselect Keyed by Frequency
 
-Sorting all $u$ distinct values by frequency requires $O(u \log u)$ time, and maintaining a size-$k$ min-heap (as in [7.1](../ch07-heaps/top-k-frequent-elements.md)) requires $O(n \log k)$ time. Because the problem asks for the $k$ most frequent elements **in any order**, ordering the top $k$ elements relative to one another is unnecessary work.
+Consider `nums = [1, 1, 1, 2, 2, 3]` with `k = 2`. Tallying occurrences collapses the six input entries into three unique candidates with frequencies `{1: 3, 2: 2, 3: 1}`. Because the problem accepts the top `2` values in any order, partitioning `[1, 2, 3]` around pivot `2` (frequency `2`) places `1` (frequency `3`) and `2` (frequency `2`) into the first two slots `[0..1]`, isolating the answer without ever sorting the prefix or the discarded tail.
+
+Formally, let $n$ be the length of `nums`, let $u \le n$ be the number of distinct values, and let `freq[val]` denote the occurrence count of `val`. Sorting all $u$ distinct values by frequency requires $O(u \log u)$ time, and maintaining a size-$k$ min-heap (as in [7.1](../ch07-heaps/top-k-frequent-elements.md)) requires $O(n \log k)$ time. Both perform unnecessary relative ordering work inside the top-$k$ set.
 
 Two structural steps achieve $O(n)$ expected time:
 1. **Deduplicate into a frequency-keyed array:** Tally occurrences in a hash map `freq`, then extract the $u \le n$ unique keys into `uniqueNums`. Each distinct value now occupies exactly one slot, keyed indirectly by `freq[val]`.
-2. **Descending Lomuto quickselect to target index `k - 1`:** Apply the randomized partition from [14.2](kth-largest-element.md) with the comparison reversed to `freq[val] >= pivotFreq`. Every partition places elements with frequency $\ge \text{pivotFreq}$ to the left of `partitionIndex` and strictly lower-frequency elements to the right. Once `partitionIndex == k - 1` (or `start == end`), the prefix `uniqueNums[0..k)` contains exactly the $k$ highest-frequency keys.
+2. **Descending Lomuto quickselect to target index `k - 1`:** Apply the randomized partition from [14.2](kth-largest-element.md) over `[start..end]` with the comparison reversed to `freq[val] >= pivotFreq`. Every partition places elements with frequency $\ge \text{pivotFreq}$ to the left of `partitionIndex` and strictly lower-frequency elements to the right. When `partitionIndex > k - 1`, `end` shrinks to `partitionIndex - 1` (pruning all lower-frequency keys); when `partitionIndex < k - 1`, `start` advances to `partitionIndex + 1`; once `partitionIndex == k - 1` (or `start == end`), the prefix `uniqueNums[0..k)` contains exactly the $k$ highest-frequency keys.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -118,19 +120,23 @@ public class TopKFrequentElements {
      */
     public int[] topKFrequent(int[] nums, int k) {
         Map<Integer, Integer> freq = new HashMap<>();
+
         for (int x : nums) freq.merge(x, 1, Integer::sum);          // count frequencies
 
         int[] unique = new int[freq.size()];
         int idx = 0;
+
         for (int key : freq.keySet()) unique[idx++] = key;
 
         int start = 0, end = unique.length - 1;
+
         while (start < end) {
             int pivotIndex = partition(unique, start, end, freq);
             if (pivotIndex < k - 1) start = pivotIndex + 1;
             else if (pivotIndex > k - 1) end = pivotIndex - 1;
             else break;
         }
+
         return Arrays.copyOf(unique, k);                            // the k most frequent
     }
 
@@ -140,6 +146,7 @@ public class TopKFrequentElements {
         int pivot = freq.get(nums[end]);
 
         int i = start;
+
         for (int j = start; j < end; j++) {
             if (freq.get(nums[j]) >= pivot) swap(nums, i++, j);     // high frequency first
         }
@@ -166,6 +173,7 @@ class TopKFrequentElements {
         int pivot = freq[nums[end]];
 
         int i = start;
+
         for (int j = start; j < end; j++) {
             if (freq[nums[j]] >= pivot) std::swap(nums[i++], nums[j]);  // high frequency first
         }
@@ -181,18 +189,22 @@ public:
      */
     std::vector<int> topKFrequent(std::vector<int>& nums, int k) {
         std::unordered_map<int, int> freq;
+
         for (int x : nums) freq[x]++;                                // count frequencies
 
         std::vector<int> unique;
+
         for (auto& [v, _] : freq) unique.push_back(v);
 
         int start = 0, end = unique.size() - 1;
+
         while (start < end) {
             int pivotIndex = partition(unique, start, end, freq);
             if (pivotIndex < k - 1) start = pivotIndex + 1;
             else if (pivotIndex > k - 1) end = pivotIndex - 1;
             else break;
         }
+
         return std::vector<int>(unique.begin(), unique.begin() + k);  // the k most frequent
     }
 };
@@ -218,6 +230,7 @@ def top_k_frequent(nums: list[int], k: int) -> list[int]:
         pivot = freq[unique[end]]
 
         i = start
+
         for j in range(start, end):
             if freq[unique[j]] >= pivot:             # high frequency first
                 unique[i], unique[j] = unique[j], unique[i]
@@ -226,6 +239,7 @@ def top_k_frequent(nums: list[int], k: int) -> list[int]:
         return i
 
     start, end = 0, len(unique) - 1
+
     while start < end:
         pivot_index = partition(start, end)
         if pivot_index < k - 1:
@@ -234,6 +248,7 @@ def top_k_frequent(nums: list[int], k: int) -> list[int]:
             end = pivot_index - 1
         else:
             break
+
     return unique[:k]
 ```
 
@@ -247,6 +262,7 @@ impl Solution {
     /// @return     the k most frequent elements (any order)
     pub fn top_k_frequent(nums: Vec<i32>, k: i32) -> Vec<i32> {
         let mut freq: HashMap<i32, i32> = HashMap::new();
+
         for x in nums { *freq.entry(x).or_insert(0) += 1; }        // count frequencies
 
         let mut unique: Vec<i32> = freq.keys().map(|&k| k).collect();
@@ -258,6 +274,7 @@ impl Solution {
             let pivot = freq[&unique[end]];
 
             let mut i = start;
+
             for j in start..end {
                 if freq[&unique[j]] >= pivot {        // high frequency first
                     unique.swap(i, j);
@@ -270,6 +287,7 @@ impl Solution {
 
         let k = k as usize;
         let (mut start, mut end) = (0, unique.len() - 1);
+
         while start < end {
             let pivot_index = partition(&mut unique, start, end, &freq);
             if pivot_index < k - 1 { start = pivot_index + 1; }

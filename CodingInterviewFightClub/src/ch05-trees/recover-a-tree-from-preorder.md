@@ -22,9 +22,11 @@ Output: root 1 with children 2 (leaves 3,4) and 5 (leaves 6,7)
 
 ## Intuition: Depth Matching with a Shared Cursor
 
-A naive string-splitting baseline attempts to partition `traversal` at each node by scanning forward for the boundary between the left and right subtrees of depth `depth + 1` and slicing substrings recursively. On a skewed tree of $n$ nodes, repeatedly scanning substrings degrades time complexity to $O(n^2)$ and allocates $O(n^2)$ characters of intermediate string slices.
+Follow a single cursor `index` across the example string `"1-2--3--4-5--6--7"` while passing each recursive call the depth it expects to parse. At depth `0`, `buildTree(0)` counts `0` dashes before `1`, constructs root `1`, and calls `buildTree(1)` for `1.left`. That call counts `1` dash (`-2`), constructs `2`, and calls `buildTree(2)`, which consumes `--3`. When `3` requests its left child via `buildTree(3)`, the cursor counts `2` dashes before `4` and sees `2 != 3`: `--4` sits at depth `2`, so it cannot belong beneath `3`. Rewinding `index` back over those `2` dashes returns `null` for `3`'s children and leaves the cursor positioned right at `--4` so the enclosing call for `2.right` at depth `2` immediately consumes `4`.
 
-The optimal recursive parser exploits the structural invariant of depth-annotated preorder streams. Every subtree rooted at a node $u$ of depth $d$ occupies a contiguous segment of `traversal` in which all descendant tokens have depth strictly greater than $d$, terminated immediately by either the end of the string or a token of depth $d' \le d$. Because any single child is guaranteed to be a left child, a shared cursor `index` scanning left to right determines subtree membership using a single lookahead depth check: `buildTree(depth)` counts the leading dashes of the next token; if the dash count equals `depth`, it parses the node value and recursively constructs `left` and `right` at `depth + 1`; otherwise, it rewinds `index` by the dash count and returns `null`, leaving the unconsumed token for an ancestor's right subtree.
+A string-splitting baseline instead attempts to partition `traversal` at each node by scanning forward for the boundary between the left and right subtrees of depth `depth + 1` and slicing substrings recursively. On a skewed tree of $n$ nodes, repeatedly scanning substrings degrades time complexity to $O(n^2)$ and allocates $O(n^2)$ characters of intermediate string slices.
+
+The optimal recursive parser formalizes this lookahead-and-rewind mechanism using the structural invariant of depth-annotated preorder streams. Every subtree rooted at a node $u$ of depth $d$ occupies a contiguous segment of `traversal` in which all descendant tokens have depth strictly greater than $d$, terminated immediately by either the end of the string or a token of depth $d' \le d$, where $d'$ is the leading dash count of the next unconsumed token. Because any single child is guaranteed to be a left child, the shared cursor `index` determines subtree membership with a single depth check: `buildTree(depth)` counts the leading dashes of the next token; if the dash count equals `depth`, it parses the node value and recursively constructs `left` and `right` at `depth + 1`; otherwise, it rewinds `index` by the dash count and returns `null`, handing the unconsumed token back to an ancestor's right subtree.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -140,6 +142,7 @@ public class RecoverATreeFromPreorder {
         if (index >= s.length()) return null;
 
         int dashes = 0;
+
         while (index < s.length() && s.charAt(index) == '-') { dashes++; index++; }
 
         if (dashes != depth) {
@@ -148,6 +151,7 @@ public class RecoverATreeFromPreorder {
         }
 
         int value = 0;
+
         while (index < s.length() && Character.isDigit(s.charAt(index))) {
             value = value * 10 + (s.charAt(index++) - '0');
         }
@@ -182,6 +186,7 @@ class RecoverATreeFromPreorder {
         if (index >= static_cast<int>(s.size())) return nullptr;
 
         int dashes = 0;
+
         while (index < static_cast<int>(s.size()) && s[index] == '-') { dashes++; index++; }
 
         if (dashes != depth) {
@@ -190,6 +195,7 @@ class RecoverATreeFromPreorder {
         }
 
         int value = 0;
+
         while (index < static_cast<int>(s.size()) && std::isdigit(static_cast<unsigned char>(s[index]))) {
             value = value * 10 + (s[index++] - '0');
         }
@@ -227,6 +233,7 @@ def recover_from_preorder(traversal: str) -> Optional["TreeNode"]:
             return None
 
         dashes = 0
+
         while index < len(traversal) and traversal[index] == "-":
             dashes += 1
             index += 1
@@ -236,6 +243,7 @@ def recover_from_preorder(traversal: str) -> Optional["TreeNode"]:
             return None
 
         value = 0
+
         while index < len(traversal) and traversal[index].isdigit():
             value = value * 10 + int(traversal[index])
             index += 1
@@ -287,6 +295,7 @@ impl TreeArena {
         }
 
         let mut dashes = 0;
+
         while *index < bytes.len() && bytes[*index] == b'-' {
             dashes += 1;
             *index += 1;
@@ -298,6 +307,7 @@ impl TreeArena {
         }
 
         let mut value = 0;
+
         while *index < bytes.len() && bytes[*index].is_ascii_digit() {
             value = value * 10 + (bytes[*index] - b'0') as i32;
             *index += 1;
@@ -331,6 +341,7 @@ impl Solution {
             }
 
             let mut dashes = 0;
+
             while *index < bytes.len() && bytes[*index] == b'-' {
                 dashes += 1;
                 *index += 1;
@@ -342,6 +353,7 @@ impl Solution {
             }
 
             let mut value = 0;
+
             while *index < bytes.len() && bytes[*index].is_ascii_digit() {
                 value = value * 10 + (bytes[*index] - b'0') as i32;
                 *index += 1;
@@ -374,17 +386,21 @@ After constructing node `3`, `build(3)` reads the two dashes before `4`, observe
 
 ## Complexity
 
-**Time.** Each character in the input string of length $L$ is consumed once, with bounded re-reads of dash prefixes at subtree boundaries (amortized $O(L)$, or $O(n)$ when measured in nodes if depth-prefix lengths are accounted for):
+**Time.** For a tree of $n$ nodes encoded in a string of length $L$, each digit is parsed once, and dash prefixes are re-read only at subtree boundaries (amortized $O(L)$, or $O(n)$ when measured in nodes with bounded depth-prefix lengths):
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** The recursion stack depth is bounded by the tree height $h$:
+Because every node spawns exactly two child calls and each failed lookahead rewinds `index` back to the start of the same dash run, the cursor advances linearly across the token stream without substring copying.
+
+**Space.** For a tree of height $h$, the recursion stack depth is bounded by the deepest root-to-leaf path:
 
 $$
 S(n) = O(h)
 $$
+
+At any point during reconstruction, the call stack holds at most $h + 1$ active `buildTree` frames corresponding to the current ancestor chain.
 
 ## Variants and Follow-Ups
 

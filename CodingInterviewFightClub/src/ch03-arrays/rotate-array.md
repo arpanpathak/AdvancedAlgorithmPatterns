@@ -22,9 +22,17 @@ Input:  nums = [-1,-100,3,99], k = 2    -> Output: [3,99,-1,-100]
 
 ## Intuition: Three Reversals Decompose Cyclic Rotation
 
-Rotating an array right by one step at a time $k$ times requires $O(n \cdot k)$ element moves, which degrades to $O(n^2)$ when $k$ is proportional to $n$. Allocating an auxiliary array of size $n$ and placing each `nums[i]` at `(i + k) % n` achieves $O(n)$ time, but uses $O(n)$ extra memory and violates the $O(1)$ space constraint.
+Consider rotating `nums = [1, 2, 3, 4, 5, 6, 7]` right by `k = 3` positions to obtain `[5, 6, 7, 1, 2, 3, 4]`. The trailing three elements `[5, 6, 7]` belong at the front, while the leading four elements `[1, 2, 3, 4]` shift behind them. Reversing the entire array in place produces `[7, 6, 5, 4, 3, 2, 1]`, which immediately moves both groups into their exact destination index ranges, only inverted. Reversing the first three slots restores `[5, 6, 7]`, and reversing the remaining four slots restores `[1, 2, 3, 4]`, producing `[5, 6, 7, 1, 2, 3, 4]` without allocating a second array.
 
-The optimal $O(1)$-space algorithm relies on a block-reversal identity from elementary string algebra. Partition the array of length $n$ into a prefix $A$ of length $n - k$ and a suffix $B$ of length $k$, so that the initial array is the concatenation $AB$. A right rotation by $k$ positions moves $B$ ahead of $A$, producing $BA$. Denoting contiguous reversal by a superscript $R$, reversing the entire array transforms $AB$ into $(AB)^R = B^R A^R$: both blocks now occupy their final index ranges, but the elements inside each block appear in inverted order. Applying two independent in-place reversals to the prefix of length $k$ and the suffix of length $n - k$ yields $(B^R)^R (A^R)^R = BA$, restoring internal order in three linear-time passes with zero auxiliary storage:
+Rotating an array of length $n$ right by one step at a time $k$ times requires $O(n \cdot k)$ element moves, which degrades to $O(n^2)$ when $k$ is proportional to $n$. Allocating an auxiliary array of size $n$ and placing each `nums[i]` at `(i + k) % n` achieves $O(n)$ time, but uses $O(n)$ extra memory and violates the $O(1)$ space constraint.
+
+The optimal $O(1)$-space algorithm formalizes the three-step picture using a block-reversal identity from elementary string algebra. Let $n$ be the length of `nums` and let $k' = k \bmod n$ be the effective right shift (stored as `steps` in code). Partition `nums` into a prefix block $A$ of length $n - k'$ and a suffix block $B$ of length $k'$, so the initial array is the concatenation $AB$ and the rotated result is $BA$. Denoting contiguous reversal of a block by a superscript $R$:
+
+$$
+(AB)^R = B^R A^R \quad \Longrightarrow \quad (B^R)^R (A^R)^R = BA
+$$
+
+Physically, the first call `reverse(nums, 0, n - 1)` performs $(AB)^R = B^R A^R$ to place both blocks in their final spans, and the next two calls `reverse(nums, 0, k' - 1)` and `reverse(nums, k', n - 1)` independently invert each block back to $B$ and $A$ in three in-place passes:
 
 ```
 reverse(nums, 0, n-1)      # whole array:   [7,6,5,4,3,2,1]
@@ -41,7 +49,7 @@ Representing the array as $AB$ where $|B| = k \bmod n$, the identity $( (AB)^R )
 
 **Modular normalization (`k % n`).** Rotating an array of length $n$ by any multiple of $n$ produces the identity permutation, so `steps = k % n` captures the exact effective displacement. Normalizing `k` before invoking the reversal routine guarantees that the partition boundary lies within $[0, n - 1]$ even when $k > n$ (for example, $k = 10^5$ on a short array), preventing out-of-bounds indices and misaligned block sizes.
 
-**Idiomatic in-place exchange.** In the Kotlin reference implementation, the reversal helper exchanges `nums[s]` and `nums[e]` via `nums[s] = nums[e].also { nums[e] = nums[s] }`, which evaluates `nums[e]` as the return value while assigning the prior value of `nums[s]` into `nums[e]` without declaring an explicit temporary variable.
+**Idiomatic in-place exchange.** In the Kotlin reference implementation, the reversal helper advances inward using left and right boundary pointers `s` and `e`, exchanging `nums[s]` and `nums[e]` via `nums[s] = nums[e].also { nums[e] = nums[s] }`, which evaluates `nums[e]` as the return value while assigning the prior value of `nums[s]` into `nums[e]` without declaring an explicit temporary variable.
 
 <div class="callout warn">
 <span class="label">Boundary Condition</span>
@@ -184,17 +192,21 @@ The three reversals compose sequentially: the full-array reversal brings the tra
 
 ## Complexity
 
-**Time.** The full reversal touches $n / 2$ pairs and the two subarray reversals together touch another $n / 2$ pairs, yielding linear total work:
+**Time.** Let $n$ denote the length of `nums`. The full reversal swaps $\lfloor n / 2 \rfloor$ pairs and the two subarray reversals together swap at most another $\lfloor n / 2 \rfloor$ pairs, yielding linear total work:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** All swaps occur in place using a constant number of index variables:
+Every element participates in at most two swaps across all three reversal passes.
+
+**Space.** All swaps occur in place using a constant number of index variables (`s`, `e`, `n`, and `steps`):
 
 $$
 S(n) = O(1)
 $$
+
+No auxiliary array is allocated.
 
 ## Variants and Follow-Ups
 

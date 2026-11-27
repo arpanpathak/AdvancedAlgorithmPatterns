@@ -21,19 +21,23 @@ Input:  nums = [2,0,2,1,1,0]   -> Output: [0,0,1,1,2,2]
 
 ## Intuition: Three-Way Partitioning with Three Pointers
 
-A general comparison sort requires $O(n \log n)$ time, ignoring the fact that the value domain has cardinality $3$. A two-pass counting sort runs in $O(n)$ time and $O(1)$ space, but reads and rewrites the array in two separate passes rather than sorting in place in a single pass.
+Consider sorting `nums = [2, 0, 2, 1, 1, 0]` in place. Picture sweeping from left to right with a scanner `i` while maintaining two growing walls: a left wall `low` where every `0` is deposited, and a right wall `high` where every `2` is deposited, leaving `1`s to collect automatically in the middle. On the first step, `nums[0] = 2` swaps with `nums[5] = 0` and pulls `high` left to `4`; `i` stays at `0` because the incoming `0` arrived from the unexamined region and must still be inspected.
 
-Edsger Dijkstra's **Dutch National Flag** algorithm achieves a single-pass, in-place partition by maintaining a four-region loop invariant across `nums` with three indices `low`, `i`, and `high`:
+Formally, for an array `nums` of length $n$, a general comparison sort requires $O(n \log n)$ time and ignores that the value domain has cardinality $3$. A two-pass counting sort runs in $O(n)$ time and $O(1)$ space, but reads and rewrites the array in two separate passes rather than sorting in place in a single pass.
+
+Edsger Dijkstra's **Dutch National Flag** algorithm achieves a single-pass, in-place partition by maintaining a four-region loop invariant across `nums` with three indices: `low` (next write slot for `0`), `i` (current index under inspection), and `high` (next write slot for `2`):
 
 - `[0..low - 1]`: settled `0`s,
 - `[low..i - 1]`: settled `1`s,
 - `[i..high]`: unexamined elements,
 - `[high + 1..n - 1]`: settled `2`s.
 
-At each iteration while `i <= high`, inspecting `nums[i]` shrinks the unexamined interval `[i..high]` by exactly one element:
+At each iteration while `i <= high`, inspecting `nums[i]` shrinks the unexamined interval length `high - i + 1` by exactly $1$:
 - `nums[i] == 0`: swap `nums[i]` with `nums[low]`, then increment both `low` and `i`.
 - `nums[i] == 1`: already inside the middle region; increment `i`.
 - `nums[i] == 2`: swap `nums[i]` with `nums[high]`, then decrement `high` while holding `i` stationary.
+
+Physically, every branch either moves `i` right by $1$ or moves `high` left by $1$, so the unexamined gap closes in at most $n$ steps with zero elements ever re-scanned after settling.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

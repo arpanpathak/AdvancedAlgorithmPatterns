@@ -22,19 +22,21 @@ Output: a negative cycle exists (1 -> 2 -> 3 -> 1 = -3 + 4 - 6 = -5)
 
 ## Intuition: $V-1$ Relaxation Passes and Cycle Detection
 
+Consider the 4-vertex example starting at `source = 0` with edges `(0, 1, 4)`, `(0, 2, 5)`, `(1, 2, -3)`, `(2, 3, 4)`, and `(3, 1, -6)`. Starting from `dist = [0, INF, INF, INF]`, pass 1 discovers `0 -> 1` (`4`), then uses the negative edge `1 -> 2` (`-3`) to lower `dist[2]` from `5` to `1`, reaches `3` at `5`, and loops back via `3 -> 1` (`-6`) to pull `dist[1]` down to `-1`. Because the cycle `1 -> 2 -> 3 -> 1` sums to `-3 + 4 - 6 = -5`, every extra pass shrinks the distances on that cycle by another `5`. On any graph without a negative cycle, a shortest path over `4` vertices can use at most `3` edges, so distances must stop changing after pass `3`; seeing `dist[2]` drop again on pass `4` (`-14 < -9`) proves a negative cycle exists.
+
 ### Why the Baseline Fails
 
 Dijkstra's algorithm ([6.5](../ch06-graphs/cheapest-flights-with-k-stops.md)) settles each popped vertex permanently under the assumption that extending a longer path can never produce a smaller total distance. A single negative-weight edge breaks that monotonicity invariant: an unsettled path can later drop below a previously settled vertex's distance, causing Dijkstra's algorithm to output incorrect distances or re-enter vertices exponentially many times if re-relaxation is permitted.
 
 ### The Structural Invariant
 
-**Bellman-Ford** abandons greedy vertex settlement and instead relaxes every edge in the graph across **$V - 1$ full passes**:
+Let $V$ be the number of vertices, $E$ the number of directed edges, and `dist[u]` the best known distance from `source` to vertex $u$. **Bellman-Ford** abandons greedy vertex settlement and instead relaxes every directed edge $(u, v)$ with weight $w$ across **$V - 1$ full passes**:
 
 $$
 \text{if } dist[u] \neq \infty \text{ and } dist[u] + w < dist[v] \text{ then } dist[v] \leftarrow dist[u] + w
 $$
 
-By induction on the pass index $k$, after pass $k$, `dist[v]` is bounded above by the weight of the shortest path from `source` to $v$ using at most $k$ edges. Because every simple path in a $V$-vertex graph contains at most $V - 1$ edges, all shortest-path distances converge by the end of pass $V - 1$ whenever no reachable negative-weight cycle exists.
+In the algorithm, each pass scans the entire edge list and overwrites `dist[v]` whenever routing through edge $(u, v)$ beats the best path known to $v$ so far. By induction on the pass index $k$ ($1 \le k \le V - 1$), after pass $k$, `dist[v]` is bounded above by the weight of the shortest path from `source` to $v$ using at most $k$ edges. Because every simple path in a $V$-vertex graph contains at most $V - 1$ edges, all shortest-path distances converge by the end of pass $V - 1$ whenever no reachable negative-weight cycle exists. Running one final scan on pass $V$ therefore acts as a cycle detector: if any edge still satisfies `dist[u] + w < dist[v]`, the algorithm immediately flags `hasNegativeCycle = true`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -129,6 +131,7 @@ public class BellmanFord {
         }
 
         boolean negativeCycle = false;                           // V-th pass
+
         for (Edge e : edges) {
             if (dist[e.from()] != Integer.MAX_VALUE
                     && dist[e.from()] + e.weight() < dist[e.to()]) {
@@ -136,6 +139,7 @@ public class BellmanFord {
                 break;
             }
         }
+
         return new Object[]{dist, negativeCycle};
     }
 }
@@ -169,12 +173,14 @@ public:
         }
 
         bool negativeCycle = false;                              // V-th pass
+
         for (auto& e : edges) {
             if (dist[e.from] != INT_MAX && dist[e.from] + e.weight < dist[e.to]) {
                 negativeCycle = true;
                 break;
             }
         }
+
         return {dist, negativeCycle};
     }
 };
@@ -198,6 +204,7 @@ def bellman_ford(vertices: int, edges: list[tuple[int, int, int]], source: int):
 
     has_negative_cycle = any(                        # V-th pass
         dist[u] != float("inf") and dist[u] + w < dist[v]
+
         for u, v, w in edges
     )
     return dist, has_negative_cycle

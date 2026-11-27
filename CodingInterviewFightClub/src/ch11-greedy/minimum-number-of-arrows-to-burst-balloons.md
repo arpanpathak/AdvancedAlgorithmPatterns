@@ -22,11 +22,13 @@ Input:  points = [[1,2],[3,4],[5,6],[7,8]]     -> Output: 4
 
 ## Intuition: One Arrow per Overlap Cluster via Earliest-End Sorting
 
-Any collection of balloons sharing a common coordinate $x$ is burst by a single vertical arrow at $x$, so the problem asks for the **minimum stabbing set** of a family of closed intervals. A naive approach that tests candidate coordinates or merges overlapping intervals into unions fails: merging intervals loses the distinction between pairwise overlap and common intersection (for example, `[1, 4]`, `[3, 7]`, and `[6, 9]` form one connected union `[1, 9]`, yet require two arrows because `[1, 4]` and `[6, 9]` do not intersect).
+Consider `points = [[10, 16], [2, 8], [1, 6], [7, 12]]`. Sorting the balloons by right endpoint produces `[1, 6]`, `[2, 8]`, `[7, 12]`, `[10, 16]`. The first balloon `[1, 6]` ends at coordinate 6, so at least one arrow must be fired at or before 6. Firing that arrow right at its rightmost boundary `x = 6` bursts `[1, 6]` and reaches as far right as possible, catching `[2, 8]` as well. The next balloon `[7, 12]` starts at 7, strictly past 6, so a second arrow is fired at its right endpoint `x = 12`, which also bursts `[10, 16]`.
+
+In general, any collection of balloons sharing a common coordinate $x$ is burst by a single vertical arrow at $x$, so the problem asks for the **minimum stabbing set** of a family of closed intervals. A brute-force approach that tests candidate coordinates or merges overlapping intervals into unions fails: merging intervals loses the distinction between pairwise overlap and common intersection (for example, `[1, 4]`, `[3, 7]`, and `[6, 9]` form one connected union `[1, 9]`, yet require two arrows because `[1, 4]` and `[6, 9]` do not intersect).
 
 This problem is the direct combinatorial dual of [Section 11.9](non-overlapping-intervals.md): the minimum number of stabbing arrows equals the maximum number of pairwise disjoint balloons. Sorting balloons by their **right endpoint** `x_end` exposes the tightest active constraint immediately.
 
-**Exchange argument (earliest-end stabbing dominance).** Let $I_0 = [s_0, e_0]$ be the balloon with the minimum right endpoint. Every valid solution must fire at least one arrow at some coordinate $x \le e_0$ to burst $I_0$. Because every remaining balloon $I_k$ satisfies $e_k \ge e_0$, any balloon burst by an arrow at $x < e_0$ has $s_k \le x < e_0 \le e_k$ and is therefore *also* burst by an arrow at $x = e_0$. Shifting the leftmost arrow rightward to $x = e_0$ never loses a covered balloon and strictly maximizes coverage of balloons starting in $(x, e_0]$. Removing all balloons pierced by $x = e_0$ (those with $s_k \le e_0$) leaves a smaller instance of the exact same problem; repeating the choice whenever `clusterEnd < point[0]` yields the global minimum number of arrows.
+**Exchange argument (earliest-end stabbing dominance).** Let $I_0 = [s_0, e_0]$ be the balloon with the minimum right endpoint (start $s_0$ and end $e_0$). Every valid solution must fire at least one arrow at some coordinate $x \le e_0$ to burst $I_0$. Because every remaining balloon $I_k = [s_k, e_k]$ satisfies $e_k \ge e_0$, any balloon burst by an arrow at $x < e_0$ satisfies $s_k \le x < e_0 \le e_k$ and is therefore *also* burst by an arrow at $x = e_0$. Shifting the leftmost arrow rightward to $x = e_0$ never loses a covered balloon and maximizes coverage of balloons starting in $(x, e_0]$. In the algorithm, setting `clusterEnd = e_0` fires that arrow and skips every balloon with `point[0] <= clusterEnd`; only when `clusterEnd < point[0]` does the scan increment `arrows` and start a new cluster at the next balloon's right endpoint, yielding the global minimum number of arrows.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -117,6 +119,7 @@ public class MinimumNumberOfArrowsToBurstBalloons {
                 clusterEnd = p[1];
             }
         }
+
         return arrows;
     }
 }
@@ -144,6 +147,7 @@ public:
                 clusterEnd = p[1];
             }
         }
+
         return arrows;
     }
 };
@@ -167,6 +171,7 @@ def find_min_arrow_shots(points: list[list[int]]) -> int:
         if cluster_end < start:              # no overlap with the current cluster
             arrows += 1
             cluster_end = end
+
     return arrows
 ```
 
@@ -189,6 +194,7 @@ impl Solution {
                 cluster_end = p[1];
             }
         }
+
         arrows
     }
 }
@@ -213,7 +219,7 @@ In this trace, the first arrow at `x = 6` bursts both `[1,6]` and `[2,8]`. Becau
 
 ## Complexity
 
-**Time.** Sorting the intervals dominates the subsequent linear scan:
+**Time.** For $n$ balloons, sorting by right endpoint takes $O(n \log n)$ time and dominates the subsequent $O(n)$ linear scan:
 
 $$
 T(n) = O(n \log n)

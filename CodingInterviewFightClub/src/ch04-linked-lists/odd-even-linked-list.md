@@ -22,9 +22,11 @@ Input:  head = [2,1,3,5,6,4,7]  -> Output: [2,3,6,7,1,5,4]
 
 ## Intuition: Interleaved Odd and Even Pointer Chains
 
-A baseline that copies odd-indexed and even-indexed nodes into two auxiliary arrays or freshly allocated lists runs in $O(n)$ time, but it allocates $O(n)$ extra memory and violates the strict $O(1)$-space constraint. Partitioning by position parity in place exploits the fact that consecutive odd nodes are separated by exactly one even node, and consecutive even nodes are separated by exactly one odd node.
+Consider `head = [1, 2, 3, 4, 5]`. Picture unzipping the list into two interlaced chains in place: an odd-position chain starting at `1` (`1 -> 3 -> 5`) and an even-position chain starting at `2` (`2 -> 4`). Each iteration links `1 -> 3` and `2 -> 4`, then `3 -> 5` and `4 -> null`. Saving `evenHead = 2` before rewiring `1.next` lets the final odd node `5` splice directly onto `2` (`5.next = 2`), yielding `1 -> 3 -> 5 -> 2 -> 4` without allocating any extra nodes.
 
-The algorithm maintains two active tail pointers: `odd` initialized to `head` (position $1$) and `even` initialized to `head.next` (position $2$). Because rewiring `odd.next` immediately detaches position $1$ from position $2$, `evenHead = even` is saved before the loop so the entire even chain can be spliced onto the tail of the odd chain once the scan finishes:
+A baseline that copies odd-indexed and even-indexed nodes into two auxiliary arrays or freshly allocated lists runs in $O(n)$ time (where $n$ is the list length), but it allocates $O(n)$ extra memory and violates the strict $O(1)$-space constraint. Partitioning by position parity in place exploits the fact that consecutive odd nodes are separated by one even node, and consecutive even nodes are separated by one odd node.
+
+The algorithm maintains two active tail pointers: `odd` initialized to `head` (position $1$) and `even` initialized to `head.next` (position $2$), alongside `evenHead = even` saved before the loop:
 
 ```kotlin
 var odd = head

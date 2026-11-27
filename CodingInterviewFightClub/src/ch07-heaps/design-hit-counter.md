@@ -23,14 +23,16 @@ hit(301); getHits(301) -> 3   (hit(1) expired; hits 2, 3, 301 remain)
 
 ## Intuition: a FIFO queue with front expiry
 
-Storing all historical hits in an unbounded list and scanning backward on every `getHits(timestamp)` call degrades to $O(N)$ per query as total hits $N$ grow, while using a binary heap to order timestamps by arrival time pays an unnecessary $O(\log N)$ factor per operation.
+Picture the example calls `hit(1), hit(2), hit(3), getHits(4), getHits(300), hit(301), getHits(301)` riding along a conveyor belt. After the first three hits, the belt holds `[1, 2, 3]`. At `getHits(300)`, the active 300-second window is `(0, 300]`, so every entry from `1` onward is still valid and the belt retains all `3` items. When `hit(301)` arrives and `getHits(301)` asks for `(1, 301]`, timestamp `1` sits right at the front of the belt, falls off because `1 <= 301 - 300`, and can never become valid again for any future timestamp; the remaining belt `[2, 3, 301]` immediately reports size `3`.
+
+Let $N$ be the total number of historical hits recorded. Storing all historical hits in an unbounded list and scanning backward on every `getHits(timestamp)` call degrades to $O(N)$ per query as $N$ grows, while using a binary heap to order timestamps by arrival time pays an unnecessary $O(\log N)$ factor per operation.
 
 Because the problem guarantees that timestamps arrive in **monotonically non-decreasing order**, the collection is already sorted by construction. Consequently, the oldest active hit always sits at the head of a **first-in, first-out (FIFO) queue**, and any hit that has expired for `timestamp` will remain expired for every future query.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Monotone-window amortization invariant:** Maintain a FIFO queue containing only timestamps within the active half-open interval `(timestamp - 300, timestamp]`. Each `hit(t)` appends to the tail in $O(1)$ time, and each `getHits(t)` pops from the front while `peekFirst() <= t - 300`. Because every timestamp enters the queue once and is evicted at most once, the amortized cost per operation is strictly $O(1)$.
+**Monotone-window amortization invariant:** Maintain a FIFO queue containing only timestamps within the active half-open interval `(timestamp - 300, timestamp]`. Physically, each `hit(t)` appends `t` to the tail in $O(1)$ time, and each `getHits(t)` advances the front of the queue via `pollFirst()` while `peekFirst() <= t - 300`. Because every timestamp enters the queue once and is evicted at most once, the amortized cost per operation is strictly $O(1)$.
 
 </div>
 
@@ -121,6 +123,7 @@ public class HitCounter {
         while (!hits.isEmpty() && hits.peekFirst() <= timestamp - 300) {
             hits.pollFirst();
         }
+
         return hits.size();
     }
 }
@@ -164,6 +167,7 @@ class HitCounter:
     def get_hits(self, timestamp: int) -> int:
         while self.hits and self.hits[0] <= timestamp - 300:
             self.hits.popleft()              # expired: older than the window
+
         return len(self.hits)
 ```
 
@@ -217,11 +221,15 @@ $$
 T = O(1) \text{ amortized}
 $$
 
+In the algorithm, even if a single `getHits` call evicts many expired timestamps in its `while` loop, each `pollFirst()` is charged to the earlier `hit` that enqueued that timestamp.
+
 **Space.** Under the bounded-rate assumption, the queue holds at most the hits from the last 300 seconds (or $O(H)$ where $H$ is the peak hit volume within a 300-second window):
 
 $$
 S = O(300) \text{ worst} = O(1)
 $$
+
+Once `getHits` drains expired entries from the front, `hits` retains only timestamps inside the 300-second active window.
 
 ## Variants and follow-ups
 

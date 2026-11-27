@@ -22,15 +22,17 @@ Input:  intervals = [[7,10],[2,4]]            -> Output: true   (disjoint)
 
 ## Intuition: Overlaps Appear Between Adjacent Sorted Intervals
 
-Testing every pair of intervals directly requires $\binom{n}{2} = \Theta(n^2)$ comparisons, because an unsorted input provides no spatial locality: any interval at index $i$ can conflict with any interval at index $j$. Most of those comparisons are wasted on intervals that lie far apart on the timeline.
+Place the meetings on a timeline ordered by start time. For `[[7, 10], [2, 4]]`, sorting yields `[2, 4]` followed by `[7, 10]`: the first meeting finishes at `4`, well before the next starts at `7`, so one person can attend both. For `[[0, 30], [5, 10], [15, 20]]`, the immediate neighbor `[5, 10]` begins at `5` while `[0, 30]` runs until `30`, immediately revealing a conflict without ever comparing `[0, 30]` against `[15, 20]`.
 
-Sorting the intervals in non-decreasing order of start time establishes a monotonicity invariant that collapses global pairwise conflict detection into a local adjacency scan. Let the sorted sequence be $I_0, I_1, \dots, I_{n-1}$ with $I_0.\text{start} \le I_1.\text{start} \le \dots \le I_{n-1}.\text{start}$. Suppose some non-adjacent pair $(I_a, I_c)$ with $a < c$ overlaps; then $I_c.\text{start} < I_a.\text{end}$. Because start times are non-decreasing, $I_{a+1}.\text{start} \le I_c.\text{start} < I_a.\text{end}$, so the adjacent pair $(I_a, I_{a+1})$ also overlaps. By contraposition:
+With $n$ unsorted intervals, testing every pair directly requires $\binom{n}{2} = \Theta(n^2)$ comparisons because any interval at index $i$ can conflict with any interval at index $j$. Most of those comparisons are wasted on meetings that lie far apart on the timeline.
+
+Sorting the $n$ intervals in non-decreasing order of start time establishes a monotonicity invariant that collapses global pairwise conflict detection into a local adjacency scan. Let the sorted sequence be $I_0, I_1, \dots, I_{n-1}$ with $I_0.\text{start} \le I_1.\text{start} \le \dots \le I_{n-1}.\text{start}$. Suppose some non-adjacent pair $(I_a, I_c)$ with $0 \le a < c < n$ overlaps; then $I_c.\text{start} < I_a.\text{end}$. Because start times are non-decreasing, $I_{a+1}.\text{start} \le I_c.\text{start} < I_a.\text{end}$, so the adjacent pair $(I_a, I_{a+1})$ also overlaps. By contraposition:
 
 $$
 \text{No adjacent pair overlaps} \iff \text{no pair of intervals overlaps.}
 $$
 
-The feasibility test therefore reduces to checking `intervals[i + 1][0] < intervals[i][1]` across $0 \le i < n - 1$.
+In code, this equivalence means a single forward pass checking `intervals[i + 1][0] < intervals[i][1]` across $0 \le i < n - 1$ can return `false` on the first adjacent conflict and `true` if the scan finishes without finding one.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -100,6 +102,7 @@ public class MeetingRooms {
                 return false;
             }
         }
+
         return true;
     }
 }
@@ -123,6 +126,7 @@ public:
                 return false;
             }
         }
+
         return true;
     }
 };
@@ -139,6 +143,7 @@ def can_attend_meetings(intervals: list[list[int]]) -> bool:
     for i in range(len(intervals) - 1):
         if intervals[i + 1][0] < intervals[i][1]:   # next starts before this ends
             return False
+
     return True
 ```
 
@@ -174,7 +179,9 @@ After sorting, `[0,30]` is immediately followed by `[5,10]`, so the conflict is 
 
 ## Complexity
 
-**Time.** Sorting dominates the linear scan:
+Let $n$ denote the number of meeting intervals.
+
+**Time.** Sorting the $n$ intervals ($O(n \log n)$) dominates the linear adjacency scan ($O(n)$):
 
 $$
 T(n) = O(n \log n)

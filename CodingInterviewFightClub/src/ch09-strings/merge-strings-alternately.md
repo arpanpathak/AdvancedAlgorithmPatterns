@@ -22,9 +22,11 @@ Input:  word1 = "ab", word2 = "pqrs"   -> Output: "apbqrs"
 
 ## Intuition: Single Loop to the Maximum Length with Bounds Guards
 
-A naive baseline that concatenates characters onto an immutable string (`result += c`) inside the loop copies the entire accumulated prefix on every step, degrading runtime to $O((n + m)^2)$ and creating $O(n + m)$ intermediate string allocations. Even with a mutable buffer, splitting the merge into a zip loop up to $\min(n, m)$ followed by two separate tail-copy loops duplicates control logic without improving asymptotic complexity.
+Picture reading `word1 = "ab"` and `word2 = "pqrs"` side by side with a single shared index `i` starting at `0`. At `i = 0`, both strings have a character, so the output collects `'a'` then `'p'`; at `i = 1`, it collects `'b'` then `'q'`. Once `"ab"` runs out, `i = 2` and `i = 3` skip `word1` and append `'r'` and `'s'` from `word2`, producing `"apbqrs"` in one continuous pass.
 
-The structural invariant that unifies both phases is index-aligned emission over $i \in [0, \max(n, m))$, where $n = |\text{word1}|$ and $m = |\text{word2}|$. While $i < \min(n, m)$, both predicates `i < n` and `i < m` hold, so iteration `i` appends `word1[i]` followed by `word2[i]`. Once $i \ge \min(n, m)$, the predicate for the shorter string remains false while the predicate for the longer string remains true, emitting the remaining suffix in order.
+Let $n = |\text{word1}|$ and $m = |\text{word2}|$ denote the lengths of the two input strings. A direct baseline that concatenates characters onto an immutable string (`result += c`) inside the loop copies the entire accumulated prefix on every step, degrading runtime to $O((n + m)^2)$ and creating $O(n + m)$ intermediate string allocations. Even with a mutable buffer, splitting the merge into a zip loop up to $\min(n, m)$ followed by two separate tail-copy loops duplicates control logic without improving asymptotic complexity.
+
+The structural invariant that unifies both phases is index-aligned emission over $i \in [0, \max(n, m))$. While $i < \min(n, m)$, both bounds predicates `i < n` and `i < m` hold, so iteration `i` appends `word1[i]` followed by `word2[i]`. Once $i \ge \min(n, m)$, the predicate for the shorter string remains false while the predicate for the longer string stays true, emitting the remaining suffix in order without a separate tail loop.
 
 ```kotlin
 for (i in 0 until maxOf(word1.length, word2.length)) {
@@ -97,6 +99,7 @@ public class MergeStringsAlternately {
             if (i < word1.length()) sb.append(word1.charAt(i));
             if (i < word2.length()) sb.append(word2.charAt(i));
         }
+
         return sb.toString();
     }
 }
@@ -120,6 +123,7 @@ public:
             if (i < (int)word1.size()) result += word1[i];
             if (i < (int)word2.size()) result += word2[i];
         }
+
         return result;
     }
 };
@@ -134,6 +138,7 @@ def merge_alternately(word1: str, word2: str) -> str:
     """
     return "".join(
         (word1[i] if i < len(word1) else "") + (word2[i] if i < len(word2) else "")
+
         for i in range(max(len(word1), len(word2)))
     )
 ```
@@ -155,6 +160,7 @@ impl Solution {
                 result.push(c as char);
             }
         }
+
         result
     }
 }
@@ -192,13 +198,15 @@ Output: "apbqrs" ✓
 
 ## Complexity
 
-**Time.** Proportional to the sum of the two lengths:
+Let $n = |\text{word1}|$ and $m = |\text{word2}|$ be the lengths of the two input strings.
+
+**Time.** The loop runs $\max(n, m)$ iterations and appends each of the $n + m$ characters once in amortized $O(1)$ time:
 
 $$
 T(n, m) = O(n + m)
 $$
 
-**Space.** Buffer for the merged output string:
+**Space.** Mutable buffer storing the $n + m$ characters of the merged output string:
 
 $$
 S(n, m) = O(n + m)

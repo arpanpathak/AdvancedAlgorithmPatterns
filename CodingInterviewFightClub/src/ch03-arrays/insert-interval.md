@@ -28,13 +28,15 @@ Output: [[5, 7]]
 
 ## Intuition: Three-Phase Timeline Partition
 
-Appending `newInterval` to `intervals` and invoking the general sort-and-sweep algorithm from [3.4](merge-intervals.md) produces the correct union, but sorting incurs $O(n \log n)$ time and discards the strongest precondition of the problem: `intervals` is already sorted by start coordinate and pairwise disjoint.
+Place `intervals = [[1, 2], [3, 5], [6, 7], [8, 10], [12, 16]]` on a number line and drop `newInterval = [4, 8]` onto it. Because the existing intervals are already sorted and disjoint, `[4, 8]` splits the timeline into three contiguous regions: `[1, 2]` ends strictly before `4` and passes into the output unchanged; the cluster `[3, 5]`, `[6, 7]`, and `[8, 10]` collides with the growing union and merges into a single span `[3, 10]`; and `[12, 16]` starts strictly after `10` and passes into the output unchanged.
 
-On a sorted, disjoint timeline, inserting `newInterval = [s, e]` partitions the input array into three contiguous, mutually exclusive segments:
+Appending `newInterval` to an array of $n$ intervals and invoking the general sort-and-sweep algorithm from [3.4](merge-intervals.md) produces the same union, but sorting incurs $O(n \log n)$ time and discards the strongest precondition of the problem: `intervals` is already sorted by start coordinate and pairwise disjoint.
 
-1. **Phase 1 (strictly before):** Every interval satisfying `intervals[i][1] < newInterval[0]` ends strictly before `newInterval` starts. None of these intervals can intersect `newInterval`, so each is copied to the output unchanged.
-2. **Phase 2 (overlapping run):** Every remaining interval starts at or after the end of Phase 1, meaning `intervals[i][1] >= newInterval[0]`. Such an interval overlaps the running union `merged` if and only if `intervals[i][0] <= merged[1]`. Absorbing `intervals[i]` updates the lower bound `merged[0] = min(merged[0], intervals[i][0])` and extends the upper bound `merged[1] = max(merged[1], intervals[i][1])`. Once the loop terminates, `merged` is appended to the output.
-3. **Phase 3 (strictly after):** Because the input is sorted by start coordinate, every interval remaining after Phase 2 begins strictly after `merged[1]`. These intervals are disjoint from `merged` and from one another, so they are copied directly to the output.
+Formally, writing `newInterval = [s, e]` with start coordinate `s` and end coordinate `e`, and sweeping `intervals` with a single scan index `i` from `0` to `n - 1`, the input array partitions into three contiguous, mutually exclusive segments:
+
+1. **Phase 1 (strictly before):** Every interval satisfying `intervals[i][1] < newInterval[0]` ends strictly before `s`. None of these intervals can intersect `newInterval`, so each is copied to the output unchanged as `i` advances.
+2. **Phase 2 (overlapping run):** Every remaining interval ends at or after `s`, meaning `intervals[i][1] >= newInterval[0]`. Initializing the running union `merged` to a copy of `newInterval`, such an interval overlaps `merged` if and only if `intervals[i][0] <= merged[1]`. Absorbing `intervals[i]` updates the lower bound `merged[0] = min(merged[0], intervals[i][0])`, extends the upper bound `merged[1] = max(merged[1], intervals[i][1])`, and increments `i`. Once the loop terminates, `merged` is appended to the output.
+3. **Phase 3 (strictly after):** Because the input is sorted by start coordinate, every interval remaining after Phase 2 begins strictly after `merged[1]`. These intervals are disjoint from `merged` and from one another, so the final loop copies them directly to the output as `i` advances to `n`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -122,6 +124,7 @@ public class InsertInterval {
         }
 
         int[] merged = newInterval.clone();
+
         while (i < n && intervals[i][0] <= merged[1]) {       // phase 2: overlap
             merged[0] = Math.min(merged[0], intervals[i][0]);
             merged[1] = Math.max(merged[1], intervals[i][1]);
@@ -133,6 +136,7 @@ public class InsertInterval {
             result.add(intervals[i]);
             i++;
         }
+
         return result.toArray(new int[0][]);
     }
 }
@@ -161,6 +165,7 @@ public:
         }
 
         std::vector<int> merged = newInterval;
+
         while (i < n && intervals[i][0] <= merged[1]) {       // phase 2: overlap
             merged[0] = std::min(merged[0], intervals[i][0]);
             merged[1] = std::max(merged[1], intervals[i][1]);
@@ -172,6 +177,7 @@ public:
             result.push_back(intervals[i]);
             i++;
         }
+
         return result;
     }
 };
@@ -192,6 +198,7 @@ def insert(intervals: list[list[int]], new_interval: list[int]) -> list[list[int
         i += 1
 
     merged = list(new_interval)
+
     while i < n and intervals[i][0] <= merged[1]:             # phase 2: overlap
         merged[0] = min(merged[0], intervals[i][0])
         merged[1] = max(merged[1], intervals[i][1])
@@ -253,11 +260,13 @@ During phase 2, `merged` expands from `[4, 8]` to `[3, 8]` and then to `[3, 10]`
 
 ## Complexity
 
-**Time.** One linear forward pass:
+**Time.** For an input list of $n$ intervals, the single scan index `i` advances monotonically from `0` to `n` across all three phases:
 
 $$
 T(n) = O(n)
 $$
+
+Every interval is visited once and either copied directly to the output or merged into `merged`.
 
 **Space.** $O(n)$ for the output list (plus $O(1)$ auxiliary space for the merged interval).
 

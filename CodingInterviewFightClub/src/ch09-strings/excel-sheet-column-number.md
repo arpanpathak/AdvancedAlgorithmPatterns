@@ -22,13 +22,17 @@ Input:  columnTitle = "ZY"   -> Output: 701
 
 ## Intuition: Horner's Method in Bijective Base 26
 
-A brute-force baseline enumerates column titles in order (`"A"`, `"B"`, ..., `"Z"`, `"AA"`, ...) while incrementing a counter until the generated string matches `columnTitle`. Because $n$-letter headers span $O(26^n)$ values, enumeration takes over $2.1 \times 10^9$ steps for 7-letter inputs such as `"FXSHRXW"`. Even a direct right-to-left positional expansion that maintains a running power `base *= 26` introduces an overflow hazard on 7-character titles: after processing index `0`, updating `base` computes $26^7 = 8{,}031{,}810{,}176$, which exceeds the signed 32-bit integer limit $2^{31} - 1 = 2{,}147{,}483{,}647$.
+Reading `columnTitle = "AB"` works just like reading a decimal number `"28"` from left to right, except each new letter shifts the running total by a factor of `26` instead of `10` and the letters `'A'` through `'Z'` represent digits `1` through `26` (with no zero). Starting from `0`, reading `'A'` (`1`) gives `0 * 26 + 1 = 1`; reading `'B'` (`2`) shifts `1` into the 26s place and adds `2`, producing `1 * 26 + 2 = 28`. On `"ZY"`, reading `'Z'` (`26`) gives `26`, and reading `'Y'` (`25`) yields `26 * 26 + 25 = 701`.
 
-Spreadsheet column titles form a bijective base-26 positional numeral system without a zero digit: each letter $c_i$ represents the digit value $d_i = (c_i - \text{'A'} + 1) \in \{1, \dots, 26\}$, and the column number equals the polynomial:
+Let $n = |columnTitle|$ be the length of the header. A brute-force baseline that enumerates column titles in order (`"A"`, `"B"`, ..., `"Z"`, `"AA"`, ...) while incrementing a counter until the generated string matches `columnTitle` spans $O(26^n)$ values, requiring over $2.1 \times 10^9$ steps for 7-letter inputs such as `"FXSHRXW"`. Even a direct right-to-left positional expansion that maintains a running power `base *= 26` introduces an overflow hazard on 7-character titles: after processing index `0`, updating `base` computes $26^7 = 8{,}031{,}810{,}176$, which exceeds the signed 32-bit integer limit $2^{31} - 1 = 2{,}147{,}483{,}647$.
+
+Spreadsheet column titles form a bijective base-26 positional numeral system without a zero digit. For each 0-based index $i \in \{0, \dots, n - 1\}$, let $c_i$ be the character `columnTitle[i]`, let $d_i = (c_i - \text{'A'} + 1) \in \{1, \dots, 26\}$ be its numeric digit value, and let $N$ be the decoded column number. The value $N$ equals the polynomial:
 
 $$
 N = \sum_{i=0}^{n-1} d_i \cdot 26^{n - 1 - i} = (\cdots((0 \cdot 26 + d_0) \cdot 26 + d_1)\cdots) \cdot 26 + d_{n-1}
 $$
+
+The left-hand sum adds each digit times an explicit power of 26 from right to left, whereas the nested Horner form on the right updates a single accumulator `result = result * 26 + d_i` as the pointer advances left to right.
 
 Evaluating the positional polynomial from right to left multiplies each digit by an increasing power of 26:
 
@@ -70,7 +74,7 @@ The following table traces left-to-right Horner evaluation on `columnTitle = "AB
 
 ## Approach 1: Right-to-Left Positional Expansion
 
-Iterate from the last character to the first, accumulating `(ch - 'A' + 1) * base` and scaling `base` by 26 on each step. This runs in $O(n)$ time and $O(1)$ space, though `base` can overflow a 32-bit integer on the final iteration when $n = 7$ if not guarded.
+Let $n = |columnTitle|$ be the length of the column title. Iterate from the last character to the first, accumulating `(ch - 'A' + 1) * base` and scaling `base` by 26 on each step. This runs in $O(n)$ time and $O(1)$ space, though `base` can overflow a 32-bit integer on the final iteration when $n = 7$ if not guarded.
 
 ## Approach 2: Left-to-Right Horner's Rule (Optimal)
 
@@ -105,6 +109,7 @@ public class ExcelSheetColumnNumber {
         for (char c : columnTitle.toCharArray()) {
             result = result * 26 + (c - 'A' + 1);
         }
+
         return result;
     }
 }
@@ -125,6 +130,7 @@ public:
         for (char c : columnTitle) {
             result = result * 26 + (c - 'A' + 1);
         }
+
         return result;
     }
 };
@@ -185,13 +191,15 @@ Output: 28 ✓
 
 ## Complexity
 
-**Time.** One linear pass over `columnTitle`:
+Let $n = |columnTitle|$ be the length of the input string.
+
+**Time.** The forward loop processes each character once with constant arithmetic work:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constant auxiliary storage:
+**Space.** Only the single integer accumulator `result` is stored:
 
 $$
 S(n) = O(1)

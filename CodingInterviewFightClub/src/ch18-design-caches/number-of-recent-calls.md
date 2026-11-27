@@ -23,12 +23,14 @@ The `ping(t)` operation records a new request at timestamp `t` (in milliseconds)
 
 ## Intuition: Evicting Expired Timestamps from a Monotonic Queue
 
-Storing every historical timestamp in an array and running binary search for $t - 3000$ answers `ping(t)` in $O(\log n)$ time, but retains expired timestamps indefinitely in $O(n)$ space. Because timestamps are guaranteed to be strictly increasing, any request older than $t - 3000$ can never re-enter any future window $[t' - 3000, t']$ for $t' > t$.
+Trace `ping(1)`, `ping(100)`, `ping(3001)`, and `ping(3002)` with a FIFO queue. After `ping(3001)`, the active window is `[1, 3001]`, so timestamp `1` has age `3001 - 1 = 3000` and stays in the queue (`[1, 100, 3001]`, size `3`). When `ping(3002)` arrives, the window shifts to `[2, 3002]`: timestamp `1` now has age `3001 > 3000`, so popping `1` from the front leaves `[100, 3001, 3002]` (size `3`), and `1` never needs to be inspected again.
+
+Over $n$ calls to `ping`, storing every historical timestamp in an array and running binary search for $t - 3000$ answers `ping(t)` in $O(\log n)$ time, but retains expired timestamps indefinitely in $O(n)$ space. Because timestamps are guaranteed to be strictly increasing, any request older than $t - 3000$ can never re-enter any future window $[t' - 3000, t']$ for any later timestamp $t' > t$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Maintain a FIFO deque storing only timestamps currently inside $[t - 3000, t]$. On each `ping(t)`, evict all front entries satisfying `t - deque.first() > 3000`, append `t` to the back, and return `deque.size`. Because every timestamp enters the deque once and leaves at most once, `ping(t)` runs in $O(1)$ amortized time and $O(W)$ bounded space ($W \le 3001$).
+Maintain a FIFO deque storing only timestamps currently inside $[t - 3000, t]$. On each `ping(t)`, evict all front entries satisfying `t - deque.first() > 3000`, append `t` to the back, and return `deque.size`. Because every timestamp enters the deque once and leaves at most once, `ping(t)` runs in $O(1)$ amortized time and $O(W)$ bounded space, where $W \le 3001$ is the maximum number of distinct integer timestamps inside the $3000\text{ ms}$ inclusive window.
 
 </div>
 

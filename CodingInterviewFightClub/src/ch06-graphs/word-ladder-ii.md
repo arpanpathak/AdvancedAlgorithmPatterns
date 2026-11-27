@@ -24,9 +24,11 @@ Output: [["hit","hot","dot","dog","cog"],
 
 ## Intuition: Shortest-Path DAG Construction via BFS Followed by DFS Enumeration
 
-Extending single-path BFS by storing full partial transformation sequences `List<String>` directly inside the BFS queue fails on branching dictionaries. When a shortest-path graph contains $k$ layers with two valid successors per word, $2^k$ overlapping shortest paths share the same intermediate vertices; cloning a path list at every frontier expansion causes exponential memory growth inside the queue and forces repeated neighbor generation for shared words.
+In the example with `beginWord = "hit"`, `endWord = "cog"`, and `wordList = ["hot","dot","dog","lot","log","cog"]`, the shortest ladder splits at `"hot"` into two parallel branches (`"dot" -> "dog"` and `"lot" -> "log"`) that reconverge at `"cog"` at depth `4`. Storing full path lists inside the BFS queue copies the entire prefix at every split, which blows up memory when multiple diamond branches chain together. Instead, use BFS to assign each word its layer depth (`"hit"` at `0`, `"hot"` at `1`, `"dot"` and `"lot"` at `2`, `"dog"` and `"log"` at `3`, `"cog"` at `4`) and record only one-way edges between consecutive layers. Once those layer-advancing edges form a compact adjacency map, a DFS walks directly from start to target along those edges and enumerates both `["hit","hot","dot","dog","cog"]` and `["hit","hot","lot","log","cog"]` without exploring any detour.
 
-Every shortest transformation sequence of length $D$ from `beginWord` to `endWord` traverses exclusively edges $(u, v)$ whose endpoints satisfy strict distance monotonicity: $\text{dist}(v) = \text{dist}(u) + 1$ in forward BFS from `beginWord`, or $\text{dist}(u) = \text{dist}(v) + 1$ in backward BFS from `endWord`. Restricting the implicit word graph of [6.1](word-ladder.md) to these strictly distance-monotone edges induces a compact shortest-path directed acyclic graph (DAG) $G_{\text{SP}}$ with at most $O(n)$ vertices. Every directed path from `beginWord` to `endWord` in $G_{\text{SP}}$ has exact length $D$, and every optimal transformation sequence in the dictionary is represented in $G_{\text{SP}}$.
+Extending single-path BFS by storing full partial transformation sequences `List<String>` directly inside the BFS queue fails on branching dictionaries. When a shortest-path graph contains $k$ consecutive layers with two valid successors per word, $2^k$ overlapping shortest paths share the same intermediate vertices; cloning a path list at every frontier expansion causes exponential memory growth inside the queue and forces repeated neighbor generation for shared words.
+
+Let $n = \lvert \text{wordList} \rvert$ be the dictionary size, $L$ the common length of every word, and $\text{dist}(w)$ the shortest-path hop distance of a word $w$ from the BFS origin. Every shortest transformation sequence of length $D$ edges from `beginWord` to `endWord` traverses exclusively edges $(u, v)$ between words $u$ and $v$ whose endpoints satisfy strict distance monotonicity: $\text{dist}(v) = \text{dist}(u) + 1$ in forward BFS from `beginWord`, or $\text{dist}(u) = \text{dist}(v) + 1$ in backward BFS from `endWord`. Physically, checking this equality during BFS inserts an edge into the pruned adjacency map (`graph` or `adj`) only when it advances strictly by one layer, discarding same-level and backward edges so that the subsequent DFS visits only shortest-path transitions. Restricting the implicit word graph of [6.1](word-ladder.md) to these strictly distance-monotone edges induces a compact shortest-path directed acyclic graph (DAG) $G_{\text{SP}}$ with at most $O(n)$ vertices. Every directed path from `beginWord` to `endWord` in $G_{\text{SP}}$ has exact length $D$, and every optimal transformation sequence in the dictionary is represented in $G_{\text{SP}}$.
 
 Separating BFS from DFS exploits this invariant in two phases:
 
@@ -167,6 +169,7 @@ def find_ladders(begin_word: str, end_word: str, word_list: list[str]) -> list[l
 
     def neighbors(word: str) -> list[str]:
         result = []
+
         for i in range(len(word)):
             for c in "abcdefghijklmnopqrstuvwxyz":
                 if c == word[i]:
@@ -174,6 +177,7 @@ def find_ladders(begin_word: str, end_word: str, word_list: list[str]) -> list[l
                 nxt = word[:i] + c + word[i+1:]
                 if nxt in word_set:
                     result.append(nxt)
+
         return result
 
     # BFS from the end: dist[w] = distance from w to endWord; graph keeps edges toward the end
@@ -184,6 +188,7 @@ def find_ladders(begin_word: str, end_word: str, word_list: list[str]) -> list[l
 
     while queue:
         word = queue.popleft()
+
         for nxt in neighbors(word):
             if nxt not in dist:                 # BFS: first visit = shortest
                 dist[nxt] = dist[word] + 1
@@ -225,6 +230,7 @@ impl Solution {
         let neighbors = |w: &String| -> Vec<String> {
             let mut out = Vec::new();
             let bytes = w.as_bytes();
+
             for i in 0..bytes.len() {
                 for c in b'a'..=b'z' {
                     if c == bytes[i] { continue; }
@@ -234,6 +240,7 @@ impl Solution {
                     if words.contains(&s) { out.push(s); }
                 }
             }
+
             out
         };
 
@@ -420,17 +427,21 @@ Strict distance monotonicity guarantees optimality: every edge in the pruned DAG
 
 ## Complexity
 
-**Time Complexity.** Let $n$ be the number of words, $L$ the word length, and $P$ the number of shortest paths returned. BFS expands each word once in $O(26 \cdot L)$ time per word, and DFS visits each output path of length at most $n$:
+**Time Complexity.** Let $n$ be the number of words in `wordList`, $L$ the shared word length, and $\text{paths}$ the number of shortest transformation sequences returned. BFS expands each word once in $O(26 \cdot L)$ time per word, and DFS visits each output path of length at most $n$:
 
 $$
 T(n, L) = O(26 \cdot L \cdot n + \text{paths} \cdot L)
 $$
+
+The first term accounts for trying $26$ character substitutions across $L$ positions for each dequeued word during BFS, while the second term accounts for DFS materializing and copying each completed shortest ladder into `result`.
 
 **Space Complexity.** Storing the distance map, pruned adjacency structure, recursion stack, and output paths requires:
 
 $$
 S(n, L) = O(n \cdot L + \text{paths} \cdot L)
 $$
+
+The `distMap` and pruned `graph` map store at most $n$ words of length $L$, while `result` holds the characters of all enumerated shortest sequences.
 
 ## Variants and Follow-Ups
 

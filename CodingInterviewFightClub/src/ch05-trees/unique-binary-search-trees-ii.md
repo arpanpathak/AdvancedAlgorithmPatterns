@@ -21,14 +21,22 @@ Input:  n = 3   -> Output: 5 structurally unique BSTs
 
 ## Intuition: Materializing the Catalan Recurrence
 
-A brute-force baseline enumerates all $n!$ insertion permutations of $\{1, \dots, n\}$, inserts each permutation into an empty BST, and deduplicates structurally identical trees. That baseline performs $\Omega(n! \cdot n)$ work and generates massive redundancy: for $n = 8$, $8! = 40{,}320$ permutations collapse onto only $C_8 = 1{,}430$ distinct BSTs (for example, `[2, 1, 3]` and `[2, 3, 1]` build the exact same tree), wasting over 96% of all tree constructions.
+Walk through the example `n = 3` with keys `{1, 2, 3}`. Every valid BST must place one of those three values at its root, which immediately fixes which keys belong on the left and which belong on the right. Choosing `1` as the root leaves an empty left subtree (`[null]`, 1 option) and `{2, 3}` on the right (2 options: `2 -> 3` and `3 -> 2`), producing $1 \times 2 = 2$ trees. Choosing `2` as the root leaves `{1}` on the left (1 option) and `{3}` on the right (1 option), producing $1 \times 1 = 1$ tree. Choosing `3` as the root leaves `{1, 2}` on the left (2 options) and `[null]` on the right (1 option), producing $2 \times 1 = 2$ trees. Combining all three root choices yields $2 + 1 + 2 = 5$ structurally unique BSTs.
+
+By contrast, a brute-force baseline enumerates all $n!$ insertion permutations of $\{1, \dots, n\}$, inserts each permutation into an empty BST, and deduplicates structurally identical trees. That baseline performs $\Omega(n! \cdot n)$ work and generates massive redundancy: letting $C_n$ denote the $n$-th Catalan number (the exact count of structurally unique BSTs on $n$ keys), at $n = 8$ all $8! = 40{,}320$ permutations collapse onto only $C_8 = 1{,}430$ distinct BSTs (for example, `[2, 1, 3]` and `[2, 3, 1]` build the exact same tree), wasting over 96% of all tree constructions.
 
 This problem directly materializes the counting recurrence from [Unique Binary Search Trees (5.27)](unique-binary-search-trees.md). For any contiguous integer interval `[start, end]`, choosing a value `root` partitions the remaining keys into `[start, root - 1]` for the left subtree and `[root + 1, end]` for the right subtree. Taking the Cartesian product of all generated left subtrees and all generated right subtrees produces every valid BST rooted at `root`:
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Every BST over a contiguous key range $[s, e]$ has a unique root $r \in [s, e]$, which partitions the remaining keys into disjoint intervals $[s, r - 1]$ (left) and $[r + 1, e]$ (right). The set of all structurally unique BSTs over $[s, e]$ is the disjoint union of Cartesian products $\mathcal{T}(s, e) = \bigsqcup_{r=s}^{e} \{\text{Node}(r, L, R) \mid L \in \mathcal{T}(s, r - 1),\; R \in \mathcal{T}(r + 1, e)\}$, generating each unique tree exactly once with no hashing or deduplication.
+For any contiguous key range $[s, e]$ (from `start` $s$ to `end` $e$), let $\mathcal{T}(s, e)$ denote the set of all structurally unique BSTs storing keys $s \dots e$. Every tree in $\mathcal{T}(s, e)$ has a unique root $r \in [s, e]$, which splits the remaining keys into $[s, r - 1]$ on the left and $[r + 1, e]$ on the right. Letting $L$ range over $\mathcal{T}(s, r - 1)$ and $R$ range over $\mathcal{T}(r + 1, e)$, the complete set of BSTs is the disjoint union of Cartesian products:
+
+$$
+\mathcal{T}(s, e) = \bigsqcup_{r=s}^{e} \{\text{Node}(r, L, R) \mid L \in \mathcal{T}(s, r - 1),\; R \in \mathcal{T}(r + 1, e)\}
+$$
+
+Mechanically, the outer loop iterates over each candidate root $r$, recursive calls build `leftTrees` and `rightTrees`, and the nested loops attach every `(left, right)` pair to a new `TreeNode(r)`, generating each unique tree once without hashing or deduplication.
 
 </div>
 
@@ -77,7 +85,7 @@ fun construct(start: Int, end: Int): List<TreeNode?> {
 }
 ```
 
-Each left subtree structure is independent of each right subtree structure, so pairing every left candidate with every right candidate corresponds directly to the multiplicative term $C_{r-1} \cdot C_{n-r}$ in [5.27](unique-binary-search-trees.md).
+Each left subtree structure is independent of each right subtree structure, so for a fixed root $r \in \{1, \dots, n\}$, pairing every left candidate (counted by $C_{r-1}$) with every right candidate (counted by $C_{n-r}$) corresponds directly to the multiplicative term $C_{r-1} \cdot C_{n-r}$ in [5.27](unique-binary-search-trees.md).
 
 ## Approach 1: Recursive Interval Generation (Optimal)
 
@@ -138,6 +146,7 @@ public class UniqueBinarySearchTreesII {
                 }
             }
         }
+
         return result;
     }
 
@@ -171,6 +180,7 @@ class UniqueBinarySearchTreesII {
                 }
             }
         }
+
         return result;
     }
 
@@ -197,6 +207,7 @@ def generate_trees(n: int) -> list[Optional["TreeNode"]]:
             return [None]
 
         result = []
+
         for root in range(start, end + 1):
             for left in construct(start, root - 1):
                 for right in construct(root + 1, end):
@@ -239,6 +250,7 @@ impl TreeArena {
         if n == 0 {
             return Vec::new();
         }
+
         self.construct(1, n)
     }
 
@@ -248,6 +260,7 @@ impl TreeArena {
         }
 
         let mut result = Vec::new();
+
         for root in start..=end {
             let left_trees = self.construct(start, root - 1);
             let right_trees = self.construct(root + 1, end);
@@ -259,6 +272,7 @@ impl TreeArena {
                 }
             }
         }
+
         result
     }
 }
@@ -279,6 +293,7 @@ impl Solution {
             }
 
             let mut result = Vec::new();
+
             for root in start..=end {
                 let left_trees = construct(start, root - 1);
                 let right_trees = construct(root + 1, end);
@@ -294,6 +309,7 @@ impl Solution {
                     }
                 }
             }
+
             result
         }
 
@@ -320,17 +336,21 @@ Total: 5 structurally unique BSTs (C_3 = 5).
 
 ## Complexity
 
-**Time.** Generating $C_n$ Catalan trees (where $C_n = \frac{1}{n+1}\binom{2n}{n}$):
+**Time.** Let $C_n = \frac{1}{n+1}\binom{2n}{n}$ be the $n$-th Catalan number, which counts the structurally unique BSTs on $n$ keys. Generating all $C_n$ trees via Cartesian products with shared subtrees runs in:
 
 $$
 T(n) = O(C_n)
 $$
 
-**Space.** Storing the $C_n$ output trees (with shared subtrees across parents):
+Each top-level root allocation corresponds to one output tree, and subproblem results are reused across parent combinations inside the nested loops.
+
+**Space.** Storing the $C_n$ output trees (with child subtrees shared across parents) requires:
 
 $$
 S(n) = O(C_n)
 $$
+
+The recursion stack depth is at most $O(n)$, which is dominated by the $O(C_n)$ output list.
 
 ## Variants and Follow-Ups
 

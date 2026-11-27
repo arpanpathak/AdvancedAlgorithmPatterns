@@ -23,13 +23,17 @@ s1 = "abc",   s2 = "def"     -> 0
 
 ## Intuition: Enforcing Contiguity in the State Definition
 
-A naive exhaustive search enumerates all $\binom{m+1}{2} = \Theta(m^2)$ substrings of `s1` and tests each against `s2` in $O(n)$ time, resulting in $O(m^2 n)$ total work. Attempting a greedy single-pass scan that locks onto the earliest matching character also fails. Consider `s1 = "ababc"` and `s2 = "babc"`: matching `s1[0] = 'a'` to `s2[1] = 'a'` extends only to `"ab"` (length 2), whereas aligning `s1[1] = 'b'` with `s2[0] = 'b'` yields `"babc"` (length 4). A correct polynomial algorithm must evaluate every alignment `(i, j)` systematically while preserving the contiguity requirement.
+Compare `s1 = "abcde"` and `s2 = "abfce"` character by character. At index `0`, `'a'` matches `'a'`, starting a contiguous streak of length `1`. At index `1`, `'b'` matches `'b'`, extending that same streak to length `2` for `"ab"`. At index `2`, `'c'` meets `'f'`, which breaks contiguity and resets the active streak to `0`. Although `'c'` later matches `'c'` at `s2[3]` and `'e'` matches `'e'` at `s2[4]`, neither match can attach to `"ab"` across the gap; each begins a fresh streak of length `1`. Recording the length of the active contiguous streak ending at every index pair `(i, j)` directly tracks where streaks grow and where they break.
 
-Contiguity is the defining constraint of this problem. Using the prefix state from Longest Common Subsequence ("longest common match within the first `i` and first `j` characters") would permit discontiguous matches. To enforce contiguity, the state must anchor the match at the current endpoints:
+Let $m = |s1|$ and $n = |s2|$ denote the lengths of the two input strings. An exhaustive search enumerates all $\binom{m+1}{2} = \Theta(m^2)$ substrings of `s1` and tests each against `s2` in $O(n)$ time, resulting in $O(m^2 n)$ total work. Attempting a greedy single-pass scan that locks onto the earliest matching character also fails. Consider `s1 = "ababc"` and `s2 = "babc"`: matching `s1[0] = 'a'` to `s2[1] = 'a'` extends only to `"ab"` (length 2), whereas aligning `s1[1] = 'b'` with `s2[0] = 'b'` yields `"babc"` (length 4). A correct polynomial algorithm must evaluate every alignment `(i, j)` systematically while preserving the contiguity requirement.
+
+Contiguity is the defining constraint of this problem. Using the prefix state from Longest Common Subsequence ("longest common match within the first `i` and first `j` characters") would permit discontiguous matches. To enforce contiguity, let $i \in \{0, 1, \dots, m\}$ be a prefix length in `s1` and $j \in \{0, 1, \dots, n\}$ be a prefix length in `s2` (so `s1[i - 1]` and `s2[j - 1]` are the $i$-th and $j$-th characters when $i, j \ge 1$), and anchor the state `dp[i][j]` at those exact endpoints:
 
 $$
 dp[i][j] = \text{length of the longest common substring that ends exactly at } s1[i-1] \text{ and } s2[j-1]
 $$
+
+In the DP table, each cell `(i, j)` stores the length of the contiguous matching diagonal terminating at `s1[i - 1]` and `s2[j - 1]`, rather than the best match anywhere inside the prefixes.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -38,7 +42,7 @@ Anchoring the state definition to substrings ending <em>exactly</em> at indices 
 
 </div>
 
-Under this anchored definition, the recurrence is direct:
+Under this anchored definition, for every $1 \le i \le m$ and $1 \le j \le n$, the recurrence is direct:
 
 $$
 dp[i][j] =
@@ -48,11 +52,13 @@ dp[i-1][j-1] + 1 & s1[i-1] = s2[j-1] \\[1mm]
 \end{cases}
 $$
 
-When the current characters match, the common substring ending at `(i - 1, j - 1)` extends diagonally by 1. When they differ, no common substring can end at `(i, j)`, so the value resets to `0`. Because the optimal substring may end at any pair of indices, the global answer is the maximum across all table cells:
+When the current characters `s1[i - 1]` and `s2[j - 1]` match, the algorithm reads the upper-left diagonal neighbor `dp[i - 1][j - 1]` and writes `dp[i - 1][j - 1] + 1` into cell `(i, j)` to extend the active streak by `1`. When they differ, no common substring can end at `(i, j)`, so cell `(i, j)` resets to `0`. Because the optimal substring may end at any pair of indices $(i, j)$ with $1 \le i \le m$ and $1 \le j \le n$, the global answer is the maximum across all table cells:
 
 $$
 \text{answer} = \max_{i,j} dp[i][j]
 $$
+
+As the nested loops fill each cell `dp[i][j]`, the algorithm updates a running scalar `maxLen = max(maxLen, dp[i][j])` so the peak streak length is preserved even after later mismatches reset subsequent cells to `0`.
 
 **Why a global maximum is required.** Unlike Longest Common Subsequence, `dp[m][n]` only measures the common suffix ending at the final characters of both strings. Tracking the maximum across every `(i, j)` pair captures the longest contiguous match regardless of where it terminates.
 
@@ -123,6 +129,7 @@ public class LongestCommonSubstring {
         int m = s1.length(), n = s2.length();
         int[][] dp = new int[m + 1][n + 1];
         int maxLen = 0;
+
         for (int i = 1; i <= m; i++) {
             for (int j = 1; j <= n; j++) {
                 if (s1.charAt(i - 1) == s2.charAt(j - 1)) {
@@ -133,6 +140,7 @@ public class LongestCommonSubstring {
                 }
             }
         }
+
         return maxLen;
     }
 }
@@ -154,6 +162,7 @@ public:
         int m = (int)s1.size(), n = (int)s2.size();
         std::vector<std::vector<int>> dp(m + 1, std::vector<int>(n + 1, 0));
         int maxLen = 0;
+
         for (int i = 1; i <= m; i++) {
             for (int j = 1; j <= n; j++) {
                 if (s1[i - 1] == s2[j - 1]) {
@@ -162,6 +171,7 @@ public:
                 }
             }
         }
+
         return maxLen;
     }
 };
@@ -177,6 +187,7 @@ def longest_common_substring(s1: str, s2: str) -> int:
     m, n = len(s1), len(s2)
     dp = [[0] * (n + 1) for _ in range(m + 1)]
     max_len = 0
+
     for i in range(1, m + 1):
         for j in range(1, n + 1):
             if s1[i - 1] == s2[j - 1]:
@@ -184,6 +195,7 @@ def longest_common_substring(s1: str, s2: str) -> int:
                 max_len = max(max_len, dp[i][j])
             else:
                 dp[i][j] = 0
+
     return max_len
 ```
 
@@ -197,6 +209,7 @@ impl Solution {
         let (m, n) = (b1.len(), b2.len());
         let mut dp = vec![vec![0i32; n + 1]; m + 1];
         let mut max_len = 0;
+
         for i in 1..=m {
             for j in 1..=n {
                 if b1[i - 1] == b2[j - 1] {
@@ -205,6 +218,7 @@ impl Solution {
                 }
             }
         }
+
         max_len
     }
 }
@@ -240,11 +254,13 @@ The maximum value across the table is **2** (corresponding to `"ab"`). At `(3, 4
 
 ## Complexity
 
-**Time.** Every cell in the $(m + 1) \times (n + 1)$ table is computed once in $O(1)$ time:
+**Time.** Let $m = |s1|$ and $n = |s2|$ denote the string lengths. Every cell in the $(m + 1) \times (n + 1)$ table is computed once in $O(1)$ time:
 
 $$
 T(m, n) = O(mn)
 $$
+
+The nested loops visit each of the $m \cdot n$ interior cells `(i, j)` once, performing one character comparison and one constant-time lookup of the upper-left diagonal entry `dp[i - 1][j - 1]`.
 
 **Space.** The full table uses $\Theta(mn)$ space. Because each cell reads only `dp[i - 1][j - 1]`, maintaining a rolling array of two rows (or a single row iterated right-to-left) reduces auxiliary space to $O(\min(m, n))$.
 

@@ -22,9 +22,11 @@ Input:  s = "   fly me   to   the moon  "  -> Output: 4
 
 ## Intuition: Skip Trailing Spaces, Then Count Non-Spaces
 
-A straightforward baseline trims the string and splits it on `' '` to extract the final token. Although concise, splitting scans the entire string from left to right and allocates an array containing every word substring, requiring $\Theta(n)$ auxiliary memory and inspecting the entire prefix even when the final word is only a few characters long.
+Consider `s = "   fly me   to   the moon  "`. Scanning from the left wastes work reading `"   fly me   to   the "` before ever reaching `"moon"`. Starting from the final index instead, skip the two trailing spaces, count the four letters `'n'`, `'o'`, `'o'`, `'m'`, stop at the space immediately before `'m'`, and return `4` without touching the earlier words.
 
-The structural invariant that eliminates both allocations and prefix scanning is the right-to-left decomposition of any valid input: `s = prefix + last_word + trailing_spaces`, where `trailing_spaces` is a maximal (possibly empty) run of `' '` characters, `last_word` is a maximal non-empty run of non-space characters, and `prefix` is either empty or ends with `' '`. Scanning backward from `i = s.length - 1` therefore decomposes into two monotonic phases: skip the trailing space block, then count the contiguous non-space block until hitting either a space or index `-1`.
+Let $n = |s|$ be the length of the input string. A straightforward baseline trims the string and splits it on `' '` to extract the final token. Although concise, splitting scans the entire string from left to right and allocates an array containing every word substring, requiring $\Theta(n)$ auxiliary memory and inspecting the entire prefix even when the final word is only a few characters long.
+
+The structural invariant that eliminates both allocations and prefix scanning is the right-to-left decomposition of any valid input: `s = prefix + last_word + trailing_spaces`, where `trailing_spaces` is a maximal (possibly empty) run of `' '` characters, `last_word` is a maximal non-empty run of non-space characters, and `prefix` is either empty or ends with `' '`. In the algorithm, scanning backward from `i = s.length - 1` maps directly onto these two rightmost blocks: the first `while` loop decrements `i` past `trailing_spaces`, and the second `while` loop increments `len` across `last_word` until `i` reaches the boundary space of `prefix` or `-1`:
 
 ```kotlin
 var i = s.length - 1
@@ -191,13 +193,15 @@ Output: 4 ✓
 
 ## Complexity
 
-**Time.** Worst case when the entire string is a single word:
+Let $n = |s|$ be the length of the input string.
+
+**Time.** Pointer `i` moves strictly leftward across at most $n$ characters (reaching index `-1` in the worst case when the entire string is a single word):
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constant auxiliary variables:
+**Space.** Only the two scalar integer variables `i` and `len` are allocated:
 
 $$
 S(n) = O(1)

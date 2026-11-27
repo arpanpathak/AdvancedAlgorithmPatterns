@@ -23,9 +23,9 @@ Input:  s = "2[abc]3[cd]ef" -> Output: "abcabccdcdcdef"
 
 ## Intuition: `k[` Opens a Recursive Subproblem and the Shared Index Acts as the Stack
 
-Repeatedly scanning the string to locate the innermost `[` and `]` pair and rewriting the full string on each expansion degrades to $O(n \cdot M)$ time (where $M$ is the decoded output length) because outer characters are re-copied on every nesting level. Passing substring slices into recursive calls also incurs redundant boundary scans to locate matching closing brackets.
+Consider `s = "3[a2[c]]"`. Reading `3[` opens an outer frame that waits to repeat whatever lies inside the outer brackets three times. Inside that frame, `'a'` appends directly to its buffer, and `2[` opens a nested frame that reads `'c'`, stops at `']'`, and returns `"c"` to its caller. The middle frame appends two copies of `"c"` to form `"acc"`, stops at its own `']'`, and returns `"acc"` to the outer frame, which repeats it three times to produce `"accaccacc"`. By contrast, repeatedly scanning an input of length $n$ to locate the innermost `[` and `]` pair and rewriting the entire string on each expansion degrades to $O(n \cdot M)$ time (where $M$ is the decoded output length) because outer characters are re-copied at every nesting level. Passing substring slices into recursive calls also incurs redundant scans to find matching closing brackets.
 
-The encoded string conforms to a context-free grammar: `string := (digit '[' string ']' | char)*`. Because every `[` introduces an independent sub-expression that terminates at its matching `]`, a single-pass recursive descent parser with a shared read cursor `index` visits every input character exactly once: upon reading a multi-digit multiplier `k`, it skips `[`, recursively decodes the enclosed substring until `s[index] == ']'`, skips `]`, and appends `k` copies to the current frame's buffer.
+The encoded string conforms to a context-free grammar: `string := (digit '[' string ']' | char)*`. Because every `[` introduces an independent sub-expression that terminates at its matching `]`, a single-pass recursive descent parser with a shared read cursor `index` visits every input character once: upon reading a multi-digit multiplier `k`, it skips `[`, recursively decodes the enclosed substring until `s[index] == ']'`, skips `]`, and appends `k` copies to the current frame's buffer.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -114,6 +114,7 @@ public class DecodeString {
                 index++;
             } else {                                 // digit: parse k, recurse into the brackets
                 int k = 0;
+
                 while (index < s.length() && Character.isDigit(s.charAt(index))) {
                     k = k * 10 + (s.charAt(index++) - '0');
                 }
@@ -124,6 +125,7 @@ public class DecodeString {
                 result.append(nested.repeat(k));
             }
         }
+
         return result.toString();
     }
 }
@@ -138,18 +140,22 @@ class DecodeString {
 
     std::string decode() {
         std::string result;
+
         while (i < (int)s.size() && s[i] != ']') {
             if (!std::isdigit(s[i])) {               // plain character: copy it
                 result += s[i++];
             } else {                                 // digit: parse k, recurse into the brackets
                 int k = 0;
+
                 while (i < (int)s.size() && std::isdigit(s[i])) k = k * 10 + (s[i++] - '0');
                 i++;                                 // skip '['
                 std::string nested = decode();       // recursively decode the inside
                 i++;                                 // skip ']'
+
                 while (k--) result += nested;
             }
         }
+
         return result;
     }
 
@@ -183,6 +189,7 @@ class DecodeString:
                 self.index += 1
             else:                                # digit: parse k, recurse into the brackets
                 k = 0
+
                 while self.index < len(s) and s[self.index].isdigit():
                     k = k * 10 + int(s[self.index]); self.index += 1
                 self.index += 1                  # skip '['
@@ -203,6 +210,7 @@ impl Solution {
 
         fn decode(bytes: &[u8], i: &mut usize) -> String {
             let mut result = String::new();
+
             while *i < bytes.len() && bytes[*i] != b']' {
                 if !bytes[*i].is_ascii_digit() {
                     result.push(bytes[*i] as char);
@@ -210,6 +218,7 @@ impl Solution {
                     continue;
                 }
                 let mut k = 0;
+
                 while *i < bytes.len() && bytes[*i].is_ascii_digit() {
                     k = k * 10 + (bytes[*i] - b'0') as usize;
                     *i += 1;
@@ -219,6 +228,7 @@ impl Solution {
                 *i += 1; // skip ']'
                 result.push_str(&nested.repeat(k));
             }
+
             result
         }
 

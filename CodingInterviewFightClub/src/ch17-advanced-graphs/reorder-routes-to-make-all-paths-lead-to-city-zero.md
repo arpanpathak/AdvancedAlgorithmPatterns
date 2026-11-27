@@ -22,15 +22,17 @@ Output: 3    (reverse [1,3], [2,3], [4,5] — 0 reaches everything via the tree)
 
 ## Intuition: Counting Outward-Directed Edges from the Root
 
+In the example with `n = 6` cities and roads `0 -> 1`, `1 -> 3`, `2 -> 3`, `4 -> 0`, and `4 -> 5`, stand at city `0` and walk outward along the tree ignoring arrow directions. Stepping `0 -> 1` and `1 -> 3` moves in the same direction as the road arrows, meaning traffic flows away from `0` and both roads must be flipped (`changes = 2`); stepping `3 -> 2` moves against `2 -> 3`, so traffic already flows toward `0` (`no flip`). On the other branch, `0 -> 4` moves against `4 -> 0` (`no flip`), while `4 -> 5` follows `4 -> 5` outward and must be flipped (`changes = 3`). Every outward arrow encountered during one walk from `0` is a mandatory reversal.
+
 ### Why the Baseline Fails
 
-Running a directed DFS from city `0` using only the original road directions stops immediately at any edge pointing toward `0` (or leaves disconnected subtrees unreachable). Conversely, launching a separate search from every city to check whether it reaches `0` costs $\Theta(n^2)$ time and still does not identify which edges to flip.
+Running a directed DFS from city `0` using only the original road directions stops immediately at any edge pointing toward `0` (or leaves disconnected subtrees unreachable). Conversely, launching a separate search from each of the $n$ cities to check whether it reaches `0` costs $\Theta(n^2)$ time and still does not identify which edges to flip.
 
 ### The Structural Invariant
 
-Because the $n - 1$ roads form an underlying **tree**, there is a unique simple path between every city and city `0`. Rooting the tree at city `0` classifies every edge uniquely as either pointing **toward** `0` or pointing **away** from `0`. Any edge directed away from `0` blocks every vertex in its lower subtree from reaching `0` and cannot be bypassed, so it must be reversed; any edge already directed toward `0` needs no change.
+Because the $n - 1$ roads connecting $n$ cities form an underlying **tree**, there is a unique simple path between every city and city `0`. Rooting the tree at city `0` classifies every edge uniquely as either pointing **toward** `0` or pointing **away** from `0`. Any edge directed away from `0` blocks every vertex in its lower subtree from reaching `0` and cannot be bypassed, so it must be reversed; any edge already directed toward `0` needs no change.
 
-To traverse the entire tree from `0` while remembering each road's true orientation, store the original `[from, to]` edge in the adjacency lists of both endpoints. When DFS steps from `city` to an unvisited `neighbor`, testing `from == city` immediately reveals whether the road points away from `0` (increment `changes`) or toward `0`.
+To traverse the entire tree from `0` while remembering each road's true orientation, store the original `[from, to]` edge in the adjacency lists of both endpoints. Physically in the DFS, stepping from `city` to an unvisited `neighbor` evaluates `from == city`: if true, the edge points outward from `0` and increments `changes`; if false, it already points toward `0` and leaves `changes` unchanged.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -113,6 +115,7 @@ public class ReorderRoutesToCityZero {
      */
     public int minReorder(int n, int[][] connections) {
         graph = new ArrayList<>();
+
         for (int i = 0; i < n; i++) graph.add(new ArrayList<>());
 
         for (int[] edge : connections) {
@@ -126,6 +129,7 @@ public class ReorderRoutesToCityZero {
 
     private void dfs(int city, boolean[] visited) {
         visited[city] = true;
+
         for (int[] edge : graph.get(city)) {
             int neighbor = (edge[0] == city) ? edge[1] : edge[0];
             if (!visited[neighbor]) {
@@ -146,6 +150,7 @@ class ReorderRoutesToCityZero {
 
     void dfs(int city, std::vector<bool>& visited) {
         visited[city] = true;
+
         for (auto& edge : graph[city]) {
             int neighbor = (edge[0] == city) ? edge[1] : edge[0];
             if (!visited[neighbor]) {
@@ -163,6 +168,7 @@ public:
      */
     int minReorder(int n, std::vector<std::vector<int>>& connections) {
         graph.assign(n, {});
+
         for (auto& edge : connections) {
             graph[edge[0]].push_back(edge);    // forward endpoint
             graph[edge[1]].push_back(edge);    // backward endpoint
@@ -182,6 +188,7 @@ def min_reorder(n: int, connections: list[list[int]]) -> int:
     @return:            minimum roads to reverse so every city reaches 0
     """
     graph = [[] for _ in range(n)]
+
     for a, b in connections:
         graph[a].append((a, b))    # forward endpoint
         graph[b].append((a, b))    # backward endpoint
@@ -192,6 +199,7 @@ def min_reorder(n: int, connections: list[list[int]]) -> int:
     def dfs(city: int) -> None:
         nonlocal changes
         visited[city] = True
+
         for frm, to in graph[city]:
             neighbor = to if frm == city else frm
             if not visited[neighbor]:
@@ -211,6 +219,7 @@ impl Solution {
     pub fn min_reorder(n: i32, connections: Vec<Vec<i32>>) -> i32 {
         let n = n as usize;
         let mut graph = vec![Vec::new(); n];          // (from, to) per endpoint
+
         for e in &connections {
             let (a, b) = (e[0] as usize, e[1] as usize);
             graph[a].push((a, b));                   // forward endpoint
@@ -222,6 +231,7 @@ impl Solution {
 
         fn dfs(city: usize, graph: &Vec<Vec<(usize, usize)>>, visited: &mut Vec<bool>, changes: &mut i32) {
             visited[city] = true;
+
             for &(frm, to) in &graph[city] {
                 let neighbor = if frm == city { to } else { frm };
                 if !visited[neighbor] {

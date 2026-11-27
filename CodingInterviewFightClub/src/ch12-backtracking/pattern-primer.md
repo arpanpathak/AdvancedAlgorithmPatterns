@@ -1,6 +1,8 @@
 # 12.0 Pattern Primer: Depth-First Search with State Restoration
 
-Backtracking addresses a specific class of combinatorial problems: enumerating all valid ways to construct a target structure. The algorithm performs a depth-first search over the space of partial constructions. At each node, it applies a legal extension, recurses to explore further extensions, and reverses the extension upon return before evaluating the next candidate. Reversing the mutation allows a single mutable state to be shared across the search tree rather than copied at every branch.
+Consider generating all subsets of `[1, 2, 3]` with one shared list `current`: the algorithm appends `1`, recurses to explore every subset starting with `[1]`, pops `1` when that call returns, and then appends `2` to explore subsets starting with `[2]`. Because `1` is removed before `2` is added, every branch reuses the same list without copying the prefix on each step.
+
+More generally, backtracking addresses a specific class of combinatorial problems: enumerating all valid ways to construct a target structure. The algorithm performs a depth-first search over the space of partial constructions. At each node, it applies a legal extension, recurses to explore further extensions, and reverses the extension upon return before evaluating the next candidate. Reversing the mutation allows a single mutable state to be shared across the search tree rather than copied at every branch.
 
 <figure>
 <img src="../figures/ch12_pattern_primer.svg" alt="Pattern Primer diagram"/>
@@ -53,4 +55,4 @@ Earlier and less expensive validity checks reduce the number of explored nodes. 
 
 ## Complexity Analysis
 
-Because the output size is exponential, time complexity is governed by the output and search tree size: $2^n$ subsets, $n!$ permutations, or $\frac{1}{n+1}\binom{2n}{n}$ balanced parenthesis strings. Total time equals the sum of work performed across all visited nodes; copying the completed path at each leaf often dominates (for example, $O(n \cdot 2^n)$ for subsets). Analysis therefore focuses on the shape of the search tree rather than the input length alone. When the output itself is large, backtracking is inherently exponential, and pruning aims to keep the visited tree close to the output size.
+Let $n$ denote the input size (the number of array elements, board rows, or parenthesis pairs). Because the output size is exponential in $n$, time complexity is governed by the output and search tree size: $2^n$ subsets, $n!$ permutations, or the $n$-th Catalan number $C_n = \frac{1}{n+1}\binom{2n}{n}$ balanced parenthesis strings. Physically, total time equals the sum of work performed across all visited tree nodes, and copying a completed path of length $O(n)$ at each leaf often dominates (yielding $O(n \cdot 2^n)$ for subsets and $O(n \cdot n!)$ for permutations). Analysis therefore focuses on the shape of the search tree rather than the input length alone. When the output itself is large, backtracking is inherently exponential, and pruning aims to keep the visited tree close to the output size.

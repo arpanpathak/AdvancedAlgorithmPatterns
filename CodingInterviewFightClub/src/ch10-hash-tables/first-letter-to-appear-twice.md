@@ -21,9 +21,11 @@ Input:  s = "abccbaacz"   -> Output: "c"
 
 ## Intuition: 26-Bit Membership Bitmask
 
-A nested-loop baseline that checks, for each index $i$, whether `s[i]` appeared in the prefix `s[0..i-1]` re-scans previously inspected characters repeatedly, incurring $O(n^2)$ comparisons in general (bounded by $O(|\Sigma|^2)$ once a duplicate is forced). Replacing the prefix scan with a `HashSet<Char>` lowers the asymptotic runtime to $O(n)$, but incurs heap allocation, character boxing on managed runtimes, hash evaluation, and bucket probing on every step even though the input alphabet contains only 26 symbols.
+Trace `s = "abccbaacz"` with a single integer `bits = 0` whose low bits represent `'a'` (bit `0`), `'b'` (bit `1`), and `'c'` (bit `2`). Reading `'a'`, `'b'`, and `'c'` turns on those three bits in sequence (`0001`, `0011`, `0111`). When the next character `'c'` arrives at index `3`, testing bit `2` (`0111 & 0100 != 0`) immediately reveals that `'c'` has already appeared and returns `'c'` in one bitwise operation.
 
-Because the alphabet is restricted to 26 lowercase English letters, a single 32-bit integer suffices to represent the exact set $S_i = \{s[0], \dots, s[i - 1]\}$ of previously observed characters. Each letter `ch` maps to a unique bit position `offset = ch - 'a'`, maintaining the invariant that bit $k$ of `bits` is $1$ if and only if character `'a' + k` has appeared at an index strictly less than $i$. Scanning left to right, the algorithm tests whether that bit is already set; the first character whose bit is already active has just completed its second occurrence and is returned immediately:
+Let $n$ denote the length of `s` and $|\Sigma|$ denote the alphabet size ($26$ for lowercase English letters). A nested-loop baseline that checks, for each index $i$, whether `s[i]` appeared in the prefix `s[0..i-1]` re-scans previously inspected characters repeatedly, incurring $O(n^2)$ comparisons in general (bounded by $O(|\Sigma|^2)$ once a duplicate is forced). Replacing the prefix scan with a `HashSet<Char>` lowers the asymptotic runtime to $O(n)$, but incurs heap allocation, character boxing on managed runtimes, hash evaluation, and bucket probing on every step even though the input alphabet contains only 26 symbols.
+
+Because $|\Sigma| = 26 \le 32$, a single 32-bit integer `bits` suffices to encode the seen-character set $S_i = \{s[0], \dots, s[i - 1]\}$ before index $i$. Mapping each letter `ch` to bit offset $k = \text{ch} - \text{'a'}$ maintains the invariant that bit $k$ of `bits` is $1$ if and only if character `'a' + k` belongs to $S_i$. In the algorithm, each iteration computes `bit = 1 << (ch - 'a')`, returns `ch` immediately if `(bits & bit) != 0`, and otherwise records `ch` with `bits |= bit`:
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -97,6 +99,7 @@ public class FirstLetterToAppearTwice {
             if ((bits & bit) != 0) return c;
             bits |= bit;
         }
+
         return ' ';
     }
 }
@@ -120,6 +123,7 @@ public:
             if (bits & bit) return c;
             bits |= bit;
         }
+
         return ' ';
     }
 };

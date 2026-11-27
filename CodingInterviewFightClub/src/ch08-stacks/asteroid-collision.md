@@ -23,7 +23,7 @@ Input:  asteroids = [10,2,-5]   -> Output: [10]
 
 ## Intuition: Only a Right-Mover Followed by Left-Movers Can Collide
 
-Simulating collisions by repeatedly scanning the array to find and delete adjacent colliding pairs requires up to $O(n)$ passes and degrades to $O(n^2)$ time when a single large left-moving asteroid at the right end destroys $n - 1$ right-moving asteroids one pass at a time.
+Consider `asteroids = [10, 2, -5]`. Both `10` and `2` travel right at the same speed, so they never meet. When `-5` arrives traveling left, it collides with `2` first (destroying `2`, since `2 < 5`), then continues left to collide with `10` (where `-5` is destroyed, since `10 > 5`), leaving `[10]`. Simulating collisions by repeatedly scanning an array of $n$ asteroids to find and delete adjacent colliding pairs requires up to $O(n)$ passes and degrades to $O(n^2)$ time when a single large left-moving asteroid at the right end destroys $n - 1$ right-moving asteroids one pass at a time.
 
 Because all asteroids share the same speed, collisions occur **only when a right-moving (`+`) asteroid precedes a left-moving (`-`) asteroid** (a left-mover followed by a right-mover diverges permanently). A survivor stack maintains the invariant that all surviving asteroids scanned so far are stable: any leading `-` asteroids are followed only by `+` asteroids. Each incoming `+` asteroid is stable and pushed immediately; each incoming `-` asteroid collides against `+` asteroids at the top of the stack:
 
@@ -120,6 +120,7 @@ public class AsteroidCollision {
         }
 
         int[] result = new int[stack.size()];
+
         for (int i = result.length - 1; i >= 0; i--) result[i] = stack.pop();
         return result;
     }
@@ -148,6 +149,7 @@ public:
             if (stack.empty() || stack.back() < 0) stack.push_back(a);
             else if (stack.back() == -a) stack.pop_back();   // both die
         }
+
         return stack;
     }
 };
@@ -200,6 +202,7 @@ impl Solution {
                 _ => stack.push(a),                         // the left-mover survives
             }
         }
+
         stack
     }
 }

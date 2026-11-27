@@ -22,20 +22,22 @@ Output: 0.25   (0→1→2 = 0.5×0.5)
 
 ## Intuition: Dijkstra with a Max-Heap over Probabilities
 
+Consider the example graph with $n = 3$ vertices, edges `[[0, 1], [1, 2], [0, 2]]`, success probabilities `[0.5, 0.5, 0.2]`, `start = 0`, and `end = 2`. Two paths connect `0` to `2`: the direct 1-hop edge `0 -> 2` succeeds with probability `0.2`, whereas the 2-hop path `0 -> 1 -> 2` succeeds with probability $0.5 \times 0.5 = 0.25$. Fewer hops can yield a strictly worse probability, so the traversal must prioritize cumulative path probability rather than hop count.
+
 ### Why Baseline Approaches Fail
 
-Enumerating all simple paths between `start` and `end` via depth-first search requires $O(n!)$ time in dense graphs. Standard unweighted breadth-first search minimizes hop count rather than maximizing the product of edge probabilities: in the example graph, the 1-hop edge $0 \to 2$ has probability $0.2$, whereas the 2-hop path $0 \to 1 \to 2$ achieves $0.5 \times 0.5 = 0.25$. Relaxing all edges for $n - 1$ rounds (Bellman-Ford) produces the exact answer, but its $O(n \cdot e)$ worst-case complexity is too slow when $n \le 10^4$.
+Let $n$ denote the number of vertices and $e = |\text{edges}|$ denote the number of undirected edges. Enumerating all simple paths between `start` and `end` via depth-first search requires $O(n!)$ time in dense graphs. Standard unweighted breadth-first search minimizes hop count and returns the suboptimal `0.2` path on the example graph. Relaxing all $e$ edges for $n - 1$ rounds (Bellman-Ford) produces the exact answer, but its $O(n \cdot e)$ worst-case complexity is too slow when $n \le 10^4$.
 
 ### Structural Invariant
 
-Every edge probability satisfies $0 \le p_e \le 1$. Consequently, extending any path with an additional edge is monotonically non-increasing: $P \cdot p_e \le P$. Applying the strictly decreasing transformation $w(e) = -\ln p_e \ge 0$ converts maximizing $\prod_{e \in \pi} p_e$ into minimizing $\sum_{e \in \pi} w(e)$ over non-negative edge weights.
+Let $p_e \in [0, 1]$ denote the success probability of an edge $e$, and let $P \in [0, 1]$ denote the accumulated probability of a partial path from `start`. Because $0 \le p_e \le 1$, extending any path with an additional edge is monotonically non-increasing: $P \cdot p_e \le P$. For any path $\pi$ from `start` to `end`, applying the strictly decreasing transformation $w(e) = -\ln p_e \ge 0$ converts maximizing the path product $\prod_{e \in \pi} p_e$ into minimizing the path sum $\sum_{e \in \pi} w(e)$ over non-negative edge weights.
 
-Because of this monotonicity, Dijkstra's greedy settling invariant holds directly on raw probabilities using a max-heap: when a vertex $u$ is extracted with maximum probability `prob`, no unsettled frontier vertex has probability exceeding `prob`, and multiplying along any further edges can only keep the product at or below `prob`. Therefore, the first time `end` is popped from the max-heap, its probability is provably optimal.
+Because of this monotonicity, Dijkstra's greedy settling invariant holds directly on raw probabilities using a max-heap: when the highest-probability frontier vertex $u$ is popped from `pq` with probability `prob`, no unsettled frontier vertex has probability exceeding `prob`, and multiplying along any further edges can only keep the product at or below `prob`. Physically, each popped vertex `node` relaxes its neighbors by computing `nextProb = prob * edge.probability` and pushing `(edge.neighbor, nextProb)` into `pq` whenever `nextProb` strictly improves `probs[edge.neighbor]`; the first time `end` is popped from the max-heap, its probability is provably optimal and the loop returns immediately.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Operating directly on probabilities in $[0, 1]$ with a max-heap and relaxation rule `nextProb = prob * edge.probability` is mathematically isomorphic to non-negative-weight Dijkstra under $-\ln p_e$, while avoiding transcendental logarithm evaluations and $\ln(0)$ singularities.
+Operating directly on probabilities $p_e \in [0, 1]$ with a max-heap and relaxation rule `nextProb = prob * edge.probability` is mathematically isomorphic to non-negative-weight Dijkstra under $w(e) = -\ln p_e$, while avoiding transcendental logarithm evaluations and $\ln(0)$ singularities.
 
 </div>
 
@@ -151,6 +153,7 @@ public class PathWithMaximumProbability {
     public double maxProbability(int n, int[][] edges, double[] succProb,
                                  int start_node, int end_node) {
         List<List<Edge>> graph = new ArrayList<>();
+
         for (int i = 0; i < n; i++) graph.add(new ArrayList<>());
 
         for (int i = 0; i < edges.length; i++) {
@@ -175,6 +178,7 @@ public class PathWithMaximumProbability {
                 }
             }
         }
+
         return 0.0;
     }
 }
@@ -200,6 +204,7 @@ public:
     double maxProbability(int n, std::vector<std::vector<int>>& edges,
                           std::vector<double>& succProb, int start_node, int end_node) {
         std::vector<std::vector<Edge>> graph(n);
+
         for (int i = 0; i < (int)edges.size(); i++) {
             graph[edges[i][0]].push_back({edges[i][1], succProb[i]});
             graph[edges[i][1]].push_back({edges[i][0], succProb[i]});
@@ -222,6 +227,7 @@ public:
                 }
             }
         }
+
         return 0.0;
     }
 };
@@ -241,6 +247,7 @@ def max_probability(n: int, edges: list[list[int]], succ_prob: list[float],
     @return:           max path probability
     """
     graph = [[] for _ in range(n)]
+
     for (u, v), p in zip(edges, succ_prob):
         graph[u].append((v, p))
         graph[v].append((u, p))
@@ -286,6 +293,7 @@ impl Solution {
                            start_node: i32, end_node: i32) -> f64 {
         let n = n as usize;
         let mut graph = vec![Vec::new(); n];
+
         for (i, e) in edges.iter().enumerate() {
             graph[e[0] as usize].push((e[1] as usize, succ_prob[i]));
             graph[e[1] as usize].push((e[0] as usize, succ_prob[i]));
@@ -324,17 +332,21 @@ pop (0.25, 2): end -> return 0.25 ✓
 
 ## Complexity
 
-**Time.** Max-Dijkstra with a binary heap over $n$ vertices and $e$ edges:
+**Time.** Let $n$ be the number of vertices and $e = |\text{edges}|$ be the number of undirected edges. Max-Dijkstra with a binary heap runs in:
 
 $$
 T(n, e) = O(e \log n)
 $$
 
-**Space.** Adjacency list and priority queue:
+Each undirected edge can trigger at most two improving relaxations and priority-queue insertions, and each max-heap sift takes $O(\log e) = O(\log n)$ time on a simple graph.
+
+**Space.** Storing the adjacency list, best-probability table, and priority queue requires:
 
 $$
 S(n, e) = O(n + e)
 $$
+
+The adjacency list `graph` stores $2e$ directed edge entries, the `probs` array stores $n$ floating-point values, and `pq` holds at most $O(e)$ frontier entries.
 
 ## Variants and Follow-Ups
 

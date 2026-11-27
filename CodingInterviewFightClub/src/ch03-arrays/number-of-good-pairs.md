@@ -21,13 +21,17 @@ Input:  nums = [1,2,3,1,1,3]   -> Output: 4
 
 ## Intuition: Accumulating Pairs Incrementally
 
-A brute-force enumeration checks every ordered pair of indices $(i, j)$ with $0 \le i < j < n$ and increments a counter whenever `nums[i] == nums[j]`. That nested loop examines $\binom{n}{2} = \frac{n(n - 1)}{2}$ pairs, resulting in $O(n^2)$ time.
+Consider `nums = [1, 2, 3, 1, 1, 3]`. Imagine scanning from left to right and asking, at each element, how many identical values have already appeared to its left. The first `1`, `2`, and `3` have zero earlier matches. When the second `1` arrives at index `3`, one earlier `1` exists, forming `1` new pair `(0, 3)`. When the third `1` arrives at index `4`, two earlier `1`s exist, forming `2` new pairs `(0, 4)` and `(3, 4)`. Finally, the second `3` at index `5` matches one earlier `3`, forming `1` new pair `(2, 5)`, for a total of `1 + 2 + 1 = 4` good pairs.
 
-The quadratic bound is unnecessary because the identity of an index $i$ does not matter once its value $v = \text{nums}[i]$ is known. If a value $v$ occurs $f_v$ times across the entire array, those $f_v$ occurrences form exactly $\binom{f_v}{2} = \frac{f_v(f_v - 1)}{2}$ valid pairs $(i, j)$ with $i < j$. By the triangular-number identity,
+By contrast, for an array of length $n$, a brute-force enumeration checks every ordered pair of indices $(i, j)$ with $0 \le i < j < n$ and increments a counter whenever `nums[i] == nums[j]`. That nested loop examines $\binom{n}{2} = \frac{n(n - 1)}{2}$ pairs, resulting in $O(n^2)$ time.
+
+The quadratic bound is unnecessary because the exact position of an earlier index $i$ does not matter once its value $v = \text{nums}[i]$ is known. If a distinct value $v$ occurs $f_v$ times across the entire array, those $f_v$ occurrences form exactly $\binom{f_v}{2} = \frac{f_v(f_v - 1)}{2}$ valid pairs $(i, j)$ with $i < j$. Indexing the occurrences of $v$ by the count $k$ of earlier occurrences already seen ($0 \le k \le f_v - 1$), the triangular-number identity decomposes this pair count into an incremental sum:
 
 $$
 \binom{f_v}{2} = \sum_{k = 0}^{f_v - 1} k = 0 + 1 + 2 + \dots + (f_v - 1).
 $$
+
+In the algorithm, each term $k$ in this sum is added directly to `goodPairs` when the $(k + 1)$-th occurrence of $v$ is visited, right before incrementing `counts[v]` from $k$ to $k + 1$.
 
 This decomposition converts the two-pass frequency formula into a single left-to-right pass. When the scan arrives at index $j$ with value $v = \text{nums}[j]$, the frequency table `counts[v]` holds the exact number of prior indices $i < j$ that satisfy `nums[i] == v`. Every such prior index forms one new valid pair with $j$. Adding `counts[v]` to `goodPairs` and then incrementing `counts[v]` by one accumulates the exact sum $\sum_{k=0}^{f_v - 1} k$ for every distinct value $v$ simultaneously in $O(n)$ expected time.
 
@@ -108,6 +112,7 @@ public class NumberOfGoodPairs {
             pairs += count;
             counts.put(num, count + 1);
         }
+
         return pairs;
     }
 }
@@ -131,6 +136,7 @@ public:
             pairs += counts[num];
             counts[num]++;
         }
+
         return pairs;
     }
 };
@@ -167,6 +173,7 @@ impl Solution {
             pairs += *c;
             *c += 1;
         }
+
         pairs
     }
 }
@@ -184,17 +191,21 @@ Output: 1+2+1 = 4 ✓
 
 ## Complexity
 
-**Time.** One linear pass with $O(1)$ expected hash table operations per element:
+**Time.** Letting $n$ denote the length of `nums`, the algorithm makes one linear pass with $O(1)$ expected hash table operations per element:
 
 $$
 T(n) = O(n)
 $$
+
+Each array element triggers one frequency lookup, one integer addition to `goodPairs`, and one frequency increment.
 
 **Space.** The hash table stores at most $n$ distinct keys:
 
 $$
 S(n) = O(n)
 $$
+
+In the worst case where all $n$ elements are distinct, `counts` holds one entry per element.
 
 ## Variants and Follow-Ups
 

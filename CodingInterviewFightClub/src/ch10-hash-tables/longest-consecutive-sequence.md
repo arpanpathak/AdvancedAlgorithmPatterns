@@ -23,15 +23,17 @@ Output: 9    (0..8, duplicates ignored)
 
 ## Intuition: Extending Runs Exclusively from Sequence Starts
 
-The $O(n)$ time bound rules out both standard baselines. Comparison-based sorting places consecutive values adjacent to one another in $O(n \log n)$ time, violating the linear-time specification. Conversely, inserting all elements into a hash set and walking forward (`x + 1, x + 2, ...`) from every element `x` degrades to $O(n^2)$ time: on a single contiguous run $[1, n]$, starting from value $k$ performs $n - k + 1$ membership probes, summing to $\sum_{k=1}^{n} (n - k + 1) = n(n + 1)/2$ total probes.
+Consider `nums = [100, 4, 200, 1, 3, 2]` stored in a hash set `{100, 4, 200, 1, 3, 2}`. When the scan inspects `4`, `3`, or `2`, its immediate predecessor (`3`, `2`, or `1`) is already in the set, so none of those values can begin a maximal consecutive run and all three are skipped in $O(1)$ time. Only `100`, `200`, and `1` lack a predecessor in the set; launching a forward walk from `1` counts `1 -> 2 -> 3 -> 4` once and records length `4`.
 
-Achieving linear time relies on a structural partition invariant. The deduplicated set $S$ of input values partitions uniquely into disjoint maximal consecutive intervals $[a_1, b_1], [a_2, b_2], \dots, [a_k, b_k]$ whose lengths sum to $|S| \le n$:
+The $O(n)$ time bound on an input of length $n$ rules out both standard baselines. Comparison-based sorting places consecutive values adjacent to one another in $O(n \log n)$ time, violating the linear-time specification. Conversely, inserting all elements into a hash set and walking forward (`x + 1, x + 2, ...`) from every element `x` degrades to $O(n^2)$ time: on a single contiguous run $[1, n]$, starting from each value $k \in \{1, \dots, n\}$ performs $n - k + 1$ membership probes, summing to $\sum_{k=1}^{n} (n - k + 1) = n(n + 1)/2$ total probes.
+
+Achieving linear time relies on a structural partition invariant. Let $S$ denote the deduplicated set of input values, and let $S$ partition uniquely into $k$ disjoint maximal consecutive intervals $[a_1, b_1], [a_2, b_2], \dots, [a_k, b_k]$, where $a_i$ and $b_i$ are the smallest and largest integers in the $i$-th run. Because these runs are pairwise disjoint, their lengths sum to the size of $S$:
 
 $$
 \sum_{i=1}^{k} (b_i - a_i + 1) = |S| \le n.
 $$
 
-An element $x \in S$ is the unique left endpoint $a_i$ of its maximal interval if and only if its predecessor $x - 1$ is absent from $S$. Checking `x - 1 in set` in $O(1)$ expected time filters out every interior element immediately. The inner `while` loop executes exclusively from each minimal element $a_i$, stepping through $[a_i, b_i]$ once. Across all distinct elements, every value undergoes one predecessor lookup in the outer loop and at most one successor lookup inside the inner loop, bounding total hash probes by $2|S| \le 2n$.
+In the algorithm, this partition identity means that gating the inner `while` loop on `x - 1 not in set` fires forward extension exclusively at each interval's unique left endpoint $a_i$. An element $x \in S$ satisfies $x = a_i$ if and only if its predecessor $x - 1$ is absent from $S$, so interior elements terminate after one $O(1)$ predecessor check and every value in $S$ undergoes at most one successor step inside the inner loop, bounding total hash probes across all distinct elements by $2|S| \le 2n$.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -108,16 +110,20 @@ public class LongestConsecutiveSequence {
      */
     public int longestConsecutive(int[] nums) {
         Set<Integer> set = new HashSet<>();
+
         for (int x : nums) set.add(x);
 
         int maxLength = 0;
+
         for (int x : nums) {
             if (set.contains(x - 1)) continue;   // x is mid-run: skip, its start will count it
 
             int length = 1;
+
             while (set.contains(x + length)) length++;   // extend the run forward
             maxLength = Math.max(maxLength, length);
         }
+
         return maxLength;
     }
 }
@@ -137,13 +143,16 @@ public:
         std::unordered_set<int> set(nums.begin(), nums.end());
 
         int maxLength = 0;
+
         for (int x : nums) {
             if (set.count(x - 1)) continue;      // x is mid-run: skip
 
             int length = 1;
+
             while (set.count(x + length)) length++;    // extend the run forward
             maxLength = std::max(maxLength, length);
         }
+
         return maxLength;
     }
 };
@@ -163,9 +172,11 @@ def longest_consecutive(nums: list[int]) -> int:
             continue
 
         length = 1
+
         while x + length in s:          # extend the run forward
             length += 1
         max_length = max(max_length, length)
+
     return max_length
 ```
 
@@ -183,11 +194,13 @@ impl Solution {
             if set.contains(&(x - 1)) { continue; }   // x is mid-run: skip
 
             let mut length = 1;
+
             while set.contains(&(x + length)) {       // extend the run forward
                 length += 1;
             }
             max_length = max_length.max(length);
         }
+
         max_length
     }
 }

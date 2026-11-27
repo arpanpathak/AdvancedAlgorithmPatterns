@@ -28,6 +28,8 @@ Output: -1
 
 ## Intuition: Single-Pass Sorted-Half Elimination
 
+Inspect `nums = [4, 5, 6, 7, 0, 1, 2]` with `target = 0`. Probing the midpoint `mid = 3` (`nums[3] = 7`) splits the array into a left half `[4, 5, 6, 7]` and a right half `[7, 0, 1, 2]`. Because `nums[0] = 4 <= nums[3] = 7`, the left half is completely sorted with no wrap-around drop inside it. That immediately enables a one-line range test: does `target = 0` satisfy `4 <= 0 < 7`? No, so `0` cannot sit anywhere in `[0..3]`, and the entire left half vanishes in one step (`start = 4`). On the remaining subarray `[0, 1, 2]`, the same test locates `0` at index `4`.
+
 A linear scan locates `target` in $O(n)$ time. A two-pass binary search first locates the rotation pivot (as in [1.5](find-minimum-in-rotated-sorted-array.md)) and then executes a standard binary search on the appropriate run in $O(\log n)$ time, at the cost of two separate search loops.
 
 A single-pass formulation eliminates the second search by exploiting a structural invariant of any rotated sorted interval `[start, end]`: because the array contains at most one rotation cliff (where a value drops), splitting `[start, end]` at `mid` leaves **at least one of the two halves `[start, mid]` or `[mid, end]` strictly sorted**. Comparing `nums[start]` with `nums[mid]` identifies which half is sorted:
@@ -110,6 +112,7 @@ public class SearchInRotatedSortedArray {
      */
     public int search(int[] nums, int target) {
         int start = 0, end = nums.length - 1;
+
         while (start <= end) {
             int mid = start + (end - start) / 2;
             if (nums[mid] == target) return mid;
@@ -128,6 +131,7 @@ public class SearchInRotatedSortedArray {
                 }
             }
         }
+
         return -1;
     }
 }
@@ -145,6 +149,7 @@ public:
      */
     int search(const std::vector<int>& nums, int target) {
         int start = 0, end = (int)nums.size() - 1;
+
         while (start <= end) {
             int mid = start + (end - start) / 2;
             if (nums[mid] == target) return mid;
@@ -163,6 +168,7 @@ public:
                 }
             }
         }
+
         return -1;
     }
 };
@@ -176,6 +182,7 @@ def search(nums: list[int], target: int) -> int:
     @return:       the index of target, or -1 if it is absent
     """
     start, end = 0, len(nums) - 1
+
     while start <= end:
         mid = start + (end - start) // 2
         if nums[mid] == target:
@@ -191,6 +198,7 @@ def search(nums: list[int], target: int) -> int:
                 start = mid + 1
             else:
                 end = mid - 1
+
     return -1
 ```
 
@@ -204,6 +212,7 @@ impl Solution {
             return -1;
         }
         let (mut start, mut end) = (0usize, nums.len() - 1);
+
         while start <= end {
             let mid = start + (end - start) / 2;
             if nums[mid] == target {

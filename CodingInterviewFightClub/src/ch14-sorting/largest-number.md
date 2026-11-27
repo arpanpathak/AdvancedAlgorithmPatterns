@@ -23,21 +23,21 @@ Input:  nums = [0,0]       -> Output: "0"      (not "00")
 
 ## Intuition: Pairwise Concatenation Order
 
-Standard numeric sorting fails (`9` must precede `34` even though $9 < 34$), and standard lexicographic string sorting also fails (`"3"` must precede `"30"` because `"330" > "303"`, whereas lexicographically `"30" > "3"`). Evaluating all $n!$ permutations is intractable for $n = 100$.
+Consider arranging `nums = [3, 30, 34, 5, 9]`. Standard numeric sorting fails (`9` must precede `34` even though $9 < 34$), and standard lexicographic string sorting also fails (`"3"` must precede `"30"` because `"330" > "303"`, whereas lexicographically `"30" > "3"`). For an input of $n$ integers, evaluating all $n!$ permutations is intractable at $n = 100$.
 
-The global arrangement problem collapses to a **local pairwise exchange rule**: for any two decimal strings `a` and `b`, `a` must precede `b` if and only if the concatenation `a + b` is lexicographically greater than `b + a`. Because `a + b` and `b + a` have identical character lengths, lexicographic comparison is exact numeric comparison without overflowing 64-bit integers:
+Instead, test any two candidates side by side by gluing them in both orders: `"3"` followed by `"30"` yields `"330"` versus `"303"`, so `"3"` belongs ahead of `"30"`, whereas `"34"` followed by `"3"` yields `"343"` versus `"334"`, so `"34"` belongs ahead of `"3"`. The global arrangement problem collapses to this **local pairwise exchange rule**: for any two decimal strings `a` and `b`, `a` must precede `b` if and only if the concatenation `a + b` is lexicographically greater than `b + a`. Because `a + b` and `b + a` have identical character lengths, lexicographic comparison is exact numeric comparison without overflowing 64-bit integers:
 
 ```kotlin
 strNums.sortWith { a, b -> (b + a).compareTo(a + b) }
 ```
 
-**Why a single sort is globally optimal (transitivity).** A comparison sort is valid only if the comparator defines a strict weak ordering (in particular, transitivity: $a \succeq b$ and $b \succeq c \implies a \succeq c$). Letting $L(x) = 10^{\text{len}(x)}$, the inequality `ab >= ba` for positive integers $a, b$ rearranges cleanly:
+**Why a single sort is globally optimal (transitivity).** A comparison sort is valid only if the comparator defines a strict weak ordering (in particular, transitivity: if $a \succeq b$ and $b \succeq c$, then $a \succeq c$, where $a \succeq b$ means `a + b >= b + a`). For any positive integer $x$, let $\text{len}(x)$ be its number of decimal digits and let $L(x) = 10^{\text{len}(x)}$ be the base-10 shift multiplier that slides a prefix left by $\text{len}(x)$ places (for example, $L(30) = 10^2 = 100$, so gluing $3$ before $30$ produces $3 \cdot 100 + 30 = 330$). Writing `ab >= ba` numerically for positive integers $a, b$ rearranges cleanly:
 
 $$
 a \cdot L(b) + b \ge b \cdot L(a) + a \iff \frac{a}{L(a) - 1} \ge \frac{b}{L(b) - 1}
 $$
 
-Each positive integer therefore maps to a single real key $\frac{a}{L(a) - 1}$ (its repeating decimal $0.\overline{a}$), guaranteeing transitivity. Zero maps to $0$, placing `"0"` strictly after every positive integer.
+Each positive integer therefore maps to a single real key $\frac{a}{L(a) - 1}$ (its repeating decimal $0.\overline{a}$), guaranteeing transitivity; zero maps to $0$, placing `"0"` strictly after every positive integer. In the sorting algorithm, this equivalence guarantees that `(b + a).compareTo(a + b)` behaves like sorting by a single scalar key per element, so the sort never encounters an ordering cycle and finishes in one $O(n \log n)$ pass.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -100,6 +100,7 @@ public class LargestNumber {
      */
     public String largestNumber(int[] nums) {
         String[] strs = new String[nums.length];
+
         for (int i = 0; i < nums.length; i++) strs[i] = String.valueOf(nums[i]);
 
         // Sort descending by concatenation: "b+a" > "a+b" means b first
@@ -124,6 +125,7 @@ public:
      */
     std::string largestNumber(std::vector<int>& nums) {
         std::vector<std::string> strs;
+
         for (int x : nums) strs.push_back(std::to_string(x));
 
         // Sort descending by concatenation: "b+a" > "a+b" means b first
@@ -132,6 +134,7 @@ public:
 
         if (strs[0] == "0") return "0";         // all elements were zero
         std::string result;
+
         for (auto& s : strs) result += s;
         return result;
     }
@@ -152,6 +155,7 @@ def largest_number(nums: list[int]) -> str:
 
     if strs[0] == "0":
         return "0"                               # all elements were zero
+
     return "".join(strs)
 ```
 
@@ -168,6 +172,7 @@ impl Solution {
         if strs.first().is_some_and(|s| s == "0") {
             return "0".to_string();
         }
+
         strs.concat()
     }
 }
@@ -192,13 +197,15 @@ Comparing `"3"` and `"30"` yields `"330" > "303"`, placing `"3"` ahead of `"30"`
 
 ## Complexity
 
-**Time.** Comparison sort performing $O(n \log n)$ comparisons, each comparing strings of length at most $2L$:
+**Time.** Let $n$ be the number of input integers and $L$ be the maximum decimal digit length among them. The comparison sort performs $O(n \log n)$ comparisons, and each comparator invocation compares two concatenated strings of length at most $2L$:
 
 $$
 T(n) = O(n \log n) \cdot O(L), \quad L = \text{max digit length}
 $$
 
-**Space.** Storing the string representations of all $n$ integers:
+Each swap decision during sorting pays $O(L)$ character comparisons to evaluate `b + a` against `a + b`.
+
+**Space.** Storing the string representations of all $n$ integers (each up to $L$ characters long):
 
 $$
 S(n) = O(n \cdot L)

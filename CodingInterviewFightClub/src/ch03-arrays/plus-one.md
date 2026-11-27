@@ -22,13 +22,15 @@ Input:  digits = [9,9,9]   -> Output: [1,0,0,0]
 
 ## Intuition: Carry Termination at the First Non-Nine Digit
 
-A baseline strategy that converts the array `digits` into a native integer, adds `1`, and splits the result back into decimal digits fails under the problem constraints. Because `digits` can hold up to $100$ decimal digits, the represented value reaches $10^{100} - 1$, far exceeding the range of a 64-bit unsigned integer ($\approx 1.84 \times 10^{19}$). Arithmetic must therefore operate directly on the base-10 positional representation.
+Think of incrementing `digits` as advancing a mechanical odometer from right to left. On `[1, 2, 3]`, adding `1` to the rightmost wheel turns `3` into `4` and stops immediately, returning `[1, 2, 4]`. On `[9, 9, 9]`, the rightmost `9` rolls over to `0` and pushes a carry of `1` one wheel to the left; the middle `9` and leftmost `9` each roll over to `0` in turn, leaving `[0, 0, 0]` with a leftover carry that forces a new leading `1` to produce `[1, 0, 0, 0]`.
 
-Adding `1` to a big-endian decimal array is a restricted case of elementary addition in which the incoming carry at the rightmost position (`digits.lastIndex`) is `1` and no second multi-digit operand exists. As the scan moves from right to left across index `i`:
+For an input array `digits` of length $n$, a baseline strategy that converts `digits` into a native integer, adds `1`, and splits the result back into decimal digits fails under the problem constraints. Because `digits` can hold up to $n = 100$ decimal digits, the represented value reaches $10^{100} - 1$, far exceeding the range of a 64-bit unsigned integer ($\approx 1.84 \times 10^{19}$). Arithmetic must therefore operate directly on the base-10 positional representation.
+
+Adding `1` to a big-endian decimal array is a restricted case of elementary addition in which the incoming carry at the rightmost position (`digits.lastIndex`) is `1` and no second multi-digit operand exists. As the scan moves from right to left across index `i` (from `n - 1` down to `0`):
 
 - **Case 1 (`digits[i] < 9`):** Adding the carry `1` produces `digits[i] + 1 <= 9`, so the outgoing carry becomes `0`. Because no further position to the left can change, the algorithm increments `digits[i]` in place and returns immediately.
 - **Case 2 (`digits[i] == 9`):** Adding the carry `1` produces `10`, so `digits[i]` wraps to `0` and an outgoing carry of `1` propagates to position `i - 1`.
-- **Loop exhaustion (all digits were `9`):** If the loop finishes index `0` without returning, every digit in the input was `9` and has now been reset to `0`. The represented value was $10^n - 1$, so the incremented value is $10^n$: a leading `1` followed by $n$ zeros.
+- **Loop exhaustion (all digits were `9`):** If the loop finishes index `0` without returning, every digit in the $n$-digit input was `9` and has now been reset to `0`. The original value was $10^n - 1$, so the incremented value is $10^n$: the algorithm allocates an array of length $n + 1$ with a leading `1` followed by $n$ zeros.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -145,6 +147,7 @@ def plus_one(digits: list[int]) -> list[int]:
     @param digits: digit array
     @return:       digits + 1
     """
+
     for i in range(len(digits) - 1, -1, -1):
         if digits[i] < 9:
             digits[i] += 1
@@ -206,17 +209,21 @@ Input: [1,2,3]: i=2: 3 -> 4.  return [1,2,4] ✓
 
 ## Complexity
 
-**Time.** $O(n)$ in the worst case (when all digits are `9`), and $O(1)$ amortized across uniform inputs:
+**Time.** Letting $n$ denote the length of `digits`, the scan runs in $O(n)$ time in the worst case (when all digits are `9`), and $O(1)$ amortized across uniform inputs:
 
 $$
 T(n) = O(n)
 $$
+
+Each iteration either terminates immediately at the first digit below `9` or zeroes a `9` and moves one index left, visiting at most $n$ positions.
 
 **Space.** $O(1)$ auxiliary space in place, or $O(n)$ when all digits are `9` and a new array of length $n + 1$ must be allocated:
 
 $$
 S(n) = O(1)
 $$
+
+In-place updates modify `digits` directly without extra buffers, reserving the $n + 1$ output allocation exclusively for the all-nines overflow case.
 
 ## Variants and Follow-Ups
 

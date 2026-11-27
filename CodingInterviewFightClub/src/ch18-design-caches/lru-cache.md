@@ -21,7 +21,9 @@ LRUCache(2);  put(1,1); put(2,2); get(1) -> 1;  put(3,3) evicts 2;  get(2) -> -1
 
 ## Intuition: Hash Map for Lookup, Recency List for Eviction
 
-A single primitive structure fails the simultaneous $O(1)$ contract. A plain hash map storing `(value, timestamp)` pairs answers `get` in $O(1)$ time, but eviction requires scanning all $C$ entries to locate the minimum timestamp in $O(C)$ time. Conversely, a doubly-linked list maintains recency order and supports $O(1)$ head insertion and tail eviction, but locating an arbitrary key requires an $O(C)$ linear traversal.
+Consider a cache of capacity $C = 2$ starting empty. Inserting `(1, 1)` and `(2, 2)` fills both slots, with key `2` more recent than key `1`. A subsequent `get(1)` refreshes key `1` ahead of key `2`, making key `2` the oldest untouched entry. When `put(3, 3)` arrives and overflows the capacity, key `2` must be evicted immediately without scanning the entire cache.
+
+A single primitive structure fails this simultaneous $O(1)$ contract for general capacity $C$. A plain hash map storing `(value, timestamp)` pairs answers `get` in $O(1)$ time, but eviction requires scanning all $C$ entries to locate the minimum timestamp in $O(C)$ time. Conversely, a doubly-linked list maintains recency order and supports $O(1)$ head insertion and tail eviction, but locating an arbitrary key requires an $O(C)$ linear traversal.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>

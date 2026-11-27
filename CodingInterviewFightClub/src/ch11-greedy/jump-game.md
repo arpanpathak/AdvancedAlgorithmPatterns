@@ -22,9 +22,11 @@ Input:  nums = [3, 2, 1, 0, 4]  -> Output: false  (every path stalls at the 0 at
 
 ## Intuition: Track the Furthest Reachable Frontier
 
-A direct dynamic programming formulation that computes a boolean table `reachable[i]` by scanning all predecessors `j < i` with `j + nums[j] >= i` takes $O(n^2)$ time and $O(n)$ space. Similarly, traversing the implicit jump graph via breadth-first or depth-first search inspects up to $O(n^2)$ edges. Both baselines waste work because they track reachability for every index individually rather than exploiting the interval geometry of jumps.
+Consider `nums = [2, 3, 1, 1, 4]`. Starting at index `0` with jump length `2` makes indices `1` and `2` reachable (frontier `2`). Stepping to index `1` with jump length `3` pushes the furthest reachable index to `1 + 3 = 4`, reaching the last index immediately. By contrast, in `nums = [3, 2, 1, 0, 4]`, index `0` reaches `3`, index `1` reaches `1 + 2 = 3`, index `2` reaches `2 + 1 = 3`, and index `3` reaches `3 + 0 = 3`; the frontier stalls at `3`, leaving index `4` permanently out of reach.
 
-The greedy simplification observes that the algorithm does not need to record *how* an index is reached, only how far the set of reachable indices can extend. Because any jump from index $j$ can land at *any* integer position in $[j, j + \text{nums}[j]]$, the reachable set never contains gaps: if index $i$ is reachable via a jump from some $j < i$, every index between $j$ and $i$ is also reachable from $j$. By induction, the reachable set is always a contiguous prefix `[0, maxReach]`, collapsing the entire state to a single scalar:
+For an array `nums` of length $n$, a direct dynamic programming formulation that computes a boolean table `reachable[i]` by scanning all predecessors `j < i` with `j + nums[j] >= i` takes $O(n^2)$ time and $O(n)$ space. Similarly, traversing the implicit jump graph via breadth-first or depth-first search inspects up to $O(n^2)$ edges. Both baselines waste work because they track reachability for every index individually rather than exploiting the interval geometry of jumps.
+
+The greedy simplification observes that the algorithm does not need to record *how* an index is reached, only how far the set of reachable indices can extend. Because any jump from a reachable index $j$ can land at *any* integer position in the closed interval $[j, j + \text{nums}[j]]$, the reachable set never contains gaps: if index $i$ is reachable via a jump from some $j < i$, every index between $j$ and $i$ is also reachable from $j$. By induction, the reachable set is always a contiguous prefix `[0, maxReach]`, where `maxReach` denotes the furthest index reachable from any position scanned so far. This invariant collapses the $n$-element reachability table into a single scalar variable updated in one forward scan:
 
 - initialize `maxReach = 0`;
 - for each index `i <= maxReach` (visiting only reachable positions), update `maxReach = max(maxReach, i + nums[i])`;
@@ -95,10 +97,12 @@ public class JumpGame {
      */
     public boolean canJump(int[] nums) {
         int maxReach = 0;
+
         for (int i = 0; i <= maxReach && i < nums.length; i++) {
             maxReach = Math.max(maxReach, i + nums[i]);
             if (maxReach >= nums.length - 1) return true;
         }
+
         return false;
     }
 }
@@ -115,10 +119,12 @@ public:
      */
     bool canJump(std::vector<int>& nums) {
         int maxReach = 0;
+
         for (int i = 0; i <= maxReach && i < (int)nums.size(); i++) {
             maxReach = std::max(maxReach, i + nums[i]);
             if (maxReach >= (int)nums.size() - 1) return true;
         }
+
         return false;
     }
 };
@@ -131,12 +137,14 @@ def can_jump(nums: list[int]) -> bool:
     @return:     true iff index n-1 is reachable from index 0
     """
     max_reach = 0
+
     for i, jump in enumerate(nums):
         if i > max_reach:            # index i is unreachable
             return False
         max_reach = max(max_reach, i + jump)
         if max_reach >= len(nums) - 1:
             return True
+
     return True
 ```
 
@@ -146,6 +154,7 @@ impl Solution {
     /// @return     true iff index n-1 is reachable from index 0
     pub fn can_jump(nums: Vec<i32>) -> bool {
         let mut max_reach = 0usize;
+
         for (i, &jump) in nums.iter().enumerate() {
             if i > max_reach {
                 return false;
@@ -155,6 +164,7 @@ impl Solution {
                 return true;
             }
         }
+
         true
     }
 }
@@ -185,7 +195,7 @@ In the second trace, `maxReach` stalls at `3`: every index in `[0, 3]` extends n
 
 ## Complexity
 
-**Time.** Single linear pass:
+**Time.** Single linear pass over the $n$ elements of `nums`:
 
 $$
 T(n) = O(n)

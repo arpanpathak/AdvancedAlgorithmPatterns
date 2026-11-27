@@ -23,6 +23,8 @@ Design a streaming estimator initialized with a window capacity `size` such that
 
 ## Intuition: Bounded FIFO Queue with Incremental Running Sum
 
+Trace `MovingAverage(3)` as `1`, `10`, `3`, and `5` arrive. The first three calls fill the queue `[1, 10, 3]` with running sum `14` (returning `1.0`, `5.5`, and `14 / 3 = 4.66667`). When `5` arrives, the window slides from `[1, 10, 3]` to `[10, 3, 5]`: instead of adding `10 + 3 + 5` from scratch, adding `5` and subtracting the evicted front element `1` updates `sum` directly from `14` to `18`, yielding `18 / 3 = 6.0` in constant time.
+
 Appending every stream element to an unbounded list and re-summing the trailing `size` entries on each `next(val)` call costs $O(\text{size})$ time per query and $O(n)$ unbounded memory over $n$ arrivals. Because consecutive windows of length `size` overlap in `size - 1` elements, re-adding those shared terms is redundant.
 
 <div class="callout keyidea">
@@ -136,6 +138,7 @@ public:
             sum -= window.front();
             window.pop();
         }
+
         return sum / window.size();
     }
 };

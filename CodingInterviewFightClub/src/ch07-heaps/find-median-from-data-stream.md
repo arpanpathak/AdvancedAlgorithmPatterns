@@ -26,9 +26,11 @@ addNum(3)   -> median of {1,2,3}    = 2
 
 ## Intuition: the median sits at the boundary of two halves
 
-Maintaining a globally sorted array across an unbounded stream supports `findMedian()` in $O(1)$ time, yet every call to `addNum(num)` must shift up to $O(n)$ trailing elements to preserve contiguity. Across $5 \times 10^4$ insertions, this quadratic $\Theta(n^2)$ cost performs roughly $1.25 \times 10^9$ memory moves. Re-sorting the collection on every query is even worse at $O(n \log n)$ per query.
+Consider the incoming stream `[1, 2, 3, 0]`. After all four numbers arrive, the sorted order is `[0, 1, 2, 3]`, and the median is `(1 + 2) / 2 = 1.5`. Notice that computing `1.5` never requires knowing the internal order of `{0, 1}` or `{2, 3}`; it requires only the largest number in the lower half (`1`) and the smallest number in the upper half (`2`). Picture two rooms separated by a doorway: the lower room keeps its largest resident (`1`) standing right at the door, and the upper room keeps its smallest resident (`2`) standing right at the door. Every `findMedian()` query reads those two doorway values in $O(1)$ time without lining up the rest of either room.
 
-The median partitions a multiset into a **lower half** and an **upper half** of equal (or near-equal) cardinality. Computing the median requires neither half to be totally ordered; it requires access only to the **largest element of the lower half** and the **smallest element of the upper half**. Pairing a max-heap with a min-heap exposes both boundary values in $O(1)$ time:
+By contrast, maintaining a globally sorted array across $n$ stream arrivals supports `findMedian()` in $O(1)$ time, yet every call to `addNum(num)` must shift up to $O(n)$ trailing elements to preserve contiguity. Across $5 \times 10^4$ insertions, this quadratic $\Theta(n^2)$ cost performs roughly $1.25 \times 10^9$ memory moves. Re-sorting the collection on every query is even worse at $O(n \log n)$ per query.
+
+Pairing a max-heap with a min-heap implements the two-room doorway directly in $O(1)$ query time and $O(\log n)$ update time:
 
 - **lower (`maxHeap`)** stores the smaller half, exposing the largest lower value at its root;
 - **upper (`minHeap`)** stores the larger half, exposing the smallest upper value at its root.
@@ -36,7 +38,7 @@ The median partitions a multiset into a **lower half** and an **upper half** of 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-**Two-heap partition and cardinality invariant:** Maintain two structural properties after every `addNum(num)`: (1) every element $x \in \text{lower}$ and $y \in \text{upper}$ satisfies $x \le y$, and (2) $|\text{upper}| - |\text{lower}| \in \{0, 1\}$. Under these two invariants, the median is always $\text{upper.peek()}$ when the stream length is odd and $(\text{lower.peek()} + \text{upper.peek()}) / 2.0$ when the stream length is even.
+**Two-heap partition and cardinality invariant:** Let `lower` denote the max-heap holding the smaller half and `upper` denote the min-heap holding the larger half, with $|\text{lower}|$ and $|\text{upper}|$ denoting their element counts. Maintain two structural properties after every `addNum(num)`: (1) every element $x \in \text{lower}$ and every element $y \in \text{upper}$ satisfies $x \le y$, and (2) $|\text{upper}| - |\text{lower}| \in \{0, 1\}$. Physically, invariant (1) guarantees that the two heap roots sit directly across the global median split, while invariant (2) guarantees that an odd stream places the exact median at `upper.peek()` and an even stream places the two middle values at `lower.peek()` and `upper.peek()`.
 
 </div>
 
@@ -127,6 +129,7 @@ public class MedianFinder {
         if (minHeap.size() > maxHeap.size()) {
             return minHeap.peek();               // odd count
         }
+
         return (minHeap.peek() + maxHeap.peek()) / 2.0;   // even count
     }
 }
@@ -162,6 +165,7 @@ public:
         if (minHeap.size() > maxHeap.size()) {
             return minHeap.top();                // odd count
         }
+
         return (minHeap.top() + maxHeap.top()) / 2.0;   // even count
     }
 };
@@ -188,6 +192,7 @@ class MedianFinder:
         """@return: the median of all numbers seen so far"""
         if len(self.upper) > len(self.lower):
             return self.upper[0]                           # odd count
+
         return (-self.lower[0] + self.upper[0]) / 2.0      # even count -> average of middles
 ```
 
@@ -263,17 +268,23 @@ At completion, the lower half contains `{1}` (max-heap root `1`) and the upper h
 
 ## Complexity
 
+Let $n$ be the total number of integers inserted into the stream so far.
+
 **Time.** Each `addNum` performs a constant number of heap operations, and `findMedian` inspects at most two roots:
 
 $$
 T_{\text{add}}(n) = O(\log n), \qquad T_{\text{median}}(n) = O(1)
 $$
 
+In the algorithm, `addNum` executes at most three $O(\log n)$ heap sift operations (stage into `minHeap`, transfer to `maxHeap`, and rebalance if `minHeap.size < maxHeap.size`), while `findMedian` reads only the top element of one or both heaps.
+
 **Space.** Every inserted integer is stored in exactly one of the two heaps:
 
 $$
 S(n) = O(n)
 $$
+
+No element is duplicated across `minHeap` and `maxHeap`, so combined memory grows linearly with stream length $n$.
 
 ## Variants and follow-ups
 

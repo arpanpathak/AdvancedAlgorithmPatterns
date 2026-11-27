@@ -27,14 +27,16 @@ Output: [["John","john00@mail.com","john_newyork@mail.com","johnsmith@mail.com"]
 
 ## Intuition: Emails as Vertices in a Disjoint-Set Forest
 
-A direct baseline compares every pair of accounts for a shared email and merges overlapping lists repeatedly until no further merges occur. Because transitive chains can link account $A$ to $B$ and $B$ to $C$ through distinct addresses, repeated pairwise scanning requires $O(A^2 \cdot L)$ time in the worst case (for $A$ accounts of up to $L$ emails each) and complicates deduplication. Building an explicit undirected email-to-email adjacency graph reduces time complexity to linear in the number of email occurrences, at the cost of allocating adjacency lists and managing explicit traversal state.
+Consider the four accounts in the example above. The first two `"John"` accounts share `johnsmith@mail.com`, which acts as a bridge linking `john_newyork@mail.com` and `john00@mail.com` into a single merged account. Meanwhile, the fourth account is also named `"John"` (`johnnybravo@mail.com`), yet it shares no address with the first two and remains a separate person. Merging therefore depends on connectivity between email addresses rather than matching owner names.
+
+A direct baseline compares every pair of accounts for a shared email and merges overlapping lists repeatedly until no further merges occur. For $A$ accounts each containing at most $L$ emails, transitive chains that link account $A_1$ to $A_2$ and $A_2$ to $A_3$ through distinct addresses force repeated pairwise scanning that takes $O(A^2 \cdot L)$ time in the worst case; each outer pass rescans account lists to catch newly bridged groups and complicates deduplication. Building an explicit undirected email-to-email adjacency graph reduces time complexity to linear in the number of email occurrences, at the cost of allocating adjacency lists and managing explicit traversal state.
 
 Sharing an email defines an equivalence relation (reflexive, symmetric, and transitive) over the set of all email addresses. Modeling each unique email as a vertex in a Union-Find (disjoint-set union) forest and unioning every email within an account with that account's first email maintains a structural invariant: after all accounts are processed, two emails share the same representative root if and only if they belong to the same merged account.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Linking every email in an account to `account[1]` forms a star over that account's addresses. Whenever two accounts share an email, their stars intersect and Union-Find merges the entire equivalence class in $O(\alpha(E))$ amortized time, while `emailToName` retains the owner name for each email without grouping by potentially duplicated names.
+Linking every email in an account to `account[1]` forms a star over that account's addresses. Let $E$ denote the total number of email occurrences across all accounts and $\alpha(E)$ denote the inverse Ackermann function (at most $4$ for all practical inputs). Whenever two accounts share an email, their stars intersect and Union-Find merges the entire equivalence class in $O(\alpha(E))$ amortized time by redirecting one root pointer in `parent` and flattening lookup paths, while `emailToName` retains the owner name for each email without grouping by potentially duplicated names.
 
 </div>
 
@@ -177,9 +179,11 @@ public class AccountsMerge {
         Map<String, String> emailToName = new HashMap<>();
         parent = new int[10001];
         rank = new int[10001];
+
         for (int i = 0; i < 10001; i++) parent[i] = i;
 
         int id = 0;
+
         for (List<String> account : accounts) {
             String name = account.get(0);
             String first = account.get(1);
@@ -193,12 +197,14 @@ public class AccountsMerge {
         }
 
         Map<Integer, List<String>> groups = new HashMap<>();
+
         for (String email : emailToName.keySet()) {
             int root = find(emailToId.get(email));
             groups.computeIfAbsent(root, k -> new ArrayList<>()).add(email);
         }
 
         List<List<String>> result = new ArrayList<>();
+
         for (List<String> emails : groups.values()) {
             Collections.sort(emails);
             List<String> merged = new ArrayList<>();
@@ -206,6 +212,7 @@ public class AccountsMerge {
             merged.addAll(emails);
             result.add(merged);
         }
+
         return result;
     }
 }
@@ -242,6 +249,7 @@ public:
             std::vector<std::vector<std::string>>& accounts) {
         parent.resize(10001);
         rank.resize(10001, 0);
+
         for (int i = 0; i < 10001; i++) parent[i] = i;
 
         std::unordered_map<std::string, int> emailToId;
@@ -257,16 +265,19 @@ public:
         }
 
         std::unordered_map<int, std::vector<std::string>> groups;
+
         for (auto& [email, _] : emailToName) {
             groups[find(emailToId[email])].push_back(email);
         }
 
         std::vector<std::vector<std::string>> result;
+
         for (auto& [_, emails] : groups) {
             std::sort(emails.begin(), emails.end());
             emails.insert(emails.begin(), emailToName[emails[0]]);
             result.push_back(emails);
         }
+
         return result;
     }
 };
@@ -286,6 +297,7 @@ class UnionFind:
     def find(self, x):
         if self.parent[x] != x:
             self.parent[x] = self.find(self.parent[x])   # path compression
+
         return self.parent[x]
 
     def union(self, x, y):
@@ -299,7 +311,6 @@ class UnionFind:
         else:
             self.parent[ry] = rx
             self.rank[rx] += 1
-
 
 def accounts_merge(accounts: list[list[str]]) -> list[list[str]]:
     """
@@ -316,6 +327,7 @@ def accounts_merge(accounts: list[list[str]]) -> list[list[str]]:
             uf.union(emails[0], email)      # link this account's emails
 
     groups = {}
+
     for email in email_to_name:
         groups.setdefault(uf.find(email), []).append(email)
 
@@ -369,6 +381,7 @@ impl Solution {
 
         for account in &accounts {
             let name = account[0].clone();
+
             for email in account.iter().skip(1) {
                 email_to_name.insert(email.clone(), name.clone());
                 uf.add(email.clone());
@@ -377,11 +390,13 @@ impl Solution {
         }
 
         let mut groups: HashMap<String, Vec<String>> = HashMap::new();
+
         for email in email_to_name.keys() {
             groups.entry(uf.find(email.clone())).or_default().push(email.clone());
         }
 
         let mut result = Vec::new();
+
         for mut emails in groups.into_values() {
             emails.sort();
             let name = email_to_name[&emails[0]].clone();
@@ -389,6 +404,7 @@ impl Solution {
             merged.append(&mut emails);
             result.push(merged);
         }
+
         result
     }
 }
@@ -417,17 +433,21 @@ The union through the shared email performs the merge: `acc0` and `acc1` converg
 
 ## Complexity
 
-**Time.** Let $E$ be the total number of email occurrences across all accounts. Union-Find operations take near-linear time (excluding the $O(E \log E)$ sorting of unique emails within components):
+**Time.** Let $E$ be the total number of email occurrences across all accounts, and let $\alpha(E)$ be the inverse Ackermann function arising from union by rank with path compression. Union-Find operations take near-linear time (excluding the $O(E \log E)$ sorting of unique emails within components):
 
 $$
 T(E, \alpha) = O(E \cdot \alpha(E))
 $$
 
-**Space.** Hash maps for parent pointers, owner names, and component groupings require linear space:
+In the algorithm, each email occurrence triggers one `add` registration, one `union` pointer update to its account's first email, and one `find` lookup to place the email into its root's bucket in `groups`.
+
+**Space.** Storing the disjoint-set forest, owner lookup table, and grouped output buckets requires linear space in the number of emails $E$:
 
 $$
 S(E) = O(E)
 $$
+
+In memory, each unique email occupies one entry in `parent`, `rank`, `emailToName`, and one slot inside `groups`.
 
 ## Variants and Follow-Ups
 

@@ -23,7 +23,9 @@ Design a stream data structure supporting two operations: `add(num)` appends an 
 
 ## Intuition: Multiplicative Prefix Products with Zero-Reset
 
-Storing every incoming number in an array and multiplying the trailing $k$ elements on each `getProduct(k)` call takes $O(k)$ time per query ($O(nk)$ overall). Using multiplicative prefix products `prefix[len] / prefix[len - k]` reduces queries to $O(1)$, but fails immediately when `0` arrives: multiplying by `0` collapses every subsequent prefix product to `0` and causes division by zero on future queries.
+Trace `add(3)`, `add(0)`, `add(2)`, `add(5)`, and `add(4)` starting from `prefixProducts = [1]`. Appending `3` gives `[1, 3]`, and appending `0` wipes the list back to `[1]` because any future suffix spanning that `0` must multiply to `0`. Next, `2`, `5`, and `4` extend the list to `[1, 2, 10, 40]`. Now `getProduct(2)` divides the latest cumulative product `40` by the prefix two steps earlier (`prefixProducts[4 - 2 - 1] = 2`) to return `40 / 2 = 20`, whereas `getProduct(4)` observes `4 >= prefixProducts.size` (crossing the wiped zero) and returns `0` immediately.
+
+Across $n$ operations, storing every incoming number in an array and multiplying the trailing $k$ elements on each `getProduct(k)` call takes $O(k)$ time per query ($O(nk)$ overall). Using multiplicative prefix products `prefix[len] / prefix[len - k]` reduces queries to $O(1)$, but fails immediately when `0` arrives: multiplying by `0` collapses every subsequent prefix product to `0` and causes division by zero on future queries.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -181,6 +183,7 @@ class ProductOfNumbers:
     def get_product(self, k: int) -> int:
         if k >= len(self.prefix):
             return 0
+
         return self.prefix[-1] // self.prefix[len(self.prefix) - k - 1]
 ```
 

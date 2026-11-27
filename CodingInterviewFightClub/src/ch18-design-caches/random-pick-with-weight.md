@@ -23,7 +23,9 @@ Given an array of positive integer weights `w`, implement `pickIndex()` to retur
 
 ## Intuition: Cumulative Distribution Function and Inverse Transform Sampling
 
-Expanding each index `i` into `w[i]` repeated copies inside a flat array allows $O(1)$ uniform sampling, but consumes $O(\sum w[i])$ memory and fails completely when weights are large (for example, $w[i] = 10^5$). Conversely, scanning `w` linearly on every `pickIndex()` call takes $O(n)$ time per query.
+Trace `w = [1, 3, 2]`, whose total weight is `totalSum = 6`. Computing cumulative prefix sums yields `prefixSum = [1, 4, 6]`, which partitions the integer line `1..6` into three disjoint segments: `{1}` for index `0` (width `1`), `{2, 3, 4}` for index `1` (width `3`), and `{5, 6}` for index `2` (width `2`). Drawing a uniform random integer $r \in \{1, 2, 3, 4, 5, 6\}$ and locating the first prefix sum greater than or equal to $r$ lands on index `1` for three of the six outcomes (`2`, `3`, or `4`), achieving exact probability $3/6 = 1/2$ without expanding `w` into repeated copies.
+
+For an array of $n$ positive weights `w[0..n-1]`, expanding each index `i` into `w[i]` repeated copies inside a flat array allows $O(1)$ uniform sampling, but consumes $O(\sum w[i])$ memory and fails completely when weights are large (for example, $w[i] = 10^5$). Conversely, scanning `w` linearly on every `pickIndex()` call takes $O(n)$ time per query.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -74,7 +76,7 @@ class RandomPickWithWeight(w: IntArray) {
 }
 ```
 
-**Why prefix sums paired with lower-bound binary search?** Because all weights are positive, `prefixSum` is strictly increasing. Index $i$ owns the half-open interval $(\text{prefixSum}[i - 1], \text{prefixSum}[i]]$ (with $\text{prefixSum}[-1] = 0$), which contains exactly $w[i]$ integers. The lower-bound binary search ([1.0](../ch01-binary-search/pattern-primer.md)) identifies the unique interval containing the uniform draw $r$, guaranteeing that index $i$ is returned with probability $w[i] / \text{totalSum}$.
+**Why prefix sums paired with lower-bound binary search?** Because all weights $w[i] \ge 1$ are positive, `prefixSum` is strictly increasing. Index $i$ owns the half-open interval $(\text{prefixSum}[i - 1], \text{prefixSum}[i]]$ (with sentinel $\text{prefixSum}[-1] = 0$), which contains exactly $w[i]$ integers out of `totalSum`. In the algorithm, the lower-bound binary search ([1.0](../ch01-binary-search/pattern-primer.md)) shrinks `[left, right]` by advancing `left = mid + 1` whenever `prefixSum[mid] < r` and pulling `right = mid` otherwise, converging on the unique index $i$ whose interval contains $r$ and guaranteeing selection probability $w[i] / \text{totalSum}$.
 
 ## Approach 1: Prefix Sums with Lower-Bound Binary Search (Optimal)
 
@@ -121,6 +123,7 @@ public class RandomPickWithWeight {
     public RandomPickWithWeight(int[] w) {
         prefix = new int[w.length];
         prefix[0] = w[0];
+
         for (int i = 1; i < w.length; i++) prefix[i] = prefix[i - 1] + w[i];
     }
 
@@ -131,11 +134,13 @@ public class RandomPickWithWeight {
         int r = random.nextInt(prefix[prefix.length - 1]) + 1;
 
         int left = 0, right = prefix.length - 1;
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             if (prefix[mid] < r) left = mid + 1;
             else right = mid;
         }
+
         return left;
     }
 }
@@ -164,11 +169,13 @@ public:
         int r = rand() % total + 1;
 
         int left = 0, right = prefix.size() - 1;
+
         while (left < right) {
             int mid = left + (right - left) / 2;
             if (prefix[mid] < r) left = mid + 1;
             else right = mid;
         }
+
         return left;
     }
 };
@@ -182,6 +189,7 @@ class Solution:
     def __init__(self, w: list[int]):
         self.prefix = []
         total = 0
+
         for weight in w:
             total += weight
             self.prefix.append(total)
@@ -202,6 +210,7 @@ impl Solution {
     fn new(w: Vec<i32>) -> Self {
         let mut prefix = Vec::with_capacity(w.len());
         let mut total = 0;
+
         for weight in w {
             total += weight;
             prefix.push(total);
@@ -216,6 +225,7 @@ impl Solution {
 
         let mut left = 0;
         let mut right = self.prefix.len() - 1;
+
         while left < right {
             let mid = left + (right - left) / 2;
             if self.prefix[mid] < r { left = mid + 1; } else { right = mid; }

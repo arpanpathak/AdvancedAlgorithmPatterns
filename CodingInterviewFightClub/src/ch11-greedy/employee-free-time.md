@@ -22,15 +22,17 @@ Output: [[3, 4]]
 
 ## Intuition: Merge All Intervals and Collect the Gaps
 
-Computing each employee's individual free intervals and intersecting $k$ separate free-time lists pairwise requires tracking $k$ boundaries simultaneously and wastes work on intermediate intersections that are later eliminated by another employee's busy block. De Morgan's law reframes the problem cleanly: let $B_e$ denote the union of employee $e$'s busy intervals. A point in time is free for *all* employees if and only if it belongs to the complement of the union of all busy intervals:
+Consider the three employees in `schedule = [[[1, 2], [5, 6]], [[1, 3]], [[4, 10]]]`. Plotting every busy block on one shared timeline covers `[1, 2]` and `[1, 3]` (which merge into `[1, 3]`) alongside `[4, 10]` and `[5, 6]` (which merge into `[4, 10]`). Between the earliest and latest busy times, the single uncovered stretch is `[3, 4]`. Which employee owns which block has no effect on where those uncovered gaps fall.
+
+Computing each employee's individual free intervals and intersecting $k$ separate free-time lists pairwise requires tracking $k$ boundaries simultaneously and wastes work on intermediate intersections that are later eliminated by another employee's busy block. De Morgan's law formalizes the timeline view: for $k$ employees, let $B_e$ denote the union of employee $e$'s busy intervals and let $\overline{B_e}$ denote employee $e$'s free time. A point in time is free for *all* $k$ employees if and only if it belongs to the complement of the union of all busy intervals:
 
 $$
 \bigcap_{e=1}^{k} \overline{B_e} = \overline{\bigcup_{e=1}^{k} B_e}.
 $$
 
-Employee identities therefore become irrelevant once all intervals are pooled into a single collection. Flattening every employee's schedule and sorting all $N$ intervals by start time reduces the problem to computing the union of intervals (as in [3.4](../ch03-arrays/merge-intervals.md)) and emitting every gap between consecutive disjoint components of that union.
+In the algorithm, this identity eliminates per-employee tracking: flattening all $N$ busy intervals into a single list and sorting by start time reduces the problem to computing one interval union (as in [3.4](../ch03-arrays/merge-intervals.md)) and emitting every gap between consecutive disjoint components.
 
-**Running-frontier invariant.** Let `prevEnd` maintain the maximum end coordinate among all intervals processed so far in start-time order. Because every subsequent interval starts at or after the current `start`, the closed-open union of processed intervals ends at `prevEnd`. When `start > prevEnd`, no earlier interval reaches past `prevEnd` and no later interval begins before `start`, so `[prevEnd, start]` is guaranteed to be a maximal common free interval. Updating `prevEnd = max(prevEnd, end)` then absorbs overlapping or nested intervals in $O(1)$ time per interval.
+**Running-frontier invariant.** Let `prevEnd` maintain the maximum end coordinate among all intervals processed so far in start-time order, and let `[start, end]` denote the current interval. Because every subsequent interval starts at or after `start`, the union of processed intervals ends at `prevEnd`. When `start > prevEnd`, no earlier interval reaches past `prevEnd` and no later interval begins before `start`, so `[prevEnd, start]` is guaranteed to be a maximal common free interval. Updating `prevEnd = max(prevEnd, end)` then absorbs overlapping or nested intervals in $O(1)$ time per interval.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -109,6 +111,7 @@ public class EmployeeFreeTime {
      */
     public List<int[]> employeeFreeTime(List<List<int[]>> schedule) {
         List<int[]> all = new ArrayList<>();
+
         for (List<int[]> emp : schedule) all.addAll(emp);
         all.sort((a, b) -> a[0] - b[0]);
 
@@ -121,6 +124,7 @@ public class EmployeeFreeTime {
             if (start > prevEnd) free.add(new int[]{prevEnd, start});
             prevEnd = Math.max(prevEnd, end);
         }
+
         return free;
     }
 }
@@ -138,6 +142,7 @@ public:
      */
     std::vector<std::vector<int>> employeeFreeTime(std::vector<std::vector<std::vector<int>>>& schedule) {
         std::vector<std::vector<int>> all;
+
         for (auto& emp : schedule)
             for (auto& iv : emp) all.push_back(iv);
 
@@ -152,6 +157,7 @@ public:
             if (start > prevEnd) free.push_back({prevEnd, start});
             prevEnd = std::max(prevEnd, end);
         }
+
         return free;
     }
 };
@@ -167,6 +173,7 @@ def employee_free_time(schedule: list[list[list[int]]]) -> list[list[int]]:
     free = []
 
     prev_end = all_intervals[0][1]
+
     for start, end in all_intervals[1:]:
         if start > prev_end:
             free.append([prev_end, start])
@@ -195,6 +202,7 @@ impl Solution {
             }
             prev_end = prev_end.max(iv[1]);
         }
+
         free
     }
 }

@@ -7,7 +7,7 @@
 
 Given a string `s`, determine whether `s` represents a valid decimal number, permitting optional leading signs, a single decimal point, and an optional scientific-notation exponent (`e` or `E`) followed by a signed or unsigned integer.
 
-- Constraints: $1 \le n \le 20$.
+- Constraints: $1 \le n \le 20$, where $n$ is the length of `s`.
 
 ## Examples
 
@@ -22,16 +22,18 @@ Input:  "2e10"    -> true.   "1e" -> false.
 
 ## Intuition: Four Boolean State Flags in a Single Scan
 
-Ad hoc string splitting on `'e'` or `'.'` followed by nested conditionals quickly breaks down under the combinatorial edge cases of decimal grammar: `".1"` and `"3."` are valid, `"."` and `".e1"` are invalid, `"+-3"` and `"1e+2.5"` are invalid, and `"-90E3"` is valid. Relying on built-in floating-point parsers (such as `Double.parseDouble`) is also incorrect because language runtimes accept tokens such as `"NaN"`, `"Infinity"`, or trailing type suffixes (`"1d"`, `"2f"`) that violate the problem grammar.
+Compare `"2e10"` (valid) with `"1e"` and `"."` (invalid). Reading `"2e10"` from left to right, `'2'` establishes a valid significand, `'e'` starts an exponent section that requires at least one trailing digit, and `'1'` and `'0'` satisfy that requirement. On `"1e"`, the input ends before any exponent digit appears; on `"."`, no digit appears anywhere in the string.
 
-Because valid numbers form a regular language, a deterministic finite automaton (DFA) recognizes them in one left-to-right pass with $O(1)$ state. Rather than encoding an explicit transition matrix, the algorithm factors the automaton state into four boolean invariants:
+Ad hoc string splitting on `'e'` or `'.'` followed by nested conditionals breaks down under the combinatorial edge cases of decimal grammar: `".1"` and `"3."` are valid, `"."` and `".e1"` are invalid, `"+-3"` and `"1e+2.5"` are invalid, and `"-90E3"` is valid. Relying on built-in floating-point parsers (such as `Double.parseDouble`) is also incorrect because language runtimes accept tokens such as `"NaN"`, `"Infinity"`, or trailing type suffixes (`"1d"`, `"2f"`) that violate the problem grammar.
+
+Because valid numbers form a regular language, a deterministic finite automaton (DFA) recognizes them in one left-to-right pass with $O(1)$ state. Rather than encoding an explicit transition matrix, the algorithm factors the automaton state into four boolean invariants updated at each character index `i`:
 
 1. `hasNum`: at least one digit has been observed in the significand (or overall).
 2. `hasDot`: a decimal point has been observed; a second `'.'` or any `'.'` after `'e'`/`'E'` is rejected immediately.
 3. `hasE`: an exponent marker (`'e'` or `'E'`) has been observed; it requires `hasNum == true` beforehand and may appear at most once.
 4. `hasDigitsAfterE`: tracks whether the current required digit group is non-empty. It resets to `false` upon reading `'e'` or `'E'` and becomes `true` upon reading any digit.
 
-Signs (`'+'` or `'-'`) are legal exclusively at index `0` or immediately after `'e'` or `'E'`. Any character outside digits, `'.'`, `'e'`/`'E'`, and `'+'`/`'-'` triggers immediate rejection.
+Signs (`'+'` or `'-'`) are legal exclusively at index `0` or immediately after `'e'` or `'E'`. Any character outside digits, `'.'`, `'e'`/`'E'`, and `'+'`/`'-'` triggers immediate rejection. Once the scan finishes, returning `hasNum && hasDigitsAfterE` confirms that at least one digit appeared in the significand and, if an exponent marker was seen, at least one digit followed it.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -160,6 +162,7 @@ public class ValidNumber {
                 return false;
             }
         }
+
         return hasNum && digitsAfterE;
     }
 }
@@ -201,6 +204,7 @@ public:
             }
             else return false;
         }
+
         return hasNum && digitsAfterE;
     }
 };
@@ -292,17 +296,23 @@ impl Solution {
 
 ## Complexity
 
-**Time.** One linear scan over the string:
+Let $n$ denote the length of `s`.
+
+**Time.** One linear scan inspects each of the $n$ characters at most once and performs $O(1)$ boolean flag checks per character:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Constant auxiliary state (four boolean flags):
+Every branch in the loop either updates constant-size flags or returns `false` immediately.
+
+**Space.** The scanner maintains four boolean flags (`hasNum`, `hasDot`, `hasE`, `hasDigitsAfterE`) plus the loop index:
 
 $$
 S(n) = O(1)
 $$
+
+No data structure grows with the input length (when trimming is handled via boundary indices rather than copying).
 
 ## Variants and Follow-Ups
 

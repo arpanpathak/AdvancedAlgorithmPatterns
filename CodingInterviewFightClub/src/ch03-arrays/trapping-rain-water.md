@@ -22,21 +22,23 @@ Input:  height = [4,2,0,3,2,5]               -> Output: 9
 
 ## Intuition: Per-Cell Water Depth and Running Maxima
 
-The trapped water volume decomposes independently across indices according to the per-cell recurrence:
+Consider the elevation map `height = [4, 2, 0, 3, 2, 5]`. Above index `2` (where `height[2] = 0`), the tallest wall to the left is `4` (at index `0`) and the tallest wall to the right is `5` (at index `5`). Water rises until it spills over the shorter of those two bounding walls, reaching level $\min(4, 5) = 4$ and trapping $4 - 0 = 4$ units above index `2`. At index `3` (`height[3] = 3`), the same enclosing walls hold water up to level `4`, trapping $4 - 3 = 1$ unit.
+
+In general, let $n$ be the number of bars, and for each index $i \in [0, n - 1]$, let `leftMax[i]` denote the maximum bar height in the prefix $[0, i]$ and `rightMax[i]` denote the maximum bar height in the suffix $[i, n - 1]$. The trapped water volume decomposes independently across indices according to the per-cell recurrence:
 
 $$
 \text{water}[i] = \max(0,\; \min(\text{leftMax}[i], \text{rightMax}[i]) - \text{height}[i])
 $$
 
-Here, `leftMax[i]` denotes the maximum bar height in the prefix $[0, i]$, and `rightMax[i]` denotes the maximum bar height in the suffix $[i, n - 1]$. A brute-force baseline scans left and right from every index $i$ to compute these two maxima from scratch, requiring $O(n^2)$ time. Precomputing `leftMax[0..n-1]` in a forward pass and `rightMax[0..n-1]` in a backward pass (`trap` in the reference repository) eliminates redundant scans and reaches $O(n)$ time, but it allocates $O(n)$ auxiliary memory for two full arrays. A third standard technique uses a monotonic stack to accumulate horizontal water layers as taller bars close valleys, also in $O(n)$ time and $O(n)$ space.
+Each bar's vertical column of water is therefore determined solely by the shorter of its prefix and suffix maxima, clamped at zero whenever the bar itself is at least as tall as that ceiling. A brute-force baseline scans left and right from every index $i$ to compute these two maxima from scratch, requiring $O(n^2)$ time. Precomputing `leftMax[0..n-1]` in a forward pass and `rightMax[0..n-1]` in a backward pass (`trap` in the reference repository) eliminates redundant scans and reaches $O(n)$ time, but it allocates $O(n)$ auxiliary memory for two full arrays. A third standard technique uses a monotonic stack to accumulate horizontal water layers as taller bars close valleys, also in $O(n)$ time and $O(n)$ space.
 
-To reduce auxiliary space from $O(n)$ to $O(1)$, observe that evaluating $\min(\text{leftMax}[i], \text{rightMax}[i])$ does not require knowing both exact maxima simultaneously: it requires only knowing which side is the **bottleneck** and the exact height of that shorter side. The two-pointer algorithm (`trapConstantSpace` in the reference repository) maintains two converging indices `left = 0` and `right = n - 1` together with two scalar running maxima, `leftMax` (over `[0..left - 1]`) and `rightMax` (over `[right + 1..n - 1]`).
+To reduce auxiliary space from $O(n)$ to $O(1)$, return to `height = [4, 2, 0, 3, 2, 5]` with two converging pointers at `left = 1` (`height[1] = 2`, having seen `leftMax = 4`) and `right = 5` (`height[5] = 5`). Because a wall of height `5` already stands on the right, the true suffix maximum to the right of `left` is at least `5`, regardless of what lies between indices `2` and `4`. Thus `leftMax = 4` is already the shorter bounding wall, so `4 - 2 = 2` units can be committed at index `1` immediately. More generally, evaluating $\min(\text{leftMax}[i], \text{rightMax}[i])$ does not require knowing both exact maxima simultaneously: it requires only knowing which side is the **bottleneck** and the exact height of that shorter side. The two-pointer algorithm (`trapConstantSpace` in the reference repository) maintains two converging indices `left = 0` and `right = n - 1` together with two scalar running maxima, `leftMax` (over `[0..left - 1]`) and `rightMax` (over `[right + 1..n - 1]`).
 
 <figure>
 <img src="../figures/ch03_trapping_rain_water_trace.svg" alt="Trapping Rain Water two-pointer bottleneck state progression diagram"/>
 </figure>
 
-**Correctness of committing the shorter side.** Suppose `height[left] <= height[right]` at a given step. Because `right` lies to the right of `left`, the true suffix maximum `rightMax[left]` is at least `height[right]`. Furthermore, because the algorithm advances only the pointer at the shorter bar, every bar previously scanned on the left was at most the opposing wall on the right, so `leftMax` cannot exceed the true suffix maximum `rightMax[left]`. Consequently, $\min(\text{leftMax}[\text{left}], \text{rightMax}[\text{left}])$ is governed solely by the already known `leftMax`, allowing `water[left]` to be finalized immediately without inspecting the unprocessed interior `(left, right)`. The symmetric argument governs the branch `height[left] > height[right]`, where `rightMax` is the guaranteed bottleneck for index `right`. This inward elimination principle mirrors the two-pointer invariant in [3.9](container-with-most-water.md).
+**Correctness of committing the shorter side.** Suppose `height[left] <= height[right]` at a given step. Because `right` lies to the right of `left`, the true suffix maximum `rightMax[left]` is at least `height[right]`. Furthermore, because the algorithm advances only the pointer at the shorter bar, every bar previously scanned on the left was at most the opposing wall on the right, so the running scalar `leftMax` cannot exceed the true suffix maximum `rightMax[left]`. Consequently, $\min(\text{leftMax}[\text{left}], \text{rightMax}[\text{left}])$ is governed solely by the already known `leftMax`, allowing the algorithm to add `max(0, leftMax - height[left])`, update `leftMax`, and increment `left` without inspecting the unprocessed interior `(left, right)`. The symmetric argument governs the branch `height[left] > height[right]`, where `rightMax` is the guaranteed bottleneck for index `right`, allowing the algorithm to commit `water[right]`, update `rightMax`, and decrement `right`. This inward elimination principle mirrors the two-pointer invariant in [3.9](container-with-most-water.md).
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -119,6 +121,7 @@ public class TrappingRainWater {
                 right--;
             }
         }
+
         return water;
     }
 }
@@ -148,6 +151,7 @@ public:
                 right--;
             }
         }
+
         return water;
     }
 };
@@ -172,6 +176,7 @@ def trap(height: list[int]) -> int:
             water += max(0, right_max - height[right]) # decided by rightMax
             right_max = max(right_max, height[right])
             right -= 1
+
     return water
 ```
 
@@ -194,6 +199,7 @@ impl Solution {
                 right -= 1;
             }
         }
+
         water
     }
 }

@@ -22,9 +22,11 @@ Output: the tree with next pointers: 1->null, 2->3, 3->null, 4->5, 5->7, 7->null
 
 ## Intuition: Traverse One Level While Linking the Next
 
-A standard breadth-first traversal stores the entire frontier of level $L$ in an explicit FIFO queue to connect adjacent nodes. On a balanced binary tree of $n$ nodes, the bottom level holds up to $\lceil n / 2 \rceil$ nodes, imposing $\Theta(n)$ auxiliary space and violating the $O(1)$ space constraint. Furthermore, the direct sibling shortcuts valid for perfect binary trees (`node.left.next = node.right` and `node.right.next = node.next.left`) break on general binary trees because an arbitrary sequence of nodes on level $L$ may have zero children, creating gaps of unbounded width between consecutive nodes on level $L + 1$.
+Consider level `1` of the example tree `root = [1,2,3,4,5,null,7]`, which contains nodes `2` and `3`. Once `2.next = 3` has been established during the scan of root `1`, walking from `2` to `3` via `next` visits every parent on level `1` from left to right without any queue. While visiting `2`, its children `4` and `5` are stitched together as `4.next = 5`, leaving a tail cursor `prev` on `5` and recording `nextLevelStart = 4` as the leftmost node of level `2`. Stepping across `2.next` to `3`, node `3` has a `null` left child, so `prev` bridges the gap directly by setting `5.next = 7` when `3.right` is reached. When `node` falls off the end of level `1`, assigning `current = nextLevelStart` drops directly to `4` to begin scanning level `2`.
 
-The constant-space invariant threads level $L + 1$ while traversing level $L$. By induction on depth $L$ (with the base case $L = 0$ satisfied trivially because the root alone forms a single-node list with `root.next = null`), level $L$ is already linked via `next` pointers before level $L$ is scanned. A cursor `node` walks level $L$ using those existing `next` links in left-to-right order. Simultaneously, `prev` appends every non-null child encountered on level $L + 1$ to the tail of the new list, while `nextLevelStart` records the leftmost node of level $L + 1$ for the subsequent outer iteration.
+A standard breadth-first traversal instead stores the entire frontier of a given depth level $L$ in an explicit FIFO queue to connect adjacent nodes. On a balanced binary tree of $n$ nodes, the bottom level holds up to $\lceil n / 2 \rceil$ nodes, imposing $\Theta(n)$ auxiliary space and violating the $O(1)$ space constraint. Furthermore, the direct sibling shortcuts valid for perfect binary trees (`node.left.next = node.right` and `node.right.next = node.next.left`) break on general binary trees because an arbitrary sequence of nodes on level $L$ may have zero children, creating gaps of unbounded width between consecutive nodes on level $L + 1$.
+
+The constant-space invariant threads level $L + 1$ while traversing level $L$. By induction on depth $L \ge 0$ (with the base case $L = 0$ satisfied trivially because the root alone forms a single-node list with `root.next = null`), level $L$ is already linked via `next` pointers before level $L$ is scanned. A cursor `node` walks level $L$ using those existing `next` links in left-to-right order. Simultaneously, `prev` appends every non-null child encountered on level $L + 1$ to the tail of the new list, while `nextLevelStart` records the leftmost node of level $L + 1$ for the subsequent outer iteration.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -150,6 +152,7 @@ public class PopulatingNextRightPointers {
             }
             current = nextStart;
         }
+
         return root;
     }
 }
@@ -185,6 +188,7 @@ public:
             }
             current = nextStart;
         }
+
         return root;
     }
 };
@@ -260,6 +264,7 @@ impl TreeArena {
             }
             current = next_level_start;
         }
+
         root
     }
 }
@@ -304,6 +309,7 @@ impl Solution {
             }
             current = next_start;
         }
+
         root
     }
 }
@@ -333,17 +339,21 @@ During the first outer iteration, `prev`-threading establishes `2.next = 3`. On 
 
 ## Complexity
 
-**Time.** Each node is visited once when linked as a child and once when scanned as a parent:
+**Time.** For a binary tree of $n$ nodes, each node is visited once when linked as a child and once when scanned as a parent:
 
 $$
 T(n) = O(n)
 $$
+
+Every `next` assignment and cursor advance (`node = node.next`) executes in $O(1)$ time, so total work scales linearly with $n$.
 
 **Space.** Only a constant number of pointer variables (`current`, `nextLevelStart`, `prev`, `node`) are maintained:
 
 $$
 S(n) = O(1)
 $$
+
+Reusing the tree's own `next` pointers as the traversal frontier eliminates both the BFS queue and any recursion stack.
 
 ## Variants and Follow-Ups
 

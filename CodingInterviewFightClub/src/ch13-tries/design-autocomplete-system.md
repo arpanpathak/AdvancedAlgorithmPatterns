@@ -25,7 +25,9 @@ input('#')  -> commits "i a" with hotness 1, resets
 
 ## Intuition: Augmenting the Suggestion Trie with Usage Scores
 
-A direct baseline stores a hash map from every prefix string to a sorted list of `(sentence, hotness)` pairs. Because a sentence of length $L$ belongs to $L$ distinct prefix buckets, every commit duplicates the sentence across $L$ lists, consuming $O(n \cdot L^2)$ space and re-sorting up to $L$ buckets on every `'#'` event. Conversely, scanning a flat map of sentences on every keystroke costs $O(n \cdot L)$ character comparisons per character typed.
+Trace the example session initialized with `"i love you"` (hotness `5`), `"island"` (`3`), `"ironman"` (`2`), and `"i love leetcode"` (`2`). When the user types `'i'`, walking one edge to the `'i'` node isolates all four sentences; sorting by descending hotness places `"i love you"` (`5`) first, `"island"` (`3`) second, and breaks the tie at `2` alphabetically so `"i love leetcode"` beats `"ironman"` (because `' '` precedes `'r'`). Typing `' '` advances one edge deeper to `"i "`, immediately pruning `"island"` and `"ironman"` to leave only two sentences. Typing `'a'` looks for an `'a'` child under `"i "`, finds none, and returns `[]`. Finally, typing `'#'` commits the buffered `"i a"` into the trie with `hotness = 1` and resets the buffer to empty.
+
+To evaluate alternatives, let $n$ be the number of stored sentences and $L$ be the sentence or prefix length. A direct baseline stores a hash map from every prefix string to a sorted list of `(sentence, hotness)` pairs. Because a sentence of length $L$ belongs to $L$ distinct prefix buckets, every commit duplicates the sentence across $L$ lists, consuming $O(n \cdot L^2)$ space and re-sorting up to $L$ buckets on every `'#'` event. Conversely, scanning a flat map of all $n$ sentences on every keystroke costs $O(n \cdot L)$ character comparisons per character typed.
 
 Extending the prefix-trie architecture from [13.5](search-suggestion-system.md) resolves both limitations with two structural additions:
 
@@ -168,6 +170,7 @@ public class AutocompleteSystem {
 
     private void append(String word, int hotness) {
         TrieNode node = root;
+
         for (char c : word.toCharArray()) node = node.children.computeIfAbsent(c, k -> new TrieNode());
         node.isSentence = true;
         node.hotness += hotness;                             // accumulate usage
@@ -188,6 +191,7 @@ public class AutocompleteSystem {
         List<Map.Entry<String, Integer>> candidates = new ArrayList<>();
 
         TrieNode node = root;
+
         for (char ch : prefix.toString().toCharArray()) {
             node = node.children.get(ch);
             if (node == null) return List.of();              // no sentences with this prefix
@@ -226,6 +230,7 @@ class AutocompleteSystem {
 
     void append(const std::string& word, int hotness) {
         Node* node = root;
+
         for (char c : word) {
             if (!node->children.count(c)) node->children[c] = new Node();
             node = node->children[c];
@@ -261,6 +266,7 @@ public:
 
         prefix += c;
         Node* node = root;
+
         for (char ch : prefix) {
             if (!node->children.count(ch)) return {};      // no sentences with this prefix
             node = node->children[ch];
@@ -276,6 +282,7 @@ public:
                   });
 
         std::vector<std::string> result;
+
         for (int i = 0; i < 3 && i < (int)candidates.size(); i++) result.push_back(candidates[i].first);
         return result;
     }
@@ -289,11 +296,13 @@ class AutocompleteSystem:
     def __init__(self, sentences: list[str], times: list[int]):
         self.trie = {}
         self.prefix = ""
+
         for sentence, t in zip(sentences, times):
             self._append(sentence, t)
 
     def _append(self, sentence: str, hotness: int) -> None:
         node = self.trie
+
         for c in sentence:
             node = node.setdefault(c, {})
         node.setdefault("count", 0)
@@ -307,6 +316,7 @@ class AutocompleteSystem:
         for c, child in node.items():
             if c not in ("count", "is_sentence"):
                 out.extend(self._collect(child, sentence + c))
+
         return out
 
     def input(self, c: str) -> list[str]:
@@ -318,6 +328,7 @@ class AutocompleteSystem:
 
         self.prefix += c
         node = self.trie
+
         for ch in self.prefix:
             if ch not in node:
                 return []                      # no sentences with this prefix
@@ -354,14 +365,17 @@ impl AutocompleteArena {
             prefix: String::new(),
             cursor: Some(0),
         };
+
         for (&sentence, &hotness) in sentences.iter().zip(times.iter()) {
             sys.append(sentence, hotness);
         }
+
         sys
     }
 
     fn append(&mut self, word: &str, hotness: i32) {
         let mut current: NodeIndex = 0;
+
         for ch in word.chars() {
             current = match self.nodes[current].children.get(&ch).map(|&v| v) {
                 Some(next) => next,
@@ -381,6 +395,7 @@ impl AutocompleteArena {
         if self.nodes[node].is_sentence {
             out.push((buf.clone(), self.nodes[node].hotness));
         }
+
         for (&ch, &child) in &self.nodes[node].children {
             buf.push(ch);
             self.collect(child, buf, out);
@@ -429,14 +444,17 @@ impl AutocompleteSystem {
             ends: vec![(0, false)],
             prefix: String::new(),
         };
+
         for (s, t) in sentences.into_iter().zip(times) {
             sys.append(&s, t);
         }
+
         sys
     }
 
     fn append(&mut self, word: &str, hotness: i32) {
         let mut id = 0usize;
+
         for c in word.chars() {
             if !self.nodes[id].contains_key(&c) {
                 let next = self.nodes.len();
@@ -455,6 +473,7 @@ impl AutocompleteSystem {
         if is_sentence {
             out.push((buf.clone(), h));
         }
+
         for (&c, &child) in &self.nodes[id] {
             buf.push(c);
             self.collect(child, buf, out);
@@ -471,6 +490,7 @@ impl AutocompleteSystem {
 
         self.prefix.push(c);
         let mut id = 0usize;
+
         for ch in self.prefix.chars() {
             match self.nodes[id].get(&ch) {
                 Some(&next) => id = next,
@@ -513,17 +533,21 @@ The commit operation performs online learning: `"i a"` was absent from the initi
 
 ## Complexity
 
-**Time.** Each `input` call walks the prefix in $O(L)$, traverses the matching subtree in $O(k)$ (where $k$ is the number of matching sentences in the subtree), and sorts those candidates in $O(k \log k)$:
+**Time.** Let $L$ be the length of the current typed prefix and $k$ be the number of matching sentences in the subtree under that prefix node. Each `input` call walks $L$ edges to the prefix node, traverses its subtree to gather the $k$ candidate sentences, and sorts those candidates in $O(k \log k)$ time:
 
 $$
 T_{\text{input}}(L, k) = O(L + k \log k), \quad k \le \text{sentence count}
 $$
 
-**Space.** Memory is proportional to the total number of characters stored across all trie paths:
+In the algorithm, the $O(L)$ walk narrows the search to the active prefix subtree so sorting touches only the $k$ matching sentences rather than the entire history; a `'#'` commit walks $L$ edges once in $O(L)$ time to increment `hotness` in place.
+
+**Space.** Memory is proportional to the total number of distinct prefix characters stored across all trie paths:
 
 $$
 S = O(\text{total characters})
 $$
+
+Each sentence stores its `hotness` score once at its terminal node instead of duplicating the sentence across $L$ prefix buckets.
 
 ## Variants and Follow-Ups
 

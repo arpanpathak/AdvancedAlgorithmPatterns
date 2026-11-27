@@ -22,15 +22,17 @@ Input:  nums = [0,1,0]      -> Output: 2   ([0,1] or [1,0])
 
 ## Intuition: Map `0` to `-1` and Track First Prefix-Sum Occurrences
 
+Consider `nums = [0, 1, 0, 0, 1, 1]`. Replace every `0` with a step down (`-1`) and every `1` with a step up (`+1`). Starting from height `0` before index `0`, the running height traces `0 -> -1 -> 0 -> -1 -> -2 -> -1 -> 0`. Whenever the walk returns to a height it has visited before, the steps in between must contain equally many `-1`s and `+1`s: returning to height `-1` at index `4` after first visiting `-1` at index `0` proves that the subarray `nums[1..4] = [1, 0, 0, 1]` is balanced with length `4 - 0 = 4`.
+
 Testing all $\binom{n}{2}$ subarrays by maintaining running counts of `0`s and `1`s requires $\Theta(n^2)$ time, which fails to scale when $n = 10^5$. A standard two-pointer sliding window also breaks down because the balance predicate (`count(0) == count(1)`) is non-monotonic under window expansion and contraction: adding an element can move the count difference either toward or away from zero, leaving no greedy rule for advancing the left boundary.
 
-Transforming each `0` into `-1` and keeping each `1` as `+1` converts the two-variable balance condition into a single-variable zero-sum identity. Let $P(k) = \sum_{t=0}^{k} a_t$ denote the transformed prefix sum through index $k$, with the empty prefix defined as $P(-1) = 0$. The subarray `nums[i+1..j]` contains an equal number of `0`s and `1`s if and only if its transformed sum is zero:
+Formalizing the height walk converts the two-variable balance condition into a single-variable zero-sum identity. Define the transformed value $a_t = -1$ when `nums[t] == 0` and $a_t = +1$ when `nums[t] == 1`, and let $P(k) = \sum_{t=0}^{k} a_t$ denote the running prefix sum through index $k$, with the empty prefix before index `0` defined as $P(-1) = 0$. For any earlier index $i$ and later index $j$ satisfying $-1 \le i < j < n$, the subarray `nums[i+1..j]` contains an equal number of `0`s and `1`s if and only if its transformed sum is zero:
 
 $$
 P(j) - P(i) = 0 \iff P(j) = P(i)
 $$
 
-Because every valid subarray ending at $j$ corresponds to an earlier index $i < j$ sharing the same prefix sum $P(j)$, maximizing the length $j - i$ requires minimizing $i$. Storing only the **earliest** index at which each prefix sum appears guarantees that the first lookup for $P(j)$ yields the maximum possible span ending at $j$. This adapts the prefix-sum frequency map from [Section 10.8](subarray-sum-equals-k.md) to track the minimum index rather than an occurrence count.
+In the algorithm, this equality means that whenever the running sum at index $j$ matches a value already stored in the hash map at index $i$, the slice `nums[i+1..j]` is balanced with length $j - i$. Because maximizing $j - i$ for a fixed right endpoint $j$ requires minimizing the left endpoint $i$, storing only the **earliest** index at which each prefix sum appears guarantees that the first lookup for $P(j)$ yields the longest possible balanced span ending at $j$. This adapts the prefix-sum frequency map from [Section 10.8](subarray-sum-equals-k.md) to track the minimum index rather than an occurrence count.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -130,6 +132,7 @@ public class ContiguousArray {
                 map.put(sum, i);
             }
         }
+
         return best;
     }
 }
@@ -156,6 +159,7 @@ public:
             if (map.count(sum)) best = std::max(best, i - map[sum]);
             else map[sum] = i;
         }
+
         return best;
     }
 };
@@ -200,6 +204,7 @@ impl Solution {
                 first.insert(sum, i as i32);
             }
         }
+
         best
     }
 }

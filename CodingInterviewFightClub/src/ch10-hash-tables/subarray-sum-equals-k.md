@@ -23,13 +23,15 @@ Input:  nums = [1,-1,0], k = 0  -> Output: 3   ([1,-1], [0], [1,-1,0])
 
 ## Intuition: Subarray Sums as Differences of Prefix Sums
 
+Consider `nums = [1, 2, 3]` with target `k = 3`. As a single left-to-right scan accumulates the running total, the prefix sums are `0` (before index `0`), `1`, `3`, and `6`. When the scan reaches index `2` with running sum `6`, any subarray ending at index `2` with sum `3` requires an earlier prefix of sum `6 - 3 = 3`. Because prefix sum `3` occurred once before (after index `1`), the subarray `[3]` is counted immediately via one hash-map lookup without scanning backward.
+
 Enumerating every pair of endpoints $(l, r)$ inspects $\Theta(n^2)$ subarrays, which exceeds linear latency bounds when $n = 2 \times 10^4$. A two-pointer sliding window fails structurally because `nums` may contain negative values and zeros: shrinking the left boundary no longer guarantees a decrease in the window sum, breaking the monotonicity invariant that sliding-window pruning requires.
 
-Define the prefix sum $P[0] = 0$ and $P[r] = \sum_{m=0}^{r-1} \text{nums}[m]$ for $1 \le r \le n$. Every contiguous subarray $\text{nums}[l \dots r - 1]$ satisfies the difference identity:
+Formalizing the running total turns subarray search into complement lookup. Let the empty prefix sum be $P[0] = 0$, and for each prefix length $r$ from $1$ to $n$, let $P[r] = \sum_{m=0}^{r-1} \text{nums}[m]$ denote the sum of the first $r$ elements (with summation index $m$). For any starting index $l$ and ending boundary $r$ satisfying $0 \le l < r \le n$, the contiguous subarray $\text{nums}[l \dots r - 1]$ satisfies the difference identity:
 
 $$\sum_{m=l}^{r-1} \text{nums}[m] = P[r] - P[l]$$
 
-A subarray ending at index $r - 1$ sums to $k$ if and only if an earlier prefix satisfies $P[l] = P[r] - k$ for some $0 \le l < r$. Maintaining a hash map `preSumFreq` from each previously observed prefix sum to its multiplicity counts all valid starting boundaries for index $r - 1$ in a single $O(1)$ expected-time lookup.
+In the algorithm, this identity means that at index $r - 1$ with running sum $P[r]$, every earlier prefix satisfying $P[l] = P[r] - k$ marks a distinct valid starting boundary $l$. Maintaining a hash map `preSumFreq` from each previously observed prefix sum to its multiplicity counts all valid starting boundaries for index $r - 1$ in a single $O(1)$ expected-time lookup of `preSumFreq[sum - k]`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -117,11 +119,13 @@ public class SubarraySumEqualsK {
         freq.put(0, 1);                       // the empty prefix
 
         int count = 0, sum = 0;
+
         for (int num : nums) {
             sum += num;
             count += freq.getOrDefault(sum - k, 0);   // earlier prefixes completing a k-sum window
             freq.merge(sum, 1, Integer::sum);
         }
+
         return count;
     }
 }
@@ -143,11 +147,13 @@ public:
         freq[0] = 1;                          // the empty prefix
 
         int count = 0, sum = 0;
+
         for (int num : nums) {
             sum += num;
             count += freq[sum - k];           // earlier prefixes completing a k-sum window
             freq[sum]++;
         }
+
         return count;
     }
 };
@@ -168,6 +174,7 @@ def subarray_sum(nums: list[int], k: int) -> int:
         total += num
         count += freq.get(total - k, 0)   # earlier prefixes completing a k-sum window
         freq[total] = freq.get(total, 0) + 1
+
     return count
 ```
 
@@ -187,6 +194,7 @@ impl Solution {
             count += freq.get(&(total - k)).map_or(0, |&c| c);
             *freq.entry(total).or_insert(0) += 1;
         }
+
         count
     }
 }

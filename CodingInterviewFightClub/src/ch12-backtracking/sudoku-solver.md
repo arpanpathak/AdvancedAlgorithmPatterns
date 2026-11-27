@@ -24,14 +24,18 @@ Output: the completed board (in place)
 
 ## Intuition: Row-Major Cell Assignment with Constraint Pruning
 
-Assigning digits `'1'` through `'9'` to all $k$ empty cells before validating the completed grid examines $9^k$ boards (up to $9^{81}$), which is computationally intractable. Even checking only row and column uniqueness leaves $3 \times 3$ sub-box collisions undetected until deep in the search tree.
+Trace the top-left $3 \times 3$ box (`5 3 . / 6 . . / . 9 8`) in row-major order. The first empty cell is `(0, 2)`: trying `'1'` finds no conflict in row `0`, column `2`, or the top-left box, so the solver writes `'1'` into `board[0][2]` and recurses to fill the remaining cells. When a deeper empty cell later exhausts `'1'..'9'` without a legal placement, `solve` returns `false`, unwinding to `(0, 2)` where `board[0][2]` is reset to `'.'` before trying `'2'` and `'4'`. Once the unique solution fills the final empty cell, `solve` returns `true` and unwinds without undoing any placement.
 
-The structural invariant that makes Sudoku tractable is **online peer-constraint pruning coupled with an asymmetric single-solution undo contract**. Every cell `(row, col)` belongs to three 9-cell peer groups: row `row`, column `col`, and the $3 \times 3$ sub-box anchored at `(3 * (row / 3), 3 * (col / 3))`. A single index `i` from `0` to `8` inspects all 27 peer positions simultaneously via:
+By contrast, assigning digits `'1'` through `'9'` to all $k$ empty cells before validating the completed grid examines $9^k$ boards (up to $9^{81}$), which is computationally intractable. Even checking only row and column uniqueness leaves $3 \times 3$ sub-box collisions undetected until deep in the search tree.
+
+The structural invariant that makes Sudoku tractable is **online peer-constraint pruning coupled with an asymmetric single-solution undo contract**. Every cell `(row, col)` belongs to three 9-cell peer groups: row `row`, column `col`, and the $3 \times 3$ sub-box anchored at `(3 * (row / 3), 3 * (col / 3))`. A single loop index `i` from `0` to `8` inspects all 27 peer positions simultaneously via:
 
 ```
 boxRow = 3 * (row / 3) + i / 3
 boxCol = 3 * (col / 3) + i % 3
 ```
+
+In `isValid`, integer division `3 * (row / 3)` and `3 * (col / 3)` snap to the top-left corner of the $3 \times 3$ sub-box, while `i / 3` (row offset `0..2`) and `i % 3` (column offset `0..2`) sweep all nine cells of that box in the same loop that checks row `row` and column `col`, pruning conflicting digits before recursing.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -138,10 +142,12 @@ public class SudokuSolver {
                             board[row][col] = '.';           // undo (the backtrack)
                         }
                     }
+
                     return false;                            // no digit works here: dead end
                 }
             }
         }
+
         return true;                                         // no empty cells: solved
     }
 
@@ -152,6 +158,7 @@ public class SudokuSolver {
             int boxCol = 3 * (col / 3) + i % 3;
             if (board[boxRow][boxCol] == ch) return false;
         }
+
         return true;
     }
 }
@@ -168,6 +175,7 @@ class SudokuSolver {
             int boxCol = 3 * (col / 3) + i % 3;
             if (board[boxRow][boxCol] == ch) return false;
         }
+
         return true;
     }
 
@@ -182,10 +190,12 @@ class SudokuSolver {
                             board[row][col] = '.';           // undo (the backtrack)
                         }
                     }
+
                     return false;                            // no digit works here: dead end
                 }
             }
         }
+
         return true;                                         // no empty cells: solved
     }
 
@@ -211,6 +221,7 @@ def solve_sudoku(board: list[list[str]]) -> None:
             br, bc = 3 * (row // 3) + i // 3, 3 * (col // 3) + i % 3
             if board[br][bc] == ch:
                 return False                       # the 3x3 box
+
         return True
 
     def solve() -> bool:
@@ -223,7 +234,9 @@ def solve_sudoku(board: list[list[str]]) -> None:
                             if solve():
                                 return True        # this digit led to a solution
                             board[row][col] = "."  # undo (the backtrack)
+
                     return False                   # no digit works here: dead end
+
         return True                                # no empty cells: solved
 
     solve()
@@ -239,6 +252,7 @@ impl Solution {
                 let (br, bc) = (3 * (row / 3) + i / 3, 3 * (col / 3) + i % 3);
                 if board[br][bc] == ch { return false; }          // the 3x3 box
             }
+
             true
         }
 
@@ -253,6 +267,7 @@ impl Solution {
                                 board[row][col] = '.';            // undo (the backtrack)
                             }
                         }
+
                         return false;                             // no digit works here: dead end
                     }
                 }
@@ -290,17 +305,23 @@ The decisive backtracking step occurs when `'1'` at `(0, 2)` satisfies local con
 
 ## Complexity
 
+Let $k$ denote the number of initially empty cells on the $9 \times 9$ board ($k \le 81$).
+
 **Time.** With $k$ empty cells ($k \le 81$), the worst-case upper bound is $O(9^k)$, though row, column, and box pruning renders standard puzzles very fast in practice:
 
 $$
 T(k) = O(9^k) \text{ worst case, far less in practice}
 $$
 
+Each of the $k$ empty cells branches on up to 9 candidate digits, while `isValid` prunes every conflicting digit in constant time (one 9-iteration loop) before descending.
+
 **Space.** The recursion stack depth is bounded by the number of empty cells (at most 81) on a fixed-size board:
 
 $$
 S = O(81) = O(1)
 $$
+
+Because `board` is mutated in place and restored on dead ends, no auxiliary heap memory is allocated beyond the constant-depth call stack.
 
 ## Variants and Follow-Ups
 

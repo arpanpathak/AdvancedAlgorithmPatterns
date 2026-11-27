@@ -21,9 +21,17 @@ Input:  logs = [[1993,1999],[2000,2010]]   -> Output: 1993
 
 ## Intuition: Sweep-Line Difference Accumulation
 
-A direct counting baseline iterates over every year $y \in [1950, 2050]$ and scans all $n$ lifespan records to count how many satisfy $\text{birth}_i \le y < \text{death}_i$, requiring $O(n \cdot Y)$ time where $Y$ is the width of the year domain. Updating every individual year inside each person's lifespan interval incurs the same $O(n \cdot Y)$ cost, which degrades rapidly if the year span expands.
+Consider `logs = [[1993, 1999], [2000, 2010]]`. Rather than incrementing a counter for every individual year from `1993` through `1998` and from `2000` through `2009`, record only the years where the population changes: `+1` at `1993` when the first person is born, `-1` at `1999` when that person dies and stops being counted, `+1` at `2000`, and `-1` at `2010`. Walking forward chronologically while maintaining a running total reconstructs the exact headcount at every year: `1` across `1993..1998`, dropping to `0` in `1999`, rising back to `1` across `2000..2009`, and returning to `0` in `2010`. Because ties favor the earliest year, `1993` remains the peak year even when `2000` also reaches population `1`.
 
-Applying the difference-sweep technique from [11.21](../ch11-greedy/car-pooling.md) reduces each lifespan interval $[\text{birth}_i, \text{death}_i)$ to two constant-time endpoint events: a $+1$ entry delta at $\text{birth}_i$ and a $-1$ exit delta at $\text{death}_i$. Because a person's contribution to the population is $+1$ for every year from $\text{birth}_i$ through $\text{death}_i - 1$ and $0$ thereafter, the prefix sum of all deltas up to year $y$, namely $\sum_{t \le y} \text{deltas}[t]$, equals the exact alive population in year $y$. Sweeping chronologically from `minYear` to `maxYear` reconstructs every year's population in a single pass, and updating `resultYear` only when `population > maxPopulation` guarantees that ties retain the earliest peak year.
+By contrast, a direct counting baseline iterates over every year $y \in [1950, 2050]$ and scans all $n$ lifespan records to count how many satisfy $\text{birth}_i \le y < \text{death}_i$, requiring $O(n \cdot Y)$ time where $Y$ is the width of the year domain ($Y = 101$ here). Updating every individual year inside each person's lifespan interval incurs the same $O(n \cdot Y)$ cost, which degrades rapidly if the year span expands.
+
+Applying the difference-sweep technique from [11.21](../ch11-greedy/car-pooling.md) reduces each half-open lifespan interval $[\text{birth}_i, \text{death}_i)$ to two constant-time endpoint events in a difference map `deltas`: a $+1$ entry delta at $\text{birth}_i$ and a $-1$ exit delta at $\text{death}_i$. Let $t$ index calendar years and let $\text{deltas}[t]$ denote the net population change occurring in year $t$. Because person $i$ contributes $+1$ for every year from $\text{birth}_i$ through $\text{death}_i - 1$ and $0$ thereafter, the alive population in any year $y$ equals the prefix sum of all deltas up to $y$:
+
+$$
+\text{population}(y) = \sum_{t \le y} \text{deltas}[t]
+$$
+
+In the algorithm, sweeping `year` chronologically from `minYear` to `maxYear` and executing `population += deltas[year]` evaluates this prefix sum incrementally in $O(1)$ time per year; updating `resultYear` only when `population > maxPopulation` guarantees that ties retain the earliest peak year.
 
 ```kotlin
 val deltas = mutableMapOf<Int, Int>()
@@ -126,6 +134,7 @@ public class MaximumPopulationYear {
         }
 
         int population = 0, best = 0, year = 1950;
+
         for (int y = 1950; y <= 2050; y++) {
             population += delta[y];
             if (population > best) {
@@ -133,6 +142,7 @@ public class MaximumPopulationYear {
                 year = y;
             }
         }
+
         return year;
     }
 }
@@ -157,10 +167,12 @@ public:
         }
 
         int population = 0, best = 0, year = 1950;
+
         for (int y = 1950; y <= 2050; y++) {
             population += delta[y];
             if (population > best) { best = population; year = y; }
         }
+
         return year;
     }
 };
@@ -203,10 +215,12 @@ impl Solution {
         }
 
         let (mut population, mut best, mut year) = (0, 0, 1950);
+
         for y in 1950..=2050 {
             population += delta[y as usize];
             if population > best { best = population; year = y; }
         }
+
         year
     }
 }

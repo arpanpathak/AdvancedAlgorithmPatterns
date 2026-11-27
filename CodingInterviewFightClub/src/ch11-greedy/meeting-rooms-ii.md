@@ -22,14 +22,16 @@ Input:  intervals = [[7,10],[2,4]]            -> Output: 1   (disjoint; one room
 
 ## Intuition: Peak Simultaneous Occupancy
 
-A direct room-allocation baseline maintains a list of room end times and scans every active room for each incoming meeting to find one that has finished. In the worst case, all meetings overlap and the linear scan over $O(n)$ rooms requires $\Theta(n^2)$ time. That scan performs redundant work: to decide whether *any* room is available at time `start`, the algorithm needs to inspect only the single room with the **earliest** end time.
+Consider `intervals = [[0, 30], [5, 10], [15, 20]]`. Meeting `[0, 30]` occupies room 1 until time 30. When `[5, 10]` begins at time 5, room 1 is still busy, so `[5, 10]` opens room 2 (occupied until time 10). When `[15, 20]` begins at time 15, room 2 finished at time 10 and is already free, so `[15, 20]` reuses room 2 instead of opening a third room. Two rooms suffice for the entire schedule.
+
+For $n$ meetings, a direct room-allocation baseline maintains a list of room end times and scans every active room for each incoming meeting to find one that has finished. In the worst case, all $n$ meetings overlap and the linear scan over $O(n)$ rooms requires $\Theta(n^2)$ time. That scan performs redundant work: to decide whether *any* room is available at time `start`, the algorithm needs to inspect only the single room with the **earliest** end time.
 
 In graph-theoretic terms, intervals form an interval graph, which is chordal and therefore perfect: the minimum number of rooms (chromatic number) equals the maximum number of mutually overlapping intervals (clique number), which in turn equals the peak simultaneous occupancy at any timestamp. Two $O(n \log n)$ algorithms compute this peak:
 
 1. **Min-heap of active end times** (implemented in `MeetingRooms_II_greedy.kt`): Sort intervals by start time and store the end time of each allocated room in a min-heap. For each meeting `[start, end]`, compare `start` against `heap.peek()`. If `start >= heap.peek()`, the earliest-ending room is free and is reused by popping its old end time before pushing `end`. Otherwise, *every* active room is still occupied, so a new room must be allocated by pushing `end` without popping.
 2. **Sweep-line / event flattening**: Decompose each interval `[start, end]` into events `(start, +1)` and `(end, -1)`, sort all $2n$ events by timestamp (ordering `-1` before `+1` on ties), and track the maximum prefix sum of active rooms.
 
-**Optimality of reusing the earliest-finishing room.** If the room ending earliest is still busy at `start`, every other occupied room finishes no earlier and is also busy, making a new room unavoidable. Conversely, if multiple rooms are free at `start`, reusing the earliest-finishing room leaves the exact same set of free rooms available for future meetings as reusing any other free room (all free rooms are interchangeable once their end times are $\le \text{start}$). By induction over the sorted meetings, the min-heap allocation achieves the exact lower bound equal to peak simultaneous occupancy.
+**Optimality of reusing the earliest-finishing room.** If the room ending earliest is still busy at `start`, every other occupied room finishes no earlier and is also busy, making a new room unavoidable. Conversely, if multiple rooms are free at `start`, reusing the earliest-finishing room leaves the exact same set of free rooms available for future meetings as reusing any other free room (all free rooms are interchangeable once their end times satisfy $\text{end} \le \text{start}$). In the min-heap algorithm, this equivalence means popping only the root `heap.peek()` and pushing the incoming meeting's `end` preserves optimality at every step. By induction over the sorted meetings, the min-heap allocation achieves the exact lower bound equal to peak simultaneous occupancy.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -112,6 +114,7 @@ public class MeetingRoomsII {
             }
             heap.offer(m[1]);                       // this meeting occupies a room
         }
+
         return heap.size();                         // peak occupancy = rooms needed
     }
 }
@@ -140,6 +143,7 @@ public:
             }
             heap.push(m[1]);                        // this meeting occupies a room
         }
+
         return heap.size();                         // peak occupancy = rooms needed
     }
 };
@@ -160,6 +164,7 @@ def min_meeting_rooms(intervals: list[list[int]]) -> int:
         if heap and start >= heap[0]:                # earliest-ending room is free: reuse
             heapq.heappop(heap)
         heapq.heappush(heap, end)                    # this meeting occupies a room
+
     return len(heap)                                 # peak occupancy = rooms needed
 ```
 
@@ -227,7 +232,7 @@ Room reuse occurs at `[15,20]`: the room ending at time 10 is popped and immedia
 
 ## Complexity
 
-**Time.** Sorting followed by at most one heap pop and one heap push per interval:
+**Time.** For $n$ meeting intervals, sorting takes $O(n \log n)$ time and each interval triggers at most one heap pop and one heap push at $O(\log n)$ cost:
 
 $$
 T(n) = O(n \log n)

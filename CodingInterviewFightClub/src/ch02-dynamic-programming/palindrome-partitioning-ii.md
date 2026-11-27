@@ -22,9 +22,9 @@ Input:  s = "a"     -> Output: 0
 
 ## Intuition: Interleaved Palindrome Table and Minimum-Cut DP
 
-A string of length $n$ has $n - 1$ interior positions where a cut may be placed, yielding $2^{n - 1}$ possible partitions. Exhaustively testing all $2^{n - 1}$ partitions and verifying palindromic segments requires $O(n \cdot 2^n)$ time, which is intractable for $n = 2000$. A greedy heuristic that repeatedly strips the longest palindromic prefix also fails. On `s = "aaaba"`, taking the longest palindromic prefix `"aaa"` leaves `"ba"`, which requires two further pieces (`"aaa" | "b" | "a"`, 2 cuts), whereas cutting after `"aa"` leaves the palindrome `"aba"` (`"aa" | "aba"`, 1 cut).
+Consider the example `s = "aab"`: placing one cut after `"aa"` yields `"aa" | "b"`, where both pieces are palindromes, so the minimum cut count is `1` (compared to `2` cuts for `"a" | "a" | "b"`). Taking the longest palindromic prefix greedily fails on slightly richer inputs such as `s = "aaaba"`: stripping `"aaa"` leaves `"ba"` and forces `2` cuts (`"aaa" | "b" | "a"`), whereas cutting earlier after `"aa"` exposes the palindrome `"aba"` and requires only `1` cut (`"aa" | "aba"`). More generally, a string `s` of length $n$ has $n - 1$ interior positions where a cut may be placed, yielding $2^{n - 1}$ possible partitions; exhaustively testing all $2^{n - 1}$ partitions and verifying palindromic segments requires $O(n \cdot 2^n)$ time, which is intractable for $n = 2000$.
 
-Optimal substructure arises when the partition is anchored at the rightmost prefix boundary `end`. Define `minCuts[end]` as the minimum number of cuts needed to partition the prefix `s[0..end]` into palindromes. In any optimal partition of `s[0..end]`, the final segment is a palindromic suffix `s[start..end]` for some $0 \le \text{start} \le \text{end}$, and the preceding prefix `s[0..start - 1]` must itself be partitioned optimally. This yields the recurrence:
+Optimal substructure arises when the partition is anchored at the rightmost prefix boundary. Let `end` (with $0 \le \text{end} < n$) denote the inclusive right endpoint of the prefix `s[0..end]`, let `start` (with $0 \le \text{start} \le \text{end}$) denote the inclusive left endpoint of its final palindromic segment `s[start..end]`, let `minCuts[end]` denote the minimum number of cuts needed to partition `s[0..end]` into palindromes, and let `isPalindrome[start][end]` denote a boolean flag that is true if and only if `s[start..end]` is a palindrome. In any optimal partition of `s[0..end]`, the final segment is a palindromic suffix `s[start..end]`, and the preceding prefix `s[0..start - 1]` must itself be partitioned optimally. This yields the recurrence:
 
 $$
 \text{minCuts}[\text{end}] = \min_{\substack{0 \le \text{start} \le \text{end} \\ \text{isPalindrome}[\text{start}][\text{end}]}}
@@ -33,6 +33,8 @@ $$
 \text{minCuts}[\text{start} - 1] + 1 & \text{if } \text{start} > 0
 \end{cases}
 $$
+
+For each right endpoint `end`, the inner loop scans every candidate boundary `start` whose suffix `s[start..end]` is a palindrome, either setting the cut count to `0` when the entire prefix is a palindrome (`start = 0`) or reusing the cached prefix optimum `minCuts[start - 1]` plus `1` new cut.
 
 Testing whether `s[start..end]` is a palindrome directly inside the inner loop would cost $O(n)$ per pair, inflating total time to $O(n^3)$. Maintaining a coupled boolean table `isPalindrome[start][end]` (analogous to [9.5](../ch09-strings/longest-palindromic-substring.md)) reduces every palindrome query to $O(1)$: `s[start..end]` is a palindrome if and only if `s[start] == s[end]` and either `end - start <= 2` or `isPalindrome[start + 1][end - 1]` is true. As `end` sweeps from `0` to `n - 1`, every required interior entry `isPalindrome[start + 1][end - 1]` belongs to column `end - 1` (already finalized), and every required cut count `minCuts[start - 1]` belongs to a shorter prefix (also finalized).
 
@@ -136,6 +138,7 @@ public class PalindromePartitioningII {
             }
             cuts[end] = best;
         }
+
         return cuts[n - 1];
     }
 }
@@ -168,6 +171,7 @@ public:
             }
             cuts[end] = best;
         }
+
         return cuts[n - 1];
     }
 };
@@ -238,17 +242,23 @@ Output: 1
 
 ## Complexity
 
+Let $n$ denote the length of the input string `s`.
+
 **Time.** The nested loops evaluate $O(n^2)$ substring pairs:
 
 $$
 T(n) = O(n^2)
 $$
 
+The outer loop advances `end` from `0` to `n - 1`, and the inner loop tests each `start` in `0..end` in $O(1)$ time by reading `isPalindrome[start + 1][end - 1]` and `minCuts[start - 1]`.
+
 **Space.** The two-dimensional palindrome table dominates the space complexity:
 
 $$
 S(n) = O(n^2)
 $$
+
+The algorithm allocates an $n \times n$ boolean matrix `isPalindrome` alongside the $n$-element integer array `minCuts`.
 
 ## Variants and Follow-Ups
 

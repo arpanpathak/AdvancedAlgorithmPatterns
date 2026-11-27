@@ -22,9 +22,9 @@ Input:  s = ")()())"  -> Output: 4   (the substring "()()")
 
 ## Intuition: Store Indices on the Stack and Maintain a Base Index for Broken Chains
 
-Testing every substring `s[l..r]` for validity requires $O(n^3)$ time naively or $O(n^2)$ time with incremental balance counters, both of which fail when $n = 3 \times 10^4$. A single running balance counter also fails because an unclosed prefix such as `"(()"` never returns to zero, hiding the valid interior substring `"()"`.
+Consider `s = ")()())"`. The leading `')'` at index `0` has no preceding `'('`, so it acts as a permanent wall at index `0` that no valid substring can cross. Next, `'('` at index `1` matches `')'` at index `2`, yielding a valid span that reaches back to the wall (`2 - 0 = 2`, `"()"`). Then `'('` at index `3` matches `')'` at index `4`; because index `1` was already popped, the wall at `0` is still exposed on the stack, so the span automatically merges both adjacent pairs into `4 - 0 = 4` (`"()()"`). Finally, `')'` at index `5` pops the old wall and becomes the new wall at `5`. By contrast, testing every substring `s[l..r]` of an $n$-character string requires $O(n^3)$ time by brute force or $O(n^2)$ time with incremental balance counters, both of which exceed limits at $n = 3 \times 10^4$, while a single running balance counter fails on unclosed prefixes such as `"(()"` that never return to zero.
 
-Whereas [8.1](valid-parentheses.md) validates whether an entire string is balanced, this problem requires measuring the longest valid contiguous substring within an arbitrarily unbalanced string. The stack therefore stores **indices** rather than characters, and initializes with a sentinel `-1` representing the base index immediately preceding any valid chain:
+Whereas [8.1](valid-parentheses.md) validates whether an entire string is balanced, this problem requires measuring the longest valid contiguous substring within an arbitrarily unbalanced string. The stack therefore stores **indices** rather than characters, and initializes with a sentinel `-1` representing the wall immediately preceding index `0`:
 
 ```
 stack = [-1]                 # base: the position before the current chain
@@ -66,7 +66,13 @@ Initializing the stack with `-1` allows a valid substring starting at index `0` 
 
 ## Approach 1: Dynamic Programming ($O(n)$)
 
-Defining `dp[i]` as the length of the longest valid substring ending at index `i` yields the recurrence `dp[i] = 2 + dp[i - 1] + dp[i - dp[i - 1] - 2]` when `s[i] == ')'` matches an earlier `'('`. This achieves $O(n)$ time and space with additional index-bound checks.
+Let `dp[i]` denote the length of the longest valid substring ending at index `i`. Whenever `s[i] == ')'` and the character immediately before the valid block ending at `i - 1` (at index `p = i - dp[i - 1] - 1`) is a matching `'('`, the recurrence extends the enclosed block by `2` and prepends any immediately preceding valid block ending at `p - 1`:
+
+$$
+dp[i] = 2 + dp[i - 1] + dp[i - dp[i - 1] - 2]
+$$
+
+In the DP pass, this equation reuses the inner valid length `dp[i - 1]` and chains any adjacent valid prefix ending at `i - dp[i - 1] - 2`, achieving $O(n)$ time and space at the cost of explicit index-bound checks.
 
 ## Approach 2: Stack of Indices with a Base Sentinel (Optimal)
 
@@ -125,6 +131,7 @@ public class LongestValidParentheses {
                 }
             }
         }
+
         return max;
     }
 }
@@ -158,6 +165,7 @@ public:
                 }
             }
         }
+
         return max;
     }
 };
@@ -182,6 +190,7 @@ def longest_valid_parentheses(s: str) -> int:
                 stack.append(i)      # unmatched ')': new base, chain broken
             else:
                 max_len = max(max_len, i - stack[-1])
+
     return max_len
 ```
 
@@ -205,6 +214,7 @@ impl Solution {
                 None => stack.push(idx),
             }
         }
+
         max_len
     }
 }

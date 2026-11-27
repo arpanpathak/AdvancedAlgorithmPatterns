@@ -22,9 +22,11 @@ Input:  points = [[0,0],[2,2],[2,0],[0,2],[1,1]] -> Output: 1   (plus an interio
 
 ## Intuition: Diagonal Pairing Determines the Remaining Corners
 
+Consider the unit square `points = [(0, 0), (1, 1), (1, 0), (0, 1)]`. Pick any two opposite corners that share neither a row nor a column, such as `(0, 0)` and `(1, 1)`. Those two diagonal endpoints immediately lock down the horizontal span (`x` in `{0, 1}`) and the vertical span (`y` in `{0, 1}`), forcing the remaining two corners to be `(0, 1)` and `(1, 0)`. Checking whether both forced corners exist in a hash set verifies the rectangle in two constant-time lookups.
+
 Enumerating all 4-point subsets to test rectangle geometry examines $\binom{n}{4} = \Theta(n^4)$ quadruples, which becomes computationally infeasible even for a few hundred points. Even enumerating three corners and checking for the fourth requires $\Theta(n^3)$ time. The structural redundancy in both baselines arises from choosing more vertices than the degrees of freedom of an axis-aligned rectangle actually require.
 
-An axis-aligned rectangle is completely determined by the projections of its four vertices onto the two coordinate axes: two distinct $x$-coordinates $\{x_1, x_2\}$ and two distinct $y$-coordinates $\{y_1, y_2\}$. Selecting any two opposite corners $p_1 = (x_1, y_1)$ and $p_2 = (x_2, y_2)$ with $x_1 \ne x_2$ and $y_1 \ne y_2$ uniquely fixes the remaining two corners as $(x_1, y_2)$ and $(x_2, y_1)$. Pre-indexing all input points into a hash set reduces verifying those two corners to two $O(1)$ expected-time membership queries, applying the same pre-indexing strategy as [Section 10.1](two-sum.md) and collapsing the runtime from $\Theta(n^4)$ to $O(n^2)$.
+Formally, an axis-aligned rectangle is completely determined by two distinct $x$-coordinates $\{x_1, x_2\}$ and two distinct $y$-coordinates $\{y_1, y_2\}$. Selecting any pair of candidate diagonal corners $p_1 = (x_1, y_1)$ and $p_2 = (x_2, y_2)$ from the input set $S$ with $x_1 \ne x_2$ and $y_1 \ne y_2$ uniquely determines the remaining two corners as $(x_1, y_2)$ and $(x_2, y_1)$. In the algorithm, pre-indexing all points into a hash set $S$ turns each pair $(p_1, p_2)$ into two $O(1)$ membership queries (`(x1, y2) in S` and `(x2, y1) in S`), applying the same pre-indexing strategy as [Section 10.1](two-sum.md) and collapsing the runtime from $\Theta(n^4)$ to $O(n^2)$. Dividing the final tally by $2$ removes the exact double-counting caused by each rectangle having two distinct diagonals.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -105,9 +107,11 @@ public class CountRectangles {
      */
     public int countRectangles(int[][] points) {
         Set<String> set = new HashSet<>();
+
         for (int[] p : points) set.add(p[0] + "," + p[1]);
 
         int count = 0;
+
         for (int i = 0; i < points.length; i++) {
             for (int j = i + 1; j < points.length; j++) {
                 int x1 = points[i][0], y1 = points[i][1];
@@ -120,6 +124,7 @@ public class CountRectangles {
                 }
             }
         }
+
         return count / 2;                              // each rectangle counted twice
     }
 }
@@ -138,9 +143,11 @@ public:
      */
     int countRectangles(std::vector<std::vector<int>>& points) {
         std::set<std::pair<int, int>> set;
+
         for (auto& p : points) set.insert({p[0], p[1]});
 
         int count = 0;
+
         for (int i = 0; i < (int)points.size(); i++) {
             for (int j = i + 1; j < (int)points.size(); j++) {
                 int x1 = points[i][0], y1 = points[i][1];
@@ -153,6 +160,7 @@ public:
                 }
             }
         }
+
         return count / 2;                              // each rectangle counted twice
     }
 };
@@ -169,6 +177,7 @@ def count_rectangles(points: list[list[int]]) -> int:
 
     for i in range(len(points)):
         x1, y1 = points[i]
+
         for j in range(i + 1, len(points)):
             x2, y2 = points[j]
 
@@ -177,6 +186,7 @@ def count_rectangles(points: list[list[int]]) -> int:
 
             if (x1, y2) in point_set and (x2, y1) in point_set:
                 count += 1                   # the other two corners exist
+
     return count // 2                        # each rectangle counted twice
 ```
 

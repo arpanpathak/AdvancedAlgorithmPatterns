@@ -7,7 +7,7 @@
 
 Given a string `s`, determine whether `s` can become a palindrome after deleting at most one character.
 
-- Constraints: $1 \le n \le 10^5$; `s` consists of lowercase English letters.
+- Constraints: $1 \le n \le 10^5$, where $n$ is the length of `s`; `s` consists of lowercase English letters.
 
 ## Examples
 
@@ -22,9 +22,11 @@ Input:  s = "abc"    -> Output: false
 
 ## Intuition: Inward Two-Pointer Scan with Single-Mismatch Branching
 
-A brute-force baseline tries deleting each of the $n$ characters in turn and runs an $O(n)$ palindrome check on the remaining $(n - 1)$-character string. Testing $n$ deletions at $O(n)$ cost each runs in $\Theta(n^2)$ time (and $O(n)$ space if constructing sliced copies), which is too slow for $n = 10^5$.
+Consider `s = "abca"`. Scanning inward from both ends, the outer characters `'a'` (index `0`) and `'a'` (index `3`) already match and need no deletion. Stepping inward reveals the first mismatch `'b'` versus `'c'` at indices `(1, 2)`: deleting `'c'` leaves `"aba"` and deleting `'b'` leaves `"aca"`, both valid palindromes. On `s = "abc"`, the outer pair `'a'` versus `'c'` mismatches immediately; skipping `'a'` leaves `"bc"` and skipping `'c'` leaves `"ab"`, neither of which is a palindrome.
 
-Instead, the algorithm begins with the standard inward two-pointer palindrome scan from [9.11](valid-palindrome.md). As long as `s[left] == s[right]`, the outer characters already mirror one another and require no deletion. Upon encountering the first mismatching pair `(left, right)`, at most one deletion is permitted, which forces one of two candidate resolutions: either skip `s[left]` and verify the substring `s[left + 1 .. right]`, or skip `s[right]` and verify `s[left .. right - 1]`.
+For a string `s` of length $n$, a brute-force baseline tries deleting each of the $n$ characters in turn and runs an $O(n)$ palindrome check on the remaining $(n - 1)$-character string. Testing $n$ deletions at $O(n)$ cost each runs in $\Theta(n^2)$ time (and $O(n)$ space if constructing sliced copies), which is too slow for $n = 10^5$.
+
+Instead, the algorithm begins with the standard inward two-pointer palindrome scan from [9.11](valid-palindrome.md), starting with `left = 0` and `right = n - 1`. As long as `s[left] == s[right]`, the outer characters already mirror one another and require no deletion. Upon encountering the first mismatching pair `(left, right)`, at most one deletion is permitted, which forces one of two candidate resolutions: either skip `s[left]` and verify the substring `s[left + 1 .. right]`, or skip `s[right]` and verify `s[left .. right - 1]`.
 
 ```kotlin
 var left = 0
@@ -109,6 +111,7 @@ public class ValidPalindromeII {
         while (l < r) {
             if (s.charAt(l++) != s.charAt(r--)) return false;
         }
+
         return true;
     }
 
@@ -126,6 +129,7 @@ public class ValidPalindromeII {
             left++;
             right--;
         }
+
         return true;
     }
 }
@@ -139,6 +143,7 @@ class ValidPalindromeII {
         while (l < r) {
             if (s[l++] != s[r--]) return false;
         }
+
         return true;
     }
 
@@ -157,6 +162,7 @@ public:
             left++;
             right--;
         }
+
         return true;
     }
 };
@@ -174,9 +180,11 @@ def valid_palindrome(s: str) -> bool:
                 return False
             l += 1
             r -= 1
+
         return True
 
     left, right = 0, len(s) - 1
+
     while left < right:
         if s[left] != s[right]:
             return is_pal(left + 1, right) or is_pal(left, right - 1)
@@ -199,10 +207,12 @@ impl Solution {
                 l += 1;
                 r -= 1;
             }
+
             true
         }
 
         let (mut left, mut right) = (0i32, bytes.len() as i32 - 1);
+
         while left < right {
             if bytes[left as usize] != bytes[right as usize] {
                 return is_pal(&bytes, left + 1, right) || is_pal(&bytes, left, right - 1);
@@ -210,6 +220,7 @@ impl Solution {
             left += 1;
             right -= 1;
         }
+
         true
     }
 }
@@ -228,17 +239,23 @@ At indices `0` and `3`, `'a'` matches `'a'`, so both pointers move inward to `le
 
 ## Complexity
 
-**Time.** The initial inward scan and at most two strict palindrome checks over the remaining suffix each traverse at most $n$ characters:
+Let $n$ denote the length of `s`.
+
+**Time.** The initial inward scan and at most two strict palindrome checks over the remaining inner range each traverse at most $n$ characters:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Only integer index variables are allocated, with no substring copying:
+At the first mismatch, at most two linear helper calls run, so every character is inspected at most three times.
+
+**Space.** Only integer index variables (`left`, `right`, `l`, `r`) are allocated, with no substring copying:
 
 $$
 S(n) = O(1)
 $$
+
+Memory usage remains constant regardless of string length.
 
 ## Variants & follow-ups
 

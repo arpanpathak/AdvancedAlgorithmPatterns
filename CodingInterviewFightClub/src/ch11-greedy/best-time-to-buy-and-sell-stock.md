@@ -22,7 +22,9 @@ Input:  prices = [7,6,4,3,1]     -> Output: 0
 
 ## Intuition: today's best profit equals today's price minus the running minimum
 
-An exhaustive baseline evaluates every ordered pair $(b, s)$ with $0 \le b < s < n$ and returns $\max(\text{prices}[s] - \text{prices}[b])$. Because there are $\binom{n}{2}$ such pairs, this scan requires $O(n^2)$ time and repeatedly recomputes the lowest preceding buy price for each candidate sell day, which is infeasible for $n \le 10^5$.
+On `prices = [7, 1, 5, 3, 6, 4]`, consider selling on day `4` at price `6`. Rather than comparing `6` against every earlier price (`7`, `1`, `5`, `3`), the trader needs only the lowest price seen before day `4` (which is `1`, on day `1`), immediately giving the best profit for that sell day: `6 - 1 = 5`. Repeating this check for each day in a single pass finds the global best trade without ever looking backward.
+
+Let $n$ denote the number of days in `prices`, and let $b$ and $s$ denote a candidate buy day and sell day satisfying $0 \le b < s < n$. An exhaustive baseline evaluates all $\binom{n}{2}$ ordered pairs $(b, s)$ and returns $\max(\text{prices}[s] - \text{prices}[b])$, requiring $O(n^2)$ time because it repeatedly rescans earlier days for each sell day $s$, which is infeasible for $n \le 10^5$.
 
 Factoring the double maximization by fixing the sell day $s$ exposes the structural invariant:
 
@@ -30,7 +32,7 @@ $$
 \max_{0 \le b < s < n} \bigl(\text{prices}[s] - \text{prices}[b]\bigr) = \max_{1 \le s < n} \Bigl(\text{prices}[s] - \min_{0 \le b < s} \text{prices}[b]\Bigr)
 $$
 
-Because the inner minimum depends exclusively on the prefix $[0, s - 1]$, maintaining a single running minimum `minElement` collapses the inner scan to $O(1)$ work per day. Scanning left to right, the algorithm evaluates day `i` as a sell day against `minElement`, updates `maxProfit`, and then folds `prices[i]` into `minElement`.
+In the algorithm, the inner prefix minimum $\min_{0 \le b < s} \text{prices}[b]$ becomes a single scalar variable `minElement`, collapsing the inner scan to $O(1)$ work per day. Scanning left to right, each iteration evaluates day `i` as a sell day against `minElement`, updates `maxProfit` when `prices[i] - minElement` improves it, and then folds `prices[i]` into `minElement`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -107,6 +109,7 @@ public class BestTimeToBuyAndSellStock {
             min = Math.min(min, price);
             profit = Math.max(profit, price - min);
         }
+
         return profit;
     }
 }
@@ -130,6 +133,7 @@ public:
             min = std::min(min, price);
             profit = std::max(profit, price - min);
         }
+
         return profit;
     }
 };
@@ -163,6 +167,7 @@ impl Solution {
             min_price = min_price.min(price);
             profit = profit.max(price - min_price);
         }
+
         profit
     }
 }
@@ -203,13 +208,13 @@ Output: 5 ✓  (buy at 1, sell at 6)
 
 ## Complexity
 
-**Time.** One linear pass:
+**Time.** One linear pass over the $n$ daily prices performs constant work per day:
 
 $$
 T(n) = O(n)
 $$
 
-**Space.** Two scalar variables:
+**Space.** Two scalar variables (`minElement` and `maxProfit`) hold the entire state:
 
 $$
 S(n) = O(1)

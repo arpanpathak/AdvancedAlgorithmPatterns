@@ -22,11 +22,13 @@ Output: 6
 
 ## Intuition: Coordinate Compression and Vertical Strip Sweeping
 
-Two natural baselines fail as the number of rectangles $r$ grows. First, rasterizing the plane onto a unit grid requires up to $10^9 \times 10^9 = 10^{18}$ cells, which is impossible in both time and memory. Second, generalizing the two-rectangle inclusion-exclusion formula from [Section 3.30](rectangle-area.md) to $r$ rectangles requires summing over all $2^r - 1$ non-empty subsets of rectangles, taking $\Omega(2^r)$ exponential time for $r \le 200$.
+Consider the three rectangles from the example: `[0, 0, 2, 2]`, `[1, 0, 2, 3]`, and `[1, 0, 3, 1]`. Slicing the plane vertically at every left or right edge (`x = 0, 1, 2, 3`) divides the horizontal span into three strips: `[0, 1]`, `[1, 2]`, and `[2, 3]`. Inside strip `[1, 2]`, all three rectangles cross the full width of `1`, covering vertical intervals `[0, 2]`, `[0, 3]`, and `[0, 1]`; merging those overlapping intervals gives a union height of `3` and strip area `1 * 3 = 3`. Adding strip `[0, 1]` (width `1`, height `2`, area `2`) and strip `[2, 3]` (width `1`, height `1`, area `1`) produces the exact union area `2 + 3 + 1 = 6` without double-counting any overlap.
 
-The key geometric observation is that the vertical cross-section of the union changes only at the vertical edges (`x1` and `x2`) of the input rectangles. Collecting all distinct $x$-coordinates from every rectangle and sorting them into $x_0 < x_1 < \dots < x_{m-1}$ (where $m \le 2r$) partitions the horizontal domain into $m - 1$ elementary vertical strips $[x_i, x_{i+1}]$. Because no rectangle begins or ends strictly inside $(x_i, x_{i+1})$, every input rectangle either spans the entire width of strip $[x_i, x_{i+1}]$ (satisfying `rect[0] <= x[i] && x[i + 1] <= rect[2]`) or has zero interior intersection with it.
+Two natural baselines fail as the number of input rectangles $r$ grows. First, rasterizing the plane onto a unit grid requires up to $10^9 \times 10^9 = 10^{18}$ cells, which is impossible in both time and memory. Second, generalizing the two-rectangle inclusion-exclusion formula from [Section 3.30](rectangle-area.md) to $r$ rectangles requires summing over all $2^r - 1$ non-empty subsets of rectangles, taking $\Omega(2^r)$ exponential time for $r \le 200$.
 
-Within a single strip of width $w_i = x_{i+1} - x_i$, the set of active rectangles is constant across the strip. Projecting those active rectangles onto the $y$-axis produces a list of vertical intervals `[y1, y2]`. Sorting these $y$-intervals by lower endpoint `y1` and merging overlapping intervals computes the exact union height $H_i$ in $O(r \log r)$ time. The area contributed by strip $i$ is therefore $w_i \cdot H_i$, and summing over all strips yields the exact union area without double-counting any overlap.
+The key geometric observation is that the vertical cross-section of the union changes only at the vertical edges (`x1` and `x2`) of the input rectangles. Collecting all $m$ distinct $x$-coordinates from the $r$ rectangles (where $m \le 2r$) and sorting them into $x_0 < x_1 < \dots < x_{m-1}$ partitions the horizontal domain into $m - 1$ elementary vertical strips $[x_i, x_{i+1}]$, indexed by $i \in \{0, \dots, m - 2\}$. Because no rectangle begins or ends strictly inside $(x_i, x_{i+1})$, every input rectangle either spans the entire width of strip $[x_i, x_{i+1}]$ (satisfying `rect[0] <= x[i] && x[i + 1] <= rect[2]`) or has zero interior intersection with it.
+
+Within strip $i$, whose horizontal width is $w_i = x_{i+1} - x_i$, the set of active rectangles is constant across the strip. Projecting those active rectangles onto the $y$-axis produces a list of vertical intervals `[y1, y2]`. Sorting these $y$-intervals by lower endpoint `y1` and merging overlapping intervals computes the exact union height $H_i$ in $O(r \log r)$ time. In the algorithm's outer loop, strip $i$ therefore contributes `width * coveredHeight` $= w_i \cdot H_i$ to `totalArea`, and summing this product across all $m - 1$ strips modulo $10^9 + 7$ yields the exact union area without double-counting any overlap.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -140,15 +142,18 @@ public class RectangleAreaII {
         long MOD = 1_000_000_007L;
 
         List<Integer> xs = new ArrayList<>();
+
         for (int[] r : rectangles) { xs.add(r[0]); xs.add(r[2]); }
         Collections.sort(xs);
 
         long total = 0;
+
         for (int i = 0; i < xs.size() - 1; i++) {
             int x1 = xs.get(i), x2 = xs.get(i + 1);
             if (x1 == x2) continue;
 
             List<int[]> ys = new ArrayList<>();
+
             for (int[] r : rectangles) {
                 if (r[0] <= x1 && x2 <= r[2]) ys.add(new int[]{r[1], r[3]});
             }
@@ -170,6 +175,7 @@ public class RectangleAreaII {
 
             total = (total + (long) (x2 - x1) * height) % MOD;
         }
+
         return (int) total;
     }
 }
@@ -189,14 +195,17 @@ public:
         long long MOD = 1e9 + 7;
 
         std::vector<int> xs;
+
         for (auto& r : rectangles) { xs.push_back(r[0]); xs.push_back(r[2]); }
         std::sort(xs.begin(), xs.end());
 
         long long total = 0;
+
         for (int i = 0; i < (int)xs.size() - 1; i++) {
             if (xs[i] == xs[i + 1]) continue;
 
             std::vector<std::pair<int, int>> ys;
+
             for (auto& r : rectangles) {
                 if (r[0] <= xs[i] && xs[i + 1] <= r[2]) ys.push_back({r[1], r[3]});
             }
@@ -213,6 +222,7 @@ public:
 
             total = (total + (long long)(xs[i + 1] - xs[i]) * height) % MOD;
         }
+
         return (int)total;
     }
 };
@@ -243,6 +253,7 @@ def rectangle_area(rectangles: list[list[int]]) -> int:
 
         height = 0
         bottom = top = -1
+
         for y1, y2 in ys:
             if y1 > top:
                 height += top - bottom
@@ -268,6 +279,7 @@ impl Solution {
         xs.dedup();
 
         let mut total: i64 = 0;
+
         for w in xs.windows(2) {
             let (x1, x2) = (w[0], w[1]);
             let mut ys: Vec<(i32, i32)> = rectangles
@@ -282,6 +294,7 @@ impl Solution {
 
             let mut height: i64 = 0;
             let (mut bottom, mut top) = (-1, -1);
+
             for (y1, y2) in ys {
                 if y1 > top {
                     height += (top - bottom) as i64;
@@ -316,7 +329,7 @@ Coordinate compression reduces the horizontal domain to three strips rather than
 
 ## Complexity
 
-**Time.** At most $2r$ strips, each collecting and sorting up to $r$ vertical intervals:
+**Time.** For $r$ input rectangles, there are at most $2r$ strips, each collecting and sorting up to $r$ vertical intervals:
 
 $$
 T(r) = O(r^2 \log r)

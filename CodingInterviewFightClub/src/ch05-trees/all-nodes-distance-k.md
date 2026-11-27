@@ -22,9 +22,11 @@ Output: [7,4,1]   (5's children at distance 2: 7, 4; and the grandparent's other
 
 ## Intuition: Converting the Tree to an Undirected Graph via a Parent Map
 
-A rooted binary tree exposes directed downward pointers (`left` and `right`) without upward links. Because `target` may reside anywhere inside the tree, nodes at distance $k$ can lie either inside the subtree rooted at `target` or outside it through one or more ancestors. A naive baseline that computes the lowest common ancestor and path length between `target` and every vertex $v$ via repeated tree scans requires $O(n^2)$ time. Materializing a full undirected adjacency list (`Map<TreeNode, List<TreeNode>>`) lowers the complexity to $O(n)$ time, but it duplicates every existing `left` and `right` reference in auxiliary neighbor lists, increasing memory overhead relative to storing a single parent pointer per node.
+On the example tree `root = [3,5,1,6,2,0,8,null,null,7,4]` with `target = 5` and `k = 2`, taking two steps outward from node `5` reaches `7` and `4` downward (through right child `2`) and also reaches `1` upward (stepping up to parent `3` and then down to `3`'s right child `1`). A rooted binary tree exposes directed downward pointers (`left` and `right`) without upward links, so stepping from `5` to `3` is impossible unless each node also records its parent.
 
-In an undirected tree $T = (V, E)$, every node $u \in V$ has at most three incident edges: `u.left`, `u.right`, and $\text{parent}(u)$ (with $\text{parent}(\text{root}) = \text{null}$). Because a tree has a unique simple path between any two vertices, the shortest-path distance $d(\text{target}, v)$ equals the length of the unique acyclic path from `target` to $v$. Recording $\text{parent}(u)$ in one $O(n)$ depth-first pass turns the rooted tree into an implicit undirected graph of maximum degree $3$. A three-direction depth-first search (DFS) starting from `target` then explores `left`, `right`, and `parent` outward, decrementing the remaining distance budget `k` and collecting every node reached at remaining distance `0`:
+Let $n$ denote the number of nodes in the tree and $k$ denote the target edge distance. Because `target` may reside anywhere inside the tree, nodes at distance $k$ can lie either inside the subtree rooted at `target` or outside it through one or more ancestors. A brute-force baseline that computes the lowest common ancestor and path length between `target` and every node $v$ via repeated tree scans requires $O(n^2)$ time. Materializing a full undirected adjacency list (`Map<TreeNode, List<TreeNode>>`) lowers the complexity to $O(n)$ time, but it duplicates every existing `left` and `right` reference in auxiliary neighbor lists, increasing memory overhead relative to storing a single parent pointer per node.
+
+Viewing the tree as an undirected graph $T = (V, E)$ with vertex set $V$ and edge set $E$, every node $u \in V$ has at most three incident edges: `u.left`, `u.right`, and $\text{parent}(u)$ (with $\text{parent}(\text{root}) = \text{null}$). Because a tree has a unique simple path between any two vertices, the shortest-path distance $d(\text{target}, v)$ between `target` and any node $v$ equals the length of the unique acyclic path from `target` to $v$. Recording $\text{parent}(u)$ in one $O(n)$ depth-first pass turns the rooted tree into an implicit undirected graph of maximum degree $3$. A three-direction depth-first search (DFS) starting from `target` then explores `left`, `right`, and `parent` outward, decrementing the remaining distance budget `k` and collecting every node reached at remaining distance `0`:
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -396,17 +398,23 @@ The upward transition is the essential step: `collect(3, 1)` leaves the subtree 
 
 ## Complexity
 
+Let $n$ denote the number of nodes in the tree.
+
 **Time.** Each node is visited at most once during parent-map construction and at most once during collection:
 
 $$
 T(n) = O(n)
 $$
 
+In the algorithm, the first DFS inserts each of the $n$ nodes into `parentMap` once, and the three-direction DFS enters each reachable node at most once because the `visited` set blocks re-entry.
+
 **Space.** The parent map, `visited` set, and recursion stack each require linear space in the worst case:
 
 $$
 S(n) = O(n)
 $$
+
+In memory, `parentMap` stores one parent pointer per node, `visited` tracks up to $n$ explored nodes, and the call stack grows up to the tree height (at most $n$ on a skewed tree).
 
 ## Variants and Follow-Ups
 

@@ -28,9 +28,11 @@ Output: [["X","X","X","X"],
 
 ## Intuition: Border-Seeded Reachability and In-Place State Encoding
 
-Testing the capture predicate directly on each interior `'O'` component requires launching a search from every unvisited interior `'O'`, buffering all coordinates belonging to that component, and checking whether any cell touches the grid perimeter before committing to a flip. Without a global visited matrix, overlapping searches re-explore the same components repeatedly and degrade to $O((m \cdot n)^2)$ worst-case time; even with global marking, buffering coordinates per component adds unnecessary bookkeeping and auxiliary storage.
+In the $4 \times 4$ example board, three interior `'O'` cells at `(1, 1)`, `(1, 2)`, and `(2, 2)` sit completely enclosed by `'X'` walls, while a single border `'O'` at `(3, 1)` touches the bottom edge. Rather than starting from each interior `'O'` cluster and searching outward to see whether it can escape to the perimeter, invert the direction: flood inward from every `'O'` cell lying on the four borders. A flood starting at `(3, 1)` marks `(3, 1)` safe with `'#'` and halts immediately against the surrounding `'X'` cells at `(2, 1)`, `(3, 0)`, and `(3, 2)`. Every `'O'` cell left untouched by this border flood, namely `(1, 1)`, `(1, 2)`, and `(2, 2)`, is guaranteed to be surrounded and is flipped to `'X'`.
 
-Let $B = \{(r, c) \mid r \in \{0, m - 1\} \text{ or } c \in \{0, n - 1\}\}$ denote the grid perimeter. An `'O'` cell survives if and only if there exists a path of orthogonally adjacent `'O'` cells connecting it to at least one cell in $B$. Inverting the direction of reachability yields an exact equivalence: the set of surviving `'O'` cells is precisely the set of cells reachable via a single multi-source breadth-first search seeded from all `'O'` cells in $B$. Every `'O'` cell not reached by this traversal is strictly enclosed by `'X'` and must be captured.
+Testing the capture predicate directly on each interior `'O'` component of an $m \times n$ grid (with $m$ rows and $n$ columns) requires launching a search from every unvisited interior `'O'`, buffering all coordinates belonging to that component, and checking whether any cell touches the grid perimeter before committing to a flip. Without a global visited matrix, overlapping searches re-explore the same components repeatedly and degrade to $O((m \cdot n)^2)$ worst-case time; even with global marking, buffering coordinates per component adds unnecessary bookkeeping and auxiliary storage.
+
+Let $m$ and $n$ be the row and column counts of `board`, and let $B = \{(r, c) \mid r \in \{0, m - 1\} \text{ or } c \in \{0, n - 1\}\}$ denote the set of perimeter cell coordinates $(r, c)$. An `'O'` cell survives if and only if there exists a path of orthogonally adjacent `'O'` cells connecting it to at least one cell in $B$. Inverting the direction of reachability yields an exact equivalence: the set of surviving `'O'` cells is precisely the set of cells reachable via a single multi-source breadth-first search seeded from all `'O'` cells in $B$. In the algorithm, the four border loops enqueue every `'O'` cell in $B$, the BFS loop overwrites each reachable `'O'` in place with `'#'`, and the final grid sweep restores `'#'` to `'O'` while flipping every unreached `'O'` to `'X'`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -132,12 +134,14 @@ public class SurroundedRegions {
             if (board[i][0] == 'O') queue.offer(new int[]{i, 0});
             if (board[i][n - 1] == 'O') queue.offer(new int[]{i, n - 1});
         }
+
         for (int j = 0; j < n; j++) {
             if (board[0][j] == 'O') queue.offer(new int[]{0, j});
             if (board[m - 1][j] == 'O') queue.offer(new int[]{m - 1, j});
         }
 
         int[][] dirs = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
         while (!queue.isEmpty()) {
             int[] top = queue.poll();
             board[top[0]][top[1]] = '#';
@@ -177,12 +181,14 @@ public:
             if (board[i][0] == 'O') queue.push({i, 0});
             if (board[i][n - 1] == 'O') queue.push({i, n - 1});
         }
+
         for (int j = 0; j < n; j++) {
             if (board[0][j] == 'O') queue.push({0, j});
             if (board[m - 1][j] == 'O') queue.push({m - 1, j});
         }
 
         int dirs[4][2] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+
         while (!queue.empty()) {
             auto [x, y] = queue.front(); queue.pop();
             board[x][y] = '#';
@@ -255,12 +261,14 @@ impl Solution {
             if board[i][0] == 'O' { queue.push_back((i, 0)); }
             if board[i][n - 1] == 'O' { queue.push_back((i, n - 1)); }
         }
+
         for j in 0..n {
             if board[0][j] == 'O' { queue.push_back((0, j)); }
             if board[m - 1][j] == 'O' { queue.push_back((m - 1, j)); }
         }
 
         let dirs = [(1, 0), (-1, 0), (0, 1), (0, -1)];
+
         while let Some((x, y)) = queue.pop_front() {
             board[x][y] = '#';               // survivor mark
 
@@ -301,17 +309,23 @@ The final sweep resolves all three cell states in a single pass: border-reachabl
 
 ## Complexity
 
+Let $m$ denote the number of rows and $n$ denote the number of columns in `board`.
+
 **Time Complexity.** Scanning the four borders takes $O(m + n)$ time, the multi-source BFS visits each cell and its four neighbors at most once in $O(m \cdot n)$ time, and the final restoration sweep runs in $O(m \cdot n)$ time:
 
 $$
 T(m, n) = O(m \cdot n)
 $$
 
+Every grid cell is inspected a constant number of times across the perimeter scan, the four-directional BFS expansion, and the final in-place flip pass.
+
 **Space Complexity.** In the worst case (a grid filled entirely with `'O'` cells), the BFS queue holds up to $O(m \cdot n)$ cell coordinates while the grid itself is modified in place:
 
 $$
 S(m, n) = O(m \cdot n)
 $$
+
+Overwriting survivors directly with `'#'` inside `board` avoids a separate visited matrix, leaving the BFS queue as the sole source of auxiliary memory.
 
 ## Variants and Follow-Ups
 

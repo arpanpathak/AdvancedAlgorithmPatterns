@@ -28,7 +28,7 @@ Output: 22   (the classic long one)
 
 ## Intuition: Postfix Grammar Eliminates Parentheses and Precedence
 
-Evaluating an infix expression requires precedence tables, lookahead, or explicit parenthesization to decide which operator binds first. Repeatedly scanning a postfix array to find the first operator and shifting the remaining tokens left after each reduction works in principle, but shifting the array costs $O(n)$ per operator and degrades to $O(n^2)$ time overall.
+Consider `tokens = ["4", "13", "5", "/", "+"]`. Reading left to right, pushing `4`, `13`, and `5` onto a stack leaves `[4, 13, 5]`; when `"/"` arrives, its two operands sit right on top (`5` as the divisor, `13` as the dividend), reducing the stack to `[4, 2]`; when `"+"` arrives, it consumes `2` and `4` to leave `[6]`. By contrast, repeatedly scanning a postfix array to locate the first operator and shifting the remaining tokens left after each reduction costs $O(n)$ per operator (where $n$ is the token count) and degrades to $O(n^2)$ time overall, while infix evaluation requires precedence tables or parentheses.
 
 In Reverse Polish Notation (RPN), every binary operator immediately follows its two operands, corresponding directly to a post-order traversal of an expression tree (see [pattern-primer.md](pattern-primer.md)). Evaluation proceeds in a single left-to-right pass over a value stack: integer tokens are pushed onto the stack, and each operator pops the two most recent values, computes the binary operation, and pushes the result back onto the stack. By the structural invariant of postfix grammar, those two top values are always the operator's exact evaluated subtrees.
 
@@ -110,6 +110,7 @@ public class EvaluateReversePolishNotation {
      */
     public int evalRPN(String[] tokens) {
         Deque<Integer> stack = new ArrayDeque<>();
+
         for (String t : tokens) {
             if (SYMBOLS.contains(t)) {
                 int op2 = stack.pop();                 // second operand was pushed later
@@ -124,6 +125,7 @@ public class EvaluateReversePolishNotation {
                 stack.push(Integer.parseInt(t));
             }
         }
+
         return stack.pop();
     }
 }
@@ -143,6 +145,7 @@ public:
      */
     int evalRPN(std::vector<std::string>& tokens) {
         std::stack<int> st;
+
         for (auto& t : tokens) {
             if (t.size() == 1 && !std::isdigit(t[0])) {     // an operator
                 int op2 = st.top(); st.pop();               // second operand pushed later
@@ -155,6 +158,7 @@ public:
                 st.push(std::stoi(t));
             }
         }
+
         return st.top();
     }
 };
@@ -167,6 +171,7 @@ def eval_rpn(tokens: list[str]) -> int:
     @return:       the evaluated result
     """
     stack = []
+
     for t in tokens:
         if t in "+-*/":
             op2 = stack.pop()                # second operand was pushed later
@@ -181,6 +186,7 @@ def eval_rpn(tokens: list[str]) -> int:
                 stack.append(int(op1 / op2)) # int() truncates toward zero (// would floor)
         else:
             stack.append(int(t))
+
     return stack[0]
 ```
 
@@ -190,6 +196,7 @@ impl Solution {
     /// @return       the evaluated result
     pub fn eval_rpn(tokens: Vec<String>) -> i32 {
         let mut stack: Vec<i32> = Vec::new();
+
         for token in &tokens {
             if let Ok(num) = token.parse::<i32>() {
                 stack.push(num);
@@ -206,6 +213,7 @@ impl Solution {
             };
             stack.push(result);
         }
+
         stack.pop().unwrap_or(0)
     }
 }

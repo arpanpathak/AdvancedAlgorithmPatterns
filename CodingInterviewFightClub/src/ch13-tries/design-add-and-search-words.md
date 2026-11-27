@@ -26,7 +26,9 @@ wd.search("b..") -> true   (bad)
 
 ## Intuition: Wildcards Turn a Linear Walk into a Branching Search
 
-Storing words in a hash set or a length-partitioned list fails to scale under wildcard queries: a query containing $w$ wildcards would require either expanding up to $26^w$ concrete candidate strings for hash lookups or scanning every stored word of length $L$ character by character in $O(n \cdot L)$ time per query.
+Picture the trie after inserting `"bad"`, `"dad"`, and `"mad"`: the root has exactly three outgoing edges (`'b'`, `'d'`, `'m'`), each leading to its own `'a' -> 'd'` chain. When `search(".ad")` arrives at index `0`, the wildcard `.` does not try all 26 letters of the alphabet; it fans out only across those three populated root children. Entering `'b'` first, the remaining characters `'a'` and `'d'` are literal letters, so the search walks straight down `'b' -> 'a' -> 'd'`, observes `isEnd == true` at index `3`, and immediately returns `true` without ever visiting `'d'` or `'m'`. Likewise, `search("b..")` steps deterministically to `'b'` and then sees only one populated child at each wildcard (`'a'`, then `'d'`).
+
+By contrast, let $n$ be the number of stored words, $L$ be the query length, and $w$ be the number of `.` wildcards in the query. Storing words in a hash set or a length-partitioned list fails to scale under wildcard queries: a query containing $w$ wildcards would require either expanding up to $26^w$ concrete candidate strings for hash lookups or scanning all $n$ stored words of length $L$ character by character in $O(n \cdot L)$ time per query.
 
 In [13.1](implement-trie.md), `search` is a deterministic walk because every literal character specifies at most one outgoing edge. Introducing the `.` wildcard relaxes that single-edge transition: *any* populated child edge of the current node satisfies the character at `word[index]`. Consequently, `search` becomes a **depth-first search that branches only across populated children when `word[index] == '.'`**:
 
@@ -39,6 +41,8 @@ dfs(index, node):
         child = node.children[word[index]] ?: return false
         return dfs(index + 1, child)                                          # walk
 ```
+
+Physically, the `else` branch advances a single node pointer along one exact edge (and prunes instantly when that edge is absent), while the `'.'` branch iterates over `node.children.values` and short-circuits the search the moment any child subtree returns `true`.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -139,6 +143,7 @@ public class WordDictionary {
     /** @param word word to add (lowercase) */
     public void addWord(String word) {
         TrieNode node = root;
+
         for (char c : word.toCharArray()) {
             node = node.children.computeIfAbsent(c, k -> new TrieNode());
         }
@@ -161,6 +166,7 @@ public class WordDictionary {
             for (TrieNode child : node.children.values()) {
                 if (dfs(index + 1, child, word)) return true;
             }
+
             return false;
         }
         TrieNode next = node.children.get(c);
@@ -189,6 +195,7 @@ class WordDictionary {
             for (auto& [ch, child] : node->children) {
                 if (dfs(index + 1, word, child)) return true;
             }
+
             return false;
         }
         if (!node->children.count(c)) return false;
@@ -199,6 +206,7 @@ public:
     /** @param word word to add (lowercase) */
     void addWord(std::string word) {
         Node* node = root;
+
         for (char c : word) {
             if (!node->children.count(c)) node->children[c] = new Node();
             node = node->children[c];
@@ -230,6 +238,7 @@ class WordDictionary:
 
     def add_word(self, word: str) -> None:
         node = self.root
+
         for c in word:
             if c not in node.children:
                 node.children[c] = self._Node()
@@ -272,6 +281,7 @@ impl WordDictionary {
 
     pub fn add_word(&mut self, word: &str) {
         let mut current: NodeIndex = 0;
+
         for b in word.bytes() {
             let slot = (b - b'a') as usize;
             current = match self.nodes[current].children[slot] {
@@ -323,6 +333,7 @@ impl WordDictionary {
 
     fn add_word(&mut self, word: String) {
         let mut curr = 0;
+
         for b in word.bytes() {
             let slot = (b - b'a') as usize;
             if let Some(next) = self.nodes[curr].0[slot] {
@@ -371,17 +382,21 @@ The `.ad` trace demonstrates single-wildcard branching across all root children,
 
 ## Complexity
 
-**Time.** Insertion runs in $O(L)$ time. Search runs in $O(26^w)$ worst-case time, where $w$ is the number of `.` wildcards (each `.` branches across at most 26 children):
+**Time.** Let $L$ be the length of the word or query pattern, and let $w$ be the number of `.` wildcards in the query ($0 \le w \le L$). Insertion walks $L$ edges in $O(L)$ time, while search branches across at most 26 children at each wildcard:
 
 $$
-T_{\text{add}} = O(L), \qquad T_{\text{search}} = O(26^w) \text{ worst, small in practice}
+T_{\text{add}} = O(L), \qquad T_{\text{search}} = O(L \cdot 26^w) \text{ worst (} O(26^w) \text{ for all-wildcard patterns, small in practice)}
 $$
 
-**Space.** Total trie nodes across inserted words:
+In the algorithm, each literal character moves one pointer down a single edge, while each `.` multiplies the active recursive frontier only by the number of actually populated child edges at that node.
+
+**Space.** Memory is proportional to the total number of trie nodes across all inserted words, plus $O(L)$ recursion stack depth during `search`:
 
 $$
 S = O(\text{total characters})
 $$
+
+Shared prefixes reuse existing nodes, so space grows only with distinct prefix characters.
 
 ## Variants and Follow-Ups
 

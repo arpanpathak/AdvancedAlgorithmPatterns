@@ -22,9 +22,11 @@ Input:  moves = [[0,0],[1,1],[0,1],[0,2],[1,0],[2,0]] -> Output: "B"
 
 ## Intuition: Localized Line Verification After Each Move
 
-Scanning all $n$ rows, $n$ columns, and $2$ diagonals on an $n \times n$ grid after every placement performs $\Theta(n^2)$ cell inspections per move and $\Theta(n^4)$ work across a full game of $n^2$ moves. Even on a fixed $3 \times 3$ board, verifying lines that do not contain the latest move repeats checks whose outcomes were already established as false on the preceding turn.
+Consider `moves = [[0,0], [2,0], [1,1], [2,1], [2,2]]`. On move `4`, player `A` places `'A'` at `(2, 2)`. Because neither player had completed three in a row before move `4`, any newly formed winning line must pass through `(2, 2)`. Checking only row `2`, column `2`, and the main diagonal `(0,0)-(1,1)-(2,2)` immediately detects `A`'s victory without re-scanning rows `0` and `1` or columns `0` and `1`.
 
-Because the game terminates as soon as a player completes a line of three marks, an induction invariant holds before each move $i$: no winning line exists anywhere on the board prior to placing `(row, col)`. Therefore, any winning configuration formed on move $i$ must include the newly placed cell `(row, col)`. After recording the current player's mark on the board, it suffices to inspect only the lines passing through `(row, col)`: its row, its column, the main diagonal, and the anti-diagonal:
+On a general $n \times n$ grid (where $n = 3$ here), scanning all $n$ rows, $n$ columns, and $2$ diagonals after every placement performs $\Theta(n^2)$ cell inspections per move and $\Theta(n^4)$ work across a full game of $n^2$ moves. Even on a fixed $3 \times 3$ board, verifying lines that do not contain the latest move repeats checks whose outcomes were already established as false on the preceding turn.
+
+Because the game terminates as soon as a player completes a line of three marks, an induction invariant holds before each move index $i$: no winning line exists anywhere on the board prior to placing `(row, col)`. In the algorithm, after writing the current player's mark into `board[row][col]`, it suffices to test only the lines incident to `(row, col)`: row `row`, column `col`, the main diagonal, and the anti-diagonal:
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -114,6 +116,7 @@ public class FindWinnerOnATicTacToeGame {
             diag &= board[i][i] == p;
             anti &= board[i][2 - i] == p;
         }
+
         return row || col || diag || anti;
     }
 
@@ -128,6 +131,7 @@ public class FindWinnerOnATicTacToeGame {
 
             if (win(moves[i][0], moves[i][1], p)) return String.valueOf(p);
         }
+
         return moves.length == 9 ? "Draw" : "Pending";
     }
 }
@@ -149,6 +153,7 @@ class FindWinnerOnATicTacToeGame {
             diag &= board[i][i] == p;
             anti &= board[i][2 - i] == p;
         }
+
         return row || col || diag || anti;
     }
 
@@ -164,6 +169,7 @@ public:
 
             if (win(moves[i][0], moves[i][1], p)) return std::string(1, p);
         }
+
         return moves.size() == 9 ? "Draw" : "Pending";
     }
 };

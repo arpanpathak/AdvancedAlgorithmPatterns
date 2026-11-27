@@ -22,7 +22,9 @@ rs.insert(1); rs.insert(2); rs.getRandom() -> 1 or 2 (uniform); rs.remove(1); rs
 
 ## Intuition: Combining a Dense Dynamic Array with an Index Hash Map
 
-The API imposes two conflicting structural requirements that no single primitive structure satisfies:
+Suppose the set currently stores `[10, 20, 30, 40]` in a dense array while a hash map records each value's slot (`{10: 0, 20: 1, 30: 2, 40: 3}`). To delete `20` without shifting `30` and `40` left, copy the last element `40` directly into slot `1`, update `40`'s map index to `1`, pop the duplicate tail, and erase `20` from the map. The array becomes `[10, 40, 30]` with zero gaps, so drawing a random index from `0..2` remains strictly uniform.
+
+The API imposes two conflicting structural requirements that no single primitive structure satisfies for a set of $n$ elements:
 
 - A hash set supports $O(1)$ `insert` and `remove`, but its internal bucket table contains empty slots and collision chains, so selecting a uniformly random element requires $O(n)$ iteration or unbounded rejection sampling.
 - A dynamic array supports $O(1)$ uniform random access via `list[rand(0..n-1)]`, but finding a value for `remove` or shifting trailing elements after an interior deletion costs $O(n)$ time.
@@ -30,7 +32,7 @@ The API imposes two conflicting structural requirements that no single primitive
 <div class="callout keyidea">
 <span class="label">Key idea</span>
 
-Maintain a dense dynamic array `elements[0..k-1]` paired with an inverse hash map `elementIndices[value] = index`. Because set semantics impose no ordering constraint, `remove(val)` replaces `elements[index]` with the final element `last`, updates `elementIndices[last] = index`, pops the tail, and erases `val`. This **swap-remove** preserves the compact prefix $[0, k-1]$ in $O(1)$ time, keeping every random index draw strictly uniform with probability $1/k$.
+Let $k$ denote the current number of active elements in the set. Maintain a dense dynamic array `elements[0..k-1]` paired with an inverse hash map `elementIndices[value] = index`. Because set semantics impose no ordering constraint, `remove(val)` replaces `elements[index]` with the final element `last`, updates `elementIndices[last] = index`, pops the tail, and erases `val`. This **swap-remove** preserves the compact prefix $[0, k-1]$ in $O(1)$ time, keeping every random index draw strictly uniform with probability $1/k$.
 
 </div>
 

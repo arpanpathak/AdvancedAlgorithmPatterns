@@ -21,17 +21,19 @@ Input:  piles = [5, 3, 4, 5]   -> Output: true
 
 ## Intuition: Relative-Score Minimax over Contiguous Ranges
 
-A direct recursive simulation of the two-player game branches twice at every turn (taking either the left endpoint or the right endpoint), generating $O(2^n)$ game states across $n$ turns. For $n = 500$, exhaustive game-tree exploration is intractable. A local greedy heuristic that selects $\max(\text{piles}[i], \text{piles}[j])$ on each turn also fails because removing the larger endpoint can uncover a much larger interior pile for the opponent. For example, on `[3, 9, 1, 2]`, choosing the larger endpoint `3` exposes `9` to the second player (yielding final scores $3 + 2 = 5$ against $9 + 1 = 10$), whereas choosing the smaller endpoint `2` forces the second player to yield `9` on the following turn (giving the first player $2 + 9 = 11$ against $3 + 1 = 4$).
+Trace the opening turn on `piles = [5, 3, 4, 5]`. Both exposed ends hold `5`; if the first player takes the left `5`, the board shrinks to `[3, 4, 5]` for the second player. On `[3, 4, 5]`, the second player takes the right `5` to leave `[3, 4]`, where the first player claims `4` and the second player takes `3`, producing final totals of `5 + 4 = 9` against `5 + 3 = 8` (a net lead of `+1`). Every turn removes one endpoint, so the remaining piles always form a contiguous subarray, and every stone claimed by the opponent subtracts directly from the active player's lead.
 
-Two structural properties collapse this exponential search space into a quadratic dynamic program. First, because every move removes either the leftmost or rightmost remaining element, the residual board is always a contiguous subarray `piles[i..j]`. Second, because the game is zero-sum and symmetric between turns, tracking each player's absolute score separately is unnecessary. Define $\text{dp}(i, j)$ as the maximum net score advantage (current player's stones minus opponent's stones) achievable by the player whose turn it is on the subarray `piles[i..j]`.
+A direct recursive simulation of the two-player game over $n$ piles branches twice at every turn (taking either the left endpoint or the right endpoint), generating $O(2^n)$ game states across $n$ turns. For $n = 500$, exhaustive game-tree exploration is intractable. A local greedy heuristic that selects $\max(\text{piles}[i], \text{piles}[j])$ on each turn also fails because removing the larger endpoint can uncover a much larger interior pile for the opponent. For example, on `[3, 9, 1, 2]`, choosing the larger endpoint `3` exposes `9` to the second player (yielding final scores $3 + 2 = 5$ against $9 + 1 = 10$), whereas choosing the smaller endpoint `2` forces the second player to yield `9` on the following turn (giving the first player $2 + 9 = 11$ against $3 + 1 = 4$).
 
-If the active player removes `piles[i]`, the opponent becomes the active player on `piles[i + 1..j]` and achieves net advantage $\text{dp}(i + 1, j)$ from the opponent's perspective, which contributes $-\text{dp}(i + 1, j)$ to the current player's net advantage. Symmetrically, taking `piles[j]` yields $\text{piles}[j] - \text{dp}(i, j - 1)$. Therefore:
+Two structural properties collapse this exponential search space into a quadratic dynamic program. First, because every move removes either the leftmost or rightmost remaining element, the residual board is always a contiguous subarray `piles[i..j]`, where $i$ and $j$ are the inclusive left and right endpoint indices ($0 \le i \le j < n$). Second, because the game is zero-sum and symmetric between turns, tracking each player's absolute score separately is unnecessary. Define $\text{dp}(i, j)$ as the maximum net score advantage (active player's stones minus opponent's stones) achievable by the player whose turn it is on `piles[i..j]`.
+
+If the active player removes the left endpoint $\text{piles}[i]$, the opponent becomes the active player on `piles[i + 1..j]` and achieves net advantage $\text{dp}(i + 1, j)$ from the opponent's perspective, which contributes $-\text{dp}(i + 1, j)$ to the current player's net advantage. Symmetrically, taking the right endpoint $\text{piles}[j]$ yields $\text{piles}[j] - \text{dp}(i, j - 1)$. Therefore:
 
 $$
 \text{dp}(i, j) = \max\bigl(\text{piles}[i] - \text{dp}(i + 1, j),\; \text{piles}[j] - \text{dp}(i, j - 1)\bigr)
 $$
 
-with base case $\text{dp}(i, j) = 0$ for $i > j$.
+with base case $\text{dp}(i, j) = 0$ for $i > j$. Each state `(i, j)` compares the two legal endpoint moves by subtracting the opponent's cached optimal margin on the shrunken subinterval `(i + 1, j)` or `(i, j - 1)`, and stores the larger net lead in the memoization table.
 
 <div class="callout keyidea">
 <span class="label">Key idea</span>
@@ -89,7 +91,7 @@ Memoizing $\text{dp}(i, j)$ over all $O(n^2)$ contiguous intervals solves the ge
 
 ## Approach 2: Parity Invariant ($O(1)$ Analytical Shortcut)
 
-Under the specific constraints that $n$ is even and $\sum_i \text{piles}[i]$ is odd, the sum of stones at even indices $S_{\text{even}} = \sum_{k=0}^{n/2 - 1} \text{piles}[2k]$ and the sum at odd indices $S_{\text{odd}} = \sum_{k=0}^{n/2 - 1} \text{piles}[2k + 1]$ cannot be equal. Because the endpoints of the initial array have opposite parities ($0$ is even, $n - 1$ is odd), the first player can commit to whichever parity has the larger total: after taking an even-indexed (or odd-indexed) endpoint, both newly exposed endpoints have the opposite parity, forcing the second player to expose the first player's chosen parity again on every subsequent turn. Thus the first player always wins under these constraints, whereas the dynamic programming solution generalizes directly to odd lengths and arbitrary tie-breaking.
+Under the specific constraints that $n$ is even and $\sum_i \text{piles}[i]$ is odd, let $k$ range over the $n/2$ pairs ($0 \le k < n/2$), and compare the sum of stones at even indices $S_{\text{even}} = \sum_{k=0}^{n/2 - 1} \text{piles}[2k]$ with the sum at odd indices $S_{\text{odd}} = \sum_{k=0}^{n/2 - 1} \text{piles}[2k + 1]$. Because their total $S_{\text{even}} + S_{\text{odd}}$ is odd, $S_{\text{even}}$ and $S_{\text{odd}}$ cannot be equal. Because the endpoints of the initial array have opposite parities ($0$ is even, $n - 1$ is odd), the first player can commit to whichever parity has the larger total: after taking an even-indexed (or odd-indexed) endpoint, both newly exposed endpoints have the opposite parity, forcing the second player to expose the first player's chosen parity again on every subsequent turn. Thus the first player always wins under these constraints, whereas the dynamic programming solution generalizes directly to odd lengths and arbitrary tie-breaking.
 
 ```kotlin
 class StoneGame {
@@ -183,6 +185,7 @@ def stone_game(piles: list[int]) -> bool:
     def solve(i: int, j: int) -> int:
         if i > j:
             return 0
+
         return max(piles[i] - solve(i + 1, j), piles[j] - solve(i, j - 1))
 
     return solve(0, len(piles) - 1) > 0
@@ -235,17 +238,21 @@ Each subinterval's exact net advantage propagates upward. On `piles = [5, 3, 4, 
 
 ## Complexity
 
-**Time.** There are $\frac{n(n + 1)}{2} = O(n^2)$ distinct intervals $(i, j)$ with $0 \le i \le j < n$, and each state performs $O(1)$ work:
+**Time.** Let $n$ be the number of piles and $T(n)$ be the total runtime. There are $\frac{n(n + 1)}{2} = O(n^2)$ distinct intervals $(i, j)$ with $0 \le i \le j < n$, and each state performs $O(1)$ work:
 
 $$
 T(n) = O(n^2)
 $$
 
-**Space.** Storing the memoization table requires $O(n^2)$ space (reducible to $O(n)$ in a bottom-up implementation by iterating over interval lengths):
+Memoization guarantees that each interval `(i, j)` is evaluated once, executing two subtractions and one `max` comparison.
+
+**Space.** Letting $S(n)$ denote auxiliary memory, storing the memoization table requires $O(n^2)$ space (reducible to $O(n)$ in a bottom-up implementation by iterating over interval lengths):
 
 $$
 S(n) = O(n^2)
 $$
+
+The cache holds one integer net advantage for each upper-triangular pair `(i, j)`, and recursion depth reaches at most $n$.
 
 ## Variants and Follow-Ups
 

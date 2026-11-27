@@ -21,11 +21,13 @@ Input:  arr = [2,1,4,7,3,2,5]   -> Output: 5  (1,4,7,3,2)
 
 ## Intuition: Locate Peaks and Expand Outward
 
-Checking every contiguous subarray `[l, r]` to verify whether it rises strictly to a single peak and falls strictly afterward requires $O(n^3)$ time, or $O(n^2)$ time with incremental validation. A dynamic programming baseline can compute two auxiliary arrays `up[i]` (length of the strictly increasing run ending at `i`) and `down[i]` (length of the strictly decreasing run starting at `i`), returning the maximum `up[i] + down[i] + 1` where both `up[i] > 0` and `down[i] > 0`. Although that two-pass formulation runs in $O(n)$ time, it requires $O(n)$ auxiliary memory.
+Scan `arr = [2, 1, 4, 7, 3, 2, 5]` from left to right looking for a summit where both immediate neighbors are strictly smaller. Neither `1` (between `2` and `4`) nor `4` (between `1` and `7`) qualifies, but `7` at index `3` satisfies `4 < 7 > 3`. Standing on that peak, walk left down the rising slope (`7 -> 4 -> 1`, stopping at index `1` because `2 > 1`) and walk right down the falling slope (`7 -> 3 -> 2`, stopping at index `5` because `2 < 5`). That outward expansion spans `[1, 5]`, capturing the maximal mountain `[1, 4, 7, 3, 2]` of length `5`. Because every step from index `3` to index `5` goes strictly downhill, no new peak can exist along that descent, so the outer scan jumps directly to index `5` and resumes from the valley.
 
-Observing the geometry of a mountain removes the need for auxiliary arrays. Every valid mountain subarray of length at least `3` contains a unique interior index `i` (`1 <= i <= n - 2`) that is a strict local peak: `arr[i - 1] < arr[i] && arr[i] > arr[i + 1]`. Conversely, every strict local peak `i` uniquely determines a maximal mountain `[left, right]` by expanding `left` leftward as long as `arr[left - 1] < arr[left]` and expanding `right` rightward as long as `arr[right] > arr[right + 1]`.
+For an array of length $n$, checking every contiguous subarray `[l, r]` (from start index `l` to end index `r`) to verify whether it rises strictly to a single peak and falls strictly afterward requires $O(n^3)$ time, or $O(n^2)$ time with incremental validation. A dynamic programming baseline computes two auxiliary arrays `up[i]` (length of the strictly increasing run ending at index `i`) and `down[i]` (length of the strictly decreasing run starting at index `i`), returning the maximum `up[i] + down[i] + 1` where both `up[i] > 0` and `down[i] > 0`. Although that two-pass formulation runs in $O(n)$ time, it requires $O(n)$ auxiliary memory.
 
-The key to achieving $O(n)$ time is what happens after measuring `[left, right]`. Because every element in the descending slope `(i, right]` satisfies `arr[k - 1] > arr[k]`, no index strictly between `i` and `right` can satisfy `arr[k - 1] < arr[k]`, so no peak can exist there. Advancing the outer scan index directly to `i = right` skips the entire descending slope without missing any future mountain. Two adjacent maximal mountains can share at most one boundary index (a valley where the right foot of one mountain serves as the left foot of the next), so every array element is visited a constant number of times across the entire execution.
+Observing the geometry of a mountain removes the need for auxiliary arrays. Every valid mountain subarray of length at least `3` contains a unique interior index `i` (`1 <= i <= n - 2`) that is a strict local peak: `arr[i - 1] < arr[i] && arr[i] > arr[i + 1]`. Conversely, every strict local peak `i` uniquely determines a maximal mountain `[left, right]` by expanding the left foot `left` leftward as long as `arr[left - 1] < arr[left]` and expanding the right foot `right` rightward as long as `arr[right] > arr[right + 1]`.
+
+The mechanism that achieves $O(n)$ time is what happens after measuring `[left, right]`. Because every index `k` along the descending slope `(i, right]` satisfies `arr[k - 1] > arr[k]`, no index strictly between `i` and `right` can satisfy `arr[k - 1] < arr[k]`, so no peak can exist there. Advancing the outer scan index directly to `i = right` skips the entire descending slope without missing any future mountain. Two adjacent maximal mountains can share at most one boundary index (a valley where the right foot of one mountain serves as the left foot of the next), so every array element is visited a constant number of times across the entire execution.
 
 ```kotlin
 var maxLength = 0
@@ -126,6 +128,7 @@ public class LongestMountainInArray {
                 i++;
             }
         }
+
         return best;
     }
 }
@@ -157,6 +160,7 @@ public:
                 i++;
             }
         }
+
         return best;
     }
 };
@@ -203,9 +207,11 @@ impl Solution {
             }
 
             let (mut left, mut right) = (i - 1, i + 1);
+
             while left > 0 && arr[left - 1] < arr[left] {
                 left -= 1;
             }
+
             while right + 1 < n && arr[right] > arr[right + 1] {
                 right += 1;
             }
@@ -233,17 +239,21 @@ Output: 5 ✓
 
 ## Complexity
 
-**Time.** Each element is visited a constant number of times because the outer index skips directly to the right foot of each measured mountain:
+**Time.** For an array of length $n$, each element is visited a constant number of times because the outer index skips directly to the right foot of each measured mountain:
 
 $$
 T(n) = O(n)
 $$
+
+Jumping `i = right` bypasses every already-measured descending slope, and adjacent maximal mountains overlap at most at a single valley index.
 
 **Space.** Constant auxiliary space for indices and the maximum length:
 
 $$
 S(n) = O(1)
 $$
+
+Only the scalar variables `i`, `left`, `right`, and `maxLength` are maintained across the scan.
 
 ## Variants and Follow-Ups
 
